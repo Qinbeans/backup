@@ -38,6 +38,9 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
 /// each. Only the first of them fits on the narrowest screen.
 pub const SELECTED: (f32, f32) = (252.0, 117.0);
 const MOUNTS: u8 = 6;
+pub const MOST_MOUNTS: usize = 2 * MOUNTS as usize;
+/// What there is room for on the screen.
+pub const LARGEST_PACK: Size = Size::new(5, 5);
 const MOUNT: (f32, f32) = (56.0, 15.0);
 
 /// One of the places on the selected gun.

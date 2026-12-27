@@ -28,6 +28,8 @@ pub enum Event {
         kick: Kick,
         /// Whether it was the last round, and a slide stays back.
         last: bool,
+        /// How far off it is heard, in metres.
+        noise: u8,
     },
     /// A bullet or a pellet ended up here.
     Struck {

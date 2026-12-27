@@ -1,6 +1,6 @@
 //! Guns and somebody to try them out, for tests.
 
-use super::{Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Shot, Weapon};
+use super::{Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Shot, Weapon};
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 
@@ -8,6 +8,18 @@ const MAGAZINE: Magazine = Magazine {
     kind: 0,
     holds: 5,
     rounds: 5,
+    round: 0,
+    id: None,
+};
+pub const BALL: Round = Round {
+    kind: 0,
+    pellets: 1,
+    pattern: 0,
+    damage: 40,
+    penetration: 20,
+    kick: 100,
+    speed: 360,
+    noise: 36,
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -27,9 +39,7 @@ pub const PISTOL: Weapon = Weapon {
         recover: 10,
     },
     spread: [300, 20],
-    pellets: 1,
-    pattern: 0,
-    damage: 40,
+    rounds: [Some(BALL), None, None, None],
     check: 50,
 };
 pub const AUTOMATIC: Weapon = Weapon {
@@ -42,10 +52,25 @@ pub const PUMP: Weapon = Weapon {
         kind: 0,
         holds: 3,
         rounds: 3,
+        round: 0,
+        id: None,
     },
     loading: Loading::Shells { each: 15, pump: 24 },
-    pellets: 9,
-    pattern: 100,
+    rounds: [
+        Some(Round {
+            pellets: 9,
+            pattern: 100,
+            ..BALL
+        }),
+        // A slug, which kicks more.
+        Some(Round {
+            kind: 1,
+            kick: 120,
+            ..BALL
+        }),
+        None,
+        None,
+    ],
     ..PISTOL
 };
 

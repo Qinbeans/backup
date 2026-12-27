@@ -1,0 +1,7 @@
+{
+  "id": "soft_vest",
+  "name": "Soft vest",
+  "tags": ["armour"],
+  "model": "soft_vest.vox",
+  "armour": {"limb": "torso", "stops": 40, "holds": 40, "rating": 22}
+}

@@ -1,0 +1,7 @@
+{
+  "id": "heavy_helmet",
+  "name": "Heavy helmet",
+  "tags": ["armour"],
+  "model": "heavy_helmet.vox",
+  "armour": {"limb": "head", "stops": 100, "holds": 120, "rating": 40}
+}

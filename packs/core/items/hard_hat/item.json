@@ -1,0 +1,7 @@
+{
+  "id": "hard_hat",
+  "name": "Hard hat",
+  "tags": ["armour"],
+  "model": "hard_hat.vox",
+  "armour": {"limb": "head", "stops": 60, "holds": 30, "rating": 12}
+}

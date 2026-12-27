@@ -1,21 +1,22 @@
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use anyhow::{Result, ensure};
-use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, Posture, WALK_SPEED};
+use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
+use backup_sim::{STEP, STEP_RATE};
 use beam::{Camera3D, Manager, Scene, SceneBehavior, Vector3};
 use uuid::Uuid;
 
 use super::clock::Clock;
 use super::effects::Effects;
-use super::input::{Aim, Keys, Weapons};
+use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
@@ -29,7 +30,7 @@ use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::pages::{Outcome, Pages};
-use crate::menus::screens::Screen;
+use crate::menus::screens::{Earned, Screen};
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::render::creature::{Creature, Splashes};
@@ -38,7 +39,7 @@ use crate::render::level::{self, Lights, Marks};
 use crate::render::portal::Gate;
 use crate::render::view;
 use crate::stage::Stage;
-use crate::storage::stash::Locker;
+use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
 
@@ -137,8 +138,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aiming,
         script,
     } = setup;
-    // The last raid still has its meshes, and two cannot have the same.
-    stage.forget(NAME);
     let mut room = test_room(seed);
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
@@ -153,7 +152,18 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aim = Aim::new(start.yaw, start.pitch);
     }
     let floor = room.spawn.y;
-    let mut raid = Raid::new(room, chance, &kit.rules()?);
+    let search = pack.map(Search::new).transpose()?;
+    let mut loadout = Loadout {
+        stats: stage.character().stats(),
+        grams: search.as_ref().map_or(0, Search::grams),
+        ..kit.rules()?
+    };
+    if let Some(search) = &search {
+        let Stock { magazines, shells } = search.stock()?;
+        loadout.magazines = Magazines::new(magazines);
+        loadout.shells = shells;
+    }
+    let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => {
             let factory = pack::Raid::load("factory")?;
@@ -208,7 +218,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             seed,
             before: raid.snapshot(),
             weapons: Weapons::with(raid.snapshot().player.hands.out()),
-            posture: Posture::default(),
+            stance: Stance::default(),
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
@@ -223,7 +233,9 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             creatures,
             pain: Pain::default(),
             red: None,
-            search: pack.map(Search::new),
+            earned: Earned::default(),
+            brought: search.as_ref().map(Search::carried).unwrap_or_default(),
+            search,
             chance,
             gone: None,
             pointer: (0.0, 0.0),
@@ -268,7 +280,7 @@ struct Playing {
     clock: Clock,
     aim: Aim,
     weapons: Weapons,
-    posture: Posture,
+    stance: Stance,
     always_aiming: bool,
     script: Option<Script>,
     recoil: Recoil,
@@ -288,6 +300,10 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
+    /// What this raid has taught the player so far.
+    earned: Earned,
+    /// How many of each kind of thing they came with.
+    brought: BTreeMap<String, usize>,
     search: Option<Search>,
     chance: u64,
     /// Seconds since the player went through the portal.
@@ -329,6 +345,7 @@ impl Playing {
     fn begin_search(&mut self, who: u8, manager: &Manager) {
         let enemy = self.raid.snapshot().enemies[usize::from(who)];
         if let (Some(search), Some(cast), Some(enemy)) = (&mut self.search, &self.cast, enemy) {
+            search.keep_count(&self.raid.snapshot().player.hands);
             let npc = cast.npc(who.into());
             if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
                 return self.stage.fail(error);
@@ -340,10 +357,12 @@ impl Playing {
 
     /// Look at what the player has with them.
     fn open_inventory(&mut self, manager: &Manager) {
-        let at = self.raid.snapshot().player.position;
+        let player = self.raid.snapshot().player;
         let Some(search) = &mut self.search else {
             return;
         };
+        let at = player.position;
+        search.keep_count(&player.hands);
         if let Err(error) = search.look(at, manager) {
             return self.stage.fail(error);
         }
@@ -382,12 +401,18 @@ impl Playing {
             return;
         };
         let hands = self.raid.snapshot().player.hands;
-        let taken = search
-            .close([0, 1].map(|weapon| hands.loaded(weapon)))
-            .and_then(|found| {
-                self.raid.find(&found.kit.rules()?);
-                self.carry(found.weapons, manager)
-            });
+        search.keep_count(&hands);
+        let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
+        // Everything has a new number in there now.
+        let stock = search.stock();
+        let grams = search.grams();
+        let taken = taken.and_then(|found| {
+            let Stock { magazines, shells } = stock?;
+            self.raid.restock(magazines, shells);
+            self.raid.wear(found.kit.rules()?.armour);
+            self.raid.burden(grams);
+            self.carry(found.weapons, manager)
+        });
         if let Err(error) = taken {
             self.stage.fail(error);
         }
@@ -415,6 +440,25 @@ impl Playing {
         Ok(())
     }
 
+    /// Tell the rules what there is to load guns with, if that has changed.
+    fn restock(&mut self) {
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        if search.has_clicked() {
+            let (_, volume) = self.stage.settings().volumes();
+            self.sounds.round(volume);
+        }
+        match search.restocked() {
+            Ok(Some(Stock { magazines, shells })) => {
+                self.raid.restock(magazines, shells);
+                self.raid.burden(search.grams());
+            }
+            Ok(None) => {}
+            Err(error) => self.stage.fail(error),
+        }
+    }
+
     /// Go through what is on the body.
     fn search(&mut self, delta: f32, manager: &Manager) {
         let input = Input::read(manager);
@@ -422,6 +466,8 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
+        // A reload that has begun goes on.
+        search.keep_count(&self.raid.snapshot().player.hands);
         if let Some(thing) = search.update(&input, delta) {
             tracing::info!(event = events::THING_FOUND, thing);
             let (_, volume) = self.stage.settings().volumes();
@@ -443,6 +489,7 @@ impl Playing {
             search.take_all();
         }
         self.treat();
+        self.restock();
         let kept_up = self.search.as_mut().map(|search| search.keep_up(manager));
         if let Some(Err(error)) = kept_up {
             return self.stage.fail(error);
@@ -454,6 +501,28 @@ impl Playing {
         }
     }
 
+    /// The player learns from killing this one.
+    fn learn(&mut self, who: u8) {
+        let Some(cast) = &self.cast else { return };
+        let experience = cast.npc(who.into()).experience;
+        self.earned.add(experience);
+        self.stage.change_character(|one| {
+            one.earn(experience);
+            one.record.kills += 1;
+        });
+        tracing::info!(event = events::EXPERIENCE_EARNED, experience);
+    }
+
+    /// Count the way that the player went in this step, and the time.
+    fn count(&self, before: Vec3, now: Vec3) {
+        let mut way = now - before;
+        way.y = 0.0;
+        self.stage.change_character(|one| {
+            one.record.metres += f64::from(way.length());
+            one.record.seconds += 1.0 / f64::from(STEP_RATE);
+        });
+    }
+
     /// Out of the raid, with everything found.
     fn escape(&mut self, manager: &Manager) {
         self.stop_search(manager);
@@ -462,9 +531,21 @@ impl Playing {
         if let Some(under_way) = &mut self.under_way {
             under_way.outcome = "escaped";
         }
-        if let Some(search) = self.search.take() {
-            self.stage.bring_home(search.into_pack());
+        let mut looted = 0;
+        if let Some(mut search) = self.search.take() {
+            search.keep_count(&self.raid.snapshot().player.hands);
+            let pack = search.into_pack();
+            let new = |(kind, now): (String, usize)| {
+                now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
+            };
+            looted = pack.carried().into_iter().map(new).sum();
+            self.stage.bring_home(pack);
         }
+        self.stage.change_character(|one| {
+            one.record.escapes += 1;
+            one.record.looted += looted as u32;
+        });
+        self.stage.save_character();
     }
 
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
@@ -481,7 +562,11 @@ impl Playing {
         ];
         if let Some((_, is_over, screen)) = ends.into_iter().find(|(has_ended, ..)| *has_ended) {
             if is_over {
-                self.menu = Some(Pages::new(&[screen]));
+                let mut pages = Pages::new(&[screen]);
+                let mut lines = pages.page().lines.clone();
+                lines.extend(self.earned.lines(&self.stage.character()));
+                pages.say(lines);
+                self.menu = Some(pages);
                 manager.set_mouse_captured(false);
             }
             return Keys::default();
@@ -521,7 +606,7 @@ impl Playing {
         self.aim
             .turn(moved.x, moved.y, settings.sensitivity * slower);
         let keys = Keys::read(manager);
-        self.posture = keys.posture(self.posture, manager);
+        self.stance.read(keys, manager, delta);
         keys
     }
 
@@ -560,7 +645,8 @@ impl Playing {
                 self.stage.show(menus::scene::NAME);
             }
             Outcome::Exit => manager.close(),
-            Outcome::Start(_) => {}
+            // Those are in the main menu.
+            Outcome::Start(_) | Outcome::Spend(_) => {}
         }
     }
 
@@ -592,7 +678,7 @@ impl Playing {
         // Not behind the menu.
         weapons.aiming = (weapons.aiming && self.menu.is_none()) || self.always_aiming;
         let mut command = keys.command(&self.looking(), weapons);
-        command.posture = self.posture;
+        command.posture = self.stance.posture;
         let step = self.before.step + 1;
         if let Some(script) = &self.script {
             script.press(step, &mut command);
@@ -623,7 +709,9 @@ impl Playing {
                 Event::Bumped { speed } => {
                     tracing::debug!(event = events::PLAYER_BUMPED, speed_mps = speed);
                 }
-                Event::Fired { weapon, kick, last } => {
+                Event::Fired {
+                    weapon, kick, last, ..
+                } => {
                     self.recoil.add(kick);
                     tracing::debug!(event = events::SHOT_FIRED, weapon, last);
                 }
@@ -661,12 +749,17 @@ impl Playing {
                     let eye = self.raid.snapshot().player.eye();
                     self.splashes.add(at, eye, &wound, &self.lights);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, wound = ?wound);
+                    if wound.killed {
+                        self.learn(who);
+                    }
                 }
                 Event::Hurt { wound, .. } => {
                     self.pain.feel(&wound);
                     tracing::debug!(event = events::PLAYER_HURT, wound = ?wound);
                     if wound.killed {
                         tracing::info!(event = events::PLAYER_DIED);
+                        self.stage.change_character(|one| one.record.deaths += 1);
+                        self.stage.save_character();
                     }
                 }
                 Event::PortalOpened => {
@@ -686,6 +779,10 @@ impl Playing {
                     self.escape(&manager);
                 }
             }
+        }
+        let (before, now) = (self.before.player, self.raid.snapshot().player);
+        if !now.health.is_dead() && self.gone.is_none() {
+            self.count(before.position, now.position);
         }
         context::set_step(self.raid.snapshot().step);
     }
@@ -830,6 +927,8 @@ impl SceneBehavior for Playing {
             outcome: "closed",
             _in_raid: context::enter_raid(Uuid::new_v4()),
         });
+        self.earned = Earned::new(&self.stage.character());
+        self.stage.change_character(|one| one.record.raids += 1);
         let (mode, seed) = (self.mode, self.seed);
         tracing::info!(
             event = events::RAID_STARTED,
@@ -872,5 +971,6 @@ impl SceneBehavior for Playing {
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
         self.under_way = None;
+        self.stage.save_character();
     }
 }

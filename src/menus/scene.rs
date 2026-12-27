@@ -6,7 +6,7 @@ use super::Writing;
 use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
-use super::screens::{Screen, lounge};
+use super::screens::{Screen, Tab, lounge, terminal as computer};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Pictures, Session};
 use crate::content::placeholders::looks;
@@ -91,6 +91,14 @@ impl Menu {
                     Err(error) => self.stage.fail(error),
                 }
             }
+            Outcome::Spend(stat) => {
+                let spent = self.stage.change_character(|one| one.spend(stat));
+                if spent {
+                    let points = self.stage.character().stats().get(stat);
+                    tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
+                    self.stage.save_character();
+                }
+            }
             Outcome::Exit => self.stage.manager.close(),
             // Only there is something to go back to in a raid's own menu.
             Outcome::Resume | Outcome::Abandon => {}
@@ -108,7 +116,8 @@ impl Menu {
         } = &mut self.locker;
         match self.pages.screen() {
             Screen::Lounge(_) => {
-                self.pages.say(lounge::lines(&self.locker));
+                let stats = self.stage.character().stats();
+                self.pages.say(lounge::lines(&self.locker, stats));
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
                     view.show_worn(&self.locker, width);
@@ -132,13 +141,19 @@ impl Menu {
                 let line = match (name, held) {
                     (Some(name), Some(_)) => format!("{name}: R turns it"),
                     (Some(name), None) => name.into(),
-                    (None, _) => "Shift+click moves it, right click for more".into(),
+                    (None, _) => {
+                        let weight = lounge::weight(&self.locker, self.stage.character().stats());
+                        format!("{weight}   Shift+click moves things")
+                    }
                 };
                 self.pages.say(vec![line]);
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
                 return words.unwrap_or_default();
+            }
+            Screen::Terminal(Tab::Character) => {
+                self.pages.say(computer::level(&self.stage.character()));
             }
             _ => {}
         }
@@ -165,6 +180,9 @@ impl SceneBehavior for Menu {
     }
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
+        // Two raids cannot have the same meshes. The next one is made during an update, and
+        // the last would only go after that.
+        self.stage.forget(raid::NAME);
         let Some(pack) = self.stage.brought_home() else {
             return;
         };
@@ -204,7 +222,9 @@ impl SceneBehavior for Menu {
                 // Opened just now, it has not been told yet.
                 self.session
                     .update(self.pages.screen(), Input::default(), 0.0);
-                terminal.show(&self.pages, &self.session, writing, width, self.time);
+                let character = self.stage.character();
+                let seen = (&self.pages, &self.session, &character);
+                terminal.show(seen, writing, width, self.time);
             } else {
                 terminal.clear();
                 writing.show(&self.pages, &self.stage.settings(), self.time);

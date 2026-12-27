@@ -1,8 +1,9 @@
+use backup_sim::character::Character;
 use beam::{Color, Scene};
 
 use super::layout::{self, COLUMN, DETAILS, LEFT, PROMPT, RULE, TABS_TOP, WIDE};
-use super::pictures;
 use super::session::{START_UP, Session};
+use super::{character, pictures};
 use crate::content::placeholders;
 use crate::content::traders::{Good, TRADERS};
 use crate::menus::boxes::{Area, Boxes};
@@ -10,10 +11,12 @@ use crate::menus::pages::{LINE, Pages};
 use crate::menus::screens::{Screen, Tab, terminal};
 use crate::menus::writing::Writing;
 
-const DARK: Color = Color::rgb(6, 20, 12);
-const GREEN: Color = Color::rgb(128, 240, 144);
-const FAINT: Color = Color::rgb(80, 172, 100);
-const AMBER: Color = Color::rgb(255, 184, 64);
+pub(super) const DARK: Color = Color::rgb(6, 20, 12);
+pub(super) const GREEN: Color = Color::rgb(128, 240, 144);
+pub(super) const FAINT: Color = Color::rgb(80, 172, 100);
+pub(super) const AMBER: Color = Color::rgb(255, 184, 64);
+/// Green light behind something else.
+pub(super) const SHADE: Color = Color::rgb(28, 92, 50);
 const SCANLINE: Color = Color::new(0, 0, 0, 44);
 const ROLL: Color = Color::new(120, 255, 150, 16);
 const GLINT: Color = Color::new(255, 214, 140, 30);
@@ -39,9 +42,11 @@ impl Typist {
 impl View {
     /// Enough for the strips of the glass and what lies on them.
     const MOST: usize = 200;
+    /// And for a radar diagram.
+    const RADAR: usize = 400;
 
     pub fn below(scene: &Scene) -> Boxes {
-        Boxes::new(scene, Self::MOST)
+        Boxes::new(scene, Self::MOST + Self::RADAR)
     }
 
     pub fn new(scene: &Scene, below: Boxes) -> Self {
@@ -57,8 +62,7 @@ impl View {
     /// `time`, in seconds, makes things blink and roll.
     pub fn show(
         &mut self,
-        pages: &Pages,
-        session: &Session,
+        (pages, session, character): (&Pages, &Session, &Character),
         writing: &mut Writing,
         width: f32,
         time: f32,
@@ -94,6 +98,13 @@ impl View {
             }
             None => {
                 self.page(pages, session, writing, shift);
+                match pages.screen() {
+                    Screen::Terminal(Tab::Character) => {
+                        character::stats(&mut self.below, writing, pages, character, shift);
+                    }
+                    Screen::Records => character::records(writing, pages, character, shift),
+                    _ => {}
+                }
                 (left + 12.0, PROMPT)
             }
         };
@@ -138,6 +149,7 @@ impl View {
                     (left + layout::small(y).wide + 6.0, layout::LIST)
                 }
                 Screen::Order(..) => (left, layout::LIST),
+                Screen::Terminal(Tab::Character) => (left, character::LIST),
                 _ => (left, WIDE),
             };
             if let Some(good) = good.filter(|good| good.model().is_none()) {

@@ -1,0 +1,14 @@
+{
+  "_": "Opens up in what it hits, and hardly gets through anything.",
+  "id": "9mm_hollow_point",
+  "name": "9 mm hollow point",
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 55,
+  "penetration": 7,
+  "speed": 350,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 50
+}

@@ -57,6 +57,8 @@ pub struct Armour {
     pub stops: u8,
     /// How much damage it can stop until it is broken.
     pub holds: u16,
+    /// The most that a round can pierce and still be stopped.
+    pub rating: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -84,8 +86,17 @@ impl Limb {
 pub fn armour<'a>(items: impl IntoIterator<Item = &'a Item>) -> [health::Armour; 4] {
     let mut all = [health::Armour::default(); 4];
     for worn in items.into_iter().filter_map(|item| item.armour) {
-        let Armour { limb, stops, holds } = worn;
-        all[limb.rules() as usize] = health::Armour { stops, holds };
+        let Armour {
+            limb,
+            stops,
+            holds,
+            rating,
+        } = worn;
+        all[limb.rules() as usize] = health::Armour {
+            stops,
+            holds,
+            rating,
+        };
     }
     all
 }
@@ -120,6 +131,8 @@ pub struct Changes {
     /// How loud a shot is, and how bright its flash.
     pub loud: f32,
     pub flash: f32,
+    /// How fast what is fired leaves it.
+    pub speed: f32,
 }
 
 impl Default for Changes {
@@ -134,12 +147,13 @@ impl Default for Changes {
             aimed: 1.0,
             loud: 1.0,
             flash: 1.0,
+            speed: 1.0,
         }
     }
 }
 
 impl Changes {
-    fn all(&self) -> [(&'static str, f32); 9] {
+    fn all(&self) -> [(&'static str, f32); 10] {
         [
             ("shell_ms", self.shell_ms),
             ("magazine_ms", self.magazine_ms),
@@ -150,6 +164,7 @@ impl Changes {
             ("aimed", self.aimed),
             ("loud", self.loud),
             ("flash", self.flash),
+            ("speed", self.speed),
         ]
     }
 
@@ -167,6 +182,7 @@ impl Changes {
                 aimed: all.aimed * more.aimed,
                 loud: all.loud * more.loud,
                 flash: all.flash * more.flash,
+                speed: all.speed * more.speed,
             }
         })
     }

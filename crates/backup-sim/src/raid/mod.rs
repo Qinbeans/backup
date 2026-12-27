@@ -4,15 +4,16 @@ mod portal;
 mod shooting;
 mod waves;
 
-use crate::enemies::{Around, Enemy, Kind};
-use crate::health::{Limb, Medicine};
+use crate::enemies::{Around, Blow, Enemy, Kind};
+use crate::health::{Armour, Limb, Medicine};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
-use crate::player::{BODY, Loaded, Loadout, Player, Treating, Weapon};
+use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
+pub use shooting::{FLYING, Volley};
 pub use waves::{Flood, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
@@ -47,6 +48,7 @@ impl Raid {
                 wave: 0,
                 wave_since: 0,
                 portal: None,
+                flying: [None; FLYING],
             },
             paths: Vec::new(),
             waves: Vec::new(),
@@ -162,6 +164,7 @@ impl Raid {
             step,
             player,
             enemies,
+            flying,
             ..
         } = &mut self.state;
         if !player.health.is_dead() {
@@ -203,11 +206,13 @@ impl Raid {
                 if !player.stands {
                     shot.spread += IN_THE_AIR;
                 }
-                let eye = player.eye();
-                let fired = shooting::fire(&self.level, self.seed, shot, eye, command, enemies);
-                events.extend(fired);
+                let (fired, volley) = shooting::fire(self.seed, shot, player.eye(), command);
+                events.push(fired);
+                shooting::launch(flying, volley);
             }
         }
+        // What has been fired flies on, whatever becomes of whoever fired it.
+        shooting::fly(&self.level, flying, enemies, &mut events);
         for enemy in enemies.iter_mut().flatten() {
             let mut ways = self.paths.iter();
             let Some((_, paths)) = ways.find(|(body, _)| *body == enemy.kind().body) else {
@@ -220,7 +225,12 @@ impl Raid {
                 step: *step,
             };
             if let Some(blow) = enemy.step(&around, player, &mut events) {
-                let wound = player.health.hurt(blow.limb, blow.damage);
+                let Blow {
+                    limb,
+                    damage,
+                    penetration,
+                } = blow;
+                let wound = player.health.hurt(limb, damage, penetration);
                 let from = enemy.position;
                 events.push(Event::Hurt { from, wound });
             }
@@ -237,21 +247,30 @@ impl Raid {
         events
     }
 
-    /// The player has found this beside what they brought, and has it from now on. Weapons
-    /// are not among it: those they [`Self::carry`].
-    pub fn find(&mut self, found: &Loadout) {
-        let player = &mut self.state.player;
-        player.hands.find(found);
-        for (limb, armour) in Limb::ALL.into_iter().zip(found.armour) {
+    /// The player wears this armour from now on, by limb. Where it holds nothing, it stays.
+    pub fn wear(&mut self, armour: [Armour; 4]) {
+        for (limb, armour) in Limb::ALL.into_iter().zip(armour) {
             if armour.holds > 0 {
-                player.health.wear(limb, armour);
+                self.state.player.health.wear(limb, armour);
             }
         }
     }
 
+    /// The player has these magazines and loose rounds in the backpack from now on.
+    pub fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>, shells: [u16; KINDS]) {
+        self.state.player.hands.restock(magazines, shells);
+    }
+
     /// The player has this weapon in one of the two places from now on, or none there.
     pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
-        self.state.player.hands.carry(place, carried);
+        let player = &mut self.state.player;
+        let carried = carried.map(|(weapon, loaded)| (player.stats.handle(weapon), loaded));
+        player.hands.carry(place, carried);
+    }
+
+    /// What everything the player has with them weighs from now on.
+    pub fn burden(&mut self, grams: u32) {
+        self.state.player.grams = grams;
     }
 
     /// The player begins to use this, which is used up from now on. Returns whether they do:

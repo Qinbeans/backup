@@ -1,0 +1,62 @@
+{
+  "_": "See bandit_a.json for what everything means. The heavy one: slow, and hard to hurt.",
+  "id": "raider_c",
+  "name": "Raider",
+  "experience": 120,
+  "model": "raider/raider.rig.json",
+  "sounds": "bandit/sounds",
+  "voxel": 0.03,
+  "tint": [0.8, 0.8, 0.78],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 50},
+    {"item": "core:heavy_suit", "part": "heavy_suit", "loot": 50}
+  ],
+  "equipped": {
+    "item": "core:smg9",
+    "fitted": {"sight": "core:red_dot", "handguard": "core:long_shroud", "barrel": "core:long_pipe", "stock": "core:cheeky_stock"},
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:9mm_armour_piercing", "loot": 40, "count": [10, 25]},
+    {"item": "core:smg9_magazine", "loot": 100},
+    {"item": "core:smg9_magazine_armour_piercing", "loot": 60},
+    {"item": "core:slug", "loot": 40},
+    {"item": "core:medkit", "loot": 40}
+  ],
+  "health": {
+    "head": 35,
+    "torso": 90,
+    "arms": 60,
+    "legs": 60
+  },
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right", "hand_left", "hand_right"],
+    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+  },
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 0.8,
+    "hunts": 1.4,
+    "turns_per_second": 180
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 18,
+    "hears": 8,
+    "startled_ms": 500,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 12,
+    "wind_up_ms": 650,
+    "recover_ms": 1300,
+    "damage": 13,
+    "penetration": 20,
+    "hits": 38,
+    "shots": 5,
+    "between_ms": 90
+  }
+}

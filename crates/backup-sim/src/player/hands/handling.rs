@@ -1,7 +1,7 @@
 //! Firing, loading, checking what is loaded and looking a gun over.
 
-use super::weapon::{Loading, Mode, Weapon};
-use super::{Hands, Loaded, Magazine, Pressed, Shot};
+use super::weapon::{Loading, Mode, Recoil, Weapon};
+use super::{Hands, Loaded, Magazine, Pressed, Shot, TUBE};
 use crate::protocol::{Command, Event, Why};
 
 /// The key to reload checks what is loaded instead when it is held for this many steps.
@@ -57,6 +57,8 @@ impl Loaded {
     pub fn with(magazine: Magazine) -> Self {
         let mut loaded = Self {
             magazine: Some(magazine),
+            round: magazine.round,
+            last: magazine.round,
             ..Self::default()
         };
         loaded.chamber();
@@ -68,6 +70,9 @@ impl Loaded {
         if let Some(magazine) = self.magazine.as_mut().filter(|m| m.rounds > 0) {
             magazine.rounds -= 1;
             self.chambered = true;
+            let under = self.under.get_mut(usize::from(magazine.rounds));
+            let other = under.map_or(0, std::mem::take);
+            self.round = other.checked_sub(1).unwrap_or(magazine.round);
         }
     }
 
@@ -209,6 +214,7 @@ impl Hands {
         }
         self.waiting = false;
         let inside = self.inside();
+        let inside_round = inside.round;
         if pumps {
             (inside.chambered, inside.spent) = (false, true);
         } else {
@@ -219,6 +225,13 @@ impl Hands {
         // Held on, it clicks once when nothing more comes.
         self.waiting = last && automatic;
         self.cooling = weapon.between_shots;
+        let round = weapon.round(inside_round);
+        let kicks = |much: u16| (u32::from(much) * u32::from(round.kick) / 100) as u16;
+        let recoil = Recoil {
+            up: kicks(weapon.recoil.up),
+            side: kicks(weapon.recoil.side),
+            recover: weapon.recoil.recover,
+        };
         self.recovering = weapon.recoil.recover;
         self.shots = self.shots.wrapping_add(1);
         let [hip, aimed] = weapon.spread.map(u32::from);
@@ -228,12 +241,10 @@ impl Hands {
         Some(Shot {
             number: self.shots,
             weapon: self.out,
-            recoil: weapon.recoil,
+            recoil,
+            round,
             above: (u32::from(weapon.recoil.up) * u32::from(above) / recover) as u16,
             spread: ((hip * (steps - near) + aimed * near) / steps) as u16,
-            pellets: weapon.pellets,
-            pattern: weapon.pattern,
-            damage: weapon.damage,
             last,
         })
     }
@@ -259,15 +270,28 @@ impl Hands {
                 Some(Stage::MagazineIn)
             }
             Stage::MagazineIn => {
-                self.inside().magazine = self.magazines.take(kind);
+                let last = self.inside().last;
+                let mut magazine = self.magazines.take(kind, last);
+                if let Some(magazine) = &mut magazine {
+                    self.magazines.takes_place(kind, magazine.id.take());
+                }
+                let inside = self.inside();
+                inside.magazine = magazine;
+                inside.last = magazine.map_or(last, |magazine| magazine.round);
                 (!self.inside().chambered).then_some(Stage::SlideForward)
             }
             Stage::Shell => {
-                if let Some(shells) = self.shells.get_mut(usize::from(kind)) {
-                    *shells = shells.saturating_sub(1);
-                }
-                if let Some(magazine) = &mut self.inside().magazine {
-                    magazine.rounds += 1;
+                if let Some(shell) = self.next_shell(weapon) {
+                    if let Some(shells) = self.shells.get_mut(usize::from(shell)) {
+                        *shells = shells.saturating_sub(1);
+                    }
+                    let inside = self.inside();
+                    inside.last = shell;
+                    if let Some(magazine) = &mut inside.magazine {
+                        let place = usize::from(magazine.rounds).min(TUBE - 1);
+                        inside.under[place] = shell.saturating_add(1);
+                        magazine.rounds += 1;
+                    }
                 }
                 self.next(weapon).ok()
             }
@@ -358,6 +382,15 @@ impl Hands {
         self.doing = stage.map(|stage| Doing::new(stage, weapon));
     }
 
+    /// The kind of shell that goes in next, if one is carried that fits: the one that was put
+    /// in last, or else the one that most is left of.
+    fn next_shell(&self, weapon: &Weapon) -> Option<u8> {
+        let last = self.loaded[usize::from(self.out)].last;
+        let kinds = weapon.rounds.iter().flatten().map(|round| round.kind);
+        let left = kinds.filter(|&kind| self.shells(kind) > 0);
+        left.max_by_key(|&kind| (kind == last, self.shells(kind)))
+    }
+
     /// What a reload has to do now, from however the gun was left, or why it does nothing.
     fn next(&self, weapon: &Weapon) -> Result<Stage, Why> {
         let inside = self.loaded[usize::from(self.out)];
@@ -365,10 +398,10 @@ impl Hands {
         let is_full = inside.rounds() >= weapon.magazine.holds;
         match weapon.loading {
             Loading::Shells { .. } if is_full => Err(Why::Full),
-            Loading::Shells { .. } if self.shells(kind) == 0 => Err(Why::NoShells),
+            Loading::Shells { .. } if self.next_shell(weapon).is_none() => Err(Why::NoShells),
             Loading::Shells { .. } => Ok(Stage::Shell),
             Loading::Magazines { .. } => {
-                let spare = self.magazines.fullest(kind).ok_or(Why::NoSpare);
+                let spare = self.magazines.next(kind, inside.last).ok_or(Why::NoSpare);
                 match inside.magazine {
                     Some(_) if !inside.chambered && inside.rounds() > 0 => Ok(Stage::SlideForward),
                     Some(_) if is_full => Err(Why::Full),
@@ -404,7 +437,7 @@ impl Doing {
 #[cfg(test)]
 mod tests {
     use super::super::range::*;
-    use super::super::{Fullness, Weapon};
+    use super::super::{Fullness, Loadout, Weapon};
     use super::*;
 
     const REFUSED: fn(Why) -> Event = |why| Event::Refused { why };
@@ -697,7 +730,7 @@ mod tests {
         let mut range = Range::with([PUMP, PISTOL], &[]);
         range.go(FIRE, 1);
         assert_eq!(range.shots.len(), 1);
-        assert_eq!(range.shots[0].pellets, 9);
+        assert_eq!(range.shots[0].round.pellets, 9);
         assert_eq!(range.inside(), (false, Some(2)));
         assert_eq!(range.events, [], "the shell is still in it");
         // Still held, nothing more happens. Aiming goes on.
@@ -793,6 +826,40 @@ mod tests {
     }
 
     #[test]
+    fn a_tube_fires_what_was_put_in_it_last_in_first_out() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        // The four shells of the usual kind are gone, and three slugs are found.
+        range.hands.shells = std::array::from_fn(|kind| if kind == 1 { 3 } else { 0 });
+        range.click();
+        range.go(NOTHING, 30);
+        range.tap();
+        range.go(NOTHING, 20);
+        for _ in 0..3 {
+            range.click();
+            range.go(NOTHING, 30);
+        }
+        let kinds: Vec<_> = range.shots.iter().map(|shot| shot.round.kind).collect();
+        // The one in the chamber, the slug that went in on top, and the rest.
+        assert_eq!(kinds, [0, 0, 1, 0]);
+        assert!(range.shots[2].recoil.up > range.shots[1].recoil.up);
+        assert_eq!(range.hands.shells(1), 2);
+    }
+
+    #[test]
+    fn a_gun_comes_loaded_with_what_most_is_carried_of() {
+        let with = |slugs| {
+            Hands::new(&Loadout {
+                weapons: [Some(PUMP), None],
+                shells: std::array::from_fn(|kind| if kind == 1 { slugs } else { 4 }),
+                ..Loadout::default()
+            })
+        };
+        assert_eq!(with(3).loaded(0).unwrap().round, 0);
+        assert_eq!(with(4).loaded(0).unwrap().round, 0, "the usual one first");
+        assert_eq!(with(5).loaded(0).unwrap().round, 1);
+    }
+
+    #[test]
     fn empty_hands_say_so() {
         let mut hands = Hands::new(&Default::default());
         let mut events = Vec::new();
@@ -810,6 +877,8 @@ mod tests {
                 kind: 9,
                 holds: 0,
                 rounds: 0,
+                round: 7,
+                id: None,
             },
             aim_steps: 0,
             modes: [None; 2],

@@ -2,10 +2,12 @@
 //! and onto guns.
 
 mod context;
+mod digits;
 mod drag;
 mod layout;
 mod pictures;
 mod view;
+mod work;
 
 pub use drag::Drag;
 pub use view::{SAID, View, Words};

@@ -6,6 +6,7 @@
   "model": "smg9.rig.json",
   "calibre": "core:9mm",
   "magazines": ["core:smg9_magazine"],
+  "muzzle": {"round": "core:9mm", "speed": 380},
   "fire": {"modes": ["automatic", "single"], "rounds_per_minute": 900},
   "recoil": {"up": 0.65, "side": 0.3, "recover_ms": 100, "jump": 3.5, "push": 0.016},
   "spread": {"hip": 2.4, "aimed": 0.2},

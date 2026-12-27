@@ -13,7 +13,7 @@ use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 
 use super::kit::Gun;
-use super::pack::file;
+use super::pack::{self, file};
 use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
@@ -49,8 +49,14 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// From the folder of that name in the core pack.
+    /// From the folder of that name in the core pack. A magazine is a piece of its weapon.
     pub fn load(folder: &str) -> Result<Self> {
+        let magazine = folder.strip_prefix("magazines/");
+        if let Some(name) = magazine.filter(|name| !name.contains('/')) {
+            let magazine = pack::Magazine::load(&format!("core:{name}"))?;
+            let weapon = pack::name(&magazine.part_of)?;
+            return Self::load(&format!("weapons/{weapon}"))?.only("magazine");
+        }
         let rig = path(folder, "rig.json")?;
         if rig.is_file() {
             return rig::read(&rig);
@@ -87,6 +93,30 @@ impl Shape {
                 joint: Vec3::ZERO,
             }],
         })
+    }
+
+    /// Only this piece and what is on it.
+    fn only(mut self, name: &str) -> Result<Self> {
+        let is_it = |piece: &Piece| piece.name == name;
+        let it = self.pieces.iter().position(is_it);
+        let it = it.with_context(|| format!("there is no piece {name}"))?;
+        let mut numbers = BTreeMap::new();
+        let mut pieces = Vec::new();
+        for (number, mut piece) in std::mem::take(&mut self.pieces).into_iter().enumerate() {
+            let on = piece.parent.and_then(|on| numbers.get(&on).copied());
+            if number == it || on.is_some() {
+                piece.parent = on;
+                numbers.insert(number, pieces.len());
+                pieces.push(piece);
+            }
+        }
+        self.pieces = pieces;
+        let points = std::mem::take(&mut self.points).into_iter();
+        let kept = points.filter_map(|(name, (on, at))| Some((name, (*numbers.get(&on)?, at))));
+        self.points = kept.collect();
+        self.clips.clear();
+        self.enclose();
+        Ok(self)
     }
 
     pub fn point(&self, name: &str) -> Option<[f32; 3]> {
@@ -235,6 +265,17 @@ pub fn with_fitted(gun: &Gun) -> Result<Model> {
     Ok(Shape::of_gun(gun)?.whole())
 }
 
+/// What is on the tiles of a magazine or of loose rounds: a still picture, as the models of
+/// those are too dark and fine for that. On a magazine that is not empty lies one of its rounds.
+pub fn still(folder: &str, round: Option<&str>) -> Result<Model> {
+    let mut shape = Shape::load(&format!("{folder}/tile"))?;
+    if let Some(round) = round {
+        let round = format!("{round}/tile_round");
+        shape.fit("round", &round, Shape::load(&round)?)?;
+    }
+    Ok(shape.whole())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,6 +336,19 @@ mod tests {
         }
         let back = goes("reload", "magazine", below, clip.seconds());
         assert!(back.length() < 1e-3, "{back:?}");
+    }
+
+    #[test]
+    fn a_magazine_looks_like_the_one_in_its_gun() {
+        for name in ["g9", "smg9"] {
+            let gun = Shape::load(&format!("weapons/{name}")).unwrap();
+            let own = Shape::load(&format!("magazines/{name}_magazine")).unwrap();
+            assert_eq!(own.pieces[0].name, "magazine");
+            assert!(own.pieces.iter().any(|piece| piece.name == "round"));
+            assert!(own.size[1] < gun.size[1] && own.size[2] < gun.size[2]);
+            let low = |i: usize| own.pieces.iter().map(|piece| piece.at[i]).min();
+            assert_eq!([0, 1, 2].map(low), [Some(0); 3], "nothing is around it");
+        }
     }
 
     #[test]

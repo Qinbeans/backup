@@ -29,6 +29,8 @@ pub struct Npc {
     _comment: Option<Value>,
     pub id: String,
     pub name: String,
+    /// What somebody learns from killing one.
+    pub experience: u32,
     /// Beside this file, and several can share one. Its point `feet` is on the floor between
     /// its feet, and `hand` where it holds things.
     model: String,
@@ -65,6 +67,9 @@ pub struct Carried {
     pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
     loot: u8,
+    /// If it is rounds or a magazine: the least and the most there are of them. All that there
+    /// can be, if it does not say.
+    count: Option<[u16; 2]>,
 }
 
 fn plain() -> [f32; 3] {
@@ -100,6 +105,8 @@ struct Attack {
     wind_up_ms: u32,
     recover_ms: u32,
     damage: u16,
+    /// What its blows or shots get through armour with.
+    penetration: u8,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
     hits: Option<u8>,
     /// And how many it fires one after another, with this much time from one to the next.
@@ -115,6 +122,15 @@ fn one() -> u8 {
 
 fn steps(ms: u32) -> u16 {
     (ms * STEP_RATE).div_ceil(1000) as u16
+}
+
+impl Carried {
+    /// How many there are, at most `most`, for this chance.
+    pub fn count(&self, most: u16, chance: u64) -> u16 {
+        let [least, up_to] = self.count.unwrap_or([most; 2]);
+        let more = u64::from(up_to.saturating_sub(least)) + 1;
+        (least + Rng::new(chance).below(more as u32) as u16).min(most)
+    }
 }
 
 impl Npc {
@@ -294,6 +310,7 @@ impl Npc {
                 wind_up: steps(self.attack.wind_up_ms),
                 recover: steps(self.attack.recover_ms),
                 damage: self.attack.damage,
+                penetration: self.attack.penetration,
                 hits: self.attack.hits,
                 shots: self.attack.shots,
                 between: steps(self.attack.between_ms),

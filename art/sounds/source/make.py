@@ -6,7 +6,7 @@ from zlib import crc32
 import soundfile as sf
 
 from guns import SOUNDS, case
-from npcs import BANDIT, portal_hum, portal_open, portal_through, rustle, swarm
+from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from steps import land, step
 from synth import ps1, trim
 
@@ -41,6 +41,7 @@ def main(out):
     save(out / "sounds/portal", "swarm", swarm(seed("swarm")), 0.90)
     for k in range(3):
         save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
+        save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
     for floor in ("concrete", "metal", "wood"):
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)

@@ -8,7 +8,7 @@ lives there, wave after wave. After each one the lift has power for a moment. Le
 what you found, or stay for one more? If you die, what you carried is gone. The radio says
 backup is on its way.
 
-**Status:** a first demo. There are menus, a stash to pack, four guns, and one room with two
+**Status:** a first demo. There are menus, a stash to pack, five guns, and one room with two
 bandits in it. Kill both and a way out opens. Take it, or see who comes when you stay.
 
 ## Development
@@ -34,8 +34,8 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | W, A, S, D and the mouse | walk and look around |
 | Shift | hold to sprint, for as long as your breath lasts |
 | Space | jump; onto something waist-high, keep going towards it |
-| C | crouch: slower, quieter and steadier; press it again to get up |
-| X | lie down, and get up again |
+| Control | crouch: slower, quieter and steadier; press it again to get up, or hold it to crouch only that long |
+| Z | lie down, and get up again |
 | Q, E | hold to lean to the left or right |
 | Left mouse button | fire; hold it for an automatic |
 | Right mouse button | hold to aim |
@@ -46,7 +46,7 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
-| Right click | on a thing: a list of what can be done with it, such as using a medkit |
+| Right click | on a thing: a list of what can be done with it, such as using a medkit, loading or unloading a magazine, or throwing it away |
 | Escape | menu |
 
 Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does
@@ -70,7 +70,8 @@ backpack, and drag that back onto the tiles to take it off.
 look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
-`~/.config/backup/`, and the stash in `~/.local/share/backup/`.
+`~/.config/backup/`, and the stash and the character
+in `~/.local/share/backup/`. `--experience 700` starts as somebody with that much, who is not saved.
 
 ## Plans
 

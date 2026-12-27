@@ -247,9 +247,11 @@ mod tests {
     fn a_magazine_shows_roughly_what_is_in_it() {
         let shown = |rounds| {
             let magazine = Some(Magazine {
+                id: None,
                 kind: 0,
                 holds: 15,
                 rounds,
+                round: 0,
             });
             let fills = (1..=FILLS).filter(|&n| Belongs::Fill(n).is_seen(magazine));
             (Belongs::Round.is_seen(magazine), fills.collect::<Vec<_>>())

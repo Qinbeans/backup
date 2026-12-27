@@ -35,6 +35,8 @@ pub struct Attack {
     pub wind_up: u16,
     pub recover: u16,
     pub damage: u16,
+    /// What it gets through armour with.
+    pub penetration: u8,
     /// If it shoots instead: how many of a hundred shots hit somebody close by who stands
     /// still.
     pub hits: Option<u8>,

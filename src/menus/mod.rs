@@ -4,6 +4,7 @@ mod booth;
 mod boxes;
 pub mod input;
 pub mod pages;
+mod radar;
 pub mod scene;
 pub mod screens;
 pub mod stash;

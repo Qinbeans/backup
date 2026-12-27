@@ -4,18 +4,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, anyhow};
 use backup_sim::health::{Health, Limb};
-use backup_sim::player::{Loaded, Magazine, Weapon};
+use backup_sim::player::{Hands, Loaded, Magazine, Weapon};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Scene};
 
 use crate::content::kit::{Gun, Kit};
-use crate::content::pack::{Medicine, Npc};
-use crate::content::placeholders;
+use crate::content::pack::{self, Medicine, Npc};
+use crate::content::placeholders::{self, Loads};
 use crate::menus::input::Input;
 use crate::menus::stash::{Drag, SAID, View, Words};
 use crate::stage::Stage;
-use crate::storage::stash::Locker;
+use crate::storage::stash::{Locker, Stock};
 
 /// The tiles of a body.
 pub const ROOM: Size = Size::new(7, 7);
@@ -121,8 +121,13 @@ pub struct Search {
     floors: Vec<Vec3>,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
-    /// What the rules know of. It stays where it is.
+    /// The armour that the rules know of. It stays where it is.
     kit: BTreeSet<Id>,
+    /// What each magazine is called with a kind of round in it, and each kind of loose ones, by
+    /// their numbers in the rules.
+    kinds: Kinds,
+    /// What guns can be loaded with is not what the rules know any more.
+    has_restocked: bool,
     /// The weapons that they know of. Those can be changed.
     weapons: [Option<(Id, Gun)>; 2],
     /// What is in guns that are not in the player's hands. Others are full, as from home.
@@ -131,25 +136,49 @@ pub struct Search {
     wait: f32,
     /// Why something was not used, and the seconds for which that is still said.
     said: Option<(&'static str, f32)>,
+    /// A round has just gone into a magazine or come out of one.
+    clicked: bool,
     /// The pictures are of something else.
     has_changed: bool,
     drag: Drag,
     view: Option<View>,
 }
 
-/// What of it the rules know of.
+/// The armour, which the rules know of.
 fn kit(pack: &Locker) -> BTreeSet<Id> {
-    let things = pack
-        .stash
-        .things()
-        .filter(|(_, packed)| match packed.place {
-            Place::Worn(slot) => slot != Slot::Backpack && !WEAPONS.contains(&slot),
-            Place::Tiles { grid, .. } => {
-                grid == Grid::Backpack && placeholders::loads(&packed.item.kind).is_some()
-            }
-            Place::Fitted { .. } => false,
-        });
+    let things = pack.stash.things().filter(|(_, packed)| {
+        matches!(packed.place, Place::Worn(slot)
+            if slot != Slot::Backpack && !WEAPONS.contains(&slot))
+    });
     things.map(|(id, _)| id).collect()
+}
+
+/// The kinds of things that the rules only know by numbers.
+#[derive(Default)]
+struct Kinds {
+    /// By the kind of magazine and that of the round in it.
+    magazines: BTreeMap<(u8, u8), &'static str>,
+    rounds: BTreeMap<usize, &'static str>,
+}
+
+impl Kinds {
+    fn load() -> Result<Self> {
+        let mut all = Self::default();
+        for (kind, loads) in placeholders::loading() {
+            match loads {
+                Loads::Magazine(magazine, round) => {
+                    let magazine = pack::number("magazines", magazine)?;
+                    let round = pack::number("ammo", round)?;
+                    all.magazines.insert((magazine, round), kind);
+                }
+                Loads::Rounds(round) => {
+                    let round = usize::from(pack::number("ammo", round)?);
+                    all.rounds.insert(round, kind);
+                }
+            }
+        }
+        Ok(all)
+    }
 }
 
 /// The weapons that are worn, with everything on them.
@@ -161,11 +190,14 @@ fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
 }
 
 impl Search {
-    pub fn new(pack: Locker) -> Self {
-        Self {
+    pub fn new(pack: Locker) -> Result<Self> {
+        Ok(Self {
+            kinds: Kinds::load()?,
+            has_restocked: false,
             bodies: BTreeMap::new(),
             floors: Vec::new(),
             said: None,
+            clicked: false,
             has_changed: false,
             open: None,
             kit: kit(&pack),
@@ -175,6 +207,69 @@ impl Search {
             wait: FINDS,
             drag: Drag::default(),
             view: None,
+        })
+    }
+
+    /// What guns can be loaded with, from the backpack.
+    pub fn stock(&self) -> Result<Stock> {
+        self.pack.stock()
+    }
+
+    /// The same, if it has changed since the last time that this was asked.
+    pub fn restocked(&mut self) -> Result<Option<Stock>> {
+        let changed = std::mem::take(&mut self.has_restocked);
+        changed.then(|| self.stock()).transpose()
+    }
+
+    /// Whether a round has just gone into a magazine or come out of one.
+    pub fn has_clicked(&mut self) -> bool {
+        std::mem::take(&mut self.clicked)
+    }
+
+    /// Write down what the player has fired and loaded since.
+    pub fn keep_count(&mut self, hands: &Hands) {
+        let stash = &mut self.pack.stash;
+        let known: BTreeMap<u32, Magazine> =
+            (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
+        let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Backpack);
+        let there: Vec<(Id, Option<Loads>)> = stash
+            .things()
+            .filter(|(_, packed)| in_pack(packed.place))
+            .map(|(id, packed)| (id, placeholders::loads(&packed.item.kind)))
+            .collect();
+        for (id, loads) in there {
+            if !matches!(loads, Some(Loads::Magazine(..))) {
+                continue;
+            }
+            let Some(magazine) = known.get(&id) else {
+                // It is in a gun, and nothing came out for it.
+                self.has_changed |= stash.use_up(id, &self.pack.catalogue).is_ok();
+                continue;
+            };
+            if let Some(kind) = self.kinds.magazines.get(&(magazine.kind, magazine.round)) {
+                stash.set_rounds(id, kind, magazine.rounds.into());
+            }
+        }
+        for (number, kind) in &self.kinds.rounds {
+            let loose = stash.things().filter(|(_, p)| in_pack(p.place));
+            let loose = loose.filter(|(_, p)| p.item.kind == *kind);
+            let count: u16 = loose.map(|(_, p)| p.item.count).sum();
+            let gone = count.saturating_sub(hands.shells(*number as u8));
+            stash.use_rounds(kind, Grid::Backpack, gone);
+        }
+        // What came out of a gun when none went in lies in the hands until there is room for it.
+        if hands.doing().is_some() {
+            return;
+        }
+        for magazine in hands.magazines().iter().filter(|m| m.id.is_none()) {
+            let kind = self.kinds.magazines.get(&(magazine.kind, magazine.round));
+            let Some(kind) = kind else { continue };
+            let item = Item {
+                kind: (*kind).into(),
+                count: magazine.rounds.into(),
+            };
+            let added = stash.add_anywhere(&item, Grid::Backpack, &self.pack.catalogue);
+            self.has_restocked |= added.is_ok();
         }
     }
 
@@ -187,6 +282,16 @@ impl Search {
     /// Everything that the player has now, to take home.
     pub fn into_pack(self) -> Locker {
         self.pack
+    }
+
+    /// How many of each kind the player has with them.
+    pub fn carried(&self) -> BTreeMap<String, usize> {
+        self.pack.carried()
+    }
+
+    /// What the player has with them weighs so much, in grams.
+    pub fn grams(&self) -> u32 {
+        self.pack.grams()
     }
 
     pub fn is_open(&self) -> bool {
@@ -298,8 +403,15 @@ impl Search {
                 continue;
             }
             let kind = placeholders::kind(&thing.item)?;
-            let id = lay_down(&mut body.things, kind, &self.pack)
-                .ok_or_else(|| anyhow!("there is no room on the body for {kind}"))?;
+            let mut item = self.pack.catalogue.new_item(kind);
+            if item.count > 0 {
+                let chance = chance ^ u64::from(body.things.things().count() as u32) << 16;
+                item.count = thing.count(item.count, chance);
+            }
+            let id = body
+                .things
+                .add_anywhere(&item, Grid::Stash, &self.pack.catalogue)
+                .map_err(|_| anyhow!("there is no room on the body for {kind}"))?;
             if placeholders::weapons().any(|gun| gun == kind) {
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 body.inside.insert(id, Inside::Percent(percent as u8));
@@ -319,7 +431,11 @@ impl Search {
         let Locker {
             stash, catalogue, ..
         } = &mut self.pack;
-        self.has_changed |= self.drag.update(input, stash, catalogue, delta);
+        let was_at_work = self.drag.work.is_some();
+        let moved = self.drag.update(input, stash, catalogue, delta);
+        self.has_changed |= moved;
+        self.has_restocked |= moved;
+        self.clicked |= moved && was_at_work;
         let said = self.said.map(|(words, left)| (words, left - delta));
         self.said = said.filter(|(_, left)| *left > 0.0);
         let next = self.pack.unknown.first().copied()?;
@@ -365,7 +481,7 @@ impl Search {
         let held = self.drag.held.map(|held| held.id);
         let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
         let named = named.filter(|id| !self.pack.unknown.contains(id));
-        let name = named.and_then(|id| Some(placeholders::looks(&stash.get(id)?.item.kind).name));
+        let name = named.and_then(|id| Some(self.pack.named(&stash.get(id)?.item)));
         let searching = !self.pack.unknown.is_empty();
         let title = if searching {
             "Searching..."
@@ -376,15 +492,24 @@ impl Search {
             }
         };
         words.push(Words::plain(title, (14.0, 34.0)));
-        words.push(Words::plain(name.unwrap_or("Tab  Done"), (160.0, 34.0)));
+        words.push(Words::plain(
+            name.as_deref().unwrap_or("Tab  Done"),
+            (160.0, 34.0),
+        ));
         let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));
+        let on = self
+            .drag
+            .work
+            .as_ref()
+            .and_then(|work| stash.get(work.on()));
+        let working = on.map(|packed| self.pack.named(&packed.item));
         let kind = named.and_then(|id| Some(&stash.get(id)?.item.kind));
         let is_gun = kind.is_some_and(|kind| placeholders::weapons().any(|gun| gun == kind));
         let place = named.and_then(|id| Some(stash.get(id)?.place));
         let is_worn = matches!(place, Some(Place::Worn(_)));
         let note = (is_gun && !is_worn).then(|| "Put it on to use it".into());
         let said = self.said.map(|(words, _)| words.to_owned());
-        if let Some(note) = said.or(treating).or(note) {
+        if let Some(note) = said.or(treating).or(working).or(note) {
             words.retain(|words| words.at != SAID);
             words.push(Words::plain(&note, SAID));
         }
@@ -414,6 +539,7 @@ impl Search {
         for id in there {
             let taken = self.pack.stash.quick_move(id, &self.pack.catalogue);
             self.has_changed |= taken.is_ok();
+            self.has_restocked |= taken.is_ok();
         }
     }
 
@@ -487,22 +613,6 @@ impl Search {
     }
 }
 
-/// On the first free tiles.
-fn lay_down(things: &mut Stash, kind: &str, pack: &Locker) -> Option<Id> {
-    let places = (0..ROOM.high).flat_map(|y| (0..ROOM.wide).map(move |x| (x, y)));
-    let mut added = places.filter_map(|(x, y)| {
-        let place = Place::Tiles {
-            grid: Grid::Stash,
-            x,
-            y,
-            turned: false,
-        };
-        let item = Item { kind: kind.into() };
-        things.add(item, place, &pack.catalogue).ok()
-    });
-    added.next()
-}
-
 #[cfg(test)]
 mod tests {
     use backup_sim::health::Armour;
@@ -510,11 +620,15 @@ mod tests {
     use super::*;
 
     fn search() -> Search {
-        Search::new(Locker::unsaved().unwrap().taken_along(ROOM).unwrap())
+        Search::new(Locker::unsaved().unwrap().taken_along(ROOM).unwrap()).unwrap()
     }
 
     fn holds(head: u16, torso: u16) -> Health {
-        let armour = |holds| Armour { stops: 50, holds };
+        let armour = |holds| Armour {
+            stops: 50,
+            holds,
+            rating: 22,
+        };
         let none = Armour::default();
         Health::new(Health::PERSON, [armour(head), armour(torso), none, none])
     }
@@ -548,6 +662,23 @@ mod tests {
     }
 
     #[test]
+    fn there_is_room_on_every_body_for_all_that_it_has() {
+        let raid = crate::content::pack::Raid::load("factory").unwrap();
+        let cast = crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap();
+        let mut ids: Vec<_> = cast.npcs.iter().map(|npc| npc.id.as_str()).collect();
+        ids.sort_unstable();
+        let all = [
+            "bandit_a", "bandit_b", "bandit_c", "raider_a", "raider_b", "raider_c",
+        ];
+        assert_eq!(ids, all);
+        let search = search();
+        for npc in &cast.npcs {
+            let chance = chance(std::slice::from_ref(npc));
+            search.body(npc, &holds(1, 1), chance).unwrap();
+        }
+    }
+
+    #[test]
     fn two_bodies_are_searched_and_what_helps_counts_at_once() {
         let npcs = ["bandit_a", "bandit_b"].map(|id| Npc::load(id).unwrap());
         let chance = chance(&npcs);
@@ -567,8 +698,10 @@ mod tests {
         let all = [
             "Backpack",
             "G9",
-            "G9 magazine",
-            "G9 magazine",
+            "9 mm ball",
+            "G9 magazine, ball",
+            "G9 magazine, hollow point",
+            "G9 magazine, subsonic",
             "Medkit",
             "Bandage",
         ];
@@ -579,7 +712,7 @@ mod tests {
         let expected = [("backpack", false), ("held", true)];
         assert_eq!((who, seen.collect::<Vec<_>>()), (1, expected.to_vec()));
         let found = search.close([None; 2]).unwrap();
-        assert_eq!(found.kit.magazines, ["core:g9_magazine"]);
+        assert_eq!(search.stock().unwrap().magazines.len(), 1);
         assert!(found.weapons.is_empty(), "they are the same");
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
@@ -587,15 +720,24 @@ mod tests {
         for _ in 0..25 {
             search.update(&Input::default(), 0.1);
         }
-        assert_eq!(search.pack.unknown.len(), 3);
+        assert_eq!(search.pack.unknown.len(), 6);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
         let found = search.close([None; 2]).unwrap().kit;
         assert_eq!(found.armour, ["items/vest"]);
-        assert!(found.magazines.is_empty(), "it was told before");
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
-        assert_eq!(search.pack.unknown.len(), 3);
-        assert_eq!(find_all(&mut search), ["Bandage", "Scrap", "Wiring"]);
+        assert_eq!(search.pack.unknown.len(), 6);
+        assert_eq!(
+            find_all(&mut search),
+            [
+                "9 mm ball",
+                "Bandage",
+                "Scrap",
+                "Wiring",
+                "00 buck",
+                "Flechette"
+            ]
+        );
         assert_eq!(
             search.close([None; 2]).unwrap().kit,
             Kit {
@@ -624,6 +766,42 @@ mod tests {
             let there = search.pack.gun(gun).unwrap();
             assert_eq!(Some(there), npcs[0].gun().unwrap());
         }
+    }
+
+    #[test]
+    fn a_raider_now_and_then_has_a_saba_and_there_is_room_for_all_of_it() {
+        let npcs = [Npc::load("raider_a").unwrap()];
+        let has = |seed: u64, id: &str| npcs[0].loot(seed).any(|thing| thing.item == id);
+        let with = (0..1000).filter(|&seed| has(seed, "core:saba")).count();
+        assert!((20..120).contains(&with), "{with} of 1000");
+        let all =
+            (0..1_000_000).find(|&seed| npcs[0].loot(seed).count() == npcs[0].things().count());
+        // Or else one with everything that matters.
+        let most = |seed| {
+            [
+                "core:saba",
+                "core:saba_magazine",
+                "core:smg9_magazine",
+                "core:medkit",
+            ]
+            .iter()
+            .all(|id| has(seed, id))
+                && has(seed, "core:plate_carrier")
+                && has(seed, "core:combat_helmet")
+        };
+        let seed = all
+            .or_else(|| (0..10_000_000).find(|&seed| most(seed)))
+            .unwrap();
+        let mut search = search();
+        search.begin(0, &npcs[0], &holds(9, 9), seed).unwrap();
+        let found = find_all(&mut search);
+        assert!(found.contains(&"Saba") && found.contains(&"Saba magazine, 00 buck"));
+        put(&mut search, "saba", Place::Worn(Slot::SecondWeapon));
+        let mut found = search.close([None; 2]).unwrap();
+        let (_, armed) = found.weapons.pop().unwrap();
+        let armed = armed.unwrap();
+        assert_eq!(armed.gun, Gun::plain("weapons/saba"));
+        assert!(armed.loaded.magazine.unwrap().rounds <= 8);
     }
 
     #[test]
@@ -683,9 +861,7 @@ mod tests {
         let here = Vec3::new(1.0, 0.0, 1.0);
         search.begin_at(here).unwrap();
         assert!(search.seen().is_none(), "it is nobody");
-        let bandage = Item {
-            kind: "placeholder:bandage".into(),
-        };
+        let bandage = search.pack.catalogue.new_item("placeholder:bandage");
         let place = Place::Tiles {
             grid: Grid::Stash,
             x: 0,
@@ -720,5 +896,75 @@ mod tests {
         let mut search = search();
         search.begin(0, &npcs[0], &holds(0, 45), chance).unwrap();
         assert!(!find_all(&mut search).contains(&"Helmet"));
+    }
+
+    #[test]
+    fn a_magazine_that_is_used_goes_back_with_what_is_left_in_it() {
+        use backup_sim::level::rooms::test_room;
+        use backup_sim::protocol::Command;
+        use backup_sim::raid::Raid;
+
+        let npcs = [Npc::load("bandit_b").unwrap()];
+        let chance = chance(&npcs);
+        let mut search = search();
+        search.begin(0, &npcs[0], &holds(0, 0), chance).unwrap();
+        find_all(&mut search);
+        put(&mut search, "backpack", Place::Worn(Slot::Backpack));
+        let place = Place::Tiles {
+            grid: Grid::Backpack,
+            x: 2,
+            y: 1,
+            turned: false,
+        };
+        put(&mut search, "g9_magazine", place);
+        search.close([None; 2]).unwrap();
+        let there = |search: &Search| {
+            let mut things = search.pack.stash.things();
+            let (_, packed) = things.find(|(_, p)| p.place == place).unwrap();
+            packed.item.clone()
+        };
+        let carried = there(&search).count;
+        assert!((1..=15).contains(&carried));
+
+        let mut loadout = search.pack.kit().rules().unwrap();
+        let Stock { magazines, shells } = search.stock().unwrap();
+        assert_eq!(magazines.len(), 1);
+        loadout.magazines = backup_sim::player::Magazines::new(magazines);
+        loadout.shells = shells;
+        let mut raid = Raid::new(test_room(1), 1, &loadout);
+        let mut wait = |raid: &mut Raid, command: Command, steps| {
+            for _ in 0..steps {
+                raid.step(&command);
+            }
+            search.keep_count(&raid.snapshot().player.hands);
+        };
+        let (fire, reload) = (
+            Command {
+                fire: true,
+                ..Command::default()
+            },
+            Command {
+                reload: true,
+                ..Command::default()
+            },
+        );
+        wait(&mut raid, Command::default(), 120);
+        for _ in 0..3 {
+            wait(&mut raid, fire, 2);
+            wait(&mut raid, Command::default(), 40);
+        }
+        wait(&mut raid, reload, 3);
+        wait(&mut raid, Command::default(), 300);
+        let loaded = raid.snapshot().player.hands.loaded(0).unwrap();
+        assert_eq!(u16::from(loaded.magazine.unwrap().rounds), carried);
+        let used = there(&search);
+        assert_eq!(
+            (used.kind.as_str(), used.count),
+            ("placeholder:g9_magazine", 11),
+            "one of them was in the gun already"
+        );
+        assert_eq!(search.pack.named(&used), "G9 magazine, ball: 11 of 15");
+        // It is saved like that, and it is the one that comes next.
+        assert_eq!(search.stock().unwrap().magazines[0].rounds, 11);
     }
 }

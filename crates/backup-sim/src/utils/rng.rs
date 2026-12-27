@@ -1,5 +1,5 @@
 /// The only randomness in the rules: SplitMix64, which is small and never changes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rng {
     state: u64,
 }
@@ -7,6 +7,11 @@ pub struct Rng {
 impl Rng {
     pub const fn new(seed: u64) -> Self {
         Self { state: seed }
+    }
+
+    /// Where it is, to compare it by.
+    pub(crate) fn state(self) -> u64 {
+        self.state
     }
 
     pub fn next_u64(&mut self) -> u64 {

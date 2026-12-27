@@ -1,0 +1,14 @@
+{
+  "_": "Slower than sound, so much quieter, most of all with a silencer.",
+  "id": "9mm_subsonic",
+  "name": "9 mm subsonic",
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 36,
+  "penetration": 14,
+  "speed": 300,
+  "pattern": 1.0,
+  "recoil": 0.85,
+  "loud": 1.0,
+  "stack": 50
+}
