@@ -165,6 +165,7 @@ impl Sounds {
                 Source::EnemyGun(_) => volume * CARRIES,
                 _ => volume,
             };
+            let volume = volume * cue.loud;
             let from = cue.at.map(|at| from_here(ears, yaw, at));
             if bank.play_from(cue.name, volume, from) {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = cue.name);

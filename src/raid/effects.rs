@@ -8,6 +8,10 @@ use backup_sim::protocol::{Event, Why};
 const FLASHES: u64 = 3;
 /// Seconds until something that snapped into place is still again.
 const NUDGING: f32 = 0.12;
+/// Seconds that knees take to give way and straighten, and how fast one has to come down for
+/// them to give way all the way, in metres a second.
+const LANDING: f32 = 0.28;
+const HARD: f32 = 9.0;
 /// Seconds for which words stay.
 const SAID_FOR: f32 = 1.6;
 
@@ -25,6 +29,8 @@ pub struct Effects {
     shots: u32,
     /// Seconds left, and how strong it is.
     nudged: (f32, f32),
+    /// The same for coming down from a jump.
+    landed: (f32, f32),
     said: Option<(&'static str, f32)>,
 }
 
@@ -40,6 +46,9 @@ impl Effects {
                     weapon,
                     last,
                 });
+            }
+            Event::Landed { speed, .. } => {
+                self.landed = (LANDING, (speed / HARD).min(1.0));
             }
             Event::DryFired => self.nudged = (NUDGING, -0.3),
             Event::Handled { stage } => match stage {
@@ -87,6 +96,7 @@ impl Effects {
             | Event::Hurt { .. }
             | Event::Escaped
             | Event::Footstep { .. }
+            | Event::Jumped
             | Event::Bumped { .. }
             | Event::Struck { .. }
             | Event::Ejected => {}
@@ -100,6 +110,7 @@ impl Effects {
     /// Let `delta` seconds pass.
     pub fn update(&mut self, delta: f32) {
         self.nudged.0 = (self.nudged.0 - delta).max(0.0);
+        self.landed.0 = (self.landed.0 - delta).max(0.0);
         self.said = self.said.map(|(words, left)| (words, left - delta));
         self.said = self.said.filter(|(_, left)| *left > 0.0);
     }
@@ -133,6 +144,12 @@ impl Effects {
     pub fn nudged(&self) -> f32 {
         let (left, much) = self.nudged;
         left / NUDGING * much
+    }
+
+    /// How far the knees give way, from 0 to 1.
+    pub fn dipped(&self) -> f32 {
+        let (left, much) = self.landed;
+        (left / LANDING * std::f32::consts::PI).sin().max(0.0) * much
     }
 
     pub fn said(&self) -> Option<&'static str> {

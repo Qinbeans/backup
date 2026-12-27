@@ -34,15 +34,20 @@ impl Snapshot {
         let Player {
             position,
             velocity,
+            rising,
+            stands,
             walked,
             touching,
+            eyes,
             leaning,
+            running,
             hands,
             health,
             treating,
         } = player;
         let floats = [
             position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, *walked,
+            *rising, *eyes,
         ];
         let floats = floats.into_iter().chain(leaning.numbers());
         let enemies = enemies.iter().flatten().flat_map(Enemy::numbers);
@@ -51,8 +56,9 @@ impl Snapshot {
         step.to_le_bytes()
             .into_iter()
             .chain(floats.flat_map(|f| f.to_bits().to_le_bytes()))
-            .chain([u8::from(*touching), *wave])
+            .chain([u8::from(*touching), u8::from(*stands), *wave])
             .chain(wave_since.to_le_bytes())
+            .chain(running.numbers().into_iter().flat_map(u32::to_le_bytes))
             .chain(hands.numbers().flat_map(u32::to_le_bytes))
             .chain(health.numbers().flat_map(u32::to_le_bytes))
             .chain(treating.flat_map(u32::to_le_bytes))

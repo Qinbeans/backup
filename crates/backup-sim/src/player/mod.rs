@@ -3,6 +3,8 @@
 mod hands;
 mod leaning;
 mod movement;
+mod posture;
+mod running;
 mod treating;
 
 use crate::health::Health;
@@ -17,6 +19,8 @@ pub use hands::{
 };
 pub use leaning::Leaning;
 pub use movement::WALK_SPEED;
+pub use posture::Posture;
+pub use running::Running;
 pub use treating::Treating;
 
 pub const BODY: Body = Body {
@@ -24,20 +28,27 @@ pub const BODY: Body = Body {
     height: 1.8,
 };
 
-/// Height of the eyes above the feet.
+/// Height of the eyes above the feet, standing.
 pub const EYE_HEIGHT: f32 = 1.65;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Player {
     /// Between the feet, in metres.
     pub position: Vec3,
-    /// In metres a second.
+    /// Over the ground, in metres a second.
     pub velocity: Vec3,
+    /// How fast they go up, or down if it is less than 0.
+    pub(crate) rising: f32,
+    /// Whether there is something under their feet.
+    pub stands: bool,
     /// How far they have walked in all, which is what steps are counted from.
     pub walked: f32,
     /// Whether they are pushing against something.
     pub(crate) touching: bool,
+    /// How high their eyes are above their feet now.
+    pub(crate) eyes: f32,
     pub leaning: Leaning,
+    pub running: Running,
     pub hands: Hands,
     pub health: Health,
     /// What they are doing about that.
@@ -49,9 +60,13 @@ impl Player {
         Self {
             position: level.spawn,
             velocity: Vec3::ZERO,
+            rising: 0.0,
+            stands: true,
             walked: 0.0,
             touching: false,
+            eyes: EYE_HEIGHT,
             leaning: Leaning::default(),
+            running: Running::default(),
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour),
             treating: None,
@@ -64,6 +79,6 @@ impl Player {
 
     /// Where the eye is without leaning.
     fn upright(&self) -> Vec3 {
-        self.position + Vec3::new(0.0, EYE_HEIGHT, 0.0)
+        self.position + Vec3::new(0.0, self.eyes, 0.0)
     }
 }

@@ -10,6 +10,8 @@ use crate::menus::{Area, Boxes};
 const FADES: f32 = 0.45;
 /// Seconds to fall down dead.
 const FALLS: f32 = 0.7;
+/// How wide the line for all of one's breath is.
+const BREATH: f32 = 70.0;
 /// Seconds after which one can leave.
 const LIES: f32 = 1.8;
 
@@ -81,6 +83,29 @@ impl Pain {
             fill(width - deep, deep, deep, high - deep * 2.0, strong);
         }
     }
+}
+
+/// How much breath is left, as a thin line at the bottom. With all of it there is none.
+pub fn breath(left: f32, boxes: &mut Boxes, width: f32) {
+    if left >= 1.0 {
+        return;
+    }
+    let (x, y) = ((width - BREATH) / 2.0, PICTURE_HEIGHT as f32 - 7.0);
+    let mut line = |wide, color| {
+        let high = 2.0;
+        boxes.fill(Area { x, y, wide, high }, color);
+    };
+    line(BREATH, Color::new(0, 0, 0, 120));
+    let short = left < 0.25;
+    let color = if short {
+        (190, 70, 40)
+    } else {
+        (200, 196, 180)
+    };
+    line(
+        (BREATH * left).round(),
+        Color::new(color.0, color.1, color.2, 190),
+    );
 }
 
 /// Everything turns green on the way out, and then black. `part` is how far that is.

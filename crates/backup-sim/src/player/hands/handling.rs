@@ -77,6 +77,12 @@ impl Loaded {
 }
 
 impl Hands {
+    /// Whether there is something to be done with the gun, for which it cannot be lowered.
+    pub(crate) fn is_busy(&self) -> bool {
+        let does = self.doing.is_some_and(|doing| !doing.stage.only_looks());
+        does || self.waiting || self.tapped || self.held == CHECK_AFTER
+    }
+
     /// Do with the weapon what the command says. `ready` is whether it is out.
     pub(super) fn handle(
         &mut self,
@@ -141,7 +147,7 @@ impl Hands {
     }
 
     /// Stop what is being done. The gun has to come back in line first if it was held aside.
-    fn break_off(&mut self) {
+    pub(super) fn break_off(&mut self) {
         if self.is_aside() {
             self.settling = SETTLES;
         }

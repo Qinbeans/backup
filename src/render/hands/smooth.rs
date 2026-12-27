@@ -27,7 +27,33 @@ const DRAWN: u16 = 60;
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 12] = [
+const PLAYED: [(&str, &[Then]); 15] = [
+    ("sprinted", &[(20, sprint), (60, nothing), (100, nothing)]),
+    (
+        "sprinted, then fired and aimed",
+        &[
+            (20, sprint),
+            (50, fire),
+            (52, sprint),
+            (90, aim),
+            (140, nothing),
+        ],
+    ),
+    (
+        "looked over, then sprinted, then changed and reloaded",
+        &[
+            (20, look),
+            (22, nothing),
+            (60, sprint),
+            (65, nothing),
+            (72, sprint),
+            (90, sprint_other),
+            (170, fire),
+            (172, reload),
+            (175, sprint),
+            (300, nothing),
+        ],
+    ),
     ("looked over", &[(20, look), (22, nothing), (200, nothing)]),
     (
         "looked over, then aimed",
@@ -126,6 +152,13 @@ const PLAYED: [(&str, &[Then]); 12] = [
 ];
 
 fn nothing(_: &mut Command) {}
+fn sprint(command: &mut Command) {
+    (command.forward, command.sprint) = (1, true);
+}
+fn sprint_other(command: &mut Command) {
+    sprint(command);
+    command.weapon = 1;
+}
 fn look(command: &mut Command) {
     command.look_over = true;
 }
@@ -195,6 +228,7 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
         let holding = Holding {
             out: hands.out().into(),
             raised: hands.raised(),
+            lowered: hands.lowered(),
             aimed: hands.aimed(),
             aiming: hands.aimed() > before.aimed(),
             walked: 0.0,

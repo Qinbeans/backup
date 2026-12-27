@@ -1,13 +1,15 @@
-//! Walking: heavy, not slow. There is a little weight in starting and stopping.
+//! Walking, sprinting and jumping: heavy, not slow. There is a little weight in starting and
+//! stopping.
 
-use super::{BODY, Player};
+use super::Player;
 use crate::STEP;
-use crate::level::{BLOCK_SIZE, Level};
-use crate::protocol::{Command, Event};
+use crate::level::{BLOCK_SIZE, Level, Surface};
+use crate::protocol::{Command, Event, Pace};
 use crate::utils::vec3::Vec3;
 
 /// In metres a second.
 pub const WALK_SPEED: f32 = 3.2;
+const SPRINT_SPEED: f32 = 5.4;
 /// How much slower one walks with the eye at the sights: the share that is lost.
 const AIMING_SLOWS: f32 = 0.45;
 /// In metres a second, every second.
@@ -15,14 +17,43 @@ const ACCELERATION: f32 = 16.0;
 const BRAKING: f32 = 22.0;
 /// Metres from one footstep to the next.
 const STRIDE: f32 = 1.5;
+const SPRINT_STRIDE: f32 = 2.0;
+/// In the air there is little to push against.
+const ACCELERATION_IN_AIR: f32 = 3.0;
+/// In metres a second, every second. Somebody with a gun and a pack comes down fast.
+const GRAVITY: f32 = 16.0;
+/// How fast a jump begins, which brings the feet up 0.65 m, and the fastest one can fall.
+const JUMP: f32 = 4.56;
+const FASTEST_FALL: f32 = 20.0;
+/// Landing slower than this makes no sound.
+const LANDS: f32 = 2.0;
+/// Pulling oneself up onto something: how fast up, and how fast ahead over its edge, which
+/// is looked for this far ahead.
+const CLIMBS: f32 = 2.4;
+const CLIMBS_AHEAD: f32 = 1.6;
+const EDGE: f32 = 0.05;
 /// Slower than this, running into something goes unnoticed.
 const BUMP_SPEED: f32 = 1.0;
 
 impl Player {
-    pub(crate) fn walk(&mut self, level: &Level, command: &Command, events: &mut Vec<Event>) {
-        let speed = WALK_SPEED * (1.0 - AIMING_SLOWS * self.hands.aimed());
-        let wanted = direction(command) * speed;
-        let rate = if wanted == Vec3::ZERO {
+    pub(crate) fn walk(
+        &mut self,
+        level: &Level,
+        command: &Command,
+        jumps: bool,
+        events: &mut Vec<Event>,
+    ) {
+        let usual = if self.running.sprints {
+            SPRINT_SPEED
+        } else {
+            WALK_SPEED
+        };
+        let speed = usual * self.pace() * (1.0 - AIMING_SLOWS * self.hands.aimed());
+        let ahead = direction(command);
+        let wanted = ahead * speed;
+        let rate = if !self.stands {
+            ACCELERATION_IN_AIR
+        } else if wanted == Vec3::ZERO {
             BRAKING
         } else {
             ACCELERATION
@@ -34,12 +65,17 @@ impl Player {
         } else {
             self.velocity + change.normalized() * most
         };
+        if !self.stands && ahead != Vec3::ZERO && self.is_at_an_edge(level, ahead) {
+            self.velocity = ahead * CLIMBS_AHEAD;
+            self.rising = self.rising.max(CLIMBS);
+        }
 
         let before = self.position;
         let mut lost = 0.0f32;
         for axis in [0, 2] {
             let (position, hit) =
-                BODY.slide(level, self.position, axis, self.velocity[axis] * STEP);
+                self.body()
+                    .slide(level, self.position, axis, self.velocity[axis] * STEP);
             self.position = position;
             if hit {
                 lost = lost.max(self.velocity[axis].abs());
@@ -51,18 +87,69 @@ impl Player {
         }
         self.touching = lost > 0.0;
 
+        let moved = (self.position - before).length();
+        if jumps {
+            (self.rising, self.stands) = (JUMP, false);
+            events.push(Event::Jumped);
+        }
+        self.fall(level, events);
+        if !self.stands {
+            return;
+        }
+        let runs = self.running.sprints;
         let strides = (self.walked / STRIDE).floor();
-        self.walked += (self.position - before).length();
+        self.walked += if runs {
+            moved * STRIDE / SPRINT_STRIDE
+        } else {
+            moved
+        };
         if (self.walked / STRIDE).floor() > strides {
-            let mut under = self.position;
-            under.y -= BLOCK_SIZE / 2.0;
-            let surface = level.block_at(under).surface();
-            events.push(Event::Footstep { surface });
+            let surface = self.surface(level);
+            let pace = match (runs, self.is_upright()) {
+                (true, _) => Pace::Runs,
+                (false, true) => Pace::Walks,
+                (false, false) => Pace::Sneaks,
+            };
+            events.push(Event::Footstep { surface, pace });
         }
     }
-}
 
-impl Player {
+    fn surface(&self, level: &Level) -> Surface {
+        let mut under = self.position;
+        under.y -= BLOCK_SIZE / 2.0;
+        level.block_at(under).surface()
+    }
+
+    fn fall(&mut self, level: &Level, events: &mut Vec<Event>) {
+        self.rising = (self.rising - GRAVITY * STEP).max(-FASTEST_FALL);
+        let (position, hit) = self
+            .body()
+            .slide(level, self.position, 1, self.rising * STEP);
+        self.position = position;
+        let stood = self.stands;
+        self.stands = hit && self.rising < 0.0;
+        if !hit {
+            return;
+        }
+        if self.stands && !stood && -self.rising > LANDS {
+            let surface = self.surface(level);
+            let speed = -self.rising;
+            events.push(Event::Landed { surface, speed });
+        }
+        self.rising = 0.0;
+    }
+
+    /// Whether something is in the way that ends less than a block above the feet, with room
+    /// to stand on it.
+    fn is_at_an_edge(&self, level: &Level, ahead: Vec3) -> bool {
+        let mut there = self.position + ahead * EDGE;
+        if !self.body().is_stuck(level, there) {
+            return false;
+        }
+        there.y = ((there.y / BLOCK_SIZE).floor() + 1.0) * BLOCK_SIZE;
+        !self.body().is_stuck(level, there)
+    }
+
     /// Step out of a body at `at` that is `apart` metres away when they touch.
     pub(crate) fn make_way(&mut self, level: &Level, at: Vec3, apart: f32) {
         let mut away = self.position - at;
@@ -73,7 +160,7 @@ impl Player {
         }
         let out = away.normalized() * inside;
         for axis in [0, 2] {
-            (self.position, _) = BODY.slide(level, self.position, axis, out[axis]);
+            (self.position, _) = self.body().slide(level, self.position, axis, out[axis]);
         }
     }
 }
@@ -103,7 +190,7 @@ mod tests {
         level.spawn = Vec3::new(10.0, 0.0, 10.0);
         let mut player = Player::new(&level, &Loadout::default());
         for _ in 0..STEP_RATE {
-            player.walk(&level, &command, &mut Vec::new());
+            player.walk(&level, &command, false, &mut Vec::new());
         }
         (player, player.position - level.spawn)
     }
@@ -162,7 +249,7 @@ mod tests {
         };
         for _ in 0..STEP_RATE {
             player.hands.step(&command, &mut Vec::new());
-            player.walk(&level, &command, &mut Vec::new());
+            player.walk(&level, &command, false, &mut Vec::new());
         }
         let speed = player.velocity.length();
         assert!(
@@ -181,7 +268,7 @@ mod tests {
         .0;
         let mut steps = 0;
         while player.velocity != Vec3::ZERO {
-            player.walk(&level, &Command::default(), &mut Vec::new());
+            player.walk(&level, &Command::default(), false, &mut Vec::new());
             steps += 1;
         }
         assert!((5..15).contains(&steps), "{steps} steps to stop");

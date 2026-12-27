@@ -15,6 +15,9 @@ use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
 pub use waves::{Flood, Wave};
 
+/// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
+const IN_THE_AIR: u16 = 546;
+
 #[derive(Clone, Debug)]
 pub struct Raid {
     level: Level,
@@ -167,6 +170,8 @@ impl Raid {
                 treating.done += 1;
                 // There is no hand left for anything else.
                 command = Command {
+                    sprint: false,
+                    jump: false,
                     aiming: false,
                     fire: false,
                     mode: false,
@@ -182,14 +187,22 @@ impl Raid {
                 }
             }
             let command = &command;
+            player.take_posture(&self.level, command.posture);
+            let jumps = player.run(command);
             let shot = player.hands.step(command, &mut events);
-            player.walk(&self.level, command, &mut events);
+            player.walk(&self.level, command, jumps, &mut events);
             for enemy in enemies.iter().flatten().filter(|enemy| !enemy.is_dead()) {
                 let apart = BODY.half_width + enemy.kind().body.half_width;
                 player.make_way(&self.level, enemy.position, apart);
             }
-            player.lean(&self.level, command);
-            if let Some(shot) = shot {
+            let leans = !player.running.sprints;
+            let lean = if leans { command.lean } else { 0 };
+            player.lean(&self.level, &Command { lean, ..*command });
+            if let Some(mut shot) = shot {
+                shot.steady(player.steadies());
+                if !player.stands {
+                    shot.spread += IN_THE_AIR;
+                }
                 let eye = player.eye();
                 let fired = shooting::fire(&self.level, self.seed, shot, eye, command, enemies);
                 events.extend(fired);

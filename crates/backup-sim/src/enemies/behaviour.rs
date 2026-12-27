@@ -51,6 +51,9 @@ pub(crate) struct Around<'a> {
     pub step: u64,
 }
 
+/// Where it aims, as a part of the height of the eyes.
+const CHEST: f32 = 2.0 / 3.0;
+
 /// A hit on a player.
 pub(crate) struct Blow {
     pub limb: Limb,
@@ -188,11 +191,11 @@ impl Enemy {
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         let from = self.position + Vec3::new(0.0, self.kind.eyes - 0.2, 0.0);
-        let to = player.position + Vec3::new(0.0, 1.1, 0.0) - from;
+        let to = player.position + Vec3::new(0.0, player.eyes * CHEST, 0.0) - from;
         // Half as many from as far as it shoots, and of those half at somebody who runs, or
         // with a broken arm.
         let far = (to.length() / self.kind.attack.reach).min(1.0);
-        let mut chance = f32::from(hits) * (1.0 - far * 0.5);
+        let mut chance = f32::from(hits) * (1.0 - far * 0.5) * player.shows();
         if player.velocity.length() > 1.0 {
             chance *= 0.5;
         }

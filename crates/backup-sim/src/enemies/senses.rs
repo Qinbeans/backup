@@ -3,13 +3,17 @@
 use super::Enemy;
 use crate::level::Level;
 use crate::player::Player;
-use crate::protocol::Event;
+use crate::protocol::{Event, Pace};
 use crate::utils::vec3::Vec3;
 
 /// The cosine of how far to the side it sees: 70 degrees.
 const WIDE: f32 = 0.34;
 /// Nobody gets this close unnoticed, in metres.
 const FELT: f32 = 1.2;
+
+/// How much further off somebody is heard who runs, or lands, and who sneaks.
+const RUNNING: f32 = 1.7;
+const SNEAKING: f32 = 0.35;
 
 impl Enemy {
     pub(super) fn eye(&self) -> Vec3 {
@@ -32,7 +36,7 @@ impl Enemy {
     pub(super) fn sees(&self, level: &Level, player: &Player) -> bool {
         let away = (player.position - self.position).length();
         !player.health.is_dead()
-            && away <= self.kind.sees
+            && away <= self.kind.sees * player.shows()
             && (away < FELT || self.is_facing(player.position))
             && level.is_open(self.eye(), player.eye())
     }
@@ -42,7 +46,16 @@ impl Enemy {
         let away = (player.position - self.position).length();
         events.iter().any(|event| match event {
             Event::Fired { .. } => true,
-            Event::Footstep { .. } | Event::Bumped { .. } => away <= self.kind.hears,
+            Event::Footstep { pace, .. } => {
+                let further = match pace {
+                    Pace::Sneaks => SNEAKING,
+                    Pace::Walks => 1.0,
+                    Pace::Runs => RUNNING,
+                };
+                away <= self.kind.hears * further
+            }
+            Event::Landed { .. } => away <= self.kind.hears * RUNNING,
+            Event::Bumped { .. } => away <= self.kind.hears,
             _ => false,
         })
     }

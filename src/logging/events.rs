@@ -25,6 +25,8 @@ pub const PLAYER_BUMPED: &str = "player_bumped";
 /// Any sound of a raid. There are many.
 pub const SOUND_PLAYED: &str = "sound_played";
 pub const FOOTSTEP: &str = "footstep";
+pub const PLAYER_JUMPED: &str = "player_jumped";
+pub const PLAYER_LANDED: &str = "player_landed";
 pub const SHOT_FIRED: &str = "shot_fired";
 /// Where a bullet or a pellet ended up.
 pub const SHOT_STRUCK: &str = "shot_struck";

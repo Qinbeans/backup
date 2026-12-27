@@ -1,5 +1,6 @@
 //! Playing by itself, for pictures and tests: what to press, and at which step.
 
+use backup_sim::player::Posture;
 use backup_sim::protocol::Command;
 
 /// Steps for which a key is held, if it is not said, and to check what is loaded.
@@ -19,6 +20,10 @@ enum Act {
     Change,
     /// Ahead.
     Walk,
+    Sprint,
+    Jump,
+    Crouch,
+    Prone,
     /// Begin to search a body, or stop.
     Search,
     /// Open what one has, or close it.
@@ -30,7 +35,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 14] = [
+const ACTS: [(&str, Act, u64); 18] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -41,6 +46,10 @@ const ACTS: [(&str, Act, u64); 14] = [
     ("right", Act::LeanRight, LONG),
     ("change", Act::Change, SHORT),
     ("walk", Act::Walk, LONG),
+    ("sprint", Act::Sprint, LONG),
+    ("jump", Act::Jump, SHORT),
+    ("crouch", Act::Crouch, LONG),
+    ("prone", Act::Prone, LONG),
     ("search", Act::Search, SHORT),
     ("inventory", Act::Inventory, SHORT),
     ("take", Act::Take, SHORT),
@@ -76,6 +85,14 @@ impl Script {
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
                 Act::Walk => command.forward |= i8::from(on),
+                Act::Sprint => {
+                    command.forward |= i8::from(on);
+                    command.sprint |= on;
+                }
+                Act::Crouch if on => command.posture = Posture::Crouching,
+                Act::Prone if on => command.posture = Posture::Prone,
+                Act::Crouch | Act::Prone => {}
+                Act::Jump => command.jump |= on,
                 // Those are not for the rules.
                 Act::Search | Act::Inventory | Act::Take | Act::Follow => {}
             }
@@ -160,7 +177,7 @@ mod tests {
         script.press(24, &mut command);
         assert_eq!((command.fire, command.lean), (true, -1));
         script.press(25, &mut Command::default());
-        for wrong in ["fire", "x:fire", "5:jump", "5:fire,", "5:fire*x"] {
+        for wrong in ["fire", "x:fire", "5:dance", "5:fire,", "5:fire*x"] {
             assert!(wrong.parse::<Script>().is_err(), "{wrong}");
         }
     }

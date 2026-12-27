@@ -5,6 +5,14 @@ pub const LEFT: i32 = 65; // A
 pub const BACK: i32 = 83; // S
 pub const RIGHT: i32 = 68; // D
 
+/// Held down to sprint.
+pub const SPRINT: i32 = 340; // Shift on the left
+pub const JUMP: i32 = 32; // Space
+
+/// Crouch, and lie down. The same key gets one up again.
+pub const CROUCH: i32 = 67; // C
+pub const PRONE: i32 = 88; // X
+
 /// Take out the first and the second weapon.
 pub const WEAPONS: [i32; 2] = [49, 50]; // 1 and 2
 

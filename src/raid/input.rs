@@ -1,3 +1,4 @@
+use backup_sim::player::Posture;
 use backup_sim::protocol::Command;
 use backup_sim::utils::angle::Turn;
 use beam::Manager;
@@ -45,6 +46,8 @@ pub struct Keys {
     right: bool,
     lean_left: bool,
     lean_right: bool,
+    sprint: bool,
+    jump: bool,
 }
 
 /// A key or button of which no press is lost, however short, and none is taken over from a
@@ -150,6 +153,31 @@ impl Keys {
             right: manager.is_key_down(keys::RIGHT),
             lean_left: manager.is_key_down(keys::LEANING[0]),
             lean_right: manager.is_key_down(keys::LEANING[1]),
+            sprint: manager.is_key_down(keys::SPRINT),
+            // However short it is.
+            jump: manager.is_key_down(keys::JUMP) || manager.is_key_pressed(keys::JUMP),
+        }
+    }
+
+    /// What becomes of a posture. Whoever wants to sprint or to jump gets up first.
+    pub fn posture(self, now: Posture, manager: &Manager) -> Posture {
+        let pressed = |key| manager.is_key_pressed(key);
+        self.change(now, pressed(keys::CROUCH), pressed(keys::PRONE))
+    }
+
+    fn change(self, now: Posture, crouches: bool, lies: bool) -> Posture {
+        let to = |posture| match now == posture {
+            true => Posture::Standing,
+            false => posture,
+        };
+        if self.jump || (self.sprint && self.forward) {
+            Posture::Standing
+        } else if crouches {
+            to(Posture::Crouching)
+        } else if lies {
+            to(Posture::Prone)
+        } else {
+            now
         }
     }
 
@@ -160,6 +188,9 @@ impl Keys {
             yaw: Turn::from_degrees(aim.yaw),
             pitch: Turn::from_degrees(aim.pitch),
             lean: i8::from(self.lean_right) - i8::from(self.lean_left),
+            posture: Posture::default(),
+            sprint: self.sprint,
+            jump: self.jump,
             aiming: weapons.aiming,
             fire: weapons.fire.is_on(),
             mode: weapons.mode.is_on(),
@@ -198,6 +229,25 @@ mod tests {
         assert_eq!((command.forward, command.right, command.lean), (0, 1, -1));
         assert_eq!(command.yaw, Turn::from_degrees(90.0));
         assert_eq!(command.pitch, Turn::from_degrees(45.0));
+    }
+
+    #[test]
+    fn the_same_key_gets_one_up_again() {
+        use Posture::{Crouching, Prone, Standing};
+        let still = Keys::default();
+        assert_eq!(still.change(Standing, true, false), Crouching);
+        assert_eq!(still.change(Crouching, true, false), Standing);
+        assert_eq!(still.change(Crouching, false, true), Prone);
+        assert_eq!(still.change(Prone, true, false), Crouching);
+        assert_eq!(still.change(Prone, false, false), Prone);
+        let (sprint, forward, jump) = (true, true, true);
+        let sprints = Keys {
+            sprint,
+            forward,
+            ..still
+        };
+        assert_eq!(sprints.change(Prone, false, false), Standing);
+        assert_eq!(Keys { jump, ..still }.change(Prone, false, false), Standing);
     }
 
     #[test]

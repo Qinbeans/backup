@@ -3,9 +3,9 @@
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
-    BODY, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Stage, Weapon,
+    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Stage, Weapon,
 };
-use backup_sim::protocol::{Command, Event};
+use backup_sim::protocol::{Command, Event, Pace};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
@@ -84,6 +84,13 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.mode = rng.below(6) == 0;
                 command.look_over = rng.below(6) == 0;
                 command.lean = rng.below(3) as i8 - 1;
+                command.posture = match rng.below(6) {
+                    0 => Posture::Prone,
+                    1 => Posture::Crouching,
+                    _ => Posture::Standing,
+                };
+                command.sprint = rng.below(3) == 0;
+                command.jump = rng.below(4) == 0;
                 command.pitch = Turn(rng.below(16000) as u16).turned(-8000);
                 turning = rng.below(800) as i16 - 400;
             }
@@ -104,7 +111,7 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
             events.extend(raid.step(command));
             let player = raid.snapshot().player;
             assert!(
-                !BODY.is_stuck(raid.level(), player.position),
+                !player.body().is_stuck(raid.level(), player.position),
                 "stuck: {player:?}"
             );
             let [x, y, z] = [0, 1, 2].map(|axis| player.eye()[axis]);
@@ -130,6 +137,16 @@ fn same_seed_and_commands_give_the_same_raid() {
         assert!(events.iter().filter(steps).count() > 100, "hardly walked");
         let count = |wanted: fn(&Event) -> bool| events.iter().filter(|e| wanted(e)).count();
         assert!(count(|e| matches!(e, Event::Bumped { .. })) > 0);
+        assert!(count(|e| matches!(e, Event::Jumped)) > 5);
+        assert!(
+            count(|e| matches!(
+                e,
+                Event::Footstep {
+                    pace: Pace::Runs,
+                    ..
+                }
+            )) > 5
+        );
         assert!(count(|e| matches!(e, Event::Fired { .. })) > 30);
         assert!(count(|e| matches!(e, Event::Struck { .. })) > 60);
         for wanted in [Stage::MagazineIn, Stage::Shell, Stage::Pump, Stage::Check] {
@@ -166,7 +183,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&13_821_582_155_058_511_576), 7_447_109_714_478_582_128)
+        (Some(&11_119_452_142_446_392_155), 2_682_330_816_729_336_265)
     );
 }
 

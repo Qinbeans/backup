@@ -43,6 +43,15 @@ const SIDES: [f32; 4] = [0.17, 0.38, 0.62, 0.83];
 /// in degrees.
 const STOWED: Vec3 = Vec3::new(0.05, 0.0, 0.03);
 const STOWED_TURN: [f32; 3] = [-38.0, 16.0, 24.0];
+/// Where a gun is in a sprint, from the hip, and how far its muzzle goes down and to the left
+/// and its top to the left: across the body, and still to be seen.
+const RUNNING: Vec3 = Vec3::new(-0.045, -0.035, 0.010);
+const RUNNING_TURN: [f32; 3] = [-24.0, 46.0, 10.0];
+/// The same for a gun with a stock, which would swing up into the view.
+const RUNNING_LONG: Vec3 = Vec3::new(-0.030, -0.095, 0.020);
+const RUNNING_LONG_TURN: [f32; 3] = [-10.0, 30.0, 6.0];
+/// From which length on guns are long, and how long the longest are, in metres.
+const LONG: [f32; 2] = [0.25, 0.60];
 /// How far below the edge of the view it ends, in metres.
 const STOWED_BELOW: f32 = 0.03;
 /// The part of taking it out in which it only comes up, before it starts to level.
@@ -72,6 +81,8 @@ pub struct Moment {
     pub moved: Vec3,
     /// How far it has been taken out, from 0 to 1.
     pub raised: f32,
+    /// How far it is lowered to sprint, from 0 to 1.
+    pub lowered: f32,
     /// How much of a shot's jump is left in it, from 1 to 0, and how many degrees it still
     /// points up.
     pub thrown: f32,
@@ -256,6 +267,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         nudged,
         moved,
         raised,
+        lowered: runs,
         ..
     } = *now;
     let either = |[hip, eye]: [f32; 2]| hip + (eye - hip) * aimed;
@@ -273,15 +285,32 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let lowered = (1.0 - raised).powf(1.7);
     let tipped = 1.0 - eased((raised - LEVELS_AFTER) / (1.0 - LEVELS_AFTER));
     let stowed = stowed_turn(tipped);
+    let runs = eased(runs);
+    let long = eased((plan.length() - LONG[0]) / (LONG[1] - LONG[0]));
+    let turn =
+        std::array::from_fn(|i| RUNNING_TURN[i] + (RUNNING_LONG_TURN[i] - RUNNING_TURN[i]) * long);
+    let across = turned(turn, runs);
+    let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
     Placed {
-        turn: Rotation::about(0, up).then(gun.turn).then(stowed),
-        by: gun.by + moved + away * lowered + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
+        turn: Rotation::about(0, up)
+            .then(gun.turn)
+            .then(across)
+            .then(stowed),
+        by: gun.by
+            + moved
+            + running * runs
+            + away * lowered
+            + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
     }
 }
 
 fn stowed_turn(part: f32) -> Rotation {
-    let [down, left, over] = STOWED_TURN.map(|degrees| degrees * part);
+    turned(STOWED_TURN, part)
+}
+
+fn turned(turn: [f32; 3], part: f32) -> Rotation {
+    let [down, left, over] = turn.map(|degrees| degrees * part);
     Rotation::about(2, over)
         .then(Rotation::about(0, down))
         .then(Rotation::about(1, left))

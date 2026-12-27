@@ -5,7 +5,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::enemies::Mood;
 use backup_sim::level::Surface;
 use backup_sim::player::Stage;
-use backup_sim::protocol::{Did, Event, Snapshot};
+use backup_sim::protocol::{Did, Event, Pace, Snapshot};
 use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
@@ -14,6 +14,8 @@ const FALLS: u32 = 550;
 const BREATHES: [u64; 2] = [210, 150];
 /// Steps from one hum of the portal to the next. Each fades out while the next fades in.
 const HUMS: u32 = STEP_RATE * 6 / 5;
+/// How loud steps are for whoever sneaks.
+const SNEAKS: f32 = 0.3;
 /// How high mouths are.
 const MOUTH: Vec3 = Vec3::new(0.0, 1.6, 0.0);
 
@@ -36,12 +38,18 @@ pub struct Cue {
     pub name: &'static str,
     /// Where it comes from, if that is not the player.
     pub at: Option<Vec3>,
+    /// How loud it is beside others of its kind.
+    pub loud: f32,
 }
 
 impl Cue {
     fn here(source: Source, name: &'static str) -> Self {
-        let at = None;
-        Self { source, name, at }
+        Self {
+            source,
+            name,
+            at: None,
+            loud: 1.0,
+        }
     }
 }
 
@@ -98,11 +106,22 @@ fn walk(surface: Surface, runs: bool) -> &'static str {
     }
 }
 
+fn land(surface: Surface) -> &'static str {
+    match surface {
+        Surface::Concrete => "concrete_land",
+        Surface::Metal => "metal_land",
+        Surface::Wood => "wood_land",
+    }
+}
+
 /// What enemies and the portal sound like.
 fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
     let mut cues = Vec::new();
     let mut add = |source, name, at| {
-        let cue = Cue { source, name, at };
+        let cue = Cue {
+            at,
+            ..Cue::here(source, name)
+        };
         // All pellets of a shot hit at once.
         if !cues.contains(&cue) {
             cues.push(cue);
@@ -195,8 +214,13 @@ impl Cues {
         let mut cues = others(before, now, events);
         for event in events {
             match *event {
-                Event::Footstep { surface } => {
-                    cues.push(Cue::here(Source::Steps, walk(surface, false)));
+                Event::Footstep { surface, pace } => {
+                    let step = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
+                    let loud = if pace == Pace::Sneaks { SNEAKS } else { 1.0 };
+                    cues.push(Cue { loud, ..step });
+                }
+                Event::Landed { surface, .. } => {
+                    cues.push(Cue::here(Source::Steps, land(surface)));
                 }
                 Event::Fired { weapon, last, .. } => {
                     self.pulled = true;
@@ -227,7 +251,8 @@ impl Cues {
                 | Event::PortalClosed
                 | Event::Treated
                 | Event::Escaped => {}
-                Event::Bumped { .. }
+                Event::Jumped
+                | Event::Bumped { .. }
                 | Event::Struck { .. }
                 | Event::Checked { .. }
                 | Event::Refused { .. } => {}
@@ -311,6 +336,9 @@ mod tests {
         yaw: backup_sim::utils::angle::Turn(0),
         pitch: backup_sim::utils::angle::Turn(0),
         lean: 0,
+        posture: backup_sim::player::Posture::Standing,
+        sprint: false,
+        jump: false,
         aiming: false,
         fire: false,
         mode: false,
@@ -375,10 +403,29 @@ mod tests {
                 ..NOTHING
             }),
             (NOTHING, 160),
+            (
+                Command {
+                    forward: 1,
+                    ..NOTHING
+                },
+                90,
+            ),
             held(Command {
                 forward: 1,
+                sprint: true,
+                jump: true,
                 ..NOTHING
             }),
+            (
+                // Back again, or there would soon be a wall.
+                Command {
+                    forward: 1,
+                    yaw: backup_sim::utils::angle::Turn(0x8000),
+                    sprint: true,
+                    ..NOTHING
+                },
+                90,
+            ),
             held(Command {
                 mode: true,
                 ..NOTHING
@@ -409,6 +456,8 @@ mod tests {
             let has = [gun, other].map(|name| in_folder(&format!("weapons/{name}/sounds")));
             let (cases, steps) = (in_folder("sounds/cases"), in_folder("sounds/steps"));
             assert!(names(&heard).contains(&"draw") && names(&heard).contains(&"look_over"));
+            let ends = |with| names(&heard).iter().any(|name| name.ends_with(with));
+            assert!(ends("_walk") && ends("_run") && ends("_land"), "{heard:?}");
             for (_, cue) in heard {
                 let there = match cue.source {
                     Source::Gun(weapon) => &has[usize::from(weapon)],

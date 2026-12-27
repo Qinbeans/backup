@@ -5,5 +5,5 @@ mod event;
 mod snapshot;
 
 pub use command::Command;
-pub use event::{Did, Event, Kick, Why};
+pub use event::{Did, Event, Kick, Pace, Why};
 pub use snapshot::{MOST_ENEMIES, Snapshot};

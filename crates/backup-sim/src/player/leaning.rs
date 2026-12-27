@@ -195,7 +195,7 @@ mod tests {
         let mut before = player.eye() - player.upright();
         let mut least: f32 = 1.0;
         for step in 0..120 {
-            player.walk(&level, &command, &mut Vec::new());
+            player.walk(&level, &command, false, &mut Vec::new());
             player.lean(&level, &command);
             let moved = player.eye() - player.upright();
             assert!((moved - before).length() < 0.06, "step {step}: {moved:?}");

@@ -7,9 +7,20 @@ use crate::utils::vec3::Vec3;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// A foot came down.
-    Footstep { surface: Surface },
+    Footstep {
+        surface: Surface,
+        pace: Pace,
+    },
+    /// The player left the ground, and came down again, this fast.
+    Jumped,
+    Landed {
+        surface: Surface,
+        speed: f32,
+    },
     /// The player ran into something. Once per collision, not while leaning on it.
-    Bumped { speed: f32 },
+    Bumped {
+        speed: f32,
+    },
     Fired {
         weapon: u8,
         /// The game has to turn the view by this. It stays there until the player pulls it
@@ -19,29 +30,52 @@ pub enum Event {
         last: bool,
     },
     /// A bullet or a pellet ended up here.
-    Struck { hit: Hit },
+    Struck {
+        hit: Hit,
+    },
     /// An empty case or shell flew out of the weapon.
     Ejected,
     /// The trigger was pulled with nothing to fire.
     DryFired,
     /// Something that hands do with a weapon is finished.
-    Handled { stage: Stage },
+    Handled {
+        stage: Stage,
+    },
     /// How much is loaded, as far as one can see, or none if there is no magazine in it.
-    Checked { magazine: Option<Fullness> },
+    Checked {
+        magazine: Option<Fullness>,
+    },
     /// The weapon fires in this way now.
-    ModeChanged { mode: Mode },
+    ModeChanged {
+        mode: Mode,
+    },
     /// Nothing was done, and why. Whoever pressed the key has to be told.
-    Refused { why: Why },
+    Refused {
+        why: Why,
+    },
     /// An enemy, by its number, did something that can be seen or heard, at this place.
-    Enemy { who: u8, at: Vec3, did: Did },
+    Enemy {
+        who: u8,
+        at: Vec3,
+        did: Did,
+    },
     /// A bullet or a pellet hit an enemy here.
-    Wounded { who: u8, at: Vec3, wound: Wound },
+    Wounded {
+        who: u8,
+        at: Vec3,
+        wound: Wound,
+    },
     /// The player was hit, by somebody at this place.
-    Hurt { from: Vec3, wound: Wound },
+    Hurt {
+        from: Vec3,
+        wound: Wound,
+    },
     /// The player has looked after themselves, and it helped.
     Treated,
     /// The next enemies come. The first wave has the number 1.
-    WaveComes { number: u8 },
+    WaveComes {
+        number: u8,
+    },
     /// The way out has opened.
     PortalOpened,
     /// It is about to close.
@@ -92,4 +126,12 @@ pub enum Why {
 pub struct Kick {
     pub up: i32,
     pub right: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pace {
+    /// Crouched or lying down.
+    Sneaks,
+    Walks,
+    Runs,
 }

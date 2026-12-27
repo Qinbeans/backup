@@ -43,6 +43,8 @@ pub struct Holding {
     /// How far it has been taken out, and how far it is up to the eye, from 0 to 1.
     pub raised: f32,
     pub aimed: f32,
+    /// How far it is lowered to sprint, from 0 to 1.
+    pub lowered: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
@@ -158,12 +160,15 @@ fn moment(holding: &Holding) -> Moment {
     let aimed = holding.aimed;
     let (side, _) = (holding.walked / SWING * std::f32::consts::TAU).sin_cos();
     let swing = holding.swing * (1.0 + (SWING_AIMED - 1.0) * aimed);
+    // Arms swing further in a sprint.
+    let swing = swing * (1.0 + holding.lowered * 1.6);
     let swing = Vec3::new(side * 0.006, -(side * side) * 0.005, 0.0) * swing;
     Moment {
         aimed,
         aiming: holding.aiming,
         moved: swing,
         raised: holding.raised,
+        lowered: holding.lowered,
         thrown: holding.thrown,
         above: holding.above,
         nudged: holding.nudged,

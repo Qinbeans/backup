@@ -40,7 +40,7 @@ pub struct Cli {
     /// With --start or --screen room: press things by itself, such as
     /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
     /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
-    /// look, left, right, change, walk, search, inventory and follow, which looks at the nearest enemy
+    /// look, left, right, change, walk, sprint, jump, crouch, prone, search, inventory and follow, which looks at the nearest enemy
     /// or else at the way out
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,

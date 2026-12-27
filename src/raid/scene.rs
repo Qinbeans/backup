@@ -5,7 +5,7 @@ use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, WALK_SPEED};
+use backup_sim::player::{BODY, Posture, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
@@ -60,6 +60,8 @@ pub struct Start {
 /// Metres from which a body can be searched, and steps until it lies still.
 const SEARCHED_FROM: f32 = 2.0;
 const LIES: u16 = 66;
+/// Metres that the eye goes down in a hard landing.
+const DIPS: f32 = 0.12;
 /// Seconds after the way out until there is a menu.
 const GOES: f32 = 1.1;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
@@ -206,6 +208,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             seed,
             before: raid.snapshot(),
             weapons: Weapons::with(raid.snapshot().player.hands.out()),
+            posture: Posture::default(),
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
@@ -265,6 +268,7 @@ struct Playing {
     clock: Clock,
     aim: Aim,
     weapons: Weapons,
+    posture: Posture,
     always_aiming: bool,
     script: Option<Script>,
     recoil: Recoil,
@@ -516,7 +520,9 @@ impl Playing {
         let slower = 1.0 + (CLOSER - 1.0) * self.aimed();
         self.aim
             .turn(moved.x, moved.y, settings.sensitivity * slower);
-        Keys::read(manager)
+        let keys = Keys::read(manager);
+        self.posture = keys.posture(self.posture, manager);
+        keys
     }
 
     /// How near the eye is to the sights right now, from 0 to 1.
@@ -586,6 +592,7 @@ impl Playing {
         // Not behind the menu.
         weapons.aiming = (weapons.aiming && self.menu.is_none()) || self.always_aiming;
         let mut command = keys.command(&self.looking(), weapons);
+        command.posture = self.posture;
         let step = self.before.step + 1;
         if let Some(script) = &self.script {
             script.press(step, &mut command);
@@ -605,8 +612,13 @@ impl Playing {
             };
             self.effects.follow(&event, step);
             match event {
-                Event::Footstep { surface } => {
-                    tracing::trace!(event = events::FOOTSTEP, surface = ?surface);
+                Event::Footstep { surface, pace } => {
+                    tracing::trace!(event = events::FOOTSTEP, surface = ?surface, pace = ?pace);
+                }
+                Event::Jumped => tracing::debug!(event = events::PLAYER_JUMPED),
+                Event::Landed { speed, .. } => {
+                    let height = now.player.position.y;
+                    tracing::debug!(event = events::PLAYER_LANDED, speed_mps = speed, height);
                 }
                 Event::Bumped { speed } => {
                     tracing::debug!(event = events::PLAYER_BUMPED, speed_mps = speed);
@@ -684,6 +696,7 @@ impl Playing {
         let step = self.raid.snapshot().step;
         let fallen = self.pain.fallen();
         let mut eye = before.eye().lerp(now.eye(), self.clock.part());
+        eye.y -= self.effects.dipped() * DIPS;
         eye.y = between(eye.y, now.position.y + FALLEN, fallen);
         let (part, aimed, looking) = (self.clock.part(), self.aimed(), self.looking());
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
@@ -731,9 +744,14 @@ impl Playing {
             } * (1.0 - fallen)
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
+            lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
-            swing: now.velocity.length() / WALK_SPEED * settings.bob,
+            swing: if now.stands {
+                (now.velocity.length() / WALK_SPEED).min(1.0) * settings.bob
+            } else {
+                0.0
+            },
             thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
             above: between(before.hands.above(), now.hands.above(), part),
             doing,
@@ -753,6 +771,7 @@ impl Playing {
         let width = manager.get_screen_width() as f32;
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);
+            pain::breath(now.running.breath(), red, width);
             if let Some(gone) = self.gone {
                 pain::out(gone / GOES, red, width);
             }

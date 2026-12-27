@@ -1,3 +1,4 @@
+use crate::player::Posture;
 use crate::utils::angle::Turn;
 
 /// What one player wants during one step.
@@ -15,6 +16,12 @@ pub struct Command {
     pub pitch: Turn,
     /// Lean over: 1 to the right, -1 to the left.
     pub lean: i8,
+    /// How low to be.
+    pub posture: Posture,
+    /// Go ahead as fast as one can.
+    pub sprint: bool,
+    /// The key to jump is held. Each jump takes a new press.
+    pub jump: bool,
     /// Bring the eye to the sights.
     pub aiming: bool,
     /// The trigger is held. Each shot takes a new pull, unless the weapon is automatic.

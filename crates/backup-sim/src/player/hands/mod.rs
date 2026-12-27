@@ -18,6 +18,8 @@ pub use weapon::{Loading, Mode, Recoil, Weapon};
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
 const OUT: u16 = 27_720;
+/// Steps to lower a gun for sprinting, and to bring it up again.
+const LOWERS: u16 = 15;
 
 /// How many kinds of loose shells there can be.
 pub const KINDS: usize = 16;
@@ -56,6 +58,8 @@ pub struct Hands {
     shells: [u16; KINDS],
     out: u8,
     raised: u16,
+    /// Steps by which it is lowered, because the player sprints.
+    lowered: u16,
     aimed: u16,
     doing: Option<Doing>,
     before: Pressed,
@@ -103,6 +107,16 @@ pub(crate) struct Shot {
     pub last: bool,
 }
 
+impl Shot {
+    /// Leave only so many percent of how far it can be off, and of its kick.
+    pub(crate) fn steady(&mut self, percent: u32) {
+        let Recoil { up, side, .. } = &mut self.recoil;
+        for much in [&mut self.spread, up, side] {
+            *much = (u32::from(*much) * percent / 100) as u16;
+        }
+    }
+}
+
 impl Hands {
     /// The first weapon there is comes out.
     pub fn new(loadout: &Loadout) -> Self {
@@ -122,6 +136,7 @@ impl Hands {
             shells,
             out: first as u8,
             raised: 0,
+            lowered: 0,
             aimed: 0,
             doing: None,
             before: Pressed::default(),
@@ -147,6 +162,24 @@ impl Hands {
     /// How far it has been taken out, from 0 to 1.
     pub fn raised(&self) -> f32 {
         f32::from(self.raised) / f32::from(OUT)
+    }
+
+    /// How far it is lowered for sprinting, from 0 to 1.
+    pub fn lowered(&self) -> f32 {
+        f32::from(self.lowered) / f32::from(LOWERS)
+    }
+
+    /// Lower it by one step, or bring it up.
+    pub(super) fn lower(&mut self, sprints: bool) {
+        if sprints && self.is_aside() {
+            // It is only looked at. First it comes back.
+            self.break_off();
+        }
+        self.lowered = match sprints {
+            true if self.settling > 0 => self.lowered,
+            true => (self.lowered + 1).min(LOWERS),
+            false => self.lowered.saturating_sub(1),
+        };
     }
 
     /// How near the eye is to its sights, from 0, at the hip, to 1.
@@ -209,7 +242,7 @@ impl Hands {
             let part = part(out.map_or(1, |weapon| weapon.draw));
             self.raised = self.raised.saturating_add(part).min(OUT);
         }
-        let ready = !other && self.raised == OUT;
+        let ready = !other && self.raised == OUT && self.lowered == 0;
         let shot = self.handle(command, ready, events);
         match self.weapon(self.out) {
             Some(weapon) if command.aiming && ready && !self.is_aside() => {
@@ -273,6 +306,7 @@ impl Hands {
             shells,
             out,
             raised,
+            lowered,
             aimed,
             doing,
             before,
@@ -303,7 +337,8 @@ impl Hands {
             .map(|is| u32::from(*is))
             .into_iter()
             .chain([u32::from(*out), *shots])
-            .chain([*raised, *aimed, *held, *settling, *cooling, *recovering].map(u32::from))
+            .chain([*raised, *lowered, *aimed, *held].map(u32::from))
+            .chain([*settling, *cooling, *recovering].map(u32::from))
             .chain(shells.map(u32::from))
             .chain(doing)
             .chain(loaded)
