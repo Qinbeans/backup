@@ -55,7 +55,7 @@ to 10.
 
 - **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud,
   lowers the gun and lasts six seconds; a click or R brings the gun up again first. A jump gets you
-  onto a crate a metre high, and shots from the air go wide. C crouches and X lies down: lower is slower, quieter,
+  onto a crate a metre high, and shots from the air go wide. Control crouches and Z lies down: lower is slower, quieter,
   steadier to shoot from, and harder to see and to hit. Hold Q or E to lean: shots come from the leaned eye, and walls stop you. No double jump, no sliding.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.

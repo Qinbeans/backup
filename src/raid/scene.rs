@@ -5,7 +5,7 @@ use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, Posture, WALK_SPEED};
+use backup_sim::player::{BODY, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::clock::Clock;
 use super::effects::Effects;
-use super::input::{Aim, Keys, Weapons};
+use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
@@ -208,7 +208,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             seed,
             before: raid.snapshot(),
             weapons: Weapons::with(raid.snapshot().player.hands.out()),
-            posture: Posture::default(),
+            stance: Stance::default(),
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
@@ -268,7 +268,7 @@ struct Playing {
     clock: Clock,
     aim: Aim,
     weapons: Weapons,
-    posture: Posture,
+    stance: Stance,
     always_aiming: bool,
     script: Option<Script>,
     recoil: Recoil,
@@ -521,7 +521,7 @@ impl Playing {
         self.aim
             .turn(moved.x, moved.y, settings.sensitivity * slower);
         let keys = Keys::read(manager);
-        self.posture = keys.posture(self.posture, manager);
+        self.stance.read(keys, manager, delta);
         keys
     }
 
@@ -592,7 +592,7 @@ impl Playing {
         // Not behind the menu.
         weapons.aiming = (weapons.aiming && self.menu.is_none()) || self.always_aiming;
         let mut command = keys.command(&self.looking(), weapons);
-        command.posture = self.posture;
+        command.posture = self.stance.posture;
         let step = self.before.step + 1;
         if let Some(script) = &self.script {
             script.press(step, &mut command);

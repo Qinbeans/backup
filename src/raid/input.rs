@@ -37,6 +37,44 @@ impl Aim {
     }
 }
 
+/// Seconds for which the key to crouch is held if that is meant to last only as long.
+const HOLDS: f32 = 0.3;
+
+/// The posture that the player wants. A short press changes it, and the next one changes it
+/// back. Holding the key to crouch does so until it is let go.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Stance {
+    pub posture: Posture,
+    /// Seconds for which the key to crouch has been held.
+    held: f32,
+}
+
+impl Stance {
+    pub fn read(&mut self, keys: Keys, manager: &Manager, delta: f32) {
+        let pressed = [keys::CROUCH, keys::PRONE].map(|key| manager.is_key_pressed(key));
+        self.change(keys, pressed, manager.is_key_down(keys::CROUCH), delta);
+    }
+
+    /// `pressed` is about the keys to crouch and to lie down, and `held` about the first.
+    fn change(&mut self, keys: Keys, pressed: [bool; 2], held: bool, delta: f32) {
+        let to = |posture| match self.posture == posture {
+            true => Posture::Standing,
+            false => posture,
+        };
+        self.posture = match pressed {
+            // Whoever wants to sprint or to jump gets up first.
+            _ if keys.jump || (keys.sprint && keys.forward) => Posture::Standing,
+            [true, _] => to(Posture::Crouching),
+            [_, true] => to(Posture::Prone),
+            _ if !held && self.held > HOLDS && self.posture == Posture::Crouching => {
+                Posture::Standing
+            }
+            _ => self.posture,
+        };
+        self.held = if held { self.held + delta } else { 0.0 };
+    }
+}
+
 /// The keys that are held down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
@@ -159,28 +197,6 @@ impl Keys {
         }
     }
 
-    /// What becomes of a posture. Whoever wants to sprint or to jump gets up first.
-    pub fn posture(self, now: Posture, manager: &Manager) -> Posture {
-        let pressed = |key| manager.is_key_pressed(key);
-        self.change(now, pressed(keys::CROUCH), pressed(keys::PRONE))
-    }
-
-    fn change(self, now: Posture, crouches: bool, lies: bool) -> Posture {
-        let to = |posture| match now == posture {
-            true => Posture::Standing,
-            false => posture,
-        };
-        if self.jump || (self.sprint && self.forward) {
-            Posture::Standing
-        } else if crouches {
-            to(Posture::Crouching)
-        } else if lies {
-            to(Posture::Prone)
-        } else {
-            now
-        }
-    }
-
     pub fn command(self, aim: &Aim, weapons: Weapons) -> Command {
         Command {
             forward: i8::from(self.forward) - i8::from(self.back),
@@ -235,19 +251,41 @@ mod tests {
     fn the_same_key_gets_one_up_again() {
         use Posture::{Crouching, Prone, Standing};
         let still = Keys::default();
-        assert_eq!(still.change(Standing, true, false), Crouching);
-        assert_eq!(still.change(Crouching, true, false), Standing);
-        assert_eq!(still.change(Crouching, false, true), Prone);
-        assert_eq!(still.change(Prone, true, false), Crouching);
-        assert_eq!(still.change(Prone, false, false), Prone);
+        let mut stance = Stance::default();
+        // A press, and letting go of it at once.
+        let mut press = |keys, crouch, lie| {
+            stance.change(keys, [crouch, lie], crouch, 0.01);
+            stance.change(keys, [false, false], false, 0.01);
+            stance.posture
+        };
+        assert_eq!(press(still, true, false), Crouching);
+        assert_eq!(press(still, true, false), Standing);
+        assert_eq!(press(still, true, false), Crouching);
+        assert_eq!(press(still, false, true), Prone);
+        assert_eq!(press(still, true, false), Crouching);
+        assert_eq!(press(still, false, true), Prone);
+        assert_eq!(press(still, false, false), Prone);
         let (sprint, forward, jump) = (true, true, true);
         let sprints = Keys {
             sprint,
             forward,
             ..still
         };
-        assert_eq!(sprints.change(Prone, false, false), Standing);
-        assert_eq!(Keys { jump, ..still }.change(Prone, false, false), Standing);
+        assert_eq!(press(sprints, false, false), Standing);
+        assert_eq!(press(still, false, true), Prone);
+        assert_eq!(press(Keys { jump, ..still }, false, false), Standing);
+    }
+
+    #[test]
+    fn one_can_crouch_for_as_long_as_the_key_is_held() {
+        let mut stance = Stance::default();
+        stance.change(Keys::default(), [true, false], true, 0.1);
+        for _ in 0..10 {
+            stance.change(Keys::default(), [false, false], true, 0.1);
+            assert_eq!(stance.posture, Posture::Crouching);
+        }
+        stance.change(Keys::default(), [false, false], false, 0.1);
+        assert_eq!(stance.posture, Posture::Standing);
     }
 
     #[test]

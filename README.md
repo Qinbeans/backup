@@ -34,8 +34,8 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | W, A, S, D and the mouse | walk and look around |
 | Shift | hold to sprint, for as long as your breath lasts |
 | Space | jump; onto something waist-high, keep going towards it |
-| C | crouch: slower, quieter and steadier; press it again to get up |
-| X | lie down, and get up again |
+| Control | crouch: slower, quieter and steadier; press it again to get up, or hold it to crouch only that long |
+| Z | lie down, and get up again |
 | Q, E | hold to lean to the left or right |
 | Left mouse button | fire; hold it for an automatic |
 | Right mouse button | hold to aim |
