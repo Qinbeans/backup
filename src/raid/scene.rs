@@ -135,6 +135,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aiming,
         script,
     } = setup;
+    // The last raid still has its meshes, and two cannot have the same.
+    stage.forget(NAME);
     let mut room = test_room(seed);
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
@@ -455,9 +457,10 @@ impl Playing {
         let step = self.raid.snapshot().step + 1;
         let script = self.script.as_ref();
         let scripted = script.is_some_and(|script| script.searches(step));
+        let opens = script.is_some_and(|script| script.opens(step));
         if self.is_searching() {
             self.search(delta, manager);
-            if scripted {
+            if scripted || opens {
                 self.stop_search(manager);
             }
             return Keys::default();
@@ -468,9 +471,7 @@ impl Playing {
             self.begin_search(who, manager);
             return Keys::default();
         }
-        let scripted = self.script.as_ref();
-        let scripted = scripted.is_some_and(|script| script.opens(step));
-        if scripted || manager.is_key_pressed(keys::INVENTORY) {
+        if opens || manager.is_key_pressed(keys::INVENTORY) {
             self.open_inventory(manager);
             return Keys::default();
         }

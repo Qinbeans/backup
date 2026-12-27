@@ -121,6 +121,11 @@ impl Stage {
         self.show(&scene.get_name());
     }
 
+    /// Let go of a scene that is over, with all it has. It must not be the one shown now.
+    pub fn forget(&self, name: &str) {
+        self.scenes.add(&Scene::new(name));
+    }
+
     pub fn show(&self, name: &str) {
         self.scenes.switch_to_scene(name, &self.manager);
     }

@@ -19,7 +19,7 @@ use backup::utils::frames::Frames;
 use beam::{Manager, Node, NodeBehavior};
 
 /// Goes somewhere else every thirty frames, and notes whether that is in a raid. In each a
-/// shot is fired.
+/// shot is fired, and what the player carries is looked at.
 struct Walk {
     stage: Stage,
     frame: u32,
@@ -37,7 +37,9 @@ impl NodeBehavior for Walk {
         }
         match self.frame {
             30 | 90 | 150 => {
+                let locker = Locker::unsaved().unwrap();
                 let setup = Setup {
+                    pack: Some(locker.taken_along(raid::ROOM).unwrap()),
                     mode: "test",
                     seed: 1,
                     kit: Kit {
@@ -48,7 +50,7 @@ impl NodeBehavior for Walk {
                         armour: Vec::new(),
                     },
                     enemies: vec![Appears::Somewhere; 2],
-                    script: Some("14:fire".parse().unwrap()),
+                    script: Some("10:inventory,12:inventory,14:fire".parse().unwrap()),
                     ..Setup::default()
                 };
                 let raid = raid::new(&self.stage, setup).unwrap();
