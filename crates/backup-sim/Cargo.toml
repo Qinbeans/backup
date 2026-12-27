@@ -1,0 +1,10 @@
+[package]
+name = "backup-sim"
+description = "The rules of Backup: no window, no sound, no engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Nothing here, on purpose: the rules have to give the same result everywhere.
+[dependencies]

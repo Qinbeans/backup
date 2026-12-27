@@ -1,0 +1,479 @@
+# Backup
+
+The name is the feeling: you are alone, and backup may or may not be coming. Numbers here
+are starting points to tune.
+
+## In one paragraph
+
+You go down into a dead factory with what you chose to bring. Things come in waves.
+After each wave the way out opens for a short while: leave with what you found, or stay
+for the next wave, where both the danger and the loot are better. Die, and everything
+you carried is gone. What you bring home goes in your stash, and later your workshop.
+
+## Why it is tense
+
+The tension is one repeated question: **leave now, or one more wave?** Everything else
+exists to make that hard to answer.
+
+- **You can lose things.** Gear carried in is lost on death, unless insurance finds it.
+  The stash is always safe.
+- **You are alone.** A radio voice says backup is on its way. It never says when. In
+  multiplayer, backup can be a friend.
+- **You never have enough.** Ammunition is counted in magazines, not in a total.
+- **You are not told much.** There is no crosshair, ammo counter or enemy marker.
+- **You hear it first.** Fog hides things well past the point where you can hear them.
+- **Everything takes time.** Reloading, healing and searching all leave you exposed.
+
+## A raid
+
+1. **Prepare.** Pick weapon, magazines, medicine and backpack from the stash. With an
+   empty stash you get a poor free kit, so there is always a next raid.
+2. **Wave.** Enemies enter from vents, shutters and drains. It ends when all are dead.
+3. **Lull, about 45 seconds.** The extraction lift is powered. Search bodies and
+   crates, heal, repack magazines, or stand in the lift for 8 seconds to leave.
+4. **Lift closes.** The next wave starts. Every third wave is a hard one, with something
+   big in it and better crates after.
+5. **Out, or dead.** A short report: waves, kills, what was kept or lost.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Prepare
+  Prepare --> Wave: go down
+  Wave --> Lull: all enemies dead
+  Lull --> Wave: lift closes, harder wave
+  Lull --> Out: 8 seconds in the lift
+  Wave --> Dead: killed
+  Lull --> Dead: bled out, or shot by a rival
+  Out --> Prepare: keep everything
+  Dead --> Prepare: keep the secured container, insurance may return some
+```
+
+A raid should take 10 to 20 minutes. Waves are endless; most runs should end by wave 6
+to 10.
+
+## Feel
+
+- **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud and
+  drops the gun. Leaning with Q and E. No double jump, no sliding.
+- **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
+  ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
+- **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
+  pocket half empty. Hold R to check it: the answer is "about half", not "14".
+- **Short, lethal fights.** Two or three good hits kill you or most of them.
+- **Enemies are readable.** Each has its own silhouette, sound and wind-up.
+
+### Death and insurance
+
+- **Dying takes everything carried**, except what is in the secured container.
+- **Secured containers** are worn items that are never lost, and neither is what is inside.
+  Everyone starts with the smallest; bigger ones are rare finds or expensive.
+
+  | Container | Slots |
+  | --- | --- |
+  | Tin | 2 |
+  | Lockbox | 4 |
+  | Strongbox | 6 |
+
+- **They hold small things only:** medicine, rounds, loot, a sight. No guns, armour, loaded
+  magazines or other containers, so they soften a death without making it free.
+- **They can be filled during a raid**, but that takes a few seconds with both hands busy.
+  Teammates cannot open yours.
+- **Insurance** is bought per item before a raid, for a share of its price. If you die,
+  insured items may come back to the stash after the next raid or two.
+- **It is not certain.** The deeper the wave you died on, the less is recovered. Used
+  ammunition, medicine and anything found during the raid cannot be insured.
+- **The fee is spent either way**, so insuring everything every time loses money.
+
+### Modes
+
+| Mode | Who is in there | What it is |
+| --- | --- | --- |
+| **The Tunnels** | You, or your Org, against the factory | PvE. Can be played alone |
+| **The Arena** | Rival players and Orgs, with the factory against all of them | PvP with AI |
+
+Both have the same raid: waves, a lull, the lift, and losing what you carry.
+
+### Orgs
+
+- **An Org is a group players create**, with a name and a short tag. Its members play
+  together; everyone else in The Arena is a rival.
+- **No marks through walls, not even for members.** They wear their Org's armband, so
+  look before you shoot: members can hurt each other.
+- **Going in as a party needs an Org** (decided), even for two friends. Without one you can still
+  play both modes, alone on your own side.
+
+### Multiplayer (by v1)
+
+The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
+
+- **The game is online by default** (decided), and there is no separate offline stash.
+- **No player ever hosts a raid with others** (decided). A raid alone in The Tunnels runs on your
+  own machine.
+- **The Tunnels takes up to 4 players, The Arena up to 8.**
+- **Joining late is how backup arrives.** A member who joins during a raid comes down in
+  the lift at the next lull. The title keeps its promise, sometimes.
+- **One lift, several rivals.** Every lull draws everybody to the same place. That is
+  The Arena's version of "one more wave?".
+- **One stash for everything**, so what you earn in The Tunnels can be risked in The Arena.
+- **Losing the connection during a raid alone** does not end it.
+- **More players, more enemies**, and not more loot.
+
+### Inventory
+
+Decided: a tile grid, like Tarkov's. Everything takes up a rectangle of tiles, and packing well is
+part of the game. The sizes and the rest are a proposal.
+
+| Thing | Tiles (wide x high) |
+| --- | --- |
+| Bandage, pistol magazine, stack of rounds | 1 x 1 |
+| SMG9 magazine, splint | 1 x 2 |
+| Medkit, helmet | 2 x 2 |
+| G9 | 2 x 1 |
+| SMG9 | 4 x 2, or 3 x 2 with its stock folded. A long barrel adds 1 |
+| Shotguns | 5 x 2 |
+
+- **The same grid everywhere:** stash, backpack, vest, secured container, crates and bodies.
+- **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
+- **Secured containers** of 2, 4 and 6 slots are 1 x 2, 2 x 2 and 3 x 2 tiles, so shape matters too.
+- **Worn things have their own places**, not tiles: two weapons, helmet, vest, backpack, container.
+- **Rounds stack.** Magazines do not, because each remembers what is in it.
+- **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
+  done anywhere, also in a raid. It only unfolds where there is room for it.
+- **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
+- **Tiles and weight both limit you.** Tiles decide what fits, weight how fast and loud you are.
+- **In a raid** the grid opens without pausing, and found things are searched one by one.
+- Shortcuts: quick move to the other grid, and sort, in the stash only.
+
+The rules (what fits where) are in `backup-sim`.
+
+### Injuries
+
+Tarkov's idea with less bookkeeping: head, torso, arms and legs.
+
+| Hurt | Effect | Fixed with |
+| --- | --- | --- |
+| Head | Kills quickly | A helmet, once |
+| Torso | The main health | Medkit |
+| Arms | Aim sways, reloads are slower | Splint |
+| Legs | Limping, no sprint | Splint |
+| Bleeding, anywhere | Health drains, leaves a trail | Bandage |
+
+## Look
+
+- **240 lines tall, as wide as the screen needs** (about 427x240 on a 16:9 monitor),
+  scaled up without smoothing. No black sides; 4:3 is an option.
+- **Opens as a borderless window filling the screen.** Windowed and exclusive fullscreen
+  are in settings.
+- **15-bit colour with dithering**, wobbling vertices, and textures that swim slightly.
+  Wobble and swim each have a slider, since they make some people ill.
+- **Voxels for everything.** Levels in coarse blocks, props and creatures finer, the gun
+  in your hands finest. Characters are rigid parts on joints, animated at about 12 poses
+  a second.
+- **Fog close in**, near-black with a sick green or sodium orange. Light comes from a
+  few lamps, muzzle flashes and your torch, which enemies also notice.
+- **Palette:** rust, wet concrete, oily black and hospital green. Blood red and hazard
+  yellow are kept for things that matter.
+
+## Sound
+
+Half of the horror. Low machine hum that stops when a wave starts; steps that differ by
+floor; each enemy recognisable by ear; guns loud enough to be frightening. Music is rare, see below.
+
+### Music
+
+Decided by Ryan: a very low hum with deep, harsh chanting over it, like a ritual heard through a
+wall. The feeling to aim for is the Sardaukar chant in the film Dune.
+
+- **Only the feeling is borrowed.** Our own melody, rhythm, voices and words. No recording, tune,
+  words or names from the film, and nobody making the music works from its notes or copies it by
+  ear. Every recording used has its licence written down.
+- **It is sung in a real language, such as Mongolian** (decided), which has its own tradition of
+  deep throat singing. The words are written for this game, not taken from a prayer or an existing
+  song, and a native speaker checks them before anything is recorded.
+- Proposal: **the hum is the factory.** The machine hum and the music share one note, so it is
+  hard to tell when the machines stop and the voices begin.
+- Proposal: **the chant means something.** Full in the menu; one far-off voice as a hard wave
+  nears; all of them for the Foreman and the lift's countdown. Most waves have no music, because
+  players have to hear what is coming, and because it stays special.
+- It is made in layers (hum, single voice, choir, drum), so the game can bring them in one by one.
+
+## First version's content
+
+| Kind | List |
+| --- | --- |
+| Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
+| Weapons | Pistol, two shotguns, submachine gun (see Weapons), wrench |
+| Enemies | **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
+| Hard wave | **The Foreman**: breaks cover, hunts by sound |
+| Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
+| Items | Magazines, three kinds of round (9 mm, buckshot, slug), bandage, splint, medkit, helmet, vest, backpack, secured containers |
+| Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
+
+### Weapons
+
+Decided: guns are roughly based on real ones, and there is a variety of shotguns.
+
+| In the game | Roughly based on | Holds | Character |
+| --- | --- | --- | --- |
+| G9 (pistol) | Glock 19 Gen 5 | 15, 9 mm | Everyone's fallback. Light, weak, takes the red dot |
+| Bernard (shotgun) | Benelli M3, short barrel | 5 + 1, 12 gauge | The first shotgun. Stops anything close. Loaded shell by shell, so a reload can be cut short |
+| ADD (shotgun) | SPAS-12, barrel cut short | 6 + 1, 12 gauge | The same shells from a heavier gun: slower to raise, kicks less |
+| SMG9 (submachine gun) | B&T APC9 | 30, 9 mm | Controllable, and eats ammunition. Takes the red dot |
+
+The names are Ryan's, and they are the only names, so nobody has to translate between two.
+Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `smg9`. The real makers'
+names never appear in the game.
+
+- **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
+  rounds it holds, and roughly how fast it fires.
+- **Start the numbers from real accounts.** Decided: once the list of guns is settled, an agent
+  gathers what owners and reviewers say about each one (recoil, handling, weight, reliability,
+  reloading) along with published figures, and notes the sources. Several accounts, not one.
+- **Then change them for the game:** damage, recoil and range. Balance and tension come first.
+- **The same agent finds reference photos** of each gun from several sides. They are for modelling
+  from, kept as links with their source, and never shipped with the game.
+- **Own names, no real brands or logos**, in the game or on the models. Makers protect
+  those, and some also protect a gun's look, so change details and do not copy exactly.
+- **The pistol and submachine gun share 9 mm**, but not magazines. What feeds one is
+  missing from the other.
+- **Shotguns differ in character, not in power.** Decided: they all do about the same. Damage
+  belongs to the shell, so no shotgun is simply the best one. What sets them apart is look,
+  sound, how they cycle, how many shells they hold, and small differences in weight. That
+  makes another one cheap to add: a model, sounds, clips and a short file built on a shared base.
+- **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun, one fed by a magazine.
+- **Scale:** 1 voxel is 2.5 mm for guns, so a 17 cm slide is about 70 voxels long. At 5 mm
+  the first pistol was too coarse to look like a Glock. All guns
+  use it, so they look right next to each other.
+- **Worn, not shiny:** bare edges, tape, rust, a mismatched part or two.
+
+### Changing guns
+
+The first list of parts is in [GUN_PARTS.md](GUN_PARTS.md).
+
+Decided: guns can be changed in the workshop, both how they look and how they work. The rest is a
+proposal, to settle when the workshop is planned.
+
+- **A gun is a body with named places for parts, and a part can have places of its own.** A
+  handguard holds rails, a rail holds a light. A part says which places it fits, so not everything
+  fits everything. Taking off a handguard takes what is on it too.
+- **As deep as Tarkov's**, decided: down to the trigger, bolt and charging handle, with at least two
+  parts for every place. Inner parts are felt and heard rather than seen. The submachine gun is the example:
+
+```mermaid
+flowchart LR
+  body["Body"] --> barrel["Barrel<br/>short, standard, long"] --> muzzle["Muzzle<br/>brake, suppressor"]
+  body --> guard["Handguard<br/>short, long"] --> side["Side rails"] --> light["Light, laser"]
+  guard --> under["Lower rail"] --> fore["Foregrip"]
+  body --> top["Top rail"] --> sight["Red dot, iron sights"]
+  body --> grip["Pistol grip"]
+  body --> stock["Stock<br/>folding, fixed, none"]
+  body --> handle["Charging handle"]
+  body --> inner["Inside<br/>trigger, bolt, recoil spring"]
+  body --> mag["Magazine<br/>short, standard, long"]
+```
+
+- **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
+- **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
+  part that would change nothing you can feel counts as looks, and says so.
+- **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
+- **How it works:** a longer barrel reaches further and is slower to raise, a stock tames recoil, a
+  shell holder makes reloading quicker. Every part gives something and costs something.
+- **How it looks:** paint, tape, wear and engraving change nothing else, so they are safe to be generous with.
+- **The radar diagram shows the change before you make it:** the gun now, filled, and the gun with
+  the part, as an outline.
+- **Parts are loot**, found in raids and lost with the gun when you die, unless insured.
+- **Simple swaps, such as the red dot, need no workshop.** They are done in the stash.
+- **Spare shells on a shotgun are an attachment**, decided by Ryan. A shotgun starts without
+  them. The holder goes on the `side` point, fits both shotguns, and gives quicker reloads for
+  a little more weight.
+- **Shotguns stay about equal in power.** Parts change their character, not the damage of a shell.
+
+So from now on guns are modelled in separate parts, which animation needs anyway.
+
+### Showing stats
+
+Decided: a gun's stats are shown as a **radar diagram**, in the stash and the lounge. The rest is
+a proposal.
+
+- Six axes, always in the same places so that a shape can be learnt: damage, range, fire
+  rate, handling, control (of recoil) and capacity. Further out is always better.
+- **Two guns can be laid over each other:** yours filled, the other as an outline.
+- **Worked out from the gun's own data**, with what is fitted and loaded, never typed in by
+  hand. So the diagram cannot disagree with the gun, and guns from other packs get one too.
+- The scale is fixed, not stretched to the best gun you own. Exact numbers are shown beside it.
+- Drawn in whole pixels at the game's resolution, like everything else.
+
+### Animation
+
+Rigid voxel parts turning on joints, never bending, held at about 12 poses a second like
+the rest of the look. The camera and aiming always move smoothly: only models step.
+
+| What | Moves | Made as |
+| --- | --- | --- |
+| Guns | Slide or pump, trigger, magazine, ejected casing | Clips: fire, fire the last round, reload, reload from empty, check magazine, draw, put away |
+| Your hands | Holding, reloading, bandaging, searching, opening the secured container | Clips, matched to the gun's |
+| Gun sway, recoil, walking bob, leaning | The whole gun | Code, so it answers to injuries, weight and tiredness |
+| Enemies | Idle, walk, run, notice, wind-up, attack, hurt by limb, die | Clips, with the head turned by code towards what it hears |
+| Other players | Walk, crouch, lean, aim, reload, heal, die | Clips, upper and lower body apart |
+| World | Lift, shutters, vents, fans, lamps | Clips |
+
+- **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
+  the warning. A limp shows which leg to finish.
+- **The rules own the timing, not the clips.** A reload takes as long as its data says, and
+  its clip is stretched to fit, so the rules need no animation and nothing can be
+  skipped by a broken clip.
+- **A reload has stages:** magazine out, magazine in, slide forward. Interrupted, it stays
+  at the last finished one, and the gun shows it.
+```mermaid
+stateDiagram-v2
+  direction LR
+  Ready --> NoMagazine: magazine out
+  NoMagazine --> Loaded: magazine in
+  Loaded --> Ready: slide forward
+  note right of NoMagazine
+    Interrupted, the gun stays
+    at the last finished stage
+  end note
+```
+
+- **Clips carry markers**, such as `magazine_out`, for sounds and effects.
+- **Bob and shake have sliders**, beside those for wobble and swim.
+
+## Menus
+
+The menu is a place, not a list over a picture: a cramped control booth above the pump
+hall, seen through the same low-resolution camera, which moves between things in the room.
+
+Decided: the main menu has these items, in this order. Terminal was added later; its place in the
+list is a proposal.
+
+1. **Play**
+2. **Workshop**
+3. **Terminal**
+4. **Settings**
+5. **Exit**
+
+Anything that does not exist yet can still be chosen. It opens a screen with its name, "WIP" (work
+in progress), and a **Back** button. Nothing is hidden, greyed out or silently does nothing.
+
+| Screen | In the booth | What it does |
+| --- | --- | --- |
+| Title | A flickering monitor | Press any key |
+| Main | The desk | Play, Workshop, Terminal, Settings, Exit |
+| Play | The desk, closer | The Tunnels, The Arena, Back |
+| Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
+| Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
+| Terminal | The computer's screen, up close | Two tabs: Traders and Market. See below |
+| Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
+| Org | A noticeboard in the lounge | Create, join, leave; who is online |
+| Settings | A fuse box | Video, sound, controls, comfort |
+| In a raid | Your own hands | Tab opens the backpack **without pausing** |
+| Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
+| Report | A clipboard | Waves, kills, kept, lost |
+
+Decided: choosing either mode opens a **lounge**, like Tarkov's screens before a raid. What is
+in it is a proposal:
+
+- The mode's name, and your character wearing what you will take in.
+- **Stash**, to change it.
+- **Insurance**, and warnings such as "no magazines for this gun".
+- **Who is coming:** you, and later the Org members you invite, each marked ready or not.
+- **Ready**, which starts the raid, and **Back**, which returns to Play.
+
+Both modes use the same lounge. Until raids exist, Ready in The Tunnels loads the test room, and
+in The Arena it opens the WIP screen. Org is WIP until phase 6.
+
+Decided: **the stash opens from the workshop too**, and it is the same stash. Back returns to where
+you came from.
+
+### The terminal
+
+Decided: buying and selling happen on the booth's old computer. The camera moves in until its screen
+fills most of the picture, and it feels like getting into a system you should not be in. Two tabs
+are at the top: **Traders** and **Market**. The rest is a proposal.
+
+- **It stays a computer.** The edge of the monitor is always in view, the glass is curved and has
+  scanlines, and the booth's lamp glints on it. Text is green; amber marks a warning.
+- **It has a rhythm:** a short start-up of scrolling lines the first time, skipped by any key; text
+  that types itself in quickly; a blinking cursor; clicks and a hum. It never makes you wait.
+- **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
+  of each thing, and the chosen one is shown large beside it, turning slowly, with its radar diagram if it
+  is a gun, its size in tiles and its price.
+- **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
+  from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
+  line by line, quickly. Things keep enough of their own colour to be told apart.
+- **Traders have a picture too:** a bad, frozen camera image that never quite shows a face.
+- **Tabs are part of the text**, such as `[ TRADERS ]  MARKET`, and change with a click, Q and E.
+- **Mouse and keyboard both work**, as in the other menus. There are no commands to type.
+- **Traders** are strangers: a call sign, what they deal in, and a line or two of talk. Each
+  buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.
+- **Market** is players selling to each other. It is WIP until phase 6. Until
+  then the tab says NO CARRIER, with Back, which is the WIP screen in the terminal's own words.
+- **Your stash is beside the list**, in the same tiles, so you see what you own and whether a thing fits.
+
+On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
+a hold-to-check for the magazine; the lift's countdown on the lift itself.
+
+## How it is built
+
+A Rust game on beam, as a Cargo workspace. The rules are a crate of their own that cannot
+even reach the engine, because multiplayer depends on that split:
+
+```
+crates/backup-sim/src/   the rules; no window, no sound, no beam
+  level/       voxel levels, collision, spawn points
+  player/      movement, injuries, inventory
+  weapons/     guns, magazines, recoil, hits
+  enemies/     senses, behaviour, kinds
+  raid/        waves, lulls, loot, extraction
+  stash/       what is owned, insurance
+  orgs/        members, and who is a rival
+  content/     loading and checking packs
+  protocol/    player commands in, snapshots and events out
+src/                     the game: shows the rules and feeds them input
+  main.rs      cli/       arguments, including --frames and --shot for tests
+  config/      settings, key bindings, constants
+  raid/        playing one here: input, the fixed step, what is shown
+  net/         playing online
+  render/      the PS1 shaders, view, lighting
+  menus/       one directory per screen
+  audio/       mixing, distance, footsteps
+  logging/     the logger thread (LOGGING.md)
+  storage/     settings, and a raid result not yet sent
+  utils/
+launcher/                the launcher (LAUNCHER.md)
+packs/core/              all content: weapons, creatures, items, waves (CONTENT.md)
+schemas/                 a JSON schema for each kind of content
+tools/                   scripts for development, such as drawing placeholder textures
+```
+
+- **A raid alone runs the same rules inside the game**, with one player. They take `Commands` (move, look,
+  fire) from each player and give back a world state and events. The game never changes
+  the world directly. Build it so from the first step: adding it later is a rewrite.
+- **The rules are repeatable:** the same seed and commands give the same raid, bit for bit.
+  No clock, no unseeded randomness, no order that depends on a hash map. Test for it.
+- **The game is open source and the backend is closed** (decided). The backend's code and plans
+  are not in this repository.
+
+- Rules run at a fixed 60 steps a second, apart from drawing, so they can be tested
+  without a window and do not change with the frame rate.
+- Weapons, creatures, items and waves are JSON in packs that anyone can add to
+  ([CONTENT.md](CONTENT.md)). No weapon or creature is named in the code.
+- Logging goes through a channel to its own thread, from the first test room on.
+- As in Dungeon and Friends: `--frames N` closes after N frames and `--shot PATH` saves a
+  picture, so an agent can check its own work. This game's shots must include the HUD.
+
+## Not in the first version
+
+Traders with quests, attachments other than the red dot, several maps, human enemies who
+shoot back, and the workshop.
+
+## Decided
+
+- Death takes everything outside the secured container; insurance may return some of it.
+- No crosshair, and no setting for one. A dot comes only from a fitted red dot sight.
+- The picture fits the screen, in a borderless fullscreen window by default.
+- Guns are roughly based on real ones, and they, creatures and players are animated.
+- The title is **Backup**; the crate and folder stay `backup`.
+- It plays like a small-scale Tarkov, in voxels, with PS1 shaders and textures.
+- Multiplayer is in by v1: The Tunnels (PvE) and The Arena (PvP with AI), with Orgs.

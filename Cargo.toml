@@ -1,0 +1,32 @@
+[workspace]
+members = ["crates/backup-sim"]
+# So that a plain `cargo test` also tests the rules.
+default-members = [".", "crates/backup-sim"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[package]
+name = "backup"
+description = "Backup: a small first-person extraction shooter, on the beam engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+backup-sim = { path = "crates/backup-sim" }
+beam-engine = { git = "https://github.com/Qinbeans/beam", tag = "v1.6.0" }
+clap = { version = "4.5", features = ["derive"] }
+jiff = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+# `trace` is for what happens every frame, and is left out of release builds.
+tracing = { version = "0.1", features = ["release_max_level_debug"] }
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "ansi", "registry"] }
+uuid = { version = "1", features = ["v4"] }

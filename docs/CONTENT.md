@@ -1,0 +1,93 @@
+# Content packs
+
+Decided: weapons, creatures, items and the rest are data files, so that content can be
+added or changed without touching code. Dungeon and Friends tested the idea; this is the
+same system with what it taught us. The format below is a proposal.
+
+```mermaid
+flowchart LR
+  core["packs/core<br/>the game's own"] --> load
+  mod["Another pack<br/>depends on core"] --> load
+  load["Load in dependency order<br/>resolve extends, check everything"] --> reg["Registry<br/>core:g9, core:crawler"]
+  reg -- "numbers and rules" --> sim["backup-sim"]
+  reg -- "models, clips, sounds" --> game["Game only"]
+  load -- "hash of the rules" --> net["Must match to play together"]
+```
+
+## What is data
+
+| Kind | Holds |
+| --- | --- |
+| `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
+| `ammo`, `magazine` | Damage, piercing, what fits what |
+| `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
+| `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
+| `npc` | Health by limb, senses, movement, attacks with their wind-up, drops |
+| `wave` | Who comes, how many, from where, and how it grows |
+| `loot_table` | What a crate or body may hold, and how likely |
+| `arena` | The level, spawn points, lift, lamps |
+
+## Layout
+
+One folder for each thing, with everything it needs, so it can be copied or deleted whole:
+
+```
+packs/core/
+  pack.json
+  weapons/g9/          weapon.json  g9.vox  g9.rig.json  fire.ogg
+  npcs/crawler/        npc.json     crawler.vox  crawler.rig.json  notice.ogg
+  items/bandage/       item.json    bandage.vox
+  magazines/g9_magazine/  magazine.json
+  waves/pump_hall.json
+```
+
+```json
+{
+  "$schema": "../../../schemas/weapon.json",
+  "id": "g9",
+  "name": "G9",
+  "tags": ["sidearm"],
+  "model": "g9.rig.json",
+  "calibre": "core:9mm",
+  "magazines": ["core:g9_magazine"],
+  "fire": {"modes": ["single"], "rounds_per_minute": 400},
+  "recoil": {"up": 1.4, "side": 0.3, "recover_ms": 180},
+  "spread": {"hip": 2.0, "aimed": 0.15},
+  "reload": [
+    {"stage": "magazine_out", "ms": 500},
+    {"stage": "magazine_in", "ms": 700},
+    {"stage": "slide_forward", "ms": 300}
+  ],
+  "check_ms": 1300,
+  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200},
+  "sounds": {"fire": "fire.ogg"}
+}
+```
+
+Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
+
+## Rules
+
+- **The core game is a pack like any other.** If it needs something a pack cannot do, the
+  format is extended, never bypassed.
+- **Ids carry their pack:** `core:g9`. A pack can add things, replace one, or build on
+  one with `extends`. Packs load in dependency order.
+- **Only build on something meant for it.** Shared bases are marked `"abstract": true` and
+  never appear in the game. In Dungeon and Friends goblins extended the bandit, so every
+  change to the bandit changed goblins too.
+- **Shotguns share an abstract base**, `core:shotgun_base`, so a new one states only its
+  differences. The `ammo` holds the damage, not the gun.
+- **No made-up scores for the radar diagram.** The game works them out from the real numbers.
+- **Paths stay inside the pack**, relative to the file, or `pack:path` for another pack.
+  Never `..`.
+- **Data chooses and tunes; code acts.** An `npc` picks behaviours by name ("ambush from
+  vents") and sets their numbers. A new kind of behaviour is code. There is no scripting.
+- **Checked when loaded:** unknown fields, missing files and impossible numbers are errors
+  that name the file and field. `backup content` checks packs without starting the game.
+- **Changes show without a restart** in development, between raids.
+
+**JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for
+each kind, generated from the Rust types, gives completion and errors in the editor. A
+`"_"` field holds comments, as before.
+
+Packs are untrusted files: sizes are limited, and nothing in them is run.

@@ -1,0 +1,18 @@
+# The rules must give the same raid everywhere, bit for bit.
+allow-unwrap-in-tests = true
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "its order is random; use a Vec or BTreeMap" },
+    { path = "std::collections::HashSet", reason = "its order is random; use a Vec or BTreeSet" },
+    { path = "std::time::Instant", reason = "the rules have no clock; count steps" },
+    { path = "std::time::SystemTime", reason = "the rules have no clock; count steps" },
+]
+disallowed-methods = [
+    { path = "f32::sin", reason = "differs between machines; use utils::angle" },
+    { path = "f32::cos", reason = "differs between machines; use utils::angle" },
+    { path = "f32::tan", reason = "differs between machines; use utils::angle" },
+    { path = "f32::sin_cos", reason = "differs between machines; use utils::angle" },
+    { path = "f32::atan2", reason = "differs between machines" },
+    { path = "f32::powf", reason = "differs between machines" },
+    { path = "f32::exp", reason = "differs between machines" },
+    { path = "f32::hypot", reason = "differs between machines; use Vec3::length" },
+]

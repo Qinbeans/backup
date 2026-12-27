@@ -1,0 +1,31 @@
+#version 330
+// Everything 3D: vertices that jump between pixels, and textures that swim.
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec4 vertexColor;
+
+uniform mat4 mvp;
+uniform vec2 screen;  // the small picture's size
+uniform float wobble; // the grid vertices snap to, in its pixels; 0 is off
+
+// Two tiles that share a corner have to put it in exactly the same place.
+invariant gl_Position;
+
+out vec4 light;
+out vec2 uv;
+noperspective out vec2 flatUv; // as the PS1 did it, without depth
+out float depth;
+
+void main() {
+    vec4 at = mvp * vec4(vertexPosition, 1.0);
+    // Behind the eye there is no pixel to snap to.
+    if (wobble > 0.0 && at.w > 0.01) {
+        vec2 grid = screen / (2.0 * wobble);
+        at.xy = floor(at.xy / at.w * grid + 0.5) / grid * at.w;
+    }
+    gl_Position = at;
+    light = vertexColor;
+    uv = vertexTexCoord;
+    flatUv = vertexTexCoord;
+    depth = at.w;
+}

@@ -1,0 +1,74 @@
+use super::Block;
+use crate::utils::vec3::Vec3;
+
+/// The edge of a block, in metres. A power of two, so corners have exact coordinates.
+pub const BLOCK_SIZE: f32 = 0.5;
+
+/// A block's place in a level, along x, y (up) and z.
+pub type Cell = [i32; 3];
+
+/// A level: a box of blocks with one corner at the origin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Level {
+    size: Cell,
+    blocks: Vec<Block>,
+    /// Where a player's feet start.
+    pub spawn: Vec3,
+}
+
+impl Level {
+    /// A level of nothing but `block`.
+    pub fn filled(size: Cell, block: Block) -> Self {
+        assert!(
+            size.iter().all(|&n| n > 0),
+            "a level needs a size: {size:?}"
+        );
+        let count = size.iter().map(|&n| n as usize).product();
+        Self {
+            size,
+            blocks: vec![block; count],
+            spawn: Vec3::ZERO,
+        }
+    }
+
+    pub fn size(&self) -> Cell {
+        self.size
+    }
+
+    fn index(&self, [x, y, z]: Cell) -> Option<usize> {
+        let [sx, sy, sz] = self.size;
+        let inside = (0..sx).contains(&x) && (0..sy).contains(&y) && (0..sz).contains(&z);
+        inside.then(|| ((y * sz + z) * sx + x) as usize)
+    }
+
+    /// The block in a cell. Around the level there is solid concrete.
+    pub fn block(&self, cell: Cell) -> Block {
+        self.index(cell).map_or(Block::Concrete, |i| self.blocks[i])
+    }
+
+    /// # Panics
+    /// If the cell is outside the level.
+    pub fn set(&mut self, cell: Cell, block: Block) {
+        let index = self.index(cell);
+        self.blocks[index.unwrap_or_else(|| panic!("{cell:?} is outside the level"))] = block;
+    }
+
+    /// Fill the cells from `low` up to, but not including, `high`.
+    pub fn fill(&mut self, low: Cell, high: Cell, block: Block) {
+        for cell in cells(low, high) {
+            self.set(cell, block);
+        }
+    }
+
+    /// Every cell and what is in it.
+    pub fn blocks(&self) -> impl Iterator<Item = (Cell, Block)> + '_ {
+        cells([0; 3], self.size).map(|cell| (cell, self.block(cell)))
+    }
+}
+
+/// The cells from `low` up to, but not including, `high`.
+fn cells(low: Cell, high: Cell) -> impl Iterator<Item = Cell> {
+    (low[1]..high[1]).flat_map(move |y| {
+        (low[2]..high[2]).flat_map(move |z| (low[0]..high[0]).map(move |x| [x, y, z]))
+    })
+}

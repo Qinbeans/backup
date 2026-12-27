@@ -1,0 +1,56 @@
+use anyhow::Result;
+use beam::{Mesh, MeshData};
+
+use super::Tile;
+
+/// What beam wants to know about a mesh, in the lists it wants it in.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeshArrays {
+    pub vertices: Vec<f32>,
+    pub texcoords: Vec<f32>,
+    pub colors: Vec<u8>,
+    pub indices: Vec<u16>,
+}
+
+impl MeshArrays {
+    /// Add a tile with its corners at `at`, in the order of [`Tile::corners`].
+    ///
+    /// # Panics
+    /// If the mesh is full: 16 bits count 65,536 corners.
+    pub fn push<M>(
+        &mut self,
+        tile: &Tile<M>,
+        at: [[f32; 3]; 4],
+        uv: [[f32; 2]; 4],
+        colors: [[u8; 3]; 4],
+    ) {
+        let first = self.vertices.len() / 3;
+        assert!(
+            first + 4 <= 1 << 16,
+            "too many tiles for one mesh, split it up"
+        );
+        self.vertices.extend(at.as_flattened());
+        self.texcoords.extend(uv.as_flattened());
+        self.colors
+            .extend(colors.iter().flat_map(|&[r, g, b]| [r, g, b, 255]));
+        // Cut along the diagonal that keeps a dark corner from bleeding across.
+        let [a, b, c, d] = tile.openness;
+        let order = if a + c >= b + d {
+            [0, 1, 2, 0, 2, 3]
+        } else {
+            [1, 2, 3, 1, 3, 0]
+        };
+        self.indices.extend(order.map(|i| (first + i) as u16));
+    }
+
+    pub fn upload(&self) -> Result<Mesh> {
+        Ok(beam::upload_mesh(&MeshData {
+            vertices: &self.vertices,
+            indices: Some(&self.indices),
+            normals: None,
+            texcoords: Some(&self.texcoords),
+            colors: Some(&self.colors),
+            dynamic: false,
+        })?)
+    }
+}
