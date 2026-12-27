@@ -1,11 +1,11 @@
 use anyhow::Result;
-use backup_sim::stash::{Grid, Id, Place, Refusal, Slot};
+use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
 use super::drag::{Drag, Target};
 use super::layout::{self, Area, TILE};
 use super::pictures::Pictures;
-use crate::content::placeholders::{Looks, looks};
+use crate::content::placeholders::{self, Looks, looks};
 use crate::menus::boxes::Boxes;
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
@@ -19,6 +19,8 @@ const REFUSED: Color = Color::rgb(178, 40, 28);
 /// Lighter, for words.
 const REFUSAL: Color = Color::rgb(232, 96, 72);
 const SELECTED: Color = Color::rgb(168, 184, 152);
+/// The selected gun, if the player does not wear it.
+const NOT_WORN: Color = Color::rgb(232, 168, 72);
 /// Under the tiles, where it says what is wrong or what can be done.
 pub const SAID: (f32, f32) = (14.0, 222.0);
 /// The worn guns in the lounge: how much larger than on their tiles, and where, from the
@@ -59,8 +61,22 @@ pub struct View {
 }
 
 impl View {
-    /// Each grid is lines over one box, and each thing takes one with an edge.
-    const MOST: usize = 160;
+    /// Enough for a stash with something on every tile. Each grid is lines over one box, and
+    /// each thing, place on a gun and place for something worn is a box with an edge.
+    const MOST: usize = {
+        let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
+        let places = Slot::ALL.len() + layout::MOST_MOUNTS;
+        Self::boxes(stash) + Self::boxes(pack) + 2 * places * 2
+    };
+    /// A line is four of them, around every gun that takes what is held.
+    const MOST_HELD: usize = 320;
+
+    /// For a grid with something on every tile.
+    const fn boxes(size: Size) -> usize {
+        let (wide, high) = (size.wide as usize, size.high as usize);
+        let lines = wide + 1 + high + 1;
+        1 + lines + 2 * wide * high
+    }
 
     /// `name` tells its pictures from those of others.
     pub fn new(name: &str, scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
@@ -68,7 +84,7 @@ impl View {
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
             pictures: Pictures::new(name, scene, stage, locker)?,
-            held: Boxes::new(scene, 48),
+            held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker)?,
         })
     }
@@ -175,8 +191,12 @@ impl View {
             }
         }
 
-        if let Some(area) = drag.selected.and_then(|gun| covered(locker, gun)) {
-            frame(&mut self.held, area, SELECTED);
+        let selected = drag.selected.and_then(|gun| {
+            let (_, color) = title("", locker.stash.get(gun)?.place);
+            Some((covered(locker, gun)?, color))
+        });
+        if let Some((area, color)) = selected {
+            frame(&mut self.held, area, color);
         }
         let Some(held) = held else { return words };
         let Some(packed) = locker.stash.get(held.id) else {
@@ -238,10 +258,11 @@ impl View {
             return;
         };
         let mounts = locker.catalogue.kind(&packed.item).map(|kind| &kind.mounts);
+        let (title, color) = title(looks(&packed.item.kind).name, packed.place);
         words.push(Words {
-            words: looks(&packed.item.kind).name.into(),
+            words: title,
             at: layout::SELECTED,
-            color: SELECTED,
+            color,
         });
         for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
             let area = layout::mount(at);
@@ -332,6 +353,15 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
 }
 
 /// Four thin lines around an area.
+/// What is over the places of a gun, and the colour of that and of the line around the gun.
+/// Whoever has several of a kind must see that this is not the one they wear.
+fn title(name: &str, place: Place) -> (String, Color) {
+    match place {
+        Place::Worn(_) => (format!("{name}, worn"), SELECTED),
+        _ => (format!("{name}, not worn"), NOT_WORN),
+    }
+}
+
 fn frame(boxes: &mut Boxes, area: Area, color: Color) {
     let Area {
         x, y, wide, high, ..
@@ -386,5 +416,47 @@ fn within(area: Area, place: Place, locker: &Locker) -> Area {
         wide: area.wide.min(left + f32::from(room.wide) * TILE - area.x),
         high: area.high.min(top + f32::from(room.high) * TILE - area.y),
         ..area
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::stash::Item;
+
+    use super::*;
+
+    #[test]
+    fn the_title_tells_the_worn_gun_from_others() {
+        let worn = title("SMG9", Place::Worn(Slot::FirstWeapon));
+        let grid = Grid::Stash;
+        let other = title(
+            "SMG9",
+            Place::Tiles {
+                grid,
+                x: 0,
+                y: 0,
+                turned: false,
+            },
+        );
+        assert_eq!(
+            (worn.0.as_str(), other.0.as_str()),
+            ("SMG9, worn", "SMG9, not worn")
+        );
+        assert_ne!(worn.1, other.1);
+    }
+
+    #[test]
+    fn there_are_boxes_for_a_full_stash() {
+        // 130 tiles, a pack of 25, 6 things worn and 12 on a gun, with their edges and
+        // what is under them, and the lines of two grids.
+        const { assert!(View::MOST >= 2 * (130 + 25 + 6 + 12) + 2 * (6 + 12) + 26 + 13) };
+        let catalogue = placeholders::catalogue().unwrap();
+        for kind in placeholders::weapons().chain(["placeholder:backpack"]) {
+            let kind = catalogue.kind(&Item { kind: kind.into() }).unwrap();
+            assert!(kind.mounts.len() <= layout::MOST_MOUNTS);
+            let holds = kind.holds.unwrap_or(layout::LARGEST_PACK);
+            assert!(holds.wide <= layout::LARGEST_PACK.wide);
+            assert!(holds.high <= layout::LARGEST_PACK.high);
+        }
     }
 }

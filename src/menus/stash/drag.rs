@@ -118,10 +118,6 @@ impl Drag {
         if input.click {
             self.held = self.pick_up(input.pointer, stash, catalogue);
             self.refused = None;
-            let id = self.held.map(|held| held.id);
-            self.selected = id
-                .filter(|id| has_places(*id, stash, catalogue))
-                .or(self.selected);
         }
         let Some(mut held) = self.held else {
             return false;
@@ -153,7 +149,13 @@ impl Drag {
             // Show what became of it.
             self.selected = Some(gun);
         }
-        stash.get(held.id).map(|packed| packed.place) != before
+        let now = stash.get(held.id).map(|packed| packed.place);
+        // One that is only clicked is looked at. To tidy up does not change what is shown.
+        let shown = now == before || matches!(now, Some(Place::Worn(_)));
+        if shown && has_places(held.id, stash, catalogue) {
+            self.selected = Some(held.id);
+        }
+        now != before
     }
 
     /// What was asked for in the list at the pointer.
@@ -468,6 +470,10 @@ mod tests {
             (true, None, Some(bernard))
         );
         assert_eq!(place_of(&locker, "shell_holder"), before);
+        // To move another gun leaves the places of this one there, until that is worn.
+        let bare = (stash(1, 1), stash(1, 11));
+        assert_eq!(go(&mut locker, bare.0, bare.1), (true, None, Some(bernard)));
+        assert_eq!(go(&mut locker, bare.1, bare.0), (true, None, Some(bernard)));
         // A click on another gun shows its places, and there it can be let go of too.
         assert_eq!(go(&mut locker, gun, gun), (false, None, Some(smg9)));
         let irons = locker.stash.get(id(&locker, "smg9_irons")).unwrap();
