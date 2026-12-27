@@ -2,6 +2,7 @@ use beam::{Color, Scene, Text};
 
 use super::pages::{LEFT, LINE, Pages, VALUES};
 use super::screens::Screen;
+use crate::config::constants::PICTURE_HEIGHT;
 use crate::config::settings::Settings;
 
 const PLAIN: Color = Color::rgb(208, 214, 188);
@@ -55,6 +56,12 @@ impl Writing {
             text.set_color(color);
             text.set_active(true);
         }
+    }
+
+    /// Only these words, low on the left.
+    pub fn say(&mut self, words: &str) {
+        self.clear();
+        self.write(words, LEFT, PICTURE_HEIGHT as f32 - 24.0, SMALL, PLAIN);
     }
 
     /// Small words without a shadow.

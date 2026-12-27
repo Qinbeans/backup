@@ -81,14 +81,14 @@ mod tests {
     use super::*;
     use crate::STEP_RATE;
     use crate::level::Block;
-    use crate::player::Weapon;
+    use crate::player::{Loadout, Weapon};
     use crate::utils::angle::Turn;
 
     /// Walk for a second in the middle of 20 m of nothing.
     fn second(command: Command) -> (Player, Vec3) {
         let mut level = Level::filled([40, 5, 40], Block::Air);
         level.spawn = Vec3::new(10.0, 0.0, 10.0);
-        let mut player = Player::new(&level, [None; 2]);
+        let mut player = Player::new(&level, &Loadout::default());
         for _ in 0..STEP_RATE {
             player.walk(&level, &command, &mut Vec::new());
         }
@@ -137,14 +137,22 @@ mod tests {
     fn aiming_slows_down() {
         let mut level = Level::filled([40, 5, 40], Block::Air);
         level.spawn = Vec3::new(10.0, 0.0, 10.0);
-        let mut player = Player::new(&level, [Some(Weapon { aim_steps: 12 }), None]);
+        let weapon = Weapon {
+            aim_steps: 12,
+            action: None,
+        };
+        let loadout = Loadout {
+            weapons: [Some(weapon), None],
+            ..Default::default()
+        };
+        let mut player = Player::new(&level, &loadout);
         let command = Command {
             forward: 1,
             aiming: true,
             ..Default::default()
         };
         for _ in 0..STEP_RATE {
-            player.hands.step(&command);
+            player.hands.step(&command, &mut Vec::new());
             player.walk(&level, &command, &mut Vec::new());
         }
         let speed = player.velocity.length();

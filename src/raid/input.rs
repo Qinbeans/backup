@@ -45,24 +45,71 @@ pub struct Keys {
     right: bool,
 }
 
+/// A key or button of which no press is lost, however short, and none is taken over from a
+/// menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Press {
+    held: bool,
+    /// Pressed since the last step.
+    new: bool,
+}
+
+impl Press {
+    fn read(&mut self, pressed: bool, down: bool) {
+        self.held = down && (self.held || pressed);
+        self.new |= pressed;
+    }
+
+    fn is_on(self) -> bool {
+        self.held || self.new
+    }
+}
+
 /// What is done with the weapons.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Weapons {
     pub aiming: bool,
+    fire: Press,
+    reload: Press,
     /// The one to have out.
     pub out: u8,
 }
 
 impl Weapons {
+    /// With this one out.
+    pub fn with(out: u8) -> Self {
+        Self {
+            out,
+            ..Self::default()
+        }
+    }
+
     pub fn read(&mut self, manager: &Manager, aim_stays: bool) {
         let button = keys::RIGHT_BUTTON;
         let pressed = manager.is_mouse_button_pressed(button);
         self.aim(pressed, manager.is_mouse_button_down(button), aim_stays);
+        let button = keys::LEFT_BUTTON;
+        let pressed = manager.is_mouse_button_pressed(button);
+        self.fire
+            .read(pressed, manager.is_mouse_button_down(button));
+        let key = keys::RELOAD;
+        let pressed = manager.is_key_pressed(key);
+        self.reload.read(pressed, manager.is_key_down(key));
         for (weapon, key) in (0..).zip(keys::WEAPONS) {
             if manager.is_key_pressed(key) {
                 self.out = weapon;
             }
         }
+    }
+
+    /// To be called after a step, which has seen every press until now.
+    pub fn seen(&mut self) {
+        (self.fire.new, self.reload.new) = (false, false);
+    }
+
+    /// Let go of everything, because a menu is opened.
+    pub fn let_go(&mut self) {
+        (self.fire, self.reload) = Default::default();
     }
 
     fn aim(&mut self, pressed: bool, down: bool, stays: bool) {
@@ -85,7 +132,10 @@ impl Keys {
             forward: i8::from(self.forward) - i8::from(self.back),
             right: i8::from(self.right) - i8::from(self.left),
             yaw: Turn::from_degrees(aim.yaw),
+            pitch: Turn::from_degrees(aim.pitch),
             aiming: weapons.aiming,
+            fire: weapons.fire.is_on(),
+            reload: weapons.reload.is_on(),
             weapon: weapons.out,
         }
     }
@@ -117,6 +167,20 @@ mod tests {
         let command = keys.command(&Aim::new(90.0, 45.0), Weapons::default());
         assert_eq!((command.forward, command.right), (0, 1));
         assert_eq!(command.yaw, Turn::from_degrees(90.0));
+        assert_eq!(command.pitch, Turn::from_degrees(45.0));
+    }
+
+    #[test]
+    fn a_press_between_two_steps_still_counts() {
+        let mut press = Press::default();
+        press.read(true, false);
+        assert!(press.is_on());
+        press.new = false;
+        press.read(false, false);
+        assert!(!press.is_on());
+        // Held since before, such as on a button of the menu.
+        press.read(false, true);
+        assert!(!press.is_on());
     }
 
     #[test]

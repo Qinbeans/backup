@@ -5,5 +5,5 @@ mod event;
 mod snapshot;
 
 pub use command::Command;
-pub use event::Event;
+pub use event::{Event, Kick};
 pub use snapshot::Snapshot;

@@ -6,6 +6,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use backup::config::settings::Settings;
+use backup::content::kit::Kit;
 use backup::logging::context;
 use backup::menus::scene as menu;
 use backup::menus::screens::Screen;
@@ -17,7 +18,8 @@ use backup::storage::stash::Locker;
 use backup::utils::frames::Frames;
 use beam::{Manager, Node, NodeBehavior};
 
-/// Goes somewhere else every ten frames, and notes whether that is in a raid.
+/// Goes somewhere else every thirty frames, and notes whether that is in a raid. In each a
+/// shot is fired.
 struct Walk {
     stage: Stage,
     frame: u32,
@@ -27,28 +29,29 @@ struct Walk {
 impl NodeBehavior for Walk {
     fn update(&mut self, _: &Node, _: f32, manager: &Manager) {
         self.frame += 1;
-        if self.frame % 10 == 5 {
-            let expected = self.frame / 10 % 2 == 1;
+        if self.frame % 30 == 25 {
+            let expected = self.frame / 30 % 2 == 1;
             assert_eq!(context::raid().is_some(), expected, "frame {}", self.frame);
             assert_eq!(manager.is_mouse_captured(), expected, "the mouse");
             self.in_raid.set(self.in_raid.get() + u32::from(expected));
         }
         match self.frame {
-            10 | 30 | 50 => {
+            30 | 90 | 150 => {
                 let setup = Setup {
                     mode: "test",
                     seed: 1,
-                    weapons: [Some("weapons/pistol"), Some("weapons/smg")],
-                    start: None,
-                    paused: false,
-                    red_dot: false,
-                    aiming: false,
+                    kit: Kit {
+                        weapons: [Some("weapons/g9"), Some("weapons/smg9")],
+                        magazines: vec!["core:g9_magazine"],
+                    },
+                    script: Some("14:fire".parse().unwrap()),
+                    ..Setup::default()
                 };
                 let raid = raid::new(&self.stage, setup).unwrap();
                 self.stage.show_new(&raid);
             }
-            20 | 40 => self.stage.show(menu::NAME),
-            60 => manager.close(),
+            60 | 120 => self.stage.show(menu::NAME),
+            180 => manager.close(),
             _ => {}
         }
     }

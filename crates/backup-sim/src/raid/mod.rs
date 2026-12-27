@@ -1,21 +1,25 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
+mod shooting;
+
 use crate::level::Level;
-use crate::player::{Player, Weapon};
+use crate::player::{Loadout, Player};
 use crate::protocol::{Command, Event, Snapshot};
 
 #[derive(Clone, Debug)]
 pub struct Raid {
     level: Level,
+    seed: u64,
     state: Snapshot,
 }
 
 impl Raid {
-    /// With these weapons to carry.
-    pub fn new(level: Level, weapons: [Option<Weapon>; 2]) -> Self {
-        let player = Player::new(&level, weapons);
+    /// All chance in it comes from `seed`.
+    pub fn new(level: Level, seed: u64, loadout: &Loadout) -> Self {
+        let player = Player::new(&level, loadout);
         Self {
             level,
+            seed,
             state: Snapshot { step: 0, player },
         }
     }
@@ -32,8 +36,13 @@ impl Raid {
     pub fn step(&mut self, command: &Command) -> Vec<Event> {
         let mut events = Vec::new();
         self.state.step += 1;
-        self.state.player.hands.step(command);
-        self.state.player.walk(&self.level, command, &mut events);
+        let player = &mut self.state.player;
+        let shot = player.hands.step(command, &mut events);
+        player.walk(&self.level, command, &mut events);
+        if let Some(shot) = shot {
+            let eye = player.eye();
+            events.push(shooting::fire(&self.level, self.seed, shot, eye, command));
+        }
         events
     }
 }

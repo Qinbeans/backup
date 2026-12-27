@@ -9,7 +9,23 @@ use serde::{Deserialize, Serialize};
 
 use super::file;
 use crate::config::paths;
+use crate::content::kit::Kit;
 use crate::content::placeholders;
+
+/// What things were called in stashes saved before the guns had their names.
+const RENAMED: [(&str, &str); 6] = [
+    ("placeholder:pistol", "placeholder:g9"),
+    ("placeholder:pistol_magazine", "placeholder:g9_magazine"),
+    ("placeholder:shotgun", "placeholder:bernard"),
+    ("placeholder:shotgun_s", "placeholder:add"),
+    ("placeholder:smg", "placeholder:smg9"),
+    ("placeholder:smg_magazine", "placeholder:smg9_magazine"),
+];
+
+fn present_name(kind: String) -> String {
+    let renamed = RENAMED.iter().find(|(old, _)| *old == kind);
+    renamed.map_or(kind, |(_, new)| (*new).into())
+}
 
 #[derive(Serialize, Deserialize)]
 struct Saved {
@@ -99,10 +115,21 @@ impl Locker {
         locker
     }
 
-    /// The models of the weapons that are worn, by their folders in the core pack.
-    pub fn weapons(&self) -> [Option<&'static str>; 2] {
-        [Slot::FirstWeapon, Slot::SecondWeapon]
-            .map(|slot| placeholders::looks(&self.stash.worn(slot)?.item.kind).model)
+    /// What comes along into a raid: the weapons that are worn, and the magazines in the
+    /// backpack.
+    pub fn kit(&self) -> Kit {
+        let things = self.stash.things().map(|(_, packed)| packed);
+        let packed = things.filter(|packed| {
+            let place = packed.place;
+            matches!(place, Place::Tiles { grid, .. } if grid == Grid::Backpack)
+        });
+        Kit {
+            weapons: [Slot::FirstWeapon, Slot::SecondWeapon]
+                .map(|slot| placeholders::looks(&self.stash.worn(slot)?.item.kind).model),
+            magazines: packed
+                .filter_map(|packed| placeholders::magazine(&packed.item.kind))
+                .collect(),
+        }
     }
 
     pub fn save(&self) {
@@ -127,6 +154,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Stash>> {
     things.sort_by_key(|thing| !matches!(thing.place, SavedPlace::Worn { .. }));
     let mut stash = Stash::new(placeholders::STASH_SIZE);
     for Thing { kind, place } in things {
+        let kind = present_name(kind);
         let place = place
             .place()
             .ok_or_else(|| anyhow!("{kind} is worn nowhere"))?;
@@ -150,6 +178,52 @@ mod tests {
             .collect();
         all.sort();
         all
+    }
+
+    #[test]
+    fn nothing_is_lost_that_was_saved_under_an_old_name() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        let old = r#"{"things": [
+            {"kind": "placeholder:smg", "in": "worn", "slot": 0},
+            {"kind": "placeholder:pistol", "in": "worn", "slot": 1},
+            {"kind": "placeholder:backpack", "in": "worn", "slot": 4},
+            {"kind": "placeholder:smg_magazine", "in": "backpack", "x": 0, "y": 0, "turned": false},
+            {"kind": "placeholder:pistol_magazine", "in": "backpack", "x": 1, "y": 0, "turned": false},
+            {"kind": "placeholder:pistol_magazine", "in": "backpack", "x": 2, "y": 0, "turned": false},
+            {"kind": "placeholder:shotgun", "in": "stash", "x": 6, "y": 0, "turned": true},
+            {"kind": "placeholder:shotgun_s", "in": "stash", "x": 8, "y": 0, "turned": true}]}"#;
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(&path, old).unwrap();
+        let locker = Locker::at(path.clone());
+        assert!(!path.with_extension("json.broken").exists());
+        let expected = Kit {
+            weapons: [Some("weapons/smg9"), Some("weapons/g9")],
+            magazines: vec!["core:g9_magazine"; 2],
+        };
+        assert_eq!(locker.kit(), expected);
+        let all = places(&locker);
+        for (name, x) in [("placeholder:bernard", 6), ("placeholder:add", 8)] {
+            let place = Place::Tiles {
+                grid: Grid::Stash,
+                x,
+                y: 0,
+                turned: true,
+            };
+            let kept = (name.to_owned(), format!("{place:?}"));
+            assert_eq!(all.iter().filter(|(kind, _)| kind == name).count(), 1);
+            assert!(all.contains(&kept), "{all:?}");
+        }
+        // Whoever has one gets no second one, and it is saved under its present name.
+        locker.save();
+        let saved = fs::read_to_string(&path).unwrap();
+        assert!(
+            RENAMED
+                .iter()
+                .all(|(old, _)| !saved.contains(&format!("\"{old}\"")))
+        );
+        assert_eq!(places(&Locker::at(path.clone())), all);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

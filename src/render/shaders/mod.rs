@@ -27,6 +27,7 @@ pub struct WorldShader {
     swim: i32,
     fog_color: i32,
     fog_range: i32,
+    flash: i32,
 }
 
 impl WorldShader {
@@ -43,8 +44,14 @@ impl WorldShader {
             swim: shader.get_location("swim"),
             fog_color: shader.get_location("fogColor"),
             fog_range: shader.get_location("fogRange"),
+            flash: shader.get_location("flash"),
             shader,
         })
+    }
+
+    /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
+    pub fn flash(&self, strength: f32) {
+        self.shader.set_float(self.flash, strength);
     }
 
     /// Set it up for the coming frame. The window may have changed shape since the last.

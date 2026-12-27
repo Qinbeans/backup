@@ -62,15 +62,12 @@ mod tests {
         let mut locker = Locker::unsaved();
         assert_eq!(lines(&locker), ["You: no weapon, 0 things in all"]);
         let mut things = locker.stash.things();
-        let is = |kind: &str| kind == "placeholder:pistol";
-        let (pistol, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
+        let is = |kind: &str| kind == "placeholder:g9";
+        let (g9, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
         drop(things);
         let worn = Place::Worn(Slot::FirstWeapon);
-        locker.stash.put(pistol, worn, &locker.catalogue).unwrap();
-        let expected = [
-            "You: Pistol, 1 thing in all",
-            "No Pistol magazine in your backpack",
-        ];
+        locker.stash.put(g9, worn, &locker.catalogue).unwrap();
+        let expected = ["You: G9, 1 thing in all", "No G9 magazine in your backpack"];
         assert_eq!(lines(&locker), expected);
     }
 }

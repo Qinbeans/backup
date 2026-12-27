@@ -7,7 +7,7 @@ use anyhow::{Result, ensure};
 use clap::{Parser, ValueEnum};
 
 use crate::menus::screens::{Mode, Screen, Tab};
-use crate::raid::{self, Setup, Start};
+use crate::raid::{self, Script, Setup, Start};
 use crate::stage::Stage;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -41,6 +41,11 @@ pub struct Cli {
     /// With --start or --screen room: keep aiming down the sights, to look at them
     #[arg(long)]
     aim: bool,
+    /// With --start or --screen room: press things by itself, such as
+    /// 20:fire,40:reload,200:check,300:change. The numbers are steps, and every frame is one
+    /// step then
+    #[arg(long, value_name = "STEP:ACT,...")]
+    act: Option<Script>,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -171,7 +176,7 @@ impl Cli {
         let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;
         // The menu is there from the start, for the raid to go back to.
         let locker = Locker::open();
-        let weapons = locker.weapons();
+        let kit = locker.kit();
         let menu = menus::scene::new(&stage, &self.screen.path(), self.seed, locker)?;
         let paused = self.screen == Opening::Paused;
         if paused || self.screen == Opening::Room || self.start.is_some() {
@@ -179,11 +184,12 @@ impl Cli {
             let setup = Setup {
                 mode: "none",
                 seed: self.seed,
-                weapons,
+                kit,
                 start: self.start,
                 paused,
                 red_dot: self.red_dot,
                 aiming: self.aim,
+                script: self.act.clone(),
             };
             stage.show_new(&raid::new(&stage, setup)?);
         } else {

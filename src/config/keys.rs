@@ -26,6 +26,10 @@ pub const TAB_RIGHT: i32 = 69; // E
 /// Turns a thing on its side in the stash.
 pub const TURN: i32 = 82; // R
 
+/// Reloads, or checks the magazine when it is held.
+pub const RELOAD: i32 = 82; // R
+
+/// Fires.
 pub const LEFT_BUTTON: i32 = 0;
 /// Aims.
 pub const RIGHT_BUTTON: i32 = 1;

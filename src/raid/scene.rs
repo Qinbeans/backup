@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
-use backup_sim::STEP_RATE;
+use backup_sim::STEP;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, WALK_SPEED, Weapon};
+use backup_sim::player::{BODY, WALK_SPEED};
 use backup_sim::protocol::{Event, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
@@ -9,17 +9,20 @@ use beam::{Camera3D, Manager, Scene, SceneBehavior, Vector3};
 use uuid::Uuid;
 
 use super::clock::Clock;
+use super::effects::Effects;
 use super::input::{Aim, Keys, Weapons};
+use super::recoil::Recoil;
+use super::script::Script;
 use crate::config::keys;
-use crate::content::handling;
+use crate::content::kit::Kit;
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::Screen;
 use crate::menus::{self, Writing};
-use crate::render::hands::{Hands, Holding};
-use crate::render::level::{self, Lights};
+use crate::render::hands::{Fitted, Hands, Holding, Motion};
+use crate::render::level::{self, Lights, Marks};
 use crate::render::view;
 use crate::stage::Stage;
 
@@ -38,13 +41,12 @@ pub struct Start {
 }
 
 /// What a raid begins with.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Setup {
     pub mode: &'static str,
     /// What the room is made from.
     pub seed: u64,
-    /// The models of the two weapons, by their folders in the core pack.
-    pub weapons: [Option<&'static str>; 2],
+    pub kit: Kit,
     pub start: Option<Start>,
     /// Open its menu at once.
     pub paused: bool,
@@ -52,6 +54,8 @@ pub struct Setup {
     pub red_dot: bool,
     /// Keep aiming, to look at it.
     pub aiming: bool,
+    /// Play by itself.
+    pub script: Option<Script>,
 }
 
 /// A raid in the test room, which is the only place there is so far.
@@ -59,11 +63,12 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let Setup {
         mode,
         seed,
-        weapons,
+        kit,
         start,
         paused,
         red_dot,
         aiming,
+        script,
     } = setup;
     let mut room = test_room(seed);
     // The room is long in x, so look along it.
@@ -78,19 +83,19 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         room.spawn = spawn;
         aim = Aim::new(start.yaw, start.pitch);
     }
-    let rules = weapons.map(|folder| {
-        let raise = handling::of(folder?)?.raise;
-        let aim_steps = (raise * STEP_RATE as f32).round() as u16;
-        Some(Weapon { aim_steps })
-    });
-    let raid = Raid::new(room, rules);
+    let raid = Raid::new(room, seed, &kit.rules()?);
 
     let (shader, manager) = (&stage.shader, &stage.manager);
     let lights = Lights::of(raid.level());
     let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
     let name = format!("test room {seed}");
     level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
-    let hands = Hands::new(weapons, red_dot, manager)?;
+    let marks = Marks::new(&camera, shader, manager)?;
+    let fitted = Fitted {
+        red_dot,
+        ..Fitted::default()
+    };
+    let hands = Hands::new(kit.weapons, fitted, manager)?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
@@ -101,11 +106,13 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             mode,
             seed,
             before: raid.snapshot(),
-            weapons: Weapons {
-                out: raid.snapshot().player.hands.out(),
-                aiming: false,
-            },
+            weapons: Weapons::with(raid.snapshot().player.hands.out()),
             always_aiming: aiming,
+            script,
+            recoil: Recoil::default(),
+            effects: Effects::default(),
+            casing: None,
+            marks,
             raid,
             clock: Clock::default(),
             aim,
@@ -147,6 +154,12 @@ struct Playing {
     aim: Aim,
     weapons: Weapons,
     always_aiming: bool,
+    script: Option<Script>,
+    recoil: Recoil,
+    effects: Effects,
+    /// The shot whose casing has yet to be thrown out.
+    casing: Option<u32>,
+    marks: Marks,
     lights: Lights,
     camera: Camera3D,
     hands: Hands,
@@ -167,6 +180,7 @@ impl Playing {
         }
         if manager.is_key_pressed(keys::ESCAPE) {
             self.menu = Some(Pages::new(&[Screen::Paused]));
+            self.weapons.let_go();
             manager.set_mouse_captured(false);
             return Keys::default();
         }
@@ -219,8 +233,14 @@ impl Playing {
         let mut weapons = self.weapons;
         // Not behind the menu.
         weapons.aiming = (weapons.aiming && self.menu.is_none()) || self.always_aiming;
-        let command = keys.command(&self.looking(), weapons);
+        let mut command = keys.command(&self.looking(), weapons);
+        let step = self.before.step + 1;
+        if let Some(script) = &self.script {
+            script.press(step, &mut command);
+        }
+        self.weapons.seen();
         for event in self.raid.step(&command) {
+            self.effects.follow(&event, step);
             match event {
                 Event::Footstep { surface } => {
                     tracing::trace!(event = events::FOOTSTEP, surface = ?surface);
@@ -228,6 +248,29 @@ impl Playing {
                 Event::Bumped { speed } => {
                     tracing::debug!(event = events::PLAYER_BUMPED, speed_mps = speed);
                 }
+                Event::Fired {
+                    weapon,
+                    hit,
+                    kick,
+                    last,
+                    ..
+                } => {
+                    self.recoil.add(kick);
+                    self.casing = self.effects.flash(step);
+                    let marked = self.marks.add(&hit, &self.lights, &self.stage.manager);
+                    if let Err(error) = marked {
+                        self.stage.fail(error);
+                    }
+                    tracing::debug!(event = events::SHOT_FIRED, weapon, block = ?hit.block, last);
+                }
+                Event::DryFired => tracing::debug!(event = events::DRY_FIRED),
+                Event::Handled { stage } => {
+                    tracing::debug!(event = events::GUN_HANDLED, stage = ?stage);
+                }
+                Event::Checked { magazine } => {
+                    tracing::debug!(event = events::MAGAZINE_CHECKED, magazine = ?magazine);
+                }
+                Event::NoMagazine => tracing::debug!(event = events::NO_MAGAZINE),
             }
         }
         context::set_step(self.raid.snapshot().step);
@@ -236,6 +279,7 @@ impl Playing {
     fn show(&mut self) {
         let settings = self.stage.settings();
         let (before, now) = (self.before.player, self.raid.snapshot().player);
+        let step = self.raid.snapshot().step;
         let eye = before.eye().lerp(now.eye(), self.clock.part());
         let (part, aimed, looking) = (self.clock.part(), self.aimed(), self.looking());
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
@@ -252,14 +296,30 @@ impl Playing {
             aimed,
             walked: between(before.walked, now.walked, part),
             swing: now.velocity.length() / WALK_SPEED * settings.bob,
+            thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
+            above: between(before.hands.above(), now.hands.above(), part),
+            working: self.effects.working(),
+            nudged: self.effects.nudged(),
+            motion: Motion::of(&now.hands, self.effects.fired(step, now.hands.out())),
+            flash: self.effects.flash(step),
         };
+        if let Some(shot) = self.casing.take() {
+            self.hands.eject(holding, shot);
+        }
+        let flash = self.effects.light(step);
+        self.stage.shader.flash(flash);
+        // The gun is behind its own flash, and only catches some of it.
         let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
+        let light = light.map(|channel| channel + flash * 0.5);
         let manager = &self.stage.manager;
         self.hands.show(holding, light, &settings.look(), manager);
         if let Some(writing) = &mut self.writing {
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
-                None => writing.clear(),
+                None => match self.effects.said() {
+                    Some(words) => writing.say(words),
+                    None => writing.clear(),
+                },
             }
         }
     }
@@ -291,11 +351,21 @@ impl SceneBehavior for Playing {
     }
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
+        let delta = if self.script.is_some() { STEP } else { delta };
         self.time += delta;
         let keys = self.input(manager);
-        for _ in 0..self.clock.advance(delta) {
+        let steps = match self.script {
+            Some(_) => 1,
+            None => self.clock.advance(delta),
+        };
+        for _ in 0..steps {
             self.step(keys);
         }
+        self.recoil.push(&mut self.aim, delta);
+        let busy = self.raid.snapshot().player.hands.doing().is_some();
+        self.effects.update(delta, busy);
+        self.hands.update(delta);
+        self.marks.update(delta);
         self.show();
         self.stage.frame(delta);
         scene.update_children(delta, manager);
@@ -303,6 +373,8 @@ impl SceneBehavior for Playing {
 
     fn on_exit(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(false);
+        // The menu is drawn with the same shader.
+        self.stage.shader.flash(0.0);
         self.under_way = None;
     }
 }

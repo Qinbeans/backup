@@ -42,12 +42,19 @@ impl Dot {
         Ok(Self { light, away })
     }
 
-    /// `off` is how far the glass is from the middle of the view, where the gun points.
-    pub fn show(&self, off: Vec3) {
-        let seen = off.x.abs() < HALF[0] && off.y.abs() < HALF[1];
+    pub fn away(&self) -> f32 {
+        self.away
+    }
+
+    /// `off` is how far the glass is from its place before the eye, and `up` how many
+    /// degrees the gun points above the middle of the view. The light is where it points.
+    pub fn show(&self, off: Vec3, up: f32) {
+        let above = (self.away - off.z).max(0.05) * up.to_radians().tan();
+        let seen = off.x.abs() < HALF[0] && (above - off.y).abs() < HALF[1];
         self.light.set_active(seen);
         let away = (self.away - off.z).max(0.05);
-        self.light.set_position(vector(Vec3::new(0.0, 0.0, -away)));
+        self.light
+            .set_position(vector(Vec3::new(0.0, above, -away)));
     }
 
     pub fn hide(&self) {

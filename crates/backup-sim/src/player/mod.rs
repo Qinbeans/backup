@@ -7,7 +7,11 @@ use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
 
-pub use hands::{Hands, Weapon};
+pub(crate) use hands::Shot;
+pub use hands::{
+    Action, Doing, Fullness, Hands, Loaded, Loadout, Magazine, Magazines, Recoil, Reload, Stage,
+    Weapon,
+};
 pub use movement::WALK_SPEED;
 
 pub const BODY: Body = Body {
@@ -32,13 +36,13 @@ pub struct Player {
 }
 
 impl Player {
-    pub fn new(level: &Level, weapons: [Option<Weapon>; 2]) -> Self {
+    pub fn new(level: &Level, loadout: &Loadout) -> Self {
         Self {
             position: level.spawn,
             velocity: Vec3::ZERO,
             walked: 0.0,
             touching: false,
-            hands: Hands::new(weapons),
+            hands: Hands::new(loadout),
         }
     }
 

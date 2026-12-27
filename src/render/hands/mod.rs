@@ -1,8 +1,11 @@
 //! What the player holds, drawn by a camera of its own on top of the world, so that a
 //! gun never sticks into a wall. How each gun is held is in `content::handling`.
 
+mod casings;
 mod dot;
+mod flash;
 mod gun;
+mod motion;
 
 use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
@@ -10,7 +13,9 @@ use beam::{Camera3D, Color, Manager, Vector3};
 
 use super::level::to_color;
 use super::shaders::{Look, WorldShader};
+pub use gun::Fitted;
 use gun::{Gun, Pose};
+pub use motion::Motion;
 
 /// At the hip and at the eye.
 const FIELD_OF_VIEW: [f32; 2] = [50.0, 38.0];
@@ -32,6 +37,17 @@ pub struct Holding {
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
     pub walked: f32,
     pub swing: f32,
+    /// How much of a shot's jump is left, from 1 to 0, and how many degrees above the middle
+    /// of the view the gun still points.
+    pub thrown: f32,
+    pub above: f32,
+    /// How far the gun is held up to be worked on, from 0 to 1.
+    pub working: f32,
+    /// How much is left of something snapping into place, from 1 to 0.
+    pub nudged: f32,
+    pub motion: Motion,
+    /// The number of the shot that still flashes.
+    pub flash: Option<u32>,
 }
 
 pub struct Hands {
@@ -46,14 +62,14 @@ impl Hands {
     /// changing weapons is not held up later.
     pub fn new(
         folders: [Option<&'static str>; 2],
-        red_dot: bool,
+        fitted: Fitted,
         manager: &Manager,
     ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
         camera.set_clear_depth(true);
         let shader = WorldShader::new()?;
-        let gun = |folder| Gun::new(folder, red_dot, &camera, &shader, manager);
+        let gun = |folder| Gun::new(folder, fitted, &camera, &shader, manager);
         let [first, second] = folders.map(|folder| folder.map(gun).transpose());
         Ok(Self {
             guns: [first?, second?],
@@ -67,15 +83,24 @@ impl Hands {
         &self.camera
     }
 
+    /// Throw a casing out of the gun as it is held.
+    pub fn eject(&mut self, holding: Holding, shot: u32) {
+        let pose = pose(holding, [0.0; 3]);
+        if let Some(Some(gun)) = self.guns.get_mut(holding.out) {
+            gun.eject(&pose, shot);
+        }
+    }
+
+    /// Let what has left the guns fly on for `delta` seconds.
+    pub fn update(&mut self, delta: f32) {
+        for gun in self.guns.iter_mut().flatten() {
+            gun.update(delta);
+        }
+    }
+
     /// `light` is the light around the eye.
     pub fn show(&self, holding: Holding, light: [f32; 3], look: &Look, manager: &Manager) {
-        let Holding {
-            out,
-            raised,
-            aimed,
-            walked,
-            swing,
-        } = holding;
+        let aimed = holding.aimed;
         self.shader.apply(
             &Look {
                 wobble: look.wobble * (1.0 - aimed),
@@ -86,21 +111,40 @@ impl Hands {
         let [hip, eye] = FIELD_OF_VIEW;
         self.camera.set_fovy(hip + (eye - hip) * aimed);
         for (i, gun) in self.guns.iter().enumerate() {
-            let Some(gun) = gun else { continue };
-            if i != out {
-                gun.hide();
-                continue;
+            match gun {
+                Some(gun) if i == holding.out => gun.show(pose(holding, light)),
+                Some(gun) => gun.hide(),
+                None => {}
             }
-            let (side, _) = (walked / SWING * std::f32::consts::TAU).sin_cos();
-            let swing = swing * (1.0 + (SWING_AIMED - 1.0) * aimed);
-            let swing = Vec3::new(side * 0.006, -(side * side) * 0.005, 0.0) * swing;
-            let lowered = Vec3::new(0.0, (1.0 - raised).powi(2) * AWAY, 0.0);
-            gun.show(Pose {
-                aimed,
-                moved: swing - lowered,
-                tint: tint(light),
-            });
         }
+    }
+}
+
+fn pose(holding: Holding, light: [f32; 3]) -> Pose {
+    let Holding {
+        aimed,
+        thrown,
+        above,
+        working,
+        nudged,
+        motion,
+        flash,
+        ..
+    } = holding;
+    let (side, _) = (holding.walked / SWING * std::f32::consts::TAU).sin_cos();
+    let swing = holding.swing * (1.0 + (SWING_AIMED - 1.0) * aimed);
+    let swing = Vec3::new(side * 0.006, -(side * side) * 0.005, 0.0) * swing;
+    let lowered = Vec3::new(0.0, (1.0 - holding.raised).powi(2) * AWAY, 0.0);
+    Pose {
+        aimed,
+        moved: swing - lowered,
+        thrown,
+        above,
+        working,
+        nudged,
+        motion,
+        flash,
+        tint: tint(light),
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use backup_sim::level::Cell;
 
 use super::{MeshArrays, Shade, mesh, shaded};
@@ -50,10 +50,10 @@ impl Model {
         self.size
     }
 
-    /// Read a file with one model in it, which is what the editor writes.
-    pub fn read(file: &[u8]) -> Result<Self> {
+    /// Read all the models in a file.
+    pub fn read(file: &[u8]) -> Result<Vec<Self>> {
         ensure!(file.starts_with(b"VOX "), "not a .vox file");
-        let (mut size, mut voxels, mut palette) = (None, None, None);
+        let (mut size, mut models, mut palette) = (None, Vec::new(), None);
         // After the version comes MAIN, which holds the others.
         let mut rest = file.get(20..).context("the file is cut short")?;
         while !rest.is_empty() {
@@ -64,18 +64,24 @@ impl Model {
             match &head[..4] {
                 b"SIZE" => size = Some([number(body)?, number(&body[4..])?, number(&body[8..])?]),
                 b"XYZI" => {
-                    ensure!(voxels.is_none(), "more than one model in the file");
-                    voxels = Some(body.get(4..).context("a chunk is cut short")?);
+                    // Its size came just before.
+                    let size = size.take().context("a model has no size")?;
+                    models.push((size, body.get(4..).context("a chunk is cut short")?));
                 }
                 b"RGBA" => palette = Some(body),
                 _ => {}
             }
             rest = &rest[end..];
         }
-        let (Some([wide, long, high]), Some(voxels), Some(palette)) = (size, voxels, palette)
-        else {
-            bail!("the size, the voxels or the colours are missing");
-        };
+        let palette = palette.context("the colours are missing")?;
+        ensure!(!models.is_empty(), "there is no model in the file");
+        let models = models.into_iter();
+        models
+            .map(|(size, voxels)| Self::of(size, voxels, palette))
+            .collect()
+    }
+
+    fn of([wide, long, high]: [u32; 3], voxels: &[u8], palette: &[u8]) -> Result<Self> {
         ensure!(
             [wide, long, high].iter().all(|n| (1..=256).contains(n)),
             "a model of {wide} x {long} x {high} voxels"
@@ -93,6 +99,23 @@ impl Model {
             model.voxels[index] = Some([shade[0], shade[1], shade[2]]);
         }
         Ok(model)
+    }
+
+    /// Several in one of this size, each with its first voxel at a place in it. Later ones
+    /// replace earlier ones where they meet.
+    pub fn together<'a>(size: Cell, models: impl IntoIterator<Item = (&'a Self, Cell)>) -> Self {
+        let mut all = Self::empty(size);
+        for (model, low) in models {
+            let [wide, high, _] = model.size;
+            for (i, shade) in (0..).zip(&model.voxels) {
+                let cell = [i % wide, i / wide % high, i / wide / high];
+                let index = all.index(std::array::from_fn(|i| low[i] + cell[i]));
+                if let (Some(index), Some(shade)) = (index, shade) {
+                    all.voxels[index] = Some(*shade);
+                }
+            }
+        }
+        all
     }
 
     /// The same with nothing where this colour was.
@@ -194,10 +217,14 @@ mod tests {
         .concat()
     }
 
+    fn read(file: &[u8]) -> Model {
+        Model::read(file).unwrap().remove(0)
+    }
+
     /// Lopsided on purpose. In the editor the front is +y, up is +z, and so +x is right.
     #[test]
     fn nothing_is_mirrored() {
-        let model = Model::read(&file([3, 5, 4], &[[2, 4, 3, 1], [0, 0, 0, 8]])).unwrap();
+        let model = read(&file([3, 5, 4], &[[2, 4, 3, 1], [0, 0, 0, 8]]));
         assert_eq!(model.size, [3, 4, 5]);
         assert_eq!(model.at([2, 3, 0]), Some([0, 0, 0]), "right, top, front");
         assert_eq!(model.at([0, 0, 4]), Some([7, 0, 0]), "left, bottom, back");
@@ -220,7 +247,7 @@ mod tests {
     #[test]
     fn coarser_keeps_the_commonest_colour() {
         let voxels = [[0, 0, 0, 5], [1, 0, 0, 9], [0, 1, 0, 9], [2, 0, 0, 5]];
-        let model = Model::read(&file([4, 2, 2], &voxels)).unwrap().coarser(2);
+        let model = read(&file([4, 2, 2], &voxels)).coarser(2);
         assert_eq!(model.size, [2, 1, 1]);
         assert_eq!(model.at([0; 3]), Some([8, 0, 0]));
         assert_eq!(model.at([1, 0, 0]), None, "too little of it");

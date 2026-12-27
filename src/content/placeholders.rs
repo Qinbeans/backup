@@ -21,6 +21,8 @@ struct Thing {
     worn: Option<Worn>,
     holds: Option<Size>,
     fed_by: Option<&'static str>,
+    /// Its id in the core pack, if it is a magazine that is there already.
+    magazine: Option<&'static str>,
     /// Where one lies to begin with.
     starts: &'static [(u8, u8)],
 }
@@ -35,6 +37,7 @@ const PLAIN: Thing = Thing {
     worn: None,
     holds: None,
     fed_by: None,
+    magazine: None,
     starts: &[],
 };
 
@@ -48,16 +51,17 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
-        id: "placeholder:pistol_magazine",
-        name: "Pistol magazine",
+        id: "placeholder:g9_magazine",
+        name: "G9 magazine",
         short: "Mag",
         color: [92, 98, 110],
+        magazine: Some("core:g9_magazine"),
         starts: &[(2, 7), (3, 7), (4, 7)],
         ..PLAIN
     },
     Thing {
-        id: "placeholder:smg_magazine",
-        name: "SMG magazine",
+        id: "placeholder:smg9_magazine",
+        name: "SMG9 magazine",
         short: "Mag",
         color: [80, 92, 104],
         size: Size::new(1, 2),
@@ -92,35 +96,35 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
-        id: "placeholder:pistol",
-        name: "Pistol",
-        short: "PST",
+        id: "placeholder:g9",
+        name: "G9",
+        short: "G9",
         color: [98, 92, 86],
-        model: Some("weapons/pistol"),
+        model: Some("weapons/g9"),
         size: Size::new(2, 1),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:pistol_magazine"),
+        fed_by: Some("placeholder:g9_magazine"),
         starts: &[(5, 0)],
         ..PLAIN
     },
     Thing {
-        id: "placeholder:smg",
-        name: "Submachine gun",
-        short: "SMG",
+        id: "placeholder:smg9",
+        name: "SMG9",
+        short: "SMG9",
         color: [70, 80, 88],
-        model: Some("weapons/smg"),
+        model: Some("weapons/smg9"),
         size: Size::new(4, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:smg_magazine"),
+        fed_by: Some("placeholder:smg9_magazine"),
         starts: &[(0, 0)],
         ..PLAIN
     },
     Thing {
-        id: "placeholder:shotgun",
-        name: "Shotgun M",
-        short: "SG",
+        id: "placeholder:bernard",
+        name: "Bernard",
+        short: "Bern",
         color: [116, 78, 46],
-        model: Some("weapons/shotgun_m"),
+        model: Some("weapons/bernard"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
         fed_by: Some("placeholder:shells"),
@@ -128,11 +132,11 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
-        id: "placeholder:shotgun_s",
-        name: "Shotgun S",
-        short: "SG",
+        id: "placeholder:add",
+        name: "ADD",
+        short: "ADD",
         color: [116, 78, 46],
-        model: Some("weapons/shotgun_s"),
+        model: Some("weapons/add"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
         fed_by: Some("placeholder:shells"),
@@ -157,6 +161,16 @@ const THINGS: &[Thing] = &[
         color: [120, 36, 32],
         model: Some("items/red_dot"),
         starts: &[(6, 7)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:shell_holder",
+        name: "Shell holder",
+        short: "Hold",
+        color: [96, 60, 44],
+        model: Some("items/shell_holder"),
+        size: Size::new(2, 1),
+        starts: &[(7, 7)],
         ..PLAIN
     },
 ];
@@ -216,6 +230,11 @@ pub fn weapons() -> impl Iterator<Item = &'static str> {
     weapons.map(|thing| thing.id)
 }
 
+/// The id in the core pack of a magazine.
+pub fn magazine(kind: &str) -> Option<&'static str> {
+    THINGS.iter().find(|thing| thing.id == kind)?.magazine
+}
+
 /// How many tiles one takes up as it comes.
 pub fn size(kind: &str) -> Size {
     let thing = THINGS.iter().find(|thing| thing.id == kind);
@@ -247,4 +266,22 @@ pub fn looks(kind: &str) -> Looks {
         color: thing.color,
         model: thing.model,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::content::pack::{Magazine, Weapon};
+
+    #[test]
+    fn things_are_called_the_same_in_the_pack() {
+        for thing in THINGS {
+            if let Some(Ok(Some(weapon))) = thing.model.map(Weapon::load) {
+                assert_eq!(weapon.name, thing.name);
+            }
+            if let Some(id) = thing.magazine {
+                assert_eq!(Magazine::load(id).unwrap().name, thing.name);
+            }
+        }
+    }
 }

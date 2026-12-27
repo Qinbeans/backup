@@ -1,6 +1,7 @@
 //! A level as meshes: one for each chunk and material.
 
 mod light;
+mod marks;
 mod material;
 
 use anyhow::Result;
@@ -9,6 +10,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Mesh3D, Vector3};
 
 pub use light::{Lights, to_color};
+pub use marks::Marks;
 use material::Material;
 
 use super::shaders::WorldShader;

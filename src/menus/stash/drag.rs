@@ -134,11 +134,11 @@ mod tests {
             y: 9,
             turned: true,
         };
-        assert_eq!(place_of(&locker, "smg"), turned);
+        assert_eq!(place_of(&locker, "smg9"), turned);
         // Onto the shotgun, and past the edge, it is refused.
         assert!(!drag(&mut locker, stash(8, 9), stash(0, 2), false));
         assert!(!drag(&mut locker, stash(8, 9), stash(9, 12), false));
-        assert_eq!(place_of(&locker, "smg"), turned);
+        assert_eq!(place_of(&locker, "smg9"), turned);
         // It can be worn as a weapon and not on the head.
         assert!(!drag(&mut locker, stash(8, 9), worn(Slot::Helmet), false));
         assert!(drag(

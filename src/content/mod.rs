@@ -1,6 +1,8 @@
 //! What there is in the game. It will come from `packs/` (docs/CONTENT.md).
 
 pub mod handling;
+pub mod kit;
 pub mod models;
+pub mod pack;
 pub mod placeholders;
 pub mod traders;

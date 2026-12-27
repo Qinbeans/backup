@@ -18,6 +18,16 @@ impl Turn {
         Self((f64::from(degrees) / 360.0 * f64::from(STEPS)).round() as i64 as u16)
     }
 
+    /// This many steps further.
+    pub fn turned(self, steps: i32) -> Self {
+        Self((i32::from(self.0).wrapping_add(steps)) as u16)
+    }
+
+    /// How much a number of steps is in degrees.
+    pub fn degrees(steps: i32) -> f32 {
+        steps as f32 / STEPS * 360.0
+    }
+
     pub fn sin_cos(self) -> (f32, f32) {
         // The quarter turn is exact, so only 0 to 90 degrees has to be approximated.
         let part = f32::from(self.0 % QUARTER) / f32::from(QUARTER);

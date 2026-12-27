@@ -72,11 +72,8 @@ impl Menu {
                 let setup = Setup {
                     mode: mode.name(),
                     seed: self.seed,
-                    weapons: self.locker.weapons(),
-                    start: None,
-                    paused: false,
-                    red_dot: false,
-                    aiming: false,
+                    kit: self.locker.kit(),
+                    ..Setup::default()
                 };
                 match raid::new(&self.stage, setup) {
                     Ok(raid) => self.stage.show_new(&raid),

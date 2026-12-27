@@ -1,0 +1,122 @@
+/// One magazine, and what is left in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Magazine {
+    /// Tells what it fits.
+    pub kind: u8,
+    pub holds: u8,
+    pub rounds: u8,
+}
+
+/// What a look at a magazine tells: never a number.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fullness {
+    Empty,
+    NearlyEmpty,
+    AboutHalf,
+    NearlyFull,
+    Full,
+}
+
+impl Magazine {
+    pub fn fullness(self) -> Fullness {
+        let (rounds, holds) = (u16::from(self.rounds), u16::from(self.holds));
+        match rounds * 4 {
+            0 => Fullness::Empty,
+            _ if rounds >= holds => Fullness::Full,
+            four if four <= holds => Fullness::NearlyEmpty,
+            four if four >= holds * 3 => Fullness::NearlyFull,
+            _ => Fullness::AboutHalf,
+        }
+    }
+}
+
+/// The magazines that are carried but not in a gun.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Magazines([Option<Magazine>; Self::MOST + 2]);
+
+impl Magazines {
+    /// To begin with. There is room for two more, the ones in the guns.
+    pub const MOST: usize = 8;
+
+    /// Any beyond [`Self::MOST`] are left behind.
+    pub fn new(magazines: impl IntoIterator<Item = Magazine>) -> Self {
+        let mut all = Self::default();
+        for (place, magazine) in all.0.iter_mut().zip(magazines).take(Self::MOST) {
+            *place = Some(magazine);
+        }
+        all
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = Magazine> + '_ {
+        self.0.iter().copied().flatten()
+    }
+
+    pub(super) fn put(&mut self, magazine: Magazine) {
+        let free = self.0.iter_mut().find(|place| place.is_none());
+        *free.expect("a place for each magazine") = Some(magazine);
+    }
+
+    /// The one that comes next, unless all are empty.
+    pub(super) fn fullest(&self, kind: u8) -> Option<Magazine> {
+        let helps = self.iter().filter(|m| m.kind == kind && m.rounds > 0);
+        helps.max_by_key(|m| m.rounds)
+    }
+
+    /// Take out the fullest.
+    pub(super) fn take(&mut self, kind: u8) -> Option<Magazine> {
+        let fullest = self.fullest(kind)?;
+        self.0
+            .iter_mut()
+            .find(|place| **place == Some(fullest))?
+            .take()
+    }
+
+    /// Everything about them as numbers, to compare them by.
+    pub(super) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
+        let number = |m: Magazine| u32::from_le_bytes([1, m.kind, m.holds, m.rounds]);
+        self.0.iter().map(move |place| place.map_or(0, number))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn magazine(kind: u8, rounds: u8) -> Magazine {
+        Magazine {
+            kind,
+            holds: 15,
+            rounds,
+        }
+    }
+
+    #[test]
+    fn a_look_tells_roughly() {
+        let look = |rounds| magazine(0, rounds).fullness();
+        assert_eq!(look(0), Fullness::Empty);
+        assert_eq!(
+            (look(1), look(3)),
+            (Fullness::NearlyEmpty, Fullness::NearlyEmpty)
+        );
+        assert_eq!(
+            (look(4), look(11)),
+            (Fullness::AboutHalf, Fullness::AboutHalf)
+        );
+        assert_eq!(
+            (look(12), look(14)),
+            (Fullness::NearlyFull, Fullness::NearlyFull)
+        );
+        assert_eq!(look(15), Fullness::Full);
+    }
+
+    #[test]
+    fn the_fullest_that_fits_comes_first() {
+        let mut all = Magazines::new([magazine(0, 3), magazine(1, 15), magazine(0, 9)]);
+        assert_eq!(all.take(0), Some(magazine(0, 9)));
+        assert_eq!(all.take(0), Some(magazine(0, 3)));
+        assert_eq!(all.take(0), None);
+        all.put(magazine(0, 0));
+        assert_eq!(all.fullest(1), Some(magazine(1, 15)));
+        assert_eq!(all.take(0), None, "an empty one is no help");
+    }
+}

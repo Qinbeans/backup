@@ -3,7 +3,7 @@
 use backup_sim::level::Cell;
 
 pub use super::Shade;
-use super::{MeshArrays, mesh, shaded};
+use super::{MeshArrays, Tile, mesh, shaded};
 
 /// From and up to, in voxels: x to the right, y up, and z towards the viewer.
 pub type Part = (Cell, Cell, Shade);
@@ -26,9 +26,22 @@ pub fn arrays(parts: &[Part], voxel: f32) -> MeshArrays {
 
 /// The same, with the origin at `centre`, in voxels.
 pub fn around(parts: &[Part], voxel: f32, centre: [f32; 3]) -> MeshArrays {
+    seen(parts, voxel, centre, |tile| tile.normal[2] >= 0)
+}
+
+/// The same with its back, for what can be turned any way.
+pub fn closed(parts: &[Part], voxel: f32) -> MeshArrays {
+    seen(parts, voxel, [0.0; 3], |_| true)
+}
+
+fn seen(
+    parts: &[Part],
+    voxel: f32,
+    centre: [f32; 3],
+    is_seen: fn(&Tile<Shade>) -> bool,
+) -> MeshArrays {
     let low = std::array::from_fn(|i| parts.iter().map(|part| part.0[i]).min().unwrap_or(0));
     let high = std::array::from_fn(|i| parts.iter().map(|part| part.1[i]).max().unwrap_or(0));
     let tiles = mesh(low, high, |cell| at(parts, cell));
-    let seen = tiles.into_iter().filter(|tile| tile.normal[2] >= 0);
-    shaded(seen, voxel, centre)
+    shaded(tiles.into_iter().filter(is_seen), voxel, centre)
 }
