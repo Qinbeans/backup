@@ -22,6 +22,8 @@ struct Thing {
     color: [u8; 3],
     /// Its folder in the core pack, if it has been modelled.
     model: Option<&'static str>,
+    /// What it weighs: guns without a magazine, and shells as many as lie on a tile.
+    grams: u32,
     size: Size,
     worn: Option<Worn>,
     holds: Option<Size>,
@@ -44,6 +46,7 @@ const PLAIN: Thing = Thing {
     short: "",
     color: [0; 3],
     model: None,
+    grams: 0,
     size: Size::new(1, 1),
     worn: None,
     holds: None,
@@ -57,6 +60,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:bandage",
         name: "Bandage",
         short: "Bnd",
+        grams: 60,
         model: Some("items/bandage"),
         color: [150, 140, 116],
         starts: &[(0, 7), (1, 7)],
@@ -66,6 +70,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:g9_magazine",
         name: "G9 magazine",
         short: "Mag",
+        grams: 280,
         color: [92, 98, 110],
         loads: Some(Loads::Magazine("core:g9_magazine")),
         starts: &[(2, 7), (3, 7), (4, 7)],
@@ -75,6 +80,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:smg9_magazine",
         name: "SMG9 magazine",
         short: "Mag",
+        grams: 500,
         color: [80, 92, 104],
         loads: Some(Loads::Magazine("core:smg9_magazine")),
         size: Size::new(1, 2),
@@ -85,6 +91,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:00_buck",
         name: "00 buck",
         short: "12g",
+        grams: 900,
         color: [146, 52, 36],
         loads: Some(Loads::Shells("core:00_buck")),
         starts: &[(5, 7)],
@@ -94,6 +101,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:medkit",
         name: "Medkit",
         short: "Med",
+        grams: 800,
         model: Some("items/medkit"),
         color: [58, 112, 78],
         size: Size::new(2, 2),
@@ -104,6 +112,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:helmet",
         name: "Helmet",
         short: "Helm",
+        grams: 1_000,
         color: [86, 96, 66],
         model: Some("items/helmet"),
         size: Size::new(2, 2),
@@ -115,6 +124,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:vest",
         name: "Vest",
         short: "Vest",
+        grams: 3_500,
         color: [142, 64, 28],
         model: Some("items/vest"),
         size: Size::new(2, 3),
@@ -127,6 +137,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:scrap",
         name: "Scrap",
         short: "Scr",
+        grams: 600,
         color: [112, 74, 48],
         starts: &[],
         ..PLAIN
@@ -135,6 +146,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:wrench",
         name: "Wrench",
         short: "Wr",
+        grams: 900,
         color: [96, 98, 100],
         model: Some("items/wrench"),
         size: Size::new(2, 1),
@@ -145,6 +157,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:wiring",
         name: "Wiring",
         short: "Wire",
+        grams: 300,
         color: [120, 84, 34],
         size: Size::new(2, 1),
         starts: &[],
@@ -154,6 +167,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:g9",
         name: "G9",
         short: "G9",
+        grams: 700,
         color: [98, 92, 86],
         model: Some("weapons/g9"),
         size: Size::new(2, 1),
@@ -166,6 +180,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:smg9",
         name: "SMG9",
         short: "SMG9",
+        grams: 2_300,
         color: [70, 80, 88],
         model: Some("weapons/smg9"),
         size: Size::new(4, 2),
@@ -178,6 +193,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:bernard",
         name: "Bernard",
         short: "Bern",
+        grams: 3_300,
         color: [116, 78, 46],
         model: Some("weapons/bernard"),
         size: Size::new(5, 2),
@@ -190,6 +206,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:add",
         name: "ADD",
         short: "ADD",
+        grams: 4_200,
         color: [116, 78, 46],
         model: Some("weapons/add"),
         size: Size::new(5, 2),
@@ -202,6 +219,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:backpack",
         name: "Backpack",
         short: "Pack",
+        grams: 1_200,
         color: [104, 88, 54],
         model: Some("items/backpack"),
         size: Size::new(3, 3),
@@ -214,6 +232,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:red_dot",
         name: "Red dot",
         short: "Dot",
+        grams: 110,
         color: [120, 36, 32],
         model: Some("items/red_dot"),
         starts: &[(6, 7)],
@@ -223,6 +242,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:shell_holder",
         name: "Shell holder",
         short: "Hold",
+        grams: 120,
         color: [96, 60, 44],
         model: Some("items/shell_holder"),
         size: Size::new(2, 1),
@@ -233,6 +253,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:smg9_irons",
         name: "Folding irons",
         short: "Iron",
+        grams: 60,
         color: [70, 76, 80],
         model: Some("items/smg9_irons"),
         size: Size::new(2, 1),
@@ -245,6 +266,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:long_shroud",
         name: "Long shroud",
         short: "Shrd",
+        grams: 250,
         color: [58, 60, 62],
         model: Some("items/long_shroud"),
         size: Size::new(3, 1),
@@ -254,6 +276,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:short_shroud",
         name: "Short shroud",
         short: "Shrd",
+        grams: 150,
         color: [58, 60, 62],
         model: Some("items/short_shroud"),
         size: Size::new(2, 1),
@@ -263,6 +286,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:long_pipe",
         name: "Long pipe",
         short: "Pipe",
+        grams: 450,
         color: [66, 66, 70],
         model: Some("items/long_pipe"),
         size: Size::new(3, 1),
@@ -272,6 +296,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:stub_pipe",
         name: "Stub pipe",
         short: "Pipe",
+        grams: 200,
         color: [66, 66, 70],
         model: Some("items/stub_pipe"),
         ..PLAIN
@@ -280,6 +305,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:hush_can",
         name: "Hush can",
         short: "Hush",
+        grams: 450,
         color: [48, 48, 50],
         model: Some("items/hush_can"),
         size: Size::new(2, 1),
@@ -289,6 +315,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:cheeky_stock",
         name: "Cheeky stock",
         short: "Stck",
+        grams: 350,
         color: [74, 72, 60],
         model: Some("items/cheeky_stock"),
         size: Size::new(2, 1),
@@ -298,6 +325,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:trombone_stock",
         name: "Trombone stock",
         short: "Stck",
+        grams: 280,
         color: [62, 64, 66],
         model: Some("items/trombone_stock"),
         size: Size::new(2, 1),
@@ -307,6 +335,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:hoagie_grip",
         name: "Hoagie grip",
         short: "Grip",
+        grams: 90,
         color: [60, 58, 54],
         model: Some("items/hoagie_grip"),
         ..PLAIN
@@ -315,6 +344,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:skinny_grip",
         name: "Skinny grip",
         short: "Grip",
+        grams: 70,
         color: [60, 58, 54],
         model: Some("items/skinny_grip"),
         ..PLAIN
@@ -323,6 +353,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:timmy_trigger",
         name: "Timmy trigger",
         short: "Trig",
+        grams: 30,
         color: [150, 120, 50],
         model: Some("items/timmy_trigger"),
         ..PLAIN
@@ -331,6 +362,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:big_mouth_funnel",
         name: "Big mouth funnel",
         short: "Funl",
+        grams: 60,
         color: [70, 70, 74],
         model: Some("items/big_mouth_funnel"),
         ..PLAIN
@@ -339,6 +371,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:slanted_foregrip",
         name: "Slanted foregrip",
         short: "Fore",
+        grams: 80,
         color: [60, 62, 60],
         model: Some("items/slanted_foregrip"),
         ..PLAIN
@@ -347,6 +380,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:finger_stop",
         name: "Finger stop",
         short: "Stop",
+        grams: 30,
         color: [60, 62, 60],
         model: Some("items/finger_stop"),
         ..PLAIN
@@ -355,6 +389,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:shurfire_torch",
         name: "Shurfire torch",
         short: "Trch",
+        grams: 130,
         color: [90, 90, 80],
         model: Some("items/shurfire_torch"),
         ..PLAIN
@@ -363,6 +398,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:lazer_box",
         name: "Lazer box",
         short: "Lazr",
+        grams: 200,
         color: [110, 60, 50],
         model: Some("items/lazer_box"),
         ..PLAIN
@@ -371,6 +407,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:eyeotek_holo",
         name: "Eyeotek holo",
         short: "Holo",
+        grams: 300,
         color: [80, 78, 66],
         model: Some("items/eyeotek_holo"),
         ..PLAIN
@@ -379,6 +416,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:maelstrom_sparq",
         name: "Maelstrom sparq",
         short: "Sprq",
+        grams: 170,
         color: [60, 60, 64],
         model: Some("items/maelstrom_sparq"),
         ..PLAIN
@@ -387,6 +425,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:plate_carrier",
         name: "Plate carrier",
         short: "Plat",
+        grams: 8_500,
         color: [84, 82, 62],
         model: Some("items/plate_carrier"),
         size: Size::new(2, 3),
@@ -397,6 +436,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:combat_helmet",
         name: "Combat helmet",
         short: "Helm",
+        grams: 1_500,
         color: [80, 82, 64],
         model: Some("items/combat_helmet"),
         size: Size::new(2, 2),
@@ -462,6 +502,7 @@ pub fn catalogue() -> Result<Catalogue> {
         });
         let kind = Kind {
             size: thing.size,
+            grams: thing.grams,
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.map(Into::into),
@@ -602,6 +643,13 @@ mod tests {
                 None => continue,
             };
             assert_eq!(name, thing.name);
+        }
+    }
+
+    #[test]
+    fn everything_weighs_something() {
+        for thing in THINGS {
+            assert!((10..20_000).contains(&thing.grams), "{}", thing.id);
         }
     }
 

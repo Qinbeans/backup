@@ -70,7 +70,8 @@ backpack, and drag that back onto the tiles to take it off.
 look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
-`~/.config/backup/`, and the stash in `~/.local/share/backup/`.
+`~/.config/backup/`, and the stash and the character
+in `~/.local/share/backup/`. `--experience 700` starts as somebody with that much, who is not saved.
 
 ## Plans
 

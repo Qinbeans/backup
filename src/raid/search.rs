@@ -189,6 +189,11 @@ impl Search {
         self.pack
     }
 
+    /// What the player has with them weighs so much, in grams.
+    pub fn grams(&self) -> u32 {
+        self.pack.grams()
+    }
+
     pub fn is_open(&self) -> bool {
         self.open.is_some()
     }

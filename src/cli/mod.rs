@@ -9,6 +9,7 @@ use clap::{Parser, ValueEnum};
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::raid::{self, Appears, Script, Setup, Start};
 use crate::stage::Stage;
+use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
@@ -61,6 +62,10 @@ pub struct Cli {
     /// What the player owns, this time. Only the saved stash is written to
     #[arg(long, value_enum, default_value_t = Owned::Saved)]
     stash: Owned,
+    /// Be somebody with this much experience, who is kept nowhere. With --stash new or
+    /// everything, it is a beginner without this
+    #[arg(long, value_name = "N")]
+    experience: Option<u32>,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -89,6 +94,9 @@ enum Opening {
     /// One of the traders in it
     Trader,
     Market,
+    Character,
+    /// What the player has done so far
+    Records,
     Settings,
     Sound,
     Wip,
@@ -127,6 +135,10 @@ impl Opening {
                 path.extend([Screen::Terminal(Tab::Traders), Screen::Trader(1)]);
             }
             Self::Market => path.push(Screen::Terminal(Tab::Market)),
+            Self::Character => path.push(Screen::Terminal(Tab::Character)),
+            Self::Records => {
+                path.extend([Screen::Terminal(Tab::Character), Screen::Records]);
+            }
             Self::Settings => path.push(Screen::Settings),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
             Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
@@ -207,7 +219,16 @@ impl Cli {
             sfx = settings.sfx,
         );
         let app = render::window::open(&settings.look(), settings.borderless)?;
-        let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;
+        let sheet = match (self.experience, self.stash) {
+            (None, Owned::Saved) => Sheet::open(),
+            (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
+        };
+        let stage = Stage::new(
+            &app,
+            store,
+            sheet,
+            Frames::new(self.frames, self.shot.clone()),
+        )?;
         // The menu is there from the start, for the raid to go back to.
         let locker = match self.stash {
             Owned::Saved => Locker::open()?,

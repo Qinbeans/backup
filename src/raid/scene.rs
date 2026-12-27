@@ -1,15 +1,16 @@
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use anyhow::{Result, ensure};
-use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, WALK_SPEED};
+use backup_sim::player::{BODY, Loadout, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
+use backup_sim::{STEP, STEP_RATE};
 use beam::{Camera3D, Manager, Scene, SceneBehavior, Vector3};
 use uuid::Uuid;
 
@@ -29,7 +30,7 @@ use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::pages::{Outcome, Pages};
-use crate::menus::screens::Screen;
+use crate::menus::screens::{Earned, Screen};
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::render::creature::{Creature, Splashes};
@@ -151,7 +152,12 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aim = Aim::new(start.yaw, start.pitch);
     }
     let floor = room.spawn.y;
-    let mut raid = Raid::new(room, chance, &kit.rules()?);
+    let loadout = Loadout {
+        stats: stage.character().stats(),
+        grams: pack.as_ref().map_or(0, Locker::grams),
+        ..kit.rules()?
+    };
+    let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => {
             let factory = pack::Raid::load("factory")?;
@@ -221,6 +227,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             creatures,
             pain: Pain::default(),
             red: None,
+            earned: Earned::default(),
+            brought: pack.as_ref().map(Locker::carried).unwrap_or_default(),
             search: pack.map(Search::new),
             chance,
             gone: None,
@@ -286,6 +294,10 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
+    /// What this raid has taught the player so far.
+    earned: Earned,
+    /// How many of each kind of thing they came with.
+    brought: BTreeMap<String, usize>,
     search: Option<Search>,
     chance: u64,
     /// Seconds since the player went through the portal.
@@ -380,12 +392,13 @@ impl Playing {
             return;
         };
         let hands = self.raid.snapshot().player.hands;
-        let taken = search
-            .close([0, 1].map(|weapon| hands.loaded(weapon)))
-            .and_then(|found| {
-                self.raid.find(&found.kit.rules()?);
-                self.carry(found.weapons, manager)
-            });
+        let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
+        let grams = search.grams();
+        let taken = taken.and_then(|found| {
+            self.raid.find(&found.kit.rules()?);
+            self.raid.burden(grams);
+            self.carry(found.weapons, manager)
+        });
         if let Err(error) = taken {
             self.stage.fail(error);
         }
@@ -452,6 +465,28 @@ impl Playing {
         }
     }
 
+    /// The player learns from killing this one.
+    fn learn(&mut self, who: u8) {
+        let Some(cast) = &self.cast else { return };
+        let experience = cast.npc(who.into()).experience;
+        self.earned.add(experience);
+        self.stage.change_character(|one| {
+            one.earn(experience);
+            one.record.kills += 1;
+        });
+        tracing::info!(event = events::EXPERIENCE_EARNED, experience);
+    }
+
+    /// Count the way that the player went in this step, and the time.
+    fn count(&self, before: Vec3, now: Vec3) {
+        let mut way = now - before;
+        way.y = 0.0;
+        self.stage.change_character(|one| {
+            one.record.metres += f64::from(way.length());
+            one.record.seconds += 1.0 / f64::from(STEP_RATE);
+        });
+    }
+
     /// Out of the raid, with everything found.
     fn escape(&mut self, manager: &Manager) {
         self.stop_search(manager);
@@ -460,9 +495,20 @@ impl Playing {
         if let Some(under_way) = &mut self.under_way {
             under_way.outcome = "escaped";
         }
+        let mut looted = 0;
         if let Some(search) = self.search.take() {
-            self.stage.bring_home(search.into_pack());
+            let pack = search.into_pack();
+            let new = |(kind, now): (String, usize)| {
+                now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
+            };
+            looted = pack.carried().into_iter().map(new).sum();
+            self.stage.bring_home(pack);
         }
+        self.stage.change_character(|one| {
+            one.record.escapes += 1;
+            one.record.looted += looted as u32;
+        });
+        self.stage.save_character();
     }
 
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
@@ -479,7 +525,11 @@ impl Playing {
         ];
         if let Some((_, is_over, screen)) = ends.into_iter().find(|(has_ended, ..)| *has_ended) {
             if is_over {
-                self.menu = Some(Pages::new(&[screen]));
+                let mut pages = Pages::new(&[screen]);
+                let mut lines = pages.page().lines.clone();
+                lines.extend(self.earned.lines(&self.stage.character()));
+                pages.say(lines);
+                self.menu = Some(pages);
                 manager.set_mouse_captured(false);
             }
             return Keys::default();
@@ -558,7 +608,8 @@ impl Playing {
                 self.stage.show(menus::scene::NAME);
             }
             Outcome::Exit => manager.close(),
-            Outcome::Start(_) => {}
+            // Those are in the main menu.
+            Outcome::Start(_) | Outcome::Spend(_) => {}
         }
     }
 
@@ -659,12 +710,17 @@ impl Playing {
                     let eye = self.raid.snapshot().player.eye();
                     self.splashes.add(at, eye, &wound, &self.lights);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, wound = ?wound);
+                    if wound.killed {
+                        self.learn(who);
+                    }
                 }
                 Event::Hurt { wound, .. } => {
                     self.pain.feel(&wound);
                     tracing::debug!(event = events::PLAYER_HURT, wound = ?wound);
                     if wound.killed {
                         tracing::info!(event = events::PLAYER_DIED);
+                        self.stage.change_character(|one| one.record.deaths += 1);
+                        self.stage.save_character();
                     }
                 }
                 Event::PortalOpened => {
@@ -684,6 +740,10 @@ impl Playing {
                     self.escape(&manager);
                 }
             }
+        }
+        let (before, now) = (self.before.player, self.raid.snapshot().player);
+        if !now.health.is_dead() && self.gone.is_none() {
+            self.count(before.position, now.position);
         }
         context::set_step(self.raid.snapshot().step);
     }
@@ -828,6 +888,8 @@ impl SceneBehavior for Playing {
             outcome: "closed",
             _in_raid: context::enter_raid(Uuid::new_v4()),
         });
+        self.earned = Earned::new(&self.stage.character());
+        self.stage.change_character(|one| one.record.raids += 1);
         let (mode, seed) = (self.mode, self.seed);
         tracing::info!(
             event = events::RAID_STARTED,
@@ -870,5 +932,6 @@ impl SceneBehavior for Playing {
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
         self.under_way = None;
+        self.stage.save_character();
     }
 }

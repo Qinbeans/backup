@@ -251,7 +251,14 @@ impl Raid {
 
     /// The player has this weapon in one of the two places from now on, or none there.
     pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
-        self.state.player.hands.carry(place, carried);
+        let player = &mut self.state.player;
+        let carried = carried.map(|(weapon, loaded)| (player.stats.handle(weapon), loaded));
+        player.hands.carry(place, carried);
+    }
+
+    /// What everything the player has with them weighs from now on.
+    pub fn burden(&mut self, grams: u32) {
+        self.state.player.grams = grams;
     }
 
     /// The player begins to use this, which is used up from now on. Returns whether they do:

@@ -1,4 +1,5 @@
-use backup_sim::stash::{Grid, Place, Slot};
+use backup_sim::character::Stats;
+use backup_sim::stash::Slot;
 
 use super::{Act, Mode, Page, Row, Screen};
 use crate::content::placeholders::looks;
@@ -27,20 +28,28 @@ pub fn page(mode: Mode) -> Page {
     }
 }
 
+/// What the player carries, and whether it is too much for them.
+pub fn weight(locker: &Locker, stats: Stats) -> String {
+    let kilograms = |grams: u32| f64::from(grams) / 1000.0;
+    let grams = locker.grams();
+    let (carried, most) = (kilograms(grams), kilograms(stats.carries()));
+    let slows = if grams > stats.carries() {
+        ": it slows you down"
+    } else {
+        ""
+    };
+    format!("{carried:.1} of {most:.0} kg{slows}")
+}
+
 /// Who is coming, with what, and what they may regret.
-pub fn lines(locker: &Locker) -> Vec<String> {
+pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
     let stash = &locker.stash;
     let weapons: Vec<_> = [Slot::FirstWeapon, Slot::SecondWeapon]
         .into_iter()
         .filter_map(|slot| Some(looks(&stash.worn(slot)?.item.kind).name))
         .collect();
-    let taken = |place| match place {
-        Place::Worn(_) => true,
-        Place::Tiles { grid, .. } => grid == Grid::Backpack,
-        // Part of what it is on.
-        Place::Fitted { .. } => false,
-    };
-    let things = stash.things().filter(|(_, p)| taken(p.place)).count();
+    let things = stash.things().filter(|(_, p)| p.place.goes_along());
+    let things = things.count();
     let with = match weapons[..] {
         [] => "no weapon".into(),
         _ => weapons.join(" and "),
@@ -49,6 +58,7 @@ pub fn lines(locker: &Locker) -> Vec<String> {
         "You: {with}, {things} {} in all",
         if things == 1 { "thing" } else { "things" }
     )];
+    lines.push(weight(locker, stats));
     for kind in stash.missing(&locker.catalogue) {
         lines.push(format!("No {} in your backpack", looks(&kind).name));
     }
@@ -57,19 +67,47 @@ pub fn lines(locker: &Locker) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::stash::{Item, Place};
+
     use super::*;
+
+    #[test]
+    fn says_when_it_is_too_much() {
+        let mut locker = Locker::with_everything().unwrap();
+        let heavy = [
+            ("plate_carrier", Slot::Vest),
+            ("smg9", Slot::FirstWeapon),
+            ("add", Slot::SecondWeapon),
+        ];
+        for (kind, slot) in heavy {
+            let kind = format!("placeholder:{kind}");
+            let worn = Place::Worn(slot);
+            let added = locker.stash.add(Item { kind }, worn, &locker.catalogue);
+            added.unwrap();
+        }
+        let line = weight(&locker, Stats::default());
+        assert!(line.ends_with("of 13 kg: it slows you down"), "{line}");
+        let strong = Stats::new([Stats::MOST; 4]).unwrap();
+        assert!(weight(&locker, strong).ends_with("of 27 kg"));
+    }
 
     #[test]
     fn warns_of_a_gun_without_magazines() {
         let mut locker = Locker::with_everything().unwrap();
-        assert_eq!(lines(&locker), ["You: no weapon, 0 things in all"]);
+        let lines = |locker: &Locker| lines(locker, Stats::default());
+        let nothing = ["You: no weapon, 0 things in all", "0.0 of 13 kg"];
+        assert_eq!(lines(&locker), nothing);
         let mut things = locker.stash.things();
         let is = |kind: &str| kind == "placeholder:g9";
         let (g9, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
         drop(things);
         let worn = Place::Worn(Slot::FirstWeapon);
         locker.stash.put(g9, worn, &locker.catalogue).unwrap();
-        let expected = ["You: G9, 1 thing in all", "No G9 magazine in your backpack"];
+        let expected = [
+            "You: G9, 1 thing in all",
+            "0.7 of 13 kg",
+            "No G9 magazine in your backpack",
+        ];
         assert_eq!(lines(&locker), expected);
     }
 }

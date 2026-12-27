@@ -29,6 +29,8 @@ pub struct Npc {
     _comment: Option<Value>,
     pub id: String,
     pub name: String,
+    /// What somebody learns from killing one.
+    pub experience: u32,
     /// Beside this file, and several can share one. Its point `feet` is on the floor between
     /// its feet, and `hand` where it holds things.
     model: String,

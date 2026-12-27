@@ -208,7 +208,7 @@ impl Locker {
     /// the stash at home are `room` there, for whatever is found.
     pub fn taken_along(&self, room: Size) -> Result<Self> {
         let mut stash = Stash::new(room);
-        add(&mut stash, &self.stash, goes_along, &self.catalogue)?;
+        add(&mut stash, &self.stash, Place::goes_along, &self.catalogue)?;
         Ok(Self {
             stash,
             catalogue: self.catalogue.clone(),
@@ -224,18 +224,32 @@ impl Locker {
         let (mut left, mut kept) = (Stash::new(room), Stash::new(room));
         let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
         let moved = add(&mut left, &self.stash, lies, &self.catalogue)?;
-        let stayed = add(&mut kept, &self.stash, goes_along, &self.catalogue)?;
+        let stayed = add(&mut kept, &self.stash, Place::goes_along, &self.catalogue)?;
         self.stash = kept;
         self.unknown.clear();
         Ok((left, [moved, stayed]))
     }
 
+    /// What the player has with them weighs so much, in grams.
+    pub fn grams(&self) -> u32 {
+        self.stash.grams(&self.catalogue)
+    }
+
+    /// How many of each kind the player has with them.
+    pub fn carried(&self) -> BTreeMap<String, usize> {
+        let mut count = BTreeMap::new();
+        for (_, packed) in self.stash.carried() {
+            *count.entry(packed.item.kind.clone()).or_default() += 1;
+        }
+        count
+    }
+
     /// Come home with this in place of what was taken along.
     pub fn bring_home(&mut self, pack: &Self) -> Result<()> {
         let mut stash = Stash::new(placeholders::STASH_SIZE);
-        let stays = |place| !goes_along(place);
+        let stays = |place: Place| !place.goes_along();
         add(&mut stash, &self.stash, stays, &self.catalogue)?;
-        add(&mut stash, &pack.stash, goes_along, &self.catalogue)?;
+        add(&mut stash, &pack.stash, Place::goes_along, &self.catalogue)?;
         self.stash = stash;
         self.save();
         Ok(())
@@ -257,15 +271,6 @@ impl Locker {
         if let Err(error) = file::write(path, &Saved { things }) {
             file::failed(&error);
         }
-    }
-}
-
-fn goes_along(place: Place) -> bool {
-    match place {
-        Place::Worn(_) => true,
-        Place::Tiles { grid, .. } => grid == Grid::Backpack,
-        // With what it is on.
-        Place::Fitted { .. } => false,
     }
 }
 

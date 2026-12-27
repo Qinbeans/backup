@@ -13,6 +13,7 @@ use backup::menus::screens::Screen;
 use backup::raid::{self, Appears, Setup};
 use backup::render::window;
 use backup::stage::Stage;
+use backup::storage::character::Sheet;
 use backup::storage::settings::Store;
 use backup::storage::stash::Locker;
 use backup::utils::frames::Frames;
@@ -93,7 +94,7 @@ fn raids_can_be_entered_again_and_again() {
     let app = window::open(&Settings::default().look(), false).unwrap();
     let mut store = Store::unsaved();
     store.override_with(|settings| settings.master = 0.0);
-    let stage = Stage::new(&app, store, Frames::new(None, None)).unwrap();
+    let stage = Stage::new(&app, store, Sheet::default(), Frames::new(None, None)).unwrap();
     stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved().unwrap()).unwrap());
     let ready = Ready {
         stage: stage.clone(),

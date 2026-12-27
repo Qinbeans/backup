@@ -2,6 +2,7 @@
   "_": "See bandit_a.json for what everything means. fitted: what is on the gun, by the names of its places. tracks: it always knows where the player is. shots and between_ms: how many it fires one after another.",
   "id": "raider_b",
   "name": "Raider",
+  "experience": 100,
   "model": "raider/raider.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,

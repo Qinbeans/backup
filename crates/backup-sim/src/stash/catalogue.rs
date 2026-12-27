@@ -28,6 +28,8 @@ impl Size {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kind {
     pub size: Size,
+    /// What it weighs, without anything that is on it.
+    pub grams: u32,
     /// What it can be worn as, if at all.
     pub worn: Option<Worn>,
     /// The room it gives when worn, such as a backpack's.

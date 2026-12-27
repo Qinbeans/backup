@@ -29,6 +29,33 @@ pub struct Weapon {
 }
 
 impl Weapon {
+    /// With only so many percent of its times, of its kick and of how far shots stray. How
+    /// fast it fires is up to the gun.
+    pub(crate) fn handled(mut self, percent: u32) -> Self {
+        let less = |much: &mut u16| {
+            let left = u32::from(*much) * percent;
+            // A time that is not zero stays so.
+            *much = left.div_ceil(100) as u16;
+        };
+        for much in [&mut self.aim_steps, &mut self.draw, &mut self.stow] {
+            less(much);
+        }
+        let Recoil { up, side, .. } = &mut self.recoil;
+        let [hip, aimed] = &mut self.spread;
+        for much in [up, side, hip, aimed, &mut self.check] {
+            less(much);
+        }
+        match &mut self.loading {
+            Loading::Magazines {
+                out,
+                back_in,
+                slide_forward,
+            } => [out, back_in, slide_forward].map(less),
+            Loading::Shells { each, pump } => [each, pump, &mut 0].map(less),
+        };
+        self
+    }
+
     pub(super) const NUMBERS: usize = 21;
 
     /// Everything about it as numbers, to compare it by.

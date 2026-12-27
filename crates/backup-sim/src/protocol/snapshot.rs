@@ -44,6 +44,8 @@ impl Snapshot {
             hands,
             health,
             treating,
+            stats,
+            grams,
         } = player;
         let floats = [
             position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, *walked,
@@ -58,6 +60,8 @@ impl Snapshot {
             .chain(floats.flat_map(|f| f.to_bits().to_le_bytes()))
             .chain([u8::from(*touching), u8::from(*stands), *wave])
             .chain(wave_since.to_le_bytes())
+            .chain(stats.all())
+            .chain(grams.to_le_bytes())
             .chain(running.numbers().into_iter().flat_map(u32::to_le_bytes))
             .chain(hands.numbers().flat_map(u32::to_le_bytes))
             .chain(health.numbers().flat_map(u32::to_le_bytes))

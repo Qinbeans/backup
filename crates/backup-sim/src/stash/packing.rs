@@ -255,8 +255,9 @@ pub(super) mod tests {
 
     /// A gun takes both sights, and the second gun only one of them.
     pub fn catalogue() -> Catalogue {
-        let kind = |size, worn, holds, fed_by: Option<&str>| Kind {
+        let kind = |size: Size, worn, holds, fed_by: Option<&str>| Kind {
             size,
+            grams: 100 * u32::from(size.wide) * u32::from(size.high),
             worn,
             holds,
             fed_by: fed_by.map(Into::into),

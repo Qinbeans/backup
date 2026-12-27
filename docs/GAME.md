@@ -408,7 +408,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
 | Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
-| Terminal | The computer's screen, up close | Two tabs: Traders and Market. See below |
+| Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
 | Settings | A fuse box | Video, sound (sliders for Master, Music and SFX), controls, comfort |
@@ -434,8 +434,8 @@ you came from.
 ### The terminal
 
 Decided: buying and selling happen on the booth's old computer. The camera moves in until its screen
-fills most of the picture, and it feels like getting into a system you should not be in. Two tabs
-are at the top: **Traders** and **Market**. The rest is a proposal.
+fills most of the picture, and it feels like getting into a system you should not be in. Three tabs
+are at the top: **Traders**, **Market** and **Character**. The rest is a proposal.
 
 - **It stays a computer.** The edge of the monitor is always in view, the glass is curved and has
   scanlines, and the booth's lamp glints on it. Text is green; amber marks a warning.
@@ -458,6 +458,25 @@ are at the top: **Traders** and **Market**. The rest is a proposal.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
 a hold-to-check for the magazine; the lift's countdown on the lift itself.
+
+### Character
+
+Decided: a tab in the terminal, "think RPG", with a radar diagram of four stats.
+
+| Stat | Each point |
+| --- | --- |
+| **Strength** | 2 kg more without being slowed. The first three give 13 kg |
+| **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
+| **Agility** | Walks and runs 3% faster |
+| **Intelligence** | Allows a higher level of crafting. Shown, but there is no crafting yet |
+
+- **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
+  it back. The first level needs 100 experience, and each one after it 100 more than the last.
+- **Experience comes from kills.** How much is in the enemy's own file.
+- **Every kilogram too many costs 3% of one's speed,** down to half. The lounge and the stash show
+  what one carries. The numbers are a first try, to be balanced by playing.
+- **Records** are one step further: raids, escapes, deaths, kills, things looted, distance, time.
+- Dying takes neither experience nor points.
 
 ## How it is built
 

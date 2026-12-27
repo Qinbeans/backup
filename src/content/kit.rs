@@ -69,6 +69,7 @@ impl Kit {
             magazines: Magazines::new(magazines),
             shells,
             armour: pack::armour(&armour),
+            ..Loadout::default()
         })
     }
 }

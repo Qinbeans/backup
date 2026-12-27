@@ -7,6 +7,7 @@ mod magazines;
 pub(super) mod range;
 mod weapon;
 
+use crate::character::Stats;
 use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
@@ -34,6 +35,10 @@ pub struct Loadout {
     pub shells: [u16; KINDS],
     /// What is worn, by limb.
     pub armour: [Armour; 4],
+    /// Whose it is.
+    pub stats: Stats,
+    /// What everything they have with them weighs.
+    pub grams: u32,
 }
 
 /// What is in a weapon.
@@ -125,7 +130,10 @@ impl Hands {
             magazines,
             shells,
             armour: _,
+            stats,
+            grams: _,
         } = *loadout;
+        let weapons = weapons.map(|weapon| weapon.map(|weapon| stats.handle(weapon)));
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         Self {
             weapons,
@@ -391,6 +399,30 @@ mod tests {
             steps(&mut hands, needed, 0, false);
             assert_eq!(hands.aimed(), 0.0);
         }
+    }
+
+    #[test]
+    fn handy_people_are_quicker_and_steadier() {
+        let hands = |points| {
+            let stats = Stats::new([3, points, 3, 3]).unwrap();
+            let weapons = [HEAVY, None];
+            Hands::new(&Loadout {
+                weapons,
+                stats,
+                ..Default::default()
+            })
+        };
+        let [plain, handy] = [Stats::FIRST, Stats::MOST].map(|points| hands(points).weapon(0));
+        let (plain, handy) = (plain.unwrap(), handy.unwrap());
+        assert_eq!(Some(plain), HEAVY);
+        assert_eq!((plain.aim_steps, handy.aim_steps), (20, 15));
+        assert!(handy.draw < plain.draw && handy.recoil.up < plain.recoil.up);
+        assert!(handy.spread[0] < plain.spread[0] && handy.loading != plain.loading);
+        assert_eq!(
+            handy.between_shots, plain.between_shots,
+            "that is the gun's"
+        );
+        assert_eq!(handy.damage, plain.damage);
     }
 
     #[test]

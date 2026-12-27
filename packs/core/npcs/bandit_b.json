@@ -2,6 +2,7 @@
   "_": "See bandit_a.json for what everything means.",
   "id": "bandit_b",
   "name": "Bandit",
+  "experience": 35,
   "model": "bandit/bandit.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
