@@ -4,6 +4,7 @@
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Mood;
 use backup_sim::level::Surface;
+use backup_sim::player::HEARD;
 use backup_sim::player::Stage;
 use backup_sim::protocol::{Did, Event, Pace, Snapshot};
 use backup_sim::utils::vec3::Vec3;
@@ -222,11 +223,18 @@ impl Cues {
                 Event::Landed { surface, .. } => {
                     cues.push(Cue::here(Source::Steps, land(surface)));
                 }
-                Event::Fired { weapon, last, .. } => {
+                Event::Fired {
+                    weapon,
+                    last,
+                    noise,
+                    ..
+                } => {
                     self.pulled = true;
                     // The slide stays back only where there is a magazine.
                     let name = if last && !shells { "fire_last" } else { "fire" };
-                    cues.push(Cue::here(Source::Gun(weapon), name));
+                    let loud = f32::from(noise) / f32::from(HEARD);
+                    let shot = Cue::here(Source::Gun(weapon), name);
+                    cues.push(Cue { loud, ..shot });
                 }
                 Event::DryFired => {
                     self.pulled = true;
@@ -307,7 +315,10 @@ mod tests {
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let kit = Kit {
             weapons: guns.map(|gun| Some(Gun::plain(gun))),
-            magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
+            magazines: vec![
+                ("core:g9_magazine", "core:9mm"),
+                ("core:smg9_magazine", "core:9mm"),
+            ],
             shells: vec!["core:00_buck"],
             armour: Vec::new(),
         };

@@ -1,6 +1,6 @@
 use crate::enemies::Enemy;
 use crate::player::{Player, Treating};
-use crate::raid::Portal;
+use crate::raid::{FLYING, Portal, Volley};
 
 /// How many enemies there can be at once.
 pub const MOST_ENEMIES: usize = 22;
@@ -17,6 +17,8 @@ pub struct Snapshot {
     pub wave_since: u32,
     /// The way out, while it is open.
     pub portal: Option<Portal>,
+    /// Shots that have not arrived yet.
+    pub flying: [Option<Volley>; FLYING],
 }
 
 impl Snapshot {
@@ -30,6 +32,7 @@ impl Snapshot {
             wave,
             wave_since,
             portal,
+            flying,
         } = self;
         let Player {
             position,
@@ -55,6 +58,7 @@ impl Snapshot {
         let enemies = enemies.iter().flatten().flat_map(Enemy::numbers);
         let treating = treating.iter().flat_map(Treating::numbers);
         let portal = portal.iter().flat_map(Portal::numbers);
+        let flying = flying.iter().flatten().flat_map(Volley::numbers);
         step.to_le_bytes()
             .into_iter()
             .chain(floats.flat_map(|f| f.to_bits().to_le_bytes()))
@@ -66,7 +70,12 @@ impl Snapshot {
             .chain(hands.numbers().flat_map(u32::to_le_bytes))
             .chain(health.numbers().flat_map(u32::to_le_bytes))
             .chain(treating.flat_map(u32::to_le_bytes))
-            .chain(enemies.chain(portal).flat_map(u32::to_le_bytes))
+            .chain(
+                enemies
+                    .chain(portal)
+                    .chain(flying)
+                    .flat_map(u32::to_le_bytes),
+            )
             .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
             })

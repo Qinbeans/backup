@@ -27,7 +27,8 @@ struct Thing {
     size: Size,
     worn: Option<Worn>,
     holds: Option<Size>,
-    fed_by: Option<&'static str>,
+    /// The kinds that feed it, the usual one first.
+    fed_by: &'static [&'static str],
     /// Its id in the core pack, if guns are loaded with it.
     loads: Option<Loads>,
     /// Where each lies in a stash with everything.
@@ -36,7 +37,8 @@ struct Thing {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loads {
-    Magazine(&'static str),
+    /// The magazine, and the round that it is loaded with.
+    Magazine(&'static str, &'static str),
     Shells(&'static str),
 }
 
@@ -50,10 +52,18 @@ const PLAIN: Thing = Thing {
     size: Size::new(1, 1),
     worn: None,
     holds: None,
-    fed_by: None,
+    fed_by: &[],
     loads: None,
     starts: &[],
 };
+
+/// What feeds a shotgun.
+const SHELLS: &[&str] = &[
+    "placeholder:00_buck",
+    "placeholder:no_4_buck",
+    "placeholder:slug",
+    "placeholder:flechette",
+];
 
 const THINGS: &[Thing] = &[
     Thing {
@@ -68,21 +78,21 @@ const THINGS: &[Thing] = &[
     },
     Thing {
         id: "placeholder:g9_magazine",
-        name: "G9 magazine",
+        name: "G9 magazine, ball",
         short: "Mag",
-        grams: 280,
+        grams: 260,
         color: [92, 98, 110],
-        loads: Some(Loads::Magazine("core:g9_magazine")),
+        loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm")),
         starts: &[(2, 7), (3, 7), (4, 7)],
         ..PLAIN
     },
     Thing {
         id: "placeholder:smg9_magazine",
-        name: "SMG9 magazine",
+        name: "SMG9 magazine, ball",
         short: "Mag",
         grams: 500,
         color: [80, 92, 104],
-        loads: Some(Loads::Magazine("core:smg9_magazine")),
+        loads: Some(Loads::Magazine("core:smg9_magazine", "core:9mm")),
         size: Size::new(1, 2),
         starts: &[(8, 0), (9, 0)],
         ..PLAIN
@@ -90,8 +100,8 @@ const THINGS: &[Thing] = &[
     Thing {
         id: "placeholder:00_buck",
         name: "00 buck",
-        short: "12g",
-        grams: 900,
+        short: "00",
+        grams: 950,
         color: [146, 52, 36],
         loads: Some(Loads::Shells("core:00_buck")),
         starts: &[(5, 7)],
@@ -112,7 +122,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:helmet",
         name: "Helmet",
         short: "Helm",
-        grams: 1_000,
+        grams: 1_300,
         color: [86, 96, 66],
         model: Some("items/helmet"),
         size: Size::new(2, 2),
@@ -172,7 +182,12 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/g9"),
         size: Size::new(2, 1),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:g9_magazine"),
+        fed_by: &[
+            "placeholder:g9_magazine",
+            "placeholder:g9_magazine_hollow_point",
+            "placeholder:g9_magazine_armour_piercing",
+            "placeholder:g9_magazine_subsonic",
+        ],
         starts: &[(5, 0)],
         ..PLAIN
     },
@@ -185,7 +200,12 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/smg9"),
         size: Size::new(4, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:smg9_magazine"),
+        fed_by: &[
+            "placeholder:smg9_magazine",
+            "placeholder:smg9_magazine_hollow_point",
+            "placeholder:smg9_magazine_armour_piercing",
+            "placeholder:smg9_magazine_subsonic",
+        ],
         starts: &[(0, 0)],
         ..PLAIN
     },
@@ -198,7 +218,7 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/bernard"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:00_buck"),
+        fed_by: SHELLS,
         starts: &[(0, 2)],
         ..PLAIN
     },
@@ -211,7 +231,7 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/add"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:00_buck"),
+        fed_by: SHELLS,
         starts: &[(0, 8)],
         ..PLAIN
     },
@@ -425,7 +445,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:plate_carrier",
         name: "Plate carrier",
         short: "Plat",
-        grams: 8_500,
+        grams: 9_000,
         color: [84, 82, 62],
         model: Some("items/plate_carrier"),
         size: Size::new(2, 3),
@@ -441,6 +461,163 @@ const THINGS: &[Thing] = &[
         model: Some("items/combat_helmet"),
         size: Size::new(2, 2),
         worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:hard_hat",
+        name: "Hard hat",
+        short: "Hat",
+        grams: 400,
+        color: [190, 150, 50],
+        model: Some("items/hard_hat"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:heavy_helmet",
+        name: "Heavy helmet",
+        short: "Helm",
+        grams: 3_600,
+        color: [70, 76, 72],
+        model: Some("items/heavy_helmet"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:padded_jacket",
+        name: "Padded jacket",
+        short: "Jckt",
+        grams: 1_800,
+        color: [92, 72, 52],
+        model: Some("items/padded_jacket"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:soft_vest",
+        name: "Soft vest",
+        short: "Vest",
+        grams: 2_700,
+        color: [70, 90, 130],
+        model: Some("items/soft_vest"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:heavy_suit",
+        name: "Heavy suit",
+        short: "Suit",
+        grams: 16_000,
+        color: [62, 70, 48],
+        model: Some("items/heavy_suit"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_magazine_hollow_point",
+        name: "G9 magazine, hollow point",
+        short: "HP",
+        grams: 260,
+        color: [152, 100, 56],
+        loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm_hollow_point")),
+        starts: &[(0, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_magazine_armour_piercing",
+        name: "G9 magazine, armour piercing",
+        short: "AP",
+        grams: 260,
+        color: [132, 40, 40],
+        loads: Some(Loads::Magazine(
+            "core:g9_magazine",
+            "core:9mm_armour_piercing",
+        )),
+        starts: &[(1, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_magazine_subsonic",
+        name: "G9 magazine, subsonic",
+        short: "Sub",
+        grams: 290,
+        color: [92, 66, 124],
+        loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm_subsonic")),
+        starts: &[(2, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_magazine_hollow_point",
+        name: "SMG9 magazine, hollow point",
+        short: "HP",
+        grams: 500,
+        color: [152, 100, 56],
+        loads: Some(Loads::Magazine(
+            "core:smg9_magazine",
+            "core:9mm_hollow_point",
+        )),
+        size: Size::new(1, 2),
+        starts: &[(3, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_magazine_armour_piercing",
+        name: "SMG9 magazine, armour piercing",
+        short: "AP",
+        grams: 500,
+        color: [132, 40, 40],
+        loads: Some(Loads::Magazine(
+            "core:smg9_magazine",
+            "core:9mm_armour_piercing",
+        )),
+        size: Size::new(1, 2),
+        starts: &[(4, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_magazine_subsonic",
+        name: "SMG9 magazine, subsonic",
+        short: "Sub",
+        grams: 560,
+        color: [92, 66, 124],
+        loads: Some(Loads::Magazine("core:smg9_magazine", "core:9mm_subsonic")),
+        size: Size::new(1, 2),
+        starts: &[(5, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:no_4_buck",
+        name: "No. 4 buck",
+        short: "#4",
+        grams: 950,
+        color: [62, 108, 60],
+        loads: Some(Loads::Shells("core:no_4_buck")),
+        starts: &[(5, 8)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:slug",
+        name: "Slug",
+        short: "Slug",
+        grams: 850,
+        color: [156, 132, 48],
+        loads: Some(Loads::Shells("core:slug")),
+        starts: &[(6, 8)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:flechette",
+        name: "Flechette",
+        short: "Flch",
+        grams: 750,
+        color: [56, 76, 140],
+        loads: Some(Loads::Shells("core:flechette")),
+        starts: &[(7, 8)],
         ..PLAIN
     },
 ];
@@ -505,7 +682,7 @@ pub fn catalogue() -> Result<Catalogue> {
             grams: thing.grams,
             worn: thing.worn,
             holds: thing.holds,
-            fed_by: thing.fed_by.map(Into::into),
+            fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
             mounts: mounts.collect::<Result<_>>()?,
         };
         Ok((thing.id.into(), kind))
@@ -638,7 +815,11 @@ mod tests {
                 assert_eq!(Item::load(folder).unwrap().name, thing.name);
             }
             let name = match thing.loads {
-                Some(Loads::Magazine(id)) => Magazine::load(id).unwrap().name,
+                Some(Loads::Magazine(id, round)) => {
+                    let round = Ammo::load(round).unwrap().name;
+                    let kind = round.strip_prefix("9 mm ").unwrap();
+                    format!("{}, {kind}", Magazine::load(id).unwrap().name)
+                }
                 Some(Loads::Shells(id)) => Ammo::load(id).unwrap().name,
                 None => continue,
             };

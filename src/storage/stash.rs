@@ -187,7 +187,7 @@ impl Locker {
             );
             let is_new = in_pack && !known.contains(&id);
             match placeholders::loads(&packed.item.kind).filter(|_| is_new) {
-                Some(Loads::Magazine(id)) => magazines.push(id),
+                Some(Loads::Magazine(id, round)) => magazines.push((id, round)),
                 Some(Loads::Shells(id)) => shells.push(id),
                 None => {}
             }
@@ -363,7 +363,12 @@ mod tests {
                 Some(Gun::plain("weapons/smg9").with("sight", "items/smg9_irons")),
                 Some(Gun::plain("weapons/g9")),
             ],
-            magazines: vec!["core:smg9_magazine", "core:g9_magazine", "core:g9_magazine"],
+            magazines: ["smg9", "g9", "g9"]
+                .map(|gun| match gun {
+                    "smg9" => ("core:smg9_magazine", "core:9mm"),
+                    _ => ("core:g9_magazine", "core:9mm"),
+                })
+                .into(),
             shells: Vec::new(),
             armour: Vec::new(),
         };

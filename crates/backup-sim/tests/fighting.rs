@@ -5,7 +5,7 @@ use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{Block, Level};
-use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Weapon};
+use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event};
 use backup_sim::raid::{Flood, Raid, Wave};
@@ -23,6 +23,7 @@ fn bandit() -> Kind {
     armour[Limb::Head as usize] = Armour {
         stops: 100,
         holds: 40,
+        rating: 22,
     };
     Kind {
         body: Body {
@@ -51,6 +52,7 @@ fn bandit() -> Kind {
             wind_up: 40,
             recover: 45,
             damage: 34,
+            penetration: 0,
             hits: None,
             shots: 1,
             between: 0,
@@ -68,6 +70,7 @@ fn loadout(damage: u16) -> Loadout {
             kind: 0,
             holds: 30,
             rounds: 30,
+            round: 0,
         },
         loading: Loading::Magazines {
             out: 30,
@@ -82,9 +85,21 @@ fn loadout(damage: u16) -> Loadout {
             recover: 1,
         },
         spread: [0, 0],
-        pellets: 1,
-        pattern: 0,
-        damage,
+        rounds: [
+            Some(Round {
+                kind: 0,
+                pellets: 1,
+                pattern: 0,
+                damage,
+                penetration: 20,
+                kick: 100,
+                speed: 360,
+                noise: 36,
+            }),
+            None,
+            None,
+            None,
+        ],
         check: 60,
     };
     Loadout {
@@ -300,6 +315,7 @@ fn shooter() -> Kind {
             wind_up: 42,
             recover: 50,
             damage: 26,
+            penetration: 20,
             hits: Some(60),
             ..bandit().attack
         },
@@ -493,6 +509,7 @@ fn visitor() -> Kind {
         tracks: true,
         attack: Attack {
             damage: 0,
+            penetration: 0,
             ..bandit.attack
         },
         ..bandit
@@ -595,4 +612,74 @@ fn a_burst_is_several_shots() {
     let apart: Vec<i32> = shots.windows(2).map(|two| two[1] - two[0]).collect();
     assert_eq!(apart[..3], [5, 5, 5], "{apart:?}");
     assert!(apart[3] > 60, "{apart:?}");
+}
+
+/// A long room, with one who looks the other way, this far off, and a gun heard this far.
+fn room(distance: f32, noise: u8) -> Raid {
+    let mut level = Level::filled([20, 6, 60], Block::Air);
+    level.spawn = Vec3::new(5.0, 0.0, 28.0);
+    let mut loadout = loadout(10);
+    if let Some(round) = loadout.weapons[0]
+        .as_mut()
+        .and_then(|w| w.rounds[0].as_mut())
+    {
+        round.noise = noise;
+    }
+    let at = Vec3::new(5.0, 0.0, 28.0 - distance);
+    let mut raid = Raid::new(level, 1, &loadout).with_enemy_at(bandit(), at, Turn(0));
+    for _ in 0..5 {
+        raid.step(&Command::default());
+    }
+    raid
+}
+
+/// Fire once at them.
+fn shot_at(distance: f32, noise: u8) -> (Raid, Vec<Event>) {
+    let mut raid = room(distance, noise);
+    let command = look_at(&raid, 1.2);
+    let events = raid.step(&Command {
+        fire: true,
+        ..command
+    });
+    (raid, events)
+}
+
+#[test]
+fn a_bullet_takes_a_while_to_get_there() {
+    let is_hit = |event: &Event| matches!(event, Event::Wounded { .. });
+    let (_, near) = shot_at(3.0, 36);
+    assert!(near.iter().any(is_hit), "{near:?}");
+    // 360 metres a second are 6 in each step.
+    let (mut raid, far) = shot_at(20.0, 36);
+    assert!(!far.iter().any(is_hit), "{far:?}");
+    assert!(raid.snapshot().flying.iter().any(Option::is_some));
+    let steps = (1..).find(|_| raid.step(&Command::default()).iter().any(is_hit));
+    assert_eq!(steps, Some(3));
+    assert!(raid.snapshot().flying.iter().all(Option::is_none));
+}
+
+#[test]
+fn a_quiet_shot_is_not_heard_from_afar_but_a_hit_is_felt() {
+    // It is hit, so it knows even of a shot that is not heard.
+    let (mut raid, _) = shot_at(10.0, 5);
+    raid.step(&Command::default());
+    raid.step(&Command::default());
+    let enemy = raid.snapshot().enemies[0].unwrap();
+    assert!(
+        enemy.mood != Mood::Standing && enemy.mood != Mood::Roaming,
+        "{enemy:?}"
+    );
+    // A shot the other way, at the wall behind.
+    let miss = |noise| {
+        let mut raid = room(10.0, noise);
+        raid.step(&Command {
+            fire: true,
+            yaw: Turn::from_degrees(180.0),
+            ..Command::default()
+        });
+        raid.step(&Command::default());
+        raid.snapshot().enemies[0].unwrap().mood
+    };
+    assert_eq!(miss(36), Mood::Startled);
+    assert!(matches!(miss(5), Mood::Standing | Mood::Roaming));
 }

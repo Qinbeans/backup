@@ -153,8 +153,13 @@ impl Stash {
     pub fn missing(&self, catalogue: &Catalogue) -> Vec<String> {
         let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]
             .into_iter()
-            .filter_map(|slot| catalogue.kind(&self.worn(slot)?.item)?.fed_by.clone())
-            .filter(|kind| !self.in_grid(Grid::Backpack).any(|p| p.item.kind == *kind))
+            .filter_map(|slot| {
+                let fed_by = &catalogue.kind(&self.worn(slot)?.item)?.fed_by;
+                let is_fed = self
+                    .in_grid(Grid::Backpack)
+                    .any(|p| fed_by.contains(&p.item.kind));
+                fed_by.first().filter(|_| !is_fed).cloned()
+            })
             .collect();
         missing.dedup();
         missing
@@ -260,7 +265,7 @@ pub(super) mod tests {
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
             worn,
             holds,
-            fed_by: fed_by.map(Into::into),
+            fed_by: fed_by.into_iter().map(Into::into).collect(),
             mounts: Vec::new(),
         };
         let taking = |sights: &[&str]| Kind {

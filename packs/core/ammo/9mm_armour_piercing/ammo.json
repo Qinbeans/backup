@@ -1,0 +1,14 @@
+{
+  "_": "A hard core, which makes a small hole.",
+  "id": "9mm_armour_piercing",
+  "name": "9 mm armour piercing",
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 29,
+  "penetration": 38,
+  "speed": 440,
+  "pattern": 1.0,
+  "recoil": 1.1,
+  "loud": 1.1,
+  "stack": 50
+}

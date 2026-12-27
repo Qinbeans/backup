@@ -519,7 +519,11 @@ mod tests {
     }
 
     fn holds(head: u16, torso: u16) -> Health {
-        let armour = |holds| Armour { stops: 50, holds };
+        let armour = |holds| Armour {
+            stops: 50,
+            holds,
+            rating: 22,
+        };
         let none = Armour::default();
         Health::new(Health::PERSON, [armour(head), armour(torso), none, none])
     }
@@ -553,6 +557,23 @@ mod tests {
     }
 
     #[test]
+    fn there_is_room_on_every_body_for_all_that_it_has() {
+        let raid = crate::content::pack::Raid::load("factory").unwrap();
+        let cast = crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap();
+        let mut ids: Vec<_> = cast.npcs.iter().map(|npc| npc.id.as_str()).collect();
+        ids.sort_unstable();
+        let all = [
+            "bandit_a", "bandit_b", "bandit_c", "raider_a", "raider_b", "raider_c",
+        ];
+        assert_eq!(ids, all);
+        let search = search();
+        for npc in &cast.npcs {
+            let chance = chance(std::slice::from_ref(npc));
+            search.body(npc, &holds(1, 1), chance).unwrap();
+        }
+    }
+
+    #[test]
     fn two_bodies_are_searched_and_what_helps_counts_at_once() {
         let npcs = ["bandit_a", "bandit_b"].map(|id| Npc::load(id).unwrap());
         let chance = chance(&npcs);
@@ -572,8 +593,9 @@ mod tests {
         let all = [
             "Backpack",
             "G9",
-            "G9 magazine",
-            "G9 magazine",
+            "G9 magazine, ball",
+            "G9 magazine, hollow point",
+            "G9 magazine, subsonic",
             "Medkit",
             "Bandage",
         ];
@@ -584,7 +606,7 @@ mod tests {
         let expected = [("backpack", false), ("held", true)];
         assert_eq!((who, seen.collect::<Vec<_>>()), (1, expected.to_vec()));
         let found = search.close([None; 2]).unwrap();
-        assert_eq!(found.kit.magazines, ["core:g9_magazine"]);
+        assert_eq!(found.kit.magazines, [("core:g9_magazine", "core:9mm")]);
         assert!(found.weapons.is_empty(), "they are the same");
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
@@ -592,15 +614,18 @@ mod tests {
         for _ in 0..25 {
             search.update(&Input::default(), 0.1);
         }
-        assert_eq!(search.pack.unknown.len(), 3);
+        assert_eq!(search.pack.unknown.len(), 5);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
         let found = search.close([None; 2]).unwrap().kit;
         assert_eq!(found.armour, ["items/vest"]);
         assert!(found.magazines.is_empty(), "it was told before");
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
-        assert_eq!(search.pack.unknown.len(), 3);
-        assert_eq!(find_all(&mut search), ["Bandage", "Scrap", "Wiring"]);
+        assert_eq!(search.pack.unknown.len(), 5);
+        assert_eq!(
+            find_all(&mut search),
+            ["Bandage", "Scrap", "Wiring", "00 buck", "Flechette"]
+        );
         assert_eq!(
             search.close([None; 2]).unwrap().kit,
             Kit {

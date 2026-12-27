@@ -1,9 +1,14 @@
 {
-  "_": "damage: what one bullet does to whoever it hits.",
+  "_": "The usual round.",
   "id": "9mm",
-  "name": "9 mm",
+  "name": "9 mm ball",
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 40,
+  "penetration": 20,
+  "speed": 360,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
   "stack": 50
 }

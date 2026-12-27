@@ -74,7 +74,7 @@ impl SceneBehavior for Ready {
             seed: 1,
             kit: Kit {
                 weapons: WORN[self.raids].map(|folder| folder.map(Gun::plain)),
-                magazines: vec!["core:g9_magazine"],
+                magazines: vec![("core:g9_magazine", "core:9mm")],
                 shells: Vec::new(),
                 armour: Vec::new(),
             },

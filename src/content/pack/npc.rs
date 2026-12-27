@@ -102,6 +102,8 @@ struct Attack {
     wind_up_ms: u32,
     recover_ms: u32,
     damage: u16,
+    /// What its blows or shots get through armour with.
+    penetration: u8,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
     hits: Option<u8>,
     /// And how many it fires one after another, with this much time from one to the next.
@@ -296,6 +298,7 @@ impl Npc {
                 wind_up: steps(self.attack.wind_up_ms),
                 recover: steps(self.attack.recover_ms),
                 damage: self.attack.damage,
+                penetration: self.attack.penetration,
                 hits: self.attack.hits,
                 shots: self.attack.shots,
                 between: steps(self.attack.between_ms),

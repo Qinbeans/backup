@@ -1,4 +1,4 @@
-"""make.py PACK: a bandit, and the helmet, vest and backpack one can wear and the wrench, as models with joints and clips.
+"""make.py PACK: a bandit, and the hats, vests and backpack one can wear and the wrench, as models with joints and clips.
 
 Everything is in voxels of 3 cm, x to his right, y ahead, z up, with z 0 under his soles.
 A part is a function of a place, so it can be round, worn and dirty without a list of boxes."""
@@ -145,7 +145,7 @@ def head(x, y, z):
     return pick(SKIN)
 
 
-def helmet(x, y, z):
+def hard_hat(x, y, z):
     r = 4.9 - max(0, z - 59) * 0.75
     dome = rounded(x, y, 0, 0, r, r + 0.4, 2.3) and z >= 58
     brim = z == 57 and (rounded(x, y, 0, 0.3, 5.4, 6.2, 2.2))
@@ -155,6 +155,60 @@ def helmet(x, y, z):
     if abs(x + 0.5) < 1 and z >= 60:
         return HAT[2]                                                 # the ridge
     return SCRAPE if rng.random() < 0.10 else pick(HAT)
+
+
+def helmet(x, y, z):
+    """An old steel one: round, down to the ears, with a lip."""
+    drab = [ink(74, 84, 52), ink(66, 76, 46), ink(82, 92, 58)]
+    side = abs(x + 0.5)
+    r = 5.3 - max(0, z - 59) ** 2 * 0.28
+    lip = z == 55 and rounded(x, y, 0, 0, 5.8, 6.0, 2) and not rounded(x, y, 0, 0, 4.4, 4.6, 2)
+    low = 57 if y > 2 else 55                                         # higher over the eyes
+    dome = z >= low and rounded(x, y, 0, 0, r, r + 0.3, 2)
+    if rounded(x, y, 0, 0, 3.8, 4.1, 2.6) and z < 60 or not (dome or lip and y <= 2):
+        return 0
+    return SCRAPE if rng.random() < 0.05 else pick(drab)
+
+
+def padded_jacket(x, y, z):
+    """Quilted and thick, with a collar that stands up. The sleeves are cut off."""
+    cloth = [ink(104, 78, 50), ink(92, 68, 44), ink(114, 86, 56)]
+    stitch = ink(58, 42, 30)
+    side = abs(x + 0.5)
+    wide = 7.6 + max(0, z - 34) * 0.08 - max(0, z - 46) * 0.8
+    shell = rounded(x, y, 0, 0, wide, 5.4) and not rounded(x, y, 0, 0, wide - 1.6, 3.9)
+    if z >= 48:                                                       # the collar, open in front
+        ring = rounded(x, y, 0, 0, 4.2, 4.6, 2.4) and not rounded(x, y, 0, 0, 2.8, 3.0, 2.4)
+        return pick(cloth) if ring and z < 51 and not (y > 1 and side < 2) else 0
+    if not shell or (side > 5.8 and z > 40):
+        return 0
+    if side < 0.6 and y > 0:
+        return stitch                                                 # the opening
+    if z % 4 == 0 or (side % 4 > 3 and y > 0):
+        return stitch
+    return worn(x, y, z, cloth, GRIME, 0.08)
+
+
+def soft_vest(x, y, z):
+    """Thin and blue, close to the body, with wide straps that close it."""
+    cloth = [ink(76, 104, 156), ink(68, 94, 142), ink(86, 114, 166)]
+    tab = ink(30, 36, 52)
+    edge = ink(146, 164, 196)
+    side = abs(x + 0.5)
+    wide = 7.0 + max(0, z - 34) * 0.10 - max(0, z - 45) * 0.8
+    if 46 <= z < 49 and 2.6 < side < 5 and -5 <= y < 5 and not (z < 48 and abs(y + 0.5) < 4):
+        return tab                                                    # over the shoulders
+    if not 33 <= z < 46 or not rounded(x, y, 0, 0, wide, 5.0) or rounded(x, y, 0, 0, wide - 1.1, 3.9):
+        return 0
+    if side > 5.4 and z > 41:
+        return 0
+    if z in (35, 36, 39) and (side > 3.2 or y < 0):
+        return tab
+    if z in (33, 45):
+        return edge
+    if y > 0 and 41 <= z < 44 and side < 3:
+        return edge if z == 43 else pick(cloth)                       # the flap of a pocket
+    return pick(cloth)
 
 
 def backpack(x, y, z):
@@ -186,11 +240,15 @@ parts = [
     Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(torso),
     Part("vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(vest),
     Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso").fill(head),
-    Part("helmet", (-6, -6, 57), (6, 7, 64), (0, 0, 57), "head").fill(helmet),
+    Part("hard_hat", (-6, -6, 57), (6, 7, 64), (0, 0, 57), "head").fill(hard_hat),
     *arm(-1), *arm(1),
     Part("wrench", (8, -4, 22), (11, 19, 28), (9, 0, 24), "forearm_right").fill(wrench),
     Part("backpack", (-6, -9, 29), (6, -4, 50), (0, -4, 30), "torso").fill(backpack),
     *leg(-1), *leg(1),
+    # Added later, and filled last, so that the dirt on the others stays where it was.
+    Part("helmet", (-6, -6, 50), (6, 7, 64), (0, 0, 57), "head").fill(helmet),
+    Part("padded_jacket", (-9, -6, 31), (9, 6, 51), (0, 0, 31), "torso").fill(padded_jacket),
+    Part("soft_vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(soft_vest),
 ]
 
 
@@ -388,10 +446,12 @@ if __name__ == "__main__":
     clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=die)
     whole = {"name": "Bandit", "parts": rig(parts), "clips": clips}
     (out / "bandit.rig.json").write_text(json.dumps(whole, default=float))
-    for name in ("helmet", "vest", "backpack", "wrench"):
+    for name in ("helmet", "hard_hat", "vest", "padded_jacket", "soft_vest", "backpack", "wrench"):
         part = next(p for p in parts if p.name == name)
         folder = pack / "items" / name
         folder.mkdir(parents=True, exist_ok=True)
-        vox(folder / f"{name}.vox", [part.cells])
-        (folder / f"{name}.points.json").write_text(json.dumps({"size": list(part.cells.shape), "points": {}}))
+        # The stash shows things from the right, and these are only something from the front.
+        cells = np.rot90(part.cells, -1) if name in ("padded_jacket", "soft_vest") else part.cells
+        vox(folder / f"{name}.vox", [cells])
+        (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(PALETTE), "colours")

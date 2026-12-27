@@ -60,7 +60,10 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
     )];
     lines.push(weight(locker, stats));
     for kind in stash.missing(&locker.catalogue) {
-        lines.push(format!("No {} in your backpack", looks(&kind).name));
+        // Any round will do.
+        let name = looks(&kind).name;
+        let name = name.split(", ").next().unwrap_or(name);
+        lines.push(format!("No {name} in your backpack"));
     }
     lines
 }

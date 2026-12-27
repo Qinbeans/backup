@@ -1,5 +1,5 @@
 {
-  "_": "loot: the chance, in percent, that a thing can be taken from the body. part: what shows it on the model, and is gone once it is broken or taken. experience: what killing one teaches. health: by limb. limbs: the parts of the model that can be hit. tint: how much of red, green and blue light the clothes throw back. Lengths are in metres, speeds in metres a second. hits: only for guns, how many of a hundred shots hit somebody close by who stands still.",
+  "_": "loot: the chance, in percent, that a thing can be taken from the body. part: what shows it on the model, and is gone once it is broken or taken. experience: what killing one teaches. penetration: what its blows or shots get through armour with. health: by limb. limbs: the parts of the model that can be hit. tint: how much of red, green and blue light the clothes throw back. Lengths are in metres, speeds in metres a second. hits: only for guns, how many of a hundred shots hit somebody close by who stands still.",
   "id": "bandit_a",
   "name": "Bandit",
   "experience": 20,
@@ -19,7 +19,9 @@
   "inventory": [
     {"item": "core:bandage", "loot": 80},
     {"item": "core:scrap", "loot": 60},
-    {"item": "core:wiring", "loot": 35}
+    {"item": "core:wiring", "loot": 35},
+    {"item": "core:00_buck", "loot": 30},
+    {"item": "core:flechette", "loot": 10}
   ],
   "health": {
     "head": 35,
@@ -50,6 +52,7 @@
     "reach": 1.4,
     "wind_up_ms": 650,
     "recover_ms": 750,
-    "damage": 34
+    "damage": 34,
+    "penetration": 12
   }
 }

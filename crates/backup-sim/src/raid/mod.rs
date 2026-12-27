@@ -4,7 +4,7 @@ mod portal;
 mod shooting;
 mod waves;
 
-use crate::enemies::{Around, Enemy, Kind};
+use crate::enemies::{Around, Blow, Enemy, Kind};
 use crate::health::{Limb, Medicine};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
@@ -13,6 +13,7 @@ use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
+pub use shooting::{FLYING, Volley};
 pub use waves::{Flood, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
@@ -47,6 +48,7 @@ impl Raid {
                 wave: 0,
                 wave_since: 0,
                 portal: None,
+                flying: [None; FLYING],
             },
             paths: Vec::new(),
             waves: Vec::new(),
@@ -162,6 +164,7 @@ impl Raid {
             step,
             player,
             enemies,
+            flying,
             ..
         } = &mut self.state;
         if !player.health.is_dead() {
@@ -203,11 +206,13 @@ impl Raid {
                 if !player.stands {
                     shot.spread += IN_THE_AIR;
                 }
-                let eye = player.eye();
-                let fired = shooting::fire(&self.level, self.seed, shot, eye, command, enemies);
-                events.extend(fired);
+                let (fired, volley) = shooting::fire(self.seed, shot, player.eye(), command);
+                events.push(fired);
+                shooting::launch(flying, volley);
             }
         }
+        // What has been fired flies on, whatever becomes of whoever fired it.
+        shooting::fly(&self.level, flying, enemies, &mut events);
         for enemy in enemies.iter_mut().flatten() {
             let mut ways = self.paths.iter();
             let Some((_, paths)) = ways.find(|(body, _)| *body == enemy.kind().body) else {
@@ -220,7 +225,12 @@ impl Raid {
                 step: *step,
             };
             if let Some(blow) = enemy.step(&around, player, &mut events) {
-                let wound = player.health.hurt(blow.limb, blow.damage);
+                let Blow {
+                    limb,
+                    damage,
+                    penetration,
+                } = blow;
+                let wound = player.health.hurt(limb, damage, penetration);
                 let from = enemy.position;
                 events.push(Event::Hurt { from, wound });
             }

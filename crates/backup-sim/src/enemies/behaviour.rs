@@ -19,7 +19,7 @@ const LOOKS_AGAIN: u64 = 10;
 /// How near counts as being there, in metres.
 const THERE: f32 = 0.12;
 /// Steps for which it still knows where somebody went who is out of sight.
-const REMEMBERS: u16 = 50;
+pub(super) const REMEMBERS: u16 = 50;
 /// The least and the most it stands around.
 const STANDS: [u16; 2] = [70, 220];
 /// What is left of its speed with a broken leg.
@@ -58,6 +58,7 @@ const CHEST: f32 = 2.0 / 3.0;
 pub(crate) struct Blow {
     pub limb: Limb,
     pub damage: u16,
+    pub penetration: u8,
 }
 
 impl Enemy {
@@ -87,7 +88,11 @@ impl Enemy {
         let (sees, hears) = (
             self.sees(around.level, player),
             !player.health.is_dead()
-                && (self.is_flood || self.kind.tracks || self.hears(player, events)),
+                // Whoever is hit knows of it, however quiet the shot was.
+                && (self.is_flood
+                    || self.kind.tracks
+                    || self.flinching > 0
+                    || self.hears(player, events)),
         );
         self.knows = match sees || hears {
             true => REMEMBERS,
@@ -211,6 +216,7 @@ impl Enemy {
                     _ => Limb::Legs,
                 },
                 damage: self.kind.attack.damage,
+                penetration: self.kind.attack.penetration,
             });
         }
         // Past the shoulder, or over the head.
@@ -233,6 +239,7 @@ impl Enemy {
                 _ => Limb::Torso,
             },
             damage: self.kind.attack.damage / if weak { 2 } else { 1 },
+            penetration: self.kind.attack.penetration,
         }
     }
 

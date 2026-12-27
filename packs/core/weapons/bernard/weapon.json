@@ -3,6 +3,7 @@
   "id": "bernard",
   "name": "Bernard",
   "model": "bernard.vox",
-  "tube": {"holds": 5, "shells": ["core:00_buck"]},
+  "tube": {"holds": 5, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
+  "muzzle": {"round": "core:00_buck", "speed": 400},
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500}
 }

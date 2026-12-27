@@ -28,6 +28,7 @@
   "inventory": [
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine", "loot": 60},
+    {"item": "core:smg9_magazine_armour_piercing", "loot": 35},
     {"item": "core:medkit", "loot": 50}
   ],
   "health": {
@@ -61,6 +62,7 @@
     "wind_up_ms": 650,
     "recover_ms": 1100,
     "damage": 13,
+    "penetration": 20,
     "hits": 38,
     "shots": 4,
     "between_ms": 90

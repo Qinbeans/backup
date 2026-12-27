@@ -309,7 +309,8 @@ fn covered(locker: &Locker, id: Id) -> Option<Area> {
     layout::area(&packed.item, packed.place, None, &locker.catalogue)
 }
 
-/// What is wrong with where something is held, or else what can be done with it.
+/// What is wrong with where something is held, or else what it is and what can be done with
+/// it.
 fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Color)> {
     let name = |id| Some(looks(&locker.stash.get(id)?.item.kind).name);
     if let Some((target, why)) = drag.refused() {
@@ -338,6 +339,8 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         return Some(("It stays as it is until you are out".into(), WORDS));
     }
     let packed = locker.stash.get(id)?;
+    // In a raid the name is written over the tiles already.
+    let named = name(id).filter(|_| !drag.in_raid);
     let fitted = locker.catalogue.is_fitted(&packed.item);
     let words = match packed.place {
         Place::Fitted { .. } => "Drag it onto the tiles to take it off",
@@ -347,9 +350,10 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         {
             "Click to see what is on it"
         }
-        _ => return None,
+        _ => return Some((named?.into(), SELECTED)),
     };
-    Some((words.into(), SELECTED))
+    let words = named.map_or_else(|| words.into(), |name| format!("{name}: {words}"));
+    Some((words, SELECTED))
 }
 
 /// Four thin lines around an area.
@@ -458,5 +462,24 @@ mod tests {
             assert!(holds.wide <= layout::LARGEST_PACK.wide);
             assert!(holds.high <= layout::LARGEST_PACK.high);
         }
+    }
+
+    #[test]
+    fn what_is_pointed_at_is_named_with_the_round_in_it() {
+        let locker = Locker::with_everything().unwrap();
+        let drag = Drag::default();
+        let named = |kind: &str| {
+            let kind = format!("placeholder:{kind}");
+            let mut things = locker.stash.things();
+            let (_, packed) = things.find(|(_, p)| p.item.kind == kind).unwrap();
+            let area = layout::area(&packed.item, packed.place, None, &locker.catalogue).unwrap();
+            let at = (area.x + 2.0, area.y + 2.0);
+            said(&locker, &drag, at).unwrap().0
+        };
+        assert_eq!(named("g9_magazine"), "G9 magazine, ball");
+        let piercing = named("smg9_magazine_armour_piercing");
+        assert_eq!(piercing, "SMG9 magazine, armour piercing");
+        assert_eq!(named("no_4_buck"), "No. 4 buck");
+        assert_eq!(named("red_dot"), "Red dot: Drag it onto a gun to fit it");
     }
 }

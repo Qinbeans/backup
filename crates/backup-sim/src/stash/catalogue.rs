@@ -34,8 +34,8 @@ pub struct Kind {
     pub worn: Option<Worn>,
     /// The room it gives when worn, such as a backpack's.
     pub holds: Option<Size>,
-    /// The kind that feeds it, for a weapon.
-    pub fed_by: Option<String>,
+    /// The kinds that feed it, for a weapon.
+    pub fed_by: Vec<String>,
     /// The places on it for other things.
     pub mounts: Vec<Mount>,
 }

@@ -471,7 +471,7 @@ mod tests {
         );
         assert_eq!(place_of(&locker, "shell_holder"), before);
         // To move another gun leaves the places of this one there, until that is worn.
-        let bare = (stash(1, 1), stash(1, 11));
+        let bare = (stash(1, 1), stash(7, 11));
         assert_eq!(go(&mut locker, bare.0, bare.1), (true, None, Some(bernard)));
         assert_eq!(go(&mut locker, bare.1, bare.0), (true, None, Some(bernard)));
         // A click on another gun shows its places, and there it can be let go of too.

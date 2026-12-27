@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::player::{self, Loading, Recoil};
+use backup_sim::player::{self, HEARD, Loading, ROUNDS, Recoil, TUBE};
 use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
@@ -31,6 +31,7 @@ pub struct Weapon {
     pub magazines: Vec<String>,
     /// Instead of magazines.
     pub tube: Option<Tube>,
+    pub muzzle: Muzzle,
     fire: Fire,
     recoil: Kick,
     spread: Spread,
@@ -53,6 +54,20 @@ pub struct Tube {
     /// The full ids of those that fit.
     pub shells: Vec<String>,
 }
+
+/// How fast it throws what it usually fires.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Muzzle {
+    /// The full id of its usual round.
+    pub round: String,
+    /// Metres a second, from its own barrel.
+    pub speed: u16,
+}
+
+/// Metres a second. What leaves a gun slower is much quieter, by this.
+const SOUND: u16 = 340;
+const QUIET: f32 = 0.4;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -177,6 +192,49 @@ impl Weapon {
         }
     }
 
+    /// Its speed with these things fitted: what its usual round leaves at.
+    pub fn speed(&self, fitted: &[Item]) -> u16 {
+        let by = Changes::together(fitted).speed;
+        (f32::from(self.muzzle.speed) * by).round() as u16
+    }
+
+    /// What one of this kind of round does when fired from it, with these things fitted.
+    pub fn round(&self, ammo: &Ammo, fitted: &[Item]) -> Result<player::Round> {
+        ensure!(
+            ammo.calibre == self.calibre,
+            "{} and core:{} have different calibres",
+            self.id,
+            ammo.id
+        );
+        let changes = Changes::together(fitted);
+        // Both the gun and what is on it make any round faster or slower by the same part.
+        let usual = Ammo::load(&self.muzzle.round)?;
+        let by = f32::from(self.speed(fitted)) / f32::from(usual.speed);
+        let speed = (f32::from(ammo.speed) * by).round() as u16;
+        let quiet = if speed < SOUND { QUIET } else { 1.0 };
+        let noise = f32::from(HEARD) * ammo.loud * changes.loud * quiet;
+        Ok(player::Round {
+            kind: super::number("ammo", &format!("core:{}", ammo.id))?,
+            pellets: ammo.pellets,
+            pattern: angle(self.spread.pellets * ammo.pattern),
+            damage: ammo.damage,
+            penetration: (f32::from(ammo.penetration) * by).round().min(255.0) as u8,
+            kick: (ammo.recoil * 100.0).round() as u16,
+            speed,
+            noise: noise.round().clamp(1.0, 255.0) as u8,
+        })
+    }
+
+    /// The full ids of the rounds that it can fire, the usual one first.
+    pub fn fires(&self) -> Result<Vec<String>> {
+        let mut all = match &self.tube {
+            Some(tube) => tube.shells.clone(),
+            None => Ammo::of_calibre(&self.calibre)?,
+        };
+        all.sort_by_key(|id| *id != self.muzzle.round);
+        Ok(all)
+    }
+
     /// The ids of what it is loaded with.
     pub fn takes(&self) -> &[String] {
         match &self.tube {
@@ -227,6 +285,15 @@ impl Weapon {
             ),
         }
         ensure!(!self.takes().is_empty(), "nothing can be loaded into it");
+        let speed = f32::from(self.muzzle.speed);
+        within("muzzle.speed", speed, 1.0..=2000.0)?;
+        if let Some(tube) = &self.tube {
+            ensure!(usize::from(tube.holds) <= TUBE, "tube.holds is over {TUBE}");
+            ensure!(
+                tube.shells.contains(&self.muzzle.round),
+                "muzzle.round does not go into the tube"
+            );
+        }
         for (place, item) in &self.comes_with {
             let takes = self.places.get(place);
             ensure!(
@@ -256,19 +323,26 @@ impl Weapon {
         let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
         let stage = |i: usize| self.reload[i].ms;
-        let (magazine, ammo, loading) = match &self.tube {
+        let ids = self.fires()?;
+        ensure!(ids.len() <= ROUNDS, "it takes more than {ROUNDS} kinds");
+        let mut rounds = [None; ROUNDS];
+        for (place, id) in rounds.iter_mut().zip(&ids) {
+            *place = Some(self.round(&Ammo::load(id)?, fitted)?);
+        }
+        let usual = super::number("ammo", &self.muzzle.round)?;
+        let (magazine, loading) = match &self.tube {
             Some(tube) => {
-                let shells = Ammo::load(first)?;
                 let magazine = player::Magazine {
-                    kind: super::number("ammo", first)?,
+                    kind: usual,
                     holds: tube.holds,
                     rounds: tube.holds,
+                    round: usual,
                 };
                 let loading = Loading::Shells {
                     each: changed(stage(0), changes.shell_ms),
                     pump: steps(stage(1)),
                 };
-                (magazine, shells, loading)
+                (magazine, loading)
             }
             None => {
                 let magazine = Magazine::load(first)?;
@@ -277,14 +351,14 @@ impl Weapon {
                     back_in: changed(stage(1), changes.magazine_ms),
                     slide_forward: steps(stage(2)),
                 };
-                (magazine.rules()?, Ammo::load(&magazine.calibre)?, loading)
+                ensure!(
+                    magazine.calibre == self.calibre,
+                    "{} and {first} have different calibres",
+                    self.id
+                );
+                (magazine.rules(&self.muzzle.round)?, loading)
             }
         };
-        ensure!(
-            ammo.calibre == self.calibre,
-            "{} and {first} have different calibres",
-            self.id
-        );
         let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
             aim_steps: changed(self.handling.raise_ms, changes.raise_ms),
@@ -303,9 +377,7 @@ impl Weapon {
                 angle(self.spread.hip * changes.hip),
                 angle(self.spread.aimed * changes.aimed),
             ],
-            pellets: ammo.pellets,
-            damage: ammo.damage,
-            pattern: angle(self.spread.pellets),
+            rounds,
             check: steps(self.check_ms),
         })
     }
@@ -326,7 +398,8 @@ mod tests {
     fn the_guns_as_the_rules_see_them() {
         use player::Mode::{Automatic, Single};
         let g9 = rules("g9", &[]);
-        assert_eq!((g9.aim_steps, g9.between_shots, g9.pellets), (12, 9, 1));
+        let pellets = g9.round(g9.magazine.round).pellets;
+        assert_eq!((g9.aim_steps, g9.between_shots, pellets), (12, 9, 1));
         assert_eq!(g9.magazine.holds, 15);
         assert_eq!(g9.modes, [Some(Single), None]);
 
@@ -342,11 +415,17 @@ mod tests {
     fn shotguns_differ_in_character_and_not_in_power() {
         let (bernard, add) = (rules("bernard", &[]), rules("add", &[]));
         assert_eq!((bernard.magazine.holds, add.magazine.holds), (5, 6));
-        assert_eq!(
-            (bernard.pellets, bernard.pattern),
-            (add.pellets, add.pattern)
-        );
-        assert!(bernard.pellets > 1);
+        for (a, b) in bernard
+            .rounds
+            .iter()
+            .flatten()
+            .zip(add.rounds.iter().flatten())
+        {
+            assert_eq!((a.kind, a.pellets, a.damage), (b.kind, b.pellets, b.damage));
+            assert_eq!(a.pattern, b.pattern);
+            assert!(a.penetration.abs_diff(b.penetration) <= 1, "{a:?} {b:?}");
+        }
+        assert!(bernard.round(bernard.magazine.round).pellets > 1);
         assert!(add.aim_steps > bernard.aim_steps && add.recoil.up < bernard.recoil.up);
         let each = |gun: player::Weapon| match gun.loading {
             Loading::Shells { each, .. } => each,
@@ -354,6 +433,57 @@ mod tests {
         };
         let quicker = rules("bernard", &["shell_holder"]);
         assert!(each(quicker) < each(bernard));
+    }
+
+    /// Of each kind of round, with these things on the gun.
+    fn round(gun: &str, ammo: &str, fitted: &[&str]) -> player::Round {
+        let weapon = rules(gun, fitted);
+        weapon.round(crate::content::pack::number("ammo", &format!("core:{ammo}")).unwrap())
+    }
+
+    #[test]
+    fn a_long_barrel_is_faster_and_what_is_slower_than_sound_is_quiet() {
+        let ball = round("smg9", "9mm", &[]);
+        let long = round("smg9", "9mm", &["long_pipe"]);
+        let stub = round("smg9", "9mm", &["stub_pipe"]);
+        assert!(long.speed > ball.speed && ball.speed > stub.speed);
+        assert!(long.penetration > ball.penetration);
+        assert_eq!(round("g9", "9mm", &[]).speed, 360, "the gun's own");
+
+        let subsonic = round("g9", "9mm_subsonic", &[]);
+        assert!(subsonic.speed < SOUND && subsonic.noise < ball.noise / 2);
+        let hushed = round("smg9", "9mm", &["hush_can"]);
+        let both = round("smg9", "9mm_subsonic", &["hush_can"]);
+        assert!(both.noise < hushed.noise && hushed.noise < ball.noise);
+        assert!(round("smg9", "9mm_subsonic", &["long_pipe"]).speed < SOUND);
+    }
+
+    /// Armour decides which round one wants.
+    #[test]
+    fn what_pierces_more_does_less_to_bare_skin() {
+        use backup_sim::health::{Health, Limb};
+        let [ball, hollow, piercing] =
+            ["9mm", "9mm_hollow_point", "9mm_armour_piercing"].map(|ammo| round("g9", ammo, &[]));
+        let worn = |item: &str| {
+            let item = Item::load(&format!("items/{item}")).unwrap();
+            let mut health = Health::default();
+            health.wear(Limb::Torso, crate::content::pack::armour([&item])[1]);
+            health
+        };
+        // How many hits on the body it takes.
+        let hits = |mut health: Health, round: player::Round| {
+            let mut hit = || health.hurt(Limb::Torso, round.damage, round.penetration);
+            (1..20).find(|_| hit().killed).unwrap()
+        };
+        let bare = Health::default();
+        assert!(hits(bare, hollow) < hits(bare, ball));
+        assert!(hits(bare, ball) < hits(bare, piercing));
+        let carrier = worn("plate_carrier");
+        assert!(hits(carrier, piercing) < hits(carrier, ball));
+        assert!(hits(carrier, ball) < hits(carrier, hollow));
+        // Behind soft armour it is all the same which of the two, for the hollow one loses
+        // what it has on bare skin.
+        assert!(hits(worn("vest"), hollow) >= hits(worn("vest"), ball));
     }
 
     #[test]

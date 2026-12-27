@@ -1,0 +1,14 @@
+{
+  "_": "Small steel darts, which go through all but the heaviest.",
+  "id": "flechette",
+  "name": "Flechette",
+  "calibre": "core:12g",
+  "pellets": 18,
+  "damage": 7,
+  "penetration": 34,
+  "speed": 410,
+  "pattern": 0.7,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 20
+}

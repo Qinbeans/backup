@@ -3,5 +3,5 @@
   "name": "Vest",
   "tags": ["armour"],
   "model": "vest.vox",
-  "armour": {"limb": "torso", "stops": 50, "holds": 45}
+  "armour": {"limb": "torso", "stops": 50, "holds": 45, "rating": 22}
 }

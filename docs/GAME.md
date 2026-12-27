@@ -160,6 +160,48 @@ part of the game. The sizes and the rest are a proposal.
 
 The rules (what fits where) are in `backup-sim`.
 
+### Rounds and armour
+
+Decided by Ryan: several kinds of round, as in Tarkov, with penetration and speed. The kinds and
+numbers are a proposal. Armour decides which one wants.
+
+| Round | Damage | Penetration | Speed, m/s | For |
+| --- | --- | --- | --- | --- |
+| 00 buck | 9 x 16 | 12 | 400 | The all-rounder |
+| No. 4 buck | 27 x 6 | 6 | 405 | Bare skin; wide |
+| Slug | 95 | 26 | 475 | One hit, through soft armour; kicks more |
+| Flechette | 18 x 7 | 34 | 410 | Through most armour |
+| 9 mm ball | 40 | 20 | 360 | The usual one |
+| 9 mm hollow point | 55 | 7 | 350 | Bare skin |
+| 9 mm armour piercing | 29 | 38 | 440 | Armour |
+| 9 mm subsonic | 36 | 14 | 300 | Quiet |
+
+- **Armour stops its share of a round up to its rating, and wears by what it stopped.** A round
+  that penetrates more goes through: the armour takes only a fifth of its share, and wears by no
+  more. One with less than half the rating is blunt: the armour stops half of the rest as well,
+  and wears only half as much.
+- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
+  slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
+  with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
+  know where you are anyway.
+- **A magazine holds one kind**, the one it was found or bought with. A shotgun's tube takes them
+  shell by shell, and fires the last one in first.
+- **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
+  that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
+
+| Armour | Covers | Stops | Holds | Rating | Who wears it |
+| --- | --- | --- | --- | --- | --- |
+| Hard hat | head | 60% | 30 | 12 | Bandits |
+| Helmet | head | 100% | 40 | 22 | Bandits |
+| Combat helmet | head | 100% | 70 | 26 | Raiders |
+| Heavy helmet, with a face shield | head | 100% | 120 | 40 | The heavy raider |
+| Padded jacket | body | 25% | 35 | 12 | Bandits |
+| Soft vest | body | 40% | 40 | 22 | Bandits, raiders |
+| Vest | body | 50% | 45 | 22 | Bandits |
+| Plate carrier | body | 70% | 110 | 32 | Raiders |
+| Heavy suit | body | 80% | 170 | 40 | The heavy raider |
+
 ### Injuries
 
 Tarkov's idea with less bookkeeping: head, torso, arms and legs.
@@ -225,10 +267,10 @@ For these, and any later song:
 | --- | --- |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
 | Weapons | Pistol, two shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: two so far, one with a wrench and armour, one with a G9 and a backpack. **Raider**: two, with armour and SMG9s. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
+| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
-| Items | Magazines, 9 mm and 00 buck (nine big pellets), with more kinds of round to come, bandage, splint, medkit, helmet, vest, backpack, secured containers |
+| Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
 
 ### The demo
@@ -245,8 +287,9 @@ in it.
 
 - **Between two waves a way out opens for a minute:** a green portal at a random place, with
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
-- **Bandits** have a wrench and some armour, or a G9 and a backpack. **Raiders** have a helmet, a
-  plate carrier and an SMG9: a long one with a silencer, or a very short one with the best parts.
+- **Bandits** have a wrench and a helmet and vest, or a hard hat and padded jacket, or a G9, a
+  backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
+  short one with the best parts, or, on the slow one, heavy armour and a face shield.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json`.
 
@@ -281,7 +324,7 @@ names never appear in the game.
 - **The pistol and submachine gun share 9 mm**, but not magazines. What feeds one is
   missing from the other.
 - **Shotguns differ in character, not in power.** Decided: they all do about the same. Damage
-  belongs to the shell, so no shotgun is simply the best one. What sets them apart is look,
+  belongs to the shell, and every shotgun takes the same ones, so no shotgun is simply the best one. What sets them apart is look,
   sound, how they cycle, how many shells they hold, and small differences in weight. That
   makes another one cheap to add: a model, sounds, clips and a short file built on a shared base.
 - **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun, one fed by a magazine.

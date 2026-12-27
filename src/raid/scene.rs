@@ -672,7 +672,9 @@ impl Playing {
                 Event::Bumped { speed } => {
                     tracing::debug!(event = events::PLAYER_BUMPED, speed_mps = speed);
                 }
-                Event::Fired { weapon, kick, last } => {
+                Event::Fired {
+                    weapon, kick, last, ..
+                } => {
                     self.recoil.add(kick);
                     tracing::debug!(event = events::SHOT_FIRED, weapon, last);
                 }

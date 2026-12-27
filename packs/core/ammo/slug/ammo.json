@@ -1,0 +1,14 @@
+{
+  "_": "One heavy lump. It goes through soft armour, and kicks more.",
+  "id": "slug",
+  "name": "Slug",
+  "calibre": "core:12g",
+  "pellets": 1,
+  "damage": 95,
+  "penetration": 26,
+  "speed": 475,
+  "pattern": 0.0,
+  "recoil": 1.15,
+  "loud": 1.05,
+  "stack": 20
+}

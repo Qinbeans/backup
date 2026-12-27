@@ -3,5 +3,5 @@
   "name": "Combat helmet",
   "tags": ["armour"],
   "model": "combat_helmet.vox",
-  "armour": {"limb": "head", "stops": 100, "holds": 70}
+  "armour": {"limb": "head", "stops": 100, "holds": 70, "rating": 26}
 }
