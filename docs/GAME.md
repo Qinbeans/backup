@@ -185,16 +185,20 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 Half of the horror. Low machine hum that stops when a wave starts; steps that differ by
 floor; each enemy recognisable by ear; guns loud enough to be frightening. Music is rare, see below.
 
+**Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
+rate and 4-bit compression of the PS1.
+
 ### Music
 
-Decided by Ryan. There is only one song for now:
+Decided by Ryan. Two songs so far:
 
 - **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
+- **One without a name yet:** a dark ritual of throat singing over single, slow, deep drum hits.
 
 A shouted Latin chant with stomping boots was tried and dropped: AI voices did not get close enough
 to a real crowd. It would need real people, recorded.
 
-For it, and any later song:
+For these, and any later song:
 
 - **Everything is our own.** The feeling of the Sardaukar chant in the film Dune was the starting
   point, but no recording, tune, words or names come from it.
