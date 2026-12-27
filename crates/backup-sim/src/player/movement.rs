@@ -8,6 +8,8 @@ use crate::utils::vec3::Vec3;
 
 /// In metres a second.
 pub const WALK_SPEED: f32 = 3.2;
+/// How much slower one walks with the eye at the sights: the share that is lost.
+const AIMING_SLOWS: f32 = 0.45;
 /// In metres a second, every second.
 const ACCELERATION: f32 = 16.0;
 const BRAKING: f32 = 22.0;
@@ -18,7 +20,8 @@ const BUMP_SPEED: f32 = 1.0;
 
 impl Player {
     pub(crate) fn walk(&mut self, level: &Level, command: &Command, events: &mut Vec<Event>) {
-        let wanted = direction(command) * WALK_SPEED;
+        let speed = WALK_SPEED * (1.0 - AIMING_SLOWS * self.hands.aimed());
+        let wanted = direction(command) * speed;
         let rate = if wanted == Vec3::ZERO {
             BRAKING
         } else {
@@ -78,13 +81,14 @@ mod tests {
     use super::*;
     use crate::STEP_RATE;
     use crate::level::Block;
+    use crate::player::Weapon;
     use crate::utils::angle::Turn;
 
     /// Walk for a second in the middle of 20 m of nothing.
     fn second(command: Command) -> (Player, Vec3) {
         let mut level = Level::filled([40, 5, 40], Block::Air);
         level.spawn = Vec3::new(10.0, 0.0, 10.0);
-        let mut player = Player::new(&level);
+        let mut player = Player::new(&level, [None; 2]);
         for _ in 0..STEP_RATE {
             player.walk(&level, &command, &mut Vec::new());
         }
@@ -97,6 +101,7 @@ mod tests {
             forward,
             right,
             yaw: Turn::from_degrees(degrees),
+            ..Default::default()
         };
         for (command, x, z) in [
             (command(1, 0, 0.0), 0.0, -1.0),
@@ -126,6 +131,27 @@ mod tests {
             let speed = second(command).0.velocity.length();
             assert!((speed - WALK_SPEED).abs() < 1e-3, "{command:?}: {speed}");
         }
+    }
+
+    #[test]
+    fn aiming_slows_down() {
+        let mut level = Level::filled([40, 5, 40], Block::Air);
+        level.spawn = Vec3::new(10.0, 0.0, 10.0);
+        let mut player = Player::new(&level, [Some(Weapon { aim_steps: 12 }), None]);
+        let command = Command {
+            forward: 1,
+            aiming: true,
+            ..Default::default()
+        };
+        for _ in 0..STEP_RATE {
+            player.hands.step(&command);
+            player.walk(&level, &command, &mut Vec::new());
+        }
+        let speed = player.velocity.length();
+        assert!(
+            (speed - WALK_SPEED * (1.0 - AIMING_SLOWS)).abs() < 1e-3,
+            "{speed}"
+        );
     }
 
     #[test]

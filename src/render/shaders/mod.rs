@@ -1,7 +1,11 @@
 //! The PS1 look: wobble, swim, fog, and 15-bit colour.
 
+mod picture;
+
 use anyhow::{Context, Result};
 use beam::{Manager, Shader};
+
+pub use picture::{PictureLook, PictureShader};
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]

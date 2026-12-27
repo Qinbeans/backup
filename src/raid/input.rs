@@ -24,6 +24,12 @@ impl Aim {
         }
     }
 
+    /// Where the breath carries it at this time, in seconds. `amount` is from 0 to 1.
+    pub fn breathing(self, time: f32, amount: f32) -> Self {
+        let (across, up) = ((time * 0.9).sin() * 0.22, (time * 1.7 + 1.0).sin() * 0.16);
+        Self::new(self.yaw + across * amount, self.pitch + up * amount)
+    }
+
     /// Follow the mouse, `x` pixels to the right and `y` towards you.
     pub fn turn(&mut self, x: f32, y: f32, sensitivity: f32) {
         *self = Self::new(self.yaw + x * sensitivity, self.pitch - y * sensitivity);
@@ -39,6 +45,31 @@ pub struct Keys {
     right: bool,
 }
 
+/// What is done with the weapons.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Weapons {
+    pub aiming: bool,
+    /// The one to have out.
+    pub out: u8,
+}
+
+impl Weapons {
+    pub fn read(&mut self, manager: &Manager, aim_stays: bool) {
+        let button = keys::RIGHT_BUTTON;
+        let pressed = manager.is_mouse_button_pressed(button);
+        self.aim(pressed, manager.is_mouse_button_down(button), aim_stays);
+        for (weapon, key) in (0..).zip(keys::WEAPONS) {
+            if manager.is_key_pressed(key) {
+                self.out = weapon;
+            }
+        }
+    }
+
+    fn aim(&mut self, pressed: bool, down: bool, stays: bool) {
+        self.aiming = if stays { self.aiming ^ pressed } else { down };
+    }
+}
+
 impl Keys {
     pub fn read(manager: &Manager) -> Self {
         Self {
@@ -49,11 +80,13 @@ impl Keys {
         }
     }
 
-    pub fn command(self, aim: &Aim) -> Command {
+    pub fn command(self, aim: &Aim, weapons: Weapons) -> Command {
         Command {
             forward: i8::from(self.forward) - i8::from(self.back),
             right: i8::from(self.right) - i8::from(self.left),
             yaw: Turn::from_degrees(aim.yaw),
+            aiming: weapons.aiming,
+            weapon: weapons.out,
         }
     }
 }
@@ -81,8 +114,21 @@ mod tests {
             right: true,
             left: false,
         };
-        let command = keys.command(&Aim::new(90.0, 45.0));
+        let command = keys.command(&Aim::new(90.0, 45.0), Weapons::default());
         assert_eq!((command.forward, command.right), (0, 1));
         assert_eq!(command.yaw, Turn::from_degrees(90.0));
+    }
+
+    #[test]
+    fn aiming_by_holding_or_by_pressing_once() {
+        let mut weapons = Weapons::default();
+        let mut after = |pressed, down, stays| {
+            weapons.aim(pressed, down, stays);
+            weapons.aiming
+        };
+        assert!(after(true, true, false) && after(false, true, false));
+        assert!(!after(false, false, false));
+        assert!(after(true, true, true) && after(false, false, true));
+        assert!(!after(true, true, true));
     }
 }

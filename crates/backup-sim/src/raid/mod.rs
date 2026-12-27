@@ -1,7 +1,7 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
 use crate::level::Level;
-use crate::player::Player;
+use crate::player::{Player, Weapon};
 use crate::protocol::{Command, Event, Snapshot};
 
 #[derive(Clone, Debug)]
@@ -11,8 +11,9 @@ pub struct Raid {
 }
 
 impl Raid {
-    pub fn new(level: Level) -> Self {
-        let player = Player::new(&level);
+    /// With these weapons to carry.
+    pub fn new(level: Level, weapons: [Option<Weapon>; 2]) -> Self {
+        let player = Player::new(&level, weapons);
         Self {
             level,
             state: Snapshot { step: 0, player },
@@ -31,6 +32,7 @@ impl Raid {
     pub fn step(&mut self, command: &Command) -> Vec<Event> {
         let mut events = Vec::new();
         self.state.step += 1;
+        self.state.player.hands.step(command);
         self.state.player.walk(&self.level, command, &mut events);
         events
     }

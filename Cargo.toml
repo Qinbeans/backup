@@ -24,6 +24,7 @@ backup-sim = { path = "crates/backup-sim" }
 beam-engine = { git = "https://github.com/Qinbeans/beam", tag = "v1.6.0" }
 clap = { version = "4.5", features = ["derive"] }
 jiff = "0.2"
+serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # `trace` is for what happens every frame, and is left out of release builds.
 tracing = { version = "0.1", features = ["release_max_level_debug"] }

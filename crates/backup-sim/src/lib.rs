@@ -11,6 +11,7 @@ pub mod level;
 pub mod player;
 pub mod protocol;
 pub mod raid;
+pub mod stash;
 pub mod utils;
 
 /// Steps in a second.

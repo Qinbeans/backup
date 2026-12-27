@@ -20,7 +20,11 @@ use super::voxel::{MeshArrays, Tile, mesh};
 const CHUNK: i32 = 16;
 
 /// Add the whole level to `camera`.
+///
+/// `name` tells its meshes from those of other levels: beam keeps them, and takes a name it
+/// knows for the same mesh.
 pub fn show(
+    name: &str,
     level: &Level,
     lights: &Lights,
     camera: &Camera3D,
@@ -34,7 +38,7 @@ pub fn show(
         for (material, arrays) in chunk(level, lights, corner) {
             // Not after the texture, which two materials may share: beam would take the
             // second mesh of a name for the first, and draw that twice.
-            let name = format!("{material:?}{corner:?}");
+            let name = format!("{name} {material:?}{corner:?}");
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
             let node = Mesh3D::new(manager, &name, &name, arrays.upload()?, Vector3::default());

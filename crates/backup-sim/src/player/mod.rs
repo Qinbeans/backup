@@ -1,11 +1,13 @@
 //! The player's body.
 
+mod hands;
 mod movement;
 
 use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
 
+pub use hands::{Hands, Weapon};
 pub use movement::WALK_SPEED;
 
 pub const BODY: Body = Body {
@@ -26,15 +28,17 @@ pub struct Player {
     pub walked: f32,
     /// Whether they are pushing against something.
     pub(crate) touching: bool,
+    pub hands: Hands,
 }
 
 impl Player {
-    pub fn new(level: &Level) -> Self {
+    pub fn new(level: &Level, weapons: [Option<Weapon>; 2]) -> Self {
         Self {
             position: level.spawn,
             velocity: Vec3::ZERO,
             walked: 0.0,
             touching: false,
+            hands: Hands::new(weapons),
         }
     }
 

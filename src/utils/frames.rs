@@ -18,8 +18,8 @@ pub struct Frames {
     limit: Option<u32>,
     shot: Option<PathBuf>,
     count: u32,
-    /// In milliseconds, since the last report.
-    times: Vec<f32>,
+    /// In milliseconds, since the last report, each with the number of its frame.
+    times: Vec<(f32, u32)>,
 }
 
 impl Frames {
@@ -37,9 +37,9 @@ impl Frames {
         self.count += 1;
         // The first has no frame before it to have taken any time.
         if self.count > 1 {
-            self.times.push(delta * 1000.0);
+            self.times.push((delta * 1000.0, self.count - 1));
         }
-        if self.times.iter().sum::<f32>() >= REPORT_EVERY * 1000.0 {
+        if self.times.iter().map(|(ms, _)| ms).sum::<f32>() >= REPORT_EVERY * 1000.0 {
             self.report();
         }
         if self.count == self.limit.unwrap_or(PICTURED) {
@@ -58,15 +58,16 @@ impl Frames {
         if times.is_empty() {
             return;
         }
-        times.sort_by(f32::total_cmp);
-        let round = |ms: f32| (f64::from(ms) * 100.0).round() / 100.0;
+        times.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let round = |(ms, _): (f32, u32)| (f64::from(ms) * 100.0).round() / 100.0;
         tracing::info!(
             event = events::FRAME_TIMES,
             frames = times.len(),
             median_ms = round(times[times.len() / 2]),
             p95_ms = round(times[times.len() * 95 / 100]),
             worst_ms = round(times[times.len() - 1]),
-            slow_frames = times.iter().filter(|&&ms| ms > SLOW).count(),
+            worst_frame = times[times.len() - 1].1,
+            slow_frames = times.iter().filter(|(ms, _)| *ms > SLOW).count(),
         );
     }
 }

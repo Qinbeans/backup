@@ -1,0 +1,339 @@
+use std::collections::BTreeMap;
+
+use super::{Catalogue, Grid, Item, Place, Size, Slot};
+
+/// Tells one thing from another of the same kind.
+pub type Id = u32;
+
+/// Why something cannot go somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// There is no such thing.
+    Unknown,
+    /// It would stick out over the edge.
+    Outside,
+    /// Something else is there.
+    Taken,
+    /// It is not worn there.
+    WrongSlot,
+    /// There are still things in it.
+    NotEmpty,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Packed {
+    pub item: Item,
+    pub place: Place,
+}
+
+/// Everything a player owns, each in its place. Nothing ever overlaps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stash {
+    size: Size,
+    things: BTreeMap<Id, Packed>,
+    next: Id,
+}
+
+impl Stash {
+    /// An empty one, with this many tiles at home.
+    pub fn new(size: Size) -> Self {
+        Self {
+            size,
+            things: BTreeMap::new(),
+            next: 0,
+        }
+    }
+
+    pub fn things(&self) -> impl Iterator<Item = (Id, &Packed)> {
+        self.things.iter().map(|(id, packed)| (*id, packed))
+    }
+
+    pub fn get(&self, id: Id) -> Option<&Packed> {
+        self.things.get(&id)
+    }
+
+    pub fn worn(&self, slot: Slot) -> Option<&Packed> {
+        let mut things = self.things.values();
+        things.find(|packed| packed.place == Place::Worn(slot))
+    }
+
+    /// The tiles there are in a grid.
+    pub fn room(&self, grid: Grid, catalogue: &Catalogue) -> Size {
+        match grid {
+            Grid::Stash => self.size,
+            Grid::Backpack => self
+                .worn(Slot::Backpack)
+                .and_then(|worn| catalogue.kind(&worn.item)?.holds)
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Put something new somewhere.
+    pub fn add(&mut self, item: Item, place: Place, catalogue: &Catalogue) -> Result<Id, Refusal> {
+        self.fits(&item, None, place, catalogue)?;
+        let id = self.next;
+        self.next += 1;
+        self.things.insert(id, Packed { item, place });
+        Ok(id)
+    }
+
+    /// Whether something could go there, or why not.
+    pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        // Taken off, the backpack would leave what is in it nowhere.
+        let taken_off = packed.place == Place::Worn(Slot::Backpack) && place != packed.place;
+        if taken_off && self.in_grid(Grid::Backpack).next().is_some() {
+            return Err(Refusal::NotEmpty);
+        }
+        // Its own room goes with it, so it cannot go in there.
+        let grid = Grid::Backpack;
+        if taken_off && matches!(place, Place::Tiles { grid: to, .. } if to == grid) {
+            return Err(Refusal::Outside);
+        }
+        self.fits(&packed.item, Some(id), place, catalogue)
+    }
+
+    /// Move something there. If it is refused, it stays where it was.
+    pub fn put(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        self.check(id, place, catalogue)?;
+        let packed = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
+        packed.place = place;
+        Ok(())
+    }
+
+    /// The kinds that worn weapons need and that are not in the backpack.
+    pub fn missing(&self, catalogue: &Catalogue) -> Vec<String> {
+        let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]
+            .into_iter()
+            .filter_map(|slot| catalogue.kind(&self.worn(slot)?.item)?.fed_by.clone())
+            .filter(|kind| !self.in_grid(Grid::Backpack).any(|p| p.item.kind == *kind))
+            .collect();
+        missing.dedup();
+        missing
+    }
+
+    fn in_grid(&self, wanted: Grid) -> impl Iterator<Item = &Packed> {
+        self.things
+            .values()
+            .filter(move |p| matches!(p.place, Place::Tiles { grid, .. } if grid == wanted))
+    }
+
+    /// Whether `item` fits there, if `itself` were not in the way.
+    fn fits(
+        &self,
+        item: &Item,
+        itself: Option<Id>,
+        place: Place,
+        catalogue: &Catalogue,
+    ) -> Result<(), Refusal> {
+        let kind = catalogue.kind(item).ok_or(Refusal::Unknown)?;
+        if let Place::Worn(slot) = place
+            && kind.worn != Some(slot.takes())
+        {
+            return Err(Refusal::WrongSlot);
+        }
+        let area = Area::of(item, place, catalogue).ok_or(Refusal::Unknown)?;
+        if let (Some(area), Place::Tiles { grid, .. }) = (area, place) {
+            let room = self.room(grid, catalogue);
+            if area.right > u16::from(room.wide) || area.bottom > u16::from(room.high) {
+                return Err(Refusal::Outside);
+            }
+        }
+        for (_, other) in self.things().filter(|(id, _)| Some(*id) != itself) {
+            let taken = match (place, other.place) {
+                (Place::Worn(here), Place::Worn(there)) => here == there,
+                (Place::Tiles { grid: here, .. }, Place::Tiles { grid: there, .. }) => {
+                    let theirs = Area::of(&other.item, other.place, catalogue).flatten();
+                    here == there && area.zip(theirs).is_some_and(|(a, b)| a.overlaps(b))
+                }
+                _ => false,
+            };
+            if taken {
+                return Err(Refusal::Taken);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The tiles something covers. Wider numbers, so that no place can overflow.
+#[derive(Clone, Copy)]
+struct Area {
+    left: u16,
+    top: u16,
+    right: u16,
+    bottom: u16,
+}
+
+impl Area {
+    /// None if the kind is unknown, and none within if it does not lie on tiles.
+    fn of(item: &Item, place: Place, catalogue: &Catalogue) -> Option<Option<Self>> {
+        let size = catalogue.size(item)?;
+        let Place::Tiles { x, y, turned, .. } = place else {
+            return Some(None);
+        };
+        let size = size.turned(turned);
+        let (left, top) = (u16::from(x), u16::from(y));
+        Some(Some(Self {
+            left,
+            top,
+            right: left + u16::from(size.wide),
+            bottom: top + u16::from(size.high),
+        }))
+    }
+
+    fn overlaps(self, other: Self) -> bool {
+        self.left < other.right
+            && other.left < self.right
+            && self.top < other.bottom
+            && other.top < self.bottom
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stash::{Kind, Worn};
+    use crate::utils::rng::Rng;
+
+    fn catalogue() -> Catalogue {
+        let kind = |size, worn, holds, fed_by: Option<&str>| Kind {
+            size,
+            worn,
+            holds,
+            fed_by: fed_by.map(Into::into),
+        };
+        let gun = Some(Worn::Weapon);
+        Catalogue::new([
+            (
+                "gun".into(),
+                kind(Size::new(4, 2), gun, None, Some("magazine")),
+            ),
+            ("magazine".into(), kind(Size::new(1, 2), None, None, None)),
+            (
+                "bag".into(),
+                kind(
+                    Size::new(3, 3),
+                    Some(Worn::Backpack),
+                    Some(Size::new(4, 4)),
+                    None,
+                ),
+            ),
+        ])
+    }
+
+    fn item(kind: &str) -> Item {
+        Item { kind: kind.into() }
+    }
+
+    fn tiles(grid: Grid, x: u8, y: u8, turned: bool) -> Place {
+        Place::Tiles { grid, x, y, turned }
+    }
+
+    fn at(x: u8, y: u8) -> Place {
+        tiles(Grid::Stash, x, y, false)
+    }
+
+    #[test]
+    fn nothing_overlaps_or_sticks_out() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(6, 5));
+        let gun = stash.add(item("gun"), at(0, 0), &all).unwrap();
+        assert_eq!(
+            stash.add(item("magazine"), at(3, 1), &all),
+            Err(Refusal::Taken)
+        );
+        let magazine = stash.add(item("magazine"), at(4, 0), &all).unwrap();
+        assert_eq!(stash.check(gun, at(3, 0), &all), Err(Refusal::Outside));
+        assert_eq!(stash.check(gun, at(1, 0), &all), Err(Refusal::Taken));
+        // It does not get in its own way.
+        assert_eq!(stash.check(gun, at(0, 1), &all), Ok(()));
+        assert_eq!(stash.check(gun, at(255, 255), &all), Err(Refusal::Outside));
+        assert_eq!(stash.check(99, at(0, 0), &all), Err(Refusal::Unknown));
+        // On its side it is 2 wide and 4 high.
+        assert_eq!(stash.put(gun, tiles(Grid::Stash, 2, 1, true), &all), Ok(()));
+        assert_eq!(
+            stash.put(gun, tiles(Grid::Stash, 2, 2, true), &all),
+            Err(Refusal::Outside)
+        );
+        assert_eq!(
+            stash.get(gun).unwrap().place,
+            tiles(Grid::Stash, 2, 1, true)
+        );
+        assert_eq!(stash.get(magazine).unwrap().place, at(4, 0));
+    }
+
+    #[test]
+    fn worn_things_have_their_own_places() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let first = stash.add(item("gun"), at(0, 0), &all).unwrap();
+        let second = stash.add(item("gun"), at(0, 2), &all).unwrap();
+        let worn = Place::Worn(Slot::FirstWeapon);
+        assert_eq!(
+            stash.put(first, Place::Worn(Slot::Helmet), &all),
+            Err(Refusal::WrongSlot)
+        );
+        assert_eq!(stash.put(first, worn, &all), Ok(()));
+        assert_eq!(stash.put(second, worn, &all), Err(Refusal::Taken));
+        assert_eq!(
+            stash.put(second, Place::Worn(Slot::SecondWeapon), &all),
+            Ok(())
+        );
+        assert_eq!(stash.missing(&all), ["magazine"]);
+    }
+
+    #[test]
+    fn a_backpack_gives_room_while_it_is_worn() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let magazine = stash.add(item("magazine"), at(7, 0), &all).unwrap();
+        let inside = tiles(Grid::Backpack, 3, 2, false);
+        assert_eq!(stash.put(magazine, inside, &all), Err(Refusal::Outside));
+        let bag = stash.add(item("bag"), at(0, 0), &all).unwrap();
+        let worn = Place::Worn(Slot::Backpack);
+        stash.put(bag, worn, &all).unwrap();
+        assert_eq!(stash.put(magazine, inside, &all), Ok(()));
+        assert_eq!(stash.put(bag, at(0, 0), &all), Err(Refusal::NotEmpty));
+        // Nor can it go into itself.
+        let itself = tiles(Grid::Backpack, 0, 0, false);
+        assert_eq!(stash.put(bag, itself, &all), Err(Refusal::NotEmpty));
+        assert_eq!(stash.put(bag, worn, &all), Ok(()));
+        stash.put(magazine, at(7, 0), &all).unwrap();
+        assert_eq!(stash.put(bag, itself, &all), Err(Refusal::Outside));
+        assert_eq!(stash.put(bag, at(0, 0), &all), Ok(()));
+    }
+
+    /// Whatever is tried, no tile is ever covered twice.
+    #[test]
+    fn any_moves_leave_everything_in_a_place_of_its_own() {
+        let all = catalogue();
+        let mut rng = Rng::new(3);
+        let mut stash = Stash::new(Size::new(8, 8));
+        for (kind, place) in [
+            ("gun", at(0, 0)),
+            ("gun", at(0, 2)),
+            ("bag", at(0, 4)),
+            ("magazine", at(4, 0)),
+            ("magazine", at(5, 0)),
+        ] {
+            stash.add(item(kind), place, &all).unwrap();
+        }
+        let mut moved = 0;
+        for _ in 0..20_000 {
+            let place = if rng.below(3) == 0 {
+                Place::Worn(Slot::ALL[rng.below(6) as usize])
+            } else {
+                let grid = [Grid::Stash, Grid::Backpack][rng.below(2) as usize];
+                let (x, y) = (rng.below(9) as u8, rng.below(9) as u8);
+                tiles(grid, x, y, rng.below(2) == 0)
+            };
+            moved += u32::from(stash.put(rng.below(5), place, &all).is_ok());
+            // Each thing still fits where it is, with all the others in the way.
+            for (id, packed) in stash.things() {
+                assert_eq!(stash.check(id, packed.place, &all), Ok(()), "{stash:?}");
+            }
+        }
+        assert!(moved > 1000, "{moved}");
+    }
+}

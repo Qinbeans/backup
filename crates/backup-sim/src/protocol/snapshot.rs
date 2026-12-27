@@ -17,6 +17,7 @@ impl Snapshot {
             velocity,
             walked,
             touching,
+            hands,
         } = player;
         let floats = [
             position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, *walked,
@@ -24,7 +25,9 @@ impl Snapshot {
         step.to_le_bytes()
             .into_iter()
             .chain(floats.into_iter().flat_map(|f| f.to_bits().to_le_bytes()))
-            .chain([u8::from(*touching)])
+            .chain([u8::from(*touching), hands.out])
+            .chain(hands.raised.to_le_bytes())
+            .chain(hands.aimed.to_le_bytes())
             .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
             })

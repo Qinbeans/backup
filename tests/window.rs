@@ -49,7 +49,7 @@ impl SceneBehavior for Looking {
             wobble: shot.wobble,
             // Out of sight: fog could hide a crack.
             fog_range: [1e6, 2e6],
-            ..Settings::default().look
+            ..Settings::default().look()
         };
         self.shader.apply(&look, manager);
         self.next += 1;
@@ -76,7 +76,7 @@ fn cracks(
     shots: Vec<Shot>,
     fill: impl FnOnce(&App, &Camera3D, &WorldShader) -> Result<()>,
 ) -> Vec<usize> {
-    let app = window::open(&Settings::default().look, false).unwrap();
+    let app = window::open(&Settings::default().look(), false).unwrap();
     app.get_manager().set_background_color(BEHIND);
     let shader = WorldShader::new().unwrap();
     let camera = Camera3D::new("camera", Vector3::default(), Vector3::default());
@@ -157,6 +157,7 @@ fn wobble_opens_no_cracks() {
     let wobbles: Vec<f32> = shots.iter().map(|shot| shot.wobble).collect();
     let counts = cracks(shots, |app, camera, shader| {
         level::show(
+            "cracks",
             &level,
             &Lights::of(&level),
             camera,

@@ -11,4 +11,8 @@ pub struct Command {
     pub right: i8,
     /// Where the player looks: 0 is towards -z, and more is to the right.
     pub yaw: Turn,
+    /// Bring the eye to the sights.
+    pub aiming: bool,
+    /// The weapon to have out: 0 or 1.
+    pub weapon: u8,
 }

@@ -1,0 +1,228 @@
+//! Models from the voxel editor, in MagicaVoxel's `.vox` files.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result, bail, ensure};
+use backup_sim::level::Cell;
+
+use super::{MeshArrays, Shade, mesh, shaded};
+
+/// How many tiles a mesh can hold.
+const MOST_TILES: usize = 1 << 14;
+
+/// What has to stay within the size a picture has.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fit {
+    /// All of it, however it turns around the vertical, when it is drawn this much higher
+    /// for being further away.
+    Turning { lean: f32 },
+    /// Its side.
+    Sideways,
+}
+
+/// Voxels with x to the right, y up, and the front towards -z, like everything else here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Model {
+    size: Cell,
+    voxels: Vec<Option<Shade>>,
+}
+
+impl Model {
+    fn empty(size: Cell) -> Self {
+        let count = size.iter().product::<i32>() as usize;
+        Self {
+            size,
+            voxels: vec![None; count],
+        }
+    }
+
+    fn index(&self, cell: Cell) -> Option<usize> {
+        let inside = (0..3).all(|i| (0..self.size[i]).contains(&cell[i]));
+        let [x, y, z] = cell;
+        inside.then(|| (x + self.size[0] * (y + self.size[1] * z)) as usize)
+    }
+
+    pub fn at(&self, cell: Cell) -> Option<Shade> {
+        self.voxels[self.index(cell)?]
+    }
+
+    pub fn size(&self) -> Cell {
+        self.size
+    }
+
+    /// Read a file with one model in it, which is what the editor writes.
+    pub fn read(file: &[u8]) -> Result<Self> {
+        ensure!(file.starts_with(b"VOX "), "not a .vox file");
+        let (mut size, mut voxels, mut palette) = (None, None, None);
+        // After the version comes MAIN, which holds the others.
+        let mut rest = file.get(20..).context("the file is cut short")?;
+        while !rest.is_empty() {
+            let head = rest.get(..12).context("a chunk is cut short")?;
+            let length = number(&head[4..])? as usize;
+            let end = length.checked_add(12).context("a chunk is too long")?;
+            let body = rest.get(12..end).context("a chunk is cut short")?;
+            match &head[..4] {
+                b"SIZE" => size = Some([number(body)?, number(&body[4..])?, number(&body[8..])?]),
+                b"XYZI" => {
+                    ensure!(voxels.is_none(), "more than one model in the file");
+                    voxels = Some(body.get(4..).context("a chunk is cut short")?);
+                }
+                b"RGBA" => palette = Some(body),
+                _ => {}
+            }
+            rest = &rest[end..];
+        }
+        let (Some([wide, long, high]), Some(voxels), Some(palette)) = (size, voxels, palette)
+        else {
+            bail!("the size, the voxels or the colours are missing");
+        };
+        ensure!(
+            [wide, long, high].iter().all(|n| (1..=256).contains(n)),
+            "a model of {wide} x {long} x {high} voxels"
+        );
+        // There z is up and the front is +y. Turned over, not swapped, or it is mirrored.
+        let mut model = Self::empty([wide, high, long].map(|n| n as i32));
+        for voxel in voxels.chunks_exact(4) {
+            let [x, y, z, color] = [0, 1, 2, 3].map(|i| voxel[i]);
+            let cell = [i32::from(x), i32::from(z), long as i32 - 1 - i32::from(y)];
+            let index = model.index(cell).context("a voxel lies outside")?;
+            // Colours count from 1.
+            let color = usize::from(color).wrapping_sub(1);
+            let mut colors = palette.chunks_exact(4);
+            let shade = colors.nth(color).context("a voxel has no colour")?;
+            model.voxels[index] = Some([shade[0], shade[1], shade[2]]);
+        }
+        Ok(model)
+    }
+
+    /// The same with nothing where this colour was.
+    pub fn without(&self, shade: Shade) -> Self {
+        let mut model = self.clone();
+        for voxel in &mut model.voxels {
+            *voxel = voxel.filter(|found| *found != shade);
+        }
+        model
+    }
+
+    /// The same in voxels `by` times as large, each of the commonest colour in it.
+    pub fn coarser(&self, by: i32) -> Self {
+        let mut model = Self::empty(self.size.map(|n| (n + by - 1) / by));
+        for index in 0..model.voxels.len() {
+            let i = index as i32;
+            let [wide, high, _] = model.size;
+            let low = [i % wide, i / wide % high, i / wide / high].map(|n| n * by);
+            let mut shades: BTreeMap<Shade, i32> = BTreeMap::new();
+            for n in 0..by.pow(3) {
+                let away = [n % by, n / by % by, n / by / by];
+                if let Some(shade) = self.at(std::array::from_fn(|i| low[i] + away[i])) {
+                    *shades.entry(shade).or_default() += 1;
+                }
+            }
+            // Thin parts, such as sights, have to survive.
+            let enough = shades.values().sum::<i32>() * 4 >= by.pow(3);
+            let commonest = shades.into_iter().max_by_key(|&(_, count)| count);
+            model.voxels[index] = commonest.filter(|_| enough).map(|(shade, _)| shade);
+        }
+        model
+    }
+
+    /// All of it, in as many meshes as it takes. `origin`, in voxels, ends up at the origin.
+    pub fn whole(&self, voxel: f32, origin: [f32; 3]) -> Vec<MeshArrays> {
+        let tiles = mesh([0; 3], self.size, |cell| self.at(cell));
+        let parts = tiles.chunks(MOST_TILES);
+        parts
+            .map(|part| shaded(part.iter().cloned(), voxel, origin))
+            .collect()
+    }
+
+    /// A mesh around the origin that stays within half a width and half a height, in
+    /// metres, with at most `most` voxels along its length.
+    pub fn arrays(&self, [wide, high]: [f32; 2], fit: Fit, most: i32) -> MeshArrays {
+        let longest = self.size.into_iter().max().unwrap_or(1);
+        let mut by = (longest + most - 1) / most;
+        loop {
+            let model = if by > 1 {
+                self.coarser(by)
+            } else {
+                self.clone()
+            };
+            let tiles = mesh([0; 3], model.size, |cell| model.at(cell));
+            by += 1;
+            if tiles.len() > MOST_TILES {
+                continue;
+            }
+            let centre = model.size.map(|n| n as f32 / 2.0);
+            let [right, up, back] = centre;
+            let (across, up) = match fit {
+                Fit::Turning { lean } => {
+                    let around = right.hypot(back);
+                    (around, up + lean * around)
+                }
+                Fit::Sideways => (back, up),
+            };
+            let voxel = (wide / across).min(high / up);
+            return shaded(tiles, voxel, centre);
+        }
+    }
+}
+
+fn number(bytes: &[u8]) -> Result<u32> {
+    let bytes = bytes.first_chunk().context("a number is cut short")?;
+    Ok(u32::from_le_bytes(*bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(size: [u32; 3], voxels: &[[u8; 4]]) -> Vec<u8> {
+        let chunk = |name: &[u8; 4], body: Vec<u8>| {
+            let length = (body.len() as u32).to_le_bytes();
+            [name.to_vec(), length.to_vec(), vec![0; 4], body].concat()
+        };
+        let count = (voxels.len() as u32).to_le_bytes().to_vec();
+        let palette = (0..=255u8).flat_map(|i| [i, 0, 0, 255]).collect();
+        [
+            b"VOX \x96\0\0\0MAIN\0\0\0\0\0\0\0\0".to_vec(),
+            chunk(
+                b"SIZE",
+                size.into_iter().flat_map(u32::to_le_bytes).collect(),
+            ),
+            chunk(b"XYZI", [count, voxels.as_flattened().to_vec()].concat()),
+            chunk(b"RGBA", palette),
+        ]
+        .concat()
+    }
+
+    /// Lopsided on purpose. In the editor the front is +y, up is +z, and so +x is right.
+    #[test]
+    fn nothing_is_mirrored() {
+        let model = Model::read(&file([3, 5, 4], &[[2, 4, 3, 1], [0, 0, 0, 8]])).unwrap();
+        assert_eq!(model.size, [3, 4, 5]);
+        assert_eq!(model.at([2, 3, 0]), Some([0, 0, 0]), "right, top, front");
+        assert_eq!(model.at([0, 0, 4]), Some([7, 0, 0]), "left, bottom, back");
+        assert_eq!(model.voxels.iter().flatten().count(), 2);
+    }
+
+    #[test]
+    fn broken_files_are_errors() {
+        let good = file([1, 1, 1], &[[0, 0, 0, 1]]);
+        assert!(Model::read(&good).is_ok());
+        for length in 0..good.len() {
+            assert!(
+                Model::read(&good[..length]).is_err() || length > good.len() - 1020,
+                "{length}"
+            );
+        }
+        assert!(Model::read(&file([1, 1, 1], &[[1, 0, 0, 1]])).is_err());
+    }
+
+    #[test]
+    fn coarser_keeps_the_commonest_colour() {
+        let voxels = [[0, 0, 0, 5], [1, 0, 0, 9], [0, 1, 0, 9], [2, 0, 0, 5]];
+        let model = Model::read(&file([4, 2, 2], &voxels)).unwrap().coarser(2);
+        assert_eq!(model.size, [2, 1, 1]);
+        assert_eq!(model.at([0; 3]), Some([8, 0, 0]));
+        assert_eq!(model.at([1, 0, 0]), None, "too little of it");
+    }
+}

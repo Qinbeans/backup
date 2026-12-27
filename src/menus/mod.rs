@@ -1,0 +1,13 @@
+//! The menus: what is on each screen, moving between them, and the booth behind them.
+
+mod booth;
+mod boxes;
+pub mod input;
+pub mod pages;
+pub mod scene;
+pub mod screens;
+mod stash;
+mod terminal;
+mod writing;
+
+pub use writing::Writing;

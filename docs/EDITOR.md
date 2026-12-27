@@ -14,7 +14,9 @@ level. The agent describes shapes, looks at a picture, and corrects itself.
 
 - **A model is a list of shapes, not a bag of voxels.** Each has an id, a kind, a size, a
   place and a colour, and they are combined in order. So "make the barrel 2 longer" is
-  one edit. Single voxels can be painted on top.
+  one edit. Agents can paint single voxels on top.
+- **Agents first:** decided. Agents do the modelling. The window is for watching, looking round
+  and simple changes to shapes, so painting by hand is left out for now.
 - **Shapes:** box, sphere, cylinder, cone, wedge, line, and painted voxels. Each one
   **adds**, **cuts** or **recolours**. Mirroring is a switch on the shape.
 - **Parts and joints.** A project holds named parts with a joint, a parent and optional

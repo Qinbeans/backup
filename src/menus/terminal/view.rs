@@ -1,0 +1,250 @@
+use beam::{Color, Scene};
+
+use super::layout::{self, COLUMN, DETAILS, LEFT, PROMPT, RULE, TABS_TOP, WIDE};
+use super::pictures;
+use super::session::{START_UP, Session};
+use crate::content::placeholders;
+use crate::content::traders::{Good, TRADERS};
+use crate::menus::boxes::{Area, Boxes};
+use crate::menus::pages::{LINE, Pages};
+use crate::menus::screens::{Screen, Tab, terminal};
+use crate::menus::writing::Writing;
+
+const DARK: Color = Color::rgb(6, 20, 12);
+const GREEN: Color = Color::rgb(128, 240, 144);
+const FAINT: Color = Color::rgb(80, 172, 100);
+const AMBER: Color = Color::rgb(255, 184, 64);
+const SCANLINE: Color = Color::new(0, 0, 0, 44);
+const ROLL: Color = Color::new(120, 255, 150, 16);
+const GLINT: Color = Color::new(255, 214, 140, 30);
+
+/// The picture on the glass. Some of it is below the words and some above, so that has to
+/// be made before them, and this after.
+pub struct View {
+    below: Boxes,
+    above: Boxes,
+}
+
+/// Lets through what has been typed so far.
+struct Typist(usize);
+
+impl Typist {
+    fn type_out<'a>(&mut self, words: &'a str) -> &'a str {
+        let count = self.0.min(words.len());
+        self.0 -= count;
+        words.get(..count).unwrap_or(words)
+    }
+}
+
+impl View {
+    /// Enough for the strips of the glass and what lies on them.
+    const MOST: usize = 200;
+
+    pub fn below(scene: &Scene) -> Boxes {
+        Boxes::new(scene, Self::MOST)
+    }
+
+    pub fn new(scene: &Scene, below: Boxes) -> Self {
+        let above = Boxes::new(scene, Self::MOST);
+        Self { below, above }
+    }
+
+    pub fn clear(&mut self) {
+        self.below.clear();
+        self.above.clear();
+    }
+
+    /// `time`, in seconds, makes things blink and roll.
+    pub fn show(
+        &mut self,
+        pages: &Pages,
+        session: &Session,
+        writing: &mut Writing,
+        width: f32,
+        time: f32,
+    ) {
+        self.clear();
+        writing.clear();
+        if !session.here() {
+            return;
+        }
+        let shift = layout::shift(width);
+        let moved = |area: Area| Area {
+            x: area.x + shift,
+            ..area
+        };
+        let places = match session.starting() {
+            Some(_) => Vec::new(),
+            None => pictures::places(pages),
+        };
+        for strip in layout::strips(2.0) {
+            for part in layout::beside(strip, &places) {
+                self.below.fill(moved(part), DARK);
+            }
+        }
+        let left = LEFT + shift;
+        let end = match session.starting() {
+            Some(count) => {
+                for (i, line) in START_UP.iter().take(count).enumerate() {
+                    let last = i + 1 == START_UP.len();
+                    let color = if last { GREEN } else { FAINT };
+                    writing.plain(line, left, TABS_TOP + i as f32 * LINE, color);
+                }
+                (left, TABS_TOP + count as f32 * LINE)
+            }
+            None => {
+                self.page(pages, session, writing, shift);
+                (left + 12.0, PROMPT)
+            }
+        };
+        if time.fract() < 0.6 {
+            let (x, y) = end;
+            let (wide, high) = (6.0, 9.0);
+            self.below.fill(Area { x, y, wide, high }, GREEN);
+        }
+        self.glass(shift, time);
+    }
+
+    fn page(&mut self, pages: &Pages, session: &Session, writing: &mut Writing, shift: f32) {
+        let left = LEFT + shift;
+        let open = pages.screen();
+        let current = open.tab();
+        for tab in Tab::ALL {
+            let x = layout::tab(tab).x + shift;
+            if Some(tab) == current {
+                writing.plain(&format!("[ {} ]", tab.name()), x, TABS_TOP, GREEN);
+            } else {
+                writing.plain(tab.name(), x + 12.0, TABS_TOP, FAINT);
+            }
+        }
+        self.rule(left, RULE);
+
+        let mut typist = Typist(session.typed());
+        for (i, line) in pages.page().lines.iter().enumerate() {
+            let color = if terminal::warns(line) { AMBER } else { GREEN };
+            writing.plain(typist.type_out(line), left, pages.line_top(i), color);
+        }
+        let list = open == Screen::Terminal(Tab::Traders);
+        let sells = match open {
+            Screen::Trader(trader) => TRADERS[trader].sells,
+            _ => &[],
+        };
+        for (i, row) in pages.page().rows.iter().enumerate() {
+            let (y, chosen) = (pages.row_top(i), i == pages.selected());
+            let good = sells.get(i);
+            // Beside its picture, and not under the large one.
+            let (left, wide) = match open {
+                Screen::Trader(_) if !sells.is_empty() => {
+                    (left + layout::small(y).wide + 6.0, layout::LIST)
+                }
+                Screen::Order(..) => (left, layout::LIST),
+                _ => (left, WIDE),
+            };
+            if let Some(good) = good.filter(|good| good.model().is_none()) {
+                self.tiles(good, layout::small(y), shift);
+            }
+            let mut color = GREEN;
+            if chosen {
+                // Dark on light, as such computers did it.
+                let high = LINE - 1.0;
+                self.below.fill(
+                    Area {
+                        x: left - 4.0,
+                        y,
+                        wide,
+                        high,
+                    },
+                    GREEN,
+                );
+                color = DARK;
+            }
+            let y = y + 2.0;
+            writing.plain(typist.type_out(row.label()), left, y, color);
+            if let Some(trader) = TRADERS.get(i).filter(|_| list) {
+                let words = typist.type_out(trader.deals_in);
+                let color = if chosen { DARK } else { FAINT };
+                writing.plain(words, COLUMN + shift, y, color);
+            }
+        }
+        if list {
+            self.rule(left, DETAILS - 6.0);
+            let nobody = ["Hang up.", ""];
+            let beside = match pages.selected() < TRADERS.len() {
+                true => left + layout::FACE.wide + 8.0,
+                false => left,
+            };
+            let says = TRADERS.get(pages.selected()).map_or(nobody, |t| t.says);
+            for (i, line) in says.into_iter().enumerate() {
+                let y = DETAILS + i as f32 * LINE;
+                writing.plain(typist.type_out(line), beside, y, FAINT);
+            }
+        }
+        if let Some((trader, good)) = pictures::chosen(pages) {
+            let good = &TRADERS[trader].sells[good];
+            if good.model().is_none() {
+                self.tiles(good, layout::LARGE, shift);
+            }
+            let size = placeholders::size(good.kind);
+            let about = [
+                format!("{} x {} tiles", size.wide, size.high),
+                format!("PRICE {}", good.price),
+            ];
+            for (i, line) in about.iter().enumerate() {
+                let y = layout::ABOUT + i as f32 * LINE;
+                writing.plain(line, layout::LARGE.x + shift, y, GREEN);
+            }
+        }
+        writing.plain(">", left, PROMPT, GREEN);
+        writing.plain("Q E tabs   ESC back", left + 90.0, PROMPT, FAINT);
+    }
+
+    /// Stands in for the picture of a thing without a model: the tiles it takes up.
+    fn tiles(&mut self, good: &Good, place: Area, shift: f32) {
+        let size = placeholders::size(good.kind);
+        let (wide, high) = (f32::from(size.wide), f32::from(size.high));
+        let tile = (place.high / high).min(place.wide / wide).min(24.0).floor();
+        let [r, g, b] = placeholders::looks(good.kind).color;
+        for x in 0..size.wide {
+            for y in 0..size.high {
+                let area = Area {
+                    x: shift + place.x + f32::from(x) * tile,
+                    y: place.y + f32::from(y) * tile,
+                    wide: (tile - 1.0).max(1.0),
+                    high: (tile - 1.0).max(1.0),
+                };
+                self.below.fill(area, Color::rgb(r, g, b));
+            }
+        }
+    }
+
+    fn rule(&mut self, x: f32, y: f32) {
+        let (wide, high) = (WIDE - 8.0, 1.0);
+        self.below.fill(Area { x, y, wide, high }, FAINT);
+    }
+
+    /// What lies over the words: scanlines, a slow band of light, and the lamp in the glass.
+    fn glass(&mut self, shift: f32, time: f32) {
+        let band = (time * 0.13).fract() * 260.0;
+        for strip in layout::strips(2.0) {
+            let x = strip.x + shift;
+            let high = 1.0;
+            self.above.fill(Area { x, high, ..strip }, SCANLINE);
+        }
+        for strip in layout::strips(14.0) {
+            if (0.0..14.0).contains(&(band - strip.y)) {
+                let x = strip.x + shift;
+                self.above.fill(Area { x, ..strip }, ROLL);
+            }
+        }
+        for (x, y, wide) in [
+            (240.0, 31.0, 22.0),
+            (246.0, 34.0, 22.0),
+            (252.0, 37.0, 19.0),
+            (258.0, 40.0, 14.0),
+            (263.0, 43.0, 9.0),
+        ] {
+            let (x, high) = (x + shift, 3.0);
+            self.above.fill(Area { x, y, wide, high }, GLINT);
+        }
+    }
+}

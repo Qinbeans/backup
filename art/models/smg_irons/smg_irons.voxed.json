@@ -1,0 +1,97 @@
+{
+  "format": "voxed",
+  "version": 1,
+  "name": "Folding irons",
+  "palette": [
+    { "name": "part", "color": "#18191b" },
+    { "name": "steel", "color": "#54575d" },
+    { "name": "dot", "color": "#c9c9c0" }
+  ],
+  "parts": [
+    {
+      "name": "main",
+      "shapes": [
+        {
+          "id": "r_base",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 8, 0],
+          "size": [8, 8, 2]
+        },
+        {
+          "id": "r_leaf",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 11, 2],
+          "size": [8, 2, 10]
+        },
+        { "id": "r_corner_r", "kind": "box", "mode": "cut", "at": [3, 11, 10], "size": [1, 2, 2] },
+        { "id": "r_corner_l", "kind": "box", "mode": "cut", "at": [-4, 11, 10], "size": [1, 2, 2] },
+        { "id": "r_window", "kind": "box", "mode": "cut", "at": [-2, 11, 6], "size": [4, 2, 4] },
+        {
+          "id": "r_knob_r",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [4, 10, 1],
+          "size": [1, 4, 2]
+        },
+        {
+          "id": "r_knob_l",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-5, 10, 1],
+          "size": [1, 4, 2]
+        },
+        {
+          "id": "f_base",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 120, 0],
+          "size": [8, 8, 2]
+        },
+        {
+          "id": "f_stem",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-2, 123, 2],
+          "size": [4, 2, 3]
+        },
+        {
+          "id": "f_ears",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 123, 4],
+          "size": [8, 2, 8]
+        },
+        { "id": "f_gap", "kind": "box", "mode": "cut", "at": [-3, 123, 5], "size": [6, 2, 7] },
+        {
+          "id": "f_post",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 123, 5],
+          "size": [2, 2, 3]
+        },
+        {
+          "id": "f_dot",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "dot",
+          "at": [-1, 123, 7],
+          "size": [2, 1, 1]
+        }
+      ]
+    }
+  ],
+  "points": [
+    { "name": "sight", "position": [0.0, 36.0, 0.0] },
+    { "name": "aim", "position": [0.0, 12.0, 8.0] }
+  ]
+}

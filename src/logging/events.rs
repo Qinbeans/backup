@@ -10,6 +10,11 @@ pub const MESSAGES_DROPPED: &str = "messages_dropped";
 /// A summary of the last ten seconds.
 pub const FRAME_TIMES: &str = "frame_times";
 pub const SHOT_SAVED: &str = "shot_saved";
+pub const SCREEN_OPENED: &str = "screen_opened";
+pub const SETTINGS_SAVED: &str = "settings_saved";
+/// A file of ours could not be read or written.
+pub const STORAGE_FAILED: &str = "storage_failed";
+pub const NO_ROOM: &str = "no_room_in_stash";
 
 pub const RAID_STARTED: &str = "raid_started";
 pub const RAID_ENDED: &str = "raid_ended";

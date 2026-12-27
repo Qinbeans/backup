@@ -1,0 +1,5 @@
+{
+  "model": "red_dot.vox",
+  "size": [12, 22, 17],
+  "points": { "sight": [6, 0, 0], "aim": [6, 17, 10] }
+}

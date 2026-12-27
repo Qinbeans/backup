@@ -1,0 +1,2993 @@
+{
+  "format": "voxed",
+  "version": 1,
+  "name": "Pump shotgun M",
+  "palette": [
+    { "name": "metal", "color": "#2e3034" },
+    { "name": "metal_edge", "color": "#3c3f44" },
+    { "name": "poly", "color": "#26272a" },
+    { "name": "poly_dark", "color": "#1b1c1e" },
+    { "name": "part", "color": "#191a1c" },
+    { "name": "groove", "color": "#0d0e0f" },
+    { "name": "steel", "color": "#54575d" },
+    { "name": "dot", "color": "#c9c9c0" },
+    { "name": "shell", "color": "#8e2f28" },
+    { "name": "brass", "color": "#a8843f" }
+  ],
+  "parts": [
+    {
+      "name": "main",
+      "shapes": [
+        {
+          "id": "rec34",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-6, 0, 34],
+          "size": [12, 74, 1]
+        },
+        {
+          "id": "rec35",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 35],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec36",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 36],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec37",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 37],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec38",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 38],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec39",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 39],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec40",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 40],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec41",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 41],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec42",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 42],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec43",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 43],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec44",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 44],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec45",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 45],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec46",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 0, 46],
+          "size": [14, 74, 1]
+        },
+        {
+          "id": "rec47",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 1, 47],
+          "size": [14, 73, 1]
+        },
+        {
+          "id": "rec48",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 2, 48],
+          "size": [14, 72, 1]
+        },
+        {
+          "id": "rec49",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 3, 49],
+          "size": [14, 71, 1]
+        },
+        {
+          "id": "rec50",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 4, 50],
+          "size": [14, 70, 1]
+        },
+        {
+          "id": "rec51",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 6, 51],
+          "size": [14, 68, 1]
+        },
+        {
+          "id": "rec52",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 7, 52],
+          "size": [14, 67, 1]
+        },
+        {
+          "id": "rec53",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 9, 53],
+          "size": [14, 65, 1]
+        },
+        {
+          "id": "rec54",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-7, 11, 54],
+          "size": [14, 63, 1]
+        },
+        {
+          "id": "rec55",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-6, 14, 55],
+          "size": [12, 60, 1]
+        },
+        {
+          "id": "rec56",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-6, 16, 56],
+          "size": [12, 58, 1]
+        },
+        {
+          "id": "rec57",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-5, 19, 57],
+          "size": [10, 55, 1]
+        },
+        {
+          "id": "rec58",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-4, 22, 58],
+          "size": [8, 52, 1]
+        },
+        {
+          "id": "rec_line_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "metal_edge",
+          "at": [6, 4, 41],
+          "size": [1, 68, 1]
+        },
+        {
+          "id": "rec_line_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "metal_edge",
+          "at": [-7, 4, 41],
+          "size": [1, 68, 1]
+        },
+        { "id": "port", "kind": "box", "mode": "cut", "at": [5, 42, 47], "size": [2, 26, 7] },
+        {
+          "id": "bolt",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [4, 42, 47],
+          "size": [1, 26, 7]
+        },
+        {
+          "id": "handle",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [5, 62, 49],
+          "size": [5, 3, 3]
+        },
+        {
+          "id": "pin12_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [6, 12, 37],
+          "size": [1, 2, 2]
+        },
+        {
+          "id": "pin12_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [-7, 12, 37],
+          "size": [1, 2, 2]
+        },
+        {
+          "id": "pin34_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [6, 34, 37],
+          "size": [1, 2, 2]
+        },
+        {
+          "id": "pin34_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [-7, 34, 37],
+          "size": [1, 2, 2]
+        },
+        {
+          "id": "load_port",
+          "kind": "box",
+          "mode": "add",
+          "color": "groove",
+          "at": [-4, 42, 33],
+          "size": [8, 28, 1]
+        },
+        {
+          "id": "barrel",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 74, 48],
+          "size": [8, 128, 8],
+          "axis": "y"
+        },
+        {
+          "id": "bore",
+          "kind": "cylinder",
+          "mode": "cut",
+          "at": [-3, 192, 49],
+          "size": [6, 10, 6],
+          "axis": "y"
+        },
+        {
+          "id": "bore_back",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-3, 190, 49],
+          "size": [6, 2, 6]
+        },
+        {
+          "id": "tube",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "part",
+          "at": [-4, 74, 37],
+          "size": [8, 123, 8],
+          "axis": "y"
+        },
+        {
+          "id": "tube_dimple",
+          "kind": "cylinder",
+          "mode": "cut",
+          "at": [-1, 195, 40],
+          "size": [2, 2, 2],
+          "axis": "y"
+        },
+        {
+          "id": "tube_line",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-4, 193, 37],
+          "size": [8, 1, 8]
+        },
+        {
+          "id": "cap",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "metal",
+          "at": [-5, 172, 36],
+          "size": [10, 12, 10],
+          "axis": "y"
+        },
+        {
+          "id": "cap_line",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 178, 36],
+          "size": [10, 1, 10]
+        },
+        {
+          "id": "band",
+          "kind": "box",
+          "mode": "add",
+          "color": "metal",
+          "at": [-3, 174, 44],
+          "size": [6, 8, 6]
+        },
+        {
+          "id": "loop0",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 178, 35],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop1",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 178, 34],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop2",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 179, 33],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop3",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 179, 32],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop4",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 180, 31],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop5",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 180, 30],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop6",
+          "kind": "box",
+          "mode": "add",
+          "color": "steel",
+          "at": [-3, 181, 29],
+          "size": [6, 4, 1]
+        },
+        {
+          "id": "loop_hole",
+          "kind": "box",
+          "mode": "cut",
+          "at": [-2, 176, 30],
+          "size": [4, 10, 2]
+        },
+        {
+          "id": "front0",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 188, 56],
+          "size": [2, 9, 1]
+        },
+        {
+          "id": "front1",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 189, 57],
+          "size": [2, 8, 1]
+        },
+        {
+          "id": "front2",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 190, 58],
+          "size": [2, 7, 1]
+        },
+        {
+          "id": "front3",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 191, 59],
+          "size": [2, 6, 1]
+        },
+        {
+          "id": "front4",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 192, 60],
+          "size": [2, 5, 1]
+        },
+        {
+          "id": "front_dot",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "dot",
+          "at": [-1, 192, 59],
+          "size": [2, 1, 2]
+        },
+        {
+          "id": "rear_base",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-3, 74, 56],
+          "size": [6, 10, 2]
+        },
+        {
+          "id": "rear",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-3, 76, 58],
+          "size": [6, 3, 3]
+        },
+        { "id": "rear_notch", "kind": "box", "mode": "cut", "at": [-1, 76, 59], "size": [2, 3, 2] },
+        {
+          "id": "sleeve",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 74, 35],
+          "size": [12, 34, 13]
+        },
+        { "id": "sleeve_c_r", "kind": "box", "mode": "cut", "at": [5, 74, 35], "size": [1, 34, 1] },
+        {
+          "id": "sleeve_c_l",
+          "kind": "box",
+          "mode": "cut",
+          "at": [-6, 74, 35],
+          "size": [1, 34, 1]
+        },
+        {
+          "id": "sleeve_l1_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [5, 74, 43],
+          "size": [1, 30, 1]
+        },
+        {
+          "id": "sleeve_l1_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 74, 43],
+          "size": [1, 30, 1]
+        },
+        {
+          "id": "sleeve_l2_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, 74, 40],
+          "size": [1, 30, 1]
+        },
+        {
+          "id": "sleeve_l2_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, 74, 40],
+          "size": [1, 30, 1]
+        },
+        {
+          "id": "pump",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-8, 104, 33],
+          "size": [16, 66, 15]
+        },
+        {
+          "id": "pump_low",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 106, 31],
+          "size": [12, 62, 2]
+        },
+        {
+          "id": "pump_wide_r",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [8, 110, 35],
+          "size": [1, 54, 6]
+        },
+        {
+          "id": "pump_wide_l",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-9, 110, 35],
+          "size": [1, 54, 6]
+        },
+        { "id": "pump_c_r", "kind": "box", "mode": "cut", "at": [7, 104, 33], "size": [1, 66, 1] },
+        { "id": "pump_c_l", "kind": "box", "mode": "cut", "at": [-8, 104, 33], "size": [1, 66, 1] },
+        {
+          "id": "pump_top_r",
+          "kind": "box",
+          "mode": "cut",
+          "at": [7, 104, 47],
+          "size": [1, 66, 1]
+        },
+        {
+          "id": "pump_top_l",
+          "kind": "box",
+          "mode": "cut",
+          "at": [-8, 104, 47],
+          "size": [1, 66, 1]
+        },
+        {
+          "id": "pump_step_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [7, 104, 38],
+          "size": [1, 4, 10]
+        },
+        {
+          "id": "pump_step_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-8, 104, 38],
+          "size": [1, 4, 10]
+        },
+        {
+          "id": "pump_lip",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 168, 31],
+          "size": [12, 8, 3]
+        },
+        { "id": "rib0_r", "kind": "box", "mode": "cut", "at": [8, 116, 35], "size": [1, 2, 6] },
+        { "id": "rib0_l", "kind": "box", "mode": "cut", "at": [-9, 116, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc0_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 116, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc0_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 116, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu0",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 116, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib1_r", "kind": "box", "mode": "cut", "at": [8, 120, 35], "size": [1, 2, 6] },
+        { "id": "rib1_l", "kind": "box", "mode": "cut", "at": [-9, 120, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc1_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 120, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc1_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 120, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu1",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 120, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib2_r", "kind": "box", "mode": "cut", "at": [8, 124, 35], "size": [1, 2, 6] },
+        { "id": "rib2_l", "kind": "box", "mode": "cut", "at": [-9, 124, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc2_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 124, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc2_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 124, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu2",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 124, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib3_r", "kind": "box", "mode": "cut", "at": [8, 128, 35], "size": [1, 2, 6] },
+        { "id": "rib3_l", "kind": "box", "mode": "cut", "at": [-9, 128, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc3_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 128, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc3_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 128, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu3",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 128, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib4_r", "kind": "box", "mode": "cut", "at": [8, 132, 35], "size": [1, 2, 6] },
+        { "id": "rib4_l", "kind": "box", "mode": "cut", "at": [-9, 132, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc4_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 132, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc4_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 132, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu4",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 132, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib5_r", "kind": "box", "mode": "cut", "at": [8, 136, 35], "size": [1, 2, 6] },
+        { "id": "rib5_l", "kind": "box", "mode": "cut", "at": [-9, 136, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc5_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 136, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc5_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 136, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu5",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 136, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib6_r", "kind": "box", "mode": "cut", "at": [8, 140, 35], "size": [1, 2, 6] },
+        { "id": "rib6_l", "kind": "box", "mode": "cut", "at": [-9, 140, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc6_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 140, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc6_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 140, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu6",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 140, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib7_r", "kind": "box", "mode": "cut", "at": [8, 144, 35], "size": [1, 2, 6] },
+        { "id": "rib7_l", "kind": "box", "mode": "cut", "at": [-9, 144, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc7_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 144, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc7_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 144, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu7",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 144, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib8_r", "kind": "box", "mode": "cut", "at": [8, 148, 35], "size": [1, 2, 6] },
+        { "id": "rib8_l", "kind": "box", "mode": "cut", "at": [-9, 148, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc8_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 148, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc8_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 148, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu8",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 148, 31],
+          "size": [12, 2, 1]
+        },
+        { "id": "rib9_r", "kind": "box", "mode": "cut", "at": [8, 152, 35], "size": [1, 2, 6] },
+        { "id": "rib9_l", "kind": "box", "mode": "cut", "at": [-9, 152, 35], "size": [1, 2, 6] },
+        {
+          "id": "ribc9_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [7, 152, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribc9_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-8, 152, 34],
+          "size": [1, 2, 7]
+        },
+        {
+          "id": "ribu9",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-6, 152, 31],
+          "size": [12, 2, 1]
+        },
+        {
+          "id": "group",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, 4, 30],
+          "size": [10, 40, 4]
+        },
+        {
+          "id": "guard",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-3, 18, 17],
+          "size": [6, 18, 2]
+        },
+        {
+          "id": "guard_f",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-3, 35, 19],
+          "size": [6, 3, 12]
+        },
+        {
+          "id": "guard_fc",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-3, 34, 18],
+          "size": [6, 3, 3]
+        },
+        {
+          "id": "guard_r",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-3, 14, 18],
+          "size": [6, 5, 13]
+        },
+        {
+          "id": "trigger0",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 25, 29],
+          "size": [2, 4, 1]
+        },
+        {
+          "id": "trigger1",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 25, 28],
+          "size": [2, 3, 1]
+        },
+        {
+          "id": "trigger2",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 25, 27],
+          "size": [2, 3, 1]
+        },
+        {
+          "id": "trigger3",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 26, 26],
+          "size": [2, 3, 1]
+        },
+        {
+          "id": "trigger4",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 26, 25],
+          "size": [2, 3, 1]
+        },
+        {
+          "id": "trigger5",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 27, 24],
+          "size": [2, 3, 1]
+        },
+        {
+          "id": "trigger6",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 28, 23],
+          "size": [2, 2, 1]
+        },
+        {
+          "id": "trigger7",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-1, 29, 22],
+          "size": [2, 2, 1]
+        },
+        {
+          "id": "grip0",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -14, -14],
+          "size": [10, 23, 1]
+        },
+        {
+          "id": "gripw0",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -11, -14],
+          "size": [12, 17, 1]
+        },
+        {
+          "id": "grip1",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -14, -13],
+          "size": [10, 22, 1]
+        },
+        {
+          "id": "gripw1",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -11, -13],
+          "size": [12, 16, 1]
+        },
+        {
+          "id": "grip2",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -13, -12],
+          "size": [10, 22, 1]
+        },
+        {
+          "id": "gripw2",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -10, -12],
+          "size": [12, 16, 1]
+        },
+        {
+          "id": "grip3",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -13, -11],
+          "size": [10, 21, 1]
+        },
+        {
+          "id": "gripw3",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -10, -11],
+          "size": [12, 15, 1]
+        },
+        {
+          "id": "grip4",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -13, -10],
+          "size": [10, 21, 1]
+        },
+        {
+          "id": "gripw4",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -10, -10],
+          "size": [12, 15, 1]
+        },
+        {
+          "id": "grip5",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -13, -9],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw5",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -10, -9],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip6",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -12, -8],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw6",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -9, -8],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip7",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -12, -7],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw7",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -9, -7],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip8",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -12, -6],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw8",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -9, -6],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf8",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 5, -6],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb8",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -12, -6],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr8_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -8, -6],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr8_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -8, -6],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip9",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -12, -5],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw9",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -9, -5],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip10",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -11, -4],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw10",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -8, -4],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip11",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -11, -3],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw11",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -8, -3],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf11",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 6, -3],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb11",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -11, -3],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr11_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -7, -3],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr11_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -7, -3],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip12",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -11, -2],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw12",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -8, -2],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip13",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -10, -1],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw13",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -7, -1],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip14",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -10, 0],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw14",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -7, 0],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf14",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 7, 0],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb14",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -10, 0],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr14_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -6, 0],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr14_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -6, 0],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip15",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -10, 1],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw15",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -7, 1],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip16",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -10, 2],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw16",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -7, 2],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip17",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -9, 3],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw17",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -6, 3],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf17",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 8, 3],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb17",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -9, 3],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr17_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -5, 3],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr17_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -5, 3],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip18",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -9, 4],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw18",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -6, 4],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip19",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -9, 5],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw19",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -6, 5],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip20",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -9, 6],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw20",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -6, 6],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf20",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 8, 6],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb20",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -9, 6],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr20_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -5, 6],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr20_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -5, 6],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip21",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -8, 7],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw21",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -5, 7],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip22",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -8, 8],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw22",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -5, 8],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip23",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -8, 9],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw23",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -5, 9],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf23",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 9, 9],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb23",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -8, 9],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr23_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -4, 9],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr23_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -4, 9],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip24",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -8, 10],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw24",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -5, 10],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip25",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -7, 11],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw25",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -4, 11],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip26",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -7, 12],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw26",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -4, 12],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf26",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 10, 12],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb26",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -7, 12],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr26_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -3, 12],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr26_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -3, 12],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip27",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -7, 13],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw27",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -4, 13],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip28",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -6, 14],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw28",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -3, 14],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip29",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -6, 15],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw29",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -3, 15],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf29",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 11, 15],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb29",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -6, 15],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr29_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -2, 15],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr29_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -2, 15],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip30",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -6, 16],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw30",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -3, 16],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip31",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -6, 17],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw31",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -3, 17],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip32",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 18],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw32",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 18],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf32",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 12, 18],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb32",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -5, 18],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr32_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -1, 18],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr32_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -1, 18],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip33",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 19],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw33",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 19],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip34",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 20],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw34",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 20],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip35",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 21],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw35",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 21],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grf35",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, 12, 21],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "grb35",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -5, 21],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "gr35_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [5, -1, 21],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "gr35_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "poly_dark",
+          "at": [-6, -1, 21],
+          "size": [1, 10, 1]
+        },
+        {
+          "id": "grip36",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 22],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw36",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 22],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip37",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 23],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw37",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 23],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip38",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 24],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw38",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 24],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip39",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -3, 25],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw39",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 0, 25],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip40",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -3, 26],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw40",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 0, 26],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip41",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -3, 27],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw41",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 0, 27],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip42",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 28],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw42",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 28],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip43",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -3, 29],
+          "size": [10, 19, 1]
+        },
+        {
+          "id": "gripw43",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, 0, 29],
+          "size": [12, 13, 1]
+        },
+        {
+          "id": "grip44",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 30],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw44",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 30],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip45",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 31],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw45",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 31],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip46",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 32],
+          "size": [10, 21, 1]
+        },
+        {
+          "id": "gripw46",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 32],
+          "size": [12, 15, 1]
+        },
+        {
+          "id": "grip47",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -4, 33],
+          "size": [10, 20, 1]
+        },
+        {
+          "id": "gripw47",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -1, 33],
+          "size": [12, 14, 1]
+        },
+        {
+          "id": "grip48",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -5, 34],
+          "size": [10, 21, 1]
+        },
+        {
+          "id": "gripw48",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-6, -2, 34],
+          "size": [12, 15, 1]
+        },
+        {
+          "id": "tang",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -8, 33],
+          "size": [8, 12, 5]
+        },
+        {
+          "id": "stock_tube",
+          "kind": "line",
+          "mode": "add",
+          "color": "part",
+          "from": [0, 4, 41],
+          "to": [0, -34, 31],
+          "section": "box",
+          "thickness": [6, 7]
+        },
+        {
+          "id": "cheek0",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 27],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek1",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -47, 27],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek2",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -46, 28],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek3",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -45, 28],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek4",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -44, 29],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek5",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -43, 29],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek6",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -42, 29],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek7",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -41, 30],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek8",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -40, 30],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek9",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -39, 31],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek10",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -38, 31],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek11",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -37, 31],
+          "size": [8, 1, 16]
+        },
+        {
+          "id": "cheek12",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -36, 32],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek13",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -35, 32],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek14",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -34, 33],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek15",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -33, 33],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek16",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -32, 34],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek17",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -31, 34],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek18",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -30, 34],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek19",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -29, 35],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek20",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -28, 35],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek21",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -27, 36],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek22",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -26, 36],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek23",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -25, 36],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek24",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -24, 37],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek25",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -23, 37],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek26",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -22, 38],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek27",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -21, 38],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek28",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -20, 38],
+          "size": [8, 1, 15]
+        },
+        {
+          "id": "cheek29",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -19, 39],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek30",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -18, 39],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek31",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -17, 40],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "cheek32",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -16, 40],
+          "size": [8, 1, 14]
+        },
+        {
+          "id": "body0",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -48, 22],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body1",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -47, 22],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body2",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -46, 23],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body3",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -45, 23],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body4",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -44, 23],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body5",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -43, 23],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body6",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -42, 24],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body7",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -41, 24],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body8",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -40, 24],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body9",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -39, 24],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body10",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -38, 25],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body11",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -37, 25],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body12",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -36, 25],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body13",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -35, 25],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body14",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -34, 26],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body15",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -33, 26],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body16",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -32, 26],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body17",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -31, 26],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body18",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -30, 27],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body19",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -29, 27],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body20",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -28, 27],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body21",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -27, 27],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body22",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -26, 28],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body23",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -25, 28],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body24",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -24, 28],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body25",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -23, 28],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body26",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -22, 29],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body27",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -21, 29],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body28",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -20, 29],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body29",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -19, 29],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "body30",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-5, -18, 30],
+          "size": [10, 1, 11]
+        },
+        {
+          "id": "latch_r",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [5, -28, 32],
+          "size": [1, 6, 5]
+        },
+        {
+          "id": "latch_l",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-6, -28, 32],
+          "size": [1, 6, 5]
+        },
+        {
+          "id": "cheek_gap_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [3, -46, 38],
+          "size": [2, 26, 1]
+        },
+        {
+          "id": "cheek_gap_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -46, 38],
+          "size": [2, 26, 1]
+        },
+        {
+          "id": "toe2",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 2],
+          "size": [8, 5, 1]
+        },
+        {
+          "id": "toe3",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 3],
+          "size": [8, 6, 1]
+        },
+        {
+          "id": "toe4",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 4],
+          "size": [8, 6, 1]
+        },
+        {
+          "id": "toe5",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 5],
+          "size": [8, 7, 1]
+        },
+        {
+          "id": "toe6",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 6],
+          "size": [8, 8, 1]
+        },
+        {
+          "id": "toe7",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 7],
+          "size": [8, 8, 1]
+        },
+        {
+          "id": "toe8",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 8],
+          "size": [8, 9, 1]
+        },
+        {
+          "id": "toe9",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 9],
+          "size": [8, 10, 1]
+        },
+        {
+          "id": "toe10",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 10],
+          "size": [8, 10, 1]
+        },
+        {
+          "id": "toe11",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 11],
+          "size": [8, 11, 1]
+        },
+        {
+          "id": "toe12",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 12],
+          "size": [8, 12, 1]
+        },
+        {
+          "id": "toe13",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 13],
+          "size": [8, 12, 1]
+        },
+        {
+          "id": "toe14",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 14],
+          "size": [8, 13, 1]
+        },
+        {
+          "id": "toe15",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 15],
+          "size": [8, 14, 1]
+        },
+        {
+          "id": "toe16",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 16],
+          "size": [8, 15, 1]
+        },
+        {
+          "id": "toe17",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 17],
+          "size": [8, 15, 1]
+        },
+        {
+          "id": "toe18",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 18],
+          "size": [8, 16, 1]
+        },
+        {
+          "id": "toe19",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 19],
+          "size": [8, 17, 1]
+        },
+        {
+          "id": "toe20",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 20],
+          "size": [8, 17, 1]
+        },
+        {
+          "id": "toe21",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 21],
+          "size": [8, 18, 1]
+        },
+        {
+          "id": "toe22",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 22],
+          "size": [8, 19, 1]
+        },
+        {
+          "id": "toe23",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly",
+          "at": [-4, -48, 23],
+          "size": [8, 19, 1]
+        },
+        {
+          "id": "pad",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly_dark",
+          "at": [-5, -52, 0],
+          "size": [10, 5, 45]
+        },
+        {
+          "id": "pad_line0",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 3],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line1",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 8],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line2",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 13],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line3",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 18],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line4",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 23],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line5",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 28],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line6",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 33],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line7",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 38],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "pad_line8",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "groove",
+          "at": [-5, -52, 43],
+          "size": [10, 2, 1]
+        },
+        {
+          "id": "carrier",
+          "kind": "box",
+          "mode": "add",
+          "color": "poly_dark",
+          "at": [-9, 14, 36],
+          "size": [2, 38, 14]
+        },
+        {
+          "id": "shell0_shell",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-16, 15, 36],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "shell0_brass",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-16, 15, 55],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell1_shell",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-16, 24, 36],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "shell1_brass",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-16, 24, 55],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell2_shell",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-16, 33, 36],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "shell2_brass",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-16, 33, 55],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell3_shell",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-16, 42, 36],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "shell3_brass",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-16, 42, 55],
+          "size": [8, 8, 7],
+          "axis": "z"
+        }
+      ]
+    }
+  ],
+  "points": [
+    { "name": "grip", "position": [0.0, 3.0, 12.0] },
+    { "name": "support", "position": [0.0, 137.0, 31.0] },
+    { "name": "muzzle", "position": [0.0, 202.0, 52.0] },
+    { "name": "aim", "position": [0.0, 77.0, 61.0] },
+    { "name": "port", "position": [7.0, 55.0, 50.0] }
+  ]
+}

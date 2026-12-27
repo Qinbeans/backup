@@ -4,12 +4,15 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Result, ensure};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 
-use crate::config::settings::Settings;
-use crate::raid::{self, Start};
+use crate::menus::screens::{Mode, Screen, Tab};
+use crate::raid::{self, Setup, Start};
+use crate::stage::Stage;
+use crate::storage::settings::Store;
+use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
-use crate::{logging, render};
+use crate::{logging, menus, render};
 
 /// Backup: a small first-person extraction shooter.
 #[derive(Debug, Parser)]
@@ -25,21 +28,79 @@ pub struct Cli {
     /// What the room is made from
     #[arg(long, default_value_t = 1)]
     seed: u64,
-    /// Start here instead, in metres and degrees; more pitch is up
+    /// Open this screen at once
+    #[arg(long, value_enum, default_value_t = Opening::Title)]
+    screen: Opening,
+    /// Start in the room, at this place in metres and degrees; more pitch is up
     #[arg(long, value_name = "X,Z,YAW,PITCH", value_parser = start, allow_hyphen_values = true)]
     start: Option<Start>,
-    /// Open an ordinary window and not one that covers the screen
+    /// With --start or --screen room: put the red dot on guns that can take it. There is no
+    /// other way to fit it yet
+    #[arg(long)]
+    red_dot: bool,
+    /// With --start or --screen room: keep aiming down the sights, to look at them
+    #[arg(long)]
+    aim: bool,
+    /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
-    /// Degrees turned for each pixel the mouse moves
-    #[arg(long, value_name = "DEGREES", default_value_t = Settings::default().sensitivity)]
-    sensitivity: f32,
-    /// How coarsely vertices jump, in pixels; 0 is off
-    #[arg(long, value_name = "PIXELS", default_value_t = Settings::default().look.wobble)]
-    wobble: f32,
-    /// How much textures swim, from 0 to 1
-    #[arg(long, value_name = "SHARE", default_value_t = Settings::default().look.swim)]
-    swim: f32,
+    /// Degrees turned for each pixel the mouse moves, this time
+    #[arg(long, value_name = "DEGREES")]
+    sensitivity: Option<f32>,
+    /// How coarsely vertices jump, in pixels, this time; 0 is off
+    #[arg(long, value_name = "PIXELS")]
+    wobble: Option<f32>,
+    /// How much textures swim, from 0 to 1, this time
+    #[arg(long, value_name = "SHARE")]
+    swim: Option<f32>,
+}
+
+/// What can be opened from the command line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Opening {
+    Title,
+    Main,
+    Play,
+    Tunnels,
+    Arena,
+    Workshop,
+    Stash,
+    Terminal,
+    /// One of the traders in it
+    Trader,
+    Market,
+    Settings,
+    Wip,
+    /// The test room, without the menu
+    Room,
+    /// The test room, with the menu that Escape opens
+    Paused,
+}
+
+impl Opening {
+    /// The screens that would be open if one had walked there.
+    fn path(self) -> Vec<Screen> {
+        let mut path = vec![Screen::Title, Screen::Main];
+        match self {
+            Self::Title => drop(path.pop()),
+            Self::Main | Self::Room | Self::Paused => {}
+            Self::Play => path.push(Screen::Play),
+            Self::Tunnels => path.extend([Screen::Play, Screen::Lounge(Mode::Tunnels)]),
+            Self::Arena => path.extend([Screen::Play, Screen::Lounge(Mode::Arena)]),
+            Self::Stash => {
+                path.extend([Screen::Play, Screen::Lounge(Mode::Tunnels), Screen::Stash]);
+            }
+            Self::Workshop => path.push(Screen::Workshop),
+            Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
+            Self::Trader => {
+                path.extend([Screen::Terminal(Tab::Traders), Screen::Trader(1)]);
+            }
+            Self::Market => path.push(Screen::Terminal(Tab::Market)),
+            Self::Settings => path.push(Screen::Settings),
+            Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
+        }
+        path
+    }
 }
 
 fn png(text: &str) -> Result<PathBuf, String> {
@@ -68,15 +129,15 @@ fn start(text: &str) -> Result<Start, String> {
 }
 
 impl Cli {
-    fn settings(&self) -> Settings {
-        let mut settings = Settings {
-            sensitivity: self.sensitivity,
-            borderless: !self.windowed,
-            ..Settings::default()
-        };
-        settings.look.wobble = self.wobble.max(0.0);
-        settings.look.swim = self.swim.clamp(0.0, 1.0);
-        settings
+    fn settings(&self) -> Store {
+        let mut store = Store::open();
+        store.override_with(|settings| {
+            settings.borderless &= !self.windowed;
+            settings.sensitivity = self.sensitivity.unwrap_or(settings.sensitivity);
+            settings.wobble = self.wobble.unwrap_or(settings.wobble);
+            settings.swim = self.swim.unwrap_or(settings.swim);
+        });
+        store
     }
 
     pub fn run(self) -> Result<()> {
@@ -94,19 +155,42 @@ impl Cli {
     }
 
     fn play(&self) -> Result<()> {
-        let settings = self.settings();
+        let store = self.settings();
+        let settings = store.get();
         let started = SystemTime::now();
         tracing::info!(
             event = logging::events::GAME_STARTED,
             sensitivity = settings.sensitivity,
             field_of_view = settings.field_of_view,
             borderless = settings.borderless,
-            wobble = settings.look.wobble,
-            swim = settings.look.swim,
+            wobble = settings.wobble,
+            swim = settings.swim,
+            bob = settings.bob,
         );
-        let app = render::window::open(&settings.look, settings.borderless)?;
-        let frames = Frames::new(self.frames, self.shot.clone());
-        raid::play(&app, settings, self.seed, self.start, frames)?;
+        let app = render::window::open(&settings.look(), settings.borderless)?;
+        let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;
+        // The menu is there from the start, for the raid to go back to.
+        let locker = Locker::open();
+        let weapons = locker.weapons();
+        let menu = menus::scene::new(&stage, &self.screen.path(), self.seed, locker)?;
+        let paused = self.screen == Opening::Paused;
+        if paused || self.screen == Opening::Room || self.start.is_some() {
+            stage.add(&menu);
+            let setup = Setup {
+                mode: "none",
+                seed: self.seed,
+                weapons,
+                start: self.start,
+                paused,
+                red_dot: self.red_dot,
+                aiming: self.aim,
+            };
+            stage.show_new(&raid::new(&stage, setup)?);
+        } else {
+            stage.show_new(&menu);
+        }
+        drop(menu);
+        stage.run(&app)?;
         // beam only prints it when a picture cannot be saved.
         match &self.shot {
             Some(path) => {

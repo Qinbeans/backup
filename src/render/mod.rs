@@ -3,7 +3,7 @@
 pub mod hands;
 pub mod level;
 pub mod shaders;
-mod textures;
+pub mod textures;
 pub mod view;
 pub mod voxel;
 pub mod window;

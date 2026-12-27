@@ -1,0 +1,169 @@
+//! What is on each screen. One file for each; nothing here draws.
+
+pub mod lounge;
+mod main_menu;
+mod paused;
+mod play;
+mod settings;
+mod stash;
+pub mod terminal;
+mod title;
+mod wip;
+mod workshop;
+
+use crate::config::settings::Settings;
+pub use settings::Setting;
+pub use terminal::Tab;
+
+/// What kind of raid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Tunnels,
+    Arena,
+}
+
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Tunnels => "The Tunnels",
+            Self::Arena => "The Arena",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    Title,
+    Main,
+    Play,
+    Lounge(Mode),
+    Workshop,
+    Stash,
+    /// The booth's computer.
+    Terminal(Tab),
+    /// A trader in it, by its place in the list.
+    Trader(usize),
+    /// Wanting to buy something: whose, and which.
+    Order(usize, usize),
+    Settings,
+    /// Over the picture, during a raid.
+    Paused,
+    /// Something of this name that does not exist yet.
+    Wip(&'static str),
+}
+
+/// What choosing a row does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Open(Screen),
+    Back,
+    /// Start a raid.
+    Start(Mode),
+    /// Go on with the raid.
+    Resume,
+    /// Give the raid up.
+    Abandon,
+    /// Close the game.
+    Exit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row {
+    Choice(&'static str, Act),
+    /// Something that is turned up and down where it stands.
+    Adjust(Setting),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    pub title: &'static str,
+    pub lines: Vec<String>,
+    pub rows: Vec<Row>,
+    /// Where the title starts, in pixels of the small picture.
+    pub title_top: f32,
+    /// Where the lines and rows below it start.
+    pub body: (f32, f32),
+    /// How far a row can be clicked, from its start.
+    pub reach: f32,
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        Self {
+            title: "",
+            lines: Vec::new(),
+            rows: Vec::new(),
+            title_top: 24.0,
+            body: (24.0, 60.0),
+            reach: 190.0,
+        }
+    }
+}
+
+impl Screen {
+    /// The tab of the booth's computer this belongs to, if it is on there.
+    pub fn tab(self) -> Option<Tab> {
+        match self {
+            Self::Terminal(tab) => Some(tab),
+            Self::Trader(_) | Self::Order(..) => Some(Tab::Traders),
+            _ => None,
+        }
+    }
+
+    pub fn in_terminal(self) -> bool {
+        self.tab().is_some()
+    }
+
+    pub fn page(self) -> Page {
+        match self {
+            Self::Title => title::page(),
+            Self::Main => main_menu::page(),
+            Self::Play => play::page(),
+            Self::Lounge(mode) => lounge::page(mode),
+            Self::Workshop => workshop::page(),
+            Self::Stash => stash::page(),
+            Self::Terminal(tab) => terminal::page(tab),
+            Self::Trader(index) => terminal::trader(index),
+            Self::Order(trader, good) => terminal::order(trader, good),
+            Self::Settings => settings::page(),
+            Self::Paused => paused::page(),
+            Self::Wip(name) => wip::page(name),
+        }
+    }
+
+    /// For the log.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Main => "main",
+            Self::Play => "play",
+            Self::Lounge(Mode::Tunnels) => "lounge_tunnels",
+            Self::Lounge(Mode::Arena) => "lounge_arena",
+            Self::Workshop => "workshop",
+            Self::Stash => "stash",
+            Self::Terminal(Tab::Traders) => "terminal_traders",
+            Self::Terminal(Tab::Market) => "terminal_market",
+            Self::Trader(_) => "terminal_trader",
+            Self::Order(..) => "terminal_order",
+            Self::Settings => "settings",
+            Self::Paused => "paused",
+            Self::Wip(_) => "wip",
+        }
+    }
+}
+
+impl Row {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Choice(label, _) => label,
+            Self::Adjust(setting) => setting.label(),
+        }
+    }
+
+    pub fn value(self, settings: &Settings) -> Option<String> {
+        match self {
+            Self::Choice(..) => None,
+            Self::Adjust(setting) => Some(setting.value(settings)),
+        }
+    }
+}

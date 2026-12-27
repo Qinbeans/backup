@@ -1,0 +1,165 @@
+use anyhow::Result;
+use beam::{Manager, Scene, SceneBehavior};
+
+use super::Writing;
+use super::booth::Booth;
+use super::input::Input;
+use super::pages::{Outcome, Pages};
+use super::screens::{Screen, lounge};
+use super::stash::{Drag, View};
+use super::terminal::{self, Pictures, Session};
+use crate::content::placeholders::looks;
+use crate::logging::events;
+use crate::raid::{self, Setup};
+use crate::stage::Stage;
+use crate::storage::stash::Locker;
+
+pub const NAME: &str = "menu";
+
+/// The menu with these screens open, the last on top.
+pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<Scene> {
+    let booth = Booth::new(stage)?;
+    let pictures = Pictures::new(booth.camera(), stage)?;
+    let pages = Pages::new(path);
+    booth.look_from(pages.screen());
+    // The nodes have to be in the scene, which needs its behaviour first.
+    let scene = Scene::with_behavior(
+        NAME,
+        Menu {
+            stage: stage.clone(),
+            seed,
+            pages,
+            booth: booth.clone(),
+            locker,
+            drag: Drag::default(),
+            view: None,
+            session: Session::default(),
+            terminal: None,
+            pictures,
+            writing: None,
+            time: 0.0,
+        },
+    );
+    scene.add(booth.camera());
+    Ok(scene)
+}
+
+struct Menu {
+    stage: Stage,
+    seed: u64,
+    pages: Pages,
+    booth: Booth,
+    locker: Locker,
+    drag: Drag,
+    view: Option<View>,
+    session: Session,
+    terminal: Option<terminal::View>,
+    pictures: Pictures,
+    writing: Option<Writing>,
+    /// Seconds since the menu was first shown.
+    time: f32,
+}
+
+impl Menu {
+    fn follow(&mut self, outcome: Outcome) {
+        match outcome {
+            Outcome::Opened(screen) => {
+                tracing::info!(event = events::SCREEN_OPENED, screen = screen.name());
+                self.stage.store().save();
+            }
+            Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
+            Outcome::Start(mode) => {
+                let setup = Setup {
+                    mode: mode.name(),
+                    seed: self.seed,
+                    weapons: self.locker.weapons(),
+                    start: None,
+                    paused: false,
+                    red_dot: false,
+                    aiming: false,
+                };
+                match raid::new(&self.stage, setup) {
+                    Ok(raid) => self.stage.show_new(&raid),
+                    Err(error) => self.stage.fail(error),
+                }
+            }
+            Outcome::Exit => self.stage.manager.close(),
+            // Only there is something to go back to in a raid's own menu.
+            Outcome::Resume | Outcome::Abandon => {}
+        }
+    }
+}
+
+impl Menu {
+    /// What the lounge and the stash show of what the player owns.
+    fn kit(&mut self, input: &Input, width: f32) {
+        let Locker {
+            stash, catalogue, ..
+        } = &mut self.locker;
+        match self.pages.screen() {
+            Screen::Lounge(_) => self.pages.say(lounge::lines(&self.locker)),
+            Screen::Stash => {
+                if self.drag.update(input, stash, catalogue) {
+                    self.locker.save();
+                }
+                let (stash, catalogue) = (&self.locker.stash, &self.locker.catalogue);
+                let held = self.drag.held.map(|held| held.id);
+                let named = held.or_else(|| Drag::under(input.pointer, stash, catalogue));
+                let name = named.and_then(|id| Some(looks(&stash.get(id)?.item.kind).name));
+                let hint = if held.is_some() { "R turns it" } else { "" };
+                self.pages.say(vec![name.unwrap_or("").into(), hint.into()]);
+                if let Some(view) = &mut self.view {
+                    view.show(&self.locker, &self.drag, input.pointer, width);
+                }
+                return;
+            }
+            _ => {}
+        }
+        // Not on the stash screen: nothing can be held, and there are no tiles.
+        self.drag = Drag::default();
+        if let Some(view) = &mut self.view {
+            view.clear();
+        }
+    }
+}
+
+impl SceneBehavior for Menu {
+    fn init(&mut self, scene: &Scene, manager: &Manager) {
+        // Boxes first, so that words are drawn over them.
+        match View::new(scene, &self.stage, &self.locker) {
+            Ok(view) => self.view = Some(view),
+            Err(error) => return self.stage.fail(error),
+        }
+        let below = terminal::View::below(scene);
+        self.writing = Some(Writing::new(scene));
+        self.terminal = Some(terminal::View::new(scene, below));
+        scene.init_children(manager);
+    }
+
+    fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
+        self.time += delta;
+        let width = manager.get_screen_width() as f32;
+        self.pages.fit(width);
+        let input = Input::read(manager);
+        let input = self.session.update(self.pages.screen(), input, delta);
+        if let Some(outcome) = self.pages.update(&input) {
+            self.follow(outcome);
+        }
+        self.kit(&input, width);
+        self.booth.update(self.pages.screen(), self.time, delta);
+        if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
+            if self.pages.screen().in_terminal() {
+                // Opened just now, it has not been told yet.
+                self.session
+                    .update(self.pages.screen(), Input::default(), 0.0);
+                terminal.show(&self.pages, &self.session, writing, width, self.time);
+            } else {
+                terminal.clear();
+                writing.show(&self.pages, &self.stage.settings(), self.time);
+            }
+        }
+        self.pictures.update(&self.pages, &self.session, self.time);
+        self.stage.frame(delta);
+        scene.update_children(delta, manager);
+    }
+}

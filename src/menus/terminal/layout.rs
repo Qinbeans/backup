@@ -1,0 +1,123 @@
+//! Where everything on the glass is, for a picture 320 pixels wide.
+
+pub use crate::menus::boxes::Area;
+use crate::menus::screens::Tab;
+
+/// The narrowest picture there is, and what these places are for.
+pub const NARROWEST: f32 = 320.0;
+pub const LEFT: f32 = 52.0;
+/// The second column of a list.
+pub const COLUMN: f32 = 158.0;
+pub const TABS_TOP: f32 = 34.0;
+pub const RULE: f32 = 49.0;
+/// What is said about the chosen row.
+pub const DETAILS: f32 = 140.0;
+pub const PROMPT: f32 = 191.0;
+pub const WIDE: f32 = 216.0;
+
+/// How far apart two pixels are where the pictures hang, in metres.
+pub const METRES: f32 = 0.001_87;
+/// Of the chosen thing. All pictures start and end between two strips.
+pub const LARGE: Area = Area {
+    x: 158.0,
+    y: 78.0,
+    wide: 108.0,
+    high: 72.0,
+};
+/// What is said about it, below.
+pub const ABOUT: f32 = 156.0;
+/// Of the chosen trader.
+pub const FACE: Area = Area {
+    x: LEFT,
+    y: 138.0,
+    wide: 52.0,
+    high: 48.0,
+};
+/// How wide the list of things for sale is, without their pictures.
+pub const LIST: f32 = 68.0;
+
+/// The small picture in a row of a list.
+pub fn small(row_top: f32) -> Area {
+    Area {
+        x: LEFT,
+        y: row_top,
+        wide: 28.0,
+        high: 12.0,
+    }
+}
+
+/// The middle of the glass, and how far its picture reaches from there.
+const MIDDLE: (f32, f32) = (160.0, 120.0);
+const REACH: (f32, f32) = (119.0, 94.0);
+
+/// How far everything moves to the right in a picture this wide.
+pub fn shift(width: f32) -> f32 {
+    ((width - NARROWEST) / 2.0).floor()
+}
+
+/// Where a tab can be clicked. Its name starts at the left of it.
+pub fn tab(tab: Tab) -> Area {
+    let x = match tab {
+        Tab::Traders => LEFT,
+        Tab::Market => LEFT + 88.0,
+    };
+    Area {
+        x,
+        y: TABS_TOP - 4.0,
+        wide: 84.0,
+        high: 18.0,
+    }
+}
+
+/// What is left of a strip beside these places, which do not overlap.
+pub fn beside(strip: Area, places: &[Area]) -> Vec<Area> {
+    let end = strip.x + strip.wide;
+    let middle = strip.y + strip.high / 2.0;
+    let mut places: Vec<_> = places
+        .iter()
+        .filter(|place| (place.y..place.y + place.high).contains(&middle))
+        .collect();
+    places.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let mut left = Vec::new();
+    let mut x = strip.x;
+    for place in places {
+        let wide = place.x - x;
+        left.push(Area { x, wide, ..strip });
+        x = place.x + place.wide;
+    }
+    let wide = end - x;
+    left.push(Area { x, wide, ..strip });
+    left
+}
+
+/// The picture on the glass in strips `high` pixels high. They get shorter towards the
+/// top and bottom, which makes the glass look curved.
+pub fn strips(high: f32) -> impl Iterator<Item = Area> {
+    let count = (REACH.1 * 2.0 / high) as usize;
+    (0..count).map(move |i| {
+        let y = MIDDLE.1 - REACH.1 + i as f32 * high;
+        let away = ((y + high / 2.0 - MIDDLE.1) / REACH.1).abs();
+        let half = (REACH.0 * (1.0 - away.powi(7)).powf(1.0 / 7.0)).round();
+        Area {
+            x: MIDDLE.0 - half,
+            y,
+            wide: half * 2.0,
+            high,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_text_is_on_the_glass() {
+        for (top, right) in [(TABS_TOP, LEFT + 176.0), (PROMPT, LEFT + 208.0)] {
+            for y in [top, top + 10.0] {
+                let on = |x| strips(2.0).any(|strip| strip.holds((x, y)));
+                assert!(on(LEFT) && on(right), "at {y}");
+            }
+        }
+    }
+}

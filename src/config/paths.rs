@@ -17,13 +17,28 @@ pub fn core_pack() -> Result<PathBuf> {
 
 /// Where logs and crash reports go: `~/.local/state/backup`.
 pub fn state() -> Result<PathBuf> {
+    base("XDG_STATE_HOME", ".local/state")
+}
+
+/// Where settings are kept: `~/.config/backup`.
+pub fn config() -> Result<PathBuf> {
+    base("XDG_CONFIG_HOME", ".config")
+}
+
+/// Where what the player owns is kept, until a server does: `~/.local/share/backup`.
+pub fn share() -> Result<PathBuf> {
+    base("XDG_DATA_HOME", ".local/share")
+}
+
+/// Our folder in the one a variable names, or else in its usual place at home.
+fn base(variable: &str, usual: &str) -> Result<PathBuf> {
     let set = |name| {
         env::var_os(name)
             .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
+            .filter(|path| path.is_absolute())
     };
-    set("XDG_STATE_HOME")
-        .or_else(|| set("HOME").map(|home| home.join(".local/state")))
-        .map(|state| state.join("backup"))
-        .context("neither XDG_STATE_HOME nor HOME is set")
+    set(variable)
+        .or_else(|| set("HOME").map(|home| home.join(usual)))
+        .map(|base| base.join("backup"))
+        .with_context(|| format!("neither {variable} nor HOME is set"))
 }

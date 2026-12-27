@@ -1,0 +1,89 @@
+{
+  "format": "voxed",
+  "version": 1,
+  "name": "Red dot sight",
+  "palette": [
+    { "name": "part", "color": "#18191b" },
+    { "name": "edge", "color": "#33353a" },
+    { "name": "steel", "color": "#54575d" },
+    { "name": "glass", "color": "#c8863a" }
+  ],
+  "parts": [
+    {
+      "name": "main",
+      "shapes": [
+        {
+          "id": "mount",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-5, 0, 0],
+          "size": [10, 22, 2]
+        },
+        {
+          "id": "clamp_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [4, 3, 0],
+          "size": [1, 16, 1]
+        },
+        {
+          "id": "clamp_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "steel",
+          "at": [-5, 3, 0],
+          "size": [1, 16, 1]
+        },
+        {
+          "id": "body",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-5, 2, 2],
+          "size": [10, 10, 4]
+        },
+        {
+          "id": "frame",
+          "kind": "box",
+          "mode": "add",
+          "color": "part",
+          "at": [-6, 12, 2],
+          "size": [12, 8, 15]
+        },
+        { "id": "window", "kind": "box", "mode": "cut", "at": [-4, 12, 5], "size": [8, 8, 10] },
+        { "id": "corner_r", "kind": "box", "mode": "cut", "at": [5, 12, 15], "size": [1, 8, 2] },
+        { "id": "corner_l", "kind": "box", "mode": "cut", "at": [-6, 12, 15], "size": [1, 8, 2] },
+        {
+          "id": "button_r",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "edge",
+          "at": [5, 14, 6],
+          "size": [1, 4, 3]
+        },
+        {
+          "id": "button_l",
+          "kind": "box",
+          "mode": "recolor",
+          "color": "edge",
+          "at": [-6, 14, 6],
+          "size": [1, 4, 3]
+        },
+        {
+          "id": "glass",
+          "kind": "box",
+          "mode": "add",
+          "color": "glass",
+          "at": [-4, 17, 5],
+          "size": [8, 1, 10]
+        }
+      ]
+    }
+  ],
+  "points": [
+    { "name": "sight", "position": [0.0, 0.0, 0.0] },
+    { "name": "aim", "position": [0.0, 17.0, 10.0] }
+  ]
+}
