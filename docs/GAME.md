@@ -59,6 +59,7 @@ to 10.
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
+  T looks the gun over, one side and then the other.
 - **Short, lethal fights.** Two or three good hits kill you or most of them.
 - **Enemies are readable.** Each has its own silhouette, sound and wind-up.
 
