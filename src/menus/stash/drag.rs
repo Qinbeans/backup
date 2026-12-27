@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
 
 use super::context::{Choice, Context, choose};
+use super::inspect::Inspect;
 use super::layout::{self, TILE};
 use super::swap::{Deed, Swap};
 use super::work::{self, Task, Work};
@@ -52,6 +53,8 @@ pub struct Drag {
     rests: Option<(Id, f32)>,
     /// What the player asked for the details of. They stay until the next click.
     asked: Option<Id>,
+    /// What the player looks at closely, and nothing else goes on meanwhile.
+    pub inspected: Option<Inspect>,
     /// During a raid some things can be used.
     pub in_raid: bool,
     /// What the player wants to use now.
@@ -85,7 +88,7 @@ impl Drag {
 
     /// The thing whose details are to be shown.
     pub fn details(&self) -> Option<Id> {
-        if self.held.is_some() || self.context.is_some() {
+        if self.held.is_some() || self.context.is_some() || self.inspected.is_some() {
             return None;
         }
         let rests = self.rests.filter(|(_, time)| *time >= RESTS);
@@ -94,13 +97,13 @@ impl Drag {
 
     /// Whether a list or a panel is open that has to be closed first.
     pub fn asks(&self) -> bool {
-        self.context.is_some() || self.asked.is_some()
+        self.context.is_some() || self.asked.is_some() || self.inspected.is_some()
     }
 
     /// Close that. Returns whether there was one.
     pub fn close(&mut self) -> bool {
         let was_open = self.asks();
-        (self.context, self.asked) = (None, None);
+        (self.context, self.asked, self.inspected) = (None, None, None);
         was_open
     }
 
@@ -124,6 +127,14 @@ impl Drag {
     ) -> bool {
         let refused = self.refused.map(|(to, why, left)| (to, why, left - delta));
         self.refused = refused.filter(|(.., left)| *left > 0.0);
+        if let Some(inspect) = &mut self.inspected {
+            let goes_on = stash.get(inspect.id).is_some() && inspect.update(input, delta);
+            if !goes_on {
+                self.inspected = None;
+            }
+            self.rests = None;
+            return false;
+        }
         self.rest(input, stash, catalogue, delta);
         let had_asked = (input.click || input.context) && self.asked.take().is_some();
         if had_asked && input.click {
@@ -281,6 +292,7 @@ impl Drag {
             Choice::Use => self.uses = Some(id),
             Choice::Look => self.selected = Some(id),
             Choice::Details => self.asked = Some(id),
+            Choice::Inspect => self.inspected = Some(Inspect::new(id)),
             Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
             Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
             _ => {}
@@ -300,7 +312,10 @@ impl Drag {
         if let Choice::Fit(gun) = choice {
             self.selected = Some(gun);
         }
-        !matches!(choice, Choice::Use | Choice::Look | Choice::Details)
+        !matches!(
+            choice,
+            Choice::Use | Choice::Look | Choice::Details | Choice::Inspect
+        )
     }
 
     /// What the player has just chosen to use.
@@ -559,12 +574,20 @@ mod tests {
         let middle = |(_, area): &(String, layout::Area)| (area.x + 5.0, area.y + 5.0);
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 0, 4), true);
-        assert_eq!(names(&rows), ["Details", "Put on"], "the backpack");
-        assert!(press(&mut locker, middle(&rows[1]), false).0);
+        assert_eq!(
+            names(&rows),
+            ["Details", "Inspect", "Put on"],
+            "the backpack"
+        );
+        assert!(press(&mut locker, middle(&rows[2]), false).0);
         assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 3, 4), true);
-        assert_eq!(names(&rows), ["Use", "Details", "Take"], "the medkit");
+        assert_eq!(
+            names(&rows),
+            ["Use", "Details", "Inspect", "Take"],
+            "the medkit"
+        );
         let (moved, rows, used) = press(&mut locker, middle(&rows[0]), false);
         assert!(!moved && rows.is_empty());
         let kind = &locker.stash.get(used.unwrap()).unwrap().item.kind;
@@ -572,7 +595,7 @@ mod tests {
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 6, 7), true);
         let words = names(&rows);
-        assert_eq!(words[1], "Take", "the red dot");
+        assert_eq!(words[2], "Take", "the red dot");
         assert!(words.contains(&"Fit to the G9".to_owned()), "{words:?}");
         let (moved, rows, _) = press(&mut locker, (1.0, 1.0), false);
         assert!(!moved && rows.is_empty(), "a click beside it closes it");
@@ -968,7 +991,7 @@ mod tests {
         go(&mut drag, gun, true, false);
         let context = drag.context.clone().unwrap();
         let choices: Vec<_> = context.choices.iter().map(|(choice, _)| choice).collect();
-        assert_eq!(choices, [&Choice::Details, &Choice::Look]);
+        assert_eq!(choices, [&Choice::Details, &Choice::Inspect, &Choice::Look]);
         let row = context.row(0);
         let row = (row.x + 5.0, row.y + 5.0);
         assert!(!go(&mut drag, row, false, true));
@@ -979,5 +1002,40 @@ mod tests {
         go(&mut drag, (2.0, 2.0), false, true);
         assert_eq!(drag.details(), None);
         assert!(!drag.close(), "nothing is open");
+    }
+
+    #[test]
+    fn while_a_thing_is_looked_at_closely_nothing_else_happens() {
+        let mut locker = with_worn_gun();
+        let mut drag = Drag::default();
+        let mut step = |input: &Input| {
+            let input = Input {
+                width: 426.0,
+                ..*input
+            };
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1);
+            (drag.inspected.is_some(), drag.held.is_some(), drag.asks())
+        };
+        let pointer = worn(Slot::FirstWeapon);
+        let context = true;
+        step(&Input {
+            pointer,
+            context,
+            ..Default::default()
+        });
+        // The second in the list.
+        let mut input = Input {
+            pointer: (pointer.0 + 20.0, pointer.1 + 18.0),
+            click: true,
+            holding: true,
+            ..Default::default()
+        };
+        assert_eq!(step(&input), (true, false, true));
+        input.click = false;
+        input.pointer = tile(Grid::Stash, 0, 0);
+        assert_eq!(step(&input), (true, false, true), "it is only turned");
+        // Beside it, over its way back.
+        (input.click, input.pointer) = (true, (100.0, 38.0));
+        assert_eq!(step(&input), (false, false, false));
     }
 }

@@ -27,6 +27,10 @@ pub struct Input {
     pub width: f32,
     /// Whether the button is still down.
     pub holding: bool,
+    /// Whether a button that moves things aside is down.
+    pub shoving: bool,
+    /// How many notches the wheel was turned, away from the player.
+    pub wheel: f32,
     /// Turn what is held on its side.
     pub turn: bool,
     /// What is clicked goes to the other side at once.
@@ -55,6 +59,8 @@ impl Input {
             details: pressed(&[keys::DETAILS]),
             width: manager.get_screen_width() as f32,
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),
+            shoving: (keys::SHOVING.iter()).any(|&button| manager.is_mouse_button_down(button)),
+            wheel: manager.get_mouse_wheel(),
             turn: pressed(&[keys::TURN]),
             quick: keys::QUICK.iter().any(|&key| manager.is_key_down(key)),
             inventory: pressed(&[keys::INVENTORY]),

@@ -1,8 +1,12 @@
 """make.py PACK: magazines and rounds as they lie in the stash. These are still pictures, one voxel for each
 pixel on a tile, drawn so that the number of rounds has room at the foot,
 and darker than they look, because the light in the menu is strong. The magazines that one sees in
-the hands are pieces of the guns."""
+the hands are pieces of the guns.
+
+`round` is one round by itself, to be turned around when it is looked at closely. It lies along +y,
+nose ahead, and its voxels are 0.5 mm for 9 mm and 0.7 mm for shells."""
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -21,17 +25,24 @@ def bright(color, by):
 
 def save(folder, rows, colors, points=None):
     """`rows` from the top down, seen from the side, with a letter for each voxel."""
-    palette = list(dict.fromkeys(colors.values()))
-    number = {letter: palette.index(color) + 1 for letter, color in colors.items()}
     wide, high = len(rows[0]), len(rows)
     assert all(len(row) == wide for row in rows), rows
-    cells = [(x, y, high - 1 - down, number[c]) for down, row in enumerate(rows) for y, c in enumerate(row) if c != "." for x in range(DEEP)]
+    cells = {(x, y, high - 1 - down): colors[c] for down, row in enumerate(rows) for y, c in enumerate(row) if c != "." for x in range(DEEP)}
+    write(folder, (DEEP, wide, high), cells, points, colors.values())
+
+
+def write(folder, size, cells, points=None, colors=()):
+    """`cells` is a colour for each place. `colors` come first in the palette."""
+    palette = list(dict.fromkeys([*colors, *cells.values()]))
+    assert len(palette) < 256
+    number = {color: i + 1 for i, color in enumerate(palette)}
+    cells = [(*at, number[color]) for at, color in cells.items()]
     chunk = lambda name, data: name + struct.pack("<II", len(data), 0) + data
-    body = chunk(b"SIZE", struct.pack("<III", DEEP, wide, high)) + chunk(b"XYZI", struct.pack("<I", len(cells)) + b"".join(map(bytes, cells)))
+    body = chunk(b"SIZE", struct.pack("<III", *size)) + chunk(b"XYZI", struct.pack("<I", len(cells)) + b"".join(map(bytes, cells)))
     body += chunk(b"RGBA", b"".join(bytes([*c, 255]) for c in palette).ljust(1024, b"\0"))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{folder.name}.vox").write_bytes(b"VOX " + struct.pack("<I", 150) + b"MAIN" + struct.pack("<II", 0, len(body)) + body)
-    (folder / f"{folder.name}.points.json").write_text(json.dumps({"size": [DEEP, wide, high], "points": points or {}}) + "\n")
+    (folder / f"{folder.name}.points.json").write_text(json.dumps({"size": list(size), "points": points or {}}) + "\n")
 
 
 def magazine(high, bend):
@@ -52,6 +63,102 @@ def wide_magazine():
     return rows + ["eeeeeeee."]
 
 
+def turned(across, length, radius, color):
+    """Something round around +y. `radius(y)` is in voxels and `color(y, share, angle)` for a place that far
+    out, from 0 to 1. Only what can be seen is kept: a shell full of voxels would be a large file."""
+    middle, solid = across / 2, {}
+    for y in range(length):
+        inner, outer = radius(y)
+        for x in range(across):
+            for z in range(across):
+                dx, dz = x + 0.5 - middle, z + 0.5 - middle
+                away = math.hypot(dx, dz)
+                if inner <= away <= outer:
+                    solid[x, y, z] = color(y, away / outer, math.atan2(dz, dx))
+    sides = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+    return {at: c for at, c in solid.items() if any(tuple(a + b for a, b in zip(at, side)) not in solid for side in sides)}
+
+
+COPPER, LEAD, NICKEL, CASE = (188, 108, 62), (92, 96, 104), (188, 186, 176), (206, 160, 70)
+# How long the bullet sticks out, how pointed it is, whether it is open at the nose, and its colours.
+BULLETS = {
+    "9mm": (20, 2.2, False, COPPER, COPPER),
+    "9mm_hollow_point": (18, 2.6, True, COPPER, (226, 120, 30)),
+    "9mm_armour_piercing": (21, 1.45, False, (70, 74, 82), (196, 34, 28)),
+    "9mm_subsonic": (23, 3.4, False, (122, 78, 176), (122, 78, 176)),
+}
+
+
+def grain(color, *at):
+    """A little uneven, always the same way."""
+    return bright(color, 0.94 + 0.04 * (hash(at) % 4))
+
+
+def nine(name):
+    """19 mm of brass and a bullet."""
+    out, blunt, is_open, jacket, tip = BULLETS[name]
+    case, rim, nose = 38, 9.9, 9.0
+
+    def radius(y):
+        if y < 2:
+            return 0, rim
+        if y < 4:
+            return 0, rim - 1.6  # the groove for the extractor
+        if y < case:
+            return 0, rim - 0.4 * y / case
+        along = (y - case + 0.5) / out
+        outer = nose * (1 - along**blunt) ** (1 / blunt) if along < 1 else 0
+        outer = max(outer, 3.4 if is_open else 1.5)
+        return (2.3 if is_open and y >= case + out - 7 else 0), outer
+
+    def color(y, share, angle):
+        if y == 0:
+            if share < 0.44:
+                return bright(NICKEL, 0.6) if share > 0.36 else NICKEL
+            return CASE if share < 0.93 else bright(CASE, 0.8)
+        if y < case:
+            return grain(bright(CASE, 0.72 if y in (2, 3) else 1.0 if y < case - 2 else 0.85), y // 3, round(angle * 2))
+        if is_open and y >= case + out - 7 and share < 0.8:
+            return LEAD
+        return grain(tip if y >= case + out - 6 else jacket, y // 2, round(angle * 2))
+
+    return (20, case + out, 20), turned(20, case + out, radius, color)
+
+
+def shell(name, hull):
+    """A brass head, ribbed plastic, and folded shut. A slug looks out of a rolled edge."""
+    across, length, head, wide = 32, 100, 15 if name != "slug" else 22, 14.6
+
+    def radius(y):
+        if y < 2:
+            return 0, 15.9
+        if y < head:
+            return 0, wide + 0.4
+        if name == "slug" and y >= length - 6:
+            return (0 if y < length - 4 else 12.2), wide - (y >= length - 2) * 0.8
+        # The folds sink in towards the middle.
+        return (0 if y < length - 3 else 3.0 + 3.2 * (y - length + 3)), wide - max(0, y - length + 4) * 0.6
+
+    def color(y, share, angle):
+        if y == 0:
+            if share < 0.36:
+                return bright(NICKEL, 0.55) if share > 0.29 else NICKEL
+            return CASE if share < 0.92 else bright(CASE, 0.8)
+        if y < head:
+            return grain(bright(CASE, 0.75 if y == 2 or y == head - 1 else 1.0), y // 3, round(angle * 3))
+        if y >= length - 5 and share < 0.84:
+            if name == "slug":
+                return bright(LEAD, 1.15 if share < 0.3 else 0.9)
+            return bright(hull, 0.55 if abs(math.sin(angle * 4)) < 0.3 else 1.1)
+        # What is in it is printed around it, as three bands.
+        if 52 <= y < 66 and (y - 52) % 5 < 2:
+            return (206, 200, 178)
+        ribs = 1.0 if round(angle * 24 / math.pi) % 2 else 0.84
+        return bright(hull, ribs * 1.25)
+
+    return (across, length, across), turned(across, length, radius, color)
+
+
 def main(pack):
     steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
     for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8)):
@@ -63,11 +170,13 @@ def main(pack):
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["T.T.T.T.T", "t.t.t.t.t", "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
         save(pack / "ammo" / name / "tile_round", ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 3.5, 0]})
+        write(pack / "ammo" / name / "round", *nine(name))
     for name, hull in SHELLS.items():
         colors = {"h": hull, "H": bright(hull, 1.35), "d": bright(hull, 0.65), "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["HHhd.HHhd", *["Hhhd.Hhhd"] * 2, "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
         colors |= {"b": BRASS, "B": SHINE}
         save(pack / "ammo" / name / "tile_round", ["BBHHHHHH", "bbhhhhhh"], colors, {"round": [1, 4, 0]})
+        write(pack / "ammo" / name / "round", *shell(name, hull))
 
 
 if __name__ == "__main__":

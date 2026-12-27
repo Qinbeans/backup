@@ -408,6 +408,8 @@ rest the pointer on a thing for a second, or right-click it and choose "Details"
   they change and whether that is good, and the rest has a description.
 - **Armour** has four axes: how much of a hit it stops, its rating, how long it lasts and how light it
   is. In a raid it says what is left of the one that is worn.
+- **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
+  fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
 - **Not for what has not been found yet**, on a body that is still being searched.
 
 How the diagram of a gun works:

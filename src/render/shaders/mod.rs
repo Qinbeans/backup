@@ -1,11 +1,13 @@
 //! The PS1 look: wobble, swim, fog, and 15-bit colour.
 
+mod close;
 mod picture;
 
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
+pub use close::CloseShader;
 pub use picture::{PictureLook, PictureShader};
 
 /// How strong the effects are, and how far one can see.

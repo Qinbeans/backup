@@ -6,6 +6,7 @@ use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
 use super::drag::has_places;
 use super::layout::{self, Area};
+use super::pictures::Shown;
 use super::work;
 use crate::content::placeholders;
 
@@ -31,6 +32,8 @@ pub enum Choice {
     Look,
     /// Show all that there is to know about it.
     Details,
+    /// Look at its model closely.
+    Inspect,
     /// Put loose rounds of this kind into it.
     Load(String),
     /// Take the rounds out of it.
@@ -67,6 +70,9 @@ impl Context {
             add(Choice::Use, "Use");
         }
         add(Choice::Details, "Details");
+        if Shown::is_there(&packed.item.kind) {
+            add(Choice::Inspect, "Inspect");
+        }
         for (kind, count) in stash.rounds_for(id, fixed, catalogue) {
             // It is loaded from their side, and not they from it.
             if work::is_magazine(id, stash, catalogue) {
@@ -130,7 +136,9 @@ impl Context {
         }
         if fixed.contains(&id) {
             // It can still be looked at.
-            choices.retain(|(choice, _)| matches!(choice, Choice::Details | Choice::Look));
+            choices.retain(|(choice, _)| {
+                matches!(choice, Choice::Details | Choice::Inspect | Choice::Look)
+            });
         }
         let high = choices.len() as f32 * ROW;
         Some(Self {
@@ -197,6 +205,7 @@ pub fn choose(
         Choice::Use
         | Choice::Look
         | Choice::Details
+        | Choice::Inspect
         | Choice::Load(_)
         | Choice::Unload
         | Choice::Discard => Ok(()),

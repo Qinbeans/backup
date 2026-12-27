@@ -59,3 +59,5 @@ pub const LEANING: [i32; 2] = [81, 69]; // Q and E
 pub const LEFT_BUTTON: i32 = 0;
 /// Aims.
 pub const RIGHT_BUTTON: i32 = 1;
+/// Either moves what is looked at closely.
+pub const SHOVING: [i32; 2] = [RIGHT_BUTTON, 2];

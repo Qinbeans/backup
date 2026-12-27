@@ -6,6 +6,7 @@ mod context;
 mod details;
 mod digits;
 mod drag;
+mod inspect;
 mod layout;
 mod pictures;
 mod swap;

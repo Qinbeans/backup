@@ -6,6 +6,7 @@ use beam::{Color, Manager, Scene};
 use super::card::Card;
 use super::digits;
 use super::drag::{Drag, Target};
+use super::inspect::Closeup;
 use super::layout::{self, Area, TILE};
 use super::pictures::Pictures;
 use crate::content::placeholders::{self, Looks, looks};
@@ -64,6 +65,7 @@ pub struct View {
     held: Boxes,
     held_picture: Pictures,
     card: Card,
+    closeup: Closeup,
     /// What is left of the armour that is worn, during a raid.
     pub armour: Option<Health>,
 }
@@ -95,6 +97,7 @@ impl View {
     /// `name` tells its pictures from those of others.
     pub fn new(name: &str, scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
         let held = format!("{name}, held");
+        let close = format!("{name}, closely");
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
             pictures: Pictures::new(name, scene, stage, locker)?,
@@ -102,6 +105,7 @@ impl View {
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker)?,
             card: Card::new(scene),
+            closeup: Closeup::new(&close, scene, stage)?,
             armour: None,
         })
     }
@@ -119,6 +123,7 @@ impl View {
         self.held.clear();
         self.held_picture.clear();
         self.card.clear();
+        self.closeup.clear();
     }
 
     fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
@@ -149,6 +154,10 @@ impl View {
         pointer: (f32, f32),
         width: f32,
     ) -> Vec<Words> {
+        if let Some(inspect) = &drag.inspected {
+            self.clear();
+            return self.closeup.show(locker, inspect, width);
+        }
         let mut words = self.show_things(locker, drag, pointer, width);
         if let Some(context) = &drag.context {
             // Words are over all boxes.

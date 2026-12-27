@@ -276,6 +276,14 @@ pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
     })
 }
 
+/// A magazine, or one round of a kind, to be seen from all around.
+pub fn solid(folder: &str) -> Result<Model> {
+    let is_round = folder.starts_with("ammo/");
+    let round = format!("{folder}/round");
+    let folder = if is_round { &round } else { folder };
+    Ok(Shape::load(folder)?.whole())
+}
+
 /// What is on the tiles of a magazine or of loose rounds: a still picture, as the models of
 /// those are too dark and fine for that. On a magazine that is not empty lies one of its rounds.
 pub fn still(folder: &str, round: Option<&str>) -> Result<Model> {

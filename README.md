@@ -49,7 +49,8 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |
-| Right click | on a thing: a list of what can be done with it, such as reading its details, using a medkit, loading or unloading a magazine, or throwing it away |
+| Right click | on a thing: a list of what can be done with it, such as reading its details, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
+| Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
 | Escape | menu |
 
 Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does

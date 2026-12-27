@@ -595,6 +595,9 @@ impl Search {
             return Vec::new();
         };
         let mut words = view.show(&self.pack, &self.drag, pointer, width);
+        if self.drag.inspected.is_some() {
+            return words;
+        }
         let (stash, catalogue) = (&self.pack.stash, &self.pack.catalogue);
         let held = self.drag.held.map(|held| held.id);
         let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));

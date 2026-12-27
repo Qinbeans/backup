@@ -191,6 +191,10 @@ impl Menu {
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
+                if self.drag.inspected.is_some() {
+                    self.pages.say(vec!["Esc goes back".into()]);
+                    return words.unwrap_or_default();
+                }
                 let mut words = words.unwrap_or_default();
                 let money = format!("{} {MONEY}", self.locker.money);
                 words.push(Words::plain(&money, MONEY_AT));

@@ -75,6 +75,11 @@ impl Shown {
         })
     }
 
+    /// Whether there is one of this kind of thing.
+    pub fn is_there(kind: &str) -> bool {
+        placeholders::loads(kind).is_some() || placeholders::looks(kind).model.is_some()
+    }
+
     /// Of magazines and loose rounds, which have still pictures.
     fn stills(kind: &str, count: u16) -> Option<Self> {
         let folder = |kind: &str, id: &str| Some(format!("{kind}/{}", id.strip_prefix("core:")?));
@@ -91,6 +96,14 @@ impl Shown {
         match self {
             Self::Model(gun, with_magazine) => models::with_fitted(gun, *with_magazine),
             Self::Still(folder, round) => models::still(folder, round.as_deref()),
+        }
+    }
+
+    /// To look at from all around. Of loose rounds, that is one of them.
+    pub fn solid(&self) -> Result<Model> {
+        match self {
+            Self::Model(..) => self.model(),
+            Self::Still(folder, _) => models::solid(folder),
         }
     }
 }

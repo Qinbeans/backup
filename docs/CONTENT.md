@@ -104,8 +104,9 @@ there are as many as go on a tile or into it.
 
 A gun that takes `magazines` has a place for one by itself, called `magazine`: it is not among its
 `places`, and no part can have that name. A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
-tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds.
-`art/models/rounds/make.py` draws them.
+tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds. When
+one inspects them, rounds are shown as one of them, `round/round.vox`.
+`art/models/rounds/make.py` makes both.
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
