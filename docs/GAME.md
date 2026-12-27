@@ -193,6 +193,9 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 Half of the horror. Low machine hum that stops when a wave starts; steps that differ by
 floor; each enemy recognisable by ear; guns loud enough to be frightening. No music, see below.
 
+**Sounds come from where they are**, in front or behind, above or below: over headphones one can
+tell which. What one does oneself is in the middle.
+
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
 

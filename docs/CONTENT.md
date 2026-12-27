@@ -149,7 +149,7 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
 - **Sounds go by their names.** A gun's are in its `sounds` folder: `fire`, `fire_last`, `dry_fire`,
   `trigger`, `draw`, `look_over`, `magazine_out`, `magazine_in`, `slide_back`, `slide_forward`,
   `shell_in`, `pump`, `selector`. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
-  One that is left out is silent. Steps and cases are in the pack's own `sounds`, and every `.ogg`
+  One that is left out is silent. One that comes from somewhere is mixed to mono. Steps and cases are in the pack's own `sounds`, and every `.ogg`
   in `music` is played in the menus. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 

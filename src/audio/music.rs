@@ -4,7 +4,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use beam::{Manager, MusicPlayer};
 
-use super::bank::MIDDLE;
 use super::turns::{Do, Turns};
 use crate::config::paths;
 use crate::logging::events;
@@ -37,7 +36,6 @@ impl Music {
             let path = file.to_str().context("a song's path is not UTF-8")?;
             let song = MusicPlayer::new(manager, &name, path)?;
             song.set_looping(false);
-            song.set_pan(MIDDLE);
             songs.push((name.into_owned(), song));
         }
         // Not the same one first each time the game is started.
