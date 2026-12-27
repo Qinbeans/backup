@@ -10,5 +10,5 @@
     {"stage": "shell", "ms": 600},
     {"stage": "pump", "ms": 620}
   ],
-  "handling": {"held": [0.100, -0.143, -0.300], "eye": 0.18, "raise_ms": 400}
+  "handling": {"held": [0.100, -0.143, -0.300], "eye": 0.18, "raise_ms": 400, "draw_ms": 780, "stow_ms": 560}
 }

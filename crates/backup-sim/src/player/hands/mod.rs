@@ -14,8 +14,9 @@ pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
 pub use weapon::{Loading, Mode, Recoil, Weapon};
 
-/// To put a weapon away, and as many again to take out another.
-const CHANGE_STEPS: u16 = 11;
+/// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
+/// again, in its own number of steps.
+const OUT: u16 = 27_720;
 
 /// What somebody takes into a raid.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -136,7 +137,7 @@ impl Hands {
 
     /// How far it has been taken out, from 0 to 1.
     pub fn raised(&self) -> f32 {
-        f32::from(self.raised) / f32::from(CHANGE_STEPS)
+        f32::from(self.raised) / f32::from(OUT)
     }
 
     /// How near the eye is to its sights, from 0, at the hip, to 1.
@@ -190,12 +191,16 @@ impl Hands {
 
     pub(crate) fn step(&mut self, command: &Command, events: &mut Vec<Event>) -> Option<Shot> {
         let other = command.weapon != self.out && self.weapon(command.weapon).is_some();
+        let out = self.weapon(self.out);
+        let part = |steps: u16| OUT.div_ceil(steps.max(1));
         if other {
-            self.raised = self.raised.saturating_sub(1);
+            let part = part(out.map_or(1, |weapon| weapon.stow));
+            self.raised = self.raised.saturating_sub(part);
         } else {
-            self.raised = (self.raised + 1).min(CHANGE_STEPS);
+            let part = part(out.map_or(1, |weapon| weapon.draw));
+            self.raised = self.raised.saturating_add(part).min(OUT);
         }
-        let ready = !other && self.raised == CHANGE_STEPS;
+        let ready = !other && self.raised == OUT;
         let shot = self.handle(command, ready, events);
         match self.weapon(self.out) {
             Some(weapon) if command.aiming && ready && !self.is_aside() => {
@@ -262,6 +267,9 @@ impl Hands {
 #[cfg(test)]
 mod tests {
     use super::range::PISTOL;
+
+    const DRAW: u16 = PISTOL.draw;
+    const STOW: u16 = PISTOL.stow;
     use super::*;
 
     const LIGHT: Option<Weapon> = Some(PISTOL);
@@ -292,7 +300,7 @@ mod tests {
     fn bigger_guns_take_longer_to_aim() {
         for (weapon, needed) in [(LIGHT, 10), (HEAVY, 20)] {
             let mut hands = hands([weapon, None]);
-            steps(&mut hands, CHANGE_STEPS, 0, false);
+            steps(&mut hands, DRAW, 0, false);
             steps(&mut hands, needed - 1, 0, true);
             assert!(hands.aimed() < 1.0);
             steps(&mut hands, 5, 0, true);
@@ -306,12 +314,42 @@ mod tests {
     fn changing_weapons_ends_aiming() {
         let mut hands = hands([HEAVY, LIGHT]);
         steps(&mut hands, 60, 0, true);
-        steps(&mut hands, CHANGE_STEPS, 1, true);
+        steps(&mut hands, STOW, 1, true);
         assert_eq!((hands.out(), hands.raised(), hands.aimed()), (1, 0.0, 0.0));
-        steps(&mut hands, CHANGE_STEPS - 1, 1, true);
+        steps(&mut hands, DRAW - 1, 1, true);
         assert_eq!(hands.aimed(), 0.0, "not before it is out");
         steps(&mut hands, 10, 1, true);
         assert_eq!(hands.aimed(), 1.0);
+    }
+
+    #[test]
+    fn each_gun_takes_its_own_time_to_come_out_and_go_away() {
+        let slow = Some(Weapon {
+            draw: 45,
+            stow: 36,
+            ..PISTOL
+        });
+        let mut hands = hands([LIGHT, slow]);
+        steps(&mut hands, DRAW, 0, false);
+        assert_eq!(hands.raised(), 1.0);
+        steps(&mut hands, STOW + 44, 1, false);
+        assert!(hands.out() == 1 && hands.raised() < 1.0);
+        steps(&mut hands, 1, 1, false);
+        assert_eq!(hands.raised(), 1.0);
+        steps(&mut hands, 35, 0, false);
+        assert_eq!(hands.out(), 1);
+        steps(&mut hands, 1, 0, false);
+        assert_eq!((hands.out(), hands.raised()), (0, 0.0));
+    }
+
+    /// Whoever changes their mind has the first gun back in the time it was on its way.
+    #[test]
+    fn a_change_can_be_called_off() {
+        let mut hands = hands([LIGHT, HEAVY]);
+        steps(&mut hands, DRAW, 0, false);
+        steps(&mut hands, STOW / 2, 1, false);
+        steps(&mut hands, DRAW, 0, false);
+        assert_eq!((hands.out(), hands.raised()), (0, 1.0));
     }
 
     #[test]

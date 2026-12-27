@@ -130,6 +130,10 @@ pub struct Handling {
     pub eye: f32,
     /// From the one to the other.
     pub raise_ms: u32,
+    /// Taking it out, until it can be used, and putting it away. Together with the other
+    /// gun's they should stay shorter than a reload.
+    pub draw_ms: u32,
+    pub stow_ms: u32,
 }
 
 /// How a shot moves the gun itself at the hip: up, in degrees, and back, in metres.
@@ -235,6 +239,8 @@ impl Weapon {
             ("recoil.recover_ms", self.recoil.recover_ms),
             ("check_ms", self.check_ms),
             ("handling.raise_ms", self.handling.raise_ms),
+            ("handling.draw_ms", self.handling.draw_ms),
+            ("handling.stow_ms", self.handling.stow_ms),
         ]) {
             within(field, ms as f32, 1.0..=60_000.0)?;
         }
@@ -283,6 +289,8 @@ impl Weapon {
         let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
             aim_steps: steps(self.handling.raise_ms),
+            draw: steps(self.handling.draw_ms),
+            stow: steps(self.handling.stow_ms),
             magazine,
             loading,
             modes: [mode(0), mode(1)],

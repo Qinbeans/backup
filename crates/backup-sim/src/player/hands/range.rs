@@ -11,6 +11,8 @@ const MAGAZINE: Magazine = Magazine {
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
+    draw: 11,
+    stow: 11,
     magazine: MAGAZINE,
     loading: Loading::Magazines {
         out: 30,

@@ -34,9 +34,6 @@ const SWING_AIMED: f32 = 0.08;
 /// the seconds in which most of that light comes and goes.
 const LIT: f32 = 0.8;
 const LIT_IN: f32 = 0.12;
-/// How far down a gun is put away, in metres.
-const AWAY: f32 = 0.30;
-
 /// What there is to show at a moment.
 #[derive(Clone, Copy, Debug)]
 pub struct Holding {
@@ -142,11 +139,11 @@ fn moment(holding: &Holding) -> Moment {
     let (side, _) = (holding.walked / SWING * std::f32::consts::TAU).sin_cos();
     let swing = holding.swing * (1.0 + (SWING_AIMED - 1.0) * aimed);
     let swing = Vec3::new(side * 0.006, -(side * side) * 0.005, 0.0) * swing;
-    let lowered = Vec3::new(0.0, (1.0 - holding.raised).powi(2) * AWAY, 0.0);
     Moment {
         aimed,
         aiming: holding.aiming,
-        moved: swing - lowered,
+        moved: swing,
+        raised: holding.raised,
         thrown: holding.thrown,
         above: holding.above,
         nudged: holding.nudged,

@@ -24,6 +24,8 @@ const MAGAZINE: Magazine = Magazine {
 fn loadout() -> Loadout {
     let automatic = Weapon {
         aim_steps: 12,
+        draw: 27,
+        stow: 21,
         magazine: MAGAZINE,
         loading: Loading::Magazines {
             out: 30,
@@ -44,6 +46,8 @@ fn loadout() -> Loadout {
     };
     let pump = Weapon {
         aim_steps: 24,
+        draw: 42,
+        stow: 30,
         magazine: Magazine {
             kind: 0,
             holds: 5,
@@ -160,7 +164,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&11_315_718_519_809_537_458), 8_714_725_074_862_774_355)
+        (Some(&5_666_375_249_859_322_300), 7_447_109_714_478_582_128)
     );
 }
 

@@ -61,6 +61,8 @@ to 10.
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
   T looks the gun over, one side and then the other. Aiming or firing breaks off either one
   smoothly, and a shot waits until the gun is back in line. B changes the fire mode.
+- **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
+  out faster than a shotgun, and changing your mind halfway brings the first one back.
 - **The gun never refuses in silence.** If nothing happens, a word in the corner says why:
   "Empty", "No spare magazine".
 - **Short, lethal fights.** Two or three good hits kill you or most of them.

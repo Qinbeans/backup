@@ -59,7 +59,7 @@ packs/core/
     {"stage": "slide_forward", "ms": 300}
   ],
   "check_ms": 1300,
-  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200},
+  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350},
   "sounds": {"fire": "fire.ogg"}
 }
 ```
@@ -73,7 +73,7 @@ A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pell
   "name": "Bernard",
   "model": "bernard.vox",
   "tube": {"holds": 5, "shells": ["core:shells"]},
-  "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330}
+  "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500}
 }
 ```
 

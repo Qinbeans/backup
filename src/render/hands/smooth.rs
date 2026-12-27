@@ -20,6 +20,9 @@ use crate::content::models::{Piece, Placed};
 const TURNS: f32 = 16.0;
 const MOVES: f32 = 0.08;
 
+/// Steps after which any gun is out.
+const DRAWN: u16 = 60;
+
 /// What is held down, from this step on.
 type Then = (u16, fn(&mut Command));
 
@@ -165,6 +168,10 @@ struct Frame {
 fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
     let mut raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
     let mut carries = [Carry::default(), Carry::default()];
+    // It has to be out first.
+    for _ in 0..DRAWN {
+        raid.step(&Command::default());
+    }
     let mut fired = None;
     let mut before = raid.snapshot().player.hands;
     let mut frames = Vec::new();
@@ -228,6 +235,34 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                 }
             }
         }
+    }
+}
+
+/// One gun is only swapped for the other where nobody can see it.
+#[test]
+fn a_gun_is_out_of_sight_before_the_other_comes() {
+    let half = (FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        let frames = play(&gun, &plan, &[(5, other), (140, nothing)]);
+        let hidden = |frame: &Frame| {
+            let corners = plan.corners().into_iter();
+            let corners = corners.map(|corner| frame.carried.held.put(corner));
+            corners
+                .map(|seen| seen.y - seen.z * half)
+                .fold(f32::MIN, f32::max)
+                < 0.0
+        };
+        let change = frames
+            .windows(2)
+            .position(|pair| pair[0].out != pair[1].out);
+        let change = change.expect("it is changed");
+        let gone = frames.iter().filter(|frame| hidden(frame)).count();
+        assert!(
+            hidden(&frames[change]) && hidden(&frames[change + 1]),
+            "{gun:?}"
+        );
+        assert!((4..30).contains(&gone), "{gun:?} is gone for {gone} steps");
     }
 }
 

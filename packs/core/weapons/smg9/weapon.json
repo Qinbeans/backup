@@ -15,7 +15,7 @@
     {"stage": "slide_forward", "ms": 550}
   ],
   "check_ms": 1400,
-  "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.15, "raise_ms": 280},
+  "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.15, "raise_ms": 280, "draw_ms": 620, "stow_ms": 450},
   "places": {"sight": ["core:smg9_irons", "core:red_dot"]},
   "comes_with": {"sight": "core:smg9_irons"}
 }

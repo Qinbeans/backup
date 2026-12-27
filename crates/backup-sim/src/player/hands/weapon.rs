@@ -6,6 +6,9 @@ use super::Magazine;
 pub struct Weapon {
     /// From the hip to the eye. Bigger guns take longer.
     pub aim_steps: u16,
+    /// Taking it out, until it can be used, and putting it away.
+    pub draw: u16,
+    pub stow: u16,
     /// What is in it to begin with. A tube under the barrel counts as one that stays in.
     pub magazine: Magazine,
     pub loading: Loading,

@@ -113,6 +113,21 @@ impl Plan {
         self.shape.size[2] as f32 * VOXEL
     }
 
+    /// The corners of a box around it, in metres from the grip.
+    pub fn corners(&self) -> [Vec3; 8] {
+        let grip = self.shape.point("grip").unwrap_or_default();
+        std::array::from_fn(|corner| {
+            let end = |i: usize| {
+                if corner >> i & 1 == 1 {
+                    self.shape.size[i]
+                } else {
+                    0
+                }
+            };
+            metres(minus(std::array::from_fn(|i| end(i) as f32), grip))
+        })
+    }
+
     /// A named point, in metres from the grip.
     pub fn point(&self, name: &str) -> Option<Vec3> {
         let grip = self.shape.point("grip").unwrap_or_default();

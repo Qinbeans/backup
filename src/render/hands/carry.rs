@@ -38,6 +38,15 @@ const SHOWN_LEAST: f32 = 0.25;
 /// When the first side is there, when it goes, when the other is there, and when that goes,
 /// as parts of the whole.
 const SIDES: [f32; 4] = [0.17, 0.38, 0.62, 0.83];
+/// Where a gun goes to be put away, in metres from where it is held, apart from how far
+/// down, and how far its muzzle goes down and to the left and its top to the left on the way,
+/// in degrees.
+const STOWED: Vec3 = Vec3::new(0.05, 0.0, 0.03);
+const STOWED_TURN: [f32; 3] = [-38.0, 16.0, 24.0];
+/// How far below the edge of the view it ends, in metres.
+const STOWED_BELOW: f32 = 0.03;
+/// The part of taking it out in which it only comes up, before it starts to level.
+const LEVELS_AFTER: f32 = 0.22;
 /// How far the pump moves the whole gun back, in metres, and the part of it in which it is
 /// still jumping from the shot.
 const PUMPED: f32 = 0.05;
@@ -59,8 +68,10 @@ pub struct Moment {
     pub aimed: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
-    /// How far from there it is, by walking and by being taken out, in metres.
+    /// How far from there it is by walking, in metres.
     pub moved: Vec3,
+    /// How far it has been taken out, from 0 to 1.
+    pub raised: f32,
     /// How much of a shot's jump is left in it, from 1 to 0, and how many degrees it still
     /// points up.
     pub thrown: f32,
@@ -244,6 +255,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         above,
         nudged,
         moved,
+        raised,
         ..
     } = *now;
     let either = |[hip, eye]: [f32; 2]| hip + (eye - hip) * aimed;
@@ -256,10 +268,34 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         }
         _ => 0.0,
     };
+    // It is up before it is level, and tips before it goes down.
+    // Out of sight it goes fastest, or it would be gone for too long.
+    let lowered = (1.0 - raised).powf(1.7);
+    let tipped = 1.0 - eased((raised - LEVELS_AFTER) / (1.0 - LEVELS_AFTER));
+    let stowed = stowed_turn(tipped);
+    let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
     Placed {
-        turn: Rotation::about(0, up).then(gun.turn),
-        by: gun.by + moved + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
+        turn: Rotation::about(0, up).then(gun.turn).then(stowed),
+        by: gun.by + moved + away * lowered + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
     }
+}
+
+fn stowed_turn(part: f32) -> Rotation {
+    let [down, left, over] = STOWED_TURN.map(|degrees| degrees * part);
+    Rotation::about(2, over)
+        .then(Rotation::about(0, down))
+        .then(Rotation::about(1, left))
+}
+
+/// How far down a gun has to go to be out of sight: a short one not as far as a long one, or
+/// nothing would be seen for too long.
+fn down_to_stow(plan: &Plan) -> f32 {
+    let half = (super::FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
+    let above = plan.corners().map(|corner| {
+        let seen = plan.at_hip + STOWED + stowed_turn(1.0).turn(corner);
+        seen.y - seen.z * half
+    });
+    above.into_iter().fold(0.0, f32::max) + STOWED_BELOW
 }
 
 /// A piece that is `placed` in a gun, which is `held` by its grip. What it is `put` on is in
