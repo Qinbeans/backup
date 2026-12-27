@@ -5,3 +5,6 @@
 
 # So do the server's plans, because the backend is closed
 /docs/server/
+
+# Pictures for reviews stay on this computer: they would only fill up the repository
+/art/review/
