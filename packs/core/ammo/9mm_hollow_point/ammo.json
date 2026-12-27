@@ -2,6 +2,8 @@
   "_": "Opens up in what it hits, and hardly gets through anything.",
   "id": "9mm_hollow_point",
   "name": "9 mm hollow point",
+  "tags": ["ammo"],
+  "price": 90,
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 55,

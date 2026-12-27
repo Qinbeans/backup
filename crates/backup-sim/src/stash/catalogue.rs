@@ -31,6 +31,9 @@ pub struct Kind {
     /// What it weighs, without anything that is on it, and with all the rounds that it can be
     /// or hold.
     pub grams: u32,
+    /// What a new one costs: of loose rounds a full tile of them, and of a magazine one
+    /// with nothing in it.
+    pub price: u32,
     /// What it has to do with rounds, if anything.
     pub rounds: Option<Rounds>,
     /// What it can be worn as, if at all.

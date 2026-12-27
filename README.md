@@ -66,6 +66,12 @@ Attachments are fitted there too. Drag a red dot, a shell holder or the folding 
 gun: the guns that take it have a green frame. Click a gun to see what is on it, below the
 backpack, and drag that back onto the tiles to take it off.
 
+**Traders** are on the computer: choose **Terminal** in the main menu, then somebody, then **Buy**
+or **Sell**. You begin with 500 CR. What you buy goes into the stash, and what you sell comes out
+of its tiles, never from what you wear or have in the backpack. A gun, or a thing with something
+on it, is chosen a second time before it is sold. Long lists go on: walk on with the arrows, or
+click where it says more.
+
 `cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--aim` to
 look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start

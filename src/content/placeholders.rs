@@ -737,6 +737,38 @@ fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
     })
 }
 
+/// What the pack says of a thing: what a new one costs, and its tags.
+fn sheet(thing: &Thing) -> Result<(u32, Vec<String>)> {
+    let of = |price, tags| Ok((price, tags));
+    match (thing.loads, thing.model) {
+        (Some(Loads::Magazine(id, _)), _) => {
+            let magazine = pack::Magazine::load(id)?;
+            of(magazine.price, magazine.tags)
+        }
+        (Some(Loads::Rounds(id)), _) => {
+            let ammo = pack::Ammo::load(id)?;
+            of(ammo.price, ammo.tags)
+        }
+        (None, Some(folder)) if thing.worn == Some(Worn::Weapon) => {
+            let weapon = pack::Weapon::load(folder)?;
+            of(weapon.price, weapon.tags)
+        }
+        // Loot without a model has its file under its own name.
+        (None, folder) => {
+            let name = thing.id.trim_start_matches("placeholder:");
+            let folder = folder.map_or_else(|| format!("items/{name}"), str::to_owned);
+            let item = pack::Item::load(&folder)?;
+            of(item.price, item.tags)
+        }
+    }
+}
+
+/// Every kind that there is, with its tags.
+pub fn tagged() -> Result<Vec<(&'static str, Vec<String>)>> {
+    let all = THINGS.iter().map(|thing| Ok((thing.id, sheet(thing)?.1)));
+    all.collect()
+}
+
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
     let kinds = THINGS.iter().map(|thing| {
@@ -751,6 +783,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let kind = Kind {
             size: thing.size,
             grams: thing.grams,
+            price: sheet(thing)?.0,
             rounds: rounds(thing)?,
             worn: thing.worn,
             holds: thing.holds,

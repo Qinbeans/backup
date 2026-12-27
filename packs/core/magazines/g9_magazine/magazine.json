@@ -1,6 +1,8 @@
 {
   "id": "g9_magazine",
   "name": "G9 magazine",
+  "tags": ["magazine"],
+  "price": 60,
   "calibre": "core:9mm",
   "holds": 15,
   "part_of": "core:g9"

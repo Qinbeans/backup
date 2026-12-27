@@ -7,6 +7,7 @@ pub mod pages;
 mod radar;
 pub mod scene;
 pub mod screens;
+pub mod shop;
 pub mod stash;
 mod terminal;
 mod writing;

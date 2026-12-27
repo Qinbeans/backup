@@ -2,6 +2,8 @@
   "_": "The usual round.",
   "id": "9mm",
   "name": "9 mm ball",
+  "tags": ["ammo"],
+  "price": 60,
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 40,

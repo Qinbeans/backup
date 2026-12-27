@@ -2,6 +2,8 @@
   "_": "A hard core, which makes a small hole.",
   "id": "9mm_armour_piercing",
   "name": "9 mm armour piercing",
+  "tags": ["ammo"],
+  "price": 180,
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 29,

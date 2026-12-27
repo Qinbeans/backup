@@ -1,6 +1,7 @@
 {
   "id": "finger_stop",
   "name": "Finger stop",
+  "price": 90,
   "tags": ["attachment"],
   "model": "finger_stop.vox",
   "changes": {"raise_ms": 0.92, "recoil": 0.95}

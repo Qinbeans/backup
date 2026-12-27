@@ -14,11 +14,13 @@ pub struct Item {
     _comment: Option<Value>,
     pub id: String,
     pub name: String,
+    /// What a new one costs.
+    pub price: u32,
     #[serde(default)]
     pub tags: Vec<String>,
-    /// Beside this file. Its point with the name of a place on a gun goes there, and if it
+    /// Beside this file, if it has one. Its point with the name of a place on a gun goes there, and if it
     /// has an `aim` point too, that is where one looks from then on.
-    pub model: String,
+    pub model: Option<String>,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
     #[serde(default)]
@@ -212,7 +214,9 @@ impl Item {
         ensure!(stops <= 100, "{shown}: armour.stops is over 100");
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);
         ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
-        file::beside(&path, &item.model).with_context(|| format!("{shown}: model"))?;
+        if let Some(model) = &item.model {
+            file::beside(&path, model).with_context(|| format!("{shown}: model"))?;
+        }
         Ok(item)
     }
 

@@ -2,6 +2,8 @@
   "_": "One heavy lump. It goes through soft armour, and kicks more.",
   "id": "slug",
   "name": "Slug",
+  "tags": ["ammo"],
+  "price": 100,
   "calibre": "core:12g",
   "pellets": 1,
   "damage": 95,

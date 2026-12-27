@@ -2,6 +2,8 @@
   "_": "Many small pellets: hardest on bare skin, stopped by almost anything.",
   "id": "no_4_buck",
   "name": "No. 4 buck",
+  "tags": ["ammo"],
+  "price": 70,
   "calibre": "core:12g",
   "pellets": 27,
   "damage": 6,

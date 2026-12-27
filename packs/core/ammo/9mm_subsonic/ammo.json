@@ -2,6 +2,8 @@
   "_": "Slower than sound, so much quieter, most of all with a silencer.",
   "id": "9mm_subsonic",
   "name": "9 mm subsonic",
+  "tags": ["ammo"],
+  "price": 100,
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 36,

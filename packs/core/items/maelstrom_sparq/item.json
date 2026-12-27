@@ -1,6 +1,7 @@
 {
   "id": "maelstrom_sparq",
   "name": "Maelstrom sparq",
+  "price": 520,
   "tags": ["attachment"],
   "model": "maelstrom_sparq.vox",
   "dot": {"glass": [14, 14], "light": [255, 36, 20]},

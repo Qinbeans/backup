@@ -492,8 +492,9 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **It has a rhythm:** a short start-up of scrolling lines the first time, skipped by any key; text
   that types itself in quickly; a blinking cursor; clicks and a hum. It never makes you wait.
 - **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
-  of each thing, and the chosen one is shown large beside it, turning slowly, with its radar diagram if it
-  is a gun, its size in tiles and its price.
+  of each thing, and the chosen one is shown large beside it, turning slowly, with its size in tiles
+  and its price; magazines and rounds are their still pictures. A radar diagram for guns is still to
+  come.
 - **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
   from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
   line by line, quickly. Things keep enough of their own colour to be told apart.
@@ -502,9 +503,25 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **Mouse and keyboard both work**, as in the other menus. There are no commands to type.
 - **Traders** are strangers: a call sign, what they deal in, and a line or two of talk. Each
   buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.
+- **Buying and selling** (decided by Ryan) is for money, called CR, which is kept with the stash. A
+  new player has 500. A trader's page has Buy and Sell. What is bought goes into the stash at once:
+  magazines full of ball, guns with the parts they come with, and loose rounds onto tiles that have
+  room first. The list stays open, to buy again. Sell lists only what lies on the tiles of the stash
+  and what that trader takes, with things that are the same on one row. Guns, and things with
+  something on them, are chosen twice. The numbers below are a proposal.
+- **A thing is worth** what it costs new, and its rounds in proportion, and everything fitted to it.
+
+  | Trader | Sells | Buys | Asks | Pays |
+  | --- | --- | --- | --- | --- |
+  | NIGHT NURSE | medicine | medicine | 100% | 50% |
+  | FOREMAN | guns, magazines, rounds, parts | the same | 100% | 40% |
+  | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
+  | ACTUARY | insurance, which is WIP | nothing | | |
+
 - **Market** is players selling to each other. It is WIP until phase 6. Until
   then the tab says NO CARRIER, with Back, which is the WIP screen in the terminal's own words.
 - **Your stash is beside the list**, in the same tiles, so you see what you own and whether a thing fits.
+  Still to come.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
 a hold-to-check for the magazine; the lift's countdown on the lift itself.
@@ -579,7 +596,7 @@ tools/                   scripts for development, such as drawing placeholder te
 
 ## Not in the first version
 
-Traders with quests, attachments other than the red dot, several maps, and the workshop.
+Traders with quests, insurance, attachments other than the red dot, several maps, and the workshop.
 
 ## Decided
 

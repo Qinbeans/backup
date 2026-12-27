@@ -19,13 +19,19 @@ pub const WIDE: f32 = 216.0;
 pub const METRES: f32 = 0.001_87;
 /// Of the chosen thing. All pictures start and end between two strips.
 pub const LARGE: Area = Area {
-    x: 158.0,
-    y: 78.0,
-    wide: 108.0,
-    high: 72.0,
+    x: 202.0,
+    y: 68.0,
+    wide: 66.0,
+    high: 56.0,
 };
 /// What is said about it, below.
-pub const ABOUT: f32 = 156.0;
+pub const ABOUT: f32 = 128.0;
+/// Whose list it is, and how much money there is.
+pub const HEADER: f32 = 54.0;
+/// What happened last, at the foot of a list.
+pub const SAID: f32 = 177.0;
+/// How wide a name of the list is lit.
+pub const NAMES: f32 = 124.0;
 /// Of the chosen trader.
 pub const FACE: Area = Area {
     x: LEFT,
@@ -33,7 +39,7 @@ pub const FACE: Area = Area {
     wide: 52.0,
     high: 48.0,
 };
-/// How wide the list of things for sale is, without their pictures.
+/// How wide the rows of a trader's page are.
 pub const LIST: f32 = 68.0;
 
 /// The small picture in a row of a list.
@@ -41,7 +47,7 @@ pub fn small(row_top: f32) -> Area {
     Area {
         x: LEFT,
         y: row_top,
-        wide: 28.0,
+        wide: 22.0,
         high: 12.0,
     }
 }

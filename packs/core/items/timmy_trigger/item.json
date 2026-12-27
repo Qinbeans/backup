@@ -1,6 +1,7 @@
 {
   "id": "timmy_trigger",
   "name": "Timmy trigger",
+  "price": 240,
   "tags": ["attachment"],
   "model": "timmy_trigger.vox",
   "changes": {"aimed": 0.85}

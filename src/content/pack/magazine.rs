@@ -14,6 +14,10 @@ pub struct Magazine {
     _comment: Option<Value>,
     pub id: String,
     pub name: String,
+    /// What a new one costs, without rounds.
+    pub price: u32,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub calibre: String,
     /// How many rounds.
     pub holds: u8,

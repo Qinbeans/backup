@@ -8,7 +8,9 @@ mod packing;
 mod place;
 mod quick;
 mod rounds;
+mod trade;
 
 pub use catalogue::{Catalogue, Item, Kind, Mount, Rounds, Size};
 pub use packing::{Id, Packed, Refusal, Stash};
 pub use place::{Grid, Place, Slot, Worn};
+pub use trade::{Denied, asked, paid};

@@ -15,6 +15,10 @@ pub struct Ammo {
     _comment: Option<Value>,
     pub id: String,
     pub name: String,
+    /// What a full tile of them costs.
+    pub price: u32,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub calibre: String,
     /// How many fly out of one.
     pub pellets: u8,

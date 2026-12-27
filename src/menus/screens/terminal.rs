@@ -4,11 +4,15 @@
 use backup_sim::character::{Character, Record, Stat, Stats};
 
 use super::{Act, Page, Row, Screen};
-use crate::content::traders::{Good, TRADERS, Trader};
+use crate::content::traders::{self, Trader};
 
 /// Longer lines would run off the glass.
 #[cfg(test)]
 pub const LONGEST: usize = 32;
+/// Rows of things to buy or sell that are on the glass at once.
+pub const WINDOW: usize = 6;
+/// More traders than this scroll, so that there is room below them.
+const TRADERS_AT_ONCE: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -56,9 +60,18 @@ pub fn page(tab: Tab) -> Page {
             let open = |(i, trader): (usize, &Trader)| {
                 Row::Choice(trader.call_sign, Act::Open(Screen::Trader(i)))
             };
-            let mut rows: Vec<Row> = TRADERS.iter().enumerate().map(open).collect();
+            let mut rows: Vec<Row> = traders::all().iter().enumerate().map(open).collect();
             rows.push(back);
-            on_the_glass(Vec::new(), rows)
+            let page = on_the_glass(Vec::new(), rows);
+            if page.rows.len() <= TRADERS_AT_ONCE + 1 {
+                return page;
+            }
+            Page {
+                window: TRADERS_AT_ONCE,
+                // Below the rule, with room to say that there is more above.
+                body: (page.body.0, 62.0),
+                ..page
+            }
         }
         Tab::Market => {
             let lines = [
@@ -166,35 +179,53 @@ pub fn record(record: &Record) -> [(&'static str, String); 7] {
     ]
 }
 
-/// One of the traders, by its place in the list, and what it sells.
+/// One of the traders, by its place in the list. How much money there is goes below the
+/// first line.
 pub fn trader(index: usize) -> Page {
-    let trader = &TRADERS[index];
-    let mut lines = vec![format!("{}: {}", trader.call_sign, trader.deals_in)];
-    let order =
-        |(i, good): (usize, &Good)| Row::Choice(good.name, Act::Open(Screen::Order(index, i)));
-    let mut rows: Vec<Row> = trader.sells.iter().enumerate().map(order).collect();
-    rows.push(Row::Choice("Back", Act::Back));
-    if trader.sells.is_empty() {
-        lines.extend([String::new(), "WIP: NOTHING FOR SALE YET".into()]);
-        return on_the_glass(lines, rows);
+    let back = Row::Choice("Back", Act::Back);
+    let Some(trader) = traders::all().get(index) else {
+        return on_the_glass(Vec::new(), vec![back]);
+    };
+    let mut lines = vec![
+        format!("{}: {}", trader.call_sign, trader.deals_in),
+        String::new(),
+    ];
+    let mut rows = Vec::new();
+    if !trader.sells.is_empty() {
+        rows.push(Row::Choice("Buy", Act::Open(Screen::Buy(index))));
     }
+    if !trader.takes.is_empty() {
+        rows.push(Row::Choice("Sell", Act::Open(Screen::Sell(index))));
+    }
+    if rows.is_empty() {
+        lines.push("WIP: NOTHING FOR SALE YET".into());
+    }
+    rows.push(back);
     Page {
-        // The large picture is not part of the list.
         reach: 100.0,
         ..on_the_glass(lines, rows)
     }
 }
 
-/// What a trader says when one wants to buy.
-pub fn order(trader: usize, good: usize) -> Page {
-    let good = &TRADERS[trader].sells[good];
-    let lines = vec![good.name.into(), "WIP: NO BUYING".into()];
-    on_the_glass(lines, vec![Row::Choice("Back", Act::Back)])
+/// The list of what can be bought or sold. Its rows are given to it when it is open.
+pub fn deals() -> Page {
+    Page {
+        rows: vec![Row::Choice("Back", Act::Back)],
+        // Beside the small pictures, and as far as the large one.
+        body: (78.0, 77.0),
+        reach: 120.0,
+        window: WINDOW,
+        ..Page::default()
+    }
 }
 
 /// Whether a line is written in amber.
 pub fn warns(line: &str) -> bool {
-    line == "NO CARRIER" || line.starts_with("WIP") || line.ends_with("TO SPEND")
+    let refused = ["NOT ", "NO ROOM", "AGAIN", "NOTHING"];
+    line == "NO CARRIER"
+        || line.starts_with("WIP")
+        || line.ends_with("TO SPEND")
+        || refused.iter().any(|start| line.starts_with(start))
 }
 
 #[cfg(test)]
@@ -229,16 +260,11 @@ mod tests {
 
     #[test]
     fn every_line_fits_on_the_glass() {
-        let traders = (0..TRADERS.len()).map(trader);
+        let traders = (0..traders::all().len()).map(trader);
         for page in Tab::ALL.map(page).into_iter().chain(traders) {
             for line in page.lines {
                 assert!(line.len() <= LONGEST, "{line}");
             }
-        }
-        for trader in TRADERS {
-            // They stand in two columns.
-            assert!(trader.call_sign.len() <= 12, "{trader:?}");
-            assert!(trader.deals_in.len() <= 15, "{trader:?}");
         }
     }
 }

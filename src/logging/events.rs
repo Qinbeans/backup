@@ -61,6 +61,9 @@ pub const POINT_SPENT: &str = "point_spent";
 /// On a body.
 pub const THING_FOUND: &str = "thing_found";
 pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
+/// From a trader, and to one: `kind`, `price`, and the `money` that is left.
+pub const THING_BOUGHT: &str = "thing_bought";
+pub const THING_SOLD: &str = "thing_sold";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

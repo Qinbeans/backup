@@ -1,6 +1,5 @@
 //! What the traders' cameras froze on, 26 by 24 voxels each. None of them quite shows a face.
 
-use crate::content::traders::TRADERS;
 use crate::render::voxel::boxes::{Part, Shade};
 
 const WALL: Shade = [46, 50, 48];
@@ -59,5 +58,20 @@ const ACTUARY: &[Part] = &[
     ([4, 4, 5], [12, 6, 7], LINEN),
 ];
 
-/// In the order of the list of traders.
-pub const FACES: [&[Part]; TRADERS.len()] = [NURSE, FOREMAN, MAGPIE, ACTUARY];
+/// For a trader whose camera shows nothing.
+const NOBODY: &[Part] = &[
+    ([0, 0, 0], [26, 24, 1], WALL),
+    ([9, 9, 1], [17, 18, 3], BLACK),
+    ([5, 0, 1], [21, 8, 3], BLACK),
+];
+
+/// What the camera of the trader of that id froze on.
+pub fn of(id: &str) -> &'static [Part] {
+    match id {
+        "night_nurse" => NURSE,
+        "foreman" => FOREMAN,
+        "magpie" => MAGPIE,
+        "actuary" => ACTUARY,
+        _ => NOBODY,
+    }
+}

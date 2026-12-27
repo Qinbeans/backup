@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
 use backup_sim::player::{KINDS, Magazine};
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Packed, Place, Size, Slot, Stash};
+use backup_sim::stash::{Catalogue, Denied, Grid, Id, Item, Packed, Place, Size, Slot, Stash};
 use serde::{Deserialize, Serialize};
 
 use super::file;
@@ -30,9 +30,19 @@ fn present_name(kind: String) -> String {
     renamed.map_or(kind, |(_, new)| (*new).into())
 }
 
+/// What a new player has, and whoever saved before there was money.
+const FIRST_MONEY: u32 = 500;
+
 #[derive(Serialize, Deserialize)]
 struct Saved {
+    /// In the same file as the things, so that neither is ever lost without the other.
+    #[serde(default = "first_money")]
+    money: u32,
     things: Vec<Thing>,
+}
+
+fn first_money() -> u32 {
+    FIRST_MONEY
 }
 
 #[derive(Serialize, Deserialize)]
@@ -95,6 +105,8 @@ pub struct Stock {
 pub struct Locker {
     pub stash: Stash,
     pub catalogue: Catalogue,
+    /// What the player can spend. It stays at home.
+    pub money: u32,
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
@@ -119,6 +131,7 @@ impl Locker {
         Ok(Self {
             stash: placeholders::first_stash(&catalogue)?,
             catalogue,
+            money: FIRST_MONEY,
             unknown: BTreeSet::new(),
             path: None,
         })
@@ -134,7 +147,7 @@ impl Locker {
     fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
-            Ok(Some(stash)) => locker.stash = stash,
+            Ok(Some((stash, money))) => (locker.stash, locker.money) = (stash, money),
             Ok(None) => {}
             Err(error) => {
                 file::failed(&error);
@@ -248,6 +261,7 @@ impl Locker {
         Ok(Self {
             stash,
             catalogue: self.catalogue.clone(),
+            money: 0,
             unknown: BTreeSet::new(),
             path: None,
         })
@@ -291,6 +305,28 @@ impl Locker {
         Ok(())
     }
 
+    /// Buy a new thing for `asks` percent of its value, with what it comes with on it.
+    /// Returns what it cost.
+    pub fn buy(&mut self, kind: &str, asks: u16) -> Result<u32, Denied> {
+        let with = placeholders::comes_with(kind).map_err(|_| Denied::Unknown)?;
+        let parts: Vec<_> = with
+            .iter()
+            .map(|(name, part)| (name.as_str(), *part))
+            .collect();
+        let (money, catalogue) = (&mut self.money, &self.catalogue);
+        let price = self.stash.buy(money, kind, &parts, asks, catalogue)?;
+        self.save();
+        Ok(price)
+    }
+
+    /// Sell what lies in the stash for `pays` percent of its value. Returns what was paid.
+    pub fn sell(&mut self, id: Id, pays: u16) -> Result<u32, Denied> {
+        let (money, catalogue) = (&mut self.money, &self.catalogue);
+        let price = self.stash.sell(money, id, pays, catalogue)?;
+        self.save();
+        Ok(price)
+    }
+
     pub fn save(&self) {
         let Some(path) = &self.path else { return };
         let things = self.stash.things().filter_map(|(id, packed)| {
@@ -305,7 +341,8 @@ impl Locker {
             })
         });
         let things = things.collect();
-        if let Err(error) = file::write(path, &Saved { things }) {
+        let money = self.money;
+        if let Err(error) = file::write(path, &Saved { money, things }) {
             file::failed(&error);
         }
     }
@@ -322,8 +359,8 @@ fn add(
 }
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
-fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Stash>> {
-    let Some(Saved { mut things }) = file::read(path)? else {
+fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
+    let Some(Saved { money, mut things }) = file::read(path)? else {
         return Ok(None);
     };
     // Worn things first: without the backpack there is no room in it.
@@ -357,7 +394,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Stash>> {
             placeholders::fit(&mut stash, id, &name, &present_name(on), catalogue)?;
         }
     }
-    Ok(Some(stash))
+    Ok(Some((stash, money)))
 }
 
 #[cfg(test)]
@@ -525,6 +562,57 @@ mod tests {
         assert!(find(&locker, "medkit").is_none());
         assert_eq!(locker.kit().armour, ["items/vest"]);
         assert_eq!(locker.kit().weapons, pack.kit().weapons);
+    }
+
+    #[test]
+    fn money_is_saved_with_the_things_and_old_saves_get_some() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(&path, r#"{"things": []}"#).unwrap();
+        let mut locker = Locker::at(path.clone()).unwrap();
+        assert_eq!(locker.money, FIRST_MONEY);
+        assert_eq!(Locker::unsaved().unwrap().money, 500);
+
+        // To the last credit, and back.
+        locker.money = 450;
+        assert_eq!(locker.buy("placeholder:g9", 100), Ok(450));
+        let again = Locker::at(path.clone()).unwrap();
+        assert_eq!((again.money, again.stash.things().count()), (0, 1));
+        let refused = locker.buy("placeholder:bandage", 100);
+        assert_eq!(refused, Err(Denied::NotEnough));
+        let (id, _) = locker.stash.things().next().unwrap();
+        assert_eq!(locker.sell(id, 40), Ok(180));
+        let again = Locker::at(path.clone()).unwrap();
+        assert_eq!((again.money, again.stash.things().count()), (180, 0));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_bought_is_as_it_comes() {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.money = u32::MAX;
+        for (kind, _) in placeholders::tagged().unwrap() {
+            locker.stash = Stash::new(placeholders::STASH_SIZE);
+            locker.buy(kind, 100).unwrap();
+            let (id, packed) = locker.stash.things().next().unwrap();
+            assert_eq!(packed.item, locker.catalogue.new_item(kind));
+            let on = locker
+                .stash
+                .fitted(id)
+                .map(|(_, _, p)| p.item.kind.as_str());
+            let comes_with = placeholders::comes_with(kind).unwrap();
+            assert!(on.eq(comes_with.values().copied()), "{kind}");
+        }
+    }
+
+    #[test]
+    fn money_stays_at_home() {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.money = 77;
+        let pack = locker.taken_along(Size::new(5, 4)).unwrap();
+        locker.bring_home(&pack).unwrap();
+        assert_eq!((locker.money, pack.money), (77, 0));
     }
 
     #[test]

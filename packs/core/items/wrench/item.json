@@ -1,5 +1,6 @@
 {
   "id": "wrench",
   "name": "Wrench",
+  "price": 50,
   "model": "wrench.vox"
 }

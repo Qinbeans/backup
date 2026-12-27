@@ -5,10 +5,11 @@ use super::layout::{self, COLUMN, DETAILS, LEFT, PROMPT, RULE, TABS_TOP, WIDE};
 use super::session::{START_UP, Session};
 use super::{character, pictures};
 use crate::content::placeholders;
-use crate::content::traders::{Good, TRADERS};
+use crate::content::traders::{self, MONEY};
 use crate::menus::boxes::{Area, Boxes};
 use crate::menus::pages::{LINE, Pages};
-use crate::menus::screens::{Screen, Tab, terminal};
+use crate::menus::screens::{Row, Screen, Tab, terminal};
+use crate::menus::shop::Counter;
 use crate::menus::writing::Writing;
 
 pub(super) const DARK: Color = Color::rgb(6, 20, 12);
@@ -62,7 +63,11 @@ impl View {
     /// `time`, in seconds, makes things blink and roll.
     pub fn show(
         &mut self,
-        (pages, session, character): (&Pages, &Session, &Character),
+        ((pages, session, counter), character, money): (
+            (&Pages, &Session, &Counter),
+            &Character,
+            u32,
+        ),
         writing: &mut Writing,
         width: f32,
         time: f32,
@@ -79,7 +84,7 @@ impl View {
         };
         let places = match session.starting() {
             Some(_) => Vec::new(),
-            None => pictures::places(pages),
+            None => pictures::places(pages, counter),
         };
         for strip in layout::strips(2.0) {
             for part in layout::beside(strip, &places) {
@@ -97,7 +102,7 @@ impl View {
                 (left, TABS_TOP + count as f32 * LINE)
             }
             None => {
-                self.page(pages, session, writing, shift);
+                self.page((pages, session, counter), money, writing, shift);
                 match pages.screen() {
                     Screen::Terminal(Tab::Character) => {
                         character::stats(&mut self.below, writing, pages, character, shift);
@@ -105,7 +110,9 @@ impl View {
                     Screen::Records => character::records(writing, pages, character, shift),
                     _ => {}
                 }
-                (left + 12.0, PROMPT)
+                // Back stands after the prompt on a long list.
+                let after = if pages.page().window > 0 { 6.0 } else { 12.0 };
+                (left + after, PROMPT)
             }
         };
         if time.fract() < 0.6 {
@@ -116,7 +123,13 @@ impl View {
         self.glass(shift, time);
     }
 
-    fn page(&mut self, pages: &Pages, session: &Session, writing: &mut Writing, shift: f32) {
+    fn page(
+        &mut self,
+        (pages, session, counter): (&Pages, &Session, &Counter),
+        money: u32,
+        writing: &mut Writing,
+        shift: f32,
+    ) {
         let left = LEFT + shift;
         let open = pages.screen();
         let current = open.tab();
@@ -135,25 +148,63 @@ impl View {
             let color = if terminal::warns(line) { AMBER } else { GREEN };
             writing.plain(typist.type_out(line), left, pages.line_top(i), color);
         }
+        let traders = traders::all();
         let list = open == Screen::Terminal(Tab::Traders);
-        let sells = match open {
-            Screen::Trader(trader) => TRADERS[trader].sells,
-            _ => &[],
+        let dealing = match open {
+            Screen::Buy(index) => Some((index, "BUY")),
+            Screen::Sell(index) => Some((index, "SELL")),
+            _ => None,
         };
+        if let Some((index, what)) = dealing {
+            let who = traders.get(index).map_or("", |trader| trader.call_sign);
+            let header = format!("{who}  {what}");
+            writing.plain(typist.type_out(&header), left, layout::HEADER, GREEN);
+            let money = format!("{money} {MONEY}");
+            let x = layout::LARGE.x + shift;
+            writing.plain(&money, x, layout::HEADER, AMBER);
+            if counter.offers().is_empty() {
+                let nothing = "NOTHING HERE THAT I TAKE";
+                writing.plain(typist.type_out(nothing), left, pages.row_top(0), AMBER);
+            }
+            let said = counter.said();
+            let color = if terminal::warns(said) { AMBER } else { GREEN };
+            writing.plain(said, left, layout::SAID, color);
+        }
+        // That a long list goes on.
+        for (below, more) in [false, true].into_iter().zip(pages.more()) {
+            if more {
+                let edge = pages.edge(below);
+                let words = if below { "v  more  v" } else { "^  more  ^" };
+                writing.plain(words, edge.x + 46.0, edge.y + 1.0, FAINT);
+            }
+        }
+        let rows = pages.page().rows.len();
         for (i, row) in pages.page().rows.iter().enumerate() {
+            if !pages.shows(i) {
+                continue;
+            }
             let (y, chosen) = (pages.row_top(i), i == pages.selected());
-            let good = sells.get(i);
-            // Beside its picture, and not under the large one.
-            let (left, wide) = match open {
-                Screen::Trader(_) if !sells.is_empty() => {
-                    (left + layout::small(y).wide + 6.0, layout::LIST)
-                }
-                Screen::Order(..) => (left, layout::LIST),
-                Screen::Terminal(Tab::Character) => (left, character::LIST),
-                _ => (left, WIDE),
+            let (x, mut wide) = match (open, pages.page().window) {
+                (Screen::Terminal(Tab::Character), _) => (left, character::LIST),
+                (Screen::Trader(_), _) => (left, layout::LIST),
+                _ => (pages.row_left(i), WIDE),
             };
-            if let Some(good) = good.filter(|good| good.model().is_none()) {
-                self.tiles(good, layout::small(y), shift);
+            let offer = match row {
+                Row::Deal(n) => counter.offers().get(*n),
+                _ => None,
+            };
+            let words = match (row, offer) {
+                (Row::Deal(_), Some(offer)) => offer.label.as_str(),
+                _ => row.label(),
+            };
+            if let Some(offer) = offer {
+                wide = layout::NAMES;
+                if offer.picture.is_none() {
+                    self.tiles(&offer.kind, layout::small(y), shift);
+                }
+            } else if pages.page().window > 0 && i + 1 == rows {
+                // Back, beside the prompt.
+                wide = 36.0;
             }
             let mut color = GREEN;
             if chosen {
@@ -161,7 +212,7 @@ impl View {
                 let high = LINE - 1.0;
                 self.below.fill(
                     Area {
-                        x: left - 4.0,
+                        x: x - 4.0,
                         y,
                         wide,
                         high,
@@ -171,37 +222,37 @@ impl View {
                 color = DARK;
             }
             let y = y + 2.0;
-            writing.plain(typist.type_out(row.label()), left, y, color);
-            if let Some(trader) = TRADERS.get(i).filter(|_| list) {
+            writing.plain(typist.type_out(words), x, y, color);
+            if let Some(trader) = traders.get(i).filter(|_| list) {
                 let words = typist.type_out(trader.deals_in);
                 let color = if chosen { DARK } else { FAINT };
                 writing.plain(words, COLUMN + shift, y, color);
             }
         }
-        if list {
-            self.rule(left, DETAILS - 6.0);
-            let nobody = ["Hang up.", ""];
-            let beside = match pages.selected() < TRADERS.len() {
-                true => left + layout::FACE.wide + 8.0,
-                false => left,
+        // Who is on the line, on the list of them and on their own pages.
+        let speaker = match open {
+            Screen::Terminal(Tab::Traders) => Some(pages.selected()),
+            Screen::Trader(index) => Some(index),
+            _ => None,
+        };
+        if let Some(speaker) = speaker {
+            self.rule(left, DETAILS - 4.0);
+            let trader = traders.get(speaker);
+            let beside = match trader {
+                Some(_) => left + layout::FACE.wide + 8.0,
+                None => left,
             };
-            let says = TRADERS.get(pages.selected()).map_or(nobody, |t| t.says);
+            let says = trader.map_or(["Hang up.", ""], |trader| trader.says);
             for (i, line) in says.into_iter().enumerate() {
-                let y = DETAILS + i as f32 * LINE;
+                let y = DETAILS + 2.0 + i as f32 * LINE;
                 writing.plain(typist.type_out(line), beside, y, FAINT);
             }
         }
-        if let Some((trader, good)) = pictures::chosen(pages) {
-            let good = &TRADERS[trader].sells[good];
-            if good.model().is_none() {
-                self.tiles(good, layout::LARGE, shift);
+        if let Some(offer) = pictures::chosen(pages, counter) {
+            if offer.picture.is_none() {
+                self.tiles(&offer.kind, layout::LARGE, shift);
             }
-            let size = placeholders::size(good.kind);
-            let about = [
-                format!("{} x {} tiles", size.wide, size.high),
-                format!("PRICE {}", good.price),
-            ];
-            for (i, line) in about.iter().enumerate() {
+            for (i, line) in offer.about.iter().enumerate() {
                 let y = layout::ABOUT + i as f32 * LINE;
                 writing.plain(line, layout::LARGE.x + shift, y, GREEN);
             }
@@ -211,11 +262,11 @@ impl View {
     }
 
     /// Stands in for the picture of a thing without a model: the tiles it takes up.
-    fn tiles(&mut self, good: &Good, place: Area, shift: f32) {
-        let size = placeholders::size(good.kind);
+    fn tiles(&mut self, kind: &str, place: Area, shift: f32) {
+        let size = placeholders::size(kind);
         let (wide, high) = (f32::from(size.wide), f32::from(size.high));
         let tile = (place.high / high).min(place.wide / wide).min(24.0).floor();
-        let [r, g, b] = placeholders::looks(good.kind).color;
+        let [r, g, b] = placeholders::looks(kind).color;
         for x in 0..size.wide {
             for y in 0..size.high {
                 let area = Area {

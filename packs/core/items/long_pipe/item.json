@@ -1,6 +1,7 @@
 {
   "id": "long_pipe",
   "name": "Long pipe",
+  "price": 320,
   "tags": ["attachment"],
   "model": "long_pipe.vox",
   "changes": {"speed": 1.06, "aimed": 0.75, "hip": 0.95, "raise_ms": 1.1, "draw_ms": 1.1}

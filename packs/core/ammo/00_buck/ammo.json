@@ -2,6 +2,8 @@
   "_": "12 gauge 00 buck: nine big pellets. What one round throws, and how many of them one tile holds. damage and penetration: of each pellet or bullet; armour rated below the penetration is gone through. speed: metres a second from the barrel of a gun that this is the usual round of. pattern, recoil and loud: times the gun's own.",
   "id": "00_buck",
   "name": "00 buck",
+  "tags": ["ammo"],
+  "price": 80,
   "calibre": "core:12g",
   "pellets": 9,
   "damage": 16,

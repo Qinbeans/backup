@@ -2,6 +2,8 @@
   "_": "Small steel darts, which go through all but the heaviest.",
   "id": "flechette",
   "name": "Flechette",
+  "tags": ["ammo"],
+  "price": 200,
   "calibre": "core:12g",
   "pellets": 18,
   "damage": 7,

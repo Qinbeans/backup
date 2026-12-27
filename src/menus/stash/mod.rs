@@ -10,4 +10,5 @@ mod view;
 mod work;
 
 pub use drag::Drag;
+pub use pictures::Shown;
 pub use view::{SAID, View, Words};

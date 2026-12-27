@@ -1,6 +1,7 @@
 {
   "id": "combat_helmet",
   "name": "Combat helmet",
+  "price": 900,
   "tags": ["armour"],
   "model": "combat_helmet.vox",
   "armour": {"limb": "head", "stops": 100, "holds": 70, "rating": 26}

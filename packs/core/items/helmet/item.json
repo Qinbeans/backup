@@ -2,6 +2,7 @@
   "_": "armour: which limb it covers, what share of a hit it stops, in percent, how much damage it can stop in all until it is broken, and its rating: what pierces more than that goes through and loses only a fifth of that share, and what has less than half of it is stopped better and wears it less.",
   "id": "helmet",
   "name": "Helmet",
+  "price": 520,
   "tags": ["armour"],
   "model": "helmet.vox",
   "armour": {"limb": "head", "stops": 100, "holds": 40, "rating": 22}

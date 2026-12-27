@@ -36,8 +36,9 @@ struct Picture {
     key: String,
 }
 
+/// What a picture of a thing is made from.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Shown {
+pub enum Shown {
     /// With what is on it.
     Model(Gun),
     /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
@@ -45,20 +46,41 @@ enum Shown {
 }
 
 impl Shown {
-    fn of(id: Id, locker: &Locker) -> Option<Self> {
+    /// Of a thing in the stash, if it has been modelled.
+    pub fn of(id: Id, locker: &Locker) -> Option<Self> {
         let item = &locker.stash.get(id)?.item;
+        Self::stills(&item.kind, item.count).or_else(|| locker.gun(id).map(Self::Model))
+    }
+
+    /// Of one as it is bought.
+    pub fn new_of(kind: &str) -> Option<Self> {
+        // All that matters of the rounds in a new one is that there are some.
+        Self::stills(kind, 1).or_else(|| {
+            let folder = placeholders::looks(kind).model?;
+            let with = placeholders::comes_with(kind).unwrap_or_default();
+            let fitted = with
+                .into_iter()
+                .filter_map(|(place, part)| Some((place, placeholders::looks(part).model?)));
+            Some(Self::Model(Gun {
+                folder,
+                fitted: fitted.collect(),
+            }))
+        })
+    }
+
+    /// Of magazines and loose rounds, which have still pictures.
+    fn stills(kind: &str, count: u16) -> Option<Self> {
         let folder = |kind: &str, id: &str| Some(format!("{kind}/{}", id.strip_prefix("core:")?));
-        match placeholders::loads(&item.kind) {
-            Some(Loads::Magazine(magazine, round)) => {
-                let round = folder("ammo", round).filter(|_| item.count > 0);
+        match placeholders::loads(kind)? {
+            Loads::Magazine(magazine, round) => {
+                let round = folder("ammo", round).filter(|_| count > 0);
                 Some(Self::Still(folder("magazines", magazine)?, round))
             }
-            Some(Loads::Rounds(round)) => Some(Self::Still(folder("ammo", round)?, None)),
-            None => locker.gun(id).map(Self::Model),
+            Loads::Rounds(round) => Some(Self::Still(folder("ammo", round)?, None)),
         }
     }
 
-    fn model(&self) -> Result<Model> {
+    pub fn model(&self) -> Result<Model> {
         match self {
             Self::Model(gun) => models::with_fitted(gun),
             Self::Still(folder, round) => models::still(folder, round.as_deref()),

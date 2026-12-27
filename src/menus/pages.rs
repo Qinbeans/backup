@@ -3,6 +3,7 @@
 
 use backup_sim::character::Stat;
 
+use super::boxes::Area;
 use super::input::Input;
 use super::screens::{Act, Mode, Page, Row, Screen, Setting, Tab};
 use super::terminal::layout;
@@ -14,6 +15,8 @@ pub const LINE: f32 = 14.0;
 pub const VALUES: f32 = LEFT + 100.0;
 /// How long a slider is, from there.
 pub const SLIDER: f32 = 100.0;
+/// How high the edge of a long list is, that says there is more.
+const EDGE: f32 = 11.0;
 
 /// What the scene has to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +28,8 @@ pub enum Outcome {
     Start(Mode),
     /// Put a point into this.
     Spend(Stat),
+    /// Buy or sell what is on this row.
+    Deal(usize),
     Resume,
     Abandon,
     Exit,
@@ -35,6 +40,8 @@ pub enum Outcome {
 pub struct Pages {
     /// Never empty. With each goes the row that was chosen on it.
     open: Vec<(Screen, usize)>,
+    /// The first row that is seen of a list that is too long for the glass.
+    scroll: usize,
     page: Page,
     pointer: Option<(f32, f32)>,
     /// The slider that is being dragged, however far the pointer strays from it.
@@ -53,6 +60,7 @@ impl Pages {
         Self {
             open: path.iter().map(|&screen| (screen, 0)).collect(),
             page: top.page(),
+            scroll: 0,
             pointer: None,
             dragged: None,
             width: layout::NARROWEST,
@@ -81,6 +89,68 @@ impl Pages {
         self.page.lines = lines;
     }
 
+    /// Give a long list so many rows, which come before the last one. The same row stays
+    /// chosen, or else the last there is.
+    pub fn list(&mut self, count: usize) {
+        let before = self.page.rows.len() - 1;
+        if before != count {
+            let selected = self.selected();
+            let on_last = before > 0 && selected == before;
+            let back = self.page.rows[before];
+            self.page.rows = (0..count).map(Row::Deal).chain([back]).collect();
+            self.select(if on_last {
+                count
+            } else {
+                selected.min(count.saturating_sub(1))
+            });
+        }
+        let window = self.page.window;
+        self.scroll = self.scroll.min(count.saturating_sub(window));
+    }
+
+    /// The first row of a long list that is seen.
+    pub fn scroll(&self) -> usize {
+        self.scroll
+    }
+
+    /// Whether a row is on the glass.
+    pub fn shows(&self, row: usize) -> bool {
+        let window = self.page.window;
+        window == 0
+            || row + 1 == self.page.rows.len()
+            || (self.scroll..self.scroll + window).contains(&row)
+    }
+
+    /// Whether there are more rows above those that are seen, and below them.
+    pub fn more(&self) -> [bool; 2] {
+        let count = self.page.rows.len() - 1;
+        let window = self.page.window;
+        [self.scroll > 0, window > 0 && self.scroll + window < count]
+    }
+
+    /// The edge of a long list, above it or below, that says there is more, and shows it
+    /// when clicked.
+    pub fn edge(&self, below: bool) -> Area {
+        let rows = if below { self.page.window as f32 } else { 0.0 };
+        let y = self.page.body.1 + rows * LINE - if below { 0.0 } else { EDGE };
+        Area {
+            x: layout::LEFT + layout::shift(self.width),
+            y,
+            wide: 146.0,
+            high: EDGE,
+        }
+    }
+
+    /// Where the words of a row start.
+    pub fn row_left(&self, row: usize) -> f32 {
+        if self.page.window > 0 && row + 1 == self.page.rows.len() {
+            // Beside the prompt.
+            layout::LEFT + 24.0 + layout::shift(self.width)
+        } else {
+            self.left()
+        }
+    }
+
     /// Where lines and rows start.
     pub fn left(&self) -> f32 {
         let shift = match self.screen().in_terminal() {
@@ -98,14 +168,51 @@ impl Pages {
 
     /// The top of a row, which come below the lines.
     pub fn row_top(&self, row: usize) -> f32 {
+        if self.page.window > 0 {
+            return match row + 1 == self.page.rows.len() {
+                true => layout::PROMPT - 2.0,
+                false => self.page.body.1 + (row as f32 - self.scroll as f32) * LINE,
+            };
+        }
         let gap = if self.page.lines.is_empty() { 0.0 } else { 8.0 };
         self.line_top(self.page.lines.len() + row) + gap
     }
 
     fn row_at(&self, (x, y): (f32, f32)) -> Option<usize> {
-        let inside = |&row: &usize| (0.0..LINE).contains(&(y - self.row_top(row)));
-        let across = (self.left() - 12.0..self.left() + self.page.reach).contains(&x);
-        (0..self.page.rows.len()).find(inside).filter(|_| across)
+        let inside = |&row: &usize| {
+            let across = match self.page.rows[row] {
+                // With its picture.
+                Row::Deal(_) => layout::LEFT - 2.0 + layout::shift(self.width),
+                _ => self.row_left(row) - 12.0,
+            };
+            let reach = match self.page.rows[row] {
+                Row::Choice(..) if self.page.window > 0 => 40.0,
+                _ => self.page.reach,
+            };
+            (0.0..LINE).contains(&(y - self.row_top(row)))
+                && (across..self.row_left(row) + reach).contains(&x)
+        };
+        (0..self.page.rows.len()).find(|row| self.shows(*row) && inside(row))
+    }
+
+    /// Scroll as far as the chosen row needs.
+    fn follow(&mut self) {
+        let (row, window) = (self.selected(), self.page.window);
+        if window == 0 || row + 1 == self.page.rows.len() {
+            return;
+        }
+        self.scroll = self.scroll.min(row);
+        self.scroll = self.scroll.max((row + 1).saturating_sub(window));
+    }
+
+    /// Show the next rows on that side.
+    fn turn_the_page(&mut self, below: bool) {
+        let (window, count) = (self.page.window, self.page.rows.len() - 1);
+        self.scroll = match below {
+            true => (self.scroll + window).min(count.saturating_sub(window)),
+            false => self.scroll.saturating_sub(window),
+        };
+        self.select(self.scroll);
     }
 
     fn select(&mut self, row: usize) {
@@ -137,16 +244,26 @@ impl Pages {
         if input.down {
             self.select((self.selected() + 1) % count);
         }
+        self.follow();
         if input.back || (input.inventory && self.screen() == Screen::Stash) {
             return self.back();
         }
         if input.inventory && matches!(self.screen(), Screen::Lounge(_) | Screen::Workshop) {
             return Some(self.open(Screen::Stash));
         }
+        let edge = [false, true]
+            .into_iter()
+            .zip(self.more())
+            .find(|&(below, more)| more && self.edge(below).holds(input.pointer));
+        if let Some((below, _)) = edge.filter(|_| input.click) {
+            self.turn_the_page(below);
+            return None;
+        }
         let clicked = input.click && under.is_some();
         match self.page.rows[self.selected()] {
             Row::Choice(_, act) if input.choose || clicked => self.act(act),
-            Row::Choice(..) => None,
+            Row::Deal(row) if input.choose || clicked => Some(Outcome::Deal(row)),
+            Row::Choice(..) | Row::Deal(_) => None,
             Row::Slide(setting) => {
                 if clicked && input.pointer.0 >= VALUES - 6.0 {
                     self.dragged = Some(setting);
@@ -209,6 +326,7 @@ impl Pages {
     fn open(&mut self, screen: Screen) -> Outcome {
         self.open.push((screen, 0));
         self.page = screen.page();
+        self.scroll = 0;
         Outcome::Opened(screen)
     }
 
@@ -221,6 +339,8 @@ impl Pages {
         }
         self.open.pop();
         self.page = self.screen().page();
+        self.scroll = 0;
+        self.follow();
         Some(Outcome::Opened(self.screen()))
     }
 }
@@ -319,7 +439,8 @@ mod tests {
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
             Screen::Trader(3),
-            Screen::Order(1, 4),
+            Screen::Buy(1),
+            Screen::Sell(1),
         ] {
             assert!(seen.contains(&screen), "{screen:?} in {seen:?}");
         }
@@ -460,6 +581,73 @@ mod tests {
             let main = Some(Outcome::Opened(Screen::Main));
             assert_eq!(pages.update(&back), main, "in one step");
         }
+    }
+
+    #[test]
+    fn a_list_longer_than_the_glass_can_be_walked_to_its_end() {
+        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
+        pages.list(20);
+        let key = |down: bool| Input {
+            up: !down,
+            down,
+            ..Input::default()
+        };
+        for row in 1..20 {
+            assert_eq!(pages.update(&key(true)), None);
+            assert_eq!(pages.selected(), row);
+            assert!(pages.shows(row), "{row}");
+        }
+        assert_eq!((pages.scroll(), pages.more()), (14, [true, false]));
+        assert!(!pages.shows(13) && pages.shows(20), "Back stays");
+        let choose = Input {
+            choose: true,
+            ..Input::default()
+        };
+        assert_eq!(pages.update(&choose), Some(Outcome::Deal(19)));
+        // On to Back, around to the first, and to the end the other way.
+        pages.update(&key(true));
+        assert_eq!(pages.selected(), 20);
+        pages.update(&key(true));
+        assert_eq!((pages.selected(), pages.scroll()), (0, 0));
+        pages.update(&key(false));
+        pages.update(&key(false));
+        assert_eq!((pages.selected(), pages.more()), (19, [true, false]));
+        // Selling the last one leaves the new last one chosen.
+        pages.list(19);
+        assert_eq!((pages.selected(), pages.scroll()), (18, 13));
+
+        // And with the mouse, by the edges.
+        let click = |pages: &Pages, below: bool| {
+            let edge = pages.edge(below);
+            Input {
+                pointer: (edge.x + 20.0, edge.y + 2.0),
+                click: true,
+                ..Input::default()
+            }
+        };
+        for scroll in [7, 1, 0] {
+            assert_eq!(pages.update(&click(&pages, false)), None);
+            assert_eq!((pages.scroll(), pages.selected()), (scroll, scroll));
+        }
+        for scroll in [6, 12, 13] {
+            assert_eq!(pages.update(&click(&pages, true)), None);
+            assert_eq!(pages.scroll(), scroll);
+        }
+        // A row is clicked where it is now.
+        let click = Input {
+            pointer: (pages.left() + 20.0, pages.row_top(15) + 3.0),
+            click: true,
+            ..Input::default()
+        };
+        assert_eq!(pages.update(&click), Some(Outcome::Deal(15)));
+        let back = pages.page().rows.len() - 1;
+        let click = Input {
+            pointer: (pages.row_left(back) + 5.0, pages.row_top(back) + 3.0),
+            click: true,
+            ..Input::default()
+        };
+        let trader = Some(Outcome::Opened(Screen::Trader(1)));
+        assert_eq!(pages.update(&click), trader);
     }
 
     #[test]

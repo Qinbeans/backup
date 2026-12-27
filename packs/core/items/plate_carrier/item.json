@@ -1,6 +1,7 @@
 {
   "id": "plate_carrier",
   "name": "Plate carrier",
+  "price": 2200,
   "tags": ["armour"],
   "model": "plate_carrier.vox",
   "armour": {"limb": "torso", "stops": 70, "holds": 110, "rating": 32}

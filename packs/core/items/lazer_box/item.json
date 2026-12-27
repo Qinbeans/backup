@@ -1,6 +1,7 @@
 {
   "id": "lazer_box",
   "name": "Lazer box",
+  "price": 420,
   "tags": ["attachment"],
   "model": "lazer_box.vox",
   "changes": {"hip": 0.6}

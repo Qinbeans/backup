@@ -1,0 +1,12 @@
+{
+  "_": "WIP: insurance.",
+  "id": "actuary",
+  "call_sign": "ACTUARY",
+  "deals_in": "insurance",
+  "place": 3,
+  "says": ["I have seen your numbers.", "I would insure the gun."],
+  "sells": [],
+  "buys": [],
+  "asks": 100,
+  "pays": 0
+}

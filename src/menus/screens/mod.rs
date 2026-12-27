@@ -51,8 +51,10 @@ pub enum Screen {
     Records,
     /// A trader in it, by its place in the list.
     Trader(usize),
-    /// Wanting to buy something: whose, and which.
-    Order(usize, usize),
+    /// What that one sells.
+    Buy(usize),
+    /// What that one takes of what lies in the stash.
+    Sell(usize),
     Settings,
     Sound,
     /// Over the picture, during a raid.
@@ -89,6 +91,9 @@ pub enum Row {
     Adjust(Setting),
     /// The same, with a bar to drag.
     Slide(Setting),
+    /// One of a long list of things to buy or sell, by its number. What it says is with
+    /// whoever deals.
+    Deal(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +107,9 @@ pub struct Page {
     pub body: (f32, f32),
     /// How far a row can be clicked, from its start.
     pub reach: f32,
+    /// How many of the rows before the last are there at once, where they are too many for
+    /// the glass. The last one then stays at the bottom. 0 is all of them.
+    pub window: usize,
 }
 
 impl Default for Page {
@@ -113,6 +121,7 @@ impl Default for Page {
             title_top: 24.0,
             body: (24.0, 60.0),
             reach: 190.0,
+            window: 0,
         }
     }
 }
@@ -122,7 +131,7 @@ impl Screen {
     pub fn tab(self) -> Option<Tab> {
         match self {
             Self::Terminal(tab) => Some(tab),
-            Self::Trader(_) | Self::Order(..) => Some(Tab::Traders),
+            Self::Trader(_) | Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
             Self::Records => Some(Tab::Character),
             _ => None,
         }
@@ -143,7 +152,7 @@ impl Screen {
             Self::Terminal(tab) => terminal::page(tab),
             Self::Records => terminal::records(),
             Self::Trader(index) => terminal::trader(index),
-            Self::Order(trader, good) => terminal::order(trader, good),
+            Self::Buy(_) | Self::Sell(_) => terminal::deals(),
             Self::Settings => settings::page(),
             Self::Sound => settings::sound_page(),
             Self::Paused => paused::page(),
@@ -168,7 +177,8 @@ impl Screen {
             Self::Terminal(Tab::Character) => "terminal_character",
             Self::Records => "terminal_records",
             Self::Trader(_) => "terminal_trader",
-            Self::Order(..) => "terminal_order",
+            Self::Buy(_) => "terminal_buy",
+            Self::Sell(_) => "terminal_sell",
             Self::Settings => "settings",
             Self::Sound => "sound",
             Self::Paused => "paused",
@@ -184,12 +194,13 @@ impl Row {
         match self {
             Self::Choice(label, _) => label,
             Self::Adjust(setting) | Self::Slide(setting) => setting.label(),
+            Self::Deal(_) => "",
         }
     }
 
     pub fn value(self, settings: &Settings) -> Option<String> {
         match self {
-            Self::Choice(..) => None,
+            Self::Choice(..) | Self::Deal(_) => None,
             Self::Adjust(setting) | Self::Slide(setting) => Some(setting.value(settings)),
         }
     }

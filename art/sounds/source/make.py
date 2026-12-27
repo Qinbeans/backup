@@ -7,6 +7,7 @@ import soundfile as sf
 
 from guns import SOUNDS, case
 from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from shop import deal, refusal
 from steps import land, step
 from synth import ps1, trim
 
@@ -42,6 +43,8 @@ def main(out):
     for k in range(3):
         save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
         save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
+    save(out / "sounds/shop", "deal", deal(seed("shop", "deal")), 0.45)
+    save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
     for floor in ("concrete", "metal", "wood"):
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)

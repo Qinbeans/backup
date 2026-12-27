@@ -1,0 +1,396 @@
+//! Dealing with a trader: what is on the list to buy or to sell, what happens when one of it
+//! is chosen, and what is said then. Nothing here draws or plays anything.
+
+use backup_sim::stash::{Catalogue, Denied, Id, Item, Rounds, asked, paid};
+
+use super::screens::Screen;
+use super::stash::Shown;
+use crate::content::placeholders::{self, looks};
+use crate::content::traders::{self, MONEY, Trader};
+use crate::logging::events;
+use crate::storage::stash::Locker;
+
+/// Names on the list that are longer than this would run into the large picture.
+#[cfg(test)]
+const LIST_LONGEST: usize = 24;
+
+/// One row of the list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Offer {
+    pub kind: String,
+    /// Which one is sold.
+    id: Option<Id>,
+    name: String,
+    /// The name, with how many there are.
+    pub label: String,
+    pub price: u32,
+    /// What is said below the large picture.
+    pub about: [String; 3],
+    /// If it has been modelled.
+    pub picture: Option<Shown>,
+    /// Guns, and what has something on it, are not sold by mistake.
+    asks_twice: bool,
+}
+
+/// How a deal ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heard {
+    Deal,
+    Refusal,
+}
+
+impl Heard {
+    /// The name of its sound.
+    pub fn sound(self) -> &'static str {
+        match self {
+            Self::Deal => "deal",
+            Self::Refusal => "refusal",
+        }
+    }
+}
+
+/// The list that is open, and what was last said at it.
+#[derive(Debug, Default)]
+pub struct Counter {
+    screen: Option<Screen>,
+    offers: Vec<Offer>,
+    said: String,
+    /// The row that has been chosen once and waits to be chosen again.
+    asked: Option<usize>,
+}
+
+/// The trader of a list, and whether it is what is bought from them.
+fn dealing(screen: Screen) -> Option<(&'static Trader, bool)> {
+    let (index, buying) = match screen {
+        Screen::Buy(index) => (index, true),
+        Screen::Sell(index) => (index, false),
+        _ => return None,
+    };
+    Some((traders::all().get(index)?, buying))
+}
+
+/// A name as it is on the list, where there is not much room.
+fn short(name: &str) -> String {
+    let name = name.replace(" magazine", " mag");
+    let name = name.replace("armour piercing", "AP");
+    let name = name.replace("hollow point", "HP");
+    name.replace("subsonic", "sub")
+}
+
+/// An offer of a thing, with so many parts on it.
+fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer {
+    let kind = catalogue.kind(item);
+    let rounds = kind.and_then(|kind| kind.rounds.as_ref());
+    let most = rounds.map_or(0, Rounds::most);
+    let count = item.count;
+    let mut name = short(looks(&item.kind).name);
+    let holds = match rounds {
+        Some(Rounds::Magazine { .. }) => {
+            if count == 0 {
+                let magazine = name.split(", ").next().unwrap_or_default();
+                name = format!("{magazine}, empty");
+            } else if count < most {
+                name = format!("{name} {count}/{most}");
+            }
+            format!("{count} of {most}")
+        }
+        Some(Rounds::Loose { .. }) => {
+            if count < most {
+                name = format!("{name} ({count})");
+            }
+            format!("{count} rounds")
+        }
+        None => match parts {
+            0 => String::new(),
+            1 => "1 part".into(),
+            parts => format!("{parts} parts"),
+        },
+    };
+    let size = placeholders::size(&item.kind);
+    let is_gun = kind.is_some_and(|kind| !kind.fed_by.is_empty());
+    Offer {
+        kind: item.kind.clone(),
+        id: None,
+        label: name.clone(),
+        name,
+        price,
+        about: [
+            format!("{} x {} tiles", size.wide, size.high),
+            format!("{price} {MONEY}"),
+            holds,
+        ],
+        picture: None,
+        asks_twice: is_gun || parts > 0,
+    }
+}
+
+/// What a trader has for sale.
+fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    let catalogue = &locker.catalogue;
+    let offers = trader.sells.iter().map(|&kind| {
+        let with = placeholders::comes_with(kind).unwrap_or_default();
+        let value = catalogue.value_new(kind, with.values().copied());
+        let item = catalogue.new_item(kind);
+        let price = asked(value, trader.asks);
+        Offer {
+            picture: Shown::new_of(kind),
+            ..offer(&item, with.len(), price, catalogue)
+        }
+    });
+    offers.collect()
+}
+
+/// What a trader takes of what lies in the stash. Things that are the same are one row.
+fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+    let mut offers = Vec::new();
+    for (id, many) in stash.alike(catalogue) {
+        let Some(packed) = stash.get(id) else {
+            continue;
+        };
+        let price = paid(stash.value(id, catalogue), trader.pays);
+        // Nothing is given away.
+        if price == 0 || !trader.takes.contains(packed.item.kind.as_str()) {
+            continue;
+        }
+        let parts = stash.fitted(id).count();
+        let mut new = offer(&packed.item, parts, price, catalogue);
+        if parts > 0 {
+            new.name = format!("{} +{parts}", new.name);
+        }
+        new.label = match many {
+            1 => new.name.clone(),
+            many => format!("{} x{many}", new.name),
+        };
+        new.id = Some(id);
+        new.picture = Shown::of(id, locker);
+        offers.push(new);
+    }
+    // By name, and of one name the fullest first.
+    offers.sort_by_key(|o| {
+        let count = o.id.and_then(|id| stash.get(id)).map(|p| p.item.count);
+        (looks(&o.kind).name, std::cmp::Reverse(count))
+    });
+    offers
+}
+
+impl Counter {
+    /// Call with the screen that is open. Only a deal changes what is owned while a list is
+    /// open, so the list is made anew when another is opened and after a deal.
+    pub fn look(&mut self, screen: Screen, locker: &Locker) {
+        if self.screen != Some(screen) {
+            self.screen = Some(screen);
+            self.said.clear();
+            self.asked = None;
+            self.list(screen, locker);
+        }
+    }
+
+    fn list(&mut self, screen: Screen, locker: &Locker) {
+        self.offers = match dealing(screen) {
+            Some((trader, true)) => buying(trader, locker),
+            Some((trader, false)) => selling(trader, locker),
+            None => Vec::new(),
+        };
+    }
+
+    pub fn offers(&self) -> &[Offer] {
+        &self.offers
+    }
+
+    /// What was last said, if anything.
+    pub fn said(&self) -> &str {
+        &self.said
+    }
+
+    /// Which row is chosen now. Going elsewhere takes back the first of two choices.
+    pub fn at(&mut self, row: usize) {
+        if self.asked.is_some_and(|asked| asked != row) {
+            self.asked = None;
+            self.said.clear();
+        }
+    }
+
+    /// Buy or sell what is on a row.
+    pub fn choose(&mut self, row: usize, locker: &mut Locker) -> Option<Heard> {
+        let screen = self.screen?;
+        let (trader, buys) = dealing(screen)?;
+        let offer = self.offers.get(row)?.clone();
+        if let (false, true) = (buys, offer.asks_twice && self.asked != Some(row)) {
+            self.asked = Some(row);
+            self.said = "AGAIN TO SELL IT".into();
+            return None;
+        }
+        self.asked = None;
+        let done = match offer.id {
+            None => locker.buy(&offer.kind, trader.asks),
+            Some(id) => locker.sell(id, trader.pays),
+        };
+        let heard = match done {
+            Ok(price) => {
+                let kind = offer.kind.as_str();
+                let money = locker.money;
+                if buys {
+                    tracing::info!(event = events::THING_BOUGHT, kind, price, money);
+                    self.said = format!("BOUGHT: {}", offer.name);
+                } else {
+                    tracing::info!(event = events::THING_SOLD, kind, price, money);
+                    self.said = format!("SOLD: {}", offer.name);
+                }
+                Heard::Deal
+            }
+            Err(why) => {
+                self.said = match why {
+                    Denied::NotEnough => format!("NOT ENOUGH {MONEY}"),
+                    Denied::NoRoom => "NO ROOM IN THE STASH".into(),
+                    Denied::Unknown => "NOT FOR SALE".into(),
+                };
+                Heard::Refusal
+            }
+        };
+        self.list(screen, locker);
+        Some(heard)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::stash::{Grid, Place, Stash};
+
+    use super::*;
+    use crate::menus::screens::terminal::LONGEST;
+
+    fn index(id: &str) -> usize {
+        traders::all().iter().position(|t| t.id == id).unwrap()
+    }
+
+    fn open(screen: Screen, locker: &Locker) -> Counter {
+        let mut counter = Counter::default();
+        counter.look(screen, locker);
+        counter
+    }
+
+    fn row(counter: &Counter, label: &str) -> usize {
+        let found = counter.offers().iter().position(|o| o.label == label);
+        let all: Vec<_> = counter.offers().iter().map(|o| &o.label).collect();
+        found.unwrap_or_else(|| panic!("no {label} in {all:?}"))
+    }
+
+    /// Lay new things of these kinds on the tiles.
+    fn stash(locker: &mut Locker, kinds: &[&str]) {
+        locker.stash = Stash::new(placeholders::STASH_SIZE);
+        for kind in kinds {
+            let item = locker.catalogue.new_item(&format!("placeholder:{kind}"));
+            let added = locker
+                .stash
+                .add_anywhere(&item, Grid::Stash, &locker.catalogue);
+            added.unwrap();
+        }
+    }
+
+    #[test]
+    fn buying_to_the_last_credit_and_then_no_more() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(&mut locker, &[]);
+        locker.money = 80;
+        let mut counter = open(Screen::Buy(index("night_nurse")), &locker);
+        let bandage = row(&counter, "Bandage");
+        for left in [40, 0] {
+            assert_eq!(counter.choose(bandage, &mut locker), Some(Heard::Deal));
+            assert_eq!((locker.money, counter.said()), (left, "BOUGHT: Bandage"));
+        }
+        let before = locker.stash.clone();
+        assert_eq!(counter.choose(bandage, &mut locker), Some(Heard::Refusal));
+        assert_eq!(counter.said(), "NOT ENOUGH CR");
+        assert_eq!((locker.money, &locker.stash), (0, &before));
+    }
+
+    #[test]
+    fn what_has_no_room_is_not_paid_for() {
+        let mut locker = Locker::with_everything().unwrap();
+        locker.money = 1_000_000;
+        let mut counter = open(Screen::Buy(index("foreman")), &locker);
+        let smg9 = row(&counter, "SMG9");
+        let refused = (0..20).find_map(|_| {
+            let before = (locker.money, locker.stash.clone());
+            let heard = counter.choose(smg9, &mut locker);
+            (heard == Some(Heard::Refusal)).then_some(before)
+        });
+        let (money, stash) = refused.expect("it fills up");
+        assert_eq!((locker.money, &locker.stash), (money, &stash));
+        assert_eq!(counter.said(), "NO ROOM IN THE STASH");
+    }
+
+    #[test]
+    fn the_same_things_are_one_row_and_worn_ones_are_none() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(&mut locker, &["g9_magazine"; 4]);
+        let item = locker.catalogue.new_item("placeholder:g9_magazine");
+        let added = locker
+            .stash
+            .add_anywhere(&item, Grid::Stash, &locker.catalogue);
+        let id = added.unwrap();
+        locker.stash.set_rounds(id, "placeholder:g9_magazine", 7);
+        let gun = locker.catalogue.new_item("placeholder:g9");
+        let worn = Place::Worn(backup_sim::stash::Slot::FirstWeapon);
+        locker.stash.add(gun, worn, &locker.catalogue).unwrap();
+
+        let mut counter = open(Screen::Sell(index("foreman")), &locker);
+        let labels: Vec<_> = counter.offers().iter().map(|o| o.label.as_str()).collect();
+        assert_eq!(labels, ["G9 mag, ball x4", "G9 mag, ball 7/15"]);
+        let prices: Vec<_> = counter.offers().iter().map(|o| o.price).collect();
+        assert_eq!(prices, [31, 27], "of 78 and 68");
+        locker.money = 0;
+        assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
+        assert_eq!(counter.offers()[0].label, "G9 mag, ball x3");
+        assert_eq!((locker.money, counter.said()), (31, "SOLD: G9 mag, ball"));
+        // The nurse has no use for them.
+        let nurse = open(Screen::Sell(index("night_nurse")), &locker);
+        assert!(nurse.offers().is_empty());
+    }
+
+    #[test]
+    fn a_gun_is_asked_about_once_more() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(&mut locker, &["g9", "bandage"]);
+        let mut counter = open(Screen::Sell(index("magpie")), &locker);
+        let (g9, bandage) = (row(&counter, "G9"), row(&counter, "Bandage"));
+        assert_eq!(counter.choose(g9, &mut locker), None);
+        assert_eq!(counter.said(), "AGAIN TO SELL IT");
+        // Looking elsewhere takes it back.
+        counter.at(bandage);
+        counter.at(g9);
+        assert_eq!(counter.choose(g9, &mut locker), None);
+        assert_eq!(counter.choose(g9, &mut locker), Some(Heard::Deal));
+        assert_eq!(locker.money, 500 + 135);
+        // Anything else goes at once.
+        assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
+        assert!(counter.offers().is_empty());
+    }
+
+    /// Everything there can be, in every state that names it differently.
+    #[test]
+    fn every_line_fits_on_the_glass() {
+        let locker = Locker::unsaved().unwrap();
+        let catalogue = &locker.catalogue;
+        for (kind, _) in placeholders::tagged().unwrap() {
+            let mut item = catalogue.new_item(kind);
+            let most = item.count;
+            for count in [most, most.saturating_sub(1), 0] {
+                item.count = count;
+                let offer = offer(&item, 11, 99_999, catalogue);
+                let label = format!("{} +11 x99", offer.name);
+                let longest = if catalogue.most(&item).is_some() {
+                    format!("{} x99", offer.name)
+                } else {
+                    label
+                };
+                assert!(longest.len() <= LIST_LONGEST, "{longest}");
+                for said in [format!("BOUGHT: {}", offer.name), offer.label.clone()] {
+                    assert!(said.len() <= LONGEST, "{said}");
+                }
+                assert!(offer.about.iter().all(|line| line.len() <= 11), "{offer:?}");
+            }
+        }
+    }
+}

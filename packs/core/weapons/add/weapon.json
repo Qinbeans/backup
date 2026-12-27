@@ -3,6 +3,7 @@
   "extends": "core:shotgun_base",
   "id": "add",
   "name": "ADD",
+  "price": 1600,
   "model": "add.vox",
   "tube": {"holds": 6, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
   "muzzle": {"round": "core:00_buck", "speed": 385},

@@ -1,6 +1,7 @@
 {
   "id": "heavy_suit",
   "name": "Heavy suit",
+  "price": 4500,
   "tags": ["armour"],
   "model": "heavy_suit.vox",
   "armour": {"limb": "torso", "stops": 80, "holds": 170, "rating": 40}

@@ -1,6 +1,7 @@
 {
   "id": "eyeotek_holo",
   "name": "Eyeotek holo",
+  "price": 750,
   "tags": ["attachment"],
   "model": "eyeotek_holo.vox",
   "dot": {"glass": [14, 19], "light": [255, 48, 28], "ring": true},

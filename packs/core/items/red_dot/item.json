@@ -2,6 +2,7 @@
   "_": "dot: its glass shows a light where the gun points. glass: how wide and high that is, in voxels.",
   "id": "red_dot",
   "name": "Red dot",
+  "price": 380,
   "tags": ["attachment"],
   "model": "red_dot.vox",
   "dot": {"glass": [8, 10], "light": [255, 40, 24]}

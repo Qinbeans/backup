@@ -7,18 +7,24 @@ use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
 use super::screens::{Screen, Tab, lounge, terminal as computer};
+use super::shop::Counter;
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Pictures, Session};
 use crate::content::placeholders::looks;
+use crate::content::traders::{self, MONEY};
 use crate::logging::events;
 use crate::raid::{self, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
 pub const NAME: &str = "menu";
+/// Where the money is on the stash screen: beside its way back.
+const MONEY_AT: (f32, f32) = (152.0, 37.0);
 
 /// The menu with these screens open, the last on top.
 pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<Scene> {
+    // Said here if a file of theirs is broken.
+    traders::open()?;
     let booth = Booth::new(stage)?;
     let pictures = Pictures::new(booth.camera(), stage)?;
     let pages = Pages::new(path);
@@ -37,6 +43,7 @@ pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<
             session: Session::default(),
             terminal: None,
             pictures,
+            counter: Counter::default(),
             writing: None,
             time: 0.0,
         },
@@ -56,6 +63,7 @@ struct Menu {
     session: Session,
     terminal: Option<terminal::View>,
     pictures: Pictures,
+    counter: Counter,
     writing: Option<Writing>,
     /// Seconds since the menu was first shown.
     time: f32,
@@ -99,6 +107,16 @@ impl Menu {
                     self.stage.save_character();
                 }
             }
+            Outcome::Deal(row) => {
+                if let Some(heard) = self.counter.choose(row, &mut self.locker) {
+                    self.stage.deal_sound(heard.sound());
+                    let view = self.view.as_mut();
+                    let made = view.map(|view| view.refresh(&self.locker, &self.stage.manager));
+                    if let Some(Err(error)) = made {
+                        self.stage.fail(error);
+                    }
+                }
+            }
             Outcome::Exit => self.stage.manager.close(),
             // Only there is something to go back to in a raid's own menu.
             Outcome::Resume | Outcome::Abandon => {}
@@ -107,6 +125,27 @@ impl Menu {
 }
 
 impl Menu {
+    /// What a trader's pages show of the money and of the list, which changes with every
+    /// deal.
+    fn deal(&mut self) {
+        let screen = self.pages.screen();
+        self.counter.look(screen, &self.locker);
+        match screen {
+            Screen::Trader(_) => {
+                let mut lines = self.pages.page().lines.clone();
+                if let Some(line) = lines.get_mut(1) {
+                    *line = format!("YOU HAVE {} {MONEY}", self.locker.money);
+                }
+                self.pages.say(lines);
+            }
+            Screen::Buy(_) | Screen::Sell(_) => {
+                self.pages.list(self.counter.offers().len());
+                self.counter.at(self.pages.selected());
+            }
+            _ => {}
+        }
+    }
+
     /// What the lounge and the stash show of what the player owns.
     ///
     /// Returns what is written beside the tiles.
@@ -150,7 +189,10 @@ impl Menu {
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
-                return words.unwrap_or_default();
+                let mut words = words.unwrap_or_default();
+                let money = format!("{} {MONEY}", self.locker.money);
+                words.push(Words::plain(&money, MONEY_AT));
+                return words;
             }
             Screen::Terminal(Tab::Character) => {
                 self.pages.say(computer::level(&self.stage.character()));
@@ -202,6 +244,8 @@ impl SceneBehavior for Menu {
         self.pages.fit(width);
         let input = Input::read(manager);
         let input = self.session.update(self.pages.screen(), input, delta);
+        // Before moving along the rows, of which there may be more or fewer now.
+        self.deal();
         // A list at the pointer has it all to itself.
         let asked = self.drag.context.is_some();
         let outcome = match asked {
@@ -215,6 +259,7 @@ impl SceneBehavior for Menu {
         if let Some(outcome) = outcome {
             self.follow(outcome);
         }
+        self.deal();
         let words = self.kit(&input, width, delta);
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
@@ -223,7 +268,9 @@ impl SceneBehavior for Menu {
                 self.session
                     .update(self.pages.screen(), Input::default(), 0.0);
                 let character = self.stage.character();
-                let seen = (&self.pages, &self.session, &character);
+                let seen = (&self.pages, &self.session, &self.counter);
+                let money = self.locker.money;
+                let seen = (seen, &character, money);
                 terminal.show(seen, writing, width, self.time);
             } else {
                 terminal.clear();
@@ -233,7 +280,10 @@ impl SceneBehavior for Menu {
                 }
             }
         }
-        self.pictures.update(&self.pages, &self.session, self.time);
+        let seen = (&self.pages, &self.session, &self.counter);
+        if let Err(error) = self.pictures.update(seen, self.time, manager) {
+            self.stage.fail(error);
+        }
         self.stage.frame(delta, true);
         scene.update_children(delta, manager);
     }

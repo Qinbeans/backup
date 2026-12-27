@@ -1,5 +1,7 @@
 {
   "id": "backpack",
   "name": "Backpack",
+  "tags": ["backpack"],
+  "price": 300,
   "model": "backpack.vox"
 }

@@ -1,0 +1,14 @@
+{
+  "id": "magpie",
+  "call_sign": "MAGPIE",
+  "deals_in": "anything found",
+  "place": 2,
+  "says": ["Shiny, rusty, I take it all.", "Do not say where it was."],
+  "sells": [
+    "core:hard_hat", "core:helmet", "core:combat_helmet", "core:padded_jacket",
+    "core:soft_vest", "core:vest", "core:plate_carrier", "core:backpack"
+  ],
+  "buys": "*",
+  "asks": 110,
+  "pays": 30
+}

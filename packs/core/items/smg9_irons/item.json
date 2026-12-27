@@ -1,6 +1,7 @@
 {
   "id": "smg9_irons",
   "name": "Folding irons",
+  "price": 80,
   "tags": ["attachment"],
   "model": "smg9_irons.vox"
 }

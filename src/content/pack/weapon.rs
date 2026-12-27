@@ -21,6 +21,8 @@ pub struct Weapon {
     _schema: Option<String>,
     pub id: String,
     pub name: String,
+    /// What a new one costs.
+    pub price: u32,
     #[serde(default)]
     pub tags: Vec<String>,
     /// Beside this file.

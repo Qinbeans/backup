@@ -1,15 +1,17 @@
 use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Mesh3D};
+use beam::{Camera3D, Manager, Mesh3D};
 
-use super::faces::{self, FACES};
+use super::faces;
 use super::layout::{self, Area};
 use super::session::Session;
-use crate::content::models;
-use crate::content::traders::TRADERS;
+use crate::content::traders;
 use crate::menus::booth::{COMPUTER, FIELD_OF_VIEW};
 use crate::menus::pages::Pages;
+use crate::menus::screens::terminal::WINDOW;
 use crate::menus::screens::{Screen, Tab};
+use crate::menus::shop::{Counter, Offer};
+use crate::menus::stash::Shown;
 use crate::render::shaders::{PictureLook, PictureShader};
 use crate::render::view::vector;
 use crate::render::voxel::{Fit, MeshArrays, boxes};
@@ -47,47 +49,59 @@ pub struct Pictures {
     /// For the large picture, which is drawn anew for each thing.
     large: PictureShader,
     camera: PictureShader,
-    goods: Vec<Shown>,
+    /// One for each row of a list that is on the glass.
+    small: Vec<Picture>,
+    chosen: Picture,
     faces: Vec<Mesh3D>,
-    chosen: Option<(usize, usize)>,
-    /// When it was chosen.
+    /// When the large one was chosen.
     since: f32,
 }
 
-/// A thing for sale, by its trader and its place in the list.
-struct Shown {
-    good: (usize, usize),
-    small: Mesh3D,
-    large: Mesh3D,
+/// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
+struct Picture {
+    node: Mesh3D,
+    key: String,
+    shows: Option<Shown>,
 }
 
-/// The trader and the thing whose large picture is shown.
-pub fn chosen(pages: &Pages) -> Option<(usize, usize)> {
+/// The offer whose large picture is shown.
+pub fn chosen<'a>(pages: &Pages, counter: &'a Counter) -> Option<&'a Offer> {
     match pages.screen() {
-        Screen::Trader(trader) => {
-            let good = pages.selected();
-            (good < TRADERS[trader].sells.len()).then_some((trader, good))
-        }
-        Screen::Order(trader, good) => Some((trader, good)),
+        Screen::Buy(_) | Screen::Sell(_) => counter.offers().get(pages.selected()),
         _ => None,
     }
 }
 
-/// Where words and glass leave room for pictures.
-pub fn places(pages: &Pages) -> Vec<Area> {
-    let mut places = Vec::new();
-    match pages.screen() {
-        Screen::Terminal(Tab::Traders) if pages.selected() < TRADERS.len() => {
-            places.push(layout::FACE);
-        }
-        Screen::Trader(trader) => {
-            let sells = TRADERS[trader].sells.iter().enumerate();
-            let modelled = sells.filter(|(_, good)| good.model().is_some());
-            places.extend(modelled.map(|(i, _)| layout::small(pages.row_top(i))));
-        }
-        _ => {}
+/// The small pictures that are on the glass: the row, its place among those seen, and what.
+fn listed<'a>(pages: &Pages, counter: &'a Counter) -> Vec<(usize, usize, &'a Shown)> {
+    if !matches!(pages.screen(), Screen::Buy(_) | Screen::Sell(_)) {
+        return Vec::new();
     }
-    if chosen(pages).is_some_and(|(trader, good)| TRADERS[trader].sells[good].model().is_some()) {
+    let seen = counter.offers().iter().enumerate().skip(pages.scroll());
+    let seen = seen.take(WINDOW).enumerate();
+    let modelled = seen.filter_map(|(slot, (row, o))| Some((row, slot, o.picture.as_ref()?)));
+    modelled.collect()
+}
+
+/// Whether the face of a trader is on the glass, and whose.
+fn face(pages: &Pages) -> Option<usize> {
+    let who = match pages.screen() {
+        Screen::Terminal(Tab::Traders) => pages.selected(),
+        Screen::Trader(index) => index,
+        _ => return None,
+    };
+    (who < traders::all().len()).then_some(who)
+}
+
+/// Where words and glass leave room for pictures.
+pub fn places(pages: &Pages, counter: &Counter) -> Vec<Area> {
+    let mut places = Vec::new();
+    if face(pages).is_some() {
+        places.push(layout::FACE);
+    }
+    let rows = listed(pages, counter).into_iter();
+    places.extend(rows.map(|(row, ..)| layout::small(pages.row_top(row))));
+    if chosen(pages, counter).is_some_and(|offer| offer.picture.is_some()) {
         places.push(layout::LARGE);
     }
     places
@@ -105,6 +119,33 @@ fn half(area: Area) -> [f32; 2] {
     [area.wide, area.high].map(|pixels| (pixels / 2.0 - 1.0) * layout::METRES)
 }
 
+/// Whether it turns round when it is large. A still picture is flat.
+fn turns(thing: &Shown) -> bool {
+    matches!(thing, Shown::Model(_))
+}
+
+fn arrays(thing: &Shown, large: bool) -> Result<MeshArrays> {
+    let model = thing.model()?;
+    Ok(match (large, turns(thing)) {
+        (true, true) => model.arrays(half(layout::LARGE), TURNING_ROUND, FINE),
+        (true, false) => model.arrays(half(layout::LARGE), Fit::Sideways, FINE),
+        (false, _) => model.arrays(half(layout::small(0.0)), Fit::Sideways, COARSE),
+    })
+}
+
+impl Picture {
+    /// Make its mesh anew if it is to show something else.
+    fn show(&mut self, thing: &Shown, large: bool, manager: &Manager) -> Result<()> {
+        if self.shows.as_ref() != Some(thing) {
+            let mesh = arrays(thing, large)?.upload()?;
+            self.node.set_mesh(manager, &self.key, mesh)?;
+            self.shows = Some(thing.clone());
+        }
+        self.node.set_active(true);
+        Ok(())
+    }
+}
+
 impl Pictures {
     pub fn new(camera: &Camera3D, stage: &Stage) -> Result<Self> {
         let clean = PictureShader::new(CLEAN, FIELD_OF_VIEW)?;
@@ -118,33 +159,29 @@ impl Pictures {
             camera.add(&node);
             Ok(node)
         };
-        let mut goods = Vec::new();
-        for (t, trader) in TRADERS.iter().enumerate() {
-            for (g, good) in trader.sells.iter().enumerate() {
-                let Some(folder) = good.model() else { continue };
-                let model = models::load(folder)?;
-                let small = model.arrays(half(layout::small(0.0)), Fit::Sideways, COARSE);
-                let small = node(&format!("{folder} small"), &small, &clean)?;
-                small.set_euler(0.0, SIDEWAYS, 0.0);
-                let shown = model.arrays(half(layout::LARGE), TURNING_ROUND, FINE);
-                let shown = node(&format!("{folder} large"), &shown, &large)?;
-                shown.set_position(vector(behind(layout::LARGE)));
-                goods.push(Shown {
-                    good: (t, g),
-                    small,
-                    large: shown,
-                });
-            }
-        }
+        let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001);
+        let spare = |key: String, shader: &PictureShader| -> Result<Picture> {
+            Ok(Picture {
+                node: node(&key, &nothing, shader)?,
+                key,
+                shows: None,
+            })
+        };
+        let small = (0..WINDOW)
+            .map(|slot| spare(format!("for sale {slot}"), &clean))
+            .collect::<Result<_>>()?;
+        let chosen = spare("chosen".into(), &large)?;
+        chosen.node.set_position(vector(behind(layout::LARGE)));
         let mut frozen = Vec::new();
-        for (parts, trader) in FACES.iter().zip(TRADERS) {
+        for trader in traders::all() {
             let voxel = layout::FACE.wide * layout::METRES / faces::SIZE[0] as f32;
             let centre = [
                 faces::SIZE[0] as f32 / 2.0,
                 faces::SIZE[1] as f32 / 2.0,
                 0.0,
             ];
-            let face = node(trader.call_sign, &boxes::around(parts, voxel, centre), &bad)?;
+            let parts = boxes::around(faces::of(trader.id), voxel, centre);
+            let face = node(&format!("face of {}", trader.id), &parts, &bad)?;
             face.set_position(vector(behind(layout::FACE)));
             frozen.push(face);
         }
@@ -152,73 +189,92 @@ impl Pictures {
             clean,
             large,
             camera: bad,
-            goods,
+            small,
+            chosen,
             faces: frozen,
-            chosen: None,
             since: 0.0,
         })
     }
 
     /// Call every frame. `time` is in seconds.
-    pub fn update(&mut self, pages: &Pages, session: &Session, time: f32) {
+    pub fn update(
+        &mut self,
+        (pages, session, counter): (&Pages, &Session, &Counter),
+        time: f32,
+        manager: &Manager,
+    ) -> Result<()> {
         let ready = session.here() && session.starting().is_none();
-        let chosen = chosen(pages).filter(|_| ready);
-        if self.chosen != chosen {
-            self.chosen = chosen;
-            self.since = time;
+        for picture in &self.small {
+            picture.node.set_active(false);
         }
-        let since = time - self.since;
+        if ready {
+            for (row, slot, thing) in listed(pages, counter) {
+                let picture = &mut self.small[slot];
+                picture.show(thing, false, manager)?;
+                picture.node.set_euler(0.0, SIDEWAYS, 0.0);
+                let place = layout::small(pages.row_top(row));
+                picture.node.set_position(vector(behind(place)));
+            }
+        }
+        let thing = chosen(pages, counter).and_then(|offer| offer.picture.as_ref());
+        match thing.filter(|_| ready) {
+            Some(thing) => {
+                if self.chosen.shows.as_ref() != Some(thing) {
+                    self.since = time;
+                }
+                self.chosen.show(thing, true, manager)?;
+                let turned = if turns(thing) {
+                    (time - self.since) * TURNING
+                } else {
+                    0.0
+                };
+                self.chosen.node.set_euler(0.0, SIDEWAYS + turned, 0.0);
+            }
+            None => self.chosen.node.set_active(false),
+        }
         self.clean.draw_to(session.time() * DRAWING);
         self.camera
             .draw_to(layout::FACE.y + session.time() * DRAWING / 3.0);
-        self.large.draw_to(layout::LARGE.y + since * DRAWING);
+        self.large
+            .draw_to(layout::LARGE.y + (time - self.since) * DRAWING);
 
-        let screen = pages.screen();
-        for shown in &self.goods {
-            let (trader, good) = shown.good;
-            let listed = ready && screen == Screen::Trader(trader);
-            shown.small.set_active(listed);
-            if listed {
-                let place = layout::small(pages.row_top(good));
-                shown.small.set_position(vector(behind(place)));
-            }
-            let is_chosen = chosen == Some(shown.good);
-            shown.large.set_active(is_chosen);
-            if is_chosen {
-                let turned = SIDEWAYS + since * TURNING;
-                shown.large.set_euler(0.0, turned, 0.0);
-            }
-        }
+        let shown = face(pages).filter(|_| ready);
         for (i, face) in self.faces.iter().enumerate() {
-            let list = screen == Screen::Terminal(Tab::Traders);
-            face.set_active(ready && list && pages.selected() == i);
+            face.set_active(shown == Some(i));
         }
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::content::placeholders;
 
     #[test]
     fn every_model_is_there_and_fits_its_place() {
-        for good in TRADERS.iter().flat_map(|trader| trader.sells) {
-            let Some(folder) = good.model() else { continue };
-            let model = models::load(folder).unwrap();
+        for (kind, _) in placeholders::tagged().unwrap() {
+            let Some(thing) = Shown::new_of(kind) else {
+                continue;
+            };
+            let large = arrays(&thing, true).unwrap();
             let [wide, high] = half(layout::LARGE);
-            let arrays = model.arrays([wide, high], TURNING_ROUND, FINE);
-            assert!(!arrays.indices.is_empty(), "{folder}");
-            for corner in arrays.vertices.chunks_exact(3) {
-                // However it is turned.
-                let around = corner[0].hypot(corner[2]);
-                assert!(around <= wide * 1.001, "{folder}");
-                assert!(corner[1].abs() + LEAN * around <= high * 1.001, "{folder}");
+            assert!(!large.indices.is_empty(), "{kind}");
+            for corner in large.vertices.chunks_exact(3) {
+                if turns(&thing) {
+                    // However it is turned.
+                    let around = corner[0].hypot(corner[2]);
+                    assert!(around <= wide * 1.001, "{kind}");
+                    assert!(corner[1].abs() + LEAN * around <= high * 1.001, "{kind}");
+                } else {
+                    assert!(corner[2].abs() <= wide * 1.001, "{kind}");
+                    assert!(corner[1].abs() <= high * 1.001, "{kind}");
+                }
             }
             let [wide, high] = half(layout::small(0.0));
-            let arrays = model.arrays([wide, high], Fit::Sideways, COARSE);
-            for corner in arrays.vertices.chunks_exact(3) {
-                assert!(corner[2].abs() <= wide * 1.001, "{folder}");
-                assert!(corner[1].abs() <= high * 1.001, "{folder}");
+            for corner in arrays(&thing, false).unwrap().vertices.chunks_exact(3) {
+                assert!(corner[2].abs() <= wide * 1.001, "{kind}");
+                assert!(corner[1].abs() <= high * 1.001, "{kind}");
             }
         }
     }

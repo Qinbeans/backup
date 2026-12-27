@@ -282,6 +282,7 @@ pub(super) mod tests {
         let kind = |size: Size, worn, holds, fed_by: Option<&str>| Kind {
             size,
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
+            price: 100 * u32::from(size.wide) * u32::from(size.high),
             rounds: None,
             worn,
             holds,
@@ -304,6 +305,7 @@ pub(super) mod tests {
             };
             let kind = Kind {
                 rounds: Some(rounds),
+                price: 10,
                 ..kind(Size::new(1, 2), None, None, None)
             };
             (id.into(), kind)
@@ -311,6 +313,7 @@ pub(super) mod tests {
         let loose = |id: &str| {
             let kind = Kind {
                 rounds: Some(Rounds::Loose { most: 8 }),
+                price: 80,
                 ..kind(Size::new(1, 1), None, None, None)
             };
             (id.into(), kind)

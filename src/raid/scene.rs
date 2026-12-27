@@ -646,7 +646,7 @@ impl Playing {
             }
             Outcome::Exit => manager.close(),
             // Those are in the main menu.
-            Outcome::Start(_) | Outcome::Spend(_) => {}
+            Outcome::Start(_) | Outcome::Spend(_) | Outcome::Deal(_) => {}
         }
     }
 

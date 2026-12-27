@@ -1,7 +1,7 @@
 {
   "_": "What all shotguns share, so they stay about equal in power. Spread: pellets is how far each can be off from the middle of the shot.",
   "abstract": true,
-  "tags": ["shotgun"],
+  "tags": ["shotgun", "gun"],
   "calibre": "core:12g",
   "fire": {"modes": ["single"], "rounds_per_minute": 120},
   "recoil": {"up": 5.0, "side": 0.9, "recover_ms": 300, "jump": 13.0, "push": 0.050},

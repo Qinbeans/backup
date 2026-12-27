@@ -33,6 +33,8 @@ pub struct Stage {
     music: Rc<RefCell<Music>>,
     /// To hear how loud sound effects are while that is changed, and how long not to yet.
     test: Rc<(Bank, Cell<f32>)>,
+    /// What a trader's deals sound like.
+    shop: Rc<Bank>,
     /// What somebody had with them when they got out of a raid.
     pack: Rc<RefCell<Option<Locker>>>,
     failure: Rc<RefCell<Option<Error>>>,
@@ -44,7 +46,10 @@ impl Stage {
         let sound = audio::device(&manager);
         let test = paths::core_pack()?.join("weapons/g9/sounds");
         let test = sound.map_or_else(|| Ok(Bank::default()), |sound| Bank::load(&test, sound))?;
+        let shop = paths::core_pack()?.join("sounds/shop");
+        let shop = sound.map_or_else(|| Ok(Bank::default()), |sound| Bank::load(&shop, sound))?;
         Ok(Self {
+            shop: Rc::new(shop),
             music: Rc::new(RefCell::new(Music::load(sound)?)),
             test: Rc::new((test, Cell::new(0.0))),
             has_sound: sound.is_some(),
@@ -110,6 +115,12 @@ impl Stage {
             bank.play("fire", volume);
             wait.set(BETWEEN_TESTS);
         }
+    }
+
+    /// The sound of a deal, or of one that is refused.
+    pub fn deal_sound(&self, name: &str) {
+        let (_, volume) = self.settings().volumes();
+        self.shop.play(name, volume);
     }
 
     /// Stop the music at once, until a scene with music follows one without.

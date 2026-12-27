@@ -1,0 +1,14 @@
+{
+  "_": "place: where on the list. sells: ids. buys: tags of what is taken, or \"*\" for everything. asks and pays: percent of what a thing is worth.",
+  "id": "night_nurse",
+  "call_sign": "NIGHT NURSE",
+  "deals_in": "medicine",
+  "place": 0,
+  "says": ["Still bleeding? Good.", "It means you are alive."],
+  "sells": [
+    "core:bandage", "core:medkit"
+  ],
+  "buys": ["medicine"],
+  "asks": 100,
+  "pays": 50
+}

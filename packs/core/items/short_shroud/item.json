@@ -1,6 +1,7 @@
 {
   "id": "short_shroud",
   "name": "Short shroud",
+  "price": 220,
   "tags": ["attachment"],
   "model": "short_shroud.vox",
   "changes": {"raise_ms": 0.92, "draw_ms": 0.92}

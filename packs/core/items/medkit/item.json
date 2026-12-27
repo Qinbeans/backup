@@ -1,6 +1,7 @@
 {
   "id": "medkit",
   "name": "Medkit",
+  "price": 260,
   "tags": ["medicine"],
   "model": "medkit.vox",
   "medicine": {"heals": 130, "mends": true, "ms": 5000}

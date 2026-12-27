@@ -25,6 +25,7 @@ flowchart LR
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
+| `trader` | Call sign and talk, what is sold, what is bought, and for how much |
 | `arena` | The level, spawn points, lift, lamps |
 
 ## Layout
@@ -41,6 +42,7 @@ packs/core/
   items/bandage/       item.json    bandage.vox
   magazines/g9_magazine/  magazine.json
   raids/factory.json
+  traders/foreman.json
 ```
 
 ```json
@@ -48,7 +50,8 @@ packs/core/
   "$schema": "../../../schemas/weapon.json",
   "id": "g9",
   "name": "G9",
-  "tags": ["sidearm"],
+  "price": 450,
+  "tags": ["sidearm", "gun"],
   "model": "g9.rig.json",
   "calibre": "core:9mm",
   "magazines": ["core:g9_magazine"],
@@ -142,6 +145,8 @@ shotgun those that its `tube` names, and there is room for four kinds.
 {
   "id": "9mm_armour_piercing",
   "name": "9 mm armour piercing",
+  "tags": ["ammo"],
+  "price": 180,
   "calibre": "core:9mm",
   "pellets": 1,
   "damage": 29,
@@ -159,6 +164,33 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 `speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
+
+### Prices and traders
+
+Every weapon, item, magazine and kind of round has a `price`, what a new one costs: of rounds a
+full tile of them, `stack`, and of a magazine one without rounds. A thing without one is an error.
+Loot that has no model yet, such as `items/scrap`, has a file without `model`.
+
+A file in `traders` for each trader, with as many as a pack likes:
+
+```json
+{
+  "id": "night_nurse",
+  "call_sign": "NIGHT NURSE",
+  "deals_in": "medicine",
+  "place": 0,
+  "says": ["Still bleeding? Good.", "It means you are alive."],
+  "sells": ["core:bandage", "core:medkit"],
+  "buys": ["medicine"],
+  "asks": 100,
+  "pays": 50
+}
+```
+
+`buys` are `tags`: of what has one of them, or `"*"` for everything. `asks` and `pays` are percent of
+what a thing is worth, from 100 up and below 100, so that nothing is gained by buying and selling
+back. `place` is where on the list. A call sign has at most 12 letters, `deals_in` 15, and each line
+of `says` 30. A trader that the game has no picture of gets a plain one.
 
 ### Armour
 
