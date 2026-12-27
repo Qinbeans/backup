@@ -6,14 +6,15 @@
   "says": ["I built half of that place.", "Take a gun. Take two."],
   "sells": [
     "core:g9", "core:smg9", "core:bernard", "core:add",
-    "core:g9_magazine", "core:smg9_magazine", "core:9mm", "core:9mm_hollow_point",
+    "core:g9_magazine", "core:smg9_magazine", "core:saba_magazine", "core:9mm", "core:9mm_hollow_point",
     "core:9mm_armour_piercing", "core:9mm_subsonic", "core:00_buck", "core:no_4_buck",
     "core:slug", "core:flechette", "core:red_dot", "core:eyeotek_holo",
     "core:maelstrom_sparq", "core:smg9_irons", "core:long_pipe", "core:stub_pipe",
     "core:hush_can", "core:long_shroud", "core:short_shroud", "core:cheeky_stock",
     "core:trombone_stock", "core:hoagie_grip", "core:skinny_grip", "core:timmy_trigger",
     "core:big_mouth_funnel", "core:slanted_foregrip", "core:finger_stop", "core:shurfire_torch",
-    "core:lazer_box", "core:shell_holder"
+    "core:lazer_box", "core:shell_holder", "core:saba_brake", "core:saba_pipe",
+    "core:saba_rail_guard"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

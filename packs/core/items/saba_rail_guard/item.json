@@ -1,0 +1,8 @@
+{
+  "id": "saba_rail_guard",
+  "name": "Saba rail guard",
+  "price": 300,
+  "tags": ["attachment"],
+  "model": "saba_rail_guard.vox",
+  "changes": {"recoil": 0.92, "raise_ms": 1.05}
+}

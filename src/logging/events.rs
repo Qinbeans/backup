@@ -2,6 +2,8 @@
 //! change.
 
 pub const GAME_STARTED: &str = "game_started";
+/// What it is drawn with: the graphics card, its vendor and the OpenGL version.
+pub const WINDOW_OPENED: &str = "window_opened";
 pub const GAME_CLOSED: &str = "game_closed";
 pub const GAME_FAILED: &str = "game_failed";
 pub const PANICKED: &str = "panicked";

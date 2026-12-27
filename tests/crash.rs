@@ -19,6 +19,7 @@ fn child() {
     let _logging = logging::start("test");
     let _in_raid = context::enter_raid(Uuid::nil());
     context::set_step(42);
+    context::set_graphics("a card".into());
     for number in 0..100 {
         tracing::info!(event = "counted", number, tenth = number as f32 / 10.0);
     }
@@ -67,6 +68,7 @@ fn a_panic_leaves_a_report_and_the_whole_log() {
     let crash = fs::read(report.join("crash.json")).unwrap();
     let crash: Value = serde_json::from_slice(&crash).unwrap();
     assert_eq!(crash["message"], "on purpose");
+    assert_eq!(crash["graphics_card"], "a card");
     assert!(crash["location"].as_str().unwrap().contains("crash.rs"));
     let trace = fs::read_to_string(report.join("backtrace.txt")).unwrap();
     assert!(trace.contains("child"), "{trace}");

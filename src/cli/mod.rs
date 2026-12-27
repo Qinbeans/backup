@@ -228,6 +228,15 @@ impl Cli {
             sfx = settings.sfx,
         );
         let app = render::window::open(&settings.look(), settings.borderless)?;
+        let manager = app.get_manager();
+        let card = manager.get_graphics_card_name();
+        tracing::info!(
+            event = logging::events::WINDOW_OPENED,
+            graphics_card = card,
+            vendor = manager.get_graphics_vendor(),
+            opengl = manager.get_opengl_version(),
+        );
+        logging::context::set_graphics(card);
         let sheet = match (self.experience, self.stash) {
             (None, Owned::Saved) => Sheet::open(),
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),

@@ -81,8 +81,8 @@ version = "0.1.0"
 
 [[package]]
 name = "beam-engine"
-version = "1.6.0"
-source = "git+https://github.com/Qinbeans/beam?tag=v1.6.0#8d97cd5a3a93b418e9366d64d8bdfe8f486fcbff"
+version = "1.7.0"
+source = "git+https://github.com/Qinbeans/beam?tag=v1.7.0#9f6da998f11fe69380b463cc24d0ab105e711994"
 dependencies = [
  "cmake",
 ]

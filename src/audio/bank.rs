@@ -11,13 +11,9 @@ use beam::{AudioSource, Manager};
 const VOICES: i32 = 4;
 /// Packs may come from anybody.
 const LARGEST: u64 = 4 << 20;
-/// beam takes 0.5 for the middle, but raylib 0.
-pub const MIDDLE: f32 = 0.0;
 /// Up to where something is as loud as it gets, and from where nothing is heard, in metres.
 const NEAR: f32 = 2.5;
 const FAR: f32 = 45.0;
-/// How much of a sound one ear can lose. The other always hears some.
-const ASIDE: f32 = 0.8;
 
 /// The sounds in one folder. `fire_1.wav` and `fire_2.wav` are both `fire`, and take turns.
 #[derive(Default)]
@@ -40,7 +36,8 @@ impl Bank {
                 let path = file.to_str().context("a sound's path is not UTF-8")?;
                 let source = AudioSource::new(manager, &name, path)?;
                 source.set_voices(manager, VOICES)?;
-                source.set_pan(MIDDLE);
+                // How loud it is from how far is worked out here, so beam is to leave that be.
+                source.set_reference_distance(FAR);
                 sources.push(source);
             }
             let next = Cell::new(0);
@@ -54,28 +51,27 @@ impl Bank {
         self.play_from(name, volume, None)
     }
 
-    /// The same, coming from somewhere: how far to the right, up and ahead, in metres.
+    /// The same, coming from somewhere: how far to the right, up and ahead, in metres. Over
+    /// headphones it is heard from there. What has no place is in the middle of the head.
     pub fn play_from(&self, name: &str, volume: f32, from: Option<Vec3>) -> bool {
         let Some(Takes { sources, next }) = self.sounds.get(name) else {
             return false;
         };
         let source = &sources[next.get()];
         next.set((next.get() + 1) % sources.len());
-        let (gain, pan) = from.map_or((1.0, MIDDLE), heard);
-        source.set_volume(volume * gain);
-        source.set_pan(pan);
+        source.set_volume(volume * from.map_or(1.0, |from| loudness(from.length())));
+        match from {
+            Some(from) => source.place(from.x, from.y, from.z),
+            None => source.unplace(),
+        }
         source.play();
         true
     }
 }
 
-/// How loud something is from there, and how far to a side.
-fn heard(from: Vec3) -> (f32, f32) {
-    let distance = from.length();
-    let gain = (NEAR / distance.max(NEAR)) * (1.0 - distance / FAR).clamp(0.0, 1.0);
-    let flat = from.x.hypot(from.z);
-    // Close to the head it is on neither side.
-    (gain, from.x / flat.max(1.0) * ASIDE)
+/// How loud something is from that far.
+fn loudness(distance: f32) -> f32 {
+    (NEAR / distance.max(NEAR)) * (1.0 - distance / FAR).clamp(0.0, 1.0)
 }
 
 /// Every sound in a folder by its name, with the files it is in.
@@ -109,11 +105,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_is_far_away_is_quiet_and_what_is_beside_one_on_that_side() {
-        let at = |x, z| heard(Vec3::new(x, 0.0, z));
-        assert_eq!(at(0.0, 1.0), (1.0 - 1.0 / FAR, 0.0));
-        assert!(at(0.0, 4.0).0 > at(0.0, 8.0).0 && at(0.0, 60.0).0 == 0.0);
-        assert_eq!((at(5.0, 0.0).1, at(-5.0, 0.0).1), (ASIDE, -ASIDE));
-        assert!(at(3.0, 3.0).1 < ASIDE);
+    fn what_is_far_away_is_quiet() {
+        assert_eq!(loudness(1.0), 1.0 - 1.0 / FAR);
+        assert!(loudness(4.0) > loudness(8.0) && loudness(60.0) == 0.0);
     }
 }

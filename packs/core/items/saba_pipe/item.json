@@ -1,0 +1,8 @@
+{
+  "id": "saba_pipe",
+  "name": "Saba long pipe",
+  "price": 340,
+  "tags": ["attachment"],
+  "model": "saba_pipe.vox",
+  "changes": {"speed": 1.05, "aimed": 0.8, "hip": 0.95, "raise_ms": 1.1, "draw_ms": 1.1}
+}

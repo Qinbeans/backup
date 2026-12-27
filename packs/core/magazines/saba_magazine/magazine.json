@@ -1,0 +1,9 @@
+{
+  "id": "saba_magazine",
+  "name": "Saba magazine",
+  "tags": ["magazine"],
+  "price": 140,
+  "calibre": "core:12g",
+  "holds": 8,
+  "part_of": "core:saba"
+}

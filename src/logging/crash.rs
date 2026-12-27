@@ -11,7 +11,7 @@ use jiff::Timestamp;
 use tracing::Level;
 
 use super::json::Stamp;
-use super::{Guards, events, finish};
+use super::{Guards, context, events, finish};
 
 /// How much of the log goes into a report, in bytes.
 const LOG_TAIL: u64 = 256 * 1024;
@@ -67,6 +67,9 @@ fn write_report(folder: &Path, stamp: &Stamp, info: &PanicHookInfo) -> io::Resul
     crash.insert("location".into(), location(info).into());
     let thread = thread::current().name().unwrap_or("(no name)").to_owned();
     crash.insert("thread".into(), thread.into());
+    if let Some(card) = context::graphics() {
+        crash.insert("graphics_card".into(), card.into());
+    }
     fs::write(
         folder.join("crash.json"),
         serde_json::to_vec_pretty(&crash)?,

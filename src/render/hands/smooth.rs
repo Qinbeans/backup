@@ -188,6 +188,7 @@ fn kit(gun: &kit::Gun) -> Kit {
         magazines: vec![
             ("core:g9_magazine", "core:9mm"),
             ("core:smg9_magazine", "core:9mm"),
+            ("core:saba_magazine", "core:00_buck"),
         ],
         shells: vec!["core:00_buck"],
         armour: Vec::new(),

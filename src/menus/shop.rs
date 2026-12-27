@@ -71,7 +71,18 @@ fn dealing(screen: Screen) -> Option<(&'static Trader, bool)> {
 
 /// A name as it is on the list, where there is not much room.
 fn short(name: &str) -> String {
-    let name = name.replace(" magazine", " mag");
+    if let Some((magazine, round)) = name.split_once(" magazine, ") {
+        let round = match round {
+            "armour piercing" => "AP",
+            "hollow point" => "HP",
+            "subsonic" => "sub",
+            "00 buck" => "00",
+            "No. 4 buck" => "#4",
+            "flechette" => "flch",
+            round => round,
+        };
+        return format!("{magazine} mag, {round}");
+    }
     let name = name.replace("armour piercing", "AP");
     let name = name.replace("hollow point", "HP");
     name.replace("subsonic", "sub")

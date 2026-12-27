@@ -353,9 +353,22 @@ mod tests {
         things.find(|(_, p)| p.item.kind == kind).unwrap().1.place
     }
 
+    /// One with everything but the Saba and its magazines, so that there is room to move.
+    fn with_room() -> Locker {
+        let mut locker = Locker::with_everything().unwrap();
+        for kind in ["saba", "saba_magazine", "saba_magazine"] {
+            let kind = format!("placeholder:{kind}");
+            let mut things = locker.stash.things();
+            let (id, _) = things.find(|(_, p)| p.item.kind == kind).unwrap();
+            drop(things);
+            locker.stash.throw_away(id).unwrap();
+        }
+        locker
+    }
+
     #[test]
     fn things_are_dragged_turned_worn_and_refused() {
-        let mut locker = Locker::with_everything().unwrap();
+        let mut locker = with_room();
         let stash = |x, y| tile(Grid::Stash, x, y);
         // The submachine gun, held by its third tile, goes down and onto its side.
         assert!(drag(&mut locker, stash(2, 0), stash(8, 5), true));
@@ -484,7 +497,7 @@ mod tests {
 
     #[test]
     fn attachments_are_dragged_onto_guns_and_off_again() {
-        let mut locker = Locker::with_everything().unwrap();
+        let mut locker = with_room();
         let mut drag = Drag::default();
         let stash = |x, y| tile(Grid::Stash, x, y);
         let mut go = |locker: &mut Locker, from, to| {

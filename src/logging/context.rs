@@ -1,12 +1,23 @@
-//! What raid is being played, which goes on every line during it.
+//! What raid is being played, which goes on every line during it, and what it is drawn with.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, PoisonError, TryLockError};
+use std::sync::{Mutex, OnceLock, PoisonError, TryLockError};
 
 use uuid::Uuid;
 
 static RAID: Mutex<Option<Uuid>> = Mutex::new(None);
 static STEP: AtomicU64 = AtomicU64::new(0);
+static GRAPHICS: OnceLock<String> = OnceLock::new();
+
+/// The graphics card, for crash reports. Known once there is a window.
+pub fn set_graphics(card: String) {
+    // It stays the same for as long as the game runs.
+    let _ = GRAPHICS.set(card);
+}
+
+pub fn graphics() -> Option<&'static str> {
+    GRAPHICS.get().map(String::as_str)
+}
 
 /// Until this is dropped, lines belong to a raid.
 #[must_use = "the raid is over when this is dropped"]

@@ -101,6 +101,18 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:saba_magazine",
+        name: "Saba magazine, 00 buck",
+        short: "Mag",
+        grams: 630,
+        color: [88, 70, 58],
+        model: Some("magazines/saba_magazine"),
+        loads: Some(Loads::Magazine("core:saba_magazine", "core:00_buck")),
+        size: Size::new(1, 2),
+        starts: &[(8, 4), (9, 4)],
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:00_buck",
         name: "00 buck",
         short: "00",
@@ -236,6 +248,24 @@ const THINGS: &[Thing] = &[
         worn: Some(Worn::Weapon),
         fed_by: SHELLS,
         starts: &[(0, 8)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba",
+        name: "Saba",
+        short: "Saba",
+        grams: 3_600,
+        color: [84, 66, 56],
+        model: Some("weapons/saba"),
+        size: Size::new(5, 2),
+        worn: Some(Worn::Weapon),
+        fed_by: &[
+            "placeholder:saba_magazine",
+            "placeholder:saba_magazine_no_4_buck",
+            "placeholder:saba_magazine_slug",
+            "placeholder:saba_magazine_flechette",
+        ],
+        starts: &[(5, 10)],
         ..PLAIN
     },
     Thing {
@@ -445,6 +475,38 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:saba_brake",
+        name: "Saba brake",
+        short: "Brk",
+        grams: 150,
+        color: [52, 52, 56],
+        model: Some("items/saba_brake"),
+        starts: &[(7, 6)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_pipe",
+        name: "Saba long pipe",
+        short: "Pipe",
+        grams: 1_100,
+        color: [66, 66, 70],
+        model: Some("items/saba_pipe"),
+        size: Size::new(3, 1),
+        starts: &[(0, 12)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_rail_guard",
+        name: "Saba rail guard",
+        short: "Rail",
+        grams: 350,
+        color: [58, 60, 62],
+        model: Some("items/saba_rail_guard"),
+        size: Size::new(2, 1),
+        starts: &[(3, 12)],
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:plate_carrier",
         name: "Plate carrier",
         short: "Plat",
@@ -596,7 +658,7 @@ const THINGS: &[Thing] = &[
         model: Some("magazines/smg9_magazine"),
         loads: Some(Loads::Magazine("core:smg9_magazine", "core:9mm_subsonic")),
         size: Size::new(1, 2),
-        starts: &[(5, 10)],
+        starts: &[(9, 8)],
         ..PLAIN
     },
     Thing {
@@ -667,6 +729,39 @@ const THINGS: &[Thing] = &[
         color: [56, 76, 140],
         loads: Some(Loads::Rounds("core:flechette")),
         starts: &[(7, 8)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_magazine_no_4_buck",
+        name: "Saba magazine, No. 4 buck",
+        short: "#4",
+        grams: 630,
+        color: [62, 108, 60],
+        model: Some("magazines/saba_magazine"),
+        loads: Some(Loads::Magazine("core:saba_magazine", "core:no_4_buck")),
+        size: Size::new(1, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_magazine_slug",
+        name: "Saba magazine, slug",
+        short: "Slug",
+        grams: 590,
+        color: [156, 132, 48],
+        model: Some("magazines/saba_magazine"),
+        loads: Some(Loads::Magazine("core:saba_magazine", "core:slug")),
+        size: Size::new(1, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_magazine_flechette",
+        name: "Saba magazine, flechette",
+        short: "Flch",
+        grams: 550,
+        color: [56, 76, 140],
+        model: Some("magazines/saba_magazine"),
+        loads: Some(Loads::Magazine("core:saba_magazine", "core:flechette")),
+        size: Size::new(1, 2),
         ..PLAIN
     },
 ];
@@ -925,7 +1020,7 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..200).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=250).contains(&empty), "{kind}: {empty}");
         }
     }
 
@@ -941,13 +1036,13 @@ mod tests {
             let name = match thing.loads {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
-                    let kind = round.strip_prefix("9 mm ").unwrap();
+                    let kind = round.strip_prefix("9 mm ").unwrap_or(&round);
                     format!("{}, {kind}", Magazine::load(id).unwrap().name)
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
                 None => continue,
             };
-            assert_eq!(name, thing.name);
+            assert!(name.eq_ignore_ascii_case(thing.name), "{name}");
         }
     }
 
@@ -968,7 +1063,11 @@ mod tests {
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
-            let places = if kind == "placeholder:smg9" { 11 } else { 1 };
+            let places = match kind {
+                "placeholder:smg9" => 11,
+                "placeholder:saba" => 6,
+                _ => 1,
+            };
             assert_eq!(mounts.len(), places, "{kind}");
         }
         assert!(!comes_with("placeholder:smg9").unwrap().is_empty());

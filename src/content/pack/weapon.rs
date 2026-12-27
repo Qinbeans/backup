@@ -194,6 +194,11 @@ impl Weapon {
         }
     }
 
+    /// Whether it throws shells and not cases of brass, however it is loaded.
+    pub fn throws_shells(&self) -> bool {
+        self.tags.iter().any(|tag| tag == "shotgun")
+    }
+
     /// Its speed with these things fitted: what its usual round leaves at.
     pub fn speed(&self, fitted: &[Item]) -> u16 {
         let by = Changes::together(fitted).speed;
@@ -487,6 +492,34 @@ mod tests {
         // Behind soft armour it is all the same which of the two, for the hollow one loses
         // what it has on bare skin.
         assert!(hits(worn("vest"), hollow) >= hits(worn("vest"), ball));
+    }
+
+    #[test]
+    fn the_saba_hits_like_the_other_shotguns_and_costs_more_to_keep_going() {
+        let (bernard, saba) = (rules("bernard", &[]), rules("saba", &[]));
+        // Every shell, and not only the usual one.
+        let hits = |gun: &player::Weapon| {
+            let rounds = gun.rounds.iter().flatten();
+            let mut all: Vec<_> = rounds
+                .map(|r| (r.kind, r.pellets, r.damage, r.pattern, r.penetration))
+                .collect();
+            all.sort_unstable();
+            all
+        };
+        assert_eq!(hits(&saba), hits(&bernard));
+        assert_eq!(saba.modes, [Some(player::Mode::Single), None]);
+        assert_eq!(saba.magazine.holds, 8);
+        assert!(saba.between_shots < bernard.between_shots);
+        assert!(saba.recoil.up > bernard.recoil.up);
+        let reload = |gun: &player::Weapon| match gun.loading {
+            Loading::Magazines {
+                out,
+                back_in,
+                slide_forward,
+            } => out + back_in + slide_forward,
+            Loading::Shells { .. } => panic!("it takes magazines"),
+        };
+        assert!(reload(&saba) > reload(&rules("smg9", &["smg9_irons"])));
     }
 
     #[test]

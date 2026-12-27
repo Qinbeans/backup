@@ -201,6 +201,24 @@ Hardly anybody makes parts for the real one, so most of these are versions the f
 | Sight | Peep / rail for a red dot (*invented*) | handling + |
 | Pump, trigger, bolt, handle, follower, shell holder | Factory / one each (*invented*) | As on the Bernard |
 
+## Saba (shotgun, roughly a Saiga-12)
+
+The first part in each place is what it comes with. The sights and the grips and stocks that are
+not its own are those of the submachine gun.
+
+| Place | Parts | What the others do |
+| --- | --- | --- |
+| Sight | Irons on a raised rib / red dot / holo / tube dot | The dots as on the submachine gun |
+| Barrel | Factory / long | Steadier aim, slower to raise |
+| Muzzle | Bare / brake | Less recoil; louder, brighter, slower to raise |
+| Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
+| Stock | Side-folding polymer / cheek rest / sliding | As on the submachine gun. It cannot be folded yet |
+| Grip | Factory / rubber / slim | As on the submachine gun |
+| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+
+Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
+shot, which most of the real ones do not, so that an empty gun can be seen.
+
 ## The satisfying ones
 
 What owners talk about most is feel and sound, so these get their own sounds and animations first:

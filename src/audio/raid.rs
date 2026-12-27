@@ -5,7 +5,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
 use super::Bank;
-use super::cues::{Cues, Source};
+use super::cues::{Cues, Sounding, Source};
 use crate::config::paths;
 use crate::content::cast::Cast;
 use crate::content::kit::Gun;
@@ -35,8 +35,7 @@ fn from_here(ears: Vec3, yaw: f32, at: Vec3) -> Vec3 {
 #[derive(Default)]
 struct Heard {
     bank: Bank,
-    /// Whether it throws shells and not brass.
-    shells: bool,
+    sounding: Sounding,
 }
 
 impl Heard {
@@ -44,7 +43,13 @@ impl Heard {
         let folder = paths::core_pack()?.join(gun.folder).join("sounds");
         Ok(Self {
             bank: Bank::load(&folder, manager)?,
-            shells: Weapon::load(gun.folder)?.tube.is_some(),
+            sounding: {
+                let weapon = Weapon::load(gun.folder)?;
+                Sounding {
+                    by_hand: weapon.tube.is_some(),
+                    shells: weapon.throws_shells(),
+                }
+            },
         })
     }
 }
@@ -137,8 +142,8 @@ impl Sounds {
         volume: f32,
     ) {
         let ears = now.player.eye();
-        let shells = [0, 1].map(|i: usize| self.guns[i].shells);
-        for cue in self.cues.step(before, now, events, fire, shells) {
+        let guns = [0, 1].map(|i: usize| self.guns[i].sounding);
+        for cue in self.cues.step(before, now, events, fire, guns) {
             let voices = |who: u8| {
                 let which = self.cast.as_ref()?.which(who.into());
                 self.voices.get(which)

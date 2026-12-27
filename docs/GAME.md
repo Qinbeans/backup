@@ -134,7 +134,7 @@ part of the game. The sizes and the rest are a proposal.
 | Thing | Tiles (wide x high) |
 | --- | --- |
 | Bandage, pistol magazine, stack of rounds | 1 x 1 |
-| SMG9 magazine, splint | 1 x 2 |
+| SMG9 magazine, Saba magazine, splint | 1 x 2 |
 | Medkit, helmet | 2 x 2 |
 | G9 | 2 x 1 |
 | SMG9 | 4 x 2, or 3 x 2 with its stock folded. A long barrel adds 1 |
@@ -242,6 +242,9 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 Half of the horror. Low machine hum that stops when a wave starts; steps that differ by
 floor; each enemy recognisable by ear; guns loud enough to be frightening. No music, see below.
 
+**Sounds come from where they are**, in front or behind, above or below: over headphones one can
+tell which. What one does oneself is in the middle.
+
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
 
@@ -273,7 +276,7 @@ For these, and any later song:
 | Kind | List |
 | --- | --- |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
-| Weapons | Pistol, two shotguns, submachine gun (see Weapons), wrench |
+| Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
@@ -296,7 +299,8 @@ in it.
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
 - **Bandits** have a wrench and a helmet and vest, or a hard hat and padded jacket, or a G9, a
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
-  short one with the best parts, or, on the slow one, heavy armour and a face shield.
+  short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
+  then the first kind has a Saba or its magazine on them.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json`.
 
@@ -312,10 +316,11 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | G9 (pistol) | Glock 19 Gen 5 | 15, 9 mm | Everyone's fallback. Light, weak, takes the red dot |
 | Bernard (shotgun) | Benelli M3, short barrel | 5 + 1, 12 gauge | The first shotgun. Stops anything close. Loaded shell by shell, so a reload can be cut short |
 | ADD (shotgun) | SPAS-12, barrel cut short | 6 + 1, 12 gauge | The same shells from a heavier gun: slower to raise, kicks less |
+| Saba (shotgun) | Saiga-12 | 8 + 1, 12 gauge | The same shells as fast as the trigger is pulled, for the flood at the end. Kicks harder, its magazines are large and slow to change, and it is rarely found |
 | SMG9 (submachine gun) | B&T APC9 | 30, 9 mm | Controllable, and eats ammunition. Takes the red dot |
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
-Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `smg9`. The real makers'
+Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`. The real makers'
 names never appear in the game.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
@@ -334,7 +339,7 @@ names never appear in the game.
   belongs to the shell, and every shotgun takes the same ones, so no shotgun is simply the best one. What sets them apart is look,
   sound, how they cycle, how many shells they hold, and small differences in weight. That
   makes another one cheap to add: a model, sounds, clips and a short file built on a shared base.
-- **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun, one fed by a magazine.
+- **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun.
 - **Scale:** 1 voxel is 2.5 mm for guns, so a 17 cm slide is about 70 voxels long. At 5 mm
   the first pistol was too coarse to look like a Glock. All guns
   use it, so they look right next to each other.

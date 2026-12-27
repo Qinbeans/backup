@@ -80,7 +80,7 @@ impl Plan {
         Ok(Self {
             dot: items.iter().find_map(|item| item.dot),
             flash: changes.flash,
-            throws_shells: weapon.tube.is_some(),
+            throws_shells: weapon.throws_shells(),
             jump: weapon.jump(),
             eye: handling.eye,
             raise: handling.raise_ms as f32 * changes.raise_ms / 1000.0,

@@ -43,12 +43,22 @@ def magazine(high, bend):
     return rows + ["eeeeeeeee"]
 
 
+def wide_magazine():
+    """For shells: as wide as the tile, with ribs, and leaning ahead towards the foot."""
+    rows = ["." * 9] * 2 + [".lllLLLL."]
+    for row in range(18):
+        body = "eSSSSSE" if row % 3 == 2 else "esssssE"
+        rows.append("." + body + "." if row < 9 else body + "..")
+    return rows + ["eeeeeeee."]
+
+
 def main(pack):
     steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
     for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8)):
         # The round lies on the lips, its middle over theirs.
         middle = 5.5 if bend else 4.5
         save(pack / "magazines" / name / "tile", magazine(high, bend), steel, {"round": [1, middle, high - 2]})
+    save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
     for name, tip in ROUNDS.items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["T.T.T.T.T", "t.t.t.t.t", "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
@@ -56,6 +66,8 @@ def main(pack):
     for name, hull in SHELLS.items():
         colors = {"h": hull, "H": bright(hull, 1.35), "d": bright(hull, 0.65), "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["HHhd.HHhd", *["Hhhd.Hhhd"] * 2, "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
+        colors |= {"b": BRASS, "B": SHINE}
+        save(pack / "ammo" / name / "tile_round", ["BBHHHHHH", "bbhhhhhh"], colors, {"round": [1, 4, 0]})
 
 
 if __name__ == "__main__":
