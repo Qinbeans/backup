@@ -1,4 +1,4 @@
-"""make.py PACK: every gun, case and footstep, as small PS1-like WAV files, where the game looks for them."""
+"""make.py PACK: every gun, case, footstep and enemy, as small PS1-like WAV files, where the game looks for them."""
 import sys
 from pathlib import Path
 from zlib import crc32
@@ -6,6 +6,7 @@ from zlib import crc32
 import soundfile as sf
 
 from guns import SOUNDS, case
+from npcs import BANDIT, portal_hum, portal_open, portal_through, rustle, swarm
 from steps import land, step
 from synth import ps1, trim
 
@@ -31,6 +32,15 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
+    for name, (make, count, loud) in BANDIT.items():
+        for k, n in enumerate(names(name, count)):
+            save(out / "npcs/bandit/sounds", n, make(seed("bandit", name, k)), loud)
+    save(out / "sounds/portal", "open", portal_open(seed("portal", "open")), 0.80)
+    save(out / "sounds/portal", "hum", portal_hum(seed("portal", "hum")), 0.45, 11025)
+    save(out / "sounds/portal", "through", portal_through(seed("portal", "through")), 0.85)
+    save(out / "sounds/portal", "swarm", swarm(seed("swarm")), 0.90)
+    for k in range(3):
+        save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
     for floor in ("concrete", "metal", "wood"):
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)

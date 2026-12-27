@@ -1,0 +1,280 @@
+//! What an enemy does with what it knows.
+
+use super::Enemy;
+use crate::STEP;
+use crate::health::Limb;
+use crate::level::{BLOCK_SIZE, Level, Paths};
+use crate::player::Player;
+use crate::protocol::{Did, Event};
+use crate::utils::angle::Turn;
+use crate::utils::rng::Rng;
+use crate::utils::vec3::Vec3;
+
+/// Metres from one footstep to the next, when it walks and when it runs. The clips are made
+/// for these, so that no foot slides on the floor.
+const WALKS: f32 = 0.55;
+const RUNS: f32 = 0.85;
+/// It looks for the way anew after this many steps.
+const LOOKS_AGAIN: u64 = 10;
+/// How near counts as being there, in metres.
+const THERE: f32 = 0.12;
+/// Steps for which it still knows where somebody went who is out of sight.
+const REMEMBERS: u16 = 50;
+/// The least and the most it stands around.
+const STANDS: [u16; 2] = [70, 220];
+/// What is left of its speed with a broken leg.
+const LIMPS: f32 = 0.4;
+/// How much further a blow lands than where it begins, in metres: stepping back in time
+/// helps, and one step does not.
+const LUNGES: f32 = 0.35;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mood {
+    /// Knows of nobody, and stands around.
+    Standing,
+    Roaming,
+    /// Has just noticed somebody.
+    Startled,
+    Hunting,
+    /// About to hit.
+    WindingUp,
+    /// Has just hit, or been hit hard.
+    Recovering,
+    Dead,
+}
+
+/// Where it is and what time it is.
+pub(crate) struct Around<'a> {
+    pub level: &'a Level,
+    pub paths: &'a Paths,
+    pub seed: u64,
+    pub step: u64,
+}
+
+/// A hit on a player.
+pub(crate) struct Blow {
+    pub limb: Limb,
+    pub damage: u16,
+}
+
+impl Enemy {
+    pub(super) fn become_(&mut self, mood: Mood) {
+        self.mood = mood;
+        self.since = 0;
+    }
+
+    /// Let one step pass. `events` has what the player did in it, and gets what the enemy
+    /// does.
+    pub(crate) fn step(
+        &mut self,
+        around: &Around,
+        player: &Player,
+        events: &mut Vec<Event>,
+    ) -> Option<Blow> {
+        self.since = self.since.saturating_add(1);
+        if self.is_dead() {
+            return None;
+        }
+        self.flinching = self.flinching.saturating_sub(1);
+        let at = self.position;
+        let who = self.number;
+        let did = |did| Event::Enemy { who, at, did };
+        let (sees, hears) = (
+            self.sees(around.level, player),
+            !player.health.is_dead() && (self.is_swarm || self.hears(player, events)),
+        );
+        self.knows = match sees || hears {
+            true => REMEMBERS,
+            false => self.knows.saturating_sub(1),
+        };
+        // Each has chances of its own.
+        let own = u64::from(self.number) << 40;
+        let mut rng =
+            Rng::new(Rng::new(around.seed ^ 0x0045_4e45_4d59).next_u64() ^ around.step ^ own);
+        match self.mood {
+            Mood::Standing | Mood::Roaming if sees || hears => {
+                self.goal = player.position;
+                events.push(did(Did::Noticed));
+                self.become_(Mood::Startled);
+            }
+            Mood::Standing => {
+                let [least, most] = STANDS;
+                // Each its own time, and the same for as long as it stands there.
+                let stands = least + (self.steps.to_bits() % u32::from(most - least)) as u16;
+                if self.since > stands {
+                    self.goal = around.paths.anywhere(&mut rng).unwrap_or(self.position);
+                    self.become_(Mood::Roaming);
+                }
+            }
+            Mood::Roaming => {
+                if self.go(around, self.kind.roams, events) {
+                    self.become_(Mood::Standing);
+                }
+            }
+            Mood::Startled => {
+                if sees {
+                    self.goal = player.position;
+                }
+                self.turn_to(self.goal);
+                if self.since >= self.kind.startled {
+                    self.become_(Mood::Hunting);
+                }
+            }
+            Mood::Hunting => {
+                if self.knows > 0 {
+                    self.goal = player.position;
+                }
+                let away = (player.position - self.position).length();
+                if sees && away <= self.kind.attack.reach {
+                    self.turn_to(player.position);
+                    if self.is_facing(player.position) {
+                        events.push(did(Did::WoundUp));
+                        self.become_(Mood::WindingUp);
+                    }
+                } else if self.go(around, self.kind.hunts, events) {
+                    self.become_(Mood::Standing);
+                }
+            }
+            Mood::WindingUp => {
+                self.turn_to(player.position);
+                if self.kind.attack.hits.is_some() && !sees {
+                    // Whoever gets behind something in time is not shot at.
+                    self.become_(Mood::Hunting);
+                } else if let (Some(hits), true) = (
+                    self.kind.attack.hits,
+                    self.since >= self.kind.attack.wind_up,
+                ) {
+                    events.push(did(Did::Fired));
+                    self.become_(Mood::Recovering);
+                    return self.shoot(around, hits, player, &mut rng, events);
+                } else if self.since >= self.kind.attack.wind_up {
+                    events.push(did(Did::Swung));
+                    self.become_(Mood::Recovering);
+                    let away = (player.position - self.position).length();
+                    let lands =
+                        away <= self.kind.attack.reach + LUNGES && self.sees(around.level, player);
+                    return lands.then(|| self.blow(&mut rng));
+                }
+            }
+            Mood::Recovering => {
+                if self.since >= self.kind.attack.recover {
+                    self.become_(Mood::Hunting);
+                }
+            }
+            Mood::Dead => {}
+        }
+        None
+    }
+
+    /// Shoot at a player who can be seen.
+    fn shoot(
+        &self,
+        around: &Around,
+        hits: u8,
+        player: &Player,
+        rng: &mut Rng,
+        events: &mut Vec<Event>,
+    ) -> Option<Blow> {
+        let from = self.position + Vec3::new(0.0, self.kind.eyes - 0.2, 0.0);
+        let to = player.position + Vec3::new(0.0, 1.1, 0.0) - from;
+        // Half as many from as far as it shoots, and of those half at somebody who runs, or
+        // with a broken arm.
+        let far = (to.length() / self.kind.attack.reach).min(1.0);
+        let mut chance = f32::from(hits) * (1.0 - far * 0.5);
+        if player.velocity.length() > 1.0 {
+            chance *= 0.5;
+        }
+        if self.health.is_broken(Limb::Arms) {
+            chance *= 0.5;
+        }
+        if (rng.below(100) as f32) < chance {
+            return Some(Blow {
+                limb: match rng.below(12) {
+                    0 => Limb::Head,
+                    1..=6 => Limb::Torso,
+                    7..=9 => Limb::Arms,
+                    _ => Limb::Legs,
+                },
+                damage: self.kind.attack.damage,
+            });
+        }
+        // Past the shoulder, or over the head.
+        let ahead = to.normalized();
+        let side = Vec3::new(-ahead.z, 0.0, ahead.x);
+        let aside = 0.05 + rng.below(100) as f32 * 0.0012;
+        let aside = if rng.below(2) == 0 { aside } else { -aside };
+        let up = rng.below(100) as f32 * 0.001;
+        let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
+        let hit = around.level.first_hit(from, past);
+        events.push(Event::Struck { hit });
+        None
+    }
+
+    fn blow(&self, rng: &mut Rng) -> Blow {
+        let weak = self.health.is_broken(Limb::Arms);
+        Blow {
+            limb: match rng.below(4) {
+                0 => Limb::Head,
+                _ => Limb::Torso,
+            },
+            damage: self.kind.attack.damage / if weak { 2 } else { 1 },
+        }
+    }
+
+    /// Turn towards a place, as far as it can in one step.
+    fn turn_to(&mut self, at: Vec3) {
+        let away = at - self.position;
+        let Some(wanted) = Turn::towards(away.x, away.z) else {
+            return;
+        };
+        let turn = i32::from(wanted.0.wrapping_sub(self.facing.0) as i16);
+        let most = i32::from(self.kind.turns);
+        self.facing = self.facing.turned(turn.clamp(-most, most));
+    }
+
+    /// Walk towards the goal. Returns whether it is there, or cannot get there.
+    fn go(&mut self, around: &Around, speed: f32, events: &mut Vec<Event>) -> bool {
+        let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+        if flat(self.goal - self.position).length() < THERE {
+            return true;
+        }
+        let at_next = flat(self.next - self.position).length() < THERE;
+        if at_next || self.since <= 1 || around.step % LOOKS_AGAIN == 0 {
+            let next = around.paths.next(around.level, self.position, self.goal);
+            let Some(next) = next else { return true };
+            self.next = next;
+        }
+        self.turn_to(self.next);
+        let way = flat(self.next - self.position);
+        // First turn, then go.
+        if self.flinching > 0 || !self.is_facing(self.next) {
+            return false;
+        }
+        let limps = self.health.is_broken(Limb::Legs);
+        let speed = speed * if limps { LIMPS } else { 1.0 };
+        let step = way.normalized() * (speed * STEP).min(way.length());
+        let before = self.position;
+        for axis in [0, 2] {
+            let body = self.kind.body;
+            (self.position, _) = body.slide(around.level, self.position, axis, step[axis]);
+        }
+        let stride = if self.mood == Mood::Roaming {
+            WALKS
+        } else {
+            RUNS
+        };
+        let steps = self.steps.floor();
+        self.steps += (self.position - before).length() / stride;
+        if self.steps.floor() > steps {
+            let mut under = self.position;
+            under.y -= BLOCK_SIZE / 2.0;
+            let surface = around.level.block_at(under).surface();
+            events.push(Event::Enemy {
+                who: self.number,
+                at: self.position,
+                did: Did::Stepped { surface },
+            });
+        }
+        false
+    }
+}

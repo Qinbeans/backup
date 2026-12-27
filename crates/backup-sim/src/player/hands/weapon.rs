@@ -22,6 +22,8 @@ pub struct Weapon {
     /// How many fly out at once, and how far each can be off from the others.
     pub pellets: u8,
     pub pattern: u16,
+    /// What each of them does to whoever it hits.
+    pub damage: u16,
     /// Looking how much is loaded.
     pub check: u16,
 }

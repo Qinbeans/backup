@@ -71,7 +71,13 @@ impl Effects {
                 Why::NoSpare => "No spare magazine",
                 Why::NoShells => "No shells",
             }),
-            Event::Footstep { .. }
+            Event::PortalOpened => self.say("A way out has opened"),
+            Event::SwarmComes => self.say("They are coming"),
+            Event::Enemy { .. }
+            | Event::Wounded { .. }
+            | Event::Hurt { .. }
+            | Event::Escaped
+            | Event::Footstep { .. }
             | Event::Bumped { .. }
             | Event::Struck { .. }
             | Event::Ejected => {}

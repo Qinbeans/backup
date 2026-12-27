@@ -10,7 +10,7 @@ use backup::content::kit::{Gun, Kit};
 use backup::logging::context;
 use backup::menus::scene as menu;
 use backup::menus::screens::Screen;
-use backup::raid::{self, Setup};
+use backup::raid::{self, Appears, Setup};
 use backup::render::window;
 use backup::stage::Stage;
 use backup::storage::settings::Store;
@@ -45,7 +45,9 @@ impl NodeBehavior for Walk {
                             .map(|folder| Some(Gun::plain(folder))),
                         magazines: vec!["core:g9_magazine"],
                         shells: Vec::new(),
+                        armour: Vec::new(),
                     },
+                    enemies: vec![Appears::Somewhere; 2],
                     script: Some("14:fire".parse().unwrap()),
                     ..Setup::default()
                 };

@@ -1,0 +1,39 @@
+use super::HitBoxes;
+use crate::health::Health;
+use crate::level::collision::Body;
+
+/// What the rules have to know about one kind of enemy. Times are in steps.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Kind {
+    pub body: Body,
+    /// Height of its eyes above its feet.
+    pub eyes: f32,
+    pub boxes: HitBoxes,
+    /// With what it wears.
+    pub health: Health,
+    /// Metres a second, while it knows of nobody and while it is after somebody.
+    pub roams: f32,
+    pub hunts: f32,
+    /// How far it can turn in a step.
+    pub turns: u16,
+    /// How far it sees, and how far off it hears somebody walk, in metres. Shots are heard
+    /// everywhere.
+    pub sees: f32,
+    pub hears: f32,
+    /// How long it is taken aback when it notices somebody.
+    pub startled: u16,
+    pub attack: Attack,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Attack {
+    /// From the middle of one body to that of the other, in metres.
+    pub reach: f32,
+    /// The warning, until the blow falls, and the time after it.
+    pub wind_up: u16,
+    pub recover: u16,
+    pub damage: u16,
+    /// If it shoots instead: how many of a hundred shots hit somebody close by who stands
+    /// still.
+    pub hits: Option<u8>,
+}

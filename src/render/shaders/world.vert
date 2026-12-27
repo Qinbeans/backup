@@ -6,6 +6,9 @@ in vec4 vertexColor;
 
 uniform mat4 mvp;
 uniform vec2 screen;  // the small picture's size
+uniform mat4 matModel;
+uniform vec3 glowAt;    // a light that is not always there, in metres
+uniform vec3 glowColor; // and how strong it is; black is none
 uniform float wobble; // the grid vertices snap to, in its pixels; 0 is off
 
 // Two tiles that share a corner have to put it in exactly the same place.
@@ -15,6 +18,7 @@ out vec4 light;
 out vec2 uv;
 noperspective out vec2 flatUv; // as the PS1 did it, without depth
 out float depth;
+out vec3 glow;
 
 void main() {
     vec4 at = mvp * vec4(vertexPosition, 1.0);
@@ -28,4 +32,6 @@ void main() {
     uv = vertexTexCoord;
     flatUv = vertexTexCoord;
     depth = at.w;
+    vec3 away = glowAt - (matModel * vec4(vertexPosition, 1.0)).xyz;
+    glow = glowColor / (1.0 + dot(away, away) * 0.5);
 }

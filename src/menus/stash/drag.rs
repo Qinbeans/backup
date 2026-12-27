@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
 
 use super::layout::{self, TILE};
@@ -31,6 +33,8 @@ pub struct Drag {
     pub held: Option<Held>,
     /// The gun whose places are shown.
     pub selected: Option<Id>,
+    /// What stays where it is.
+    pub fixed: BTreeSet<Id>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
 }
@@ -138,7 +142,8 @@ impl Drag {
     }
 
     fn pick_up(&self, point: (f32, f32), stash: &Stash, catalogue: &Catalogue) -> Option<Held> {
-        let id = self.under(point, stash, catalogue)?;
+        let under = self.under(point, stash, catalogue);
+        let id = under.filter(|id| !self.fixed.contains(id))?;
         let packed = stash.get(id)?;
         let (turned, by) = match packed.place {
             Place::Worn(_) | Place::Fitted { .. } => (false, (0, 0)),
@@ -225,7 +230,7 @@ mod tests {
 
     #[test]
     fn things_are_dragged_turned_worn_and_refused() {
-        let mut locker = Locker::unsaved().unwrap();
+        let mut locker = Locker::with_everything().unwrap();
         let stash = |x, y| tile(Grid::Stash, x, y);
         // The submachine gun, held by its third tile, goes down and onto its side.
         assert!(drag(&mut locker, stash(2, 0), stash(8, 11), true));
@@ -267,7 +272,7 @@ mod tests {
 
     #[test]
     fn attachments_are_dragged_onto_guns_and_off_again() {
-        let mut locker = Locker::unsaved().unwrap();
+        let mut locker = Locker::with_everything().unwrap();
         let mut drag = Drag::default();
         let stash = |x, y| tile(Grid::Stash, x, y);
         let mut go = |locker: &mut Locker, from, to| {

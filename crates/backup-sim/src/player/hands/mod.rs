@@ -7,6 +7,7 @@ mod magazines;
 pub(super) mod range;
 mod weapon;
 
+use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 
@@ -26,6 +27,8 @@ pub struct Loadout {
     pub magazines: Magazines,
     /// Loose shells of each kind. There are no more kinds than weapons.
     pub shells: [u16; 2],
+    /// What is worn, by limb.
+    pub armour: [Armour; 4],
 }
 
 /// What is in a weapon.
@@ -92,6 +95,8 @@ pub(crate) struct Shot {
     pub pellets: u8,
     /// How far each pellet can be off from the others.
     pub pattern: u16,
+    /// Of each pellet.
+    pub damage: u16,
     pub last: bool,
 }
 
@@ -102,6 +107,7 @@ impl Hands {
             weapons,
             magazines,
             shells,
+            armour: _,
         } = *loadout;
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         Self {
@@ -212,6 +218,18 @@ impl Hands {
             self.swap(command.weapon);
         }
         shot
+    }
+
+    /// What was found goes to the rest, as far as there is room.
+    pub(crate) fn find(&mut self, found: &Loadout) {
+        for magazine in found.magazines.iter() {
+            if self.magazines.iter().count() < Magazines::MOST {
+                self.magazines.put(magazine);
+            }
+        }
+        for (have, more) in self.shells.iter_mut().zip(found.shells) {
+            *have = have.saturating_add(more);
+        }
     }
 
     /// Whether the gun is held aside: it takes both hands, and the eyes, to load it or to

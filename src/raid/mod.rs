@@ -3,9 +3,12 @@
 mod clock;
 mod effects;
 mod input;
+mod pain;
 mod recoil;
 mod scene;
 mod script;
+mod search;
 
-pub use scene::{NAME, Setup, Start, new};
+pub use scene::{Appears, NAME, Setup, Start, new};
 pub use script::Script;
+pub use search::ROOM;

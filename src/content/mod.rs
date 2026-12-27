@@ -1,5 +1,6 @@
 //! What there is in the game. It will come from `packs/` (docs/CONTENT.md).
 
+pub mod cast;
 pub mod kit;
 pub mod models;
 pub mod pack;

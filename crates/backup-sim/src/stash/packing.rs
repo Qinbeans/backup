@@ -81,6 +81,39 @@ impl Stash {
         Ok(id)
     }
 
+    /// Add those of another's things that lie or are worn where `there` says, at the same
+    /// places and with everything that is on them. Returns the new number of each.
+    pub fn add_from(
+        &mut self,
+        other: &Self,
+        there: impl Fn(Place) -> bool,
+        catalogue: &Catalogue,
+    ) -> Result<BTreeMap<Id, Id>, Refusal> {
+        let mut moved = BTreeMap::new();
+        // Worn things first: without the backpack there is no room in it. And what is on
+        // another thing last.
+        let order = |place| match place {
+            Place::Worn(_) => 0,
+            Place::Tiles { .. } => 1,
+            Place::Fitted { .. } => 2,
+        };
+        for now in 0..3 {
+            for (id, Packed { item, place }) in other.things() {
+                let place = match *place {
+                    place if order(place) != now => continue,
+                    Place::Fitted { to, at } => match moved.get(&to) {
+                        Some(&to) => Place::Fitted { to, at },
+                        None => continue,
+                    },
+                    place if there(place) => place,
+                    _ => continue,
+                };
+                moved.insert(id, self.add(item.clone(), place, catalogue)?);
+            }
+        }
+        Ok(moved)
+    }
+
     /// Whether something could go there, or why not.
     pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;

@@ -10,12 +10,13 @@ use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 use crate::utils::rotation::Rotation;
 
-const VOXEL: f32 = 0.006;
+/// In the player's own hands.
+pub const NEAR: f32 = 0.006;
 const WHITE: Shade = [255, 250, 214];
 const YELLOW: Shade = [255, 196, 84];
 const ORANGE: Shade = [236, 112, 32];
 
-/// A star with a tongue ahead. The back is left out of it, which faces -z here.
+/// A star with a tongue ahead, which is -z here.
 const FIRE: [Part; 6] = [
     ([-5, -1, 0], [5, 1, 2], ORANGE),
     ([-1, -5, 0], [1, 5, 2], ORANGE),
@@ -30,11 +31,12 @@ pub struct Flash(Mesh3D);
 impl Flash {
     pub fn new(
         gun: &str,
+        voxel: f32,
         camera: &Camera3D,
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
-        let mesh = boxes::around(&FIRE, VOXEL, [0.0; 3]).upload()?;
+        let mesh = boxes::closed(&FIRE, voxel).upload()?;
         let name = format!("flash on {gun}");
         let fire = Mesh3D::new(manager, &name, &name, mesh, vector(Vec3::ZERO));
         fire.set_shader(&shader.shader);

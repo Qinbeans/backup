@@ -1,5 +1,7 @@
 //! What is on each screen. One file for each; nothing here draws.
 
+mod died;
+mod escaped;
 pub mod lounge;
 mod main_menu;
 mod paused;
@@ -49,6 +51,10 @@ pub enum Screen {
     Sound,
     /// Over the picture, during a raid.
     Paused,
+    /// The end of a raid, for the dead.
+    Died,
+    /// The same for those who left.
+    Escaped,
     /// Something of this name that does not exist yet.
     Wip(&'static str),
 }
@@ -131,6 +137,8 @@ impl Screen {
             Self::Settings => settings::page(),
             Self::Sound => settings::sound_page(),
             Self::Paused => paused::page(),
+            Self::Died => died::page(),
+            Self::Escaped => escaped::page(),
             Self::Wip(name) => wip::page(name),
         }
     }
@@ -152,6 +160,8 @@ impl Screen {
             Self::Settings => "settings",
             Self::Sound => "sound",
             Self::Paused => "paused",
+            Self::Died => "died",
+            Self::Escaped => "escaped",
             Self::Wip(_) => "wip",
         }
     }

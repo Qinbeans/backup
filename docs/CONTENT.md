@@ -22,7 +22,7 @@ flowchart LR
 | `ammo`, `magazine` | Damage, piercing, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
 | `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
-| `npc` | Health by limb, senses, movement, attacks with their wind-up, drops |
+| `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up |
 | `wave` | Who comes, how many, from where, and how it grows |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `arena` | The level, spawn points, lift, lamps |
@@ -35,7 +35,8 @@ One folder for each thing, with everything it needs, so it can be copied or dele
 packs/core/
   pack.json
   weapons/g9/          weapon.json  g9.vox  g9.rig.json  sounds/fire_1.wav
-  npcs/crawler/        npc.json     crawler.vox  crawler.rig.json  notice.ogg
+  npcs/bandit_a.json   who somebody is; bandit_b.json is another with the same body
+  npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
   magazines/g9_magazine/  magazine.json
   waves/pump_hall.json
@@ -60,6 +61,25 @@ packs/core/
   ],
   "check_ms": 1300,
   "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350}
+}
+```
+
+Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
+in percent, that a thing can be taken from them. `part` is what shows it on the model: it is
+gone from there once it is broken or taken.
+
+```json
+{
+  "id": "bandit_b",
+  "name": "Bandit",
+  "model": "bandit/bandit.rig.json",
+  "wears": [{"item": "core:backpack", "part": "backpack", "loot": 100}],
+  "equipped": {"item": "core:g9", "loot": 50},
+  "inventory": [
+    {"item": "core:g9_magazine", "loot": 90},
+    {"item": "core:medkit", "loot": 30}
+  ],
+  "health": {"head": 35, "torso": 70, "arms": 50, "legs": 60}
 }
 ```
 

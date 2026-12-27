@@ -31,6 +31,9 @@ const IN_LOUNGE: [(f32, f32); 2] = [(148.0, 100.0), (148.0, 160.0)];
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
 
+/// What has not been looked at yet.
+const UNKNOWN: [u8; 3] = [38, 42, 40];
+
 /// Letters of raylib's font are at most this wide, in pixels.
 const LETTER: f32 = 6.5;
 
@@ -39,6 +42,14 @@ pub struct Words {
     pub words: String,
     pub at: (f32, f32),
     pub color: Color,
+}
+
+impl Words {
+    pub fn plain(words: &str, at: (f32, f32)) -> Self {
+        let words = words.into();
+        let color = SELECTED;
+        Self { words, at, color }
+    }
 }
 
 /// The tiles, and what lies on them. What is held lies over everything else.
@@ -53,16 +64,18 @@ impl View {
     /// Each grid is lines over one box, and each thing takes one with an edge.
     const MOST: usize = 160;
 
-    pub fn new(scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
+    /// `name` tells its pictures from those of others.
+    pub fn new(name: &str, scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
+        let held = format!("{name}, held");
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
-            pictures: Pictures::new("things", scene, stage, locker)?,
+            pictures: Pictures::new(name, scene, stage, locker)?,
             held: Boxes::new(scene, 48),
-            held_picture: Pictures::new("held", scene, stage, locker)?,
+            held_picture: Pictures::new(&held, scene, stage, locker)?,
         })
     }
 
-    /// Take in that something was fitted or taken off.
+    /// Take in that something was fitted or taken off, or has come or gone.
     pub fn refresh(&mut self, locker: &Locker, manager: &Manager) -> Result<()> {
         self.pictures.refresh(locker, manager)?;
         self.held_picture.refresh(locker, manager)
@@ -132,7 +145,9 @@ impl View {
             let looks = looks(&packed.item.kind);
             let turned = matches!(packed.place, Place::Tiles { turned: true, .. });
             let away = held.is_some_and(|held| held.id == id);
-            if !away && self.pictures.show(id, area, turned, 1.0, width) {
+            if locker.unknown.contains(&id) {
+                thing(&mut self.boxes, area, "?", UNKNOWN);
+            } else if !away && self.pictures.show(id, area, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", METAL);
             } else {
                 let part = if away { 3 } else { 1 };
@@ -284,6 +299,12 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     }
     let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
     let id = drag.held.map(|held| held.id).or_else(pointed_at)?;
+    if locker.unknown.contains(&id) {
+        return None;
+    }
+    if drag.fixed.contains(&id) {
+        return Some(("It stays as it is until you are out".into(), WORDS));
+    }
     let packed = locker.stash.get(id)?;
     let fitted = locker.catalogue.is_fitted(&packed.item);
     let words = match packed.place {

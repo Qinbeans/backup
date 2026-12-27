@@ -12,6 +12,7 @@ use crate::config::settings::Settings;
 use crate::menus::screens::Setting;
 use crate::render::shaders::WorldShader;
 use crate::storage::settings::Store;
+use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
 
 /// Seconds between two of the shots that tell how loud sound effects are.
@@ -29,6 +30,8 @@ pub struct Stage {
     music: Rc<RefCell<Music>>,
     /// To hear how loud sound effects are while that is changed, and how long not to yet.
     test: Rc<(Bank, Cell<f32>)>,
+    /// What somebody had with them when they got out of a raid.
+    pack: Rc<RefCell<Option<Locker>>>,
     failure: Rc<RefCell<Option<Error>>>,
 }
 
@@ -47,6 +50,7 @@ impl Stage {
             scenes: app.get_scene_manager(),
             settings: Rc::new(RefCell::new(settings)),
             frames: Rc::new(RefCell::new(frames)),
+            pack: Rc::default(),
             failure: Rc::default(),
         })
     }
@@ -93,6 +97,15 @@ impl Stage {
     /// Stop the music at once, until a scene with music follows one without.
     pub fn hush(&self) {
         self.music.borrow_mut().hush();
+    }
+
+    /// Leave a raid with this. The menu puts it into the stash.
+    pub fn bring_home(&self, pack: Locker) {
+        self.pack.replace(Some(pack));
+    }
+
+    pub fn brought_home(&self) -> Option<Locker> {
+        self.pack.take()
     }
 
     /// Add a scene, in place of any other of its name.

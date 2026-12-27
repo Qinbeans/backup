@@ -5,7 +5,7 @@ mod blend;
 mod carry;
 mod casings;
 mod dot;
-mod flash;
+pub mod flash;
 mod gun;
 mod motion;
 mod plan;

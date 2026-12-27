@@ -7,7 +7,7 @@ use anyhow::{Result, ensure};
 use clap::{Parser, ValueEnum};
 
 use crate::menus::screens::{Mode, Screen, Tab};
-use crate::raid::{self, Script, Setup, Start};
+use crate::raid::{self, Appears, Script, Setup, Start};
 use crate::stage::Stage;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -40,9 +40,20 @@ pub struct Cli {
     /// With --start or --screen room: press things by itself, such as
     /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
     /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
-    /// look, left, right and change
+    /// look, left, right, change, walk, search and follow, which looks at the nearest enemy
+    /// or else at the way out
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,
+    /// With --start or --screen room: where an enemy is at first, as X,Z,YAW or somewhere.
+    /// Once for each of them. Without this there are none
+    #[arg(long, value_name = "PLACE", allow_hyphen_values = true)]
+    enemy: Vec<Appears>,
+    /// With --start or --screen room: what happens by chance goes by this number
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    chance: u64,
+    /// What the player owns, this time. Only the saved stash is written to
+    #[arg(long, value_enum, default_value_t = Owned::Saved)]
+    stash: Owned,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -78,6 +89,16 @@ enum Opening {
     Room,
     /// The test room, with the menu that Escape opens
     Paused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Owned {
+    /// What they had last time
+    Saved,
+    /// Just a pistol, as in the beginning
+    New,
+    /// Something of everything
+    Everything,
 }
 
 impl Opening {
@@ -181,8 +202,13 @@ impl Cli {
         let app = render::window::open(&settings.look(), settings.borderless)?;
         let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;
         // The menu is there from the start, for the raid to go back to.
-        let locker = Locker::open()?;
+        let locker = match self.stash {
+            Owned::Saved => Locker::open()?,
+            Owned::New => Locker::unsaved()?,
+            Owned::Everything => Locker::with_everything()?,
+        };
         let kit = locker.kit();
+        let pack = locker.taken_along(raid::ROOM)?;
         let menu = menus::scene::new(&stage, &self.screen.path(), self.seed, locker)?;
         let paused = self.screen == Opening::Paused;
         if paused || self.screen == Opening::Room || self.start.is_some() {
@@ -191,6 +217,9 @@ impl Cli {
                 mode: "none",
                 seed: self.seed,
                 kit,
+                pack: Some(pack),
+                chance: self.chance,
+                enemies: self.enemy.clone(),
                 start: self.start,
                 paused,
                 aiming: self.aim,

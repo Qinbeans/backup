@@ -17,10 +17,16 @@ enum Act {
     LeanRight,
     /// The other weapon comes out.
     Change,
+    /// Ahead.
+    Walk,
+    /// Begin to search a body, or stop.
+    Search,
+    /// Look at the nearest enemy, or at the way out once they are dead.
+    Follow,
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 9] = [
+const ACTS: [(&str, Act, u64); 12] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -30,6 +36,9 @@ const ACTS: [(&str, Act, u64); 9] = [
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
     ("change", Act::Change, SHORT),
+    ("walk", Act::Walk, LONG),
+    ("search", Act::Search, SHORT),
+    ("follow", Act::Follow, LONG),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,9 +69,25 @@ impl Script {
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
+                Act::Walk => command.forward |= i8::from(on),
+                // Those are not for the rules.
+                Act::Search | Act::Follow => {}
             }
         }
         command.weapon ^= changes % 2;
+    }
+
+    /// Whether to look at whatever matters most at `step`.
+    pub fn follows(&self, step: u64) -> bool {
+        let on = |press: &Press| (press.from..press.until).contains(&step);
+        let mut presses = self.0.iter();
+        presses.any(|press| press.act == Act::Follow && on(press))
+    }
+
+    /// Whether the key for searching goes down at `step`.
+    pub fn searches(&self, step: u64) -> bool {
+        let mut presses = self.0.iter();
+        presses.any(|press| press.act == Act::Search && press.from == step)
     }
 }
 

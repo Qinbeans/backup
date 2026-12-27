@@ -6,8 +6,9 @@ pub mod input;
 pub mod pages;
 pub mod scene;
 pub mod screens;
-mod stash;
+pub mod stash;
 mod terminal;
 mod writing;
 
+pub use boxes::{Area, Boxes};
 pub use writing::Writing;

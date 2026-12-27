@@ -3,6 +3,7 @@
 mod picture;
 
 use anyhow::{Context, Result};
+use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
 pub use picture::{PictureLook, PictureShader};
@@ -28,6 +29,8 @@ pub struct WorldShader {
     fog_color: i32,
     fog_range: i32,
     flash: i32,
+    glow_at: i32,
+    glow_color: i32,
 }
 
 impl WorldShader {
@@ -45,6 +48,8 @@ impl WorldShader {
             fog_color: shader.get_location("fogColor"),
             fog_range: shader.get_location("fogRange"),
             flash: shader.get_location("flash"),
+            glow_at: shader.get_location("glowAt"),
+            glow_color: shader.get_location("glowColor"),
             shader,
         })
     }
@@ -52,6 +57,13 @@ impl WorldShader {
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
     pub fn flash(&self, strength: f32) {
         self.shader.set_float(self.flash, strength);
+    }
+
+    /// Light everything around a place in this colour, where 1.0 is as bright as things are
+    /// painted. It stays so, and black is none.
+    pub fn glow(&self, at: Vec3, [r, g, b]: [f32; 3]) {
+        self.shader.set_vec3(self.glow_at, at.x, at.y, at.z);
+        self.shader.set_vec3(self.glow_color, r, g, b);
     }
 
     /// Set it up for the coming frame. The window may have changed shape since the last.

@@ -16,6 +16,8 @@ pub struct Ammo {
     pub calibre: String,
     /// How many fly out of one.
     pub pellets: u8,
+    /// What each of them does to whoever it hits.
+    pub damage: u16,
     /// How many lie on one tile.
     pub stack: u16,
 }
@@ -30,6 +32,7 @@ impl Ammo {
         let shown = path.display();
         ensure!(ammo.id == name, "{shown}: id is not the folder's name");
         ensure!(ammo.pellets > 0, "{shown}: pellets has to be more than 0");
+        ensure!(ammo.damage > 0, "{shown}: damage has to be more than 0");
         ensure!(ammo.stack > 0, "{shown}: stack has to be more than 0");
         Ok(ammo)
     }

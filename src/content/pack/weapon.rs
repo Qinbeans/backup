@@ -257,7 +257,7 @@ impl Weapon {
         let faster = changes.fold(1.0, |all, Changes { shell_ms }| all * shell_ms);
         let first = self.takes().first().context("nothing can be loaded")?;
         let stage = |i: usize| self.reload[i].ms;
-        let (magazine, calibre, pellets, loading) = match &self.tube {
+        let (magazine, ammo, loading) = match &self.tube {
             Some(tube) => {
                 let shells = Ammo::load(first)?;
                 let magazine = player::Magazine {
@@ -269,7 +269,7 @@ impl Weapon {
                     each: steps((stage(0) as f32 * faster) as u32),
                     pump: steps(stage(1)),
                 };
-                (magazine, shells.calibre, shells.pellets, loading)
+                (magazine, shells, loading)
             }
             None => {
                 let magazine = Magazine::load(first)?;
@@ -278,11 +278,15 @@ impl Weapon {
                     back_in: steps(stage(1)),
                     slide_forward: steps(stage(2)),
                 };
-                (magazine.rules(kind), magazine.calibre, 1, loading)
+                (
+                    magazine.rules(kind),
+                    Ammo::load(&magazine.calibre)?,
+                    loading,
+                )
             }
         };
         ensure!(
-            calibre == self.calibre,
+            ammo.calibre == self.calibre,
             "{} and {first} have different calibres",
             self.id
         );
@@ -301,7 +305,8 @@ impl Weapon {
                 recover: steps(self.recoil.recover_ms),
             },
             spread: [angle(self.spread.hip), angle(self.spread.aimed)],
-            pellets,
+            pellets: ammo.pellets,
+            damage: ammo.damage,
             pattern: angle(self.spread.pellets),
             check: steps(self.check_ms),
         })

@@ -8,8 +8,8 @@ lives there, wave after wave. After each one the lift has power for a moment. Le
 what you found, or stay for one more? If you die, what you carried is gone. The radio says
 backup is on its way.
 
-**Status:** not a game yet. There are menus, a stash to pack, and one test room to walk
-around and shoot in, with four guns.
+**Status:** a first demo. There are menus, a stash to pack, four guns, and one room with two
+bandits in it. Kill both and a way out opens. Take it, or see who comes when you stay.
 
 ## Development
 
@@ -38,6 +38,7 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | R | tap to reload, hold to check how much is loaded |
 | B | switch between automatic and single, if the gun has both |
 | T | look the gun over |
+| F | search a body, and stop searching |
 | 1, 2 | take out the weapons you wear |
 | Escape | menu |
 
@@ -45,7 +46,11 @@ Aiming, firing, reloading or changing weapons breaks off a look or a check. When
 nothing, the corner of the screen says why. The view tilts when you lean, which **Lean tilt**
 in the settings turns off.
 
-To shoot, open **Stash** in the lounge. Drag a gun onto a weapon's place, a backpack onto its
+You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
+through the portal. Magazines, armour and shells already help in the raid you find them in, as
+soon as you stop searching.
+
+To take something else, open **Stash** in the lounge. Drag a gun onto a weapon's place, a backpack onto its
 own, and into the backpack what the gun is loaded with: G9 magazines, SMG9 magazines, or Shells
 for the Bernard and the ADD. Turn things with R while you drag them. Then choose **Ready**.
 
@@ -55,7 +60,8 @@ backpack, and drag that back onto the tiles to take it off.
 
 `cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--aim` to
 look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
-frame is one step and the last number is how many steps a key is held, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
+frame is one step and the last number is how many steps a key is held, `--stash new` to start
+with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
 `~/.config/backup/`, and the stash in `~/.local/share/backup/`.
 
 ## Plans

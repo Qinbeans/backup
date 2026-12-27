@@ -2,12 +2,20 @@
 //! of it is tested without a window.
 
 use backup_sim::STEP_RATE;
+use backup_sim::enemies::Mood;
 use backup_sim::level::Surface;
 use backup_sim::player::Stage;
-use backup_sim::protocol::{Event, Snapshot};
+use backup_sim::protocol::{Did, Event, Snapshot};
+use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
 const FALLS: u32 = 550;
+/// Steps from one breath of an enemy to the next, at rest and while it is after somebody.
+const BREATHES: [u64; 2] = [210, 150];
+/// Steps from one hum of the portal to the next. Each fades out while the next fades in.
+const HUMS: u32 = STEP_RATE * 6 / 5;
+/// How high mouths are.
+const MOUTH: Vec3 = Vec3::new(0.0, 1.6, 0.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -15,12 +23,26 @@ pub enum Source {
     Gun(u8),
     Cases,
     Steps,
+    /// The voice of an enemy, and what it hits and is hit with.
+    Enemy(u8),
+    /// What an enemy shoots with.
+    EnemyGun(u8),
+    Portal,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cue {
     pub source: Source,
     pub name: &'static str,
+    /// Where it comes from, if that is not the player.
+    pub at: Option<Vec3>,
+}
+
+impl Cue {
+    fn here(source: Source, name: &'static str) -> Self {
+        let at = None;
+        Self { source, name, at }
+    }
 }
 
 /// A moment in a stage of handling a gun, in milliseconds.
@@ -65,6 +87,96 @@ fn during(stage: Stage, shells: bool) -> &'static [(&'static str, At)] {
     }
 }
 
+fn walk(surface: Surface, runs: bool) -> &'static str {
+    match (surface, runs) {
+        (Surface::Concrete, false) => "concrete_walk",
+        (Surface::Metal, false) => "metal_walk",
+        (Surface::Wood, false) => "wood_walk",
+        (Surface::Concrete, true) => "concrete_run",
+        (Surface::Metal, true) => "metal_run",
+        (Surface::Wood, true) => "wood_run",
+    }
+}
+
+/// What enemies and the portal sound like.
+fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
+    let mut cues = Vec::new();
+    let mut add = |source, name, at| {
+        let cue = Cue { source, name, at };
+        // All pellets of a shot hit at once.
+        if !cues.contains(&cue) {
+            cues.push(cue);
+        }
+    };
+    let shot = events.iter().any(|event| {
+        let did = |did: &Did| *did == Did::Fired;
+        matches!(event, Event::Enemy { did: how, .. } if did(how))
+    });
+    let mouth = |who: u8| {
+        let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
+        enemy.map(|enemy| enemy.position + MOUTH)
+    };
+    let portal = now.portal.map(|portal| portal.position + MOUTH * 0.6);
+    for event in events {
+        match *event {
+            Event::Enemy { who, at, did } => {
+                let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
+                let runs = enemy.is_some_and(|enemy| enemy.mood == Mood::Hunting);
+                let (source, name) = match did {
+                    Did::Noticed => (Source::Enemy(who), "notice"),
+                    Did::Stepped { surface } => (Source::Steps, walk(surface, runs)),
+                    Did::WoundUp => {
+                        let shoots = enemy.is_some_and(|e| e.kind().attack.hits.is_some());
+                        // Whoever aims holds their breath.
+                        if shoots {
+                            continue;
+                        }
+                        (Source::Enemy(who), "wind_up")
+                    }
+                    Did::Swung => (Source::Enemy(who), "swing"),
+                    Did::Fired => (Source::EnemyGun(who), "fire"),
+                    Did::Died => (Source::Enemy(who), "die"),
+                };
+                add(source, name, Some(at));
+            }
+            Event::Wounded { who, wound, .. } => {
+                let source = Source::Enemy(who);
+                if wound.stopped > 0 {
+                    add(source, "clank", mouth(who));
+                }
+                if wound.damage > 0 {
+                    add(source, "flesh", mouth(who));
+                }
+                if wound.damage > 0 && !wound.killed {
+                    add(source, "hurt", mouth(who));
+                }
+            }
+            Event::Hurt { .. } => {
+                add(Source::Enemy(0), if shot { "flesh" } else { "hit" }, None);
+            }
+            Event::PortalOpened => add(Source::Portal, "open", portal),
+            Event::Escaped => add(Source::Portal, "through", None),
+            Event::SwarmComes => add(Source::Portal, "swarm", None),
+            _ => {}
+        }
+    }
+    for (who, enemy) in (0u8..).zip(&now.enemies) {
+        let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
+            continue;
+        };
+        let after = !matches!(enemy.mood, Mood::Standing | Mood::Roaming);
+        // Not all of them at once.
+        if (now.step + u64::from(who) * 47) % BREATHES[usize::from(after)] == 60 {
+            add(Source::Enemy(who), "breathe", mouth(who));
+        }
+    }
+    let is_open = now.portal.filter(|portal| !portal.is_taken);
+    if is_open.is_some_and(|portal| portal.since % HUMS == HUMS / 2) && before.portal.is_some() {
+        add(Source::Portal, "hum", portal);
+    }
+    cues
+}
+
 impl Cues {
     /// What begins to sound at a step. `fire` is whether the trigger is held, and `shells`
     /// which guns throw those and not brass.
@@ -79,28 +191,18 @@ impl Cues {
         let hands = &now.player.hands;
         let out = hands.out();
         let shells = shells.get(usize::from(out)).is_some_and(|shells| *shells);
-        let gun = |name| Cue {
-            source: Source::Gun(out),
-            name,
-        };
-        let mut cues = Vec::new();
+        let gun = |name| Cue::here(Source::Gun(out), name);
+        let mut cues = others(before, now, events);
         for event in events {
             match *event {
-                Event::Footstep { surface } => cues.push(Cue {
-                    source: Source::Steps,
-                    name: match surface {
-                        Surface::Concrete => "concrete_walk",
-                        Surface::Metal => "metal_walk",
-                        Surface::Wood => "wood_walk",
-                    },
-                }),
+                Event::Footstep { surface } => {
+                    cues.push(Cue::here(Source::Steps, walk(surface, false)));
+                }
                 Event::Fired { weapon, last, .. } => {
                     self.pulled = true;
-                    cues.push(Cue {
-                        source: Source::Gun(weapon),
-                        // The slide stays back only where there is a magazine.
-                        name: if last && !shells { "fire_last" } else { "fire" },
-                    });
+                    // The slide stays back only where there is a magazine.
+                    let name = if last && !shells { "fire_last" } else { "fire" };
+                    cues.push(Cue::here(Source::Gun(weapon), name));
                 }
                 Event::DryFired => {
                     self.pulled = true;
@@ -109,12 +211,18 @@ impl Cues {
                 Event::ModeChanged { .. } => cues.push(gun("selector")),
                 Event::Ejected => {
                     let name = if shells { "shell" } else { "brass" };
-                    let source = Source::Cases;
                     let due = now.step + u64::from(steps(FALLS));
-                    self.waiting.push((due, Cue { source, name }));
+                    self.waiting.push((due, Cue::here(Source::Cases, name)));
                 }
                 // Heard while it happens, below, and not once it is done.
                 Event::Handled { .. } => {}
+                // Above.
+                Event::Enemy { .. }
+                | Event::Wounded { .. }
+                | Event::Hurt { .. }
+                | Event::PortalOpened
+                | Event::SwarmComes
+                | Event::Escaped => {}
                 Event::Bumped { .. }
                 | Event::Struck { .. }
                 | Event::Checked { .. }
@@ -163,6 +271,7 @@ mod tests {
     use super::*;
     use crate::audio::bank::files;
     use crate::config::paths;
+    use crate::content::cast::Cast;
     use crate::content::kit::{Gun, Kit};
 
     /// What is heard, and at which step, when these commands are held for so many steps.
@@ -171,6 +280,7 @@ mod tests {
             weapons: guns.map(|gun| Some(Gun::plain(gun))),
             magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
             shells: vec!["core:shells"],
+            armour: Vec::new(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
         let shells = guns.map(|gun| gun.ends_with("bernard") || gun.ends_with("add"));
@@ -300,11 +410,64 @@ mod tests {
                     Source::Gun(weapon) => &has[usize::from(weapon)],
                     Source::Cases => &cases,
                     Source::Steps => &steps,
+                    source => panic!("nobody else is there: {source:?}"),
                 };
                 // Only the SMG9 has a charging handle and a selector.
                 let silent = matches!(cue.name, "slide_back" | "selector");
                 assert!(silent || there.contains(cue.name), "{cue:?} of {gun}");
             }
         }
+    }
+
+    /// Two enemies who find a player that does nothing.
+    #[test]
+    fn enemies_are_heard_where_they_are_and_the_pack_has_all_of_it() {
+        let cast = Cast::new(2).unwrap();
+        let kinds = cast.kinds().unwrap();
+        let mut raid = Raid::new(test_room(1), 4, &Kit::default().rules().unwrap());
+        for kind in &kinds {
+            raid = raid.with_enemy(*kind);
+        }
+        raid = raid.with_swarm(kinds);
+        let (mut cues, mut heard) = (Cues::default(), Vec::new());
+        for _ in 0..60 * 60 {
+            let before = raid.snapshot();
+            let events = raid.step(&NOTHING);
+            let now = raid.snapshot();
+            for cue in cues.step(&before, &now, &events, false, [false; 2]) {
+                if let Source::Enemy(who) | Source::EnemyGun(who) = cue.source {
+                    let at = now.enemies[usize::from(who)].unwrap().position;
+                    assert!(
+                        cue.at.is_none_or(|from| (from - at).length() < 2.0),
+                        "{cue:?}"
+                    );
+                }
+                heard.push(cue);
+            }
+        }
+        let pack = paths::core_pack().unwrap();
+        for cue in &heard {
+            let folder = match cue.source {
+                Source::Enemy(who) => cast.npc(who.into()).sounds(),
+                Source::EnemyGun(who) => {
+                    format!("{}/sounds", cast.npc(who.into()).weapon().unwrap())
+                }
+                Source::Steps => "sounds/steps".into(),
+                Source::Portal => "sounds/portal".into(),
+                source => panic!("{source:?}"),
+            };
+            let found = files(&pack.join(&folder)).unwrap();
+            assert!(found.contains_key(cue.name), "{cue:?} in {folder}");
+        }
+        let count = |name| heard.iter().filter(|cue| cue.name == name).count();
+        assert!(count("breathe") > 5 && count("notice") > 0);
+        assert!(
+            count("hit") + count("flesh") > 0,
+            "one of them got the player"
+        );
+        assert!((count("concrete_run") + count("metal_run")) > 5);
+        let portal = files(&pack.join("sounds/portal")).unwrap();
+        let all = ["hum", "open", "swarm", "through"];
+        assert!(portal.keys().eq(all), "{:?}", portal.keys());
     }
 }

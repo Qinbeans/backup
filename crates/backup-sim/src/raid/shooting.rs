@@ -1,15 +1,23 @@
 //! Where shots go.
 
+use crate::enemies::Enemy;
 use crate::level::Level;
 use crate::player::Shot;
-use crate::protocol::{Command, Event, Kick};
+use crate::protocol::{Command, Did, Event, Kick};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// Fire from `eye`. Every shot has chances of its own, worked out from the raid's seed and
-/// its number, so nothing else that is random changes them.
-pub fn fire(level: &Level, seed: u64, shot: Shot, eye: Vec3, command: &Command) -> Vec<Event> {
+/// Fire from `eye`, at the level or an enemy. Every shot has chances of its own, worked out
+/// from the raid's seed and its number, so nothing else that is random changes them.
+pub fn fire(
+    level: &Level,
+    seed: u64,
+    shot: Shot,
+    eye: Vec3,
+    command: &Command,
+    enemies: &mut [Option<Enemy>],
+) -> Vec<Event> {
     let mut rng = Rng::new(Rng::new(seed).next_u64() ^ u64::from(shot.number));
     let yaw = command.yaw.turned(off(&mut rng, shot.spread));
     let pitch = off(&mut rng, shot.spread) + i32::from(shot.above);
@@ -27,13 +35,44 @@ pub fn fire(level: &Level, seed: u64, shot: Shot, eye: Vec3, command: &Command) 
         },
         last: shot.last,
     };
-    let pellets = (0..shot.pellets).map(|_| {
+    let mut wounds = vec![Vec::new(); enemies.len()];
+    let mut events = vec![fired];
+    for _ in 0..shot.pellets {
         let yaw = yaw.turned(off(&mut rng, shot.pattern));
         let pitch = pitch.turned(off(&mut rng, shot.pattern));
-        let hit = level.first_hit(eye, ahead(yaw, pitch));
-        Event::Struck { hit }
-    });
-    std::iter::once(fired).chain(pellets).collect()
+        let direction = ahead(yaw, pitch);
+        let hit = level.first_hit(eye, direction);
+        let mut nearest = ((hit.at - eye).length(), None);
+        for (who, enemy) in enemies.iter().enumerate() {
+            let hit = enemy.and_then(|enemy| enemy.first_hit(eye, direction));
+            if let Some((near, limb)) = hit.filter(|(near, _)| *near < nearest.0) {
+                nearest = (near, Some((who, limb)));
+            }
+        }
+        let (near, whom) = nearest;
+        let hurt = whom.and_then(|(who, limb)| Some((who, limb, enemies[who].as_mut()?)));
+        events.push(match hurt {
+            Some((who, limb, enemy)) => {
+                let wound = enemy.health.hurt(limb, shot.damage);
+                wounds[who].push(wound);
+                let (who, at) = (who as u8, eye + direction * near);
+                Event::Wounded { who, at, wound }
+            }
+            None => Event::Struck { hit },
+        });
+    }
+    for (who, (enemy, wounds)) in (0..).zip(enemies.iter_mut().zip(&wounds)) {
+        let Some(enemy) = enemy else { continue };
+        if wounds.iter().any(|wound| wound.killed) {
+            events.push(Event::Enemy {
+                who,
+                at: enemy.position,
+                did: Did::Died,
+            });
+        }
+        enemy.feel(wounds);
+    }
+    events
 }
 
 /// Off to either side by at most this much. It is two draws, so that most go near the middle.

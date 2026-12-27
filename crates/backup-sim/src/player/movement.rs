@@ -54,14 +54,26 @@ impl Player {
         let strides = (self.walked / STRIDE).floor();
         self.walked += (self.position - before).length();
         if (self.walked / STRIDE).floor() > strides {
-            let under = [
-                self.position.x,
-                self.position.y - BLOCK_SIZE / 2.0,
-                self.position.z,
-            ]
-            .map(|at| (at / BLOCK_SIZE).floor() as i32);
-            let surface = level.block(under).surface();
+            let mut under = self.position;
+            under.y -= BLOCK_SIZE / 2.0;
+            let surface = level.block_at(under).surface();
             events.push(Event::Footstep { surface });
+        }
+    }
+}
+
+impl Player {
+    /// Step out of a body at `at` that is `apart` metres away when they touch.
+    pub(crate) fn make_way(&mut self, level: &Level, at: Vec3, apart: f32) {
+        let mut away = self.position - at;
+        away.y = 0.0;
+        let inside = apart - away.length();
+        if inside <= 0.0 {
+            return;
+        }
+        let out = away.normalized() * inside;
+        for axis in [0, 2] {
+            (self.position, _) = BODY.slide(level, self.position, axis, out[axis]);
         }
     }
 }

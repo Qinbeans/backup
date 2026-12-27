@@ -46,6 +46,11 @@ impl Level {
         self.index(cell).map_or(Block::Concrete, |i| self.blocks[i])
     }
 
+    /// The block around a place, in metres.
+    pub fn block_at(&self, at: Vec3) -> Block {
+        self.block([0, 1, 2].map(|axis| (at[axis] / BLOCK_SIZE).floor() as i32))
+    }
+
     /// # Panics
     /// If the cell is outside the level.
     pub fn set(&mut self, cell: Cell, block: Block) {

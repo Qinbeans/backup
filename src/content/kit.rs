@@ -14,6 +14,8 @@ pub struct Kit {
     pub magazines: Vec<&'static str>,
     /// The ids of what lies on one tile each.
     pub shells: Vec<&'static str>,
+    /// The folders of the armour that is worn.
+    pub armour: Vec<&'static str>,
 }
 
 /// A gun and what is on it.
@@ -78,10 +80,13 @@ impl Kit {
                 *count = count.saturating_add(ammo.stack);
             }
         }
+        let armour = self.armour.iter().map(|folder| pack::Item::load(folder));
+        let armour = armour.collect::<Result<Vec<_>>>()?;
         Ok(Loadout {
             weapons,
             magazines: Magazines::new(magazines),
             shells,
+            armour: pack::armour(&armour),
         })
     }
 }
@@ -99,12 +104,15 @@ mod tests {
             ],
             magazines: vec!["core:g9_magazine", "core:smg9_magazine", "core:g9_magazine"],
             shells: vec!["core:shells"],
+            armour: vec!["items/helmet"],
         };
         let rules = kit.rules().unwrap();
         let [smg9, g9] = rules.weapons.map(|weapon| weapon.unwrap().magazine);
         assert_ne!(smg9.kind, g9.kind, "they do not fit each other");
         assert!(rules.magazines.iter().eq([g9, smg9, g9]));
         assert_eq!(rules.shells, [0, 0], "nothing takes them");
+        let holds = rules.armour.map(|armour| armour.holds);
+        assert_eq!(holds, [40, 0, 0, 0], "on the head");
         let wrong = Kit {
             magazines: vec!["core:missing"],
             ..Kit::default()

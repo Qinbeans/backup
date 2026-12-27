@@ -1,0 +1,49 @@
+//! What an enemy sees and hears.
+
+use super::Enemy;
+use crate::level::Level;
+use crate::player::Player;
+use crate::protocol::Event;
+use crate::utils::vec3::Vec3;
+
+/// The cosine of how far to the side it sees: 70 degrees.
+const WIDE: f32 = 0.34;
+/// Nobody gets this close unnoticed, in metres.
+const FELT: f32 = 1.2;
+
+impl Enemy {
+    pub(super) fn eye(&self) -> Vec3 {
+        self.position + Vec3::new(0.0, self.kind.eyes, 0.0)
+    }
+
+    /// The direction it faces.
+    pub(super) fn ahead(&self) -> Vec3 {
+        let (sin, cos) = self.facing.sin_cos();
+        Vec3::new(sin, 0.0, -cos)
+    }
+
+    /// Whether somebody is in front of it, as it is turned now.
+    pub(super) fn is_facing(&self, at: Vec3) -> bool {
+        let mut away = at - self.position;
+        away.y = 0.0;
+        away.normalized().dot(self.ahead()) > WIDE
+    }
+
+    pub(super) fn sees(&self, level: &Level, player: &Player) -> bool {
+        let away = (player.position - self.position).length();
+        !player.health.is_dead()
+            && away <= self.kind.sees
+            && (away < FELT || self.is_facing(player.position))
+            && level.is_open(self.eye(), player.eye())
+    }
+
+    /// Whether it hears any of what a player did in this step.
+    pub(super) fn hears(&self, player: &Player, events: &[Event]) -> bool {
+        let away = (player.position - self.position).length();
+        events.iter().any(|event| match event {
+            Event::Fired { .. } => true,
+            Event::Footstep { .. } | Event::Bumped { .. } => away <= self.kind.hears,
+            _ => false,
+        })
+    }
+}

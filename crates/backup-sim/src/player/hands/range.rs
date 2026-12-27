@@ -29,6 +29,7 @@ pub const PISTOL: Weapon = Weapon {
     spread: [300, 20],
     pellets: 1,
     pattern: 0,
+    damage: 40,
     check: 50,
 };
 pub const AUTOMATIC: Weapon = Weapon {
@@ -97,6 +98,7 @@ impl Range {
             weapons: weapons.map(Some),
             magazines: Magazines::new(spares),
             shells: [4, 0],
+            ..Loadout::default()
         });
         let mut range = Self {
             hands,

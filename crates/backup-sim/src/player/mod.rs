@@ -4,6 +4,7 @@ mod hands;
 mod leaning;
 mod movement;
 
+use crate::health::Health;
 use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
@@ -36,6 +37,7 @@ pub struct Player {
     pub(crate) touching: bool,
     pub leaning: Leaning,
     pub hands: Hands,
+    pub health: Health,
 }
 
 impl Player {
@@ -47,6 +49,7 @@ impl Player {
             touching: false,
             leaning: Leaning::default(),
             hands: Hands::new(loadout),
+            health: Health::new(Health::PERSON, loadout.armour),
         }
     }
 

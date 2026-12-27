@@ -16,6 +16,13 @@ pub struct Hit {
 }
 
 impl Level {
+    /// Whether nothing solid is between two places in the open.
+    pub fn is_open(&self, from: Vec3, to: Vec3) -> bool {
+        let away = to - from;
+        let hit = self.first_hit(from, away.normalized());
+        (hit.at - from).length() >= away.length()
+    }
+
     /// The first solid block from `from`, which has to be in the open, along `direction`.
     /// There always is one, as a level is walled in by [`Level::block`].
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {

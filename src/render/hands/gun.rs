@@ -5,7 +5,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
 use super::dot::Dot;
-use super::flash::Flash;
+use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL};
 use crate::content::kit;
@@ -66,7 +66,7 @@ impl Gun {
         Ok(Self {
             parts,
             dot: dot.transpose()?,
-            flash: Flash::new(&own, camera, shader, manager)?,
+            flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
             carry: Carry::default(),
             plan,

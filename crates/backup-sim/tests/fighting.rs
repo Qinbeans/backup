@@ -1,0 +1,455 @@
+//! One enemy and one player in a room: finding each other, and fighting.
+
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
+use backup_sim::health::{Armour, Health, Limb};
+use backup_sim::level::collision::Body;
+use backup_sim::level::rooms::test_room;
+use backup_sim::level::{Block, Level};
+use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Weapon};
+use backup_sim::protocol::MOST_ENEMIES;
+use backup_sim::protocol::{Command, Did, Event};
+use backup_sim::raid::Raid;
+use backup_sim::utils::angle::Turn;
+use backup_sim::utils::rng::Rng;
+use backup_sim::utils::vec3::Vec3;
+
+fn bandit() -> Kind {
+    let part = |limb, x: f32, low: f32, high: f32| HitBox {
+        limb,
+        low: Vec3::new(x - 0.1, low, -0.12),
+        high: Vec3::new(x + 0.1, high, 0.12),
+    };
+    let mut armour = [Armour::default(); 4];
+    armour[Limb::Head as usize] = Armour {
+        stops: 100,
+        holds: 40,
+    };
+    Kind {
+        body: Body {
+            half_width: 0.3,
+            height: 1.8,
+        },
+        eyes: 1.6,
+        boxes: HitBoxes::new([
+            part(Limb::Head, 0.0, 1.5, 1.8),
+            part(Limb::Torso, 0.0, 0.85, 1.5),
+            part(Limb::Arms, -0.2, 0.8, 1.4),
+            part(Limb::Arms, 0.2, 0.8, 1.4),
+            part(Limb::Legs, -0.1, 0.0, 0.85),
+            part(Limb::Legs, 0.1, 0.0, 0.85),
+        ]),
+        health: Health::new([35, 80, 50, 60], armour),
+        roams: 0.9,
+        hunts: 2.4,
+        turns: 730,
+        sees: 14.0,
+        hears: 6.0,
+        startled: 30,
+        attack: Attack {
+            reach: 1.4,
+            wind_up: 40,
+            recover: 45,
+            damage: 34,
+            hits: None,
+        },
+    }
+}
+
+/// With a gun that never misses.
+fn loadout(damage: u16) -> Loadout {
+    let gun = Weapon {
+        aim_steps: 10,
+        draw: 1,
+        stow: 1,
+        magazine: Magazine {
+            kind: 0,
+            holds: 30,
+            rounds: 30,
+        },
+        loading: Loading::Magazines {
+            out: 30,
+            back_in: 42,
+            slide_forward: 18,
+        },
+        modes: [Some(Mode::Single), None],
+        between_shots: 4,
+        recoil: Recoil {
+            up: 0,
+            side: 0,
+            recover: 1,
+        },
+        spread: [0, 0],
+        pellets: 1,
+        pattern: 0,
+        damage,
+        check: 60,
+    };
+    Loadout {
+        weapons: [Some(gun), None],
+        ..Loadout::default()
+    }
+}
+
+fn hall() -> Level {
+    let mut level = Level::filled([20, 6, 30], Block::Air);
+    level.spawn = Vec3::new(5.0, 0.0, 12.0);
+    level
+}
+
+/// Looking at a height of the enemy, from `Raid::snapshot`.
+fn look_at(raid: &Raid, height: f32) -> Command {
+    let now = raid.snapshot();
+    let to = now.enemies[0].unwrap().position + Vec3::new(0.0, height, 0.0) - now.player.eye();
+    let flat = Vec3::new(to.x, 0.0, to.z).length();
+    // `towards` takes what is ahead as -z, and more to the right as +x: here that is up.
+    Command {
+        yaw: Turn::towards(to.x, to.z).unwrap(),
+        pitch: Turn::towards(to.y, -flat).unwrap(),
+        ..Command::default()
+    }
+}
+
+/// Stand and fire at this height, a shot every ten steps, until it is dead.
+fn shots_to_kill(height: f32, damage: u16) -> (u32, Vec<Event>) {
+    let from = Vec3::new(5.0, 0.0, 4.0);
+    let mut raid = Raid::new(hall(), 1, &loadout(damage));
+    raid = raid.with_enemy_at(bandit(), from, Turn::from_degrees(180.0));
+    let mut events = Vec::new();
+    for shot in 1..20 {
+        for step in 0..10 {
+            let fire = step == 5;
+            let command = look_at(&raid, height);
+            events.extend(raid.step(&Command { fire, ..command }));
+            if raid.snapshot().enemies[0].unwrap().is_dead() {
+                return (shot, events);
+            }
+        }
+    }
+    panic!("it did not die: {:?}", raid.snapshot().enemies[0]);
+}
+
+#[test]
+fn where_it_is_hit_matters() {
+    let (head, events) = shots_to_kill(1.65, 40);
+    assert_eq!(head, 2, "the helmet stops one");
+    let wounds = events.iter().filter_map(|event| match event {
+        Event::Wounded { wound, .. } => Some((wound.limb, wound.broke, wound.killed)),
+        _ => None,
+    });
+    let expected = [(Limb::Head, true, false), (Limb::Head, false, true)];
+    assert!(wounds.eq(expected), "{events:?}");
+    let died = |e: &&Event| matches!(e, Event::Enemy { did: Did::Died, .. });
+    assert_eq!(events.iter().filter(died).count(), 1);
+    assert_eq!(shots_to_kill(1.2, 40).0, 2, "the body");
+    assert!(shots_to_kill(0.4, 40).0 >= 3, "the legs");
+}
+
+/// It comes for whoever stands still, and three good hits are the end.
+#[test]
+fn it_finds_and_kills_whoever_does_nothing() {
+    for seed in 0..12 {
+        let mut raid = Raid::new(test_room(seed), seed, &loadout(40)).with_enemy(bandit());
+        let start = raid.snapshot().enemies[0].unwrap();
+        assert!((start.position - raid.level().spawn).length() > 5.0);
+        // One shot, to call it.
+        let mut events = Vec::new();
+        for step in 0..60 * 40 {
+            let fire = step == 5;
+            events.extend(raid.step(&Command {
+                fire,
+                ..Command::default()
+            }));
+            let enemy = raid.snapshot().enemies[0].unwrap();
+            let body = enemy.kind().body;
+            assert!(!body.is_stuck(raid.level(), enemy.position), "{enemy:?}");
+        }
+        let hurt: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                Event::Hurt { wound, .. } => Some(*wound),
+                _ => None,
+            })
+            .collect();
+        assert!((2..=4).contains(&hurt.len()), "seed {seed}: {hurt:?}");
+        assert!(hurt.iter().rev().skip(1).all(|wound| !wound.killed));
+        assert!(raid.snapshot().player.health.is_dead(), "seed {seed}");
+        // Nobody is left to hunt.
+        let mood = raid.snapshot().enemies[0].unwrap().mood;
+        assert!(matches!(mood, Mood::Standing | Mood::Roaming), "{mood:?}");
+    }
+}
+
+#[test]
+fn stepping_back_in_time_is_a_way_out() {
+    let start = |back: bool| {
+        let mut raid = Raid::new(hall(), 1, &loadout(40));
+        let near = Vec3::new(5.0, 0.0, 10.8);
+        raid = raid.with_enemy_at(bandit(), near, Turn::from_degrees(180.0));
+        let mut warned = None;
+        for step in 0..600 {
+            let forward = if back && warned.is_some() { -1 } else { 0 };
+            let command = Command {
+                forward,
+                ..Command::default()
+            };
+            for event in raid.step(&command) {
+                match event {
+                    Event::Enemy {
+                        did: Did::WoundUp, ..
+                    } => warned = warned.or(Some(step)),
+                    Event::Enemy {
+                        did: Did::Swung, ..
+                    } => return raid.snapshot().player.health,
+                    _ => {}
+                }
+            }
+        }
+        panic!("it never swung");
+    };
+    assert_ne!(start(false), Health::default());
+    assert_eq!(start(true), Health::default());
+}
+
+#[test]
+fn it_hears_steps_behind_a_wall_but_not_from_afar() {
+    let mut level = hall();
+    level.fill([0, 0, 14], [18, 6, 15], Block::Concrete);
+    let hears = |z: f32| {
+        let mut level = level.clone();
+        level.spawn = Vec3::new(5.0, 0.0, 14.0);
+        let mut raid = Raid::new(level, 1, &loadout(40));
+        raid = raid.with_enemy_at(bandit(), Vec3::new(5.0, 0.0, z), Turn::default());
+        // Along the wall, one way and the other.
+        (0..60).any(|step| {
+            let right = if step < 30 { 1 } else { -1 };
+            let command = Command {
+                right,
+                ..Command::default()
+            };
+            raid.step(&command).iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Enemy {
+                        did: Did::Noticed,
+                        ..
+                    }
+                )
+            })
+        })
+    };
+    assert!(hears(10.0));
+    assert!(!hears(3.0));
+}
+
+#[test]
+fn a_fight_is_the_same_every_time() {
+    let play = |seed: u64| -> Vec<u64> {
+        let mut raid = Raid::new(test_room(seed), seed, &loadout(15)).with_enemy(bandit());
+        let mut rng = Rng::new(seed);
+        let mut command = Command::default();
+        (0..60 * 60)
+            .map(|_| {
+                if rng.below(30) == 0 {
+                    command = look_at(&raid, 1.0);
+                    command.forward = rng.below(3) as i8 - 1;
+                    command.right = rng.below(3) as i8 - 1;
+                }
+                command.fire = rng.below(20) == 0;
+                raid.step(&command);
+                raid.snapshot().checksum()
+            })
+            .collect()
+    };
+    for seed in 0..4 {
+        assert_eq!(play(seed), play(seed));
+    }
+    assert_ne!(play(0), play(1));
+}
+
+#[test]
+fn two_bodies_are_never_in_one_place() {
+    let mut raid = Raid::new(hall(), 1, &loadout(1));
+    let kind = Kind {
+        sees: 0.0,
+        hears: 0.0,
+        ..bandit()
+    };
+    raid = raid.with_enemy_at(kind, Vec3::new(5.0, 0.0, 9.0), Turn::default());
+    let apart = |raid: &Raid| {
+        let now = raid.snapshot();
+        (now.player.position - now.enemies[0].unwrap().position).length()
+    };
+    for _ in 0..200 {
+        raid.step(&Command {
+            forward: 1,
+            ..Command::default()
+        });
+        assert!(apart(&raid) > 0.55, "{}", apart(&raid));
+    }
+    let _: Option<Enemy> = raid.snapshot().enemies[0];
+}
+
+/// One that shoots.
+fn shooter() -> Kind {
+    Kind {
+        attack: Attack {
+            reach: 11.0,
+            wind_up: 42,
+            recover: 50,
+            damage: 26,
+            hits: Some(60),
+        },
+        ..bandit()
+    }
+}
+
+#[test]
+fn one_with_a_gun_shoots_from_afar_and_not_through_walls() {
+    let play = |hides: bool| {
+        let mut level = hall();
+        if hides {
+            // Up to the chest it is open on the left.
+            level.fill([8, 0, 14], [18, 6, 15], Block::Concrete);
+        }
+        let mut raid = Raid::new(level, 3, &loadout(40));
+        raid = raid.with_enemy_at(
+            shooter(),
+            Vec3::new(5.0, 0.0, 4.0),
+            Turn::from_degrees(180.0),
+        );
+        let mut fired = 0;
+        for _ in 0..60 * 8 {
+            let events = raid.step(&Command::default());
+            let shots = |e: &&Event| {
+                matches!(
+                    e,
+                    Event::Enemy {
+                        did: Did::Fired,
+                        ..
+                    }
+                )
+            };
+            fired += events.iter().filter(shots).count();
+            let apart = raid.snapshot().enemies[0].unwrap().position;
+            if fired > 0 {
+                let away = (apart - raid.snapshot().player.position).length();
+                assert!(away > 3.0, "it stays away: {away}");
+            }
+        }
+        (fired, raid.snapshot().player.health)
+    };
+    let (fired, health) = play(false);
+    assert!(fired >= 4, "{fired}");
+    assert_ne!(health, Health::default());
+    let mut level = hall();
+    level.fill([0, 0, 14], [20, 6, 15], Block::Concrete);
+    let mut raid = Raid::new(level, 3, &loadout(40));
+    raid = raid.with_enemy_at(
+        shooter(),
+        Vec3::new(5.0, 0.0, 4.0),
+        Turn::from_degrees(180.0),
+    );
+    for _ in 0..60 * 8 {
+        raid.step(&Command::default());
+    }
+    assert_eq!(raid.snapshot().player.health, Health::default());
+}
+
+/// Kill both, and then do what `then` says with where the portal is.
+fn after_both_are_dead(then: impl Fn(&Raid) -> Command, seconds: u32) -> (Raid, Vec<Event>) {
+    let mut raid = Raid::new(test_room(1), 5, &loadout(200));
+    let kinds = [bandit(), shooter()];
+    let spawn = raid.level().spawn;
+    for (kind, x) in kinds.into_iter().zip([2.0, 3.0]) {
+        raid = raid.with_enemy_at(kind, spawn + Vec3::new(x, 0.0, 0.0), Turn::default());
+    }
+    raid = raid.with_swarm(kinds.to_vec());
+    let mut events = Vec::new();
+    for step in 0..60 * seconds {
+        let alive = |i: usize| !raid.snapshot().enemies[i].unwrap().is_dead();
+        let command = match [0, 1].into_iter().find(|i| alive(*i)) {
+            Some(i) => {
+                let now = raid.snapshot();
+                let to = now.enemies[i].unwrap().position - now.player.eye();
+                let to = to + Vec3::new(0.0, 1.2, 0.0);
+                Command {
+                    yaw: Turn::towards(to.x, to.z).unwrap(),
+                    pitch: Turn::towards(to.y, -Vec3::new(to.x, 0.0, to.z).length()).unwrap(),
+                    fire: step % 10 == 5,
+                    ..Command::default()
+                }
+            }
+            None => then(&raid),
+        };
+        events.extend(raid.step(&command));
+    }
+    (raid, events)
+}
+
+fn count(events: &[Event], event: &Event) -> usize {
+    events.iter().filter(|other| *other == event).count()
+}
+
+#[test]
+fn a_portal_opens_once_both_are_dead_and_leads_out() {
+    let (raid, events) = after_both_are_dead(
+        |raid| {
+            // Straight there: the test room has pillars, so along the way if there is one.
+            let now = raid.snapshot();
+            let Some(portal) = now.portal else {
+                return Command::default();
+            };
+            let kind = bandit();
+            let paths = backup_sim::level::Paths::new(raid.level(), kind.body, 0.0);
+            let next = paths.next(raid.level(), now.player.position, portal.position);
+            let to = next.unwrap_or(portal.position) - now.player.position;
+            Command {
+                yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
+                forward: 1,
+                ..Command::default()
+            }
+        },
+        30,
+    );
+    assert_eq!(count(&events, &Event::PortalOpened), 1);
+    assert_eq!(
+        count(&events, &Event::Escaped),
+        1,
+        "{:?}",
+        raid.snapshot().portal
+    );
+    assert!(raid.is_over());
+    assert!(!raid.snapshot().player.health.is_dead());
+}
+
+#[test]
+fn whoever_stays_is_killed_by_the_swarm() {
+    let (raid, events) = after_both_are_dead(|_| Command::default(), 90);
+    assert_eq!(count(&events, &Event::SwarmComes), 1);
+    assert!(raid.snapshot().player.health.is_dead());
+    let came = raid.snapshot().enemies.iter().flatten().count();
+    assert!((4..=MOST_ENEMIES).contains(&came), "{came}");
+    for enemy in raid.snapshot().enemies.iter().flatten() {
+        assert!(!enemy.kind().body.is_stuck(raid.level(), enemy.position));
+    }
+}
+
+#[test]
+fn portals_open_in_different_places() {
+    let place = |seed| {
+        let mut raid = Raid::new(test_room(1), seed, &loadout(40)).with_swarm(vec![bandit()]);
+        raid = raid.with_enemy(bandit());
+        for _ in 0..60 * 60 {
+            let command = look_at(&raid, 1.2);
+            let fire = raid.snapshot().step % 10 == 5;
+            raid.step(&Command { fire, ..command });
+            if let Some(portal) = raid.snapshot().portal {
+                return Some(portal.position);
+            }
+        }
+        None
+    };
+    let places: Vec<_> = (0..6).filter_map(place).collect();
+    assert!(places.len() >= 3, "{places:?}");
+    assert!(places.iter().any(|at| *at != places[0]), "{places:?}");
+}

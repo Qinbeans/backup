@@ -42,6 +42,7 @@ fn loadout() -> Loadout {
         spread: [400, 30],
         pellets: 1,
         pattern: 0,
+        damage: 40,
         check: 60,
     };
     let pump = Weapon {
@@ -63,6 +64,7 @@ fn loadout() -> Loadout {
         weapons: [Some(automatic), Some(pump)],
         magazines: Magazines::new([MAGAZINE; 8]),
         shells: [60, 0],
+        ..Loadout::default()
     }
 }
 
@@ -164,7 +166,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&5_666_375_249_859_322_300), 7_447_109_714_478_582_128)
+        (Some(&10_067_584_088_519_175_717), 7_447_109_714_478_582_128)
     );
 }
 

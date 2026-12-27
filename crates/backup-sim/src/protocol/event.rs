@@ -1,5 +1,7 @@
+use crate::health::Wound;
 use crate::level::{Hit, Surface};
 use crate::player::{Fullness, Mode, Stage};
+use crate::utils::vec3::Vec3;
 
 /// Something that happened during a step, for the game to show, play or log.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +32,32 @@ pub enum Event {
     ModeChanged { mode: Mode },
     /// Nothing was done, and why. Whoever pressed the key has to be told.
     Refused { why: Why },
+    /// An enemy, by its number, did something that can be seen or heard, at this place.
+    Enemy { who: u8, at: Vec3, did: Did },
+    /// A bullet or a pellet hit an enemy here.
+    Wounded { who: u8, at: Vec3, wound: Wound },
+    /// The player was hit, by somebody at this place.
+    Hurt { from: Vec3, wound: Wound },
+    /// The way out has opened.
+    PortalOpened,
+    /// The player has waited too long to take it.
+    SwarmComes,
+    /// The player has taken it.
+    Escaped,
+}
+
+/// What an enemy does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Did {
+    Noticed,
+    Stepped {
+        surface: Surface,
+    },
+    /// It raises its arm: the warning.
+    WoundUp,
+    Swung,
+    Fired,
+    Died,
 }
 
 /// Why a weapon does not fire or is not reloaded.

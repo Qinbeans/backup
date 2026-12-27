@@ -33,5 +33,16 @@ pub const DRY_FIRED: &str = "dry_fired";
 pub const GUN_HANDLED: &str = "gun_handled";
 pub const MAGAZINE_CHECKED: &str = "magazine_checked";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
+/// What an enemy does: `did`.
+pub const ENEMY_ACTED: &str = "enemy_acted";
+pub const ENEMY_WOUNDED: &str = "enemy_wounded";
+pub const PLAYER_HURT: &str = "player_hurt";
+pub const PLAYER_DIED: &str = "player_died";
+pub const PORTAL_OPENED: &str = "portal_opened";
+pub const SWARM_CAME: &str = "swarm_came";
+/// The player went through the portal.
+pub const PLAYER_ESCAPED: &str = "player_escaped";
+/// On a body.
+pub const THING_FOUND: &str = "thing_found";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

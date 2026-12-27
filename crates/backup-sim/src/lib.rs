@@ -7,6 +7,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod enemies;
+pub mod health;
 pub mod level;
 pub mod player;
 pub mod protocol;

@@ -1,0 +1,8 @@
+{
+  "_": "armour: which limb it covers, what share of a hit it stops, in percent, and how much damage it can stop in all until it is broken.",
+  "id": "helmet",
+  "name": "Helmet",
+  "tags": ["armour"],
+  "model": "helmet.vox",
+  "armour": {"limb": "head", "stops": 100, "holds": 40}
+}

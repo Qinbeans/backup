@@ -1,0 +1,9 @@
+{
+  "_": "damage: what one bullet does to whoever it hits.",
+  "id": "9mm",
+  "name": "9 mm",
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 40,
+  "stack": 50
+}

@@ -1,10 +1,10 @@
 //! The stash file: `~/.local/share/backup/stash.json`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, anyhow};
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Slot, Stash};
 use serde::{Deserialize, Serialize};
 
 use super::file;
@@ -77,9 +77,12 @@ impl SavedPlace {
 }
 
 /// Where the stash is kept, and what is in it.
+#[derive(Clone, Debug)]
 pub struct Locker {
     pub stash: Stash,
     pub catalogue: Catalogue,
+    /// What has not been looked at yet, on a body that is searched.
+    pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
 }
 
@@ -96,23 +99,28 @@ impl Locker {
         }
     }
 
-    /// What everybody starts with, and it is kept nowhere. For tests.
+    /// What everybody starts with, and it is kept nowhere.
     pub fn unsaved() -> Result<Self> {
         let catalogue = placeholders::catalogue()?;
         Ok(Self {
             stash: placeholders::first_stash(&catalogue)?,
             catalogue,
+            unknown: BTreeSet::new(),
             path: None,
         })
+    }
+
+    /// Something of everything, and it is kept nowhere.
+    pub fn with_everything() -> Result<Self> {
+        let mut locker = Self::unsaved()?;
+        locker.stash = placeholders::everything(&locker.catalogue)?;
+        Ok(locker)
     }
 
     fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
-            Ok(Some(stash)) => {
-                locker.stash = stash;
-                placeholders::top_up(&mut locker.stash, &locker.catalogue)?;
-            }
+            Ok(Some(stash)) => locker.stash = stash,
             Ok(None) => {}
             Err(error) => {
                 file::failed(&error);
@@ -162,8 +170,13 @@ impl Locker {
     /// What comes along into a raid: the weapons that are worn, and what they are loaded
     /// with from the backpack.
     pub fn kit(&self) -> Kit {
+        self.kit_beside(&BTreeSet::new())
+    }
+
+    /// The same, but of magazines, shells and armour only what is new.
+    pub fn kit_beside(&self, known: &BTreeSet<Id>) -> Kit {
         let (mut magazines, mut shells) = (Vec::new(), Vec::new());
-        for (_, packed) in self.stash.things() {
+        for (id, packed) in self.stash.things() {
             let in_pack = matches!(
                 packed.place,
                 Place::Tiles {
@@ -171,7 +184,8 @@ impl Locker {
                     ..
                 }
             );
-            match placeholders::loads(&packed.item.kind).filter(|_| in_pack) {
+            let is_new = in_pack && !known.contains(&id);
+            match placeholders::loads(&packed.item.kind).filter(|_| is_new) {
                 Some(Loads::Magazine(id)) => magazines.push(id),
                 Some(Loads::Shells(id)) => shells.push(id),
                 None => {}
@@ -181,7 +195,48 @@ impl Locker {
             weapons: [Slot::FirstWeapon, Slot::SecondWeapon].map(|slot| self.gun(self.worn(slot)?)),
             magazines,
             shells,
+            armour: [Slot::Helmet, Slot::Vest]
+                .into_iter()
+                .filter_map(|slot| self.worn(slot).filter(|id| !known.contains(id)))
+                .filter_map(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model)
+                .collect(),
         }
+    }
+
+    /// What goes along into a raid: what is worn and in the backpack. The tiles that are
+    /// the stash at home are `room` there, for whatever is found.
+    pub fn taken_along(&self, room: Size) -> Result<Self> {
+        let mut stash = Stash::new(room);
+        add(&mut stash, &self.stash, goes_along, &self.catalogue)?;
+        Ok(Self {
+            stash,
+            catalogue: self.catalogue.clone(),
+            unknown: BTreeSet::new(),
+            path: None,
+        })
+    }
+
+    /// Take what lies on the tiles in front of one out of it, in a stash of its own.
+    /// Everything has a new number then, and the old and new ones there are returned too.
+    pub fn leave_behind(&mut self, room: Size) -> Result<(Stash, BTreeMap<Id, Id>)> {
+        let (mut left, mut kept) = (Stash::new(room), Stash::new(room));
+        let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
+        let moved = add(&mut left, &self.stash, lies, &self.catalogue)?;
+        add(&mut kept, &self.stash, goes_along, &self.catalogue)?;
+        self.stash = kept;
+        self.unknown.clear();
+        Ok((left, moved))
+    }
+
+    /// Come home with this in place of what was taken along.
+    pub fn bring_home(&mut self, pack: &Self) -> Result<()> {
+        let mut stash = Stash::new(placeholders::STASH_SIZE);
+        let stays = |place| !goes_along(place);
+        add(&mut stash, &self.stash, stays, &self.catalogue)?;
+        add(&mut stash, &pack.stash, goes_along, &self.catalogue)?;
+        self.stash = stash;
+        self.save();
+        Ok(())
     }
 
     pub fn save(&self) {
@@ -201,6 +256,25 @@ impl Locker {
             file::failed(&error);
         }
     }
+}
+
+fn goes_along(place: Place) -> bool {
+    match place {
+        Place::Worn(_) => true,
+        Place::Tiles { grid, .. } => grid == Grid::Backpack,
+        // With what it is on.
+        Place::Fitted { .. } => false,
+    }
+}
+
+fn add(
+    stash: &mut Stash,
+    from: &Stash,
+    there: impl Fn(Place) -> bool,
+    catalogue: &Catalogue,
+) -> Result<BTreeMap<Id, Id>> {
+    let added = stash.add_from(from, there, catalogue);
+    added.map_err(|why| anyhow!("things could not be moved: {why:?}"))
 }
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
@@ -284,6 +358,7 @@ mod tests {
             ],
             magazines: vec!["core:smg9_magazine", "core:g9_magazine", "core:g9_magazine"],
             shells: Vec::new(),
+            armour: Vec::new(),
         };
         assert_eq!(locker.kit(), expected);
         let all = places(&locker);
@@ -311,10 +386,22 @@ mod tests {
     }
 
     #[test]
+    fn everybody_starts_with_just_a_pistol() {
+        let locker = Locker::unsaved().unwrap();
+        assert_eq!(locker.stash.things().count(), 1);
+        let kit = Kit {
+            weapons: [Some(Gun::plain("weapons/g9")), None],
+            ..Kit::default()
+        };
+        assert_eq!(locker.kit(), kit);
+    }
+
+    #[test]
     fn places_survive_a_restart() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         let path = folder.join("stash.json");
-        let mut locker = Locker::at(path.clone()).unwrap();
+        let mut locker = Locker::with_everything().unwrap();
+        locker.path = Some(path.clone());
         let find = |locker: &Locker, kind: &str| {
             let mut things = locker.stash.things();
             things.find(|(_, p)| p.item.kind == kind).unwrap().0
@@ -348,10 +435,56 @@ mod tests {
     }
 
     #[test]
+    fn what_is_found_comes_home_and_what_is_left_there_does_not() {
+        let mut locker = Locker::with_everything().unwrap();
+        let find = |locker: &Locker, kind: &str| {
+            let mut things = locker.stash.things();
+            let kind = format!("placeholder:{kind}");
+            things.find(|(_, p)| p.item.kind == kind).map(|(id, _)| id)
+        };
+        let catalogue = locker.catalogue.clone();
+        let tiles = |grid, x, y| Place::Tiles {
+            grid,
+            x,
+            y,
+            turned: false,
+        };
+        for (kind, place) in [
+            ("smg9", Place::Worn(Slot::FirstWeapon)),
+            ("backpack", Place::Worn(Slot::Backpack)),
+            ("medkit", tiles(Grid::Backpack, 0, 0)),
+        ] {
+            let id = find(&locker, kind).unwrap();
+            locker.stash.put(id, place, &catalogue).unwrap();
+        }
+        let before = locker.stash.things().count();
+        let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
+        assert_eq!(pack.stash.things().count(), 4, "the gun with its irons too");
+        assert_eq!(pack.kit(), locker.kit());
+
+        let vest = Item {
+            kind: "placeholder:vest".into(),
+        };
+        let vest = pack.stash.add(vest, tiles(Grid::Stash, 0, 0), &catalogue);
+        let on = Place::Worn(Slot::Vest);
+        pack.stash.put(vest.unwrap(), on, &catalogue).unwrap();
+        let medkit = find(&pack, "medkit").unwrap();
+        let there = tiles(Grid::Stash, 0, 0);
+        pack.stash.put(medkit, there, &catalogue).unwrap();
+        locker.bring_home(&pack).unwrap();
+        let after = locker.stash.things().count();
+        assert_eq!(after, before, "one more and one less");
+        assert!(find(&locker, "medkit").is_none());
+        assert_eq!(locker.kit().armour, ["items/vest"]);
+        assert_eq!(locker.kit().weapons, pack.kit().weapons);
+    }
+
+    #[test]
     fn what_is_fitted_is_saved_with_its_gun_and_stays_off_once_taken_off() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         let path = folder.join("stash.json");
-        let mut locker = Locker::at(path.clone()).unwrap();
+        let mut locker = Locker::with_everything().unwrap();
+        locker.path = Some(path.clone());
         let find = |locker: &Locker, kind: &str| {
             let mut things = locker.stash.things();
             let kind = format!("placeholder:{kind}");

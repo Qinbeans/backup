@@ -1,9 +1,13 @@
+use std::str::FromStr;
+
 use anyhow::{Result, ensure};
 use backup_sim::STEP;
+use backup_sim::enemies::Enemy;
 use backup_sim::level::rooms::test_room;
 use backup_sim::player::{BODY, WALK_SPEED};
-use backup_sim::protocol::{Event, Snapshot};
+use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
+use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Scene, SceneBehavior, Vector3};
 use uuid::Uuid;
@@ -11,21 +15,28 @@ use uuid::Uuid;
 use super::clock::Clock;
 use super::effects::Effects;
 use super::input::{Aim, Keys, Weapons};
+use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
+use super::search::Search;
 use crate::audio::Sounds;
 use crate::config::keys;
+use crate::content::cast::Cast;
 use crate::content::kit::Kit;
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::Screen;
-use crate::menus::{self, Writing};
+use crate::menus::stash::Words;
+use crate::menus::{self, Boxes, Writing};
+use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion};
 use crate::render::level::{self, Lights, Marks};
+use crate::render::portal::Gate;
 use crate::render::view;
 use crate::stage::Stage;
+use crate::storage::stash::Locker;
 
 pub const NAME: &str = "raid";
 
@@ -44,13 +55,55 @@ pub struct Start {
     pub pitch: f32,
 }
 
+/// Metres from which a body can be searched, and steps until it lies still.
+const SEARCHED_FROM: f32 = 2.0;
+const LIES: u16 = 66;
+/// Seconds after the way out until there is a menu.
+const GOES: f32 = 1.1;
+/// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
+const FALLEN: f32 = 0.28;
+const FALLEN_ROLL: f32 = 62.0;
+
+/// Where an enemy is at first.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Appears {
+    /// Out of sight.
+    Somewhere,
+    /// In metres and degrees.
+    At { x: f32, z: f32, yaw: f32 },
+}
+
+impl FromStr for Appears {
+    type Err = String;
+
+    /// `somewhere`, or a place such as `5,3,-90`.
+    fn from_str(text: &str) -> Result<Self, String> {
+        if text == "somewhere" {
+            return Ok(Self::Somewhere);
+        }
+        let numbers = text.split(',').map(|part| part.trim().parse::<f32>());
+        let numbers = numbers.collect::<Result<Vec<_>, _>>();
+        match numbers.as_deref() {
+            Ok(&[x, z, yaw]) if [x, z, yaw].iter().all(|n| n.is_finite()) => {
+                Ok(Self::At { x, z, yaw })
+            }
+            _ => Err("it has to be somewhere, or three numbers: x, z and yaw".into()),
+        }
+    }
+}
+
 /// What a raid begins with.
 #[derive(Clone, Debug, Default)]
 pub struct Setup {
     pub mode: &'static str,
     /// What the room is made from.
     pub seed: u64,
+    /// Whatever happens by chance goes by this.
+    pub chance: u64,
     pub kit: Kit,
+    /// Everything that is taken along. Without it, nothing can be taken home.
+    pub pack: Option<Locker>,
+    pub enemies: Vec<Appears>,
     pub start: Option<Start>,
     /// Open its menu at once.
     pub paused: bool,
@@ -65,7 +118,10 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let Setup {
         mode,
         seed,
+        chance,
         kit,
+        pack,
+        enemies,
         start,
         paused,
         aiming,
@@ -84,7 +140,28 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         room.spawn = spawn;
         aim = Aim::new(start.yaw, start.pitch);
     }
-    let raid = Raid::new(room, seed, &kit.rules()?);
+    let floor = room.spawn.y;
+    let mut raid = Raid::new(room, chance, &kit.rules()?);
+    let cast = match enemies.is_empty() {
+        true => None,
+        false => Some(Cast::new(enemies.len())?),
+    };
+    if let Some(cast) = &cast {
+        let kinds = cast.kinds()?;
+        for (who, appears) in enemies.into_iter().enumerate() {
+            let kind = kinds[cast.which(who)];
+            raid = match appears {
+                Appears::Somewhere => raid.with_enemy(kind),
+                Appears::At { x, z, yaw } => {
+                    let at = Vec3::new(x, floor, z);
+                    let stuck = kind.body.is_stuck(raid.level(), at);
+                    ensure!(!stuck, "there is no room for an enemy at {x},{z}");
+                    raid.with_enemy_at(kind, at, Turn::from_degrees(yaw))
+                }
+            };
+        }
+        raid = raid.with_swarm(kinds);
+    }
 
     let (shader, manager) = (&stage.shader, &stage.manager);
     let lights = Lights::of(raid.level());
@@ -92,8 +169,16 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let name = format!("test room {seed}");
     level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
+    let splashes = Splashes::new(&camera, shader, manager)?;
+    let gate = Gate::new(&camera, shader, manager)?;
+    // All that can ever come, as nothing can be added later.
+    let creatures = cast.iter().flat_map(|cast| {
+        let new = |who| Creature::new(who, cast.npc(who), &camera, shader, manager);
+        (0..MOST_ENEMIES).map(new)
+    });
+    let creatures = creatures.collect::<Result<Vec<_>>>()?;
     let hands = Hands::new(&kit.weapons, manager)?;
-    let sounds = Sounds::new(&kit.weapons, stage.sound())?;
+    let sounds = Sounds::new(&kit.weapons, cast.as_ref(), stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
@@ -111,6 +196,18 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             effects: Effects::default(),
             casing: false,
             marks,
+            splashes,
+            gate,
+            glow: [0.0; 3],
+            cast,
+            creatures,
+            pain: Pain::default(),
+            red: None,
+            search: pack.map(Search::new),
+            chance,
+            kit,
+            gone: None,
+            pointer: (0.0, 0.0),
             raid,
             clock: Clock::default(),
             aim,
@@ -159,6 +256,23 @@ struct Playing {
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     marks: Marks,
+    splashes: Splashes,
+    gate: Gate,
+    /// How brightly the portal lights the hands.
+    glow: [f32; 3],
+    cast: Option<Cast>,
+    /// By their numbers in the rules.
+    creatures: Vec<Creature>,
+    pain: Pain,
+    /// Over the picture, for whoever is hurt.
+    red: Option<Boxes>,
+    search: Option<Search>,
+    chance: u64,
+    /// What the raid began with.
+    kit: Kit,
+    /// Seconds since the player went through the portal.
+    gone: Option<f32>,
+    pointer: (f32, f32),
     lights: Lights,
     camera: Camera3D,
     hands: Hands,
@@ -170,12 +284,128 @@ struct Playing {
 }
 
 impl Playing {
-    fn input(&mut self, manager: &Manager) -> Keys {
+    /// The body within reach that is nearest. Those of the swarm are not worth it: whoever has
+    /// time for that has had time to leave.
+    fn body(&self) -> Option<u8> {
+        let first = self.cast.as_ref()?.first;
+        if self.search.is_none() || self.pain.is_dead() || self.gone.is_some() {
+            return None;
+        }
+        let now = self.raid.snapshot();
+        let away = |enemy: &Enemy| (enemy.position - now.player.position).length();
+        let bodies = (0u8..).zip(&now.enemies).take(first);
+        let bodies = bodies.filter_map(|(who, enemy)| Some((who, enemy.as_ref()?)));
+        let near = bodies
+            .filter(|(_, enemy)| enemy.is_dead() && enemy.since > LIES)
+            .filter(|(_, enemy)| away(enemy) < SEARCHED_FROM);
+        let nearest = near.min_by(|(_, a), (_, b)| away(a).total_cmp(&away(b)));
+        nearest.map(|(who, _)| who)
+    }
+
+    fn is_searching(&self) -> bool {
+        self.search.as_ref().is_some_and(Search::is_open)
+    }
+
+    fn begin_search(&mut self, who: u8, manager: &Manager) {
+        let enemy = self.raid.snapshot().enemies[usize::from(who)];
+        if let (Some(search), Some(cast), Some(enemy)) = (&mut self.search, &self.cast, enemy) {
+            let npc = cast.npc(who.into());
+            if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
+                return self.stage.fail(error);
+            }
+            self.weapons.let_go();
+            manager.set_mouse_captured(false);
+        }
+    }
+
+    fn stop_search(&mut self, manager: &Manager) {
+        if !self.is_searching() {
+            return;
+        }
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        // It is counted by the weapons that take it.
+        let found = search.close().and_then(|found| {
+            let weapons = self.kit.weapons.clone();
+            Kit { weapons, ..found }.rules()
+        });
+        match found {
+            Ok(found) => self.raid.find(&found),
+            Err(error) => self.stage.fail(error),
+        }
+        manager.set_mouse_captured(self.menu.is_none());
+    }
+
+    /// Go through what is on the body.
+    fn search(&mut self, delta: f32, manager: &Manager) {
+        let input = Input::read(manager);
+        self.pointer = input.pointer;
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        if let Some(thing) = search.update(&input, delta) {
+            tracing::info!(event = events::THING_FOUND, thing);
+            let (_, volume) = self.stage.settings().volumes();
+            self.sounds.found(volume);
+        }
+        if let Some((who, seen)) = search.seen() {
+            let creature = &mut self.creatures[usize::from(who)];
+            for (part, still) in seen {
+                creature.has(part, still);
+            }
+        }
+        if input.back || manager.is_key_pressed(keys::SEARCH) {
+            self.stop_search(manager);
+        }
+    }
+
+    /// Out of the raid, with everything found.
+    fn escape(&mut self, manager: &Manager) {
+        self.stop_search(manager);
+        self.gone = Some(0.0);
+        self.weapons.let_go();
+        if let Some(under_way) = &mut self.under_way {
+            under_way.outcome = "escaped";
+        }
+        if let Some(search) = self.search.take() {
+            self.stage.bring_home(search.into_pack());
+        }
+    }
+
+    fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
         if let Some(pages) = &mut self.menu {
             let outcome = pages.update(&Input::read(manager));
             if let Some(outcome) = outcome {
                 self.follow(outcome, manager);
             }
+            return Keys::default();
+        }
+        let ends = [
+            (self.pain.is_dead(), self.pain.is_over(), Screen::Died),
+            (self.gone.is_some(), self.gone > Some(GOES), Screen::Escaped),
+        ];
+        if let Some((_, is_over, screen)) = ends.into_iter().find(|(has_ended, ..)| *has_ended) {
+            if is_over {
+                self.menu = Some(Pages::new(&[screen]));
+                manager.set_mouse_captured(false);
+            }
+            return Keys::default();
+        }
+        let step = self.raid.snapshot().step + 1;
+        let script = self.script.as_ref();
+        let scripted = script.is_some_and(|script| script.searches(step));
+        if self.is_searching() {
+            self.search(delta, manager);
+            if scripted {
+                self.stop_search(manager);
+            }
+            return Keys::default();
+        }
+        if (scripted || manager.is_key_pressed(keys::SEARCH))
+            && let Some(who) = self.body()
+        {
+            self.begin_search(who, manager);
             return Keys::default();
         }
         if manager.is_key_pressed(keys::ESCAPE) {
@@ -218,8 +448,12 @@ impl Playing {
                 manager.set_mouse_captured(true);
             }
             Outcome::Abandon => {
-                if let Some(under_way) = &mut self.under_way {
-                    under_way.outcome = "abandoned";
+                // Whoever gives up comes home with what they had, and nothing else.
+                if let Some(under_way) = self.under_way.as_mut().filter(|_| self.gone.is_none()) {
+                    under_way.outcome = match self.pain.is_dead() {
+                        true => "died",
+                        false => "abandoned",
+                    };
                 }
                 self.under_way = None;
                 self.stage.show(menus::scene::NAME);
@@ -229,8 +463,30 @@ impl Playing {
         }
     }
 
+    /// Where a script looks that follows somebody: at their head, and at the middle of the
+    /// way out.
+    fn followed(&self) -> Option<Aim> {
+        let now = self.raid.snapshot();
+        let eye = now.player.eye();
+        let enemies = now.enemies.iter().flatten();
+        let heads = enemies
+            .filter(|enemy| !enemy.is_dead())
+            .map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0));
+        let nearest = heads.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()));
+        let out = now
+            .portal
+            .map(|portal| portal.position + Vec3::new(0.0, 1.2, 0.0));
+        let to = nearest.or(out)? - eye;
+        let pitch = to.y.atan2(to.x.hypot(to.z)).to_degrees();
+        Some(Aim::new(to.x.atan2(-to.z).to_degrees(), pitch))
+    }
+
     fn step(&mut self, keys: Keys) {
         self.before = self.raid.snapshot();
+        let script = self.script.as_ref();
+        if script.is_some_and(|script| script.follows(self.before.step + 1)) {
+            self.aim = self.followed().unwrap_or(self.aim);
+        }
         let mut weapons = self.weapons;
         // Not behind the menu.
         weapons.aiming = (weapons.aiming && self.menu.is_none()) || self.always_aiming;
@@ -244,7 +500,7 @@ impl Playing {
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
-            .step(before, &now, &events, command.fire, volume);
+            .step(before, &now, &events, command.fire, self.aim.yaw, volume);
         for event in events {
             self.effects.follow(&event, step);
             match event {
@@ -279,6 +535,37 @@ impl Playing {
                 Event::Refused { why } => {
                     tracing::debug!(event = events::GUN_REFUSED, why = ?why);
                 }
+                Event::Enemy { who, did, .. } => {
+                    if let Some(creature) = self.creatures.get_mut(usize::from(who)) {
+                        creature.follow(did);
+                    }
+                    match did {
+                        Did::Stepped { .. } => {}
+                        _ => tracing::debug!(event = events::ENEMY_ACTED, who, did = ?did),
+                    }
+                }
+                Event::Wounded { who, at, wound } => {
+                    let eye = self.raid.snapshot().player.eye();
+                    self.splashes.add(at, eye, &wound, &self.lights);
+                    tracing::debug!(event = events::ENEMY_WOUNDED, who, wound = ?wound);
+                }
+                Event::Hurt { wound, .. } => {
+                    self.pain.feel(&wound);
+                    tracing::debug!(event = events::PLAYER_HURT, wound = ?wound);
+                    if wound.killed {
+                        tracing::info!(event = events::PLAYER_DIED);
+                    }
+                }
+                Event::PortalOpened => {
+                    let at = now.portal.map_or(Vec3::ZERO, |portal| portal.position);
+                    tracing::info!(event = events::PORTAL_OPENED, x = at.x, z = at.z);
+                }
+                Event::SwarmComes => tracing::info!(event = events::SWARM_CAME),
+                Event::Escaped => {
+                    tracing::info!(event = events::PLAYER_ESCAPED);
+                    let manager = self.stage.manager.clone();
+                    self.escape(&manager);
+                }
             }
         }
         context::set_step(self.raid.snapshot().step);
@@ -288,7 +575,9 @@ impl Playing {
         let settings = self.stage.settings();
         let (before, now) = (self.before.player, self.raid.snapshot().player);
         let step = self.raid.snapshot().step;
-        let eye = before.eye().lerp(now.eye(), self.clock.part());
+        let fallen = self.pain.fallen();
+        let mut eye = before.eye().lerp(now.eye(), self.clock.part());
+        eye.y = between(eye.y, now.position.y + FALLEN, fallen);
         let (part, aimed, looking) = (self.clock.part(), self.aimed(), self.looking());
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
         self.camera.set_fovy(settings.field_of_view * closer);
@@ -299,7 +588,26 @@ impl Playing {
         } else {
             0.0
         };
-        view::aim(&self.camera, eye, looking.yaw, looking.pitch, roll);
+        let roll = between(roll, FALLEN_ROLL, fallen);
+        let pitch = looking.pitch * (1.0 - fallen);
+        view::aim(&self.camera, eye, looking.yaw, pitch, roll);
+        let time = (step as f32 + part) * STEP;
+        let present = self.raid.snapshot();
+        for (who, creature) in self.creatures.iter_mut().enumerate() {
+            let Some(now) = &present.enemies[who] else {
+                creature.hide();
+                continue;
+            };
+            // One of the swarm can take the place of a dead one.
+            let before = self.before.enemies[who].as_ref();
+            let same = before.filter(|before| !before.is_dead() || now.is_dead());
+            if same.is_none() {
+                creature.hide();
+            }
+            creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
+        }
+        let portal = present.portal.as_ref();
+        self.glow = self.gate.show(portal, eye, &self.stage.shader);
         // As far as it has come, also between two steps.
         let doing = now.hands.doing().map(|doing| {
             let done = (f32::from(doing.done) - 1.0 + part).max(0.0);
@@ -313,7 +621,7 @@ impl Playing {
                 between(before.hands.raised(), now.hands.raised(), part)
             } else {
                 now.hands.raised()
-            },
+            } * (1.0 - fallen),
             aimed,
             aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
@@ -330,15 +638,33 @@ impl Playing {
         self.stage.shader.flash(flash);
         // The gun is behind its own flash, and only catches some of it.
         let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
-        let light = light.map(|channel| channel + flash * 0.5);
+        let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let look = settings.look();
         self.hands.show(holding, delta, light, &look, manager);
+        let width = manager.get_screen_width() as f32;
+        if let Some(red) = &mut self.red {
+            self.pain.show(&now.health, red, width);
+            if let Some(gone) = self.gone {
+                pain::out(gone / GOES, red, width);
+            }
+        }
+        let can_search = self.body().is_some();
+        let is_searching = self.is_searching();
         if let Some(writing) = &mut self.writing {
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
+                None if is_searching => {
+                    writing.clear();
+                    let search = self.search.as_mut();
+                    let words = search.map(|search| search.show(self.pointer, width));
+                    for Words { words, at, color } in words.unwrap_or_default() {
+                        writing.plain(&words, at.0, at.1, color);
+                    }
+                }
                 None => match self.effects.said() {
                     Some(words) => writing.say(words),
+                    None if can_search => writing.say("F  Search"),
                     None => writing.clear(),
                 },
             }
@@ -352,6 +678,11 @@ fn between(before: f32, now: f32, part: f32) -> f32 {
 
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
+        // What is drawn later is on top.
+        self.red = Some(Boxes::new(scene, 16));
+        if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
+            self.stage.fail(error);
+        }
         self.writing = Some(Writing::new(scene));
         scene.init_children(manager);
     }
@@ -367,14 +698,15 @@ impl SceneBehavior for Playing {
             event = events::RAID_STARTED,
             mode,
             level = "test_room",
-            seed
+            seed,
+            chance = self.chance
         );
     }
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
         let delta = if self.script.is_some() { STEP } else { delta };
         self.time += delta;
-        let keys = self.input(manager);
+        let keys = self.input(delta, manager);
         let steps = match self.script {
             Some(_) => 1,
             None => self.clock.advance(delta),
@@ -385,6 +717,12 @@ impl SceneBehavior for Playing {
         self.recoil.push(&mut self.aim, delta);
         self.effects.update(delta);
         self.marks.update(delta);
+        self.splashes.update(delta);
+        self.pain.update(delta);
+        self.gone = self.gone.map(|gone| gone + delta);
+        if self.pain.is_dead() {
+            self.stop_search(manager);
+        }
         self.show(delta);
         // Whoever hears a song does not hear what comes for them.
         self.stage.frame(delta, false);
@@ -395,6 +733,7 @@ impl SceneBehavior for Playing {
         manager.set_mouse_captured(false);
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
+        self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
         self.under_way = None;
     }
 }

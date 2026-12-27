@@ -9,7 +9,7 @@ use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
 use crate::content::{models, placeholders};
 use crate::render::shaders::{PictureLook, PictureShader};
-use crate::render::voxel::Fit;
+use crate::render::voxel::{Fit, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -26,13 +26,22 @@ const LOOK: PictureLook = PictureLook {
     lean: 0.0,
 };
 
+/// Pictures that can be added later, as nodes cannot.
+const SPARE: usize = 24;
+
+/// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
+struct Picture {
+    node: Mesh3D,
+    key: String,
+}
+
 /// A layer of models over the tiles, seen from the side.
 pub struct Pictures {
-    name: String,
     camera: Camera3D,
     _shader: PictureShader,
     /// Each with what it shows.
-    nodes: HashMap<Id, (Mesh3D, Gun)>,
+    shown: HashMap<Id, (Picture, Gun)>,
+    spare: Vec<Picture>,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
 }
@@ -50,55 +59,73 @@ impl Pictures {
         let half = (FIELD_OF_VIEW / 2.0).to_radians().tan() * AWAY;
         let pixel = half * 2.0 / PICTURE_HEIGHT as f32;
 
-        let mut nodes = HashMap::new();
-        for (id, packed) in locker.stash.things() {
-            let Some(thing) = locker.gun(id) else {
-                continue;
-            };
-            let key = key(name, id);
-            let mesh = side(&thing, &packed.item.kind, pixel)?;
-            let node = Mesh3D::new(&stage.manager, &key, &key, mesh, Vector3::default());
+        let things = locker
+            .stash
+            .things()
+            .filter(|(id, _)| locker.gun(*id).is_some());
+        let mut spare = Vec::new();
+        for i in 0..things.count() + SPARE {
+            let key = format!("{name} {i}, from the side");
+            let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()?;
+            let node = Mesh3D::new(&stage.manager, &key, &key, nothing, Vector3::default());
             node.set_shader(&shader.shader);
             node.set_active(false);
             camera.add(&node);
-            nodes.insert(id, (node, thing));
+            spare.push(Picture { node, key });
         }
         scene.add(&camera);
-        Ok(Self {
-            name: name.into(),
+        let mut pictures = Self {
             camera,
             _shader: shader,
-            nodes,
+            shown: HashMap::new(),
+            spare,
             pixel,
-        })
+        };
+        pictures.refresh(locker, &stage.manager)?;
+        Ok(pictures)
     }
 
-    /// Make new pictures of what has something else on it than before.
+    /// Make new pictures of what is new, or has something else on it than before.
     pub fn refresh(&mut self, locker: &Locker, manager: &Manager) -> Result<()> {
-        for (id, (node, shown)) in &mut self.nodes {
-            let (Some(thing), Some(packed)) = (locker.gun(*id), locker.stash.get(*id)) else {
+        let gone: Vec<Id> = self
+            .shown
+            .iter()
+            .filter(|(id, (_, shown))| locker.gun(**id).as_ref() != Some(shown))
+            .map(|(id, _)| *id)
+            .collect();
+        for (picture, _) in gone.iter().filter_map(|id| self.shown.remove(id)) {
+            picture.node.set_active(false);
+            self.spare.push(picture);
+        }
+        for (id, packed) in locker.stash.things() {
+            if self.shown.contains_key(&id) {
+                continue;
+            }
+            let Some(thing) = locker.gun(id) else {
                 continue;
             };
-            if thing != *shown {
-                let mesh = side(&thing, &packed.item.kind, self.pixel)?;
-                node.set_mesh(manager, &key(&self.name, *id), mesh)?;
-                *shown = thing;
-            }
+            // Without one it is shown by its name.
+            let Some(picture) = self.spare.pop() else {
+                break;
+            };
+            let mesh = side(&thing, &packed.item.kind, self.pixel)?;
+            picture.node.set_mesh(manager, &picture.key, mesh)?;
+            self.shown.insert(id, (picture, thing));
         }
         Ok(())
     }
 
     pub fn clear(&self) {
         self.camera.set_active(false);
-        for (node, _) in self.nodes.values() {
-            node.set_active(false);
+        for (picture, _) in self.shown.values() {
+            picture.node.set_active(false);
         }
     }
 
     /// Show a thing in the middle of an area, `scale` times as large as on its tiles, in a
     /// picture this wide. Returns whether there is a picture of it.
     pub fn show(&self, id: Id, area: Area, turned: bool, scale: f32, width: f32) -> bool {
-        let Some((node, _)) = self.nodes.get(&id) else {
+        let Some((Picture { node, .. }, _)) = self.shown.get(&id) else {
             return false;
         };
         let x = area.x + area.wide / 2.0 - width / 2.0;
@@ -110,10 +137,6 @@ impl Pictures {
         self.camera.set_active(true);
         true
     }
-}
-
-fn key(layer: &str, id: Id) -> String {
-    format!("{id} among {layer}, from the side")
 }
 
 /// A thing with what is on it, as large as fits on its tiles.

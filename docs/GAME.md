@@ -217,11 +217,24 @@ For these, and any later song:
 | --- | --- |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
 | Weapons | Pistol, two shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
+| Enemies | **Bandit**: two so far, one with a wrench and armour, one with a G9 and a backpack. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
 | Items | Magazines, three kinds of round (9 mm, buckshot, slug), bandage, splint, medkit, helmet, vest, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
+
+### The demo
+
+Asked for by Ryan on 2026-12-27, to show a whole raid before there are waves:
+
+1. You begin with only a G9. Two bandits are somewhere in the room, each with other equipment.
+2. Two seconds after both are dead, a green portal opens at a random place, with **EXIRE AUDE**
+   above it: dare to leave.
+3. Whoever leaves keeps what they found.
+4. After 45 seconds the swarm comes: eight bandits who know where you are.
+
+Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
+stay as something rarer.
 
 ### Weapons
 
@@ -480,8 +493,7 @@ tools/                   scripts for development, such as drawing placeholder te
 
 ## Not in the first version
 
-Traders with quests, attachments other than the red dot, several maps, human enemies who
-shoot back, and the workshop.
+Traders with quests, attachments other than the red dot, several maps, and the workshop.
 
 ## Decided
 

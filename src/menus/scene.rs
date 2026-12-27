@@ -1,5 +1,6 @@
 use anyhow::Result;
 use beam::{Manager, Scene, SceneBehavior};
+use uuid::Uuid;
 
 use super::Writing;
 use super::booth::Booth;
@@ -10,7 +11,7 @@ use super::stash::{Drag, View, Words};
 use super::terminal::{self, Pictures, Session};
 use crate::content::placeholders::looks;
 use crate::logging::events;
-use crate::raid::{self, Setup};
+use crate::raid::{self, Appears, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -72,13 +73,20 @@ impl Menu {
             Outcome::Start(mode) => {
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
-                let setup = Setup {
-                    mode: mode.name(),
-                    seed: self.seed,
-                    kit: self.locker.kit(),
-                    ..Setup::default()
-                };
-                match raid::new(&self.stage, setup) {
+                let pack = self.locker.taken_along(raid::ROOM);
+                let raid = pack.and_then(|pack| {
+                    let setup = Setup {
+                        mode: mode.name(),
+                        seed: self.seed,
+                        kit: self.locker.kit(),
+                        pack: Some(pack),
+                        chance: Uuid::new_v4().as_u64_pair().0,
+                        enemies: vec![Appears::Somewhere; 2],
+                        ..Setup::default()
+                    };
+                    raid::new(&self.stage, setup)
+                });
+                match raid {
                     Ok(raid) => self.stage.show_new(&raid),
                     Err(error) => self.stage.fail(error),
                 }
@@ -142,7 +150,7 @@ impl Menu {
 impl SceneBehavior for Menu {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // Boxes first, so that words are drawn over them.
-        match View::new(scene, &self.stage, &self.locker) {
+        match View::new("things", scene, &self.stage, &self.locker) {
             Ok(view) => self.view = Some(view),
             Err(error) => return self.stage.fail(error),
         }
@@ -150,6 +158,20 @@ impl SceneBehavior for Menu {
         self.writing = Some(Writing::new(scene));
         self.terminal = Some(terminal::View::new(scene, below));
         scene.init_children(manager);
+    }
+
+    fn on_enter(&mut self, _: &Scene, manager: &Manager) {
+        let Some(pack) = self.stage.brought_home() else {
+            return;
+        };
+        let view = self.view.as_mut();
+        let home = self.locker.bring_home(&pack).and_then(|()| {
+            let made = view.map(|view| view.refresh(&self.locker, manager));
+            made.unwrap_or(Ok(()))
+        });
+        if let Err(error) = home {
+            self.stage.fail(error);
+        }
     }
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {

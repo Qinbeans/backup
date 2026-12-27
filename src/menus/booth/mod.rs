@@ -38,7 +38,9 @@ struct Place {
 fn place(screen: Screen) -> Place {
     let (x, y, z, yaw, pitch) = match screen {
         Screen::Title => (4.75, 4.35, 9.7, -12.0, -6.0),
-        Screen::Main | Screen::Paused => (5.0, 4.75, 11.3, -4.0, -9.0),
+        Screen::Main | Screen::Paused | Screen::Died | Screen::Escaped => {
+            (5.0, 4.75, 11.3, -4.0, -9.0)
+        }
         Screen::Play => (5.0, 4.8, 9.4, 3.0, -14.0),
         Screen::Lounge(_) => (4.3, 4.6, 9.3, 152.0, -6.0),
         Screen::Stash => (5.4, 4.5, 10.2, 178.0, -6.0),

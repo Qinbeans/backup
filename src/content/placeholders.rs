@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Kind, Mount, Place, Size, Stash, Worn};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Kind, Mount, Place, Size, Slot, Stash, Worn};
 
 use super::pack;
 use crate::logging::events;
@@ -27,7 +27,7 @@ struct Thing {
     fed_by: Option<&'static str>,
     /// Its id in the core pack, if guns are loaded with it.
     loads: Option<Loads>,
-    /// Where one lies to begin with.
+    /// Where each lies in a stash with everything.
     starts: &'static [(u8, u8)],
 }
 
@@ -102,9 +102,49 @@ const THINGS: &[Thing] = &[
         name: "Helmet",
         short: "Helm",
         color: [86, 96, 66],
+        model: Some("items/helmet"),
         size: Size::new(2, 2),
         worn: Some(Worn::Helmet),
         starts: &[(5, 4)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:vest",
+        name: "Vest",
+        short: "Vest",
+        color: [142, 64, 28],
+        model: Some("items/vest"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Vest),
+        // Only found on others.
+        starts: &[],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:scrap",
+        name: "Scrap",
+        short: "Scr",
+        color: [112, 74, 48],
+        starts: &[],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:wrench",
+        name: "Wrench",
+        short: "Wr",
+        color: [96, 98, 100],
+        model: Some("items/wrench"),
+        size: Size::new(2, 1),
+        starts: &[],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:wiring",
+        name: "Wiring",
+        short: "Wire",
+        color: [120, 84, 34],
+        size: Size::new(2, 1),
+        starts: &[],
         ..PLAIN
     },
     Thing {
@@ -160,6 +200,7 @@ const THINGS: &[Thing] = &[
         name: "Backpack",
         short: "Pack",
         color: [104, 88, 54],
+        model: Some("items/backpack"),
         size: Size::new(3, 3),
         worn: Some(Worn::Backpack),
         holds: Some(Size::new(4, 5)),
@@ -210,6 +251,14 @@ fn fitted_kind(id: &str) -> Result<&'static str> {
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
+/// The kind of what the core pack calls `core:<name>`.
+pub fn kind(id: &str) -> Result<&'static str> {
+    let name = id.strip_prefix("core:").unwrap_or(id);
+    let mut things = THINGS.iter();
+    let thing = things.find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
+    Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
+}
+
 /// The file of a weapon.
 fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
     let folder = thing.model.filter(|_| thing.worn == Some(Worn::Weapon));
@@ -239,10 +288,13 @@ pub fn catalogue() -> Result<Catalogue> {
     Ok(Catalogue::new(kinds.collect::<Result<Vec<_>>>()?))
 }
 
-/// Something of everything.
+/// What everybody starts with: a pistol, and it is worn.
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
-    top_up(&mut stash, catalogue)?;
+    let place = Place::Worn(Slot::FirstWeapon);
+    let kind = "placeholder:g9".into();
+    let g9 = stash.add(Item { kind }, place, catalogue);
+    g9.map_err(|why| anyhow::anyhow!("nobody can wear the first pistol: {why:?}"))?;
     Ok(stash)
 }
 
@@ -270,16 +322,10 @@ pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalo
     Ok(())
 }
 
-/// Add what there is none of, if it fits: things that were not in the game yet when the
-/// stash was saved. It has to go once things can be lost.
-pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
+/// Something of everything, for trying things out.
+pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
+    let mut stash = Stash::new(STASH_SIZE);
     for thing in THINGS {
-        if stash
-            .things()
-            .any(|(_, packed)| packed.item.kind == thing.id)
-        {
-            continue;
-        }
         for &start in thing.starts {
             let anywhere =
                 (0..STASH_SIZE.high).flat_map(|y| (0..STASH_SIZE.wide).map(move |x| (x, y)));
@@ -298,11 +344,11 @@ pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
                 continue;
             };
             for (name, kind) in comes_with(thing.id)? {
-                fit(stash, id, &name, kind, catalogue)?;
+                fit(&mut stash, id, &name, kind, catalogue)?;
             }
         }
     }
-    Ok(())
+    Ok(stash)
 }
 
 /// The kinds that can be worn as a weapon.
@@ -372,7 +418,7 @@ mod tests {
     #[test]
     fn a_new_gun_has_on_it_what_it_comes_with() {
         let catalogue = catalogue().unwrap();
-        let stash = first_stash(&catalogue).unwrap();
+        let stash = everything(&catalogue).unwrap();
         for kind in weapons() {
             let (id, _) = stash.things().find(|(_, p)| p.item.kind == kind).unwrap();
             let fitted = stash.fitted(id).map(|(_, _, p)| p.item.kind.as_str());

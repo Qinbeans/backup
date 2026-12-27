@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn warns_of_a_gun_without_magazines() {
-        let mut locker = Locker::unsaved().unwrap();
+        let mut locker = Locker::with_everything().unwrap();
         assert_eq!(lines(&locker), ["You: no weapon, 0 things in all"]);
         let mut things = locker.stash.things();
         let is = |kind: &str| kind == "placeholder:g9";

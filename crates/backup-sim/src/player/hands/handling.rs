@@ -227,6 +227,7 @@ impl Hands {
             spread: ((hip * (steps - near) + aimed * near) / steps) as u16,
             pellets: weapon.pellets,
             pattern: weapon.pattern,
+            damage: weapon.damage,
             last,
         })
     }
