@@ -19,14 +19,17 @@ pub use weapon::{Loading, Mode, Recoil, Weapon};
 /// again, in its own number of steps.
 const OUT: u16 = 27_720;
 
+/// How many kinds of loose shells there can be.
+pub const KINDS: usize = 16;
+
 /// What somebody takes into a raid.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
-    /// Loose shells of each kind. There are no more kinds than weapons.
-    pub shells: [u16; 2],
+    /// Loose shells of each kind.
+    pub shells: [u16; KINDS],
     /// What is worn, by limb.
     pub armour: [Armour; 4],
 }
@@ -50,7 +53,7 @@ pub struct Hands {
     weapons: [Option<Weapon>; 2],
     loaded: [Loaded; 2],
     magazines: Magazines,
-    shells: [u16; 2],
+    shells: [u16; KINDS],
     out: u8,
     raised: u16,
     aimed: u16,
@@ -232,6 +235,29 @@ impl Hands {
         }
     }
 
+    /// From now on there is this weapon in one of the two places, or none, with what is in it.
+    /// If that is where the one in the hands was, the new one still has to be taken out.
+    pub(crate) fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
+        let i = usize::from(place);
+        if i >= self.weapons.len() {
+            return;
+        }
+        self.weapons[i] = carried.map(|(weapon, _)| weapon);
+        self.loaded[i] = carried.map_or_else(Loaded::default, |(_, loaded)| loaded);
+        if place == self.out {
+            self.doing = None;
+            (self.raised, self.cooling) = (0, 0);
+            self.swap(place);
+        }
+        // Empty hands take what there is.
+        if self.weapon(self.out).is_none()
+            && let Some(other) = self.weapons.iter().position(Option::is_some)
+        {
+            self.raised = 0;
+            self.swap(other as u8);
+        }
+    }
+
     /// Whether the gun is held aside: it takes both hands, and the eyes, to load it or to
     /// look at it.
     pub fn is_aside(&self) -> bool {
@@ -241,7 +267,7 @@ impl Hands {
     /// Everything about them as numbers, to compare them by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let Self {
-            weapons: _, // never changes
+            weapons,
             loaded,
             magazines,
             shells,
@@ -264,10 +290,13 @@ impl Hands {
             mode,
             look_over,
         } = before;
+        let weapons = weapons
+            .iter()
+            .flat_map(|weapon| weapon.map_or([0; Weapon::NUMBERS], |weapon| weapon.numbers()));
         let loaded = loaded.iter().flat_map(|loaded| {
-            let rounds = loaded.magazine.map_or(0, |m| u32::from(m.rounds) + 1);
             let is = [loaded.chambered, loaded.spent].map(u32::from);
-            [is[0], is[1], u32::from(loaded.mode), rounds]
+            let magazine = loaded.magazine.map_or(0, Magazine::number);
+            [is[0], is[1], u32::from(loaded.mode), magazine]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
         [fire, aiming, mode, look_over, waiting, tapped]
@@ -278,6 +307,7 @@ impl Hands {
             .chain(shells.map(u32::from))
             .chain(doing)
             .chain(loaded)
+            .chain(weapons)
             .chain(magazines.numbers())
     }
 }
@@ -368,6 +398,38 @@ mod tests {
         steps(&mut hands, STOW / 2, 1, false);
         steps(&mut hands, DRAW, 0, false);
         assert_eq!((hands.out(), hands.raised()), (0, 1.0));
+    }
+
+    #[test]
+    fn another_gun_can_be_carried_later() {
+        let numbers = |hands: &Hands| hands.numbers().collect::<Vec<_>>();
+        let found = HEAVY.map(|weapon| (weapon, Loaded::with(weapon.magazine)));
+        let mut hands = hands([LIGHT, None]);
+        steps(&mut hands, DRAW, 0, false);
+        let before = numbers(&hands);
+        hands.carry(1, found);
+        assert_ne!(numbers(&hands), before);
+        assert_eq!((hands.out(), hands.raised()), (0, 1.0), "it stays out");
+        steps(&mut hands, STOW + DRAW, 1, false);
+        assert_eq!((hands.out(), hands.raised()), (1, 1.0));
+
+        // In place of the one in the hands, it has to be taken out first.
+        let left = hands.loaded(1);
+        hands.carry(1, LIGHT.map(|weapon| (weapon, left.unwrap())));
+        assert_eq!((hands.out(), hands.raised()), (1, 0.0));
+        steps(&mut hands, DRAW, 1, false);
+        assert_eq!((hands.raised(), hands.loaded(1)), (1.0, left));
+
+        // Put away for good, the other one comes out by itself.
+        hands.carry(1, None);
+        assert_eq!((hands.out(), hands.raised()), (0, 0.0));
+        hands.carry(0, None);
+        steps(&mut hands, DRAW, 0, true);
+        assert_eq!((hands.loaded(0), hands.aimed()), (None, 0.0));
+        hands.carry(1, found);
+        steps(&mut hands, DRAW, 0, false);
+        assert_eq!((hands.out(), hands.raised()), (1, 1.0));
+        hands.carry(7, found);
     }
 
     #[test]

@@ -4,11 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, anyhow};
 use backup_sim::health::{Health, Limb};
+use backup_sim::player::{Loaded, Magazine, Weapon};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Scene};
 
-use crate::content::kit::Kit;
+use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{Medicine, Npc};
 use crate::content::placeholders;
 use crate::menus::input::Input;
@@ -35,6 +36,53 @@ const WELL: Color = Color::rgb(168, 184, 152);
 const HURT: Color = Color::rgb(232, 176, 72);
 const BADLY: Color = Color::rgb(232, 96, 72);
 
+/// Where the weapons are worn, in the order of the rules.
+const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
+/// How full the gun of somebody dead is, at least, in percent.
+const LEFT_IN: u64 = 30;
+
+/// What is loaded in a gun that is not in the player's hands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Inside {
+    /// Whatever they left in it.
+    Left(Loaded),
+    /// So many percent, of somebody else.
+    Percent(u8),
+}
+
+impl Inside {
+    fn loaded(self, weapon: &Weapon) -> Loaded {
+        match self {
+            Self::Left(loaded) => loaded,
+            Self::Percent(percent) => {
+                let magazine = weapon.magazine;
+                let rounds = u16::from(magazine.holds) * u16::from(percent) / 100;
+                Loaded::with(Magazine {
+                    rounds: rounds as u8,
+                    ..magazine
+                })
+            }
+        }
+    }
+}
+
+/// A gun that is worn from now on, with what is in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Armed {
+    pub gun: Gun,
+    pub weapon: Weapon,
+    pub loaded: Loaded,
+}
+
+/// What is different after a search.
+#[derive(Debug, Default)]
+pub struct Found {
+    /// What helps at once, beside weapons.
+    pub kit: Kit,
+    /// The places of weapons that have changed, with what is there now.
+    pub weapons: Vec<(u8, Option<Armed>)>,
+}
+
 /// Whose things are in front of the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Where {
@@ -50,6 +98,7 @@ struct Body {
     unknown: BTreeSet<Id>,
     /// What can be seen on its model, and the part that shows it.
     seen: Vec<(Id, String)>,
+    inside: BTreeMap<Id, Inside>,
 }
 
 impl Body {
@@ -58,6 +107,7 @@ impl Body {
             things: Stash::new(ROOM),
             unknown: BTreeSet::new(),
             seen: Vec::new(),
+            inside: BTreeMap::new(),
         }
     }
 }
@@ -73,6 +123,10 @@ pub struct Search {
     open: Option<(Where, Vec<(Id, String)>)>,
     /// What the rules know of. It stays where it is.
     kit: BTreeSet<Id>,
+    /// The weapons that they know of. Those can be changed.
+    weapons: [Option<(Id, Gun)>; 2],
+    /// What is in guns that are not in the player's hands. Others are full, as from home.
+    inside: BTreeMap<Id, Inside>,
     /// Seconds until the next thing is found.
     wait: f32,
     /// Why something was not used, and the seconds for which that is still said.
@@ -89,16 +143,21 @@ fn kit(pack: &Locker) -> BTreeSet<Id> {
         .stash
         .things()
         .filter(|(_, packed)| match packed.place {
-            Place::Worn(slot) => slot != Slot::Backpack,
+            Place::Worn(slot) => slot != Slot::Backpack && !WEAPONS.contains(&slot),
             Place::Tiles { grid, .. } => {
                 grid == Grid::Backpack && placeholders::loads(&packed.item.kind).is_some()
             }
-            Place::Fitted { to, .. } => {
-                let on = pack.stash.get(to).map(|on| on.place);
-                matches!(on, Some(Place::Worn(_)))
-            }
+            Place::Fitted { .. } => false,
         });
     things.map(|(id, _)| id).collect()
+}
+
+/// The weapons that are worn, with everything on them.
+fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
+    WEAPONS.map(|slot| {
+        let id = pack.worn(slot)?;
+        Some((id, pack.gun(id)?))
+    })
 }
 
 impl Search {
@@ -110,6 +169,8 @@ impl Search {
             has_changed: false,
             open: None,
             kit: kit(&pack),
+            weapons: weapons(&pack),
+            inside: BTreeMap::new(),
             pack,
             wait: FINDS,
             drag: Drag::default(),
@@ -180,6 +241,9 @@ impl Search {
         self.pack.unknown = body.unknown.iter().map(|id| there[id]).collect();
         self.drag.fixed = self.kit.union(&self.pack.unknown).copied().collect();
         self.drag.in_raid = true;
+        let inside = body.inside.into_iter();
+        self.inside
+            .extend(inside.map(|(id, inside)| (there[&id], inside)));
         let seen = body.seen.into_iter().map(|(id, part)| (there[&id], part));
         self.open = Some((place, seen.collect()));
         self.wait = FINDS;
@@ -236,6 +300,10 @@ impl Search {
             let kind = placeholders::kind(&thing.item)?;
             let id = lay_down(&mut body.things, kind, &self.pack)
                 .ok_or_else(|| anyhow!("there is no room on the body for {kind}"))?;
+            if placeholders::weapons().any(|gun| gun == kind) {
+                let percent = LEFT_IN + chance % (101 - LEFT_IN);
+                body.inside.insert(id, Inside::Percent(percent as u8));
+            }
             for (place, on) in &thing.fitted {
                 let on = placeholders::kind(on)?;
                 placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
@@ -311,10 +379,10 @@ impl Search {
         words.push(Words::plain(name.unwrap_or("Tab  Done"), (160.0, 34.0)));
         let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));
         let kind = named.and_then(|id| Some(&stash.get(id)?.item.kind));
-        // Its model can only be made before a raid begins.
         let is_gun = kind.is_some_and(|kind| placeholders::weapons().any(|gun| gun == kind));
-        let is_new = is_gun && !named.is_some_and(|id| self.kit.contains(&id));
-        let note = is_new.then(|| "You can fire it from the next raid on".into());
+        let place = named.and_then(|id| Some(stash.get(id)?.place));
+        let is_worn = matches!(place, Some(Place::Worn(_)));
+        let note = (is_gun && !is_worn).then(|| "Put it on to use it".into());
         let said = self.said.map(|(words, _)| words.to_owned());
         if let Some(note) = said.or(treating).or(note) {
             words.retain(|words| words.at != SAID);
@@ -337,20 +405,72 @@ impl Search {
         words
     }
 
-    /// Leave the rest on the body. Returns what was taken that helps at once.
-    pub fn close(&mut self) -> Result<Kit> {
+    /// Take everything that was found, as far as there is room.
+    pub fn take_all(&mut self) {
+        let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
+        let things = self.pack.stash.things();
+        let there = things.filter(|(id, thing)| lies(thing.place) && !self.drag.fixed.contains(id));
+        let there: Vec<Id> = there.map(|(id, _)| id).collect();
+        for id in there {
+            let taken = self.pack.stash.quick_move(id, &self.pack.catalogue);
+            self.has_changed |= taken.is_ok();
+        }
+    }
+
+    /// The weapons that are not what they were. `held` is what is in those.
+    fn changed(&mut self, held: [Option<Loaded>; 2]) -> Result<Vec<(u8, Option<Armed>)>> {
+        for (weapon, loaded) in self.weapons.iter().zip(held) {
+            if let (Some((id, _)), Some(loaded)) = (weapon, loaded) {
+                self.inside.insert(*id, Inside::Left(loaded));
+            }
+        }
+        let now = weapons(&self.pack);
+        let mut changed = Vec::new();
+        for (place, (before, now)) in (0u8..).zip(self.weapons.iter().zip(&now)) {
+            if before == now {
+                continue;
+            }
+            let armed = now.as_ref().map(|(id, gun)| {
+                let weapon = gun.rules()?;
+                let inside = self.inside.get(id).copied();
+                let loaded = inside.unwrap_or(Inside::Percent(100)).loaded(&weapon);
+                let gun = gun.clone();
+                anyhow::Ok(Armed {
+                    gun,
+                    weapon,
+                    loaded,
+                })
+            });
+            changed.push((place, armed.transpose()?));
+        }
+        Ok(changed)
+    }
+
+    /// Leave the rest on the body. `held` is what is in the weapons that were worn until now.
+    pub fn close(&mut self, held: [Option<Loaded>; 2]) -> Result<Found> {
         // What is held goes back to where it was.
         self.drag = Drag::default();
         if let Some(view) = &mut self.view {
             view.clear();
         }
         let Some((who, seen)) = self.open.take() else {
-            return Ok(Kit::default());
+            return Ok(Found::default());
         };
-        let found = self.pack.kit_beside(&self.kit);
+        let found = Found {
+            weapons: self.changed(held)?,
+            kit: self.pack.kit_beside(&self.kit),
+        };
         let unknown = std::mem::take(&mut self.pack.unknown);
-        let (things, there) = self.pack.leave_behind(ROOM)?;
+        let (things, [there, here]) = self.pack.leave_behind(ROOM)?;
         let is_there = |id: Id| there.get(&id).copied();
+        let known = std::mem::take(&mut self.inside);
+        let follow = |to: &BTreeMap<Id, Id>| {
+            let known = known.iter();
+            let known = known.filter_map(|(id, inside)| Some((*to.get(id)?, *inside)));
+            known.collect::<BTreeMap<_, _>>()
+        };
+        let inside = follow(&there);
+        self.inside = follow(&here);
         let seen = seen.into_iter();
         let body = Body {
             things,
@@ -358,9 +478,11 @@ impl Search {
             seen: seen
                 .filter_map(|(id, part)| Some((is_there(id)?, part)))
                 .collect(),
+            inside,
         };
         self.bodies.insert(who, body);
         self.kit = kit(&self.pack);
+        self.weapons = weapons(&self.pack);
         Ok(found)
     }
 }
@@ -456,8 +578,9 @@ mod tests {
         let (who, seen) = search.seen().unwrap();
         let expected = [("backpack", false), ("held", true)];
         assert_eq!((who, seen.collect::<Vec<_>>()), (1, expected.to_vec()));
-        let found = search.close().unwrap();
-        assert_eq!(found.magazines, ["core:g9_magazine"]);
+        let found = search.close([None; 2]).unwrap();
+        assert_eq!(found.kit.magazines, ["core:g9_magazine"]);
+        assert!(found.weapons.is_empty(), "they are the same");
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
         // Half of it, and later the rest.
@@ -466,7 +589,7 @@ mod tests {
         }
         assert_eq!(search.pack.unknown.len(), 3);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
-        let found = search.close().unwrap();
+        let found = search.close([None; 2]).unwrap().kit;
         assert_eq!(found.armour, ["items/vest"]);
         assert!(found.magazines.is_empty(), "it was told before");
 
@@ -474,7 +597,7 @@ mod tests {
         assert_eq!(search.pack.unknown.len(), 3);
         assert_eq!(find_all(&mut search), ["Bandage", "Scrap", "Wiring"]);
         assert_eq!(
-            search.close().unwrap(),
+            search.close([None; 2]).unwrap().kit,
             Kit {
                 weapons: search.pack.kit().weapons,
                 ..Kit::default()
@@ -482,7 +605,7 @@ mod tests {
         );
         search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
         assert!(search.pack.unknown.is_empty(), "all of it was found before");
-        search.close().unwrap();
+        search.close([None; 2]).unwrap();
         let home = search.into_pack().stash.things().count();
         assert_eq!(home, 4, "the pistol, a backpack, a magazine and a vest");
     }
@@ -504,6 +627,57 @@ mod tests {
     }
 
     #[test]
+    fn a_gun_that_is_found_can_be_used_and_remembers_what_is_in_it() {
+        let npcs = [Npc::load("raider_a").unwrap()];
+        let chance = chance(&npcs);
+        let mut search = search();
+        let begin = |search: &mut Search| search.begin(0, &npcs[0], &holds(9, 9), chance);
+        begin(&mut search).unwrap();
+        find_all(&mut search);
+        let second = Place::Worn(Slot::SecondWeapon);
+        put(&mut search, "smg9", second);
+        let mut found = search.close([None; 2]).unwrap();
+        let (place, armed) = found.weapons.pop().unwrap();
+        let armed = armed.unwrap();
+        assert_eq!((place, found.weapons.len()), (1, 0));
+        assert_eq!(Some(armed.gun), npcs[0].gun().unwrap());
+        let rounds = armed.loaded.magazine.unwrap().rounds;
+        assert!(armed.loaded.chambered && (8..30).contains(&rounds));
+
+        // Half of that is fired, and it is put down and picked up again.
+        let used = Loaded::with(Magazine {
+            rounds: 4,
+            ..armed.weapon.magazine
+        });
+        let worn = |search: &Search| search.pack.worn(Slot::SecondWeapon).unwrap();
+        begin(&mut search).unwrap();
+        let gun = worn(&search);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.quick_move(gun, catalogue).unwrap();
+        let mut found = search.close([None, Some(used)]).unwrap();
+        assert_eq!(found.weapons.pop(), Some((1, None)));
+        begin(&mut search).unwrap();
+        put(&mut search, "smg9", second);
+        let mut found = search.close([None; 2]).unwrap();
+        let (_, armed) = found.weapons.pop().unwrap();
+        assert_eq!(armed.unwrap().loaded, used);
+
+        // Something taken off it makes it another gun with the same rounds in it.
+        begin(&mut search).unwrap();
+        let gun = worn(&search);
+        let sight = search.pack.stash.fitted(gun).next().unwrap().1;
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.quick_move(sight, catalogue).unwrap();
+        let mut found = search.close([None, Some(used)]).unwrap();
+        let (place, armed) = found.weapons.pop().unwrap();
+        assert_eq!((place, armed.unwrap().loaded), (1, used));
+    }
+
+    #[test]
     fn things_are_put_down_and_found_there_again() {
         let mut search = search();
         let here = Vec3::new(1.0, 0.0, 1.0);
@@ -522,12 +696,12 @@ mod tests {
             stash, catalogue, ..
         } = &mut search.pack;
         stash.add(bandage, place, catalogue).unwrap();
-        search.close().unwrap();
+        search.close([None; 2]).unwrap();
         let count = |search: &Search| search.pack.stash.things().count();
         assert_eq!(count(&search), 1, "the pistol");
         search.begin_at(here + Vec3::new(9.0, 0.0, 0.0)).unwrap();
         assert_eq!(count(&search), 1, "it is not over there");
-        search.close().unwrap();
+        search.close([None; 2]).unwrap();
         search.begin_at(here + Vec3::new(1.0, 0.0, 0.0)).unwrap();
         assert_eq!(count(&search), 2);
         let mut things = search.pack.stash.things();

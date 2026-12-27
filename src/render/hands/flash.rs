@@ -46,6 +46,10 @@ impl Flash {
         Ok(Self(fire))
     }
 
+    pub fn node(&self) -> &Mesh3D {
+        &self.0
+    }
+
     /// `turned` is how the gun is held. No two shots in a row look the same.
     pub fn show(&self, shot: Option<u32>, muzzle: Vec3, turned: Rotation) {
         self.0.set_active(shot.is_some());

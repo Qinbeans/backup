@@ -97,7 +97,7 @@ impl Range {
         let hands = Hands::new(&Loadout {
             weapons: weapons.map(Some),
             magazines: Magazines::new(spares),
-            shells: [4, 0],
+            shells: std::array::from_fn(|kind| if kind == 0 { 4 } else { 0 }),
             ..Loadout::default()
         });
         let mut range = Self {

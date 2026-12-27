@@ -29,14 +29,31 @@ fn from_here(ears: Vec3, yaw: f32, at: Vec3) -> Vec3 {
     Vec3::new(to.x * cos + to.z * sin, to.y, to.x * sin - to.z * cos)
 }
 
+/// What a gun of the player's sounds like.
+#[derive(Default)]
+struct Heard {
+    bank: Bank,
+    /// How loud its shots are.
+    loud: f32,
+    /// Whether it throws shells and not brass.
+    shells: bool,
+}
+
+impl Heard {
+    fn new(gun: &Gun, manager: &Manager) -> Result<Self> {
+        let folder = paths::core_pack()?.join(gun.folder).join("sounds");
+        Ok(Self {
+            bank: Bank::load(&folder, manager)?,
+            loud: loud(gun)?,
+            shells: Weapon::load(gun.folder)?.tube.is_some(),
+        })
+    }
+}
+
 /// Everything that can be heard in a raid. Without a sound device, that is nothing.
 #[derive(Default)]
 pub struct Sounds {
-    guns: [Bank; 2],
-    /// How loud their shots are.
-    loud: [f32; 2],
-    /// Which of them throw shells and not brass.
-    shells: [bool; 2],
+    guns: [Heard; 2],
     cases: Bank,
     steps: Bank,
     portal: Bank,
@@ -58,14 +75,11 @@ impl Sounds {
             return Ok(Self::default());
         };
         let pack = paths::core_pack()?;
-        let mut guns = [Bank::default(), Bank::default()];
-        let mut shells = [false; 2];
-        let mut all_loud = [1.0; 2];
-        for (i, gun) in weapons.iter().enumerate() {
-            let Some(gun) = gun else { continue };
-            guns[i] = Bank::load(&pack.join(gun.folder).join("sounds"), manager)?;
-            all_loud[i] = loud(gun)?;
-            shells[i] = Weapon::load(gun.folder)?.tube.is_some();
+        let mut guns = <[Heard; 2]>::default();
+        for (heard, gun) in guns.iter_mut().zip(weapons) {
+            if let Some(gun) = gun {
+                *heard = Heard::new(gun, manager)?;
+            }
         }
         let mut voices = Vec::new();
         for npc in cast.iter().flat_map(|cast| &cast.npcs) {
@@ -83,12 +97,24 @@ impl Sounds {
             portal: Bank::load(&pack.join("sounds/portal"), manager)?,
             search: Bank::load(&pack.join("sounds/search"), manager)?,
             guns,
-            loud: all_loud,
-            shells,
             cases: Bank::load(&pack.join("sounds/cases"), manager)?,
             steps: Bank::load(&pack.join("sounds/steps"), manager)?,
             cues: Cues::default(),
         })
+    }
+
+    /// The player has this gun in one of the two places from now on, or none there.
+    pub fn carry(
+        &mut self,
+        place: usize,
+        gun: Option<&Gun>,
+        manager: Option<&Manager>,
+    ) -> Result<()> {
+        let heard = gun
+            .zip(manager)
+            .map(|(gun, manager)| Heard::new(gun, manager));
+        self.guns[place] = heard.transpose()?.unwrap_or_default();
+        Ok(())
     }
 
     /// Something was found on a body.
@@ -107,13 +133,14 @@ impl Sounds {
         volume: f32,
     ) {
         let ears = now.player.eye();
-        for cue in self.cues.step(before, now, events, fire, self.shells) {
+        let shells = [0, 1].map(|i: usize| self.guns[i].shells);
+        for cue in self.cues.step(before, now, events, fire, shells) {
             let voices = |who: u8| {
                 let which = self.cast.as_ref()?.which(who.into());
                 self.voices.get(which)
             };
             let bank = match cue.source {
-                Source::Gun(weapon) => &self.guns[usize::from(weapon)],
+                Source::Gun(weapon) => &self.guns[usize::from(weapon)].bank,
                 Source::Cases => &self.cases,
                 Source::Steps => &self.steps,
                 Source::Portal => &self.portal,
@@ -128,7 +155,7 @@ impl Sounds {
             };
             let shot = matches!(cue.name, "fire" | "fire_last");
             let loud = match cue.source {
-                Source::Gun(weapon) => self.loud[usize::from(weapon)],
+                Source::Gun(weapon) => self.guns[usize::from(weapon)].loud,
                 Source::EnemyGun(who) => voices(who).map_or(1.0, |(.., loud)| *loud),
                 _ => 1.0,
             };

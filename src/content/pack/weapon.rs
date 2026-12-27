@@ -250,9 +250,8 @@ impl Weapon {
         within("handling.eye", self.handling.eye, 0.01..=2.0)
     }
 
-    /// What the rules have to know, with these things fitted, and with a number for the
-    /// kind of what it is loaded with.
-    pub fn rules(&self, fitted: &[Item], kind: u8) -> Result<player::Weapon> {
+    /// What the rules have to know, with these things fitted.
+    pub fn rules(&self, fitted: &[Item]) -> Result<player::Weapon> {
         let changes = Changes::together(fitted);
         let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
@@ -261,7 +260,7 @@ impl Weapon {
             Some(tube) => {
                 let shells = Ammo::load(first)?;
                 let magazine = player::Magazine {
-                    kind,
+                    kind: super::number("ammo", first)?,
                     holds: tube.holds,
                     rounds: tube.holds,
                 };
@@ -278,11 +277,7 @@ impl Weapon {
                     back_in: changed(stage(1), changes.magazine_ms),
                     slide_forward: steps(stage(2)),
                 };
-                (
-                    magazine.rules(kind),
-                    Ammo::load(&magazine.calibre)?,
-                    loading,
-                )
+                (magazine.rules()?, Ammo::load(&magazine.calibre)?, loading)
             }
         };
         ensure!(
@@ -324,7 +319,7 @@ mod tests {
         let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
         let load = |name: &&str| Item::load(&format!("items/{name}")).unwrap();
         let fitted: Vec<_> = fitted.iter().map(load).collect();
-        weapon.rules(&fitted, 1).unwrap()
+        weapon.rules(&fitted).unwrap()
     }
 
     #[test]
@@ -332,7 +327,7 @@ mod tests {
         use player::Mode::{Automatic, Single};
         let g9 = rules("g9", &[]);
         assert_eq!((g9.aim_steps, g9.between_shots, g9.pellets), (12, 9, 1));
-        assert_eq!((g9.magazine.kind, g9.magazine.holds), (1, 15));
+        assert_eq!(g9.magazine.holds, 15);
         assert_eq!(g9.modes, [Some(Single), None]);
 
         let smg9 = rules("smg9", &["smg9_irons"]);

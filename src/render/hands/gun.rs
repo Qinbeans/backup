@@ -45,10 +45,8 @@ impl Gun {
         for planned in &plan.parts {
             let arrays = planned.model.whole(VOXEL, planned.origin);
             for (i, arrays) in arrays.iter().enumerate() {
-                let key = format!("{} on {} {i}", planned.name, gun.folder);
-                let name = format!("{number} {key}");
-                let mesh = arrays.upload()?;
-                let mesh = Mesh3D::new(manager, &name, &key, mesh, vector(plan.at_hip));
+                let name = format!("{} on {own} {i}", planned.name);
+                let mesh = super::node(&name, arrays.upload()?, manager)?;
                 mesh.set_shader(&shader.shader);
                 mesh.set_active(false);
                 camera.add(&mesh);
@@ -117,6 +115,16 @@ impl Gun {
         let shape = &self.plan.shape;
         let piece = shape.piece_with(point).unwrap_or(0);
         in_hand(shape, carried.held, carried.placed[piece]).put(at)
+    }
+
+    /// Nothing of it is drawn any more.
+    pub fn leave(self, camera: &Camera3D) {
+        let parts = self.parts.iter().map(|part| &part.mesh);
+        let light = self.dot.iter().map(Dot::node);
+        let rest = self.casings.nodes().chain([self.flash.node()]);
+        for node in parts.chain(light).chain(rest) {
+            camera.remove(node);
+        }
     }
 
     pub fn hide(&mut self) {

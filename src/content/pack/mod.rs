@@ -11,7 +11,11 @@ mod npc;
 mod raid;
 mod weapon;
 
+use std::fs;
+
 use anyhow::{Context, Result, ensure};
+
+use crate::config::paths;
 
 pub use ammo::Ammo;
 pub use item::{Changes, Dot, Item, Medicine, armour};
@@ -19,6 +23,22 @@ pub use magazine::Magazine;
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use weapon::{Handling, Jump, Weapon};
+
+/// A number for each id of a kind, such as `ammo`: its place among all of them. It is the same
+/// for as long as the pack is, whatever anybody carries.
+pub fn number(kind: &str, id: &str) -> Result<u8> {
+    let name = name(id)?;
+    let folder = paths::core_pack()?.join(kind);
+    let shown = folder.display();
+    let entries = fs::read_dir(&folder).with_context(|| format!("could not read {shown}"))?;
+    let mut names = entries
+        .map(|entry| Ok(entry?.file_name()))
+        .collect::<Result<Vec<_>>>()?;
+    names.sort();
+    let place = names.iter().position(|other| other == name);
+    let place = place.with_context(|| format!("there is no {id} in {shown}"))?;
+    u8::try_from(place).with_context(|| format!("there are too many in {shown}"))
+}
 
 /// The name in an id such as `core:g9`, which is also that of its folder.
 pub fn name(id: &str) -> Result<&str> {

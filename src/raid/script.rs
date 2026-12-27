@@ -23,12 +23,14 @@ enum Act {
     Search,
     /// Open what one has, or close it.
     Inventory,
+    /// Take everything that was found, as far as there is room.
+    Take,
     /// Look at the nearest enemy, or at the way out once they are dead.
     Follow,
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 13] = [
+const ACTS: [(&str, Act, u64); 14] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -41,6 +43,7 @@ const ACTS: [(&str, Act, u64); 13] = [
     ("walk", Act::Walk, LONG),
     ("search", Act::Search, SHORT),
     ("inventory", Act::Inventory, SHORT),
+    ("take", Act::Take, SHORT),
     ("follow", Act::Follow, LONG),
 ];
 
@@ -74,7 +77,7 @@ impl Script {
                 Act::Change => changes += 1,
                 Act::Walk => command.forward |= i8::from(on),
                 // Those are not for the rules.
-                Act::Search | Act::Inventory | Act::Follow => {}
+                Act::Search | Act::Inventory | Act::Take | Act::Follow => {}
             }
         }
         command.weapon ^= changes % 2;
@@ -95,6 +98,11 @@ impl Script {
     /// The same for the inventory.
     pub fn opens(&self, step: u64) -> bool {
         self.goes_down(Act::Inventory, step)
+    }
+
+    /// Whether to take what was found at `step`.
+    pub fn takes(&self, step: u64) -> bool {
+        self.goes_down(Act::Take, step)
     }
 
     fn goes_down(&self, act: Act, step: u64) -> bool {

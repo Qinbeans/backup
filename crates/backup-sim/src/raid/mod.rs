@@ -8,7 +8,7 @@ use crate::enemies::{Around, Enemy, Kind};
 use crate::health::{Limb, Medicine};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
-use crate::player::{BODY, Loadout, Player, Treating};
+use crate::player::{BODY, Loaded, Loadout, Player, Treating, Weapon};
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
@@ -225,7 +225,7 @@ impl Raid {
     }
 
     /// The player has found this beside what they brought, and has it from now on. Weapons
-    /// stay as they are.
+    /// are not among it: those they [`Self::carry`].
     pub fn find(&mut self, found: &Loadout) {
         let player = &mut self.state.player;
         player.hands.find(found);
@@ -234,6 +234,11 @@ impl Raid {
                 player.health.wear(limb, armour);
             }
         }
+    }
+
+    /// The player has this weapon in one of the two places from now on, or none there.
+    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
+        self.state.player.hands.carry(place, carried);
     }
 
     /// The player begins to use this, which is used up from now on. Returns whether they do:

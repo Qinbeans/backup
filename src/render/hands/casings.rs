@@ -90,6 +90,10 @@ impl Casings {
         })
     }
 
+    pub fn nodes(&self) -> impl Iterator<Item = &Mesh3D> {
+        self.all.iter().map(|casing| &casing.mesh)
+    }
+
     /// Every shot throws its own a little differently.
     pub fn throw(&mut self, from: Vec3, shot: u32) {
         let mut rng = Rng::new(shot.into());

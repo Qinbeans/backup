@@ -54,7 +54,7 @@ pub struct Doing {
 
 impl Loaded {
     /// The first round comes out of the magazine.
-    pub(super) fn with(magazine: Magazine) -> Self {
+    pub fn with(magazine: Magazine) -> Self {
         let mut loaded = Self {
             magazine: Some(magazine),
             ..Self::default()

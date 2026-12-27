@@ -63,7 +63,7 @@ fn loadout() -> Loadout {
     Loadout {
         weapons: [Some(automatic), Some(pump)],
         magazines: Magazines::new([MAGAZINE; 8]),
-        shells: [60, 0],
+        shells: std::array::from_fn(|kind| if kind == 0 { 60 } else { 0 }),
         ..Loadout::default()
     }
 }
@@ -166,7 +166,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&10_560_048_184_201_830_237), 7_447_109_714_478_582_128)
+        (Some(&13_821_582_155_058_511_576), 7_447_109_714_478_582_128)
     );
 }
 

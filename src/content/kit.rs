@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::Result;
-use backup_sim::player::{Loadout, Magazines, Weapon};
+use anyhow::{Context, Result};
+use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
 use super::pack;
 
@@ -39,51 +39,33 @@ impl Gun {
         self.fitted.insert(place.into(), item);
         self
     }
+
+    /// What the rules have to know about it.
+    pub fn rules(&self) -> Result<Weapon> {
+        let items = self.fitted.values().map(|item| pack::Item::load(item));
+        pack::Weapon::load(self.folder)?.rules(&items.collect::<Result<Vec<_>>>()?)
+    }
 }
 
 impl Kit {
     /// What the rules have to know about it.
     pub fn rules(&self) -> Result<Loadout> {
-        let load = |gun: &Gun| pack::Weapon::load(gun.folder);
         let [first, second] = &self.weapons;
-        let guns = [first, second].map(|gun| gun.as_ref().map(load).transpose());
-        let [first, second] = guns;
-        let guns = [first?, second?];
-        // Each kind of ammunition has the number of the first weapon that takes it.
-        let kind = |id: &str| {
-            let takes = |gun: &pack::Weapon| gun.takes().iter().any(|taken| taken == id);
-            let mut guns = (0u8..).zip(&guns);
-            guns.find_map(|(i, gun)| gun.as_ref().is_some_and(takes).then_some(i))
-        };
-
-        let mut weapons: [Option<Weapon>; 2] = [None; 2];
-        for (i, gun) in guns.iter().enumerate() {
-            let (Some(gun), Some(carried)) = (gun, &self.weapons[i]) else {
-                continue;
-            };
-            let items = carried.fitted.values().map(|item| pack::Item::load(item));
-            let number = gun.takes().first().and_then(|id| kind(id));
-            let rules = gun.rules(&items.collect::<Result<Vec<_>>>()?, number.unwrap_or(0))?;
-            weapons[i] = Some(rules);
-        }
-        let mut magazines = Vec::new();
-        for id in &self.magazines {
-            let magazine = pack::Magazine::load(id)?;
-            // Others are only weight.
-            magazines.extend(kind(id).map(|kind| magazine.rules(kind)));
-        }
-        let mut shells = [0u16; 2];
+        let weapon = |gun: &Option<Gun>| gun.as_ref().map(Gun::rules).transpose();
+        let magazine = |id: &&str| pack::Magazine::load(id)?.rules();
+        let magazines = self.magazines.iter().map(magazine);
+        let magazines = magazines.collect::<Result<Vec<_>>>()?;
+        let mut shells = [0u16; KINDS];
         for id in &self.shells {
-            let ammo = pack::Ammo::load(id)?;
-            if let Some(kind) = kind(id) {
-                let count = &mut shells[usize::from(kind)];
-                *count = count.saturating_add(ammo.stack);
-            }
+            let kind = pack::number("ammo", id)?;
+            let count = shells.get_mut(usize::from(kind));
+            let count = count.with_context(|| format!("there are too many kinds before {id}"))?;
+            *count = count.saturating_add(pack::Ammo::load(id)?.stack);
         }
         let armour = self.armour.iter().map(|folder| pack::Item::load(folder));
         let armour = armour.collect::<Result<Vec<_>>>()?;
         Ok(Loadout {
-            weapons,
+            weapons: [weapon(first)?, weapon(second)?],
             magazines: Magazines::new(magazines),
             shells,
             armour: pack::armour(&armour),
@@ -110,7 +92,8 @@ mod tests {
         let [smg9, g9] = rules.weapons.map(|weapon| weapon.unwrap().magazine);
         assert_ne!(smg9.kind, g9.kind, "they do not fit each other");
         assert!(rules.magazines.iter().eq([g9, smg9, g9]));
-        assert_eq!(rules.shells, [0, 0], "nothing takes them");
+        let shells: u16 = rules.shells.iter().sum();
+        assert_eq!(shells, 20, "a gun for them may still be found");
         let holds = rules.armour.map(|armour| armour.holds);
         assert_eq!(holds, [40, 0, 0, 0], "on the head");
         let wrong = Kit {
@@ -129,7 +112,8 @@ mod tests {
             ..Kit::default()
         };
         let rules = kit.rules().unwrap();
-        let kinds = rules.weapons.map(|weapon| weapon.unwrap().magazine.kind);
-        assert_eq!((kinds, rules.shells), ([0, 0], [40, 0]));
+        let [first, second] = rules.weapons.map(|weapon| weapon.unwrap().magazine.kind);
+        assert_eq!(first, second);
+        assert_eq!(rules.shells[usize::from(first)], 40);
     }
 }

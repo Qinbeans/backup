@@ -218,15 +218,16 @@ impl Locker {
     }
 
     /// Take what lies on the tiles in front of one out of it, in a stash of its own.
-    /// Everything has a new number then, and the old and new ones there are returned too.
-    pub fn leave_behind(&mut self, room: Size) -> Result<(Stash, BTreeMap<Id, Id>)> {
+    /// Everything has a new number then: the old and new ones there, and of what is kept, are
+    /// returned too.
+    pub fn leave_behind(&mut self, room: Size) -> Result<(Stash, [BTreeMap<Id, Id>; 2])> {
         let (mut left, mut kept) = (Stash::new(room), Stash::new(room));
         let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
         let moved = add(&mut left, &self.stash, lies, &self.catalogue)?;
-        add(&mut kept, &self.stash, goes_along, &self.catalogue)?;
+        let stayed = add(&mut kept, &self.stash, goes_along, &self.catalogue)?;
         self.stash = kept;
         self.unknown.clear();
-        Ok((left, moved))
+        Ok((left, [moved, stayed]))
     }
 
     /// Come home with this in place of what was taken along.

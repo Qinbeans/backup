@@ -50,11 +50,12 @@ nothing, the corner of the screen says why. The view tilts when you lean, which 
 in the settings turns off.
 
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
-through the portal. Magazines, armour and shells already help in the raid you find them in, as
-soon as you stop searching.
+through the portal, and all of it already helps in the raid you find it in, as soon as you stop
+searching. A gun has to be on a weapon's place, and is as full as its owner left it. You can
+also change what is fitted to your guns.
 
 To take something else, open **Stash** in the lounge. Drag a gun onto a weapon's place, a backpack onto its
-own, and into the backpack what the gun is loaded with: G9 magazines, SMG9 magazines, or Shells
+own, and into the backpack what the gun is loaded with: G9 magazines, SMG9 magazines, or 00 buck
 for the Bernard and the ADD. Turn things with R while you drag them. Then choose **Ready**.
 
 Attachments are fitted there too. Drag a red dot, a shell holder or the folding irons onto a

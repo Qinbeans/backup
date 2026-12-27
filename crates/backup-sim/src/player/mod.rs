@@ -12,8 +12,8 @@ use crate::utils::vec3::Vec3;
 
 pub(crate) use hands::Shot;
 pub use hands::{
-    Doing, Fullness, Hands, Loaded, Loading, Loadout, Magazine, Magazines, Mode, Recoil, SETTLES,
-    Stage, Weapon,
+    Doing, Fullness, Hands, KINDS, Loaded, Loading, Loadout, Magazine, Magazines, Mode, Recoil,
+    SETTLES, Stage, Weapon,
 };
 pub use leaning::Leaning;
 pub use movement::WALK_SPEED;

@@ -28,6 +28,62 @@ pub struct Weapon {
     pub check: u16,
 }
 
+impl Weapon {
+    pub(super) const NUMBERS: usize = 21;
+
+    /// Everything about it as numbers, to compare it by.
+    pub(super) fn numbers(self) -> [u32; Self::NUMBERS] {
+        let Self {
+            aim_steps,
+            draw,
+            stow,
+            magazine,
+            loading,
+            modes,
+            between_shots,
+            recoil: Recoil { up, side, recover },
+            spread,
+            pellets,
+            pattern,
+            damage,
+            check,
+        } = self;
+        let loading = match loading {
+            Loading::Magazines {
+                out,
+                back_in,
+                slide_forward,
+            } => [1, out, back_in, slide_forward],
+            Loading::Shells { each, pump } => [2, each, pump, 0],
+        };
+        let [way, first, second, third] = loading.map(u32::from);
+        let modes = modes.map(|mode| mode.map_or(0, |mode| mode as u32 + 1));
+        [
+            1,
+            magazine.number(),
+            way,
+            first,
+            second,
+            third,
+            modes[0],
+            modes[1],
+            aim_steps.into(),
+            draw.into(),
+            stow.into(),
+            between_shots.into(),
+            up.into(),
+            side.into(),
+            recover.into(),
+            spread[0].into(),
+            spread[1].into(),
+            pellets.into(),
+            pattern.into(),
+            damage.into(),
+            check.into(),
+        ]
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// One shot for each pull of the trigger.

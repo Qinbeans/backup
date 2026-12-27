@@ -150,6 +150,8 @@ part of the game. The sizes and the rest are a proposal.
 - **In a raid** the grid opens without pausing, and found things are searched one by one.
 - **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
+- **A gun you find can be used at once**, with whatever its owner left in it, and so can its
+  magazines. What is fitted to a gun can be changed in a raid too.
 - **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
   little, a medkit much more and mends broken limbs. The gun is down meanwhile.
 - Still to come: sort, in the stash only.

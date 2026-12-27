@@ -52,5 +52,6 @@ pub const PLAYER_TREATED: &str = "player_treated";
 pub const PLAYER_ESCAPED: &str = "player_escaped";
 /// On a body.
 pub const THING_FOUND: &str = "thing_found";
+pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

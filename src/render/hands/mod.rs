@@ -15,10 +15,11 @@ mod smooth;
 use anyhow::Result;
 use backup_sim::player::Stage;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Color, Manager, Vector3};
+use beam::{Camera3D, Color, Manager, Mesh, Mesh3D, Vector3};
 
 use super::level::to_color;
 use super::shaders::{Look, WorldShader};
+use super::voxel::boxes;
 use crate::content::kit;
 use carry::Moment;
 use gun::Gun;
@@ -72,7 +73,7 @@ pub struct Hands {
 }
 
 impl Hands {
-    /// All of the guns is loaded here, so that changing weapons is not held up later.
+    /// All of the guns is made here, so that changing weapons is not held up later.
     pub fn new(guns: &[Option<kit::Gun>; 2], manager: &Manager) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
@@ -90,6 +91,17 @@ impl Hands {
             shader,
             lit: 0.0,
         })
+    }
+
+    /// Have this gun in one of the two places from now on, or none.
+    pub fn carry(&mut self, place: usize, gun: Option<&kit::Gun>, manager: &Manager) -> Result<()> {
+        // Before the new one comes, as they have the same names.
+        if let Some(gun) = self.guns[place].take() {
+            gun.leave(&self.camera);
+        }
+        let gun = gun.map(|gun| Gun::new(place, gun, &self.camera, &self.shader, manager));
+        self.guns[place] = gun.transpose()?;
+        Ok(())
     }
 
     /// To be added to the scene after the world's camera.
@@ -132,6 +144,14 @@ impl Hands {
             }
         }
     }
+}
+
+/// A node with a mesh of its own. Whatever had this name before may have looked different.
+fn node(name: &str, mesh: Mesh, manager: &Manager) -> Result<Mesh3D> {
+    let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()?;
+    let node = Mesh3D::new(manager, name, name, nothing, Vector3::default());
+    node.set_mesh(manager, name, mesh)?;
+    Ok(node)
 }
 
 fn moment(holding: &Holding) -> Moment {

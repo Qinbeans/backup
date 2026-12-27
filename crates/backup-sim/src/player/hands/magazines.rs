@@ -18,6 +18,11 @@ pub enum Fullness {
 }
 
 impl Magazine {
+    /// Everything about it as one number, which is never 0.
+    pub(super) fn number(self) -> u32 {
+        u32::from_le_bytes([1, self.kind, self.holds, self.rounds])
+    }
+
     pub fn fullness(self) -> Fullness {
         let (rounds, holds) = (u16::from(self.rounds), u16::from(self.holds));
         match rounds * 4 {
@@ -36,7 +41,7 @@ pub struct Magazines([Option<Magazine>; Self::MOST + 2]);
 
 impl Magazines {
     /// To begin with. There is room for two more, the ones in the guns.
-    pub const MOST: usize = 8;
+    pub const MOST: usize = 24;
 
     /// Any beyond [`Self::MOST`] are left behind.
     pub fn new(magazines: impl IntoIterator<Item = Magazine>) -> Self {
@@ -73,8 +78,7 @@ impl Magazines {
 
     /// Everything about them as numbers, to compare them by.
     pub(super) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
-        let number = |m: Magazine| u32::from_le_bytes([1, m.kind, m.holds, m.rounds]);
-        self.0.iter().map(move |place| place.map_or(0, number))
+        self.0.iter().map(|place| place.map_or(0, Magazine::number))
     }
 }
 

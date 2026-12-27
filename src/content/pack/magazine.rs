@@ -32,12 +32,12 @@ impl Magazine {
         Ok(magazine)
     }
 
-    /// A full one, as the rules know it, with a number for its kind.
-    pub fn rules(&self, kind: u8) -> player::Magazine {
-        player::Magazine {
-            kind,
+    /// A full one, as the rules know it.
+    pub fn rules(&self) -> Result<player::Magazine> {
+        Ok(player::Magazine {
+            kind: super::number("magazines", &format!("core:{}", self.id))?,
             holds: self.holds,
             rounds: self.holds,
-        }
+        })
     }
 }

@@ -19,7 +19,7 @@ use super::input::{Aim, Keys, Weapons};
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
-use super::search::Search;
+use super::search::{Armed, Search};
 use crate::audio::Sounds;
 use crate::config::keys;
 use crate::content::cast::Cast;
@@ -222,7 +222,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             red: None,
             search: pack.map(Search::new),
             chance,
-            kit,
             gone: None,
             pointer: (0.0, 0.0),
             raid,
@@ -287,8 +286,6 @@ struct Playing {
     red: Option<Boxes>,
     search: Option<Search>,
     chance: u64,
-    /// What the raid began with.
-    kit: Kit,
     /// Seconds since the player went through the portal.
     gone: Option<f32>,
     pointer: (f32, f32),
@@ -380,16 +377,38 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        // It is counted by the weapons that take it.
-        let found = search.close().and_then(|found| {
-            let weapons = self.kit.weapons.clone();
-            Kit { weapons, ..found }.rules()
-        });
-        match found {
-            Ok(found) => self.raid.find(&found),
-            Err(error) => self.stage.fail(error),
+        let hands = self.raid.snapshot().player.hands;
+        let taken = search
+            .close([0, 1].map(|weapon| hands.loaded(weapon)))
+            .and_then(|found| {
+                self.raid.find(&found.kit.rules()?);
+                self.carry(found.weapons, manager)
+            });
+        if let Err(error) = taken {
+            self.stage.fail(error);
         }
         manager.set_mouse_captured(self.menu.is_none());
+    }
+
+    /// These weapons are different from now on.
+    fn carry(&mut self, weapons: Vec<(u8, Option<Armed>)>, manager: &Manager) -> Result<()> {
+        if weapons.is_empty() {
+            return Ok(());
+        }
+        for (place, armed) in weapons {
+            let gun = armed.as_ref().map(|armed| &armed.gun);
+            self.hands.carry(place.into(), gun, manager)?;
+            self.sounds.carry(place.into(), gun, self.stage.sound())?;
+            let weapon = gun.map_or("none", |gun| gun.folder);
+            tracing::info!(event = events::WEAPON_CARRIED, place, weapon);
+            let armed = armed.map(|armed| (armed.weapon, armed.loaded));
+            self.raid.carry(place, armed);
+        }
+        // Nothing of the one before is left to be seen.
+        let now = self.raid.snapshot().player.hands;
+        self.before.player.hands = now;
+        self.weapons.out = now.out();
+        Ok(())
     }
 
     /// Go through what is on the body.
@@ -409,6 +428,15 @@ impl Playing {
             for (part, still) in seen {
                 creature.has(part, still);
             }
+        }
+        let step = self.raid.snapshot().step + 1;
+        if self
+            .script
+            .as_ref()
+            .is_some_and(|script| script.takes(step))
+            && let Some(search) = &mut self.search
+        {
+            search.take_all();
         }
         self.treat();
         let kept_up = self.search.as_mut().map(|search| search.keep_up(manager));
