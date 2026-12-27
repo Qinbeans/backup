@@ -355,7 +355,7 @@ mod tests {
     fn the_two_bandits_have_different_things() {
         let [a, b] = ["bandit_a", "bandit_b"].map(|id| Npc::load(id).unwrap());
         let guns = [&a, &b].map(|npc| npc.gun().unwrap());
-        assert_eq!(guns, [None, Some(Gun::plain("weapons/g9"))]);
+        assert_eq!(guns, [None, Some(Gun::new("weapons/g9"))]);
         assert_eq!(b.equipped.as_ref().unwrap().part.as_deref(), Some(HELD));
         let shows =
             |npc: &Npc| ["helmet", "wrench", "backpack", "head"].map(|part| npc.shows(part));

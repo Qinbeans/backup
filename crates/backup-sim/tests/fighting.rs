@@ -102,6 +102,7 @@ fn loadout(damage: u16) -> Loadout {
             None,
         ],
         seen: 200,
+        is_whole: true,
         check: 60,
     };
     Loadout {

@@ -28,7 +28,7 @@ pub struct Model {
 }
 
 impl Model {
-    fn empty(size: Cell) -> Self {
+    pub fn empty(size: Cell) -> Self {
         let count = size.iter().product::<i32>() as usize;
         Self {
             size,

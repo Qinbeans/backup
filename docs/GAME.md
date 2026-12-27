@@ -381,6 +381,10 @@ flowchart LR
   body --> mag["Magazine<br/>short, standard, long"]
 ```
 
+- **Guns come with stock parts**, which can be taken off, sold and replaced, and others only add something,
+  such as a sight or a grip under the handguard. Decided: without a part that it needs, a gun lies on
+  red, says what is missing and cannot be fired. The Bernard and the ADD are in one piece until
+  their models are taken apart.
 - **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.

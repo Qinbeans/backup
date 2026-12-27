@@ -1,0 +1,8 @@
+{
+  "id": "saba_barrel",
+  "name": "Saba barrel",
+  "description": "The barrel that the Saba comes with.",
+  "price": 400,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:saba", "piece": "barrel"}
+}

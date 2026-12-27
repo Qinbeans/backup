@@ -49,7 +49,16 @@ pub struct Weapon {
     /// What is on them to begin with.
     #[serde(default)]
     pub comes_with: BTreeMap<String, String>,
+    /// The places that nothing can be fired from without something there.
+    #[serde(default)]
+    pub needs: Vec<String>,
+    /// What is different while there is nothing at a place.
+    #[serde(default)]
+    without: BTreeMap<String, Changes>,
 }
+
+/// What is on a gun, by the names of the places.
+pub type Fitted = BTreeMap<String, Item>;
 
 /// Under the barrel, for shells that go in one by one.
 #[derive(Clone, Debug, Deserialize)]
@@ -202,21 +211,29 @@ impl Weapon {
         self.tags.iter().any(|tag| tag == "shotgun")
     }
 
+    /// What these things change, and what is missing.
+    pub fn changes(&self, fitted: &Fitted) -> Changes {
+        let missing = self.without.iter();
+        let missing = missing.filter(|(place, _)| !fitted.contains_key(*place));
+        let all = fitted.values().map(|item| item.changes);
+        Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
+    }
+
     /// Its speed with these things fitted: what its usual round leaves at.
-    pub fn speed(&self, fitted: &[Item]) -> u16 {
-        let by = Changes::together(fitted).speed;
+    pub fn speed(&self, fitted: &Fitted) -> u16 {
+        let by = self.changes(fitted).speed;
         (f32::from(self.muzzle.speed) * by).round() as u16
     }
 
     /// What one of this kind of round does when fired from it, with these things fitted.
-    pub fn round(&self, ammo: &Ammo, fitted: &[Item]) -> Result<player::Round> {
+    pub fn round(&self, ammo: &Ammo, fitted: &Fitted) -> Result<player::Round> {
         ensure!(
             ammo.calibre == self.calibre,
             "{} and core:{} have different calibres",
             self.id,
             ammo.id
         );
-        let changes = Changes::together(fitted);
+        let changes = self.changes(fitted);
         // Both the gun and what is on it make any round faster or slower by the same part.
         let usual = Ammo::load(&self.muzzle.round)?;
         let by = f32::from(self.speed(fitted)) / f32::from(usual.speed);
@@ -315,6 +332,20 @@ impl Weapon {
                 "comes_with: {item} does not go on {place}"
             );
         }
+        for place in &self.needs {
+            ensure!(
+                self.comes_with.contains_key(place),
+                "needs: it does not come with anything at {place}"
+            );
+        }
+        for (place, changes) in &self.without {
+            ensure!(
+                self.places.contains_key(place),
+                "without: there is no place {place}"
+            );
+            let changes = changes.check();
+            changes.with_context(|| format!("without.{place}"))?;
+        }
         let stages = self.reload.iter().map(|stage| ("reload.ms", stage.ms));
         for (field, ms) in stages.chain([
             ("recoil.recover_ms", self.recoil.recover_ms),
@@ -332,8 +363,8 @@ impl Weapon {
     }
 
     /// What the rules have to know, with these things fitted.
-    pub fn rules(&self, fitted: &[Item]) -> Result<player::Weapon> {
-        let changes = Changes::together(fitted);
+    pub fn rules(&self, fitted: &Fitted) -> Result<player::Weapon> {
+        let changes = self.changes(fitted);
         let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
         let stage = |i: usize| self.reload[i].ms;
@@ -374,7 +405,7 @@ impl Weapon {
                 (magazine.rules(&self.muzzle.round)?, loading)
             }
         };
-        let shines = fitted.iter().filter_map(|item| item.shines);
+        let shines = fitted.values().filter_map(|item| item.shines);
         let seen = shines.fold(1.0, |most: f32, shines| most.max(shines.seen));
         let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
@@ -398,6 +429,7 @@ impl Weapon {
             check: steps(self.check_ms),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
+            is_whole: self.needs.iter().all(|place| fitted.contains_key(place)),
         })
     }
 }
@@ -406,11 +438,22 @@ impl Weapon {
 mod tests {
     use super::*;
 
+    /// What it comes with, and these things where they go.
+    fn with(weapon: &Weapon, more: &[&str]) -> Fitted {
+        let load = |id: &str| Item::load(&id.replace("core:", "items/")).unwrap();
+        let own = weapon.comes_with.iter();
+        let mut fitted: Fitted = own.map(|(place, id)| (place.clone(), load(id))).collect();
+        for id in more.iter().map(|name| format!("core:{name}")) {
+            let mut places = weapon.places.iter();
+            let (place, _) = places.find(|(_, takes)| takes.contains(&id)).unwrap();
+            fitted.insert(place.clone(), load(&id));
+        }
+        fitted
+    }
+
     fn rules(name: &str, fitted: &[&str]) -> player::Weapon {
         let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
-        let load = |name: &&str| Item::load(&format!("items/{name}")).unwrap();
-        let fitted: Vec<_> = fitted.iter().map(load).collect();
-        weapon.rules(&fitted).unwrap()
+        weapon.rules(&with(&weapon, fitted)).unwrap()
     }
 
     #[test]

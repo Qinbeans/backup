@@ -208,6 +208,22 @@ is fitted at first. The attachment says what it multiplies in `changes`, such as
 `{"shell_ms": 0.65}`. In `recoil`, `jump` and `push` are only what is seen of the gun: how far
 it tips up and comes back.
 
+**What a gun comes with is made of items too**, so that it can be taken off, sold and replaced. Such
+an item has no model of its own but says which piece of the gun's it is:
+
+```json
+"part_of": {"gun": "core:smg9", "piece": "barrel"}
+```
+
+- `needs` names the places without which the gun cannot be fired. It has to come with something at
+  each. While one is empty, the gun lies on red.
+- `without` says what changes while a place is empty, with the fields of an item's `changes`: without its
+  stock the SMG9 is raised faster and kicks much more.
+- An empty place shows nothing, even if the gun's model has a piece of that name.
+- A place whose point is on another place's piece, as the muzzle is on the barrel, is only there
+  with something on that one. What is on it has to come off first, or the other be replaced.
+- The gun's own `price` and weight are those of what is left without these parts.
+
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 
 ## Rules

@@ -203,7 +203,15 @@ impl Hands {
         let automatic = weapon.modes[usize::from(inside.mode)] == Some(Mode::Automatic);
         let goes_on =
             automatic && command.fire && inside.chambered && self.doing.is_none() && !self.tapped;
-        if !self.waiting && !goes_on {
+        // Holding the trigger does not say again and again that something is missing.
+        if !self.waiting && !(goes_on && weapon.is_whole) {
+            return None;
+        }
+        if !weapon.is_whole {
+            self.waiting = false;
+            events.push(Event::Refused {
+                why: Why::Incomplete,
+            });
             return None;
         }
         let pumps = matches!(weapon.loading, Loading::Shells { .. });
@@ -483,6 +491,18 @@ mod tests {
         range.click();
         assert_eq!(range.shots.len(), 5);
         assert_eq!(range.events, [Event::DryFired, REFUSED(Why::Empty)]);
+    }
+
+    #[test]
+    fn nothing_happens_without_a_part_that_it_needs() {
+        let broken = Weapon {
+            is_whole: false,
+            ..AUTOMATIC
+        };
+        let mut range = Range::with([broken; 2], &[]);
+        range.go(FIRE, 30);
+        assert!(range.shots.is_empty());
+        assert_eq!(range.events, [REFUSED(Why::Incomplete)]);
     }
 
     #[test]

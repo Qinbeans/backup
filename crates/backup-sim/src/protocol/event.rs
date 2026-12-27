@@ -108,6 +108,8 @@ pub enum Did {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
     NoWeapon,
+    /// A part is missing that it needs.
+    Incomplete,
     /// Nothing is left in it.
     Empty,
     /// There is no magazine in it.

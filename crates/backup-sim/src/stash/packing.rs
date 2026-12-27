@@ -26,6 +26,10 @@ pub enum Refusal {
     Full,
     /// There are rounds of another kind in it.
     OtherRounds,
+    /// What it would be on is missing.
+    NothingToBeOn,
+    /// Something else is on it, which has to come off first.
+    HoldsOther,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,6 +135,9 @@ impl Stash {
         if taken_off && matches!(place, Place::Tiles { grid: to, .. } if to == grid) {
             return Err(Refusal::Outside);
         }
+        if place != packed.place {
+            self.fits_together(id, place, catalogue)?;
+        }
         self.fits(&packed.item, Some(id), place, catalogue)
     }
 
@@ -154,18 +161,24 @@ impl Stash {
     }
 
     /// Get rid of it for good, with everything that is on it. A backpack has to be empty.
-    pub fn throw_away(&mut self, id: Id) -> Result<(), Refusal> {
+    pub fn throw_away(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         let is_backpack = packed.place == Place::Worn(Slot::Backpack);
         if is_backpack && self.in_grid(Grid::Backpack).next().is_some() {
             return Err(Refusal::NotEmpty);
         }
+        self.keeps_together(id, catalogue)?;
+        self.remove(id);
+        Ok(())
+    }
+
+    /// Take it out with everything that is on it.
+    fn remove(&mut self, id: Id) {
         let on: Vec<Id> = self.fitted(id).map(|(_, on, _)| on).collect();
         for on in on {
-            self.throw_away(on)?;
+            self.remove(on);
         }
         self.things.remove(&id);
-        Ok(())
     }
 
     /// The kinds that worn weapons need and that are not in the backpack.
@@ -293,6 +306,8 @@ pub(super) mod tests {
             mounts: vec![Mount {
                 name: "sight".into(),
                 takes: sights.iter().map(|&kind| kind.into()).collect(),
+                is_needed: false,
+                on: None,
             }],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
@@ -327,6 +342,8 @@ pub(super) mod tests {
                     mounts: vec![Mount {
                         name: "magazine".into(),
                         takes: vec!["magazine".into(), "magazine of slugs".into()],
+                        is_needed: false,
+                        on: None,
                     }],
                     ..taking(&[])
                 },
@@ -347,6 +364,20 @@ pub(super) mod tests {
                 ),
             ),
         ])
+    }
+
+    /// Something of no use but to be on others, or to have others on it.
+    pub fn of(size: Size, mounts: Vec<Mount>) -> Kind {
+        Kind {
+            size,
+            grams: 100,
+            price: 100,
+            rounds: None,
+            worn: None,
+            holds: None,
+            fed_by: Vec::new(),
+            mounts,
+        }
     }
 
     pub fn item(kind: &str) -> Item {
@@ -483,10 +514,10 @@ pub(super) mod tests {
         stash.put(bag, Place::Worn(Slot::Backpack), &all).unwrap();
         let inside = tiles(Grid::Backpack, 0, 0, false);
         stash.put(magazine, inside, &all).unwrap();
-        assert_eq!(stash.throw_away(bag), Err(Refusal::NotEmpty));
-        assert_eq!(stash.throw_away(magazine), Ok(()));
-        assert_eq!(stash.throw_away(magazine), Err(Refusal::Unknown));
-        assert_eq!(stash.throw_away(bag), Ok(()));
+        assert_eq!(stash.throw_away(bag, &all), Err(Refusal::NotEmpty));
+        assert_eq!(stash.throw_away(magazine, &all), Ok(()));
+        assert_eq!(stash.throw_away(magazine, &all), Err(Refusal::Unknown));
+        assert_eq!(stash.throw_away(bag, &all), Ok(()));
         assert_eq!(stash.things().count(), 0);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "id": "saba_grip",
+  "name": "Saba grip",
+  "description": "The grip that the Saba comes with.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:saba", "piece": "grip"}
+}

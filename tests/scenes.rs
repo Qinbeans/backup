@@ -6,7 +6,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use backup::config::settings::Settings;
-use backup::content::kit::{Gun, Kit};
+use backup::content::kit::Kit;
+use backup::content::placeholders;
 use backup::logging::context;
 use backup::menus::scene as menu;
 use backup::menus::screens::Screen;
@@ -73,7 +74,8 @@ impl SceneBehavior for Ready {
             mode: "test",
             seed: 1,
             kit: Kit {
-                weapons: WORN[self.raids].map(|folder| folder.map(Gun::plain)),
+                weapons: WORN[self.raids]
+                    .map(|folder| folder.map(|folder| placeholders::new_gun(folder).unwrap())),
                 magazines: vec![("core:g9_magazine", "core:9mm")],
                 shells: Vec::new(),
                 armour: Vec::new(),

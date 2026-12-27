@@ -1,0 +1,8 @@
+{
+  "id": "g9_slide",
+  "name": "G9 slide",
+  "description": "The slide that the G9 comes with. A sight goes on it.",
+  "price": 120,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:g9", "piece": "slide"}
+}

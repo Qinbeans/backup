@@ -28,11 +28,18 @@ pub struct Gun {
 }
 
 impl Gun {
-    pub fn plain(folder: &'static str) -> Self {
+    /// With nothing on it, not even what it comes with.
+    pub fn bare(folder: &'static str) -> Self {
         Self {
             folder,
             fitted: BTreeMap::new(),
         }
+    }
+
+    /// As it comes.
+    #[cfg(test)]
+    pub fn new(folder: &'static str) -> Self {
+        super::placeholders::new_gun(folder).unwrap()
     }
 
     pub fn with(mut self, place: &str, item: &'static str) -> Self {
@@ -42,8 +49,14 @@ impl Gun {
 
     /// What the rules have to know about it.
     pub fn rules(&self) -> Result<Weapon> {
-        let items = self.fitted.values().map(|item| pack::Item::load(item));
-        pack::Weapon::load(self.folder)?.rules(&items.collect::<Result<Vec<_>>>()?)
+        pack::Weapon::load(self.folder)?.rules(&self.items()?)
+    }
+
+    /// The files of what is on it.
+    pub fn items(&self) -> Result<pack::Fitted> {
+        let items = self.fitted.iter();
+        let items = items.map(|(place, item)| Ok((place.clone(), pack::Item::load(item)?)));
+        items.collect()
     }
 }
 
@@ -81,10 +94,7 @@ mod tests {
     #[test]
     fn the_rules_get_what_was_packed() {
         let kit = Kit {
-            weapons: [
-                Some(Gun::plain("weapons/smg9")),
-                Some(Gun::plain("weapons/g9")),
-            ],
+            weapons: [Some(Gun::new("weapons/smg9")), Some(Gun::new("weapons/g9"))],
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),
                 ("core:smg9_magazine", "core:9mm_subsonic"),
@@ -111,9 +121,27 @@ mod tests {
     }
 
     #[test]
+    fn a_gun_needs_some_of_its_parts() {
+        let rules = |without: &str| {
+            let mut gun = Gun::new("weapons/smg9");
+            gun.fitted.remove(without);
+            gun.rules().unwrap()
+        };
+        let whole = rules("nothing");
+        assert!(whole.is_whole);
+        assert!(!rules("barrel").is_whole && !rules("trigger").is_whole);
+        // It fires without a stock, but not well.
+        let short = rules("stock");
+        assert!(short.is_whole);
+        assert!(short.recoil.up > whole.recoil.up && short.aim_steps < whole.aim_steps);
+        assert!(!Gun::bare("weapons/g9").rules().unwrap().is_whole);
+        assert!(Gun::new("weapons/add").rules().unwrap().is_whole);
+    }
+
+    #[test]
     fn a_saba_magazine_is_full_of_the_shells_there_are() {
         let kit = Kit {
-            weapons: [Some(Gun::plain("weapons/saba")), None],
+            weapons: [Some(Gun::new("weapons/saba")), None],
             magazines: vec![("core:saba_magazine", "core:00_buck")],
             ..Kit::default()
         };
@@ -128,9 +156,9 @@ mod tests {
 
     #[test]
     fn shotguns_share_their_shells() {
-        let holder = Gun::plain("weapons/add").with("side", "items/shell_holder");
+        let holder = Gun::new("weapons/add").with("side", "items/shell_holder");
         let kit = Kit {
-            weapons: [Some(Gun::plain("weapons/bernard")), Some(holder)],
+            weapons: [Some(Gun::new("weapons/bernard")), Some(holder)],
             shells: vec!["core:00_buck"; 2],
             ..Kit::default()
         };

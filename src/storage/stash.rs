@@ -33,8 +33,14 @@ fn present_name(kind: String) -> String {
 /// What a new player has, and whoever saved before there was money.
 const FIRST_MONEY: u32 = 500;
 
+/// Raised when old files need more than their fields to be understood. Since 1, what guns come
+/// with can be taken off, so that it is only missing if it is not in the file.
+const VERSION: u32 = 1;
+
 #[derive(Serialize, Deserialize)]
 struct Saved {
+    #[serde(default)]
+    version: u32,
     /// In the same file as the things, so that neither is ever lost without the other.
     #[serde(default = "first_money")]
     money: u32,
@@ -184,6 +190,16 @@ impl Locker {
         Some(Gun {
             folder,
             fitted: fitted.collect(),
+        })
+    }
+
+    /// What a gun does not have and cannot be fired without, such as "has no barrel or grip".
+    pub fn lacks(&self, id: Id) -> Option<String> {
+        let all: Vec<&str> = self.stash.lacks(id, &self.catalogue).collect();
+        let (last, others) = all.split_last()?;
+        Some(match others {
+            [] => format!("has no {last}"),
+            _ => format!("has no {} or {last}", others.join(", ")),
         })
     }
 
@@ -360,8 +376,12 @@ impl Locker {
             })
         });
         let things = things.collect();
-        let money = self.money;
-        if let Err(error) = file::write(path, &Saved { money, things }) {
+        let saved = Saved {
+            version: VERSION,
+            money: self.money,
+            things,
+        };
+        if let Err(error) = file::write(path, &saved) {
             file::failed(&error);
         }
     }
@@ -390,9 +410,14 @@ fn add(
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
 fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
-    let Some(Saved { money, mut things }) = file::read(path)? else {
+    let Some(saved) = file::read(path)? else {
         return Ok(None);
     };
+    let Saved {
+        version,
+        money,
+        mut things,
+    } = saved;
     // Worn things first: without the backpack there is no room in it.
     things.sort_by_key(|thing| !matches!(thing.place, SavedPlace::Worn { .. }));
     let mut stash = Stash::new(placeholders::STASH_SIZE);
@@ -419,6 +444,12 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
                 if let Some(usual) = usual {
                     let place = placeholders::MAGAZINE.to_owned();
                     fitted.entry(place).or_insert_with(|| usual.into());
+                }
+                if version < 1 {
+                    let own = placeholders::comes_with(&kind)?.into_iter();
+                    for (place, part) in own.filter(|(_, part)| placeholders::is_own_part(part)) {
+                        fitted.entry(place).or_insert_with(|| part.into());
+                    }
                 }
                 fitted
             }
@@ -480,8 +511,8 @@ mod tests {
         assert!(!path.with_extension("json.broken").exists());
         let expected = Kit {
             weapons: [
-                Some(Gun::plain("weapons/smg9").with("sight", "items/smg9_irons")),
-                Some(Gun::plain("weapons/g9")),
+                Some(Gun::new("weapons/smg9").with("sight", "items/smg9_irons")),
+                Some(Gun::new("weapons/g9")),
             ],
             ..Kit::default()
         };
@@ -517,9 +548,13 @@ mod tests {
     #[test]
     fn everybody_starts_with_just_a_pistol() {
         let locker = Locker::unsaved().unwrap();
-        assert_eq!(locker.stash.things().count(), 2, "with its magazine");
+        assert_eq!(
+            locker.stash.things().count(),
+            5,
+            "with its parts and magazine"
+        );
         let kit = Kit {
-            weapons: [Some(Gun::plain("weapons/g9")), None],
+            weapons: [Some(Gun::new("weapons/g9")), None],
             ..Kit::default()
         };
         assert_eq!(locker.kit(), kit);
@@ -589,7 +624,7 @@ mod tests {
         let before = locker.stash.things().count();
         let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
         let count = pack.stash.things().count();
-        assert_eq!(count, 5, "the gun with its irons and magazine too");
+        assert_eq!(count, 10, "the gun with its parts and magazine too");
         assert_eq!(pack.kit(), locker.kit());
 
         let vest = catalogue.new_item("placeholder:vest");
@@ -622,7 +657,7 @@ mod tests {
         assert_eq!(locker.buy("placeholder:g9", 100), Ok(498));
         let again = Locker::at(path.clone()).unwrap();
         let count = again.stash.things().count();
-        assert_eq!((again.money, count), (0, 2), "loaded");
+        assert_eq!((again.money, count), (0, 5), "whole and loaded");
         let refused = locker.buy("placeholder:bandage", 100);
         assert_eq!(refused, Err(Denied::NotEnough));
         let (id, _) = locker.stash.things().next().unwrap();
@@ -713,7 +748,11 @@ mod tests {
         let (first, second) = (Slot::FirstWeapon, Slot::SecondWeapon);
         assert_eq!(inside(&locker, first), Some((30, None)));
         assert_eq!(inside(&locker, second), None, "it has a tube");
-        assert!(locker.kit().weapons[0].as_ref().unwrap().fitted.is_empty());
+        // Its own parts could not be taken off then, but the irons could.
+        let mut own = Gun::new("weapons/smg9");
+        own.fitted.remove("sight");
+        assert_eq!(locker.kit().weapons[0], Some(own));
+        assert_eq!(locker.lacks(locker.worn(first).unwrap()), None);
         // With other rounds, some gone, and then without any magazine.
         let gun = locker.worn(first).unwrap();
         let catalogue = locker.catalogue.clone();
@@ -752,7 +791,11 @@ mod tests {
         locker.save();
         let again = Locker::at(path.clone()).unwrap();
         assert_eq!(places(&again).len(), places(&locker).len(), "none twice");
-        let on = |locker: &Locker, kind| format!("{:?}", locker.fitted(find(locker, kind)));
+        let on = |locker: &Locker, kind| {
+            let mut fitted = locker.fitted(find(locker, kind));
+            fitted.retain(|_, kind| !placeholders::is_own_part(kind));
+            format!("{fitted:?}")
+        };
         let expected =
             r#"{"magazine": "placeholder:smg9_magazine", "sight": "placeholder:red_dot"}"#;
         assert_eq!(on(&again, "smg9"), expected);
@@ -763,7 +806,7 @@ mod tests {
         let irons = again.stash.get(find(&again, "smg9_irons")).unwrap().place;
         assert!(matches!(irons, Place::Tiles { .. }), "they were taken off");
 
-        // A gun without a sight does not get its irons back.
+        // A gun without a sight does not get its irons back, nor one without a grip that.
         let mut locker = again;
         let red_dot = find(&locker, "red_dot");
         let free = Place::Tiles {
@@ -773,10 +816,14 @@ mod tests {
             turned: false,
         };
         locker.stash.put(red_dot, free, &catalogue).unwrap();
+        let grip = find(&locker, "smg9_grip");
+        locker.stash.throw_away(grip, &catalogue).unwrap();
         locker.save();
         let again = Locker::at(path.clone()).unwrap();
         let expected = r#"{"magazine": "placeholder:smg9_magazine"}"#;
         assert_eq!(on(&again, "smg9"), expected);
+        let lacks = again.lacks(find(&again, "smg9"));
+        assert_eq!(lacks.as_deref(), Some("has no grip"));
         assert_eq!(places(&again).len(), places(&locker).len());
         fs::remove_dir_all(folder).unwrap();
     }

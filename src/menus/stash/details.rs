@@ -208,8 +208,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         anyhow::bail!("it has no model");
     };
     let weapon = Weapon::load(gun.folder)?;
-    let fitted = gun.fitted.values().map(|item| Item::load(item));
-    let fitted = fitted.collect::<Result<Vec<_>>>()?;
+    let fitted = gun.items()?;
     let rules = weapon.rules(&fitted)?;
     let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
     let degrees = |steps: u16| Turn::degrees(steps.into());
@@ -269,7 +268,10 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         name: weapon.name,
         shape: Some(Shape { axes: GUN, shares }),
         numbers,
-        about: weapon.description,
+        about: match locker.lacks(id) {
+            Some(lacks) => format!("It {lacks}. {}", weapon.description),
+            None => weapon.description,
+        },
     })
 }
 

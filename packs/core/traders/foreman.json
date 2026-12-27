@@ -14,7 +14,11 @@
     "core:trombone_stock", "core:hoagie_grip", "core:skinny_grip", "core:timmy_trigger",
     "core:big_mouth_funnel", "core:slanted_foregrip", "core:finger_stop", "core:shurfire_torch",
     "core:lazer_box", "core:shell_holder", "core:saba_brake", "core:saba_pipe",
-    "core:saba_rail_guard"
+    "core:saba_rail_guard",
+    "core:smg9_barrel", "core:smg9_handguard", "core:smg9_grip", "core:smg9_stock",
+    "core:smg9_trigger", "core:g9_slide", "core:g9_barrel", "core:g9_trigger",
+    "core:saba_barrel", "core:saba_handguard", "core:saba_grip", "core:saba_stock",
+    "core:saba_trigger"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

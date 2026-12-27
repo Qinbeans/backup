@@ -1,0 +1,8 @@
+{
+  "id": "smg9_stock",
+  "name": "SMG9 stock",
+  "description": "The stock that the SMG9 comes with. Without one it kicks much harder.",
+  "price": 200,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:smg9", "piece": "stock"}
+}

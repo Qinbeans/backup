@@ -76,6 +76,11 @@ pub struct Mount {
     pub name: String,
     /// The kinds that go there.
     pub takes: Vec<String>,
+    /// Whether the thing is of no use without anything there.
+    pub is_needed: bool,
+    /// The name of the place that it is on, if it is there only with what is on that: a
+    /// muzzle is on a barrel.
+    pub on: Option<String>,
 }
 
 /// One thing somebody owns.

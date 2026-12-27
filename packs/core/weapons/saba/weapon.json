@@ -4,7 +4,7 @@
   "id": "saba",
   "name": "Saba",
   "description": "A shotgun fed by a magazine, as fast as you can pull the trigger. It fights back.",
-  "price": 2600,
+  "price": 1650,
   "model": "saba.rig.json",
   "magazines": ["core:saba_magazine"],
   "muzzle": {"round": "core:00_buck", "speed": 400},
@@ -19,10 +19,17 @@
   "handling": {"held": [0.116, -0.170, -0.360], "eye": 0.31, "raise_ms": 390, "draw_ms": 800, "stow_ms": 550},
   "places": {
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq"],
-    "barrel": ["core:saba_pipe"],
+    "barrel": ["core:saba_barrel", "core:saba_pipe"],
     "muzzle": ["core:saba_brake"],
-    "handguard": ["core:saba_rail_guard"],
-    "stock": ["core:cheeky_stock", "core:trombone_stock"],
-    "grip": ["core:hoagie_grip", "core:skinny_grip"]
-  }
+    "handguard": ["core:saba_handguard", "core:saba_rail_guard"],
+    "stock": ["core:saba_stock", "core:cheeky_stock", "core:trombone_stock"],
+    "grip": ["core:saba_grip", "core:hoagie_grip", "core:skinny_grip"],
+    "trigger": ["core:saba_trigger"]
+  },
+  "comes_with": {
+    "barrel": "core:saba_barrel", "handguard": "core:saba_handguard", "stock": "core:saba_stock",
+    "grip": "core:saba_grip", "trigger": "core:saba_trigger"
+  },
+  "needs": ["barrel", "handguard", "grip", "trigger"],
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }

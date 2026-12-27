@@ -1,0 +1,8 @@
+{
+  "id": "saba_stock",
+  "name": "Saba stock",
+  "description": "The stock that the Saba comes with. Without one it kicks much harder.",
+  "price": 250,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:saba", "piece": "stock"}
+}

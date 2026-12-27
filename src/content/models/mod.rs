@@ -49,7 +49,8 @@ pub struct Shape {
 }
 
 impl Shape {
-    /// From the folder of that name in the core pack. A magazine is a piece of its weapon.
+    /// From the folder of that name in the core pack. A magazine is a piece of its weapon,
+    /// and so is what a gun comes with.
     pub fn load(folder: &str) -> Result<Self> {
         let magazine = folder.strip_prefix("magazines/");
         if let Some(name) = magazine.filter(|name| !name.contains('/')) {
@@ -62,6 +63,13 @@ impl Shape {
             return rig::read(&rig);
         }
         let path = path(folder, "vox")?;
+        if folder.starts_with("items/")
+            && !path.is_file()
+            && let Some(part) = pack::Item::load(folder)?.part_of
+        {
+            let gun = pack::name(&part.gun)?;
+            return Self::load(&format!("weapons/{gun}"))?.only(&part.piece);
+        }
         let shown = path.display();
         let mut models = Model::read(&file::bytes(&path)?);
         if let Ok(models) = &models {
@@ -95,11 +103,14 @@ impl Shape {
         })
     }
 
-    /// Only this piece and what is on it.
+    /// Only this piece and what is on it, with the point that it is at.
     fn only(mut self, name: &str) -> Result<Self> {
         let is_it = |piece: &Piece| piece.name == name;
         let it = self.pieces.iter().position(is_it);
         let it = it.with_context(|| format!("there is no piece {name}"))?;
+        if let Some((on, _)) = self.points.get_mut(name) {
+            *on = it;
+        }
         let mut numbers = BTreeMap::new();
         let mut pieces = Vec::new();
         for (number, mut piece) in std::mem::take(&mut self.pieces).into_iter().enumerate() {
@@ -121,6 +132,12 @@ impl Shape {
 
     pub fn point(&self, name: &str) -> Option<[f32; 3]> {
         self.points.get(name).map(|(_, at)| *at)
+    }
+
+    /// The name of the piece that a point is on.
+    pub fn on(&self, point: &str) -> Option<&str> {
+        let number = self.piece_with(point)?;
+        self.pieces.get(number).map(|piece| piece.name.as_str())
     }
 
     /// The number of the piece that a point is on.
@@ -154,6 +171,18 @@ impl Shape {
     /// A gun with everything that is on it.
     pub fn of_gun(gun: &Gun) -> Result<Self> {
         let mut shape = Self::load(gun.folder)?;
+        // Other things can be shown like this too, and have no places.
+        let is_weapon = gun.folder.starts_with("weapons/");
+        let weapon = is_weapon.then(|| pack::Weapon::load(gun.folder));
+        let places = weapon.transpose()?.map(|weapon| weapon.places);
+        let places = places.iter().flat_map(|places| places.keys());
+        for place in places.filter(|place| !gun.fitted.contains_key(*place)) {
+            let mut pieces = shape.pieces.iter_mut();
+            if let Some(piece) = pieces.find(|piece| piece.name == *place) {
+                // It stays without a voxel, for the clips that move it.
+                piece.model = Model::empty([0; 3]);
+            }
+        }
         let load = |(place, folder): (&String, &&'static str)| {
             Ok((place.clone(), *folder, Self::load(folder)?))
         };
@@ -222,7 +251,7 @@ impl Shape {
     /// Count from the lowest voxel there is now, and as far as they go.
     fn enclose(&mut self) {
         let ends = |i: usize| {
-            let pieces = self.pieces.iter();
+            let pieces = self.pieces.iter().filter(|p| p.model.size() != [0; 3]);
             let pieces = pieces.map(move |p| (p.at[i], p.at[i] + p.model.size()[i]));
             pieces.fold((i32::MAX, i32::MIN), |(low, high), (from, to)| {
                 (low.min(from), high.max(to))
@@ -372,7 +401,7 @@ mod tests {
 
     #[test]
     fn a_sight_is_seen_on_top_of_its_gun() {
-        let plain = Gun::plain("weapons/g9");
+        let plain = Gun::new("weapons/g9");
         let with = plain.clone().with("sight", "items/red_dot");
         let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();
@@ -381,18 +410,38 @@ mod tests {
             "{with:?}"
         );
         assert_eq!(with[2], plain[2], "but not longer");
-        assert!(
-            with_fitted(
-                &Gun::plain("weapons/g9").with("side", "items/red_dot"),
-                true
-            )
-            .is_err()
-        );
+        assert!(with_fitted(&Gun::new("weapons/g9").with("side", "items/red_dot"), true).is_err());
+    }
+
+    /// What it comes with is cut from the gun, so put back it is the same again.
+    #[test]
+    fn a_gun_can_be_taken_apart_and_put_together() {
+        for (folder, own) in [("weapons/g9", 3), ("weapons/smg9", 5), ("weapons/saba", 5)] {
+            let one = Shape::load(folder).unwrap();
+            let mut gun = Gun::new(folder);
+            gun.fitted.retain(|place, _| place != "sight");
+            assert_eq!(gun.fitted.len(), own);
+            let again = Shape::of_gun(&gun).unwrap();
+            assert_eq!(again.whole(), one.whole(), "{folder}");
+            assert_eq!(again.points, one.points, "{folder}");
+            // Without them it is less, but moves in the same pieces.
+            let bare = Shape::of_gun(&Gun::bare(folder)).unwrap();
+            let names = |shape: &Shape| shape.pieces.iter().map(|p| p.name.clone()).collect();
+            let (all, left): (Vec<_>, Vec<_>) = (names(&one), names(&bare));
+            assert_eq!(all, left);
+            assert!(bare.size[2] < one.size[2], "{folder}: {:?}", bare.size);
+            for (place, part) in &gun.fitted {
+                let part = load(part).unwrap();
+                let piece = one.pieces.iter().find(|piece| piece.name == *place);
+                assert_eq!(part, piece.unwrap().model, "{place} of {folder}");
+            }
+        }
     }
 
     #[test]
     fn parts_take_the_places_of_the_gun_s_own() {
-        let plain = Gun::plain("weapons/smg9");
+        let mut plain = Gun::new("weapons/smg9");
+        plain.fitted.remove("sight");
         let long = plain
             .clone()
             .with("handguard", "items/long_shroud")

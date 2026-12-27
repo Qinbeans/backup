@@ -1,0 +1,8 @@
+{
+  "id": "saba_trigger",
+  "name": "Saba trigger",
+  "description": "The trigger that the Saba comes with.",
+  "price": 100,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:saba", "piece": "trigger"}
+}

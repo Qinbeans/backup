@@ -328,7 +328,7 @@ mod tests {
     /// What is heard, and at which step, when these commands are held for so many steps.
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let kit = Kit {
-            weapons: guns.map(|gun| Some(Gun::plain(gun))),
+            weapons: guns.map(|gun| Some(Gun::new(gun))),
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),
                 ("core:smg9_magazine", "core:9mm"),

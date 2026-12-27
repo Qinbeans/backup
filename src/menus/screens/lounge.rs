@@ -64,6 +64,10 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
             continue;
         };
         let inside = stash.magazine_in(gun, &locker.catalogue);
+        if let Some(lacks) = locker.lacks(gun) {
+            let name = stash.worn(slot).map_or("gun", |p| looks(&p.item.kind).name);
+            lines.push(format!("Your {name} {lacks}"));
+        }
         let takes_any = stash.magazine_place(gun, &locker.catalogue).is_some();
         if takes_any && inside.is_none_or(|(_, item)| item.count == 0) {
             let name = stash.worn(slot).map_or("gun", |p| looks(&p.item.kind).name);
@@ -130,7 +134,10 @@ mod tests {
                     let kind = "placeholder:g9_magazine";
                     locker.stash.set_rounds(magazine, kind, count);
                 }
-                None => locker.stash.throw_away(magazine).unwrap(),
+                None => locker
+                    .stash
+                    .throw_away(magazine, &locker.catalogue)
+                    .unwrap(),
             }
             assert_eq!(lines(&locker)[2], "Your G9 is not loaded");
         }

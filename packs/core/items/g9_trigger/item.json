@@ -1,0 +1,8 @@
+{
+  "id": "g9_trigger",
+  "name": "G9 trigger",
+  "description": "The trigger that the G9 comes with.",
+  "price": 30,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:g9", "piece": "trigger"}
+}

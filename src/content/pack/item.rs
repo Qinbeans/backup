@@ -24,6 +24,9 @@ pub struct Item {
     /// Beside this file, if it has one. Its point with the name of a place on a gun goes there, and if it
     /// has an `aim` point too, that is where one looks from then on.
     pub model: Option<String>,
+    /// If a gun comes with it: which piece of that one's model it is, instead of a model of its
+    /// own.
+    pub part_of: Option<PartOf>,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
     /// If it can be switched on.
@@ -34,6 +37,14 @@ pub struct Item {
     pub armour: Option<Armour>,
     /// If it helps whoever is hurt. It is used up then.
     pub medicine: Option<Medicine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartOf {
+    /// Its full id.
+    pub gun: String,
+    pub piece: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -181,6 +192,22 @@ impl Default for Changes {
 }
 
 impl Changes {
+    pub(super) fn check(&self) -> Result<()> {
+        for (field, by) in self.all() {
+            // Only a shot can be without a sound or a flash.
+            let least = if matches!(field, "loud" | "flash") {
+                0.0
+            } else {
+                0.1
+            };
+            ensure!(
+                (least..=10.0).contains(&by),
+                "{field} is {by}, and has to be from {least} to 10"
+            );
+        }
+        Ok(())
+    }
+
     fn all(&self) -> [(&'static str, f32); 10] {
         [
             ("shell_ms", self.shell_ms),
@@ -197,21 +224,18 @@ impl Changes {
     }
 
     /// Of several things on one gun.
-    pub fn together(items: &[Item]) -> Self {
-        items.iter().fold(Self::default(), |all, item| {
-            let more = item.changes;
-            Self {
-                shell_ms: all.shell_ms * more.shell_ms,
-                magazine_ms: all.magazine_ms * more.magazine_ms,
-                raise_ms: all.raise_ms * more.raise_ms,
-                draw_ms: all.draw_ms * more.draw_ms,
-                recoil: all.recoil * more.recoil,
-                hip: all.hip * more.hip,
-                aimed: all.aimed * more.aimed,
-                loud: all.loud * more.loud,
-                flash: all.flash * more.flash,
-                speed: all.speed * more.speed,
-            }
+    pub fn together(changes: impl IntoIterator<Item = Self>) -> Self {
+        changes.into_iter().fold(Self::default(), |all, more| Self {
+            shell_ms: all.shell_ms * more.shell_ms,
+            magazine_ms: all.magazine_ms * more.magazine_ms,
+            raise_ms: all.raise_ms * more.raise_ms,
+            draw_ms: all.draw_ms * more.draw_ms,
+            recoil: all.recoil * more.recoil,
+            hip: all.hip * more.hip,
+            aimed: all.aimed * more.aimed,
+            loud: all.loud * more.loud,
+            flash: all.flash * more.flash,
+            speed: all.speed * more.speed,
         })
     }
 }
@@ -224,18 +248,12 @@ impl Item {
         let shown = path.display();
         let is_named = folder.rsplit('/').next() == Some(&item.id);
         ensure!(is_named, "{shown}: id is not the folder's name");
-        for (field, by) in item.changes.all() {
-            // Only a shot can be without a sound or a flash.
-            let least = if matches!(field, "loud" | "flash") {
-                0.0
-            } else {
-                0.1
-            };
-            ensure!(
-                (least..=10.0).contains(&by),
-                "{shown}: changes.{field} is {by}, and has to be from {least} to 10"
-            );
-        }
+        let changes = item.changes.check();
+        changes.with_context(|| format!("{shown}: changes"))?;
+        ensure!(
+            item.model.is_none() || item.part_of.is_none(),
+            "{shown}: it is part_of a gun, and has a model too"
+        );
         let seen = item.shines.map_or(1.0, |shines| shines.seen);
         ensure!(
             (1.0..=5.0).contains(&seen),

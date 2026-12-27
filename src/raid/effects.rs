@@ -72,6 +72,7 @@ impl Effects {
             // Nothing at all would look like a fault.
             Event::Refused { why } => self.say(match why {
                 Why::NoWeapon => "No weapon",
+                Why::Incomplete => "A part is missing",
                 Why::Empty => "Empty",
                 Why::NoMagazine => "No magazine",
                 Why::SlideBack => "Not loaded",

@@ -34,6 +34,9 @@ const IN_LOUNGE: [(f32, f32); 2] = [(148.0, 100.0), (148.0, 160.0)];
 
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
+/// The same for a gun that misses a part, and a place on it that needs one.
+const BROKEN: [u8; 3] = [150, 34, 26];
+const NEEDED: Color = Color::rgb(58, 18, 15);
 
 /// What has not been looked at yet.
 const UNKNOWN: [u8; 3] = [38, 42, 40];
@@ -273,7 +276,7 @@ impl View {
                     self.numbers.fill(Area { wide, ..gone }, LIGHT);
                 }
             } else if !away && self.pictures.show(id, area, turned, 1.0, width) {
-                thing(&mut self.boxes, area, "", METAL);
+                thing(&mut self.boxes, area, "", behind(locker, id));
             } else {
                 let part = if away { 3 } else { 1 };
                 let color = looks.color.map(|c| c / part);
@@ -335,7 +338,7 @@ impl View {
             .held_picture
             .show(held.id, area, held.turned, 1.0, width)
         {
-            thing(&mut self.held, area, "", METAL);
+            thing(&mut self.held, area, "", behind(locker, held.id));
         } else {
             thing(&mut self.held, area, label(looks, area), looks.color);
         }
@@ -357,7 +360,12 @@ impl View {
         for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
             let area = layout::mount(at);
             self.draw(grown(area, 1.0), GRID, "", GRID);
-            self.draw(area, EMPTY, "", WORDS);
+            let (color, ink) = if mount.is_needed {
+                (NEEDED, REFUSAL)
+            } else {
+                (EMPTY, WORDS)
+            };
+            self.draw(area, color, "", ink);
             // The place, unless something is on it, which is drawn over this.
             if locker.stash.fitted(gun).any(|(place, ..)| place == at) {
                 continue;
@@ -367,7 +375,7 @@ impl View {
             words.push(Words {
                 words: name,
                 at: (area.x + 3.0, area.y + 2.0),
-                color: WORDS,
+                color: ink,
             });
         }
     }
@@ -391,6 +399,12 @@ impl View {
             self.draw(Area { x, y, wide, high }, GRID, "", GRID);
         }
     }
+}
+
+/// The colour behind a picture: red for a gun that cannot be fired as it is.
+fn behind(locker: &Locker, id: Id) -> [u8; 3] {
+    let is_whole = locker.stash.lacks(id, &locker.catalogue).next().is_none();
+    if is_whole { METAL } else { BROKEN }
 }
 
 /// What a gun covers, wherever it is.
@@ -419,6 +433,8 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NoRoom => "No room for what comes off".into(),
             Refusal::Full => "It is full".into(),
             Refusal::OtherRounds => "Other rounds are in it: unload it first".into(),
+            Refusal::NothingToBeOn => "What it goes on is missing".into(),
+            Refusal::HoldsOther => "Take off what is on it first".into(),
             Refusal::Unknown => return None,
         };
         return Some((words, REFUSAL));
@@ -430,6 +446,9 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     }
     if drag.fixed.contains(&id) {
         return Some(("It stays as it is until you are out".into(), WORDS));
+    }
+    if let Some(lacks) = locker.lacks(id) {
+        return Some((format!("{} {lacks}", name(id)?), REFUSAL));
     }
     let packed = locker.stash.get(id)?;
     // In a raid the name is written over the tiles already.

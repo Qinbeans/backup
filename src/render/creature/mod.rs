@@ -17,7 +17,7 @@ use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
 use crate::content::models::{Placed, Shape};
-use crate::content::pack::{Changes, HELD, Item, Npc};
+use crate::content::pack::{HELD, Npc, Weapon};
 use crate::utils::rotation::Rotation;
 pub use splashes::Splashes;
 
@@ -110,8 +110,7 @@ impl Creature {
         }
         let held = npc.gun()?.map(|carried| -> Result<Held> {
             let gun = Shape::of_gun(&carried)?;
-            let items = carried.fitted.values().map(|item| Item::load(item));
-            let changes = Changes::together(&items.collect::<Result<Vec<_>>>()?);
+            let changes = Weapon::load(carried.folder)?.changes(&carried.items()?);
             let point = |shape: &Shape, name: &str| {
                 let at = shape.point(name);
                 at.with_context(|| format!("there is no point {name}"))

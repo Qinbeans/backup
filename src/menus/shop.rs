@@ -103,6 +103,12 @@ fn short(name: &str) -> String {
     name.replace("subsonic", "sub")
 }
 
+/// Whether it is worth telling that this is on a gun: every gun has a magazine and its own
+/// parts.
+fn is_more(kind: &str) -> bool {
+    placeholders::loads(kind).is_none() && !placeholders::is_own_part(kind)
+}
+
 /// What is on a gun with a magazine in it.
 fn loaded(rounds: u16, parts: usize) -> String {
     match parts {
@@ -168,7 +174,7 @@ fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
         let item = catalogue.new_item(kind);
         let price = asked(value, trader.asks);
         let magazine = with.get(placeholders::MAGAZINE).copied();
-        let parts = with.len() - usize::from(magazine.is_some());
+        let parts = with.values().filter(|part| is_more(part)).count();
         let mut offer = offer(&item, parts, price, catalogue);
         if let Some(magazine) = magazine {
             offer.about[2] = loaded(catalogue.new_item(magazine).count, parts);
@@ -194,9 +200,9 @@ fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
         if price == 0 || !trader.takes.contains(packed.item.kind.as_str()) {
             continue;
         }
-        let parts = stash.fitted(id).count();
+        let parts = stash.fitted(id);
+        let parts = parts.filter(|(_, _, on)| is_more(&on.item.kind)).count();
         let magazine = stash.magazine_in(id, catalogue);
-        let parts = parts - usize::from(magazine.is_some());
         let mut new = offer(&packed.item, parts, price, catalogue);
         if let Some((_, inside)) = magazine {
             new.about[2] = loaded(inside.count, parts);
@@ -408,7 +414,7 @@ mod tests {
         counter.at(g9);
         assert_eq!(counter.choose(g9, &mut locker), None);
         assert_eq!(counter.choose(g9, &mut locker), Some(Heard::Deal));
-        assert_eq!(locker.money, 500 + 126);
+        assert_eq!(locker.money, 500 + 63, "it has no parts on it");
         // Anything else goes at once.
         assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
         assert!(counter.offers().is_empty());

@@ -459,7 +459,7 @@ mod tests {
             let mut things = locker.stash.things();
             let (id, _) = things.find(|(_, p)| p.item.kind == kind).unwrap();
             drop(things);
-            locker.stash.throw_away(id).unwrap();
+            locker.stash.throw_away(id, &locker.catalogue).unwrap();
         }
         locker
     }

@@ -512,8 +512,12 @@ impl Search {
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 body.inside.insert(id, Inside::Percent(percent as u8));
             }
+            let mut parts = placeholders::comes_with(kind)?;
+            parts.remove(placeholders::MAGAZINE);
             for (place, on) in &thing.fitted {
-                let on = placeholders::kind(on)?;
+                parts.insert(place.clone(), placeholders::kind(on)?);
+            }
+            for (place, on) in &parts {
                 placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
             }
             body.unknown.insert(id);
@@ -888,8 +892,8 @@ mod tests {
         let hands = Hands::new(&loadout);
         let home = search.into_pack(&hands).stash.things().count();
         assert_eq!(
-            home, 5,
-            "the pistol, its magazine, a backpack, a magazine, a vest"
+            home, 8,
+            "the pistol, its parts and magazine, a backpack, a magazine, a vest"
         );
     }
 
@@ -941,7 +945,7 @@ mod tests {
         let mut found = search.close([None; 2]).unwrap();
         let (_, armed) = found.weapons.pop().unwrap();
         let armed = armed.unwrap();
-        assert_eq!(armed.gun, Gun::plain("weapons/saba"));
+        assert_eq!(armed.gun, Gun::new("weapons/saba"));
         assert!(armed.loaded.magazine.unwrap().rounds <= 8);
     }
 
@@ -992,7 +996,8 @@ mod tests {
         begin(&mut search).unwrap();
         let gun = worn(&search);
         let mut parts = search.pack.stash.fitted(gun);
-        let sight = parts.find(|(_, _, p)| !p.item.kind.contains("magazine"));
+        let sight = search.pack.fitted(gun)["sight"];
+        let sight = parts.find(|(_, _, p)| p.item.kind == sight);
         let sight = sight.unwrap().1;
         drop(parts);
         let Locker {
@@ -1023,18 +1028,18 @@ mod tests {
         stash.add(bandage, place, catalogue).unwrap();
         search.close([None; 2]).unwrap();
         let count = |search: &Search| search.pack.stash.things().count();
-        assert_eq!(count(&search), 2, "the pistol and its magazine");
+        assert_eq!(count(&search), 5, "the pistol, its parts and magazine");
         search.begin_at(here + Vec3::new(9.0, 0.0, 0.0)).unwrap();
-        assert_eq!(count(&search), 2, "it is not over there");
+        assert_eq!(count(&search), 5, "it is not over there");
         search.close([None; 2]).unwrap();
         search.begin_at(here + Vec3::new(1.0, 0.0, 0.0)).unwrap();
-        assert_eq!(count(&search), 3);
+        assert_eq!(count(&search), 6);
         let mut things = search.pack.stash.things();
         let is = |kind: &str| placeholders::medicine(kind).is_some();
         let (id, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
         drop(things);
         search.used_up(id);
-        assert_eq!(count(&search), 2);
+        assert_eq!(count(&search), 5);
         assert!(search.has_changed);
     }
 
@@ -1176,12 +1181,15 @@ mod tests {
         search.keep_count(&hands);
         assert_eq!(left(&search), None);
         let count = search.pack.stash.things().count();
-        assert_eq!(count, 2, "the pistol, and the magazine on the floor");
+        assert_eq!(
+            count, 5,
+            "the pistol with its parts, and the magazine on the floor"
+        );
         // Left there, only what was ready to fire is taken home.
         search
             .close([0, 1].map(|weapon| hands.loaded(weapon)))
             .unwrap();
         let pack = search.into_pack(&hands);
-        assert_eq!(pack.stash.things().count(), 1, "no backpack for the round");
+        assert_eq!(pack.stash.things().count(), 4, "no backpack for the round");
     }
 }

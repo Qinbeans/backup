@@ -3,7 +3,7 @@
   "id": "smg9",
   "name": "SMG9",
   "description": "Fifteen shots a second and hardly any kick. Takes almost any part you can find.",
-  "price": 1900,
+  "price": 1070,
   "tags": ["submachine_gun", "gun"],
   "model": "smg9.rig.json",
   "calibre": "core:9mm",
@@ -21,16 +21,21 @@
   "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.15, "raise_ms": 280, "draw_ms": 620, "stow_ms": 450},
   "places": {
     "sight": ["core:smg9_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq"],
-    "barrel": ["core:long_pipe", "core:stub_pipe"],
+    "barrel": ["core:smg9_barrel", "core:long_pipe", "core:stub_pipe"],
     "muzzle": ["core:hush_can"],
-    "handguard": ["core:long_shroud", "core:short_shroud"],
-    "stock": ["core:cheeky_stock", "core:trombone_stock"],
-    "grip": ["core:hoagie_grip", "core:skinny_grip"],
-    "trigger": ["core:timmy_trigger"],
+    "handguard": ["core:smg9_handguard", "core:long_shroud", "core:short_shroud"],
+    "stock": ["core:smg9_stock", "core:cheeky_stock", "core:trombone_stock"],
+    "grip": ["core:smg9_grip", "core:hoagie_grip", "core:skinny_grip"],
+    "trigger": ["core:smg9_trigger", "core:timmy_trigger"],
     "well": ["core:big_mouth_funnel"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
-  "comes_with": {"sight": "core:smg9_irons"}
+  "comes_with": {
+    "sight": "core:smg9_irons", "barrel": "core:smg9_barrel", "handguard": "core:smg9_handguard",
+    "stock": "core:smg9_stock", "grip": "core:smg9_grip", "trigger": "core:smg9_trigger"
+  },
+  "needs": ["barrel", "handguard", "grip", "trigger"],
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }

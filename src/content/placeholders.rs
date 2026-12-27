@@ -8,6 +8,7 @@ use anyhow::{Context, Result, ensure};
 use backup_sim::stash::{Catalogue, Grid, Id, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn};
 
 use super::kit::Gun;
+use super::models::Shape;
 use super::pack;
 use crate::logging::events;
 
@@ -196,7 +197,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:g9",
         name: "G9",
         short: "G9",
-        grams: 700,
+        grams: 280,
         color: [98, 92, 86],
         model: Some("weapons/g9"),
         size: Size::new(2, 1),
@@ -214,7 +215,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:smg9",
         name: "SMG9",
         short: "SMG9",
-        grams: 2_300,
+        grams: 1_320,
         color: [70, 80, 88],
         model: Some("weapons/smg9"),
         size: Size::new(4, 2),
@@ -258,7 +259,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:saba",
         name: "Saba",
         short: "Saba",
-        grams: 3_600,
+        grams: 2_010,
         color: [84, 66, 56],
         model: Some("weapons/saba"),
         size: Size::new(5, 2),
@@ -316,6 +317,137 @@ const THINGS: &[Thing] = &[
         size: Size::new(2, 1),
         // They come with their gun.
         starts: &[],
+        ..PLAIN
+    },
+    // What guns come with, cut from their own models.
+    Thing {
+        id: "placeholder:smg9_barrel",
+        name: "SMG9 barrel",
+        short: "Brl",
+        grams: 350,
+        color: [58, 60, 62],
+        model: Some("items/smg9_barrel"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_handguard",
+        name: "SMG9 handguard",
+        short: "Grd",
+        grams: 150,
+        color: [58, 60, 62],
+        model: Some("items/smg9_handguard"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_grip",
+        name: "SMG9 grip",
+        short: "Grip",
+        grams: 100,
+        color: [58, 60, 62],
+        model: Some("items/smg9_grip"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_stock",
+        name: "SMG9 stock",
+        short: "Stck",
+        grams: 300,
+        color: [58, 60, 62],
+        model: Some("items/smg9_stock"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:smg9_trigger",
+        name: "SMG9 trigger",
+        short: "Trg",
+        grams: 80,
+        color: [58, 60, 62],
+        model: Some("items/smg9_trigger"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_slide",
+        name: "G9 slide",
+        short: "Sld",
+        grams: 300,
+        color: [58, 60, 62],
+        model: Some("items/g9_slide"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_barrel",
+        name: "G9 barrel",
+        short: "Brl",
+        grams: 100,
+        color: [58, 60, 62],
+        model: Some("items/g9_barrel"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:g9_trigger",
+        name: "G9 trigger",
+        short: "Trg",
+        grams: 20,
+        color: [58, 60, 62],
+        model: Some("items/g9_trigger"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_barrel",
+        name: "Saba barrel",
+        short: "Brl",
+        grams: 700,
+        color: [58, 60, 62],
+        model: Some("items/saba_barrel"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_handguard",
+        name: "Saba handguard",
+        short: "Grd",
+        grams: 250,
+        color: [58, 60, 62],
+        model: Some("items/saba_handguard"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_grip",
+        name: "Saba grip",
+        short: "Grip",
+        grams: 110,
+        color: [58, 60, 62],
+        model: Some("items/saba_grip"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_stock",
+        name: "Saba stock",
+        short: "Stck",
+        grams: 450,
+        color: [58, 60, 62],
+        model: Some("items/saba_stock"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_trigger",
+        name: "Saba trigger",
+        short: "Trg",
+        grams: 80,
+        color: [58, 60, 62],
+        model: Some("items/saba_trigger"),
+        size: Size::new(1, 1),
         ..PLAIN
     },
     // Only found on raiders.
@@ -790,7 +922,17 @@ pub fn kind(id: &str) -> Result<&'static str> {
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
-/// What the core pack calls `core:<name>`, with the things that are on it, if it is a gun.
+/// A gun with what it comes with.
+pub fn new_gun(folder: &'static str) -> Result<Gun> {
+    let own = pack::Weapon::load(folder)?.comes_with;
+    own.iter().try_fold(Gun::bare(folder), |gun, (place, id)| {
+        let model = looks(fitted_kind(id)?).model;
+        Ok(gun.with(place, model.context("it has no model")?))
+    })
+}
+
+/// What the core pack calls `core:<name>`, if it is a gun: as it comes, but with these things
+/// where it says.
 pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
     let own = thing(kind(id)?).filter(|thing| thing.worn == Some(Worn::Weapon));
     let Some(folder) = own.and_then(|thing| thing.model) else {
@@ -798,7 +940,7 @@ pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
         return Ok(None);
     };
     let places = pack::Weapon::load(folder)?.places;
-    let mut gun = Gun::plain(folder);
+    let mut gun = new_gun(folder)?;
     for (place, on) in fitted {
         let takes = places.get(place).is_some_and(|takes| takes.contains(on));
         ensure!(takes, "{on} does not go on {place} of {id}");
@@ -871,12 +1013,19 @@ pub fn tagged() -> Result<Vec<(&'static str, Vec<String>)>> {
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
     let kinds = THINGS.iter().map(|thing| {
-        let places = weapon(thing)?.map(|weapon| weapon.places);
-        let mounts = places.unwrap_or_default().into_iter().map(|(name, ids)| {
+        let weapon = weapon(thing)?;
+        let shape = weapon.as_ref().and(thing.model).map(Shape::load);
+        let shape = shape.transpose()?;
+        let (places, needs) = weapon.map(|w| (w.places, w.needs)).unwrap_or_default();
+        let is_place = |piece: &&str| places.contains_key(*piece);
+        let mounts = places.iter().map(|(name, ids)| {
             let takes = ids.iter().map(|id| fitted_kind(id).map(Into::into));
+            let on = shape.as_ref().and_then(|shape| shape.on(name));
             Ok(Mount {
-                name,
+                name: name.clone(),
                 takes: takes.collect::<Result<_>>()?,
+                is_needed: needs.contains(name),
+                on: on.filter(is_place).map(Into::into),
             })
         });
         // First, so that it is there on the narrowest screen too.
@@ -884,6 +1033,8 @@ pub fn catalogue() -> Result<Catalogue> {
             Ok(Mount {
                 name: MAGAZINE.into(),
                 takes: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+                is_needed: false,
+                on: None,
             })
         });
         let mounts = magazine.into_iter().chain(mounts);
@@ -930,6 +1081,12 @@ pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
         .map(|(place, id)| Ok((place, fitted_kind(&id)?)));
     let magazine = usual_magazine(kind).map(|magazine| Ok((MAGAZINE.into(), magazine)));
     with.chain(magazine).collect()
+}
+
+/// Whether it is what a gun comes with, as a piece of its own model.
+pub fn is_own_part(kind: &str) -> bool {
+    let item = looks(kind).model.map(pack::Item::load);
+    item.is_some_and(|item| item.is_ok_and(|item| item.part_of.is_some()))
 }
 
 /// Put something new on a thing, at the place of that name.
@@ -1096,13 +1253,13 @@ mod tests {
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
                 "placeholder:smg9" => 12,
-                "placeholder:saba" => 7,
-                "placeholder:g9" => 2,
+                "placeholder:saba" => 8,
+                "placeholder:g9" => 5,
                 _ => 1,
             };
             assert_eq!(mounts.len(), places, "{kind}");
         }
-        assert_eq!(comes_with("placeholder:smg9").unwrap().len(), 2);
+        assert_eq!(comes_with("placeholder:smg9").unwrap().len(), 7);
         assert!(comes_with("placeholder:add").unwrap().is_empty());
     }
 }

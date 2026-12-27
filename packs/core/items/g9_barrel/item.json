@@ -1,0 +1,8 @@
+{
+  "id": "g9_barrel",
+  "name": "G9 barrel",
+  "description": "The barrel that the G9 comes with.",
+  "price": 60,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:g9", "piece": "barrel"}
+}

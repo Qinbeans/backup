@@ -1,0 +1,8 @@
+{
+  "id": "smg9_trigger",
+  "name": "SMG9 trigger",
+  "description": "The trigger that the SMG9 comes with.",
+  "price": 100,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:smg9", "piece": "trigger"}
+}

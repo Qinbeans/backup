@@ -1,0 +1,8 @@
+{
+  "id": "smg9_barrel",
+  "name": "SMG9 barrel",
+  "description": "The barrel that the SMG9 comes with.",
+  "price": 300,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:smg9", "piece": "barrel"}
+}

@@ -41,14 +41,15 @@ const MOUNTS: u8 = 6;
 pub const MOST_MOUNTS: usize = 2 * MOUNTS as usize;
 /// What there is room for on the screen.
 pub const LARGEST_PACK: Size = Size::new(5, 5);
-const MOUNT: (f32, f32) = (56.0, 15.0);
+const MOUNT: (f32, f32) = (62.0, 15.0);
 
 /// One of the places on the selected gun.
 pub fn mount(at: u8) -> Area {
     Area {
         x: SELECTED.0 + f32::from(at / MOUNTS) * MOUNT.0,
         y: SELECTED.1 + 13.0 + f32::from(at % MOUNTS) * MOUNT.1,
-        wide: 4.0 * TILE,
+        // As wide as the longest name, which is "Handguard".
+        wide: MOUNT.0 - 4.0,
         high: TILE,
     }
 }

@@ -209,7 +209,7 @@ pub fn choose(
         | Choice::Load(_)
         | Choice::Unload
         | Choice::Discard => Ok(()),
-        Choice::DiscardForGood => stash.throw_away(id),
+        Choice::DiscardForGood => stash.throw_away(id, catalogue),
         Choice::Across => stash.quick_move(id, catalogue),
         Choice::Pack => stash.lay_down(id, Grid::Backpack, catalogue),
         Choice::Fit(gun) => stash.fit(id, *gun, catalogue),

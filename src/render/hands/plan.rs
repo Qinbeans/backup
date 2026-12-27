@@ -6,7 +6,7 @@ use backup_sim::utils::vec3::Vec3;
 use super::motion::{self, Belongs};
 use crate::content::kit;
 use crate::content::models::Shape;
-use crate::content::pack::{Changes, Dot, Item, Jump, Shines, Weapon};
+use crate::content::pack::{Dot, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
 
 /// The edge of a voxel, in metres: the scale of all guns.
@@ -62,10 +62,9 @@ impl Plan {
         need("muzzle")?;
         need("port")?;
         let (grip, aim) = (need("grip")?, need("aim")?);
-        let items = gun.fitted.values().map(|item| Item::load(item));
-        let items = items.collect::<Result<Vec<_>>>()?;
-        let changes = Changes::together(&items);
-        let shines = gun.fitted.keys().zip(&items);
+        let items = gun.items()?;
+        let changes = weapon.changes(&items);
+        let shines = items.iter();
         let shines = shines.filter_map(|(place, item)| Some((place.clone(), item.shines?)));
 
         let mut parts = Vec::new();
@@ -82,7 +81,7 @@ impl Plan {
         }
         let middle = shape.size.map(|n| n as f32 / 2.0);
         Ok(Self {
-            dot: items.iter().find_map(|item| item.dot),
+            dot: items.values().find_map(|item| item.dot),
             shines: shines.collect(),
             flash: changes.flash,
             throws_shells: weapon.throws_shells(),
@@ -157,10 +156,7 @@ pub mod tests {
             let folder = placeholders::looks(kind).model.expect("a model");
             let weapon = Weapon::load(folder).unwrap();
             let leaked = |id: &str| -> &'static str { Item::folder(id).unwrap().leak() };
-            let mut new = kit::Gun::plain(folder);
-            for (place, item) in &weapon.comes_with {
-                new = new.with(place, leaked(item));
-            }
+            let new = kit::Gun::new(folder);
             guns.push(new.clone());
             for (place, items) in &weapon.places {
                 for item in items {

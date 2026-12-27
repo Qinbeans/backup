@@ -3,7 +3,7 @@
   "id": "g9",
   "name": "G9",
   "description": "A plain pistol that always works. Everybody starts with one.",
-  "price": 420,
+  "price": 210,
   "tags": ["sidearm", "gun"],
   "model": "g9.rig.json",
   "calibre": "core:9mm",
@@ -19,5 +19,12 @@
   ],
   "check_ms": 1300,
   "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350},
-  "places": {"sight": ["core:red_dot"]}
+  "places": {
+    "slide": ["core:g9_slide"],
+    "barrel": ["core:g9_barrel"],
+    "sight": ["core:red_dot"],
+    "trigger": ["core:g9_trigger"]
+  },
+  "comes_with": {"slide": "core:g9_slide", "barrel": "core:g9_barrel", "trigger": "core:g9_trigger"},
+  "needs": ["slide", "barrel", "trigger"]
 }

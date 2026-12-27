@@ -1,0 +1,8 @@
+{
+  "id": "smg9_handguard",
+  "name": "SMG9 handguard",
+  "description": "The handguard that the SMG9 comes with. It has rails on three sides.",
+  "price": 150,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:smg9", "piece": "handguard"}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "smg9_grip",
+  "name": "SMG9 grip",
+  "description": "The grip that the SMG9 comes with.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:smg9", "piece": "grip"}
+}

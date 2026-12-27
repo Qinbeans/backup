@@ -130,7 +130,8 @@ impl Stash {
             return Err(Denied::Unknown);
         }
         let price = paid(self.value(id, catalogue), pays);
-        self.throw_away(id).map_err(|_| Denied::Unknown)?;
+        self.throw_away(id, catalogue)
+            .map_err(|_| Denied::Unknown)?;
         *money = money.saturating_add(price);
         Ok(price)
     }

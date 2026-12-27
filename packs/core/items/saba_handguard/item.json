@@ -1,0 +1,8 @@
+{
+  "id": "saba_handguard",
+  "name": "Saba handguard",
+  "description": "The handguard that the Saba comes with.",
+  "price": 120,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:saba", "piece": "handguard"}
+}
