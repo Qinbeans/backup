@@ -4,6 +4,7 @@ use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
 
 use super::context::{Choice, Context, choose};
 use super::layout::{self, TILE};
+use super::swap::{Deed, Swap};
 use super::work::{self, Task, Work};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -57,6 +58,8 @@ pub struct Drag {
     uses: Option<Id>,
     /// The magazine that is being loaded or unloaded in a raid.
     pub work: Option<Work>,
+    /// The magazine of a gun that is being changed by hand in a raid.
+    pub swap: Option<Swap>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
 }
@@ -127,7 +130,17 @@ impl Drag {
             return false;
         }
         if input.click || input.context {
-            self.work = None;
+            (self.work, self.swap) = (None, None);
+        }
+        if let Some(swap) = &mut self.swap {
+            let Some(deed) = swap.update(delta) else {
+                return false;
+            };
+            self.swap = None;
+            // Meanwhile a reload that had begun may have changed what there is.
+            let done = deed.carry_out(stash, catalogue).is_ok();
+            tracing::debug!(event = events::SWAP_DONE, done);
+            return done;
         }
         if let Some(work) = &mut self.work {
             let went = work.update(delta, &self.fixed, stash, catalogue);
@@ -176,6 +189,9 @@ impl Drag {
             let Some(id) = under.filter(|id| !self.fixed.contains(id)) else {
                 return false;
             };
+            if self.takes_time(Deed::Go(id, Target::Across), stash, catalogue) {
+                return false;
+            }
             let moved = go(id, Target::Across, stash, catalogue);
             self.refused = moved.err().map(|why| (Target::Across, why, SAID_FOR));
             return moved.is_ok();
@@ -212,6 +228,9 @@ impl Drag {
             let from = held.id;
             return self.work_on(Task::Fill { from, to }, stash, catalogue);
         }
+        if self.takes_time(Deed::Go(held.id, to), stash, catalogue) {
+            return false;
+        }
         let before = stash.get(held.id).map(|packed| packed.place);
         if go(held.id, to, stash, catalogue).is_err() {
             return false;
@@ -241,6 +260,21 @@ impl Drag {
         done.is_ok()
     }
 
+    /// In a raid the magazine of a gun is not changed at once. Returns whether that is what
+    /// this does, and has begun.
+    fn takes_time(&mut self, deed: Deed, stash: &Stash, catalogue: &Catalogue) -> bool {
+        if !self.in_raid {
+            return false;
+        }
+        let Some(swap) = Swap::new(deed, stash, catalogue) else {
+            return false;
+        };
+        self.selected = swap.changes.last().map(|change| change.gun);
+        self.refused = None;
+        self.swap = Some(swap);
+        true
+    }
+
     /// What was asked for in the list at the pointer.
     fn choose(&mut self, choice: Choice, id: Id, stash: &mut Stash, all: &Catalogue) -> bool {
         match choice {
@@ -250,6 +284,9 @@ impl Drag {
             Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
             Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
             _ => {}
+        }
+        if self.takes_time(Deed::Choose(choice.clone(), id), stash, all) {
+            return false;
         }
         let kind = stash.get(id).map(|packed| packed.item.kind.clone());
         if let Err(why) = choose(&choice, id, stash, all) {
@@ -335,7 +372,7 @@ pub fn has_places(id: Id, stash: &Stash, catalogue: &Catalogue) -> bool {
     kind.is_some_and(|kind| !kind.mounts.is_empty())
 }
 
-fn go(id: Id, to: Target, stash: &mut Stash, catalogue: &Catalogue) -> Result<(), Refusal> {
+pub fn go(id: Id, to: Target, stash: &mut Stash, catalogue: &Catalogue) -> Result<(), Refusal> {
     match to {
         Target::Thing(to) if work::is_loose(id, stash, catalogue) => {
             stash.fill(id, to, u16::MAX, catalogue).map(|_| ())
@@ -702,6 +739,96 @@ mod tests {
         ));
         assert_eq!(on(&locker, MAGAZINE).2, 15);
         assert_eq!(on(&locker, HOLLOW).2, before - 15);
+    }
+
+    #[test]
+    fn in_a_raid_a_magazine_is_changed_as_slowly_as_in_a_reload() {
+        use backup_sim::STEP_RATE;
+        use backup_sim::player::Loading;
+
+        let mut locker = with_worn_gun();
+        let gun = locker.worn(Slot::FirstWeapon).unwrap();
+        let weapon = locker.gun(gun).unwrap().rules().unwrap();
+        let Loading::Magazines { out, back_in, .. } = weapon.loading else {
+            panic!("the G9 takes magazines");
+        };
+        let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
+        let full = locker.catalogue.new_item("placeholder:g9_magazine");
+        let other = locker
+            .stash
+            .add_anywhere(&full, Grid::Stash, &locker.catalogue);
+        let other = other.unwrap();
+        let inside = |locker: &Locker| {
+            let inside = locker.stash.magazine_in(gun, &locker.catalogue);
+            inside.map(|(id, _)| id)
+        };
+        let own = inside(&locker).unwrap();
+        let from = |locker: &Locker, id| {
+            let Place::Tiles { x, y, .. } = locker.stash.get(id).unwrap().place else {
+                panic!("it is in a gun");
+            };
+            tile(Grid::Stash, x, y)
+        };
+        let input = |click| Input {
+            click,
+            ..Input::default()
+        };
+        let mut drag = Drag {
+            in_raid: true,
+            ..Drag::default()
+        };
+        let begin = |drag: &mut Drag, locker: &mut Locker| {
+            let start = from(locker, other);
+            assert!(!drag_with(
+                drag,
+                locker,
+                start,
+                worn(Slot::FirstWeapon),
+                false
+            ));
+            assert_eq!(inside(locker), Some(own), "not yet");
+            let swap = drag.swap.as_mut().unwrap();
+            assert!(swap.is_new());
+            swap.takes(&[weapon]);
+            assert_eq!(drag.selected, Some(gun));
+        };
+        let wait = |drag: &mut Drag, locker: &mut Locker, time| {
+            drag.update(&input(false), &mut locker.stash, &locker.catalogue, time)
+        };
+
+        // A click ends it, and everything is where it was.
+        begin(&mut drag, &mut locker);
+        assert!(!wait(&mut drag, &mut locker, 0.3));
+        drag.update(&input(true), &mut locker.stash, &locker.catalogue, 0.1);
+        assert!(drag.swap.is_none());
+        assert!(!wait(&mut drag, &mut locker, 10.0));
+        assert_eq!(inside(&locker), Some(own));
+
+        begin(&mut drag, &mut locker);
+        assert!(!wait(&mut drag, &mut locker, seconds(out)));
+        let heard = |drag: &mut Drag| drag.swap.as_mut()?.heard().map(|heard| heard.sound);
+        assert_eq!(heard(&mut drag), Some("magazine_out"));
+        assert_eq!(heard(&mut drag), None, "only once");
+        assert!(!wait(&mut drag, &mut locker, seconds(back_in) - 0.05));
+        assert_eq!(heard(&mut drag), Some("magazine_in"));
+        assert!(wait(&mut drag, &mut locker, 0.06));
+        assert_eq!(inside(&locker), Some(other));
+        assert!(drag.swap.is_none());
+
+        // What does not touch the magazine is done at once, and so is everything at home.
+        let start = from(&locker, own);
+        assert!(drag_with(
+            &mut drag,
+            &mut locker,
+            start,
+            tile(Grid::Stash, 9, 9),
+            false
+        ));
+        drag.in_raid = false;
+        let start = from(&locker, own);
+        let to = worn(Slot::FirstWeapon);
+        assert!(drag_with(&mut drag, &mut locker, start, to, false));
+        assert_eq!(inside(&locker), Some(own));
     }
 
     #[test]

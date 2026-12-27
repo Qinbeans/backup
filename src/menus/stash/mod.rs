@@ -8,6 +8,7 @@ mod digits;
 mod drag;
 mod layout;
 mod pictures;
+mod swap;
 mod view;
 mod work;
 

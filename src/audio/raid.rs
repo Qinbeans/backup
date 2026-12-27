@@ -131,6 +131,17 @@ impl Sounds {
         self.search.play("round", volume);
     }
 
+    /// The magazine of a gun is changed by hand. One that is not worn has no sounds loaded, and
+    /// clicks as a round does.
+    pub fn swap(&self, gun: Option<usize>, sound: &str, volume: f32) {
+        let own = gun.is_some_and(|gun| self.guns[gun].bank.play(sound, volume));
+        if own {
+            tracing::debug!(event = events::SOUND_PLAYED, sound);
+        } else {
+            self.round(volume);
+        }
+    }
+
     /// Play what begins at this step. `fire` is whether the trigger is held.
     pub fn step(
         &mut self,

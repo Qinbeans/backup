@@ -37,6 +37,8 @@ pub const SHOT_STRUCK: &str = "shot_struck";
 pub const DRY_FIRED: &str = "dry_fired";
 /// Something that hands do with a gun is finished, such as a stage of a reload.
 pub const GUN_HANDLED: &str = "gun_handled";
+pub const SWAP_BEGAN: &str = "magazine_swap_began";
+pub const SWAP_DONE: &str = "magazine_swap_done";
 pub const MAGAZINE_CHECKED: &str = "magazine_checked";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
 /// What an enemy does: `did`.

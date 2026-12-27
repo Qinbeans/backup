@@ -54,6 +54,15 @@ impl Weapon {
         self
     }
 
+    /// Steps for taking its magazine out by hand, and for putting one in: the same as in a
+    /// reload. One that has no magazines takes none.
+    pub fn by_hand(&self) -> [u16; 2] {
+        match self.loading {
+            Loading::Magazines { out, back_in, .. } => [out.max(1), back_in.max(1)],
+            Loading::Shells { .. } => [0; 2],
+        }
+    }
+
     pub(super) const NUMBERS: usize = 18 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,

@@ -112,7 +112,7 @@ impl Stats {
     }
 
     /// The weapon as it is in their hands.
-    pub(crate) fn handle(self, weapon: Weapon) -> Weapon {
+    pub fn handle(self, weapon: Weapon) -> Weapon {
         weapon.handled(self.handling())
     }
 }

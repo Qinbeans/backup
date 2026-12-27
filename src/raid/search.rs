@@ -2,7 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
+use backup_sim::character::Stats;
 use backup_sim::health::{Health, Limb};
 use backup_sim::player::{Begins, Hands, Loaded, Loading, Magazine, Weapon};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
@@ -12,6 +13,7 @@ use beam::{Color, Manager, Scene};
 use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{self, Medicine, Npc};
 use crate::content::placeholders::{self, Loads};
+use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::stash::{Drag, SAID, View, Words};
 use crate::stage::Stage;
@@ -146,6 +148,8 @@ pub struct Search {
     /// The pictures are of something else.
     has_changed: bool,
     drag: Drag,
+    /// The player's, on which it depends how quickly a magazine is changed.
+    stats: Stats,
     view: Option<View>,
 }
 
@@ -204,7 +208,7 @@ fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
 }
 
 impl Search {
-    pub fn new(pack: Locker) -> Result<Self> {
+    pub fn new(pack: Locker, stats: Stats) -> Result<Self> {
         Ok(Self {
             kinds: Kinds::load()?,
             has_restocked: false,
@@ -220,6 +224,7 @@ impl Search {
             pack,
             wait: FINDS,
             drag: Drag::default(),
+            stats,
             view: None,
         })
     }
@@ -542,6 +547,27 @@ impl Search {
         Some(placeholders::looks(kind).name)
     }
 
+    /// See to a magazine that is being changed by hand. Returns what is heard of it: the place
+    /// of the gun, if it is worn, and the sound.
+    pub fn swap(&mut self) -> Result<Option<(Option<usize>, &'static str)>> {
+        let Some(swap) = &mut self.drag.swap else {
+            return Ok(None);
+        };
+        if swap.is_new() {
+            let guns = swap.changes.iter().map(|change| {
+                let gun = self.pack.gun(change.gun).context("this is not a gun")?;
+                Ok(self.stats.handle(gun.rules()?))
+            });
+            let guns = guns.collect::<Result<Vec<_>>>()?;
+            swap.takes(&guns);
+            tracing::debug!(event = events::SWAP_BEGAN, seconds = swap.seconds());
+        }
+        Ok(swap.heard().map(|heard| {
+            let is_it = |slot: &Slot| self.pack.worn(*slot) == Some(heard.gun);
+            (WEAPONS.iter().position(is_it), heard.sound)
+        }))
+    }
+
     /// Whose body it is, and each part of its model that shows something which could be
     /// taken, with whether that is still there.
     pub fn seen(&self) -> Option<(u8, impl Iterator<Item = (&str, bool)>)> {
@@ -601,7 +627,10 @@ impl Search {
         let is_worn = matches!(place, Some(Place::Worn(_)));
         let note = (is_gun && !is_worn).then(|| "Put it on to use it".into());
         let said = self.said.map(|(words, _)| words.to_owned());
-        if let Some(note) = said.or(treating).or(working).or(note) {
+        let swapping = self.drag.swap.as_ref();
+        let swapping = swapping.map(|s| format!("Changing magazine... {:.0}%", s.part() * 100.0));
+        let busy = treating.or(swapping).or(working);
+        if let Some(note) = said.or(busy).or(note) {
             words.retain(|words| words.at != SAID);
             words.push(Words::plain(&note, SAID));
         }
@@ -718,7 +747,8 @@ mod tests {
     use super::*;
 
     fn search() -> Search {
-        Search::new(Locker::unsaved().unwrap().taken_along(ROOM).unwrap()).unwrap()
+        let pack = Locker::unsaved().unwrap().taken_along(ROOM).unwrap();
+        Search::new(pack, Stats::default()).unwrap()
     }
 
     fn holds(head: u16, torso: u16) -> Health {

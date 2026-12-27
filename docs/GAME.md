@@ -152,7 +152,8 @@ part of the game. The sizes and the rest are a proposal.
   and five out, one can hear it, and any click ends it.
 - **A gun's magazine has a place on the gun**, decided, like any part, with the number of rounds left
   on it. It is dragged in, swapped and taken out, at home and in a raid, and a reload swaps it with
-  one from the backpack. A raid begins with what is in the gun, and without a magazine or with an
+  one from the backpack. **By hand it takes as long as in a reload**, decided, unless one is at
+  home, and any click ends it. A raid begins with what is in the gun, and without a magazine or with an
   empty one the lounge says that it is not loaded. On the way out, the round that was ready to fire
   goes back into the magazine. Shotguns with a tube have no such place, and for now begin full.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be

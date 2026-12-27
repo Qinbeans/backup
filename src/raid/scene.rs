@@ -152,9 +152,10 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aim = Aim::new(start.yaw, start.pitch);
     }
     let floor = room.spawn.y;
-    let search = pack.map(Search::new).transpose()?;
+    let stats = stage.character().stats();
+    let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
     let mut loadout = Loadout {
-        stats: stage.character().stats(),
+        stats,
         grams: search.as_ref().map_or(0, Search::grams),
         ..kit.rules()?
     };
@@ -474,6 +475,14 @@ impl Playing {
             tracing::info!(event = events::THING_FOUND, thing);
             let (_, volume) = self.stage.settings().volumes();
             self.sounds.found(volume);
+        }
+        match search.swap() {
+            Ok(Some((gun, sound))) => {
+                let (_, volume) = self.stage.settings().volumes();
+                self.sounds.swap(gun, sound, volume);
+            }
+            Ok(None) => {}
+            Err(error) => return self.stage.fail(error),
         }
         if let Some((who, seen)) = search.seen() {
             let creature = &mut self.creatures[usize::from(who)];
