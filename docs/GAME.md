@@ -200,8 +200,9 @@ For both:
 
 - **Everything is our own.** The feeling of the Sardaukar chant in the film Dune was the starting
   point, but no recording, tune, words or names come from it.
-- **The words are written for this game,** not taken from a prayer or an existing song. Somebody
-  who knows the language checks them before the game is released.
+- **The words are written for this game, or so old that nobody owns them,** such as what Roman
+  soldiers shouted. No prayers. Old words do not make a modern recording, tune or arrangement free
+  to use. Somebody who knows the language checks the words before the game is released.
 - The voices are made with AI and copy no real person. The licence of every tool and recording
   used is written down, and the store page says that AI was used.
 - Proposal: most waves have no music, because players have to hear what is coming, and because it
