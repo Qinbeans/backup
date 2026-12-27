@@ -13,6 +13,8 @@ pub struct Settings {
     pub field_of_view: f32,
     /// Whether the window covers the screen.
     pub borderless: bool,
+    /// Whether a corner tells how many pictures there are in a second.
+    pub show_fps: bool,
     /// The grid vertices jump on, in pixels of the small picture. 0 is off.
     pub wobble: f32,
     /// How much textures swim, from 0 to 1.
@@ -35,6 +37,7 @@ impl Default for Settings {
             sensitivity: 0.08,
             field_of_view: 60.0,
             borderless: true,
+            show_fps: false,
             wobble: 1.0,
             swim: 1.0,
             bob: 1.0,
@@ -54,6 +57,7 @@ impl Settings {
             sensitivity: self.sensitivity.clamp(0.01, 1.0),
             field_of_view: self.field_of_view.clamp(50.0, 90.0),
             borderless: self.borderless,
+            show_fps: self.show_fps,
             wobble: self.wobble.clamp(0.0, 6.0),
             swim: self.swim.clamp(0.0, 1.0),
             bob: self.bob.clamp(0.0, 1.0),

@@ -23,6 +23,8 @@ pub struct Writing {
     texts: Vec<[Text; 2]>,
     used: usize,
     sliders: Boxes,
+    /// In the corner, whatever else is there.
+    fps: [Text; 2],
 }
 
 impl Writing {
@@ -40,6 +42,7 @@ impl Writing {
         };
         Self {
             texts: (0..Self::MOST).map(|_| [text(), text()]).collect(),
+            fps: [text(), text()],
             used: 0,
             sliders,
         }
@@ -63,6 +66,20 @@ impl Writing {
             text.set_font_spacing(size / SMALL);
             text.set_color(color);
             text.set_active(true);
+        }
+    }
+
+    /// Tell how many pictures there are in a second, in the corner of one this wide.
+    pub fn fps(&self, fps: Option<u32>, width: f32) {
+        let words = fps.map(|fps| format!("{fps} FPS")).unwrap_or_default();
+        let x = (width - words.len() as f32 * 6.5 - 4.0).round();
+        for (text, (away, color)) in self.fps.iter().zip([(1.0, SHADOW), (0.0, DIM)]) {
+            text.set_text(&words);
+            text.set_position(x + away, 3.0 + away);
+            text.set_font_size(SMALL);
+            text.set_font_spacing(1.0);
+            text.set_color(color);
+            text.set_active(fps.is_some());
         }
     }
 

@@ -6,6 +6,7 @@ use crate::menus::pages::{LEFT, SLIDER, VALUES};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     Borderless,
+    Fps,
     FieldOfView,
     Sensitivity,
     Wobble,
@@ -21,12 +22,23 @@ pub enum Setting {
 pub fn page() -> Page {
     let mut rows: Vec<Row> = Setting::SEEN.map(Row::Adjust).into();
     rows.extend([
+        Row::Choice("Interface", Act::Open(Screen::Interface)),
         Row::Choice("Sound", Act::Open(Screen::Sound)),
         Row::Choice("Keys", Act::Open(Screen::Wip("Keys"))),
         Row::Choice("Back", Act::Back),
     ]);
     Page {
         title: "Settings",
+        rows,
+        ..Page::default()
+    }
+}
+
+pub fn interface_page() -> Page {
+    let mut rows: Vec<Row> = Setting::SHOWN.map(Row::Adjust).into();
+    rows.push(Row::Choice("Back", Act::Back));
+    Page {
+        title: "Interface",
         rows,
         ..Page::default()
     }
@@ -45,8 +57,7 @@ pub fn sound_page() -> Page {
 
 impl Setting {
     /// The ones on the page of settings itself.
-    pub const SEEN: [Self; 8] = [
-        Self::Borderless,
+    pub const SEEN: [Self; 7] = [
         Self::FieldOfView,
         Self::Sensitivity,
         Self::Wobble,
@@ -55,11 +66,13 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
+    pub const SHOWN: [Self; 2] = [Self::Borderless, Self::Fps];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Borderless => "Window",
+            Self::Fps => "Show FPS",
             Self::FieldOfView => "Field of view",
             Self::Sensitivity => "Mouse speed",
             Self::Wobble => "Wobble",
@@ -81,6 +94,8 @@ impl Setting {
         match self {
             Self::Borderless if settings.borderless => "borderless".into(),
             Self::Borderless => "windowed".into(),
+            Self::Fps if settings.show_fps => "on".into(),
+            Self::Fps => "off".into(),
             Self::FieldOfView => format!("{:.0}", settings.field_of_view),
             Self::Sensitivity => format!("{:.2}", settings.sensitivity),
             Self::Wobble if settings.wobble == 0.0 => "off".into(),
@@ -106,6 +121,7 @@ impl Setting {
         };
         match self {
             Self::Borderless => settings.borderless = !settings.borderless,
+            Self::Fps => settings.show_fps = !settings.show_fps,
             Self::FieldOfView => settings.field_of_view = step(settings.field_of_view, 5.0),
             Self::Sensitivity => settings.sensitivity = step(settings.sensitivity, 0.01),
             Self::Wobble => settings.wobble = step(settings.wobble, 0.5),
@@ -147,7 +163,8 @@ mod tests {
 
     #[test]
     fn every_setting_goes_both_ways_and_stops_at_its_ends() {
-        for setting in Setting::SEEN.into_iter().chain(Setting::HEARD) {
+        let all = Setting::SEEN.into_iter().chain(Setting::SHOWN);
+        for setting in all.chain(Setting::HEARD) {
             let mut settings = Settings::default();
             for up in [false, true] {
                 let before = setting.value(&settings);
@@ -161,7 +178,7 @@ mod tests {
                 assert_ne!(ends[0], before, "{setting:?} up: {up}");
                 if !matches!(
                     setting,
-                    Setting::Borderless | Setting::Aiming | Setting::Leaning
+                    Setting::Borderless | Setting::Fps | Setting::Aiming | Setting::Leaning
                 ) {
                     assert_eq!(ends[118], ends[119], "{setting:?} up: {up}");
                 }

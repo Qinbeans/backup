@@ -4,7 +4,7 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::Loading;
-use backup_sim::stash::{Id, Place};
+use backup_sim::stash::{Grid, Id, Place, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon};
@@ -67,6 +67,9 @@ pub struct Details {
     pub numbers: Vec<Number>,
     pub about: String,
 }
+
+/// What something is compared with: its name, and how far along each axis it is.
+pub type Other = (String, Vec<f32>);
 
 fn number(what: &'static str, value: impl Into<String>) -> Number {
     Number {
@@ -148,15 +151,55 @@ impl Details {
     /// What the player wears in the place where this one would go, to compare it with.
     pub fn rival(locker: &Locker, id: Id) -> Option<Id> {
         let packed = locker.stash.get(id)?;
-        let worn = locker.catalogue.kind(&packed.item)?.worn?;
         if matches!(packed.place, Place::Worn(_)) {
             return None;
         }
+        Self::worn_like(locker, &packed.item.kind)
+    }
+
+    /// The first thing that is worn where something of this kind would be.
+    fn worn_like(locker: &Locker, kind: &str) -> Option<Id> {
+        let item = locker.catalogue.new_item(kind);
+        let worn = locker.catalogue.kind(&item)?.worn?;
         let mut others = locker
             .stash
             .things()
             .filter(|(_, other)| matches!(other.place, Place::Worn(slot) if slot.takes() == worn));
         others.next().map(|(id, _)| id)
+    }
+
+    /// Of something new, as a trader sells it, and what is worn in its place.
+    pub fn of_new(locker: &Locker, kind: &str) -> Result<Option<(Self, Option<Other>)>> {
+        // Laid down among the worn things, and nothing else.
+        let mut with = locker.clone();
+        let mut worn = Stash::new(placeholders::STASH_SIZE);
+        std::mem::swap(&mut with.stash, &mut worn);
+        let item = with.catalogue.new_item(kind);
+        let id = with
+            .stash
+            .add_anywhere(&item, Grid::Stash, &with.catalogue)
+            .map_err(|why| anyhow::anyhow!("there is no room for {kind}: {why:?}"))?;
+        for (name, on) in placeholders::comes_with(kind)? {
+            placeholders::fit(&mut with.stash, id, &name, on, &with.catalogue)?;
+        }
+        let Some(details) = Self::of(&with, id, None)? else {
+            return Ok(None);
+        };
+        let rival = Self::worn_like(locker, kind);
+        let other = details.beside(locker, rival)?;
+        Ok(Some((details, other)))
+    }
+
+    /// The name and the shape of another thing, if the two can be compared.
+    pub fn beside(&self, locker: &Locker, rival: Option<Id>) -> Result<Option<Other>> {
+        let Some(other) = rival.map(|id| Self::of(locker, id, None)).transpose()? else {
+            return Ok(None);
+        };
+        let axes = self.shape.as_ref().map(|shape| shape.axes);
+        Ok(other.and_then(|other| {
+            let shape = other.shape.filter(|shape| Some(shape.axes) == axes)?;
+            Some((other.name, shape.shares))
+        }))
     }
 }
 

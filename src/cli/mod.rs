@@ -102,6 +102,7 @@ enum Opening {
     /// What the player has done so far
     Records,
     Settings,
+    Interface,
     Sound,
     Wip,
     /// The test room, without the menu
@@ -149,6 +150,7 @@ impl Opening {
                 path.extend([Screen::Terminal(Tab::Character), Screen::Records]);
             }
             Self::Settings => path.push(Screen::Settings),
+            Self::Interface => path.extend([Screen::Settings, Screen::Interface]),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
             Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
         }

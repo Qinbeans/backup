@@ -2,6 +2,7 @@ use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Mesh3D};
 
+use super::closely::Closely;
 use super::faces;
 use super::layout::{self, Area};
 use super::session::Session;
@@ -199,11 +200,12 @@ impl Pictures {
     /// Call every frame. `time` is in seconds.
     pub fn update(
         &mut self,
-        (pages, session, counter): (&Pages, &Session, &Counter),
+        (pages, session, counter, closely): (&Pages, &Session, &Counter, &Closely),
         time: f32,
         manager: &Manager,
     ) -> Result<()> {
-        let ready = session.here() && session.starting().is_none();
+        // Details take up all of the glass.
+        let ready = session.here() && session.starting().is_none() && !closely.is_open();
         for picture in &self.small {
             picture.node.set_active(false);
         }

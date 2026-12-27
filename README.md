@@ -47,6 +47,7 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour |
+| F, or a right click | on what a trader offers: its details, compared with what you are wearing |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, using a medkit, loading or unloading a magazine, or throwing it away |
 | Escape | menu |
 

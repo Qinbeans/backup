@@ -13,7 +13,7 @@ use crate::menus::input::Input;
 const SAID_FOR: f32 = 2.5;
 
 /// Seconds for which the pointer rests on something until its details are shown.
-const RESTS: f32 = 1.0;
+pub const RESTS: f32 = 1.0;
 
 /// Something held with the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]

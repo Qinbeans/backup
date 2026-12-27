@@ -20,6 +20,29 @@ pub struct Frames {
     count: u32,
     /// In milliseconds, since the last report, each with the number of its frame.
     times: Vec<(f32, u32)>,
+    rate: Rate,
+}
+
+/// How many frames there are in a second, told often enough to follow and seldom enough to read.
+#[derive(Clone, Copy, Debug, Default)]
+struct Rate {
+    frames: u32,
+    seconds: f32,
+    told: Option<u32>,
+}
+
+impl Rate {
+    /// Seconds between two numbers.
+    const EVERY: f32 = 0.5;
+
+    fn count(&mut self, delta: f32) {
+        self.frames += 1;
+        self.seconds += delta;
+        if self.seconds >= Self::EVERY {
+            self.told = Some((self.frames as f32 / self.seconds).round() as u32);
+            (self.frames, self.seconds) = (0, 0.0);
+        }
+    }
 }
 
 impl Frames {
@@ -29,6 +52,7 @@ impl Frames {
             shot,
             count: 0,
             times: Vec::new(),
+            rate: Rate::default(),
         }
     }
 
@@ -37,6 +61,7 @@ impl Frames {
         self.count += 1;
         // The first has no frame before it to have taken any time.
         if self.count > 1 {
+            self.rate.count(delta);
             self.times.push((delta * 1000.0, self.count - 1));
         }
         if self.times.iter().map(|(ms, _)| ms).sum::<f32>() >= REPORT_EVERY * 1000.0 {
@@ -51,6 +76,11 @@ impl Frames {
         if self.limit.is_some_and(|limit| self.count >= limit) {
             manager.close();
         }
+    }
+
+    /// How many there were in a second lately, once that is known.
+    pub fn per_second(&self) -> Option<u32> {
+        self.rate.told
     }
 
     fn report(&mut self) {
@@ -76,5 +106,22 @@ impl Frames {
 impl Drop for Frames {
     fn drop(&mut self) {
         self.report();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frames_are_counted_over_half_a_second() {
+        let mut rate = Rate::default();
+        rate.count(0.1);
+        assert_eq!(rate.told, None);
+        (0..70).for_each(|_| rate.count(1.0 / 120.0));
+        // The slow one still counts in the first number.
+        assert!(rate.told < Some(120));
+        (0..70).for_each(|_| rate.count(1.0 / 120.0));
+        assert_eq!(rate.told, Some(120));
     }
 }

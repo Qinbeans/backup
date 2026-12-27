@@ -1,6 +1,7 @@
 use backup_sim::character::Character;
 use beam::{Color, Scene};
 
+use super::closely::Closely;
 use super::layout::{self, COLUMN, DETAILS, LEFT, PROMPT, RULE, TABS_TOP, WIDE};
 use super::session::{START_UP, Session};
 use super::{character, pictures};
@@ -44,7 +45,7 @@ impl View {
     /// Enough for the strips of the glass and what lies on them.
     const MOST: usize = 200;
     /// And for a radar diagram.
-    const RADAR: usize = 400;
+    const RADAR: usize = 640;
 
     pub fn below(scene: &Scene) -> Boxes {
         Boxes::new(scene, Self::MOST + Self::RADAR)
@@ -63,8 +64,8 @@ impl View {
     /// `time`, in seconds, makes things blink and roll.
     pub fn show(
         &mut self,
-        ((pages, session, counter), character, money): (
-            (&Pages, &Session, &Counter),
+        ((pages, session, counter, closely), character, money): (
+            (&Pages, &Session, &Counter, &Closely),
             &Character,
             u32,
         ),
@@ -83,8 +84,8 @@ impl View {
             ..area
         };
         let places = match session.starting() {
-            Some(_) => Vec::new(),
-            None => pictures::places(pages, counter),
+            None if !closely.is_open() => pictures::places(pages, counter),
+            _ => Vec::new(),
         };
         for strip in layout::strips(2.0) {
             for part in layout::beside(strip, &places) {
@@ -100,6 +101,13 @@ impl View {
                     writing.plain(line, left, TABS_TOP + i as f32 * LINE, color);
                 }
                 (left, TABS_TOP + count as f32 * LINE)
+            }
+            None if closely.is_open() => {
+                self.tabs(pages, writing, shift);
+                closely.show(&mut self.below, writing, shift);
+                writing.plain(">", left, PROMPT, GREEN);
+                writing.plain("ESC back", left + 156.0, PROMPT, FAINT);
+                (left + 12.0, PROMPT)
             }
             None => {
                 self.page((pages, session, counter), money, writing, shift);
@@ -123,6 +131,19 @@ impl View {
         self.glass(shift, time);
     }
 
+    fn tabs(&mut self, pages: &Pages, writing: &mut Writing, shift: f32) {
+        let current = pages.screen().tab();
+        for tab in Tab::ALL {
+            let x = layout::tab(tab).x + shift;
+            if Some(tab) == current {
+                writing.plain(&format!("[ {} ]", tab.name()), x, TABS_TOP, GREEN);
+            } else {
+                writing.plain(tab.name(), x + 12.0, TABS_TOP, FAINT);
+            }
+        }
+        self.rule(LEFT + shift, RULE);
+    }
+
     fn page(
         &mut self,
         (pages, session, counter): (&Pages, &Session, &Counter),
@@ -132,16 +153,7 @@ impl View {
     ) {
         let left = LEFT + shift;
         let open = pages.screen();
-        let current = open.tab();
-        for tab in Tab::ALL {
-            let x = layout::tab(tab).x + shift;
-            if Some(tab) == current {
-                writing.plain(&format!("[ {} ]", tab.name()), x, TABS_TOP, GREEN);
-            } else {
-                writing.plain(tab.name(), x + 12.0, TABS_TOP, FAINT);
-            }
-        }
-        self.rule(left, RULE);
+        self.tabs(pages, writing, shift);
 
         let mut typist = Typist(session.typed());
         for (i, line) in pages.page().lines.iter().enumerate() {
@@ -258,7 +270,11 @@ impl View {
             }
         }
         writing.plain(">", left, PROMPT, GREEN);
-        writing.plain("Q E tabs   ESC back", left + 90.0, PROMPT, FAINT);
+        let keys = match dealing {
+            Some(_) if !counter.offers().is_empty() => "F details  ESC back",
+            _ => "Q E tabs   ESC back",
+        };
+        writing.plain(keys, left + 90.0, PROMPT, FAINT);
     }
 
     /// Stands in for the picture of a thing without a model: the tiles it takes up.

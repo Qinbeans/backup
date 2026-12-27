@@ -481,7 +481,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, sound (sliders for Master, Music and SFX), controls, comfort |
+| Settings | A fuse box | Video, interface (window, FPS counter), sound (sliders for Master, Music and SFX), controls, comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
@@ -514,7 +514,7 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
   of each thing, and the chosen one is shown large beside it, turning slowly, with its size in tiles
   and its price; magazines and rounds are their still pictures. The details that the stash shows are
-  still to come here.
+  here too, on the whole glass: rest the pointer on a row, right-click it, or press F.
 - **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
   from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
   line by line, quickly. Things keep enough of their own colour to be told apart.

@@ -172,6 +172,12 @@ impl Stage {
         self.frames.borrow_mut().tick(delta, &self.manager);
     }
 
+    /// How many pictures there are in a second, if that is to be seen.
+    pub fn fps(&self) -> Option<u32> {
+        let shown = self.settings().show_fps;
+        self.frames.borrow().per_second().filter(|_| shown)
+    }
+
     /// Close the game because of an error, for whom there is nobody to return it to.
     pub fn fail(&self, error: Error) {
         self.failure.borrow_mut().get_or_insert(error);

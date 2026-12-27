@@ -215,7 +215,13 @@ impl Pages {
         self.select(self.scroll);
     }
 
-    fn select(&mut self, row: usize) {
+    /// The row of a list at a point that offers something.
+    pub fn offer_at(&self, point: (f32, f32)) -> Option<usize> {
+        let row = self.row_at(point)?;
+        matches!(self.page.rows[row], Row::Deal(_)).then_some(row)
+    }
+
+    pub fn select(&mut self, row: usize) {
         let top = self.open.len() - 1;
         self.open[top].1 = row;
     }
@@ -435,6 +441,7 @@ mod tests {
             Screen::Lounge(Mode::Tunnels),
             Screen::Wip("The Arena"),
             Screen::Settings,
+            Screen::Interface,
             Screen::Sound,
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
@@ -488,7 +495,7 @@ mod tests {
             input.pointer = (x, row);
             pages.update(&input)
         };
-        let adjust = |up| Some(Outcome::Adjust(Setting::FieldOfView, up));
+        let adjust = |up| Some(Outcome::Adjust(Setting::Sensitivity, up));
         assert_eq!(at(VALUES), adjust(false));
         assert_eq!(at(VALUES + 40.0), adjust(true));
         assert_eq!(at(LEFT), None);
@@ -667,6 +674,7 @@ mod tests {
         let screens = [
             Screen::Main,
             Screen::Settings,
+            Screen::Interface,
             Screen::Sound,
             Screen::Lounge(Mode::Tunnels),
         ];

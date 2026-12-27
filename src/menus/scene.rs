@@ -9,7 +9,7 @@ use super::pages::{Outcome, Pages};
 use super::screens::{Screen, Tab, lounge, terminal as computer};
 use super::shop::Counter;
 use super::stash::{Drag, View, Words};
-use super::terminal::{self, Pictures, Session};
+use super::terminal::{self, Closely, Pictures, Session};
 use crate::content::placeholders::looks;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
@@ -44,6 +44,7 @@ pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<
             terminal: None,
             pictures,
             counter: Counter::default(),
+            closely: Closely::default(),
             writing: None,
             time: 0.0,
         },
@@ -64,6 +65,7 @@ struct Menu {
     terminal: Option<terminal::View>,
     pictures: Pictures,
     counter: Counter,
+    closely: Closely,
     writing: Option<Writing>,
     /// Seconds since the menu was first shown.
     time: f32,
@@ -249,6 +251,8 @@ impl SceneBehavior for Menu {
         let input = self.session.update(self.pages.screen(), input, delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
+        let offers = self.counter.offers();
+        let input = self.closely.update(&mut self.pages, offers, &input, delta);
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
         let outcome = match asked {
@@ -263,15 +267,17 @@ impl SceneBehavior for Menu {
             self.follow(outcome);
         }
         self.deal();
+        self.closely.look(&self.pages, &self.counter, &self.locker);
         let words = self.kit(&input, width, delta);
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
+            writing.fps(self.stage.fps(), width);
             if self.pages.screen().in_terminal() {
                 // Opened just now, it has not been told yet.
                 self.session
                     .update(self.pages.screen(), Input::default(), 0.0);
                 let character = self.stage.character();
-                let seen = (&self.pages, &self.session, &self.counter);
+                let seen = (&self.pages, &self.session, &self.counter, &self.closely);
                 let money = self.locker.money;
                 let seen = (seen, &character, money);
                 terminal.show(seen, writing, width, self.time);
@@ -283,7 +289,7 @@ impl SceneBehavior for Menu {
                 }
             }
         }
-        let seen = (&self.pages, &self.session, &self.counter);
+        let seen = (&self.pages, &self.session, &self.counter, &self.closely);
         if let Err(error) = self.pictures.update(seen, self.time, manager) {
             self.stage.fail(error);
         }

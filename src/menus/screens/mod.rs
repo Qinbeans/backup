@@ -56,6 +56,7 @@ pub enum Screen {
     /// What that one takes of what lies in the stash.
     Sell(usize),
     Settings,
+    Interface,
     Sound,
     /// Over the picture, during a raid.
     Paused,
@@ -154,6 +155,7 @@ impl Screen {
             Self::Trader(index) => terminal::trader(index),
             Self::Buy(_) | Self::Sell(_) => terminal::deals(),
             Self::Settings => settings::page(),
+            Self::Interface => settings::interface_page(),
             Self::Sound => settings::sound_page(),
             Self::Paused => paused::page(),
             Self::Died => died::page(),
@@ -180,6 +182,7 @@ impl Screen {
             Self::Buy(_) => "terminal_buy",
             Self::Sell(_) => "terminal_sell",
             Self::Settings => "settings",
+            Self::Interface => "interface",
             Self::Sound => "sound",
             Self::Paused => "paused",
             Self::Died => "died",

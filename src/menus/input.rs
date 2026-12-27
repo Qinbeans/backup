@@ -21,6 +21,8 @@ pub struct Input {
     pub click: bool,
     /// Ask what can be done with what is under the pointer.
     pub context: bool,
+    /// Tell more about the chosen row.
+    pub details: bool,
     /// How wide the picture is.
     pub width: f32,
     /// Whether the button is still down.
@@ -50,6 +52,7 @@ impl Input {
             pointer: (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32),
             click,
             context: manager.is_mouse_button_pressed(keys::RIGHT_BUTTON),
+            details: pressed(&[keys::DETAILS]),
             width: manager.get_screen_width() as f32,
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),
             turn: pressed(&[keys::TURN]),

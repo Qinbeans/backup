@@ -1,10 +1,11 @@
 //! Dealing with a trader: what is on the list to buy or to sell, what happens when one of it
 //! is chosen, and what is said then. Nothing here draws or plays anything.
 
+use anyhow::Result;
 use backup_sim::stash::{Catalogue, Denied, Id, Item, Rounds, asked, paid};
 
 use super::screens::Screen;
-use super::stash::Shown;
+use super::stash::{Details, Other, Shown};
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY, Trader};
 use crate::logging::events;
@@ -30,6 +31,20 @@ pub struct Offer {
     pub picture: Option<Shown>,
     /// Guns, and what has something on it, are not sold by mistake.
     asks_twice: bool,
+}
+
+impl Offer {
+    /// All that there is to know about it, and what is worn in its place.
+    pub fn details(&self, locker: &Locker) -> Result<Option<(Details, Option<Other>)>> {
+        let Some(id) = self.id else {
+            return Details::of_new(locker, &self.kind);
+        };
+        let Some(details) = Details::of(locker, id, None)? else {
+            return Ok(None);
+        };
+        let other = details.beside(locker, Details::rival(locker, id))?;
+        Ok(Some((details, other)))
+    }
 }
 
 /// How a deal ended.

@@ -886,6 +886,7 @@ impl Playing {
         let can_search = self.body().is_some();
         let is_searching = self.is_searching();
         if let Some(writing) = &mut self.writing {
+            writing.fps(self.stage.fps(), width);
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
                 None if is_searching => {

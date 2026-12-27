@@ -31,6 +31,9 @@ pub const SPACE: i32 = 32;
 pub const TAB_LEFT: i32 = 81; // Q
 pub const TAB_RIGHT: i32 = 69; // E
 
+/// All that there is to know about what a trader offers.
+pub const DETAILS: i32 = 70; // F
+
 /// Turns a thing on its side in the stash.
 pub const TURN: i32 = 82; // R
 

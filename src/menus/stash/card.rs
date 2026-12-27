@@ -3,7 +3,7 @@
 use backup_sim::stash::{Id, Item};
 use beam::{Color, Scene};
 
-use super::details::{Details, Tone};
+use super::details::{Details, Other, Tone};
 use super::layout::Area;
 use super::view::{LETTER, Words};
 use crate::config::constants::PICTURE_HEIGHT;
@@ -46,7 +46,7 @@ struct Seen {
     key: Key,
     details: Details,
     /// The name and the shape of what it is compared with.
-    other: Option<(String, Vec<f32>)>,
+    other: Option<Other>,
 }
 
 pub struct Card {
@@ -164,15 +164,7 @@ impl Card {
         let Some(details) = Details::of(locker, id, left)? else {
             return Ok(());
         };
-        let other = match rival {
-            Some(rival) => Details::of(locker, rival, None)?,
-            None => None,
-        };
-        let axes = details.shape.as_ref().map(|shape| shape.axes);
-        let other = other.and_then(|other| {
-            let shape = other.shape.filter(|shape| Some(shape.axes) == axes)?;
-            Some((other.name, shape.shares))
-        });
+        let other = details.beside(locker, rival)?;
         self.seen = Some(Seen {
             key,
             details,
@@ -222,7 +214,7 @@ fn place(details: &Details, compared: bool, beside: Area, width: f32) -> (Area, 
 }
 
 /// Words in lines that are at most about so wide.
-fn lines(words: &str, wide: f32) -> Vec<String> {
+pub fn lines(words: &str, wide: f32) -> Vec<String> {
     let most = (wide / USUAL_LETTER) as usize;
     let mut lines: Vec<String> = Vec::new();
     for word in words.split_whitespace() {
