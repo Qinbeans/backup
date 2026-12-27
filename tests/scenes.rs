@@ -16,7 +16,17 @@ use backup::stage::Stage;
 use backup::storage::settings::Store;
 use backup::storage::stash::Locker;
 use backup::utils::frames::Frames;
-use beam::{Manager, Node, NodeBehavior};
+use beam::{Manager, Node, NodeBehavior, Scene, SceneBehavior};
+
+/// What is worn, raid by raid. Each comes twice in a row, as meshes have the names of the guns.
+const WORN: [[Option<&str>; 2]; 6] = [
+    [Some("weapons/g9"), Some("weapons/bernard")],
+    [Some("weapons/g9"), Some("weapons/bernard")],
+    [Some("weapons/smg9"), Some("weapons/add")],
+    [Some("weapons/smg9"), Some("weapons/add")],
+    [None, None],
+    [None, None],
+];
 
 /// Goes somewhere else every thirty frames, and notes whether that is in a raid. In each a
 /// shot is fired, and what the player carries is looked at.
@@ -29,37 +39,51 @@ struct Walk {
 impl NodeBehavior for Walk {
     fn update(&mut self, _: &Node, _: f32, manager: &Manager) {
         self.frame += 1;
+        let (at, raids) = (self.frame / 30, WORN.len() as u32);
         if self.frame % 30 == 25 {
-            let expected = self.frame / 30 % 2 == 1;
+            let expected = at % 2 == 1;
             assert_eq!(context::raid().is_some(), expected, "frame {}", self.frame);
             assert_eq!(manager.is_mouse_captured(), expected, "the mouse");
             self.in_raid.set(self.in_raid.get() + u32::from(expected));
         }
-        match self.frame {
-            30 | 90 | 150 => {
-                let locker = Locker::unsaved().unwrap();
-                let setup = Setup {
-                    pack: Some(locker.taken_along(raid::ROOM).unwrap()),
-                    mode: "test",
-                    seed: 1,
-                    kit: Kit {
-                        weapons: ["weapons/g9", "weapons/bernard"]
-                            .map(|folder| Some(Gun::plain(folder))),
-                        magazines: vec!["core:g9_magazine"],
-                        shells: Vec::new(),
-                        armour: Vec::new(),
-                    },
-                    enemies: vec![Appears::Somewhere; 2],
-                    script: Some("10:inventory,12:inventory,14:fire".parse().unwrap()),
-                    ..Setup::default()
-                };
-                let raid = raid::new(&self.stage, setup).unwrap();
-                self.stage.show_new(&raid);
-            }
-            60 | 120 => self.stage.show(menu::NAME),
-            180 => manager.close(),
+        match self.frame % 30 {
+            0 if at == 2 * raids => manager.close(),
+            0 if at % 2 == 1 => self.stage.show(READY),
+            0 => self.stage.show(menu::NAME),
             _ => {}
         }
+    }
+}
+
+const READY: &str = "ready";
+
+/// Starts a raid from its own update, as the menu does. What happens to scenes meanwhile
+/// waits until the update is over, so a raid that is still there then is in the way.
+struct Ready {
+    stage: Stage,
+    raids: usize,
+}
+
+impl SceneBehavior for Ready {
+    fn update(&mut self, _: &Scene, _: f32, _: &Manager) {
+        let locker = Locker::unsaved().unwrap();
+        let setup = Setup {
+            pack: Some(locker.taken_along(raid::ROOM).unwrap()),
+            mode: "test",
+            seed: 1,
+            kit: Kit {
+                weapons: WORN[self.raids].map(|folder| folder.map(Gun::plain)),
+                magazines: vec!["core:g9_magazine"],
+                shells: Vec::new(),
+                armour: Vec::new(),
+            },
+            enemies: vec![Appears::Somewhere; 2],
+            script: Some("10:inventory,12:inventory,14:fire".parse().unwrap()),
+            ..Setup::default()
+        };
+        self.raids += 1;
+        let raid = raid::new(&self.stage, setup).unwrap();
+        self.stage.show_new(&raid);
     }
 }
 
@@ -71,6 +95,11 @@ fn raids_can_be_entered_again_and_again() {
     store.override_with(|settings| settings.master = 0.0);
     let stage = Stage::new(&app, store, Frames::new(None, None)).unwrap();
     stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved().unwrap()).unwrap());
+    let ready = Ready {
+        stage: stage.clone(),
+        raids: 0,
+    };
+    stage.add(&Scene::with_behavior(READY, ready));
     let in_raid = Rc::new(Cell::new(0));
     let walk = Walk {
         stage: stage.clone(),
@@ -79,5 +108,5 @@ fn raids_can_be_entered_again_and_again() {
     };
     app.get_event().add(&Node::with_behavior("walk", walk));
     stage.run(&app).unwrap();
-    assert_eq!(in_raid.get(), 3);
+    assert_eq!(in_raid.get(), WORN.len() as u32);
 }

@@ -165,6 +165,9 @@ impl SceneBehavior for Menu {
     }
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
+        // Two raids cannot have the same meshes. The next one is made during an update, and
+        // the last would only go after that.
+        self.stage.forget(raid::NAME);
         let Some(pack) = self.stage.brought_home() else {
             return;
         };

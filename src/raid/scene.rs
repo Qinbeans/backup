@@ -137,8 +137,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aiming,
         script,
     } = setup;
-    // The last raid still has its meshes, and two cannot have the same.
-    stage.forget(NAME);
     let mut room = test_room(seed);
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
