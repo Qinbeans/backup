@@ -1,5 +1,6 @@
 use super::{Act, Page, Row, Screen};
 use crate::config::settings::Settings;
+use crate::menus::pages::{LEFT, SLIDER, VALUES};
 
 /// Something the player can change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,12 +13,15 @@ pub enum Setting {
     Bob,
     Aiming,
     Leaning,
+    Master,
+    Music,
+    Sfx,
 }
 
 pub fn page() -> Page {
-    let mut rows: Vec<Row> = Setting::ALL.map(Row::Adjust).into();
+    let mut rows: Vec<Row> = Setting::SEEN.map(Row::Adjust).into();
     rows.extend([
-        Row::Choice("Sound", Act::Open(Screen::Wip("Sound"))),
+        Row::Choice("Sound", Act::Open(Screen::Sound)),
         Row::Choice("Keys", Act::Open(Screen::Wip("Keys"))),
         Row::Choice("Back", Act::Back),
     ]);
@@ -28,8 +32,20 @@ pub fn page() -> Page {
     }
 }
 
+pub fn sound_page() -> Page {
+    let mut rows: Vec<Row> = Setting::HEARD.map(Row::Slide).into();
+    rows.push(Row::Choice("Back", Act::Back));
+    Page {
+        title: "Sound",
+        rows,
+        reach: VALUES - LEFT + SLIDER + 10.0,
+        ..Page::default()
+    }
+}
+
 impl Setting {
-    pub const ALL: [Self; 8] = [
+    /// The ones on the page of settings itself.
+    pub const SEEN: [Self; 8] = [
         Self::Borderless,
         Self::FieldOfView,
         Self::Sensitivity,
@@ -39,6 +55,7 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
+    pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -50,6 +67,9 @@ impl Setting {
             Self::Bob => "Gun swing",
             Self::Aiming => "Aiming",
             Self::Leaning => "Lean tilt",
+            Self::Master => "Master",
+            Self::Music => "Music",
+            Self::Sfx => "SFX",
         }
     }
 
@@ -71,6 +91,9 @@ impl Setting {
             Self::Aiming => "hold".into(),
             Self::Leaning if settings.lean_tilts => "on".into(),
             Self::Leaning => "off".into(),
+            Self::Master => percent(settings.master),
+            Self::Music => percent(settings.music),
+            Self::Sfx => percent(settings.sfx),
         }
     }
 
@@ -90,6 +113,30 @@ impl Setting {
             Self::Bob => settings.bob = step(settings.bob, 0.1),
             Self::Aiming => settings.aim_stays = !settings.aim_stays,
             Self::Leaning => settings.lean_tilts = !settings.lean_tilts,
+            Self::Master => settings.master = step(settings.master, 0.05),
+            Self::Music => settings.music = step(settings.music, 0.05),
+            Self::Sfx => settings.sfx = step(settings.sfx, 0.05),
+        }
+    }
+
+    /// Put a slider here.
+    pub fn slide(self, settings: &mut Settings, percent: u8) {
+        let share = f32::from(percent) / 100.0;
+        match self {
+            Self::Master => settings.master = share,
+            Self::Music => settings.music = share,
+            Self::Sfx => settings.sfx = share,
+            _ => {}
+        }
+    }
+
+    /// Where its slider is, from 0 to 1, if it has one.
+    pub fn share(self, settings: &Settings) -> Option<f32> {
+        match self {
+            Self::Master => Some(settings.master),
+            Self::Music => Some(settings.music),
+            Self::Sfx => Some(settings.sfx),
+            _ => None,
         }
     }
 }
@@ -100,7 +147,7 @@ mod tests {
 
     #[test]
     fn every_setting_goes_both_ways_and_stops_at_its_ends() {
-        for setting in Setting::ALL {
+        for setting in Setting::SEEN.into_iter().chain(Setting::HEARD) {
             let mut settings = Settings::default();
             for up in [false, true] {
                 let before = setting.value(&settings);

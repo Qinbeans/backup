@@ -68,7 +68,10 @@ impl Menu {
                 self.stage.store().save();
             }
             Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
+            Outcome::Slide(setting, percent) => self.stage.slide(setting, percent),
             Outcome::Start(mode) => {
+                // Loading takes a moment, for which a song would stutter.
+                self.stage.hush();
                 let setup = Setup {
                     mode: mode.name(),
                     seed: self.seed,
@@ -175,7 +178,7 @@ impl SceneBehavior for Menu {
             }
         }
         self.pictures.update(&self.pages, &self.session, self.time);
-        self.stage.frame(delta);
+        self.stage.frame(delta, true);
         scene.update_children(delta, manager);
     }
 }

@@ -60,7 +60,7 @@ impl Effects {
                 Mode::Single => "Single",
                 Mode::Automatic => "Automatic",
             }),
-            // There is no sound yet, and nothing at all would look like a fault.
+            // Nothing at all would look like a fault.
             Event::Refused { why } => self.say(match why {
                 Why::NoWeapon => "No weapon",
                 Why::Empty => "Empty",

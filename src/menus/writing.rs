@@ -1,7 +1,8 @@
 use beam::{Color, Scene, Text};
 
-use super::pages::{LEFT, LINE, Pages, VALUES};
-use super::screens::Screen;
+use super::boxes::{Area, Boxes};
+use super::pages::{LEFT, LINE, Pages, SLIDER, VALUES};
+use super::screens::{Row, Screen};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::config::settings::Settings;
 
@@ -9,6 +10,8 @@ const PLAIN: Color = Color::rgb(208, 214, 188);
 const CHOSEN: Color = Color::rgb(255, 176, 72);
 const DIM: Color = Color::rgb(168, 184, 152);
 const SHADOW: Color = Color::rgb(4, 6, 5);
+/// The part of a slider that is not filled.
+const GROOVE: Color = Color::rgb(52, 60, 48);
 
 /// raylib's own letters are 10 pixels high, and only sharp at multiples of that.
 const SMALL: f32 = 10.0;
@@ -19,6 +22,7 @@ pub struct Writing {
     /// Each with its shadow, which is drawn first.
     texts: Vec<[Text; 2]>,
     used: usize,
+    sliders: Boxes,
 }
 
 impl Writing {
@@ -26,6 +30,8 @@ impl Writing {
     const MOST: usize = 48;
 
     pub fn new(scene: &Scene) -> Self {
+        // Before the words, which are drawn over them.
+        let sliders = Boxes::new(scene, 4 * 3);
         let text = || {
             let text = Text::new("", 0.0, 0.0);
             text.set_active(false);
@@ -35,6 +41,7 @@ impl Writing {
         Self {
             texts: (0..Self::MOST).map(|_| [text(), text()]).collect(),
             used: 0,
+            sliders,
         }
     }
 
@@ -43,6 +50,7 @@ impl Writing {
             text.set_active(false);
         }
         self.used = 0;
+        self.sliders.clear();
     }
 
     fn write(&mut self, words: &str, x: f32, y: f32, size: f32, color: Color) {
@@ -68,6 +76,20 @@ impl Writing {
     pub fn plain(&mut self, words: &str, x: f32, y: f32, color: Color) {
         self.write(words, x, y, SMALL, color);
         self.texts[self.used - 1][0].set_active(false);
+    }
+
+    /// A bar filled as far as `share`, with a knob there.
+    fn slider(&mut self, y: f32, share: f32, color: Color) {
+        let along = (SLIDER * share).round();
+        let mut fill = |x, y, wide, high, color| {
+            self.sliders.fill(Area { x, y, wide, high }, color);
+        };
+        fill(VALUES - 1.0, y + 2.0, SLIDER + 2.0, 6.0, SHADOW);
+        fill(VALUES, y + 3.0, SLIDER, 4.0, GROOVE);
+        if along > 0.0 {
+            fill(VALUES, y + 3.0, along, 4.0, color);
+        }
+        fill(VALUES + along - 2.0, y, 4.0, 10.0, color);
     }
 
     /// Write down what is open. `time`, in seconds, makes things blink.
@@ -97,7 +119,12 @@ impl Writing {
                 self.write(">", left - 10.0, y, SMALL, color);
             }
             self.write(row.label(), left, y, SMALL, color);
-            if let Some(value) = row.value(settings) {
+            if let Row::Slide(setting) = row {
+                let share = setting.share(settings).unwrap_or_default();
+                self.slider(y, share, color);
+                let x = VALUES + SLIDER + 12.0;
+                self.write(&setting.value(settings), x, y, SMALL, color);
+            } else if let Some(value) = row.value(settings) {
                 let value = if chosen {
                     format!("< {value} >")
                 } else {

@@ -1,0 +1,42 @@
+"""make.py PACK: every gun, case and footstep, as small PS1-like WAV files, where the game looks for them."""
+import sys
+from pathlib import Path
+from zlib import crc32
+
+import soundfile as sf
+
+from guns import SOUNDS, case
+from steps import land, step
+from synth import ps1, trim
+
+LOUD = {"fire": 0.97, "fire_last": 0.97, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
+
+
+def save(folder, name, y, loud, rate=22050):
+    folder.mkdir(parents=True, exist_ok=True)
+    y, rate = ps1(y, rate, loud)
+    sf.write(folder / f"{name}.wav", trim(y, rate), rate, subtype="PCM_16")
+
+
+def names(name, count):
+    return [name] if count == 1 else [f"{name}_{k + 1}" for k in range(count)]
+
+
+def main(out):
+    seed = lambda *what: crc32("/".join(map(str, what)).encode())
+    for gun, sounds in SOUNDS.items():
+        for name, (make, count) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])
+    for kind, loud in (("brass", 0.30), ("shell", 0.28)):
+        for k in range(3):
+            save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
+    for floor in ("concrete", "metal", "wood"):
+        for k in range(6):
+            save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)
+            save(out / "sounds/steps", f"{floor}_run_{k + 1}", step(floor, seed(floor, "run", k), True), 0.58, 11025)
+        for k in range(2):
+            save(out / "sounds/steps", f"{floor}_land_{k + 1}", land(floor, seed(floor, "land", k)), 0.75, 11025)
+
+
+main(Path(sys.argv[1]))

@@ -72,6 +72,7 @@ enum Opening {
     Trader,
     Market,
     Settings,
+    Sound,
     Wip,
     /// The test room, without the menu
     Room,
@@ -99,6 +100,7 @@ impl Opening {
             }
             Self::Market => path.push(Screen::Terminal(Tab::Market)),
             Self::Settings => path.push(Screen::Settings),
+            Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
             Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
         }
         path
@@ -138,6 +140,10 @@ impl Cli {
             settings.sensitivity = self.sensitivity.unwrap_or(settings.sensitivity);
             settings.wobble = self.wobble.unwrap_or(settings.wobble);
             settings.swim = self.swim.unwrap_or(settings.swim);
+            // Whoever takes pictures of it is not sitting there playing.
+            if self.frames.is_some() || self.shot.is_some() {
+                settings.master = 0.0;
+            }
         });
         store
     }
@@ -168,6 +174,9 @@ impl Cli {
             wobble = settings.wobble,
             swim = settings.swim,
             bob = settings.bob,
+            master = settings.master,
+            music = settings.music,
+            sfx = settings.sfx,
         );
         let app = render::window::open(&settings.look(), settings.borderless)?;
         let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;

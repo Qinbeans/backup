@@ -183,7 +183,7 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 ## Sound
 
 Half of the horror. Low machine hum that stops when a wave starts; steps that differ by
-floor; each enemy recognisable by ear; guns loud enough to be frightening. Music is rare, see below.
+floor; each enemy recognisable by ear; guns loud enough to be frightening. No music, see below.
 
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
@@ -193,7 +193,10 @@ rate and 4-bit compression of the PS1.
 Decided by Ryan. Two songs so far:
 
 - **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
-- **One without a name yet:** a dark ritual of throat singing over single, slow, deep drum hits.
+- **"Tunnel"**, a dark ritual of throat singing over single, slow, deep drum hits.
+
+They take turns, and **play only in the menus**. A raid has no music at all, because there you have
+to hear everything.
 
 A shouted Latin chant with stomping boots was tried and dropped: AI voices did not get close enough
 to a real crowd. It would need real people, recorded.
@@ -207,8 +210,6 @@ For these, and any later song:
   to use. Somebody who knows the language checks the words before the game is released.
 - The voices are made with AI and copy no real person. The licence of every tool and recording
   used is written down, and the store page says that AI was used.
-- Proposal: most waves have no music, because players have to hear what is coming, and because it
-  stays special.
 
 ## First version's content
 
@@ -380,7 +381,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Terminal | The computer's screen, up close | Two tabs: Traders and Market. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, sound, controls, comfort |
+| Settings | A fuse box | Video, sound (sliders for Master, Music and SFX), controls, comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |

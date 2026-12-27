@@ -1,5 +1,6 @@
 //! Backup: shows the rules in `backup-sim` through the beam engine, and feeds them input.
 
+pub mod audio;
 pub mod cli;
 pub mod config;
 pub mod content;

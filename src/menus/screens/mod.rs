@@ -46,6 +46,7 @@ pub enum Screen {
     /// Wanting to buy something: whose, and which.
     Order(usize, usize),
     Settings,
+    Sound,
     /// Over the picture, during a raid.
     Paused,
     /// Something of this name that does not exist yet.
@@ -72,6 +73,8 @@ pub enum Row {
     Choice(&'static str, Act),
     /// Something that is turned up and down where it stands.
     Adjust(Setting),
+    /// The same, with a bar to drag.
+    Slide(Setting),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +129,7 @@ impl Screen {
             Self::Trader(index) => terminal::trader(index),
             Self::Order(trader, good) => terminal::order(trader, good),
             Self::Settings => settings::page(),
+            Self::Sound => settings::sound_page(),
             Self::Paused => paused::page(),
             Self::Wip(name) => wip::page(name),
         }
@@ -146,6 +150,7 @@ impl Screen {
             Self::Trader(_) => "terminal_trader",
             Self::Order(..) => "terminal_order",
             Self::Settings => "settings",
+            Self::Sound => "sound",
             Self::Paused => "paused",
             Self::Wip(_) => "wip",
         }
@@ -156,14 +161,14 @@ impl Row {
     pub fn label(self) -> &'static str {
         match self {
             Self::Choice(label, _) => label,
-            Self::Adjust(setting) => setting.label(),
+            Self::Adjust(setting) | Self::Slide(setting) => setting.label(),
         }
     }
 
     pub fn value(self, settings: &Settings) -> Option<String> {
         match self {
             Self::Choice(..) => None,
-            Self::Adjust(setting) => Some(setting.value(settings)),
+            Self::Adjust(setting) | Self::Slide(setting) => Some(setting.value(settings)),
         }
     }
 }

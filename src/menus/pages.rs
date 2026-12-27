@@ -10,12 +10,16 @@ pub const LEFT: f32 = 24.0;
 pub const LINE: f32 = 14.0;
 /// Where the values of settings start.
 pub const VALUES: f32 = LEFT + 100.0;
+/// How long a slider is, from there.
+pub const SLIDER: f32 = 100.0;
 
 /// What the scene has to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Opened(Screen),
     Adjust(Setting, bool),
+    /// A slider was dragged to this many percent.
+    Slide(Setting, u8),
     Start(Mode),
     Resume,
     Abandon,
@@ -29,6 +33,8 @@ pub struct Pages {
     open: Vec<(Screen, usize)>,
     page: Page,
     pointer: Option<(f32, f32)>,
+    /// The slider that is being dragged, however far the pointer strays from it.
+    dragged: Option<Setting>,
     /// How wide the small picture is.
     width: f32,
 }
@@ -44,6 +50,7 @@ impl Pages {
             open: path.iter().map(|&screen| (screen, 0)).collect(),
             page: top.page(),
             pointer: None,
+            dragged: None,
             width: layout::NARROWEST,
         }
     }
@@ -112,6 +119,10 @@ impl Pages {
         let count = self.page.rows.len();
         // Only a pointer that moves selects, or one lying still would fight the keys.
         let moved = self.pointer.replace(input.pointer) != Some(input.pointer);
+        if let Some(setting) = self.dragged.filter(|_| input.holding && !input.back) {
+            return moved.then(|| Outcome::Slide(setting, percent(input.pointer)));
+        }
+        self.dragged = None;
         let under = self.row_at(input.pointer);
         if let Some(row) = under.filter(|_| moved || input.click) {
             self.select(row);
@@ -129,6 +140,14 @@ impl Pages {
         match self.page.rows[self.selected()] {
             Row::Choice(_, act) if input.choose || clicked => self.act(act),
             Row::Choice(..) => None,
+            Row::Slide(setting) => {
+                if clicked && input.pointer.0 >= VALUES - 6.0 {
+                    self.dragged = Some(setting);
+                    return Some(Outcome::Slide(setting, percent(input.pointer)));
+                }
+                let turned = input.left || input.right;
+                turned.then_some(Outcome::Adjust(setting, input.right))
+            }
             Row::Adjust(setting) => {
                 // Clicking left of the middle of the value turns it down.
                 let up = clicked && input.pointer.0 >= VALUES + 20.0;
@@ -196,6 +215,11 @@ impl Pages {
         self.page = self.screen().page();
         Some(Outcome::Opened(self.screen()))
     }
+}
+
+/// How far along a slider the pointer is.
+fn percent((x, _): (f32, f32)) -> u8 {
+    ((x - VALUES) / SLIDER * 100.0).round().clamp(0.0, 100.0) as u8
 }
 
 #[cfg(test)]
@@ -283,6 +307,7 @@ mod tests {
             Screen::Lounge(Mode::Tunnels),
             Screen::Wip("The Arena"),
             Screen::Settings,
+            Screen::Sound,
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
             Screen::Trader(3),
@@ -339,6 +364,38 @@ mod tests {
         assert_eq!(at(VALUES + 40.0), adjust(true));
         assert_eq!(at(LEFT), None);
         assert_eq!(at(400.0), None);
+    }
+
+    #[test]
+    fn sliders_follow_the_mouse_until_it_is_let_go() {
+        let mut pages = Pages::new(&[Screen::Settings, Screen::Sound]);
+        let music = pages.row_top(1) + 3.0;
+        let mut at = |x, y, click, holding| {
+            pages.update(&Input {
+                pointer: (VALUES + x, y),
+                click,
+                holding,
+                ..Default::default()
+            })
+        };
+        let slide = |percent| Some(Outcome::Slide(Setting::Music, percent));
+        assert_eq!(at(30.0, music, false, false), None, "only over it");
+        assert_eq!(at(30.0, music, true, true), slide(30));
+        assert_eq!(at(30.0, music, false, true), None, "it lies still");
+        // Also on another row, and beyond both ends.
+        assert_eq!(at(75.0, music + 40.0, false, true), slide(75));
+        assert_eq!(at(300.0, music, false, true), slide(100));
+        assert_eq!(at(-90.0, music, false, true), slide(0));
+        assert_eq!(at(50.0, music, false, false), None, "let go");
+        assert_eq!(at(60.0, music, false, true), None);
+        assert_eq!(at(-60.0, music, true, true), None, "on its name");
+        let right = Input {
+            right: true,
+            pointer: (VALUES - 60.0, music),
+            ..Default::default()
+        };
+        let turned = Some(Outcome::Adjust(Setting::Music, true));
+        assert_eq!(pages.update(&right), turned);
     }
 
     #[test]
@@ -403,6 +460,7 @@ mod tests {
         let screens = [
             Screen::Main,
             Screen::Settings,
+            Screen::Sound,
             Screen::Lounge(Mode::Tunnels),
         ];
         for screen in screens {

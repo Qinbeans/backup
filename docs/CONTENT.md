@@ -34,7 +34,7 @@ One folder for each thing, with everything it needs, so it can be copied or dele
 ```
 packs/core/
   pack.json
-  weapons/g9/          weapon.json  g9.vox  g9.rig.json  fire.ogg
+  weapons/g9/          weapon.json  g9.vox  g9.rig.json  sounds/fire_1.wav
   npcs/crawler/        npc.json     crawler.vox  crawler.rig.json  notice.ogg
   items/bandage/       item.json    bandage.vox
   magazines/g9_magazine/  magazine.json
@@ -59,8 +59,7 @@ packs/core/
     {"stage": "slide_forward", "ms": 300}
   ],
   "check_ms": 1300,
-  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350},
-  "sounds": {"fire": "fire.ogg"}
+  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350}
 }
 ```
 
@@ -102,6 +101,11 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   vents") and sets their numbers. A new kind of behaviour is code. There is no scripting.
 - **Checked when loaded:** unknown fields, missing files and impossible numbers are errors
   that name the file and field. `backup content` checks packs without starting the game.
+- **Sounds go by their names.** A gun's are in its `sounds` folder: `fire`, `fire_last`, `dry_fire`,
+  `trigger`, `draw`, `look_over`, `magazine_out`, `magazine_in`, `slide_back`, `slide_forward`,
+  `shell_in`, `pump`, `selector`. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
+  One that is left out is silent. Steps and cases are in the pack's own `sounds`, and every `.ogg`
+  in `music` is played in the menus. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

@@ -1,38 +1,59 @@
 //! What all scenes share, and moving between them.
 
-use std::cell::{RefCell, RefMut};
+use std::cell::{Cell, RefCell, RefMut};
 use std::rc::Rc;
 
 use anyhow::{Error, Result};
 use beam::{App, Manager, Scene, SceneManager};
 
+use crate::audio::{self, Bank, Music};
+use crate::config::paths;
 use crate::config::settings::Settings;
 use crate::menus::screens::Setting;
 use crate::render::shaders::WorldShader;
 use crate::storage::settings::Store;
 use crate::utils::frames::Frames;
 
+/// Seconds between two of the shots that tell how loud sound effects are.
+const BETWEEN_TESTS: f32 = 0.4;
+
 /// Handles to the same few things; cloning it copies none of them.
 #[derive(Clone)]
 pub struct Stage {
     pub manager: Manager,
     pub shader: Rc<WorldShader>,
+    has_sound: bool,
     scenes: SceneManager,
     settings: Rc<RefCell<Store>>,
     frames: Rc<RefCell<Frames>>,
+    music: Rc<RefCell<Music>>,
+    /// To hear how loud sound effects are while that is changed, and how long not to yet.
+    test: Rc<(Bank, Cell<f32>)>,
     failure: Rc<RefCell<Option<Error>>>,
 }
 
 impl Stage {
     pub fn new(app: &App, settings: Store, frames: Frames) -> Result<Self> {
+        let manager = app.get_manager();
+        let sound = audio::device(&manager);
+        let test = paths::core_pack()?.join("weapons/g9/sounds");
+        let test = sound.map_or_else(|| Ok(Bank::default()), |sound| Bank::load(&test, sound))?;
         Ok(Self {
-            manager: app.get_manager(),
+            music: Rc::new(RefCell::new(Music::load(sound)?)),
+            test: Rc::new((test, Cell::new(0.0))),
+            has_sound: sound.is_some(),
+            manager,
             shader: Rc::new(WorldShader::new()?),
             scenes: app.get_scene_manager(),
             settings: Rc::new(RefCell::new(settings)),
             frames: Rc::new(RefCell::new(frames)),
             failure: Rc::default(),
         })
+    }
+
+    /// What plays sounds, if anything can.
+    pub fn sound(&self) -> Option<&Manager> {
+        self.has_sound.then_some(&self.manager)
     }
 
     pub fn settings(&self) -> Settings {
@@ -50,6 +71,28 @@ impl Stage {
         if borderless != self.manager.is_borderless() {
             self.manager.set_borderless(borderless);
         }
+        self.test(setting);
+    }
+
+    /// Put a slider somewhere.
+    pub fn slide(&self, setting: Setting, percent: u8) {
+        self.store()
+            .change(|settings| setting.slide(settings, percent));
+        self.test(setting);
+    }
+
+    fn test(&self, setting: Setting) {
+        let (bank, wait) = &*self.test;
+        if setting == Setting::Sfx && wait.get() <= 0.0 {
+            let (_, volume) = self.settings().volumes();
+            bank.play("fire", volume);
+            wait.set(BETWEEN_TESTS);
+        }
+    }
+
+    /// Stop the music at once, until a scene with music follows one without.
+    pub fn hush(&self) {
+        self.music.borrow_mut().hush();
     }
 
     /// Add a scene, in place of any other of its name.
@@ -69,8 +112,14 @@ impl Stage {
         self.scenes.switch_to_scene(name, &self.manager);
     }
 
-    /// The part of every frame's update that is the same in all scenes.
-    pub fn frame(&self, delta: f32) {
+    /// The part of every frame's update that is the same in all scenes. `music` is whether
+    /// there is any in this one.
+    pub fn frame(&self, delta: f32, music: bool) {
+        let (volume, _) = self.settings().volumes();
+        let mut songs = self.music.borrow_mut();
+        songs.update(delta, music, volume, &self.manager);
+        let (_, wait) = &*self.test;
+        wait.set((wait.get() - delta).max(0.0));
         self.shader.apply(&self.settings().look(), &self.manager);
         self.frames.borrow_mut().tick(delta, &self.manager);
     }

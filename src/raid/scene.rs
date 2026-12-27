@@ -13,6 +13,7 @@ use super::effects::Effects;
 use super::input::{Aim, Keys, Weapons};
 use super::recoil::Recoil;
 use super::script::Script;
+use crate::audio::Sounds;
 use crate::config::keys;
 use crate::content::kit::Kit;
 use crate::logging::context::{self, InRaid};
@@ -92,6 +93,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
     let hands = Hands::new(&kit.weapons, manager)?;
+    let sounds = Sounds::new(&kit.weapons, stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
@@ -115,6 +117,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             lights,
             camera,
             hands,
+            sounds,
             writing: None,
             menu: paused.then(|| Pages::new(&[Screen::Paused])),
             time: 0.0,
@@ -159,6 +162,7 @@ struct Playing {
     lights: Lights,
     camera: Camera3D,
     hands: Hands,
+    sounds: Sounds,
     writing: Option<Writing>,
     /// What Escape opens. The raid goes on behind it.
     menu: Option<Pages>,
@@ -208,6 +212,7 @@ impl Playing {
                 self.stage.store().save();
             }
             Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
+            Outcome::Slide(setting, percent) => self.stage.slide(setting, percent),
             Outcome::Resume => {
                 self.menu = None;
                 manager.set_mouse_captured(true);
@@ -235,7 +240,12 @@ impl Playing {
             script.press(step, &mut command);
         }
         self.weapons.seen();
-        for event in self.raid.step(&command) {
+        let events = self.raid.step(&command);
+        let (_, volume) = self.stage.settings().volumes();
+        let (before, now) = (&self.before, self.raid.snapshot());
+        self.sounds
+            .step(before, &now, &events, command.fire, volume);
+        for event in events {
             self.effects.follow(&event, step);
             match event {
                 Event::Footstep { surface } => {
@@ -376,7 +386,8 @@ impl SceneBehavior for Playing {
         self.effects.update(delta);
         self.marks.update(delta);
         self.show(delta);
-        self.stage.frame(delta);
+        // Whoever hears a song does not hear what comes for them.
+        self.stage.frame(delta, false);
         scene.update_children(delta, manager);
     }
 

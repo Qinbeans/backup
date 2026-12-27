@@ -14,11 +14,16 @@ pub const SCREEN_OPENED: &str = "screen_opened";
 pub const SETTINGS_SAVED: &str = "settings_saved";
 /// A file of ours could not be read or written.
 pub const STORAGE_FAILED: &str = "storage_failed";
+/// There is nothing to play sound on. The game goes on without.
+pub const NO_SOUND: &str = "no_sound";
+pub const SONG_STARTED: &str = "song_started";
 pub const NO_ROOM: &str = "no_room_in_stash";
 
 pub const RAID_STARTED: &str = "raid_started";
 pub const RAID_ENDED: &str = "raid_ended";
 pub const PLAYER_BUMPED: &str = "player_bumped";
+/// Any sound of a raid. There are many.
+pub const SOUND_PLAYED: &str = "sound_played";
 pub const FOOTSTEP: &str = "footstep";
 pub const SHOT_FIRED: &str = "shot_fired";
 /// Where a bullet or a pellet ended up.

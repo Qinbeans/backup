@@ -23,6 +23,10 @@ pub struct Settings {
     pub aim_stays: bool,
     /// Tilt the view when leaning. It makes some people ill.
     pub lean_tilts: bool,
+    /// How loud everything is, and music and sound effects within that, from 0 to 1.
+    pub master: f32,
+    pub music: f32,
+    pub sfx: f32,
 }
 
 impl Default for Settings {
@@ -36,6 +40,9 @@ impl Default for Settings {
             bob: 1.0,
             aim_stays: false,
             lean_tilts: true,
+            master: 0.8,
+            music: 0.7,
+            sfx: 1.0,
         }
     }
 }
@@ -52,7 +59,17 @@ impl Settings {
             bob: self.bob.clamp(0.0, 1.0),
             aim_stays: self.aim_stays,
             lean_tilts: self.lean_tilts,
+            master: self.master.clamp(0.0, 1.0),
+            music: self.music.clamp(0.0, 1.0),
+            sfx: self.sfx.clamp(0.0, 1.0),
         }
+    }
+
+    /// How loud music is played, and sound effects. Ears hear half of this as much more than
+    /// half as loud, so it falls faster than the sliders do.
+    pub fn volumes(&self) -> (f32, f32) {
+        let heard = |share: f32| (self.master * share).powi(2);
+        (heard(self.music), heard(self.sfx))
     }
 
     pub fn look(&self) -> Look {

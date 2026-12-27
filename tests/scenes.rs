@@ -63,7 +63,9 @@ impl NodeBehavior for Walk {
 #[ignore = "opens a window"]
 fn raids_can_be_entered_again_and_again() {
     let app = window::open(&Settings::default().look(), false).unwrap();
-    let stage = Stage::new(&app, Store::unsaved(), Frames::new(None, None)).unwrap();
+    let mut store = Store::unsaved();
+    store.override_with(|settings| settings.master = 0.0);
+    let stage = Stage::new(&app, store, Frames::new(None, None)).unwrap();
     stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved().unwrap()).unwrap());
     let in_raid = Rc::new(Cell::new(0));
     let walk = Walk {
