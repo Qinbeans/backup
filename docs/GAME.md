@@ -187,21 +187,25 @@ floor; each enemy recognisable by ear; guns loud enough to be frightening. Music
 
 ### Music
 
-Decided by Ryan: a very low hum with deep, harsh chanting over it, like a ritual heard through a
-wall. The feeling to aim for is the Sardaukar chant in the film Dune.
+Decided by Ryan. There are two songs so far:
 
-- **Only the feeling is borrowed.** Our own melody, rhythm, voices and words. No recording, tune,
-  words or names from the film, and nobody making the music works from its notes or copies it by
-  ear. Every recording used has its licence written down.
-- **It is sung in a real language, such as Mongolian** (decided), which has its own tradition of
-  deep throat singing. The words are written for this game, not taken from a prayer or an existing
-  song, and a native speaker checks them before anything is recorded.
-- Proposal: **the hum is the factory.** The machine hum and the music share one note, so it is
-  hard to tell when the machines stop and the voices begin.
-- Proposal: **the chant means something.** Full in the menu; one far-off voice as a hard wave
-  nears; all of them for the Foreman and the lift's countdown. Most waves have no music, because
-  players have to hear what is coming, and because it stays special.
-- It is made in layers (hum, single voice, choir, drum), so the game can bring them in one by one.
+- **The chant**, in Latin. A leader screams a question, a group shouts the answer, and it ends
+  with everybody as one. Boots stomping keep the beat, with one bass note under every stomp and
+  nothing else. Shouted, never sung: no melody, no choir, nothing like a church. It is defiant
+  and at full power from start to end, and easy to follow. One leader and the same men all the
+  way through.
+- **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
+
+For both:
+
+- **Everything is our own.** The feeling of the Sardaukar chant in the film Dune was the starting
+  point, but no recording, tune, words or names come from it.
+- **The words are written for this game,** not taken from a prayer or an existing song. Somebody
+  who knows the language checks them before the game is released.
+- The voices are made with AI and copy no real person. The licence of every tool and recording
+  used is written down, and the store page says that AI was used.
+- Proposal: most waves have no music, because players have to hear what is coming, and because it
+  stays special.
 
 ## First version's content
 
