@@ -187,17 +187,14 @@ floor; each enemy recognisable by ear; guns loud enough to be frightening. Music
 
 ### Music
 
-Decided by Ryan. There are two songs so far:
+Decided by Ryan. One song so far:
 
-- **The chant**, in Latin. A leader screams a question, a group shouts the answer, and it ends
-  with everybody as one. Boots stomping keep the beat, with a deep thud under every stomp that is
-  felt in the chest. Behind it, at most, a group of men humming one very low note. No other
-  instruments. Shouted, never sung: no melody, no choir, nothing like a church. It is defiant
-  and at full power from start to end, and easy to follow. One leader and the same men all the
-  way through.
 - **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
 
-For both:
+A shouted Latin chant with stomping boots was tried and dropped: AI voices did not get close enough
+to a real crowd. It would need real people, recorded.
+
+For every song:
 
 - **Everything is our own.** The feeling of the Sardaukar chant in the film Dune was the starting
   point, but no recording, tune, words or names come from it.
