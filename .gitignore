@@ -2,3 +2,6 @@
 
 # Lore stays on this computer
 /docs/lore/
+
+# So do the server's plans, because the backend is closed
+/docs/server/
