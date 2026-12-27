@@ -1841,95 +1841,7 @@
           "at": [-3, 2, 63],
           "size": [6, 4, 4]
         },
-        { "id": "rear_notch", "kind": "box", "mode": "cut", "at": [-1, 2, 65], "size": [2, 4, 2] },
-        {
-          "id": "carrier",
-          "kind": "box",
-          "mode": "add",
-          "color": "poly_dark",
-          "at": [-9, 8, 38],
-          "size": [2, 40, 12]
-        },
-        {
-          "id": "shell0_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-15, 9, 33],
-          "size": [8, 8, 20],
-          "axis": "z"
-        },
-        {
-          "id": "shell0_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-15, 9, 53],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell1_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-15, 19, 33],
-          "size": [8, 8, 20],
-          "axis": "z"
-        },
-        {
-          "id": "shell1_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-15, 19, 53],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell2_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-15, 29, 33],
-          "size": [8, 8, 20],
-          "axis": "z"
-        },
-        {
-          "id": "shell2_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-15, 29, 53],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell3_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-15, 39, 33],
-          "size": [8, 8, 20],
-          "axis": "z"
-        },
-        {
-          "id": "shell3_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-15, 39, 53],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "strap",
-          "kind": "box",
-          "mode": "add",
-          "color": "poly_dark",
-          "at": [-16, 8, 42],
-          "size": [7, 40, 3]
-        }
+        { "id": "rear_notch", "kind": "box", "mode": "cut", "at": [-1, 2, 65], "size": [2, 4, 2] }
       ]
     }
   ],
@@ -1937,7 +1849,8 @@
     { "name": "grip", "position": [0.0, -2.0, 12.0] },
     { "name": "support", "position": [0.0, 126.0, 32.0] },
     { "name": "muzzle", "position": [0.0, 224.0, 52.0] },
-    { "name": "aim", "position": [0.0, 4.0, 68.0] },
-    { "name": "port", "position": [7.0, 54.0, 52.0] }
+    { "name": "aim", "position": [0.0, 4.0, 69.0] },
+    { "name": "port", "position": [7.0, 54.0, 52.0] },
+    { "name": "side", "position": [-7.0, 28.0, 40.0] }
   ]
 }

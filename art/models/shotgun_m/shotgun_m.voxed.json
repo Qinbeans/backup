@@ -2899,86 +2899,6 @@
           "color": "groove",
           "at": [-5, -52, 43],
           "size": [10, 2, 1]
-        },
-        {
-          "id": "carrier",
-          "kind": "box",
-          "mode": "add",
-          "color": "poly_dark",
-          "at": [-9, 14, 36],
-          "size": [2, 38, 14]
-        },
-        {
-          "id": "shell0_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-16, 15, 36],
-          "size": [8, 8, 19],
-          "axis": "z"
-        },
-        {
-          "id": "shell0_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-16, 15, 55],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell1_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-16, 24, 36],
-          "size": [8, 8, 19],
-          "axis": "z"
-        },
-        {
-          "id": "shell1_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-16, 24, 55],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell2_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-16, 33, 36],
-          "size": [8, 8, 19],
-          "axis": "z"
-        },
-        {
-          "id": "shell2_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-16, 33, 55],
-          "size": [8, 8, 7],
-          "axis": "z"
-        },
-        {
-          "id": "shell3_shell",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "shell",
-          "at": [-16, 42, 36],
-          "size": [8, 8, 19],
-          "axis": "z"
-        },
-        {
-          "id": "shell3_brass",
-          "kind": "cylinder",
-          "mode": "add",
-          "color": "brass",
-          "at": [-16, 42, 55],
-          "size": [8, 8, 7],
-          "axis": "z"
         }
       ]
     }
@@ -2988,6 +2908,7 @@
     { "name": "support", "position": [0.0, 137.0, 31.0] },
     { "name": "muzzle", "position": [0.0, 202.0, 52.0] },
     { "name": "aim", "position": [0.0, 77.0, 61.0] },
-    { "name": "port", "position": [7.0, 55.0, 50.0] }
+    { "name": "port", "position": [7.0, 55.0, 50.0] },
+    { "name": "side", "position": [-7.0, 33.0, 38.0] }
   ]
 }

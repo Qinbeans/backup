@@ -1,0 +1,107 @@
+{
+  "format": "voxed",
+  "version": 1,
+  "name": "Shell holder",
+  "palette": [
+    { "name": "frame", "color": "#1b1c1e" },
+    { "name": "strap", "color": "#141516" },
+    { "name": "shell", "color": "#8e2f28" },
+    { "name": "brass", "color": "#a8843f" }
+  ],
+  "parts": [
+    {
+      "name": "main",
+      "shapes": [
+        {
+          "id": "frame",
+          "kind": "box",
+          "mode": "add",
+          "color": "frame",
+          "at": [-2, 0, -6],
+          "size": [2, 38, 12]
+        },
+        {
+          "id": "shell0",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-10, 1, -12],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "brass0",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-10, 1, 7],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell1",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-10, 10, -12],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "brass1",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-10, 10, 7],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell2",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-10, 19, -12],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "brass2",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-10, 19, 7],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "shell3",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "shell",
+          "at": [-10, 28, -12],
+          "size": [8, 8, 19],
+          "axis": "z"
+        },
+        {
+          "id": "brass3",
+          "kind": "cylinder",
+          "mode": "add",
+          "color": "brass",
+          "at": [-10, 28, 7],
+          "size": [8, 8, 7],
+          "axis": "z"
+        },
+        {
+          "id": "strap",
+          "kind": "box",
+          "mode": "add",
+          "color": "strap",
+          "at": [-11, 0, -3],
+          "size": [9, 38, 4]
+        }
+      ]
+    }
+  ],
+  "points": [{ "name": "side", "position": [0.0, 19.0, 0.0] }]
+}

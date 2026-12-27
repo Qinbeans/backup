@@ -1,0 +1,63 @@
+{
+  "name": "Pistol",
+  "parts": [
+    {
+      "name": "frame",
+      "model": "pistol.vox#0",
+      "joint": [1, 8, -5],
+      "attach": [0, 0, 0],
+      "points": {
+        "grip": [7, 13, 17],
+        "support": [7, 24, 15],
+        "aim": [7, 12, 49],
+        "slide": [7, 8, 38],
+        "barrel": [7, 40, 43],
+        "magazine": [7, 18, 38],
+        "trigger": [7, 43, 33],
+        "port": [11, 46, 45]
+      }
+    },
+    {
+      "name": "slide",
+      "model": "pistol.vox#1",
+      "joint": [5, 0, 0],
+      "attach": [7, 8, 38],
+      "parent": "frame",
+      "mount": { "point": "slide", "position": [5, 0, 0] },
+      "points": { "sight": [5, 8, 9] }
+    },
+    {
+      "name": "barrel",
+      "model": "pistol.vox#2",
+      "joint": [2, 0, 2],
+      "attach": [7, 40, 43],
+      "parent": "frame",
+      "mount": { "point": "barrel", "position": [2, 0, 2] },
+      "points": { "muzzle": [2, 39, 2] }
+    },
+    {
+      "name": "magazine",
+      "model": "pistol.vox#3",
+      "joint": [5, 18, 41],
+      "attach": [7, 18, 38],
+      "parent": "frame",
+      "mount": { "point": "magazine", "position": [5, 18, 41] }
+    },
+    {
+      "name": "trigger",
+      "model": "pistol.vox#4",
+      "joint": [2, 2, 8],
+      "attach": [7, 43, 33],
+      "parent": "frame",
+      "mount": { "point": "trigger", "position": [2, 2, 8] }
+    }
+  ],
+  "poses": {
+    "empty": {
+      "magazine": { "turn": [0, 0, 0], "move": [0, -16, -40] },
+      "slide": { "turn": [0, 0, 0], "move": [0, -16, 0] }
+    },
+    "magazine_out": { "magazine": { "turn": [0, 0, 0], "move": [0, -16, -40] } },
+    "slide_back": { "slide": { "turn": [0, 0, 0], "move": [0, -16, 0] } }
+  }
+}
