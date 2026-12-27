@@ -34,16 +34,13 @@ pub struct Cli {
     /// Start in the room, at this place in metres and degrees; more pitch is up
     #[arg(long, value_name = "X,Z,YAW,PITCH", value_parser = start, allow_hyphen_values = true)]
     start: Option<Start>,
-    /// With --start or --screen room: put the red dot on guns that can take it. There is no
-    /// other way to fit it yet
-    #[arg(long)]
-    red_dot: bool,
     /// With --start or --screen room: keep aiming down the sights, to look at them
     #[arg(long)]
     aim: bool,
     /// With --start or --screen room: press things by itself, such as
-    /// 20:fire,40:reload,200:check,300:change. The numbers are steps, and every frame is one
-    /// step then
+    /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
+    /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
+    /// look, left, right and change
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,
     /// Open an ordinary window and not one that covers the screen, this time
@@ -175,7 +172,7 @@ impl Cli {
         let app = render::window::open(&settings.look(), settings.borderless)?;
         let stage = Stage::new(&app, store, Frames::new(self.frames, self.shot.clone()))?;
         // The menu is there from the start, for the raid to go back to.
-        let locker = Locker::open();
+        let locker = Locker::open()?;
         let kit = locker.kit();
         let menu = menus::scene::new(&stage, &self.screen.path(), self.seed, locker)?;
         let paused = self.screen == Opening::Paused;
@@ -187,7 +184,6 @@ impl Cli {
                 kit,
                 start: self.start,
                 paused,
-                red_dot: self.red_dot,
                 aiming: self.aim,
                 script: self.act.clone(),
             };

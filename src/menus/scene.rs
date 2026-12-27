@@ -6,7 +6,7 @@ use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
 use super::screens::{Screen, lounge};
-use super::stash::{Drag, View};
+use super::stash::{Drag, View, Words};
 use super::terminal::{self, Pictures, Session};
 use crate::content::placeholders::looks;
 use crate::logging::events;
@@ -89,26 +89,41 @@ impl Menu {
 
 impl Menu {
     /// What the lounge and the stash show of what the player owns.
-    fn kit(&mut self, input: &Input, width: f32) {
+    ///
+    /// Returns what is written beside the tiles.
+    fn kit(&mut self, input: &Input, width: f32, delta: f32) -> Vec<Words> {
         let Locker {
             stash, catalogue, ..
         } = &mut self.locker;
         match self.pages.screen() {
-            Screen::Lounge(_) => self.pages.say(lounge::lines(&self.locker)),
+            Screen::Lounge(_) => {
+                self.pages.say(lounge::lines(&self.locker));
+                self.drag = Drag::default();
+                if let Some(view) = &mut self.view {
+                    view.show_worn(&self.locker, width);
+                }
+                return Vec::new();
+            }
             Screen::Stash => {
-                if self.drag.update(input, stash, catalogue) {
+                if self.drag.update(input, stash, catalogue, delta) {
                     self.locker.save();
+                    let manager = &self.stage.manager;
+                    let view = self.view.as_mut();
+                    let made = view.map(|view| view.refresh(&self.locker, manager));
+                    if let Some(Err(error)) = made {
+                        self.stage.fail(error);
+                    }
                 }
                 let (stash, catalogue) = (&self.locker.stash, &self.locker.catalogue);
                 let held = self.drag.held.map(|held| held.id);
-                let named = held.or_else(|| Drag::under(input.pointer, stash, catalogue));
+                let named = held.or_else(|| self.drag.under(input.pointer, stash, catalogue));
                 let name = named.and_then(|id| Some(looks(&stash.get(id)?.item.kind).name));
                 let hint = if held.is_some() { "R turns it" } else { "" };
                 self.pages.say(vec![name.unwrap_or("").into(), hint.into()]);
-                if let Some(view) = &mut self.view {
-                    view.show(&self.locker, &self.drag, input.pointer, width);
-                }
-                return;
+                let view = self.view.as_mut();
+                let words =
+                    view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
+                return words.unwrap_or_default();
             }
             _ => {}
         }
@@ -117,6 +132,7 @@ impl Menu {
         if let Some(view) = &mut self.view {
             view.clear();
         }
+        Vec::new()
     }
 }
 
@@ -142,7 +158,7 @@ impl SceneBehavior for Menu {
         if let Some(outcome) = self.pages.update(&input) {
             self.follow(outcome);
         }
-        self.kit(&input, width);
+        let words = self.kit(&input, width, delta);
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             if self.pages.screen().in_terminal() {
@@ -153,6 +169,9 @@ impl SceneBehavior for Menu {
             } else {
                 terminal.clear();
                 writing.show(&self.pages, &self.stage.settings(), self.time);
+                for Words { words, at, color } in words {
+                    writing.plain(&words, at.0, at.1, color);
+                }
             }
         }
         self.pictures.update(&self.pages, &self.session, self.time);

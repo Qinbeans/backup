@@ -19,9 +19,9 @@ flowchart LR
 | Kind | Holds |
 | --- | --- |
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
-| `ammo`, `magazine` | Damage, piercing, what fits what |
+| `ammo`, `magazine` | Damage, piercing, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
-| `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
+| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
 | `npc` | Health by limb, senses, movement, attacks with their wind-up, drops |
 | `wave` | Who comes, how many, from where, and how it grows |
 | `loot_table` | What a crate or body may hold, and how likely |
@@ -63,6 +63,24 @@ packs/core/
   "sounds": {"fire": "fire.ogg"}
 }
 ```
+
+A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
+
+```json
+{
+  "extends": "core:shotgun_base",
+  "id": "bernard",
+  "name": "Bernard",
+  "model": "bernard.vox",
+  "tube": {"holds": 5, "shells": ["core:shells"]},
+  "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330}
+}
+```
+
+A gun lists the `places` it has for attachments, with what fits each, and in `comes_with` what
+is fitted at first. The attachment says what it multiplies in `changes`, such as
+`{"shell_ms": 0.65}`. In `recoil`, `jump` and `push` are only what is seen of the gun: how far
+it tips up and comes back.
 
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 

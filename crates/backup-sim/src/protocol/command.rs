@@ -13,12 +13,18 @@ pub struct Command {
     pub yaw: Turn,
     /// How far up they look, from the horizon.
     pub pitch: Turn,
+    /// Lean over: 1 to the right, -1 to the left.
+    pub lean: i8,
     /// Bring the eye to the sights.
     pub aiming: bool,
-    /// The trigger is held. Each shot takes a new pull.
+    /// The trigger is held. Each shot takes a new pull, unless the weapon is automatic.
     pub fire: bool,
-    /// The key to reload is held. A short press reloads, a long one checks the magazine.
+    /// The key for the next way to fire is held.
+    pub mode: bool,
+    /// The key to reload is held. A short press reloads, a long one checks what is loaded.
     pub reload: bool,
+    /// The key to look the weapon over is held.
+    pub look_over: bool,
     /// The weapon to have out: 0 or 1.
     pub weapon: u8,
 }

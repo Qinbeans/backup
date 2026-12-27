@@ -34,6 +34,16 @@ pub struct Kind {
     pub holds: Option<Size>,
     /// The kind that feeds it, for a weapon.
     pub fed_by: Option<String>,
+    /// The places on it for other things.
+    pub mounts: Vec<Mount>,
+}
+
+/// A place on a thing where another one can be fitted, such as for a sight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mount {
+    pub name: String,
+    /// The kinds that go there.
+    pub takes: Vec<String>,
 }
 
 /// One thing somebody owns.
@@ -53,6 +63,12 @@ impl Catalogue {
 
     pub fn kind(&self, item: &Item) -> Option<&Kind> {
         self.0.get(&item.kind)
+    }
+
+    /// Whether there is anything that it can be fitted to.
+    pub fn is_fitted(&self, item: &Item) -> bool {
+        let mut mounts = self.0.values().flat_map(|kind| &kind.mounts);
+        mounts.any(|mount| mount.takes.contains(&item.kind))
     }
 
     /// How much room a thing takes. Always ask here and not its kind: a folded stock or a

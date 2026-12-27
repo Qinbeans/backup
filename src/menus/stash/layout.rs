@@ -1,7 +1,7 @@
 //! Where everything on the stash screen is, in pixels of the small picture. It fits in 320
 //! by 240, which is the narrowest there is.
 
-use backup_sim::stash::{Catalogue, Grid, Item, Place, Size, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Slot, Stash};
 
 pub use crate::menus::boxes::Area;
 
@@ -34,11 +34,33 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     (area, name)
 }
 
-/// What a thing covers on the screen.
-pub fn area(item: &Item, place: Place, catalogue: &Catalogue) -> Option<Area> {
+/// Where the name of the selected gun is, and under it a line for each of its places.
+pub const SELECTED: (f32, f32) = (252.0, 117.0);
+const MOUNT: f32 = 17.0;
+
+/// One of the places on the selected gun.
+pub fn mount(at: u8) -> Area {
+    Area {
+        x: SELECTED.0,
+        y: SELECTED.1 + 13.0 + f32::from(at) * MOUNT,
+        wide: 2.0 * TILE,
+        high: TILE,
+    }
+}
+
+/// What a thing covers on the screen. What is fitted to another is only seen by itself if
+/// that one is `selected`.
+pub fn area(
+    item: &Item,
+    place: Place,
+    selected: Option<Id>,
+    catalogue: &Catalogue,
+) -> Option<Area> {
     let size = catalogue.size(item)?;
     Some(match place {
         Place::Worn(place) => slot(place).0,
+        Place::Fitted { to, at } if selected == Some(to) => mount(at),
+        Place::Fitted { .. } => return None,
         Place::Tiles {
             grid: name,
             x,

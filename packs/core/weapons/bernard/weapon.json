@@ -1,0 +1,8 @@
+{
+  "extends": "core:shotgun_base",
+  "id": "bernard",
+  "name": "Bernard",
+  "model": "bernard.vox",
+  "tube": {"holds": 5, "shells": ["core:shells"]},
+  "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330}
+}

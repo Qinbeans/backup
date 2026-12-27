@@ -1,0 +1,8 @@
+{
+  "_": "What one shell throws, and how many shells one tile holds. Its damage will be here too.",
+  "id": "shells",
+  "name": "Shells",
+  "calibre": "core:12g",
+  "pellets": 9,
+  "stack": 20
+}

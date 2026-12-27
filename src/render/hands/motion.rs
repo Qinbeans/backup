@@ -1,19 +1,24 @@
 //! Which moment of which clip a gun shows, worked out from the rules: they own the timing,
-//! and clips are stretched to fit. They are held at about 12 poses a second, like everything
-//! that is animated.
+//! and clips are stretched to fit.
 
 use anyhow::Result;
 use backup_sim::STEP;
 use backup_sim::player::{Hands, Magazine, Stage};
 
-use crate::content::models::{Piece, Placed, Shape};
+use crate::content::models::{Clip, Piece, Placed, Shape};
 
-/// Steps of the rules for which a pose is held.
+/// Steps of the rules for which the poses of a shot are held: about 12 in a second.
 const HELD: u16 = 5;
 
 const MAGAZINE_OUT: &str = "magazine_out";
 const MAGAZINE_IN: &str = "magazine_in";
 const SLIDE_FORWARD: &str = "slide_forward";
+
+/// Voxels that a magazine goes further down than in its clip, and the seconds of the clip
+/// before and after that. It has to be out of sight where one takes the place of another,
+/// also when the gun is up at the eye.
+const SINKS: f32 = 72.0;
+const SINKS_FOR: f32 = 0.3;
 
 /// What moves on a gun at a moment.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -29,73 +34,146 @@ pub struct Motion {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Moment {
     clip: &'static str,
+    kind: Kind,
     when: When,
+}
+
+/// Movements that follow each other within a kind belong together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Fire,
+    Reload,
+    Check,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum When {
-    /// The clip runs at its own pace.
-    Seconds(f32),
+    /// So many steps after a shot.
+    Fired(u16),
     /// Part of the way from one marker to another, or from the start or to the end.
     Between(Option<&'static str>, Option<&'static str>, f32),
 }
 
 impl Motion {
     /// `fired` is the number of steps since the last shot from this gun, and whether that
-    /// left the slide back.
-    pub fn of(hands: &Hands, fired: Option<(u64, bool)>) -> Self {
+    /// left the slide back. `doing` is what hands do with it, and how much of that is done.
+    pub fn of(hands: &Hands, fired: Option<(u64, bool)>, doing: Option<(Stage, f32)>) -> Self {
         let open = hands.loaded(hands.out()).is_some_and(|l| !l.chambered);
         Self {
             open,
-            clip: doing(hands, open).or_else(|| firing(fired?)),
+            clip: doing
+                .and_then(|(stage, part)| handling(stage, part, open))
+                .or_else(|| firing(fired?)),
             magazine: hands.magazine(),
         }
     }
 
-    /// Where the pieces of a gun are.
+    pub fn fires(&self) -> bool {
+        self.kind() == Some(Kind::Fire)
+    }
+
+    pub fn reloads(&self) -> bool {
+        self.kind() == Some(Kind::Reload)
+    }
+
+    /// Whether it is the same movement as before, only later.
+    pub fn goes_on_from(&self, before: &Self) -> bool {
+        self.kind() == before.kind()
+    }
+
+    fn kind(&self) -> Option<Kind> {
+        self.clip.map(|moment| moment.kind)
+    }
+
+    /// How each piece of a gun is moved.
     pub fn place(&self, gun: &Shape) -> Vec<Placed> {
-        // Clips are checked when a gun is loaded, and others have none.
+        // Clips are checked when a gun is loaded, and some guns have none.
         let now = self.clip.and_then(|moment| {
             let clip = gun.clip(moment.clip).ok()?;
             Some((clip, seconds(gun, moment).ok()?))
         });
         let fired = gun.clip("fire_last").ok().filter(|_| self.open);
-        gun.placed(|piece: &Piece| {
+        let sunk = now.map_or(0.0, |(clip, at)| sunk(clip, at));
+        let place = |piece: &Piece| {
             let moved = now.and_then(|(clip, at)| clip.moved(&piece.name, at));
             let open = || fired.and_then(|clip| clip.moved(&piece.name, clip.seconds()));
-            moved.or_else(open).unwrap_or(Placed::AT_REST)
-        })
+            let mut placed = moved.or_else(open).unwrap_or(Placed::AT_REST);
+            if Belongs::of(piece) == Belongs::ToMagazine {
+                placed.by.y -= sunk;
+            }
+            placed
+        };
+        gun.pieces.iter().map(place).collect()
+    }
+
+    /// Move a magazine that is let go of to where it is out of sight.
+    pub fn drop_magazine(&self, gun: &Shape, moved: &mut [Placed]) {
+        let Ok(clip) = gun.clip("reload") else { return };
+        let Ok(out) = clip.marker(MAGAZINE_OUT) else {
+            return;
+        };
+        for (piece, moved) in gun.pieces.iter().zip(moved) {
+            if Belongs::of(piece) == Belongs::ToMagazine {
+                *moved = clip.moved(&piece.name, out).unwrap_or(*moved);
+                moved.by.y -= SINKS;
+            }
+        }
     }
 }
 
-/// The clip runs from its start, at its own pace. It is so short that it would hardly be
-/// seen otherwise, so it is always a pose ahead: the slide is back at once.
+/// The clip runs at its own pace. It is so short that it would hardly be seen otherwise, so
+/// it begins in its middle: the slide is back at once.
 fn firing((steps, last): (u64, bool)) -> Option<Moment> {
-    let pose = steps / u64::from(HELD) + 1;
-    (pose <= 2).then(|| Moment {
+    let steps = u16::try_from(steps)
+        .ok()
+        .filter(|steps| *steps < HELD * 2)?;
+    Some(Moment {
         clip: if last { "fire_last" } else { "fire" },
-        when: When::Seconds((pose * u64::from(HELD)) as f32 * STEP),
+        kind: Kind::Fire,
+        when: When::Fired(steps),
     })
 }
 
-fn doing(hands: &Hands, open: bool) -> Option<Moment> {
-    let doing = hands.doing()?;
-    let part = f32::from(doing.done / HELD * HELD) / f32::from(doing.takes);
+/// How much further down a magazine is at a moment of a clip, in voxels.
+fn sunk(clip: &Clip, at: f32) -> f32 {
+    let Ok(out) = clip.marker(MAGAZINE_OUT) else {
+        return 0.0;
+    };
+    let near = (1.0 - (at - out).abs() / SINKS_FOR).max(0.0);
+    SINKS * near * near * (3.0 - 2.0 * near)
+}
+
+fn handling(stage: Stage, part: f32, open: bool) -> Option<Moment> {
     let reload = if open { "reload_empty" } else { "reload" };
-    let (clip, from, to) = match doing.stage {
+    let (clip, from, to) = match stage {
         Stage::MagazineOut => (reload, None, Some(MAGAZINE_OUT)),
         Stage::MagazineIn => (reload, Some(MAGAZINE_OUT), Some(MAGAZINE_IN)),
         Stage::SlideForward => ("reload_empty", Some(MAGAZINE_IN), Some(SLIDE_FORWARD)),
         Stage::Check => ("check_magazine", None, None),
+        // The whole gun moves.
+        Stage::Shell | Stage::Pump | Stage::LookOver => return None,
     };
-    let when = When::Between(from, to, part);
-    Some(Moment { clip, when })
+    Some(Moment {
+        clip,
+        kind: if stage == Stage::Check {
+            Kind::Check
+        } else {
+            Kind::Reload
+        },
+        when: When::Between(from, to, part),
+    })
 }
 
-fn seconds(gun: &Shape, Moment { clip, when }: Moment) -> Result<f32> {
+fn seconds(gun: &Shape, Moment { clip, when, .. }: Moment) -> Result<f32> {
     let clip = gun.clip(clip)?;
     Ok(match when {
-        When::Seconds(seconds) => seconds.min(clip.seconds()),
+        When::Fired(steps) => {
+            // Shots may follow faster than poses are held, and the bolt has to be seen moving.
+            let short = clip.seconds() < f32::from(HELD) * STEP;
+            let back = if short { HELD / 2 } else { HELD };
+            let end = if steps < back { 0.5 } else { 1.0 };
+            clip.seconds() * end
+        }
         When::Between(from, to, part) => {
             let from = from.map_or(Ok(0.0), |name| clip.marker(name))?;
             let to = to.map_or(Ok(clip.seconds()), |name| clip.marker(name))?;
@@ -104,7 +182,7 @@ fn seconds(gun: &Shape, Moment { clip, when }: Moment) -> Result<f32> {
     })
 }
 
-/// Whether a gun that can be fired has every clip and marker it takes.
+/// Whether a gun that has clips has every one, with every marker, that it takes.
 pub fn check(gun: &Shape) -> Result<()> {
     for (clip, markers) in [
         ("fire", &[][..]),
@@ -184,12 +262,16 @@ mod tests {
         assert!(!Belongs::ToMagazine.is_seen(None) && Belongs::ToGun.is_seen(None));
     }
 
-    /// The slide of the G9 is this far back, in voxels.
+    /// A piece of a gun is this far back, in voxels.
+    fn back(gun: &str, piece: &str, motion: Motion) -> f32 {
+        let gun = Shape::load(gun).unwrap();
+        check(&gun).unwrap();
+        let number = gun.pieces.iter().position(|p| p.name == piece);
+        motion.place(&gun)[number.unwrap()].by.z
+    }
+
     fn slide(motion: Motion) -> f32 {
-        let g9 = Shape::load("weapons/g9").unwrap();
-        check(&g9).unwrap();
-        let number = g9.piece_with("sight").unwrap();
-        motion.place(&g9)[number].by.z
+        back("weapons/g9", "slide", motion)
     }
 
     #[test]
@@ -206,6 +288,18 @@ mod tests {
             near(after(steps, false), back);
             near(after(steps, true), 16.0);
         }
+        // The next shot of the SMG9 comes after four steps.
+        let bolt = |steps| {
+            let motion = Motion {
+                clip: firing((steps, false)),
+                ..Motion::default()
+            };
+            back("weapons/smg9", "bolt", motion)
+        };
+        near(bolt(0), 20.0);
+        near(bolt(1), 20.0);
+        near(bolt(2), 0.0);
+        near(bolt(3), 0.0);
     }
 
     #[test]
@@ -215,6 +309,7 @@ mod tests {
                 open: true,
                 clip: Some(Moment {
                     clip: "reload_empty",
+                    kind: Kind::Reload,
                     when: When::Between(None, Some(to), part),
                 }),
                 magazine: None,

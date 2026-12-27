@@ -43,6 +43,8 @@ pub struct Keys {
     back: bool,
     left: bool,
     right: bool,
+    lean_left: bool,
+    lean_right: bool,
 }
 
 /// A key or button of which no press is lost, however short, and none is taken over from a
@@ -70,7 +72,9 @@ impl Press {
 pub struct Weapons {
     pub aiming: bool,
     fire: Press,
+    mode: Press,
     reload: Press,
+    look_over: Press,
     /// The one to have out.
     pub out: u8,
 }
@@ -92,9 +96,13 @@ impl Weapons {
         let pressed = manager.is_mouse_button_pressed(button);
         self.fire
             .read(pressed, manager.is_mouse_button_down(button));
-        let key = keys::RELOAD;
-        let pressed = manager.is_key_pressed(key);
-        self.reload.read(pressed, manager.is_key_down(key));
+        for (press, key) in [
+            (&mut self.mode, keys::FIRE_MODE),
+            (&mut self.reload, keys::RELOAD),
+            (&mut self.look_over, keys::LOOK_OVER),
+        ] {
+            press.read(manager.is_key_pressed(key), manager.is_key_down(key));
+        }
         for (weapon, key) in (0..).zip(keys::WEAPONS) {
             if manager.is_key_pressed(key) {
                 self.out = weapon;
@@ -104,12 +112,28 @@ impl Weapons {
 
     /// To be called after a step, which has seen every press until now.
     pub fn seen(&mut self) {
-        (self.fire.new, self.reload.new) = (false, false);
+        self.presses()
+            .into_iter()
+            .for_each(|press| press.new = false);
+    }
+
+    fn presses(&mut self) -> [&mut Press; 4] {
+        let Self {
+            fire,
+            mode,
+            reload,
+            look_over,
+            aiming: _,
+            out: _,
+        } = self;
+        [fire, mode, reload, look_over]
     }
 
     /// Let go of everything, because a menu is opened.
     pub fn let_go(&mut self) {
-        (self.fire, self.reload) = Default::default();
+        self.presses()
+            .into_iter()
+            .for_each(|press| *press = Press::default());
     }
 
     fn aim(&mut self, pressed: bool, down: bool, stays: bool) {
@@ -124,6 +148,8 @@ impl Keys {
             back: manager.is_key_down(keys::BACK),
             left: manager.is_key_down(keys::LEFT),
             right: manager.is_key_down(keys::RIGHT),
+            lean_left: manager.is_key_down(keys::LEANING[0]),
+            lean_right: manager.is_key_down(keys::LEANING[1]),
         }
     }
 
@@ -133,9 +159,12 @@ impl Keys {
             right: i8::from(self.right) - i8::from(self.left),
             yaw: Turn::from_degrees(aim.yaw),
             pitch: Turn::from_degrees(aim.pitch),
+            lean: i8::from(self.lean_right) - i8::from(self.lean_left),
             aiming: weapons.aiming,
             fire: weapons.fire.is_on(),
+            mode: weapons.mode.is_on(),
             reload: weapons.reload.is_on(),
+            look_over: weapons.look_over.is_on(),
             weapon: weapons.out,
         }
     }
@@ -162,10 +191,11 @@ mod tests {
             forward: true,
             back: true,
             right: true,
-            left: false,
+            lean_left: true,
+            ..Keys::default()
         };
         let command = keys.command(&Aim::new(90.0, 45.0), Weapons::default());
-        assert_eq!((command.forward, command.right), (0, 1));
+        assert_eq!((command.forward, command.right, command.lean), (0, 1, -1));
         assert_eq!(command.yaw, Turn::from_degrees(90.0));
         assert_eq!(command.pitch, Turn::from_degrees(45.0));
     }

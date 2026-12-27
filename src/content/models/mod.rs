@@ -7,11 +7,12 @@ mod rig;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use backup_sim::level::Cell;
 use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 
+use super::kit::Gun;
 use super::pack::file;
 use crate::config::paths;
 use crate::render::voxel::Model;
@@ -97,18 +98,22 @@ impl Shape {
         self.points.get(point).map(|(piece, _)| *piece)
     }
 
+    /// Whether it has any clips to move in.
+    pub fn is_animated(&self) -> bool {
+        !self.clips.is_empty()
+    }
+
     pub fn clip(&self, name: &str) -> Result<&Clip> {
         self.clips
             .get(name)
             .with_context(|| format!("there is no clip {name}"))
     }
 
-    /// Where every piece is, in voxels of the whole. `moved` tells how one is turned around
+    /// Where every piece is, in voxels of the whole. `moved` tells how each is turned around
     /// its joint and moved, before what it is on moves it too.
-    pub fn placed(&self, moved: impl Fn(&Piece) -> Placed) -> Vec<Placed> {
+    pub fn placed(&self, moved: &[Placed]) -> Vec<Placed> {
         let mut all: Vec<Placed> = Vec::with_capacity(self.pieces.len());
-        for piece in &self.pieces {
-            let Placed { turn, by } = moved(piece);
+        for (piece, &Placed { turn, by }) in self.pieces.iter().zip(moved) {
             let by = by + piece.joint - turn.turn(piece.joint);
             let own = Placed { turn, by };
             all.push(piece.parent.map_or(own, |parent| own.on(all[parent])));
@@ -136,6 +141,32 @@ pub fn load(folder: &str) -> Result<Model> {
         .whole())
 }
 
+/// A gun for looking at, with what is on it.
+pub fn with_fitted(gun: &Gun) -> Result<Model> {
+    let shape = Shape::load(gun.folder)?;
+    let whole = shape.whole();
+    let mut all = vec![(whole, [0; 3])];
+    for (place, folder) in &gun.fitted {
+        let own = Shape::load(folder)?;
+        let (Some(spot), Some(foot)) = (shape.point(place), own.point(place)) else {
+            bail!("{folder} cannot be at {place} of {}", gun.folder);
+        };
+        let low = std::array::from_fn(|i| (spot[i] - foot[i]).round() as i32);
+        all.push((own.whole(), low));
+    }
+    // What sticks out needs room too.
+    let first: Cell = std::array::from_fn(|i| all.iter().map(|(_, low)| low[i]).min().unwrap_or(0));
+    let size = std::array::from_fn(|i| {
+        let ends = all.iter().map(|(model, low)| low[i] + model.size()[i]);
+        ends.max().unwrap_or(0) - first[i]
+    });
+    let moved = |low: Cell| std::array::from_fn(|i| low[i] - first[i]);
+    Ok(Model::together(
+        size,
+        all.iter().map(|(model, low)| (model, moved(*low))),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +175,7 @@ mod tests {
     fn a_muzzle_is_at_the_front() {
         let smg9 = Shape::load("weapons/smg9").unwrap();
         assert_eq!(smg9.point("muzzle").unwrap()[2], 0.0);
+        assert!(smg9.is_animated());
         assert!(smg9.point("handle").is_none());
     }
 
@@ -179,7 +211,8 @@ mod tests {
             let number = g9.pieces.iter().position(|p| p.name == piece);
             let number = number.unwrap();
             let at = g9.pieces[number].joint + away;
-            g9.placed(still)[number].put(at) - at
+            let moved: Vec<_> = g9.pieces.iter().map(still).collect();
+            g9.placed(&moved)[number].put(at) - at
         };
         let slide = goes("fire_last", "slide", Vec3::ZERO, 0.12);
         assert_eq!(slide, Vec3::new(0.0, 0.0, 16.0), "back, towards the eye");
@@ -194,5 +227,19 @@ mod tests {
         }
         let back = goes("reload", "magazine", below, clip.seconds());
         assert!(back.length() < 1e-3, "{back:?}");
+    }
+
+    #[test]
+    fn a_sight_is_seen_on_top_of_its_gun() {
+        let plain = Gun::plain("weapons/g9");
+        let with = plain.clone().with("sight", "items/red_dot");
+        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun).unwrap().size());
+        let dot = load("items/red_dot").unwrap().size();
+        assert!(
+            with[1] > plain[1] && with[1] <= plain[1] + dot[1],
+            "{with:?}"
+        );
+        assert_eq!(with[2], plain[2], "but not longer");
+        assert!(with_fitted(&Gun::plain("weapons/g9").with("side", "items/red_dot")).is_err());
     }
 }

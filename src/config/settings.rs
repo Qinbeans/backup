@@ -21,6 +21,8 @@ pub struct Settings {
     pub bob: f32,
     /// Aim until the button is pressed again, and not only while it is held.
     pub aim_stays: bool,
+    /// Tilt the view when leaning. It makes some people ill.
+    pub lean_tilts: bool,
 }
 
 impl Default for Settings {
@@ -33,6 +35,7 @@ impl Default for Settings {
             swim: 1.0,
             bob: 1.0,
             aim_stays: false,
+            lean_tilts: true,
         }
     }
 }
@@ -48,6 +51,7 @@ impl Settings {
             swim: self.swim.clamp(0.0, 1.0),
             bob: self.bob.clamp(0.0, 1.0),
             aim_stays: self.aim_stays,
+            lean_tilts: self.lean_tilts,
         }
     }
 

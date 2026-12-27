@@ -21,7 +21,7 @@ use crate::menus::input::Input;
 use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::Screen;
 use crate::menus::{self, Writing};
-use crate::render::hands::{Fitted, Hands, Holding, Motion};
+use crate::render::hands::{Hands, Holding, Motion};
 use crate::render::level::{self, Lights, Marks};
 use crate::render::view;
 use crate::stage::Stage;
@@ -30,6 +30,9 @@ pub const NAME: &str = "raid";
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
+
+/// Degrees that the view tilts when leaning over all the way.
+const ROLL: f32 = 10.0;
 
 /// Where to start instead of the level's own place, in metres and degrees.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,8 +53,6 @@ pub struct Setup {
     pub start: Option<Start>,
     /// Open its menu at once.
     pub paused: bool,
-    /// Put the red dot on the guns that have a place for it.
-    pub red_dot: bool,
     /// Keep aiming, to look at it.
     pub aiming: bool,
     /// Play by itself.
@@ -66,7 +67,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         kit,
         start,
         paused,
-        red_dot,
         aiming,
         script,
     } = setup;
@@ -91,11 +91,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let name = format!("test room {seed}");
     level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
-    let fitted = Fitted {
-        red_dot,
-        ..Fitted::default()
-    };
-    let hands = Hands::new(kit.weapons, fitted, manager)?;
+    let hands = Hands::new(&kit.weapons, manager)?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
@@ -111,7 +107,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             script,
             recoil: Recoil::default(),
             effects: Effects::default(),
-            casing: None,
+            casing: false,
             marks,
             raid,
             clock: Clock::default(),
@@ -157,8 +153,8 @@ struct Playing {
     script: Option<Script>,
     recoil: Recoil,
     effects: Effects,
-    /// The shot whose casing has yet to be thrown out.
-    casing: Option<u32>,
+    /// Whether a casing has yet to be thrown out.
+    casing: bool,
     marks: Marks,
     lights: Lights,
     camera: Camera3D,
@@ -248,21 +244,18 @@ impl Playing {
                 Event::Bumped { speed } => {
                     tracing::debug!(event = events::PLAYER_BUMPED, speed_mps = speed);
                 }
-                Event::Fired {
-                    weapon,
-                    hit,
-                    kick,
-                    last,
-                    ..
-                } => {
+                Event::Fired { weapon, kick, last } => {
                     self.recoil.add(kick);
-                    self.casing = self.effects.flash(step);
+                    tracing::debug!(event = events::SHOT_FIRED, weapon, last);
+                }
+                Event::Struck { hit } => {
                     let marked = self.marks.add(&hit, &self.lights, &self.stage.manager);
                     if let Err(error) = marked {
                         self.stage.fail(error);
                     }
-                    tracing::debug!(event = events::SHOT_FIRED, weapon, block = ?hit.block, last);
+                    tracing::trace!(event = events::SHOT_STRUCK, block = ?hit.block);
                 }
+                Event::Ejected => self.casing = true,
                 Event::DryFired => tracing::debug!(event = events::DRY_FIRED),
                 Event::Handled { stage } => {
                     tracing::debug!(event = events::GUN_HANDLED, stage = ?stage);
@@ -270,13 +263,18 @@ impl Playing {
                 Event::Checked { magazine } => {
                     tracing::debug!(event = events::MAGAZINE_CHECKED, magazine = ?magazine);
                 }
-                Event::NoMagazine => tracing::debug!(event = events::NO_MAGAZINE),
+                Event::ModeChanged { mode } => {
+                    tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
+                }
+                Event::Refused { why } => {
+                    tracing::debug!(event = events::GUN_REFUSED, why = ?why);
+                }
             }
         }
         context::set_step(self.raid.snapshot().step);
     }
 
-    fn show(&mut self) {
+    fn show(&mut self, delta: f32) {
         let settings = self.stage.settings();
         let (before, now) = (self.before.player, self.raid.snapshot().player);
         let step = self.raid.snapshot().step;
@@ -285,7 +283,20 @@ impl Playing {
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
         self.camera.set_fovy(settings.field_of_view * closer);
         // Straight from the mouse and not from the rules, so that aiming never lags.
-        view::aim(&self.camera, eye, looking.yaw, looking.pitch);
+        let over = between(before.leaning.over(), now.leaning.over(), part);
+        let roll = if settings.lean_tilts {
+            over * ROLL
+        } else {
+            0.0
+        };
+        view::aim(&self.camera, eye, looking.yaw, looking.pitch, roll);
+        // As far as it has come, also between two steps.
+        let doing = now.hands.doing().map(|doing| {
+            let done = (f32::from(doing.done) - 1.0 + part).max(0.0);
+            (doing.stage, done / f32::from(doing.takes))
+        });
+        let fired = self.effects.fired(step, now.hands.out());
+        let ejects = std::mem::take(&mut self.casing).then(|| self.effects.shots());
         let holding = Holding {
             out: now.hands.out().into(),
             raised: if before.hands.out() == now.hands.out() {
@@ -294,25 +305,25 @@ impl Playing {
                 now.hands.raised()
             },
             aimed,
+            aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
             swing: now.velocity.length() / WALK_SPEED * settings.bob,
             thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
             above: between(before.hands.above(), now.hands.above(), part),
-            working: self.effects.working(),
+            doing,
             nudged: self.effects.nudged(),
-            motion: Motion::of(&now.hands, self.effects.fired(step, now.hands.out())),
+            motion: Motion::of(&now.hands, fired, doing),
             flash: self.effects.flash(step),
+            ejects,
         };
-        if let Some(shot) = self.casing.take() {
-            self.hands.eject(holding, shot);
-        }
         let flash = self.effects.light(step);
         self.stage.shader.flash(flash);
         // The gun is behind its own flash, and only catches some of it.
         let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
         let light = light.map(|channel| channel + flash * 0.5);
         let manager = &self.stage.manager;
-        self.hands.show(holding, light, &settings.look(), manager);
+        let look = settings.look();
+        self.hands.show(holding, delta, light, &look, manager);
         if let Some(writing) = &mut self.writing {
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
@@ -362,11 +373,9 @@ impl SceneBehavior for Playing {
             self.step(keys);
         }
         self.recoil.push(&mut self.aim, delta);
-        let busy = self.raid.snapshot().player.hands.doing().is_some();
-        self.effects.update(delta, busy);
-        self.hands.update(delta);
+        self.effects.update(delta);
         self.marks.update(delta);
-        self.show();
+        self.show(delta);
         self.stage.frame(delta);
         scene.update_children(delta, manager);
     }

@@ -1,0 +1,136 @@
+//! Guns and somebody to try them out, for tests.
+
+use super::{Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Shot, Weapon};
+use crate::protocol::{Command, Event};
+use crate::utils::angle::Turn;
+
+const MAGAZINE: Magazine = Magazine {
+    kind: 0,
+    holds: 5,
+    rounds: 5,
+};
+pub const PISTOL: Weapon = Weapon {
+    aim_steps: 10,
+    magazine: MAGAZINE,
+    loading: Loading::Magazines {
+        out: 30,
+        back_in: 40,
+        slide_forward: 20,
+    },
+    modes: [Some(Mode::Single), None],
+    between_shots: 9,
+    recoil: Recoil {
+        up: 200,
+        side: 50,
+        recover: 10,
+    },
+    spread: [300, 20],
+    pellets: 1,
+    pattern: 0,
+    check: 50,
+};
+pub const AUTOMATIC: Weapon = Weapon {
+    modes: [Some(Mode::Automatic), Some(Mode::Single)],
+    between_shots: 4,
+    ..PISTOL
+};
+pub const PUMP: Weapon = Weapon {
+    magazine: Magazine {
+        kind: 0,
+        holds: 3,
+        rounds: 3,
+    },
+    loading: Loading::Shells { each: 15, pump: 24 },
+    pellets: 9,
+    pattern: 100,
+    ..PISTOL
+};
+
+pub const NOTHING: Command = Command {
+    forward: 0,
+    right: 0,
+    yaw: Turn(0),
+    pitch: Turn(0),
+    lean: 0,
+    aiming: false,
+    fire: false,
+    mode: false,
+    reload: false,
+    look_over: false,
+    weapon: 0,
+};
+pub const FIRE: Command = Command {
+    fire: true,
+    ..NOTHING
+};
+pub const RELOAD: Command = Command {
+    reload: true,
+    ..NOTHING
+};
+pub const AIM: Command = Command {
+    aiming: true,
+    ..NOTHING
+};
+pub const OTHER: Command = Command {
+    weapon: 1,
+    ..NOTHING
+};
+
+pub struct Range {
+    pub hands: Hands,
+    pub shots: Vec<Shot>,
+    pub events: Vec<Event>,
+}
+
+impl Range {
+    /// With two pistols, and magazines with this many rounds.
+    pub fn new(spares: &[u8]) -> Self {
+        Self::with([PISTOL; 2], spares)
+    }
+
+    /// There are four shells too.
+    pub fn with(weapons: [Weapon; 2], spares: &[u8]) -> Self {
+        let spares = spares.iter().map(|&rounds| Magazine { rounds, ..MAGAZINE });
+        let hands = Hands::new(&Loadout {
+            weapons: weapons.map(Some),
+            magazines: Magazines::new(spares),
+            shells: [4, 0],
+        });
+        let mut range = Self {
+            hands,
+            shots: Vec::new(),
+            events: Vec::new(),
+        };
+        range.go(NOTHING, 20);
+        range
+    }
+
+    pub fn go(&mut self, command: Command, steps: u16) {
+        for _ in 0..steps {
+            let shot = self.hands.step(&command, &mut self.events);
+            self.shots.extend(shot);
+        }
+    }
+
+    pub fn click(&mut self) {
+        self.go(FIRE, 2);
+        self.go(NOTHING, 10);
+    }
+
+    pub fn tap(&mut self) {
+        self.go(RELOAD, 3);
+        self.go(NOTHING, 1);
+    }
+
+    /// Whether the first weapon has a round to fire, and how many are in its magazine.
+    pub fn inside(&self) -> (bool, Option<u8>) {
+        let loaded = self.hands.loaded(0).unwrap();
+        (loaded.chambered, loaded.magazine.map(|m| m.rounds))
+    }
+
+    pub fn spares(&self) -> Vec<u8> {
+        let mut all: Vec<_> = self.hands.magazines().iter().map(|m| m.rounds).collect();
+        all.sort_unstable();
+        all
+    }
+}

@@ -39,9 +39,10 @@ impl Raid {
         let player = &mut self.state.player;
         let shot = player.hands.step(command, &mut events);
         player.walk(&self.level, command, &mut events);
+        player.lean(&self.level, command);
         if let Some(shot) = shot {
             let eye = player.eye();
-            events.push(shooting::fire(&self.level, self.seed, shot, eye, command));
+            events.extend(shooting::fire(&self.level, self.seed, shot, eye, command));
         }
         events
     }

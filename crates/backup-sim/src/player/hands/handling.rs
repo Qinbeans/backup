@@ -1,19 +1,45 @@
-//! Firing, reloading and checking the magazine.
+//! Firing, loading, checking what is loaded and looking a gun over.
 
-use super::weapon::Action;
-use super::{Hands, Loaded, Magazine, Shot};
-use crate::protocol::{Command, Event};
+use super::weapon::{Loading, Mode, Weapon};
+use super::{Hands, Loaded, Magazine, Pressed, Shot};
+use crate::protocol::{Command, Event, Why};
 
-/// The key to reload checks the magazine instead when it is held for this many steps.
+/// The key to reload checks what is loaded instead when it is held for this many steps.
 const CHECK_AFTER: u16 = 18;
+/// Held on after that, or since another weapon was out, it does nothing more.
+const TAKEN: u16 = CHECK_AFTER + 1;
+/// Steps to bring a gun that was held aside back in line, before it can fire.
+pub const SETTLES: u16 = 7;
+/// Looking a gun over from both sides.
+const LOOKING_OVER: u16 = 150;
 
-/// The parts of a reload, and looking at the magazine.
+/// What hands do with a gun beside firing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     MagazineOut,
     MagazineIn,
     SlideForward,
+    /// One shell goes into the tube.
+    Shell,
+    /// The pump goes back and forth. The gun stays where it points.
+    Pump,
+    /// Looking how much is loaded.
     Check,
+    LookOver,
+}
+
+impl Stage {
+    /// Whether it is part of a reload, and not only a look.
+    fn loads(self) -> bool {
+        match self {
+            Self::MagazineOut | Self::MagazineIn | Self::SlideForward | Self::Shell => true,
+            Self::Pump | Self::Check | Self::LookOver => false,
+        }
+    }
+
+    fn only_looks(self) -> bool {
+        matches!(self, Self::Check | Self::LookOver)
+    }
 }
 
 /// A stage that has begun. Nothing about the gun changes until it is finished, so if it is
@@ -30,8 +56,8 @@ impl Loaded {
     /// The first round comes out of the magazine.
     pub(super) fn with(magazine: Magazine) -> Self {
         let mut loaded = Self {
-            chambered: false,
             magazine: Some(magazine),
+            ..Self::default()
         };
         loaded.chamber();
         loaded
@@ -44,6 +70,10 @@ impl Loaded {
             self.chambered = true;
         }
     }
+
+    fn rounds(&self) -> u8 {
+        self.magazine.map_or(0, |magazine| magazine.rounds)
+    }
 }
 
 impl Hands {
@@ -54,78 +84,166 @@ impl Hands {
         ready: bool,
         events: &mut Vec<Event>,
     ) -> Option<Shot> {
-        self.waiting |= command.fire && !self.trigger;
-        self.trigger = command.fire;
+        let Pressed {
+            fire,
+            aiming,
+            mode,
+            look_over,
+        } = self.before;
+        self.before = Pressed {
+            fire: command.fire,
+            aiming: command.aiming,
+            mode: command.mode,
+            look_over: command.look_over,
+        };
+        self.waiting |= command.fire && !fire;
         self.cooling = self.cooling.saturating_sub(1);
+        self.settling = self.settling.saturating_sub(1);
         let above = self.recovering;
         self.recovering = self.recovering.saturating_sub(1);
+        self.press(command);
 
-        let action = self.weapon(self.out).and_then(|weapon| weapon.action);
-        let Some(action) = action.filter(|_| ready) else {
-            self.doing = None;
-            self.waiting = false;
-            // A key that is held already does nothing once the weapon is out.
-            self.held = if command.reload { CHECK_AFTER } else { 0 };
+        let Some(weapon) = self.weapon(self.out) else {
+            if self.waiting || self.tapped {
+                events.push(Event::Refused { why: Why::NoWeapon });
+            }
+            (self.waiting, self.tapped) = (false, false);
             return None;
         };
-        let shot = self.fire(&action, above, events);
-        self.go_on(&action, events);
-        self.begin(command, &action, events);
+        if !ready {
+            self.break_off();
+            return None;
+        }
+        if command.mode && !mode {
+            self.change_mode(&weapon, events);
+        }
+        let looks = self.doing.is_some_and(|doing| doing.stage.only_looks());
+        if looks && command.aiming && !aiming {
+            self.break_off();
+        }
+        let shot = self.fire(command, &weapon, above, events);
+        self.go_on(&weapon, events);
+        self.begin(command.look_over && !look_over, &weapon, events);
         shot
+    }
+
+    /// Take the other weapon, once this one is put away.
+    pub(super) fn swap(&mut self, weapon: u8) {
+        self.out = weapon;
+        (self.aimed, self.recovering, self.settling) = (0, 0, 0);
+        // What was pressed was meant for this one.
+        (self.waiting, self.tapped) = (false, false);
+        self.held = if self.held > 0 { TAKEN } else { 0 };
     }
 
     fn inside(&mut self) -> &mut Loaded {
         &mut self.loaded[usize::from(self.out)]
     }
 
-    fn fire(&mut self, action: &Action, above: u16, events: &mut Vec<Event>) -> Option<Shot> {
-        if !self.waiting || self.cooling > 0 {
+    /// Stop what is being done. The gun has to come back in line first if it was held aside.
+    fn break_off(&mut self) {
+        if self.is_aside() {
+            self.settling = SETTLES;
+        }
+        self.doing = None;
+    }
+
+    fn change_mode(&mut self, weapon: &Weapon, events: &mut Vec<Event>) {
+        let modes = weapon.modes.iter().flatten().count().max(1) as u8;
+        let inside = self.inside();
+        inside.mode = (inside.mode + 1) % modes;
+        let mode = weapon.modes[usize::from(inside.mode)].unwrap_or(Mode::Single);
+        events.push(Event::ModeChanged { mode });
+    }
+
+    fn fire(
+        &mut self,
+        command: &Command,
+        weapon: &Weapon,
+        above: u16,
+        events: &mut Vec<Event>,
+    ) -> Option<Shot> {
+        let inside = *self.inside();
+        let automatic = weapon.modes[usize::from(inside.mode)] == Some(Mode::Automatic);
+        let goes_on =
+            automatic && command.fire && inside.chambered && self.doing.is_none() && !self.tapped;
+        if !self.waiting && !goes_on {
             return None;
         }
-        self.waiting = false;
-        if !self.inside().chambered {
+        let pumps = matches!(weapon.loading, Loading::Shells { .. });
+        // With a pump, there is something to fire once that has been worked.
+        let can = inside.chambered || (pumps && inside.rounds() > 0);
+        match self.doing.map(|doing| doing.stage) {
+            Some(Stage::Pump) => return None,
+            Some(stage) if stage.only_looks() || can => self.break_off(),
             // It does not break off a reload: that is what is needed now.
-            if self.doing.is_none() {
-                events.push(Event::DryFired);
+            Some(_) => {
+                self.waiting = false;
+                events.push(Event::Refused {
+                    why: Why::Reloading,
+                });
+                return None;
+            }
+            None => {}
+        }
+        if self.settling > 0 || self.cooling > 0 {
+            return None;
+        }
+        if !inside.chambered {
+            if !can {
+                self.waiting = false;
+                let why = match inside.magazine {
+                    None => Why::NoMagazine,
+                    Some(magazine) if magazine.rounds > 0 => Why::SlideBack,
+                    Some(_) => Why::Empty,
+                };
+                events.extend([Event::DryFired, Event::Refused { why }]);
             }
             return None;
         }
-        self.doing = None;
+        self.waiting = false;
         let inside = self.inside();
-        inside.chamber();
-        let last = !inside.chambered;
-        self.cooling = action.between_shots;
-        self.recovering = action.recoil.recover;
+        if pumps {
+            (inside.chambered, inside.spent) = (false, true);
+        } else {
+            inside.chamber();
+            events.push(Event::Ejected);
+        }
+        let last = !inside.chambered && inside.rounds() == 0;
+        // Held on, it clicks once when nothing more comes.
+        self.waiting = last && automatic;
+        self.cooling = weapon.between_shots;
+        self.recovering = weapon.recoil.recover;
         self.shots = self.shots.wrapping_add(1);
-        let [hip, aimed] = action.spread.map(u32::from);
-        let steps = u32::from(self.weapon(self.out)?.aim_steps.max(1));
+        let [hip, aimed] = weapon.spread.map(u32::from);
+        let steps = u32::from(weapon.aim_steps.max(1));
         let near = u32::from(self.aimed).min(steps);
-        let recover = u32::from(action.recoil.recover.max(1));
+        let recover = u32::from(weapon.recoil.recover.max(1));
         Some(Shot {
             number: self.shots,
             weapon: self.out,
-            recoil: action.recoil,
-            above: (u32::from(action.recoil.up) * u32::from(above) / recover) as u16,
+            recoil: weapon.recoil,
+            above: (u32::from(weapon.recoil.up) * u32::from(above) / recover) as u16,
             spread: ((hip * (steps - near) + aimed * near) / steps) as u16,
+            pellets: weapon.pellets,
+            pattern: weapon.pattern,
             last,
         })
     }
 
     /// Let what is being done take one more step.
-    fn go_on(&mut self, action: &Action, events: &mut Vec<Event>) {
+    fn go_on(&mut self, weapon: &Weapon, events: &mut Vec<Event>) {
         let Some(doing) = &mut self.doing else { return };
         doing.done += 1;
         let Doing { stage, done, takes } = *doing;
-        if stage == Stage::Check && done == takes.div_ceil(2) {
-            let magazine = self.inside().magazine;
-            events.push(Event::Checked {
-                magazine: magazine.map(Magazine::fullness),
-            });
+        if done == takes.div_ceil(2) {
+            self.halfway(stage, weapon, events);
         }
         if done < takes {
             return;
         }
         events.push(Event::Handled { stage });
+        let kind = weapon.magazine.kind;
         let next = match stage {
             Stage::MagazineOut => {
                 if let Some(magazine) = self.inside().magazine.take() {
@@ -134,64 +252,139 @@ impl Hands {
                 Some(Stage::MagazineIn)
             }
             Stage::MagazineIn => {
-                self.inside().magazine = self.magazines.take(action.magazine.kind);
+                self.inside().magazine = self.magazines.take(kind);
                 (!self.inside().chambered).then_some(Stage::SlideForward)
             }
-            Stage::SlideForward => {
+            Stage::Shell => {
+                if let Some(shells) = self.shells.get_mut(usize::from(kind)) {
+                    *shells = shells.saturating_sub(1);
+                }
+                if let Some(magazine) = &mut self.inside().magazine {
+                    magazine.rounds += 1;
+                }
+                self.next(weapon).ok()
+            }
+            Stage::SlideForward | Stage::Pump => {
                 self.inside().chamber();
                 None
             }
-            Stage::Check => None,
+            Stage::Check | Stage::LookOver => None,
         };
-        self.doing = next.map(|stage| Doing::new(stage, action));
+        match next {
+            Some(stage) => self.doing = Some(Doing::new(stage, weapon)),
+            None => self.break_off(),
+        }
     }
 
-    /// A short press of the key goes on with a reload, or begins one, and a long one checks
-    /// the magazine.
-    fn begin(&mut self, command: &Command, action: &Action, events: &mut Vec<Event>) {
+    /// Some things happen in the middle of a stage.
+    fn halfway(&mut self, stage: Stage, weapon: &Weapon, events: &mut Vec<Event>) {
+        match stage {
+            Stage::Check => {
+                let inside = *self.inside();
+                let seen = inside.magazine.map(|magazine| match weapon.loading {
+                    Loading::Magazines { .. } => magazine,
+                    // One looks into the chamber of these too.
+                    Loading::Shells { .. } => Magazine {
+                        holds: magazine.holds + 1,
+                        rounds: magazine.rounds + u8::from(inside.chambered),
+                        ..magazine
+                    },
+                });
+                events.push(Event::Checked {
+                    magazine: seen.map(Magazine::fullness),
+                });
+            }
+            Stage::Pump if self.inside().spent => {
+                self.inside().spent = false;
+                events.push(Event::Ejected);
+            }
+            _ => {}
+        }
+    }
+
+    /// Follow the key to reload: a short press goes on with a reload, or begins one, and a
+    /// long one checks what is loaded.
+    fn press(&mut self, command: &Command) {
         let before = self.held;
+        let stage = self.doing.map(|doing| doing.stage);
+        let loads = stage.is_some_and(Stage::loads);
+        if command.reload && before == 0 && stage.is_some_and(Stage::only_looks) {
+            self.break_off();
+        }
         self.held = match command.reload {
-            // Whatever is being done has to end first, and takes the press.
-            true if self.doing.is_some() => CHECK_AFTER,
+            // It is being done already, and that takes the press.
+            true if loads => TAKEN,
+            true if before == TAKEN => TAKEN,
             true => (before + 1).min(CHECK_AFTER),
             false => 0,
         };
+        self.tapped |= !command.reload && (1..CHECK_AFTER).contains(&before);
+        if loads {
+            self.tapped = false;
+        }
+    }
+
+    /// Begin the next thing to do, if there is one.
+    fn begin(&mut self, look_over: bool, weapon: &Weapon, events: &mut Vec<Event>) {
         if self.doing.is_some() {
             return;
         }
-        let stage = if command.reload {
-            let long = before < CHECK_AFTER && self.held == CHECK_AFTER;
-            long.then_some(Stage::Check)
-        } else {
-            let short = (1..CHECK_AFTER).contains(&before);
-            let next = short.then(|| self.next(action));
-            if next == Some(None) {
-                events.push(Event::NoMagazine);
+        let inside = *self.inside();
+        let pumps = matches!(weapon.loading, Loading::Shells { .. });
+        let stage = if pumps && !inside.chambered && inside.rounds() > 0 {
+            Some(Stage::Pump)
+        } else if self.waiting {
+            // The shot comes first.
+            None
+        } else if self.held == CHECK_AFTER {
+            self.held = TAKEN;
+            Some(Stage::Check)
+        } else if std::mem::take(&mut self.tapped) {
+            let next = self.next(weapon);
+            if let Err(why) = next {
+                events.push(Event::Refused { why });
             }
-            next.flatten()
+            next.ok()
+        } else {
+            look_over.then_some(Stage::LookOver)
         };
-        self.doing = stage.map(|stage| Doing::new(stage, action));
+        self.doing = stage.map(|stage| Doing::new(stage, weapon));
     }
 
-    /// What a reload has to do now, from however the gun was left.
-    fn next(&self, action: &Action) -> Option<Stage> {
+    /// What a reload has to do now, from however the gun was left, or why it does nothing.
+    fn next(&self, weapon: &Weapon) -> Result<Stage, Why> {
         let inside = self.loaded[usize::from(self.out)];
-        let has_spare = self.magazines.fullest(action.magazine.kind).is_some();
-        match inside.magazine {
-            Some(magazine) if !inside.chambered && magazine.rounds > 0 => Some(Stage::SlideForward),
-            Some(_) => has_spare.then_some(Stage::MagazineOut),
-            None => has_spare.then_some(Stage::MagazineIn),
+        let kind = weapon.magazine.kind;
+        let is_full = inside.rounds() >= weapon.magazine.holds;
+        match weapon.loading {
+            Loading::Shells { .. } if is_full => Err(Why::Full),
+            Loading::Shells { .. } if self.shells(kind) == 0 => Err(Why::NoShells),
+            Loading::Shells { .. } => Ok(Stage::Shell),
+            Loading::Magazines { .. } => {
+                let spare = self.magazines.fullest(kind).ok_or(Why::NoSpare);
+                match inside.magazine {
+                    Some(_) if !inside.chambered && inside.rounds() > 0 => Ok(Stage::SlideForward),
+                    Some(_) if is_full => Err(Why::Full),
+                    Some(_) => spare.map(|_| Stage::MagazineOut),
+                    None => spare.map(|_| Stage::MagazineIn),
+                }
+            }
         }
     }
 }
 
 impl Doing {
-    fn new(stage: Stage, action: &Action) -> Self {
-        let takes = match stage {
-            Stage::MagazineOut => action.reload.magazine_out,
-            Stage::MagazineIn => action.reload.magazine_in,
-            Stage::SlideForward => action.reload.slide_forward,
-            Stage::Check => action.reload.check,
+    fn new(stage: Stage, weapon: &Weapon) -> Self {
+        let takes = match (stage, weapon.loading) {
+            (Stage::Check, _) => weapon.check,
+            (Stage::LookOver, _) => LOOKING_OVER,
+            (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
+            (Stage::MagazineIn, Loading::Magazines { back_in, .. }) => back_in,
+            (Stage::SlideForward, Loading::Magazines { slide_forward, .. }) => slide_forward,
+            (Stage::Shell, Loading::Shells { each, .. }) => each,
+            (Stage::Pump, Loading::Shells { pump, .. }) => pump,
+            // No such stage is ever begun.
+            _ => 1,
         };
         Self {
             stage,
@@ -203,103 +396,11 @@ impl Doing {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Fullness, Loadout, Magazines, Recoil, Reload, Weapon};
+    use super::super::range::*;
+    use super::super::{Fullness, Weapon};
     use super::*;
 
-    const MAGAZINE: Magazine = Magazine {
-        kind: 0,
-        holds: 5,
-        rounds: 5,
-    };
-    const GUN: Weapon = Weapon {
-        aim_steps: 10,
-        action: Some(Action {
-            magazine: MAGAZINE,
-            between_shots: 9,
-            recoil: Recoil {
-                up: 200,
-                side: 50,
-                recover: 10,
-            },
-            spread: [300, 20],
-            reload: Reload {
-                magazine_out: 30,
-                magazine_in: 40,
-                slide_forward: 20,
-                check: 50,
-            },
-        }),
-    };
-    const NOTHING: Command = Command {
-        forward: 0,
-        right: 0,
-        yaw: crate::utils::angle::Turn(0),
-        pitch: crate::utils::angle::Turn(0),
-        aiming: false,
-        fire: false,
-        reload: false,
-        weapon: 0,
-    };
-    const FIRE: Command = Command {
-        fire: true,
-        ..NOTHING
-    };
-    const RELOAD: Command = Command {
-        reload: true,
-        ..NOTHING
-    };
-
-    struct Range {
-        hands: Hands,
-        shots: Vec<Shot>,
-        events: Vec<Event>,
-    }
-
-    impl Range {
-        fn new(spares: &[u8]) -> Self {
-            let spares = spares.iter().map(|&rounds| Magazine { rounds, ..MAGAZINE });
-            let hands = Hands::new(&Loadout {
-                weapons: [Some(GUN), Some(GUN)],
-                magazines: Magazines::new(spares),
-            });
-            let mut range = Self {
-                hands,
-                shots: Vec::new(),
-                events: Vec::new(),
-            };
-            range.go(NOTHING, 20);
-            range
-        }
-
-        fn go(&mut self, command: Command, steps: u16) {
-            for _ in 0..steps {
-                let shot = self.hands.step(&command, &mut self.events);
-                self.shots.extend(shot);
-            }
-        }
-
-        fn click(&mut self) {
-            self.go(FIRE, 2);
-            self.go(NOTHING, 10);
-        }
-
-        fn tap(&mut self) {
-            self.go(RELOAD, 3);
-            self.go(NOTHING, 1);
-        }
-
-        /// Whether there is a round to fire, and how many are in the magazine.
-        fn inside(&self) -> (bool, Option<u8>) {
-            let loaded = self.hands.loaded(0).unwrap();
-            (loaded.chambered, loaded.magazine.map(|m| m.rounds))
-        }
-
-        fn spares(&self) -> Vec<u8> {
-            let mut all: Vec<_> = self.hands.magazines().iter().map(|m| m.rounds).collect();
-            all.sort_unstable();
-            all
-        }
-    }
+    const REFUSED: fn(Why) -> Event = |why| Event::Refused { why };
 
     #[test]
     fn one_shot_a_click_until_it_is_empty() {
@@ -313,9 +414,10 @@ mod tests {
         let last: Vec<_> = range.shots.iter().map(|shot| shot.last).collect();
         assert_eq!(last, [false, false, false, false, true]);
         assert_eq!(range.inside(), (false, Some(0)));
+        range.events.clear();
         range.click();
         assert_eq!(range.shots.len(), 5);
-        assert_eq!(range.events, [Event::DryFired]);
+        assert_eq!(range.events, [Event::DryFired, REFUSED(Why::Empty)]);
     }
 
     #[test]
@@ -331,20 +433,79 @@ mod tests {
         range.go(NOTHING, 1);
         assert_eq!(range.shots.len(), 2);
         assert!(range.shots[1].above > 0, "the gun was not back in line");
+        // Nor is one while it is still being taken out.
+        range.go(OTHER, 13);
+        range.go(
+            Command {
+                fire: true,
+                ..OTHER
+            },
+            1,
+        );
+        range.go(OTHER, 11);
+        assert_eq!(range.shots.len(), 3);
+        assert_eq!(range.shots[2].weapon, 1);
     }
 
     #[test]
     fn aiming_shoots_straighter() {
         let mut range = Range::new(&[]);
-        let aiming = |command| Command {
-            aiming: true,
-            ..command
-        };
         range.click();
-        range.go(aiming(NOTHING), 10);
-        range.go(aiming(FIRE), 1);
+        range.go(AIM, 10);
+        range.go(Command { fire: true, ..AIM }, 1);
         let spread: Vec<_> = range.shots.iter().map(|shot| shot.spread).collect();
         assert_eq!(spread, [300, 20]);
+    }
+
+    #[test]
+    fn an_automatic_fires_while_it_is_held() {
+        let mut range = Range::with([AUTOMATIC, PISTOL], &[]);
+        range.go(FIRE, 9);
+        assert_eq!(range.shots.len(), 3, "every fourth step");
+        range.go(NOTHING, 20);
+        assert_eq!(range.shots.len(), 3);
+        range.go(FIRE, 100);
+        assert_eq!(range.shots.len(), 5, "until it is empty");
+        let dry = |range: &Range| {
+            let dry = range.events.iter().filter(|e| **e == Event::DryFired);
+            dry.count()
+        };
+        assert_eq!(dry(&range), 1, "it is said once, and not at every step");
+        range.go(NOTHING, 1);
+        range.go(FIRE, 1);
+        assert_eq!(dry(&range), 2);
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Empty)));
+    }
+
+    #[test]
+    fn a_key_changes_how_it_fires() {
+        let mut range = Range::with([AUTOMATIC, PISTOL], &[]);
+        let mode = Command {
+            mode: true,
+            ..NOTHING
+        };
+        range.go(mode, 30);
+        let single = Event::ModeChanged { mode: Mode::Single };
+        assert_eq!(range.events, [single], "once for each press");
+        range.go(FIRE, 30);
+        assert_eq!(range.shots.len(), 1);
+        // The other weapon has a mode of its own, and only one.
+        range.go(OTHER, 30);
+        range.events.clear();
+        range.go(
+            Command {
+                mode: true,
+                ..OTHER
+            },
+            1,
+        );
+        assert_eq!(range.events, [single]);
+        range.go(NOTHING, 30);
+        range.go(FIRE, 30);
+        assert_eq!(range.shots.len(), 2, "it is still in it");
+        range.go(mode, 1);
+        range.go(FIRE, 5);
+        assert_eq!(range.shots.len(), 4);
     }
 
     #[test]
@@ -367,6 +528,8 @@ mod tests {
         assert_eq!(range.inside(), (true, Some(5)));
         assert_eq!(range.spares(), [2, 3]);
         assert_eq!(range.hands.doing(), None, "the slide was not back");
+        range.tap();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Full)));
     }
 
     #[test]
@@ -378,13 +541,15 @@ mod tests {
         range.tap();
         range.go(NOTHING, 70);
         assert_eq!(range.inside(), (false, Some(5)));
-        range.click();
+        range.go(FIRE, 1);
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Reloading)));
+        range.go(NOTHING, 11);
         assert_eq!(range.shots.len(), 5, "clicking does not break it off");
         range.go(NOTHING, 20);
         assert_eq!(range.inside(), (true, Some(4)));
         assert_eq!(range.spares(), [0]);
         range.tap();
-        assert_eq!(range.events.last(), Some(&Event::NoMagazine));
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::NoSpare)));
     }
 
     #[test]
@@ -400,17 +565,17 @@ mod tests {
         assert_eq!(range.hands.doing(), None);
         range.go(NOTHING, 200);
         assert_eq!(range.inside(), (false, None));
+        range.click();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::NoMagazine)));
         // The other weapon does too.
         range.tap();
         range.go(NOTHING, 41);
         assert_eq!(range.inside(), (false, Some(5)));
-        let other = Command {
-            weapon: 1,
-            ..NOTHING
-        };
-        range.go(other, 60);
+        range.go(OTHER, 60);
         range.go(NOTHING, 60);
         assert_eq!(range.inside(), (false, Some(5)));
+        range.click();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::SlideBack)));
         range.tap();
         let stage = range.hands.doing().map(|doing| doing.stage);
         assert_eq!(stage, Some(Stage::SlideForward));
@@ -423,6 +588,7 @@ mod tests {
         let mut range = Range::new(&[5]);
         range.click();
         range.click();
+        range.events.clear();
         range.go(RELOAD, 300);
         range.go(NOTHING, 100);
         let magazine = Some(Fullness::AboutHalf);
@@ -434,18 +600,218 @@ mod tests {
         assert_eq!(range.inside(), (true, Some(2)));
     }
 
+    /// Begin to check, or to look it over, and stop halfway.
+    fn looking(over: bool) -> Range {
+        let mut range = Range::new(&[5]);
+        range.click();
+        let look = Command {
+            look_over: true,
+            ..NOTHING
+        };
+        range.go(if over { look } else { RELOAD }, 20);
+        range.go(NOTHING, 10);
+        range.events.clear();
+        let stage = range.hands.doing().map(|doing| doing.stage);
+        let expected = if over { Stage::LookOver } else { Stage::Check };
+        assert_eq!(stage, Some(expected));
+        range
+    }
+
+    #[test]
+    fn firing_breaks_off_a_look_once_the_gun_is_back_in_line() {
+        for over in [false, true] {
+            let mut range = looking(over);
+            range.go(FIRE, 1);
+            assert_eq!(range.hands.doing(), None);
+            range.go(NOTHING, SETTLES - 1);
+            assert_eq!(range.shots.len(), 1, "it still points aside");
+            range.go(NOTHING, 1);
+            assert_eq!(range.shots.len(), 2, "and the click is not lost");
+            assert_eq!(range.events, [Event::Ejected], "no answer");
+            assert_eq!(range.inside(), (true, Some(2)), "nothing else changed");
+        }
+    }
+
+    #[test]
+    fn aiming_reloading_and_changing_break_off_a_look_at_once() {
+        for over in [false, true] {
+            let mut range = looking(over);
+            range.go(AIM, 1);
+            assert_eq!(range.hands.doing(), None);
+            range.go(AIM, 9);
+            assert_eq!(range.hands.aimed(), 1.0, "as fast as ever");
+            assert_eq!(range.inside(), (true, Some(3)));
+            assert_eq!(range.events, [], "no answer");
+
+            let mut range = looking(over);
+            range.tap();
+            let stage = range.hands.doing().map(|doing| doing.stage);
+            assert_eq!(stage, Some(Stage::MagazineOut));
+
+            let mut range = looking(over);
+            range.go(OTHER, 1);
+            assert_eq!(range.hands.doing(), None);
+            assert_eq!(range.events, []);
+        }
+    }
+
+    #[test]
+    fn one_can_look_while_the_button_to_aim_stays_down() {
+        let mut range = Range::new(&[]);
+        range.go(AIM, 20);
+        range.go(
+            Command {
+                reload: true,
+                ..AIM
+            },
+            40,
+        );
+        assert_eq!(range.hands.aimed(), 0.0);
+        assert!(range.hands.doing().is_some());
+        range.go(AIM, 100);
+        assert_eq!(range.hands.aimed(), 1.0);
+    }
+
     #[test]
     fn it_cannot_be_aimed_while_it_is_reloaded() {
         let mut range = Range::new(&[5]);
-        let aiming = Command {
-            aiming: true,
-            ..NOTHING
-        };
-        range.go(aiming, 20);
+        range.click();
+        range.go(AIM, 20);
         range.tap();
-        range.go(aiming, 20);
+        range.go(AIM, 20);
         assert_eq!(range.hands.aimed(), 0.0);
-        range.go(aiming, 100);
+        range.go(AIM, 100);
         assert_eq!(range.hands.aimed(), 1.0);
+        assert_eq!(range.inside(), (true, Some(5)));
+    }
+
+    #[test]
+    fn a_pump_gun_is_pumped_after_every_shot() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.go(FIRE, 1);
+        assert_eq!(range.shots.len(), 1);
+        assert_eq!(range.shots[0].pellets, 9);
+        assert_eq!(range.inside(), (false, Some(2)));
+        assert_eq!(range.events, [], "the shell is still in it");
+        // Still held, nothing more happens. Aiming goes on.
+        range.go(Command { fire: true, ..AIM }, 24);
+        assert_eq!((range.shots.len(), range.inside()), (1, (true, Some(1))));
+        assert_eq!(range.hands.aimed(), 1.0);
+        let stage = Stage::Pump;
+        assert_eq!(range.events, [Event::Ejected, Event::Handled { stage }]);
+        // A click during it is not lost.
+        range.go(NOTHING, 1);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 5);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 40);
+        assert_eq!((range.shots.len(), range.inside()), (3, (false, Some(0))));
+        assert!(range.shots[2].last);
+        range.click();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Empty)));
+    }
+
+    #[test]
+    fn shells_go_in_one_by_one_until_it_is_full() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.tap();
+        range.go(NOTHING, 15);
+        assert_eq!(range.inside(), (true, Some(3)));
+        assert_eq!((range.hands.shells(0), range.hands.doing()), (3, None));
+        range.tap();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Full)));
+        for _ in 0..4 {
+            range.click();
+            range.go(NOTHING, 30);
+        }
+        assert_eq!(range.inside(), (false, Some(0)));
+        // All that are left, and then the first is pumped up.
+        range.tap();
+        range.go(NOTHING, 45);
+        assert_eq!(range.inside(), (false, Some(3)));
+        range.events.clear();
+        range.go(NOTHING, 24);
+        assert_eq!(range.inside(), (true, Some(2)));
+        let stage = Stage::Pump;
+        // The last one that was fired was still in it.
+        assert_eq!(range.events, [Event::Ejected, Event::Handled { stage }]);
+        range.tap();
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::NoShells)));
+    }
+
+    #[test]
+    fn firing_cuts_loading_short_and_what_is_in_stays_in() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        for _ in 0..3 {
+            range.click();
+            range.go(NOTHING, 30);
+        }
+        assert_eq!(range.inside(), (false, Some(0)));
+        range.tap();
+        range.go(FIRE, 1);
+        assert_eq!(range.events.last(), Some(&REFUSED(Why::Reloading)));
+        range.go(NOTHING, 14);
+        assert_eq!(range.inside(), (false, Some(1)));
+        // Now there is one: it is pumped up, and fired.
+        range.go(FIRE, 1);
+        range.go(NOTHING, 25);
+        assert_eq!((range.shots.len(), range.inside()), (4, (false, Some(0))));
+        assert_eq!(range.hands.shells(0), 3);
+    }
+
+    #[test]
+    fn a_pump_that_was_interrupted_is_worked_later() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.go(FIRE, 1);
+        range.go(OTHER, 40);
+        assert_eq!(range.inside(), (false, Some(2)));
+        range.go(NOTHING, 60);
+        assert_eq!(range.inside(), (true, Some(1)));
+        assert_eq!(range.shots.len(), 1);
+    }
+
+    #[test]
+    fn a_tap_while_pumping_loads_afterwards() {
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.go(FIRE, 1);
+        range.tap();
+        range.go(NOTHING, 22);
+        let stage = range.hands.doing().map(|doing| doing.stage);
+        assert_eq!(stage, Some(Stage::Shell));
+        // Checking counts the one in the chamber.
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.go(RELOAD, 60);
+        let magazine = Some(Fullness::NearlyFull);
+        assert_eq!(range.events[0], Event::Checked { magazine });
+    }
+
+    #[test]
+    fn empty_hands_say_so() {
+        let mut hands = Hands::new(&Default::default());
+        let mut events = Vec::new();
+        hands.step(&FIRE, &mut events);
+        hands.step(&RELOAD, &mut events);
+        hands.step(&NOTHING, &mut events);
+        assert_eq!(events, [REFUSED(Why::NoWeapon); 2]);
+    }
+
+    /// No weapon the rules can be given makes them stop.
+    #[test]
+    fn odd_numbers_do_no_harm() {
+        let odd = Weapon {
+            magazine: Magazine {
+                kind: 9,
+                holds: 0,
+                rounds: 0,
+            },
+            aim_steps: 0,
+            modes: [None; 2],
+            ..PUMP
+        };
+        let mut range = Range::with([odd, odd], &[]);
+        for command in [FIRE, RELOAD, AIM, OTHER, NOTHING] {
+            range.go(command, 40);
+        }
+        assert_eq!(range.shots.len(), 0);
     }
 }

@@ -39,6 +39,68 @@ impl Rotation {
         Vec3::new(x, y, z)
     }
 
+    /// The other way round.
+    pub fn back(self) -> Self {
+        let [a, b, c] = self.0;
+        Self([
+            Vec3::new(a.x, b.x, c.x),
+            Vec3::new(a.y, b.y, c.y),
+            Vec3::new(a.z, b.z, c.z),
+        ])
+    }
+
+    /// All of it as one turn: along its axis, and as long as it has degrees, up to 180.
+    pub fn as_one(self) -> Vec3 {
+        let [a, b, c] = self.0;
+        let axis = Vec3::new(c.y - b.z, a.z - c.x, b.x - a.y);
+        let (sin, cos) = (axis.length() / 2.0, (a.x + b.y + c.z - 1.0) / 2.0);
+        let degrees = sin.atan2(cos).to_degrees();
+        if sin > 1e-4 {
+            return axis * (degrees / (sin * 2.0));
+        }
+        if cos > 0.0 {
+            return Vec3::ZERO;
+        }
+        // Half a turn: the longest column of what is left has the axis in it.
+        let columns = [
+            Vec3::new(a.x + 1.0, b.x, c.x),
+            Vec3::new(a.y, b.y + 1.0, c.y),
+            Vec3::new(a.z, b.z, c.z + 1.0),
+        ];
+        let longest = columns
+            .into_iter()
+            .max_by(|a, b| a.length().total_cmp(&b.length()));
+        longest.map_or(Vec3::ZERO, |axis| axis.normalized() * 180.0)
+    }
+
+    /// The opposite of [`Self::as_one`].
+    pub fn of_one(turn: Vec3) -> Self {
+        let degrees = turn.length();
+        if degrees < 1e-6 {
+            return Self::NONE;
+        }
+        let Vec3 { x, y, z } = turn * (1.0 / degrees);
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let rest = 1.0 - cos;
+        Self([
+            Vec3::new(
+                cos + x * x * rest,
+                x * y * rest - z * sin,
+                x * z * rest + y * sin,
+            ),
+            Vec3::new(
+                y * x * rest + z * sin,
+                cos + y * y * rest,
+                y * z * rest - x * sin,
+            ),
+            Vec3::new(
+                z * x * rest - y * sin,
+                z * y * rest + x * sin,
+                cos + z * z * rest,
+            ),
+        ])
+    }
+
     /// The same in degrees around x, then y, then z, which is how beam wants it.
     pub fn euler(self) -> [f32; 3] {
         let [first, second, third] = self.0;
@@ -89,6 +151,23 @@ mod tests {
             [30.0, -90.0, 20.0],
         ] {
             near(of(angles).turn(at), of(of(angles).euler()).turn(at));
+        }
+    }
+
+    #[test]
+    fn any_turn_is_one_turn() {
+        near(Rotation::about(1, 40.0).as_one(), Vec3::new(0.0, 40.0, 0.0));
+        let at = Vec3::new(0.3, -1.2, 2.0);
+        for angles in [
+            [0.0, 0.0, 0.0],
+            [10.0, 20.0, 30.0],
+            [-60.0, 70.0, 100.0],
+            [180.0, 0.0, 0.0],
+            [0.0, 0.0, 180.0],
+        ] {
+            let turn = of(angles);
+            near(Rotation::of_one(turn.as_one()).turn(at), turn.turn(at));
+            near(turn.then(turn.back()).turn(at), at);
         }
     }
 }

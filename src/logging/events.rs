@@ -21,8 +21,12 @@ pub const RAID_ENDED: &str = "raid_ended";
 pub const PLAYER_BUMPED: &str = "player_bumped";
 pub const FOOTSTEP: &str = "footstep";
 pub const SHOT_FIRED: &str = "shot_fired";
+/// Where a bullet or a pellet ended up.
+pub const SHOT_STRUCK: &str = "shot_struck";
 pub const DRY_FIRED: &str = "dry_fired";
-/// A stage of a reload is finished, or a look at the magazine.
+/// Something that hands do with a gun is finished, such as a stage of a reload.
 pub const GUN_HANDLED: &str = "gun_handled";
 pub const MAGAZINE_CHECKED: &str = "magazine_checked";
-pub const NO_MAGAZINE: &str = "no_magazine";
+pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
+/// Firing or reloading did nothing, and `why`.
+pub const GUN_REFUSED: &str = "gun_refused";

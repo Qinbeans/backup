@@ -2,8 +2,12 @@
 //! file, so that it can be deleted when they do. Their sizes come from docs/GAME.md, except
 //! those of the backpack and what it holds.
 
-use backup_sim::stash::{Catalogue, Grid, Item, Kind, Place, Size, Stash, Worn};
+use std::collections::BTreeMap;
 
+use anyhow::{Context, Result};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Kind, Mount, Place, Size, Stash, Worn};
+
+use super::pack;
 use crate::logging::events;
 
 /// The tiles everybody has at home.
@@ -21,10 +25,16 @@ struct Thing {
     worn: Option<Worn>,
     holds: Option<Size>,
     fed_by: Option<&'static str>,
-    /// Its id in the core pack, if it is a magazine that is there already.
-    magazine: Option<&'static str>,
+    /// Its id in the core pack, if guns are loaded with it.
+    loads: Option<Loads>,
     /// Where one lies to begin with.
     starts: &'static [(u8, u8)],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loads {
+    Magazine(&'static str),
+    Shells(&'static str),
 }
 
 const PLAIN: Thing = Thing {
@@ -37,7 +47,7 @@ const PLAIN: Thing = Thing {
     worn: None,
     holds: None,
     fed_by: None,
-    magazine: None,
+    loads: None,
     starts: &[],
 };
 
@@ -55,7 +65,7 @@ const THINGS: &[Thing] = &[
         name: "G9 magazine",
         short: "Mag",
         color: [92, 98, 110],
-        magazine: Some("core:g9_magazine"),
+        loads: Some(Loads::Magazine("core:g9_magazine")),
         starts: &[(2, 7), (3, 7), (4, 7)],
         ..PLAIN
     },
@@ -64,6 +74,7 @@ const THINGS: &[Thing] = &[
         name: "SMG9 magazine",
         short: "Mag",
         color: [80, 92, 104],
+        loads: Some(Loads::Magazine("core:smg9_magazine")),
         size: Size::new(1, 2),
         starts: &[(8, 0), (9, 0)],
         ..PLAIN
@@ -73,6 +84,7 @@ const THINGS: &[Thing] = &[
         name: "Shells",
         short: "12g",
         color: [146, 52, 36],
+        loads: Some(Loads::Shells("core:shells")),
         starts: &[(5, 7)],
         ..PLAIN
     },
@@ -173,30 +185,94 @@ const THINGS: &[Thing] = &[
         starts: &[(7, 7)],
         ..PLAIN
     },
+    Thing {
+        id: "placeholder:smg9_irons",
+        name: "Folding irons",
+        short: "Iron",
+        color: [70, 76, 80],
+        model: Some("items/smg9_irons"),
+        size: Size::new(2, 1),
+        // They come with their gun.
+        starts: &[],
+        ..PLAIN
+    },
 ];
 
-pub fn catalogue() -> Catalogue {
-    Catalogue::new(THINGS.iter().map(|thing| {
+fn thing(kind: &str) -> Option<&'static Thing> {
+    THINGS.iter().find(|thing| thing.id == kind)
+}
+
+/// The kind of what the core pack calls `core:<name>`, for things that are fitted to guns.
+fn fitted_kind(id: &str) -> Result<&'static str> {
+    let folder = pack::Item::folder(id)?;
+    let mut things = THINGS.iter();
+    let thing = things.find(|thing| thing.model == Some(&folder));
+    Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
+}
+
+/// The file of a weapon.
+fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
+    let folder = thing.model.filter(|_| thing.worn == Some(Worn::Weapon));
+    folder.map(pack::Weapon::load).transpose()
+}
+
+/// The places on guns, and what goes there, come from the core pack.
+pub fn catalogue() -> Result<Catalogue> {
+    let kinds = THINGS.iter().map(|thing| {
+        let places = weapon(thing)?.map(|weapon| weapon.places);
+        let mounts = places.unwrap_or_default().into_iter().map(|(name, ids)| {
+            let takes = ids.iter().map(|id| fitted_kind(id).map(Into::into));
+            Ok(Mount {
+                name,
+                takes: takes.collect::<Result<_>>()?,
+            })
+        });
         let kind = Kind {
             size: thing.size,
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.map(Into::into),
+            mounts: mounts.collect::<Result<_>>()?,
         };
-        (thing.id.into(), kind)
-    }))
+        Ok((thing.id.into(), kind))
+    });
+    Ok(Catalogue::new(kinds.collect::<Result<Vec<_>>>()?))
 }
 
 /// Something of everything.
-pub fn first_stash() -> Stash {
+pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
-    top_up(&mut stash, &catalogue());
+    top_up(&mut stash, catalogue)?;
+    Ok(stash)
+}
+
+/// What a kind has on it when it is new: the names of the places, and the kinds there.
+pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
+    let weapon = thing(kind).map(weapon).transpose()?.flatten();
+    let with = weapon.map(|weapon| weapon.comes_with).unwrap_or_default();
+    let with = with
+        .into_iter()
+        .map(|(place, id)| Ok((place, fitted_kind(&id)?)));
+    with.collect()
+}
+
+/// Put something new on a thing, at the place of that name.
+pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalogue) -> Result<()> {
+    let host = stash.get(to).and_then(|p| catalogue.kind(&p.item));
+    let mut mounts = (0..).zip(host.map_or(&[][..], |kind| &kind.mounts));
+    let (at, _) = mounts
+        .find(|(_, mount)| mount.name == name)
+        .with_context(|| format!("there is no place {name} for {kind}"))?;
+    let item = Item { kind: kind.into() };
     stash
+        .add(item, Place::Fitted { to, at }, catalogue)
+        .map_err(|why| anyhow::anyhow!("{kind} cannot be at {name}: {why:?}"))?;
+    Ok(())
 }
 
 /// Add what there is none of, if it fits: things that were not in the game yet when the
 /// stash was saved. It has to go once things can be lost.
-pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) {
+pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
     for thing in THINGS {
         if stash
             .things()
@@ -207,7 +283,7 @@ pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) {
         for &start in thing.starts {
             let anywhere =
                 (0..STASH_SIZE.high).flat_map(|y| (0..STASH_SIZE.wide).map(move |x| (x, y)));
-            let added = std::iter::once(start).chain(anywhere).any(|(x, y)| {
+            let added = std::iter::once(start).chain(anywhere).find_map(|(x, y)| {
                 let kind = thing.id.into();
                 let place = Place::Tiles {
                     grid: Grid::Stash,
@@ -215,13 +291,18 @@ pub fn top_up(stash: &mut Stash, catalogue: &Catalogue) {
                     y,
                     turned: false,
                 };
-                stash.add(Item { kind }, place, catalogue).is_ok()
+                stash.add(Item { kind }, place, catalogue).ok()
             });
-            if !added {
+            let Some(id) = added else {
                 tracing::warn!(event = events::NO_ROOM, kind = thing.id);
+                continue;
+            };
+            for (name, kind) in comes_with(thing.id)? {
+                fit(stash, id, &name, kind, catalogue)?;
             }
         }
     }
+    Ok(())
 }
 
 /// The kinds that can be worn as a weapon.
@@ -230,15 +311,14 @@ pub fn weapons() -> impl Iterator<Item = &'static str> {
     weapons.map(|thing| thing.id)
 }
 
-/// The id in the core pack of a magazine.
-pub fn magazine(kind: &str) -> Option<&'static str> {
-    THINGS.iter().find(|thing| thing.id == kind)?.magazine
+/// What guns are loaded with, if that is what it is.
+pub fn loads(kind: &str) -> Option<Loads> {
+    thing(kind)?.loads
 }
 
 /// How many tiles one takes up as it comes.
 pub fn size(kind: &str) -> Size {
-    let thing = THINGS.iter().find(|thing| thing.id == kind);
-    thing.map_or(PLAIN.size, |thing| thing.size)
+    thing(kind).map_or(PLAIN.size, |thing| thing.size)
 }
 
 /// How a kind is shown.
@@ -252,15 +332,13 @@ pub struct Looks {
 }
 
 pub fn looks(kind: &str) -> Looks {
-    let mut things = THINGS.iter();
     let unknown = Looks {
         name: "?",
         short: "?",
         color: [90, 0, 90],
         model: None,
     };
-    let thing = things.find(|thing| thing.id == kind);
-    thing.map_or(unknown, |thing| Looks {
+    thing(kind).map_or(unknown, |thing| Looks {
         name: thing.name,
         short: thing.short,
         color: thing.color,
@@ -271,17 +349,38 @@ pub fn looks(kind: &str) -> Looks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::pack::{Magazine, Weapon};
+    use crate::content::pack::{Ammo, Item, Magazine};
 
     #[test]
     fn things_are_called_the_same_in_the_pack() {
         for thing in THINGS {
-            if let Some(Ok(Some(weapon))) = thing.model.map(Weapon::load) {
+            if let Some(weapon) = weapon(thing).unwrap() {
                 assert_eq!(weapon.name, thing.name);
             }
-            if let Some(id) = thing.magazine {
-                assert_eq!(Magazine::load(id).unwrap().name, thing.name);
+            if let Some(folder) = thing.model.filter(|folder| folder.starts_with("items/")) {
+                assert_eq!(Item::load(folder).unwrap().name, thing.name);
             }
+            let name = match thing.loads {
+                Some(Loads::Magazine(id)) => Magazine::load(id).unwrap().name,
+                Some(Loads::Shells(id)) => Ammo::load(id).unwrap().name,
+                None => continue,
+            };
+            assert_eq!(name, thing.name);
         }
+    }
+
+    #[test]
+    fn a_new_gun_has_on_it_what_it_comes_with() {
+        let catalogue = catalogue().unwrap();
+        let stash = first_stash(&catalogue).unwrap();
+        for kind in weapons() {
+            let (id, _) = stash.things().find(|(_, p)| p.item.kind == kind).unwrap();
+            let fitted = stash.fitted(id).map(|(_, _, p)| p.item.kind.as_str());
+            let expected = comes_with(kind).unwrap();
+            assert!(fitted.eq(expected.values().copied()), "{kind}");
+            let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
+            assert_eq!(mounts.len(), 1, "{kind}");
+        }
+        assert!(!comes_with("placeholder:smg9").unwrap().is_empty());
     }
 }

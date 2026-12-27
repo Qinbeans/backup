@@ -1,0 +1,319 @@
+//! Nothing that is held may jump, whatever is broken off for whatever else. The real rules
+//! are played for every gun, a frame for every step, and what is shown is compared from
+//! frame to frame.
+
+use backup_sim::STEP;
+use backup_sim::level::rooms::test_room;
+use backup_sim::protocol::{Command, Event};
+use backup_sim::raid::Raid;
+use backup_sim::utils::vec3::Vec3;
+
+use super::carry::{Carried, Carry, in_hand};
+use super::motion::{Belongs, Motion};
+use super::plan::{Plan, VOXEL, tests::guns};
+use super::{FIELD_OF_VIEW, Holding, moment};
+use crate::content::kit::{self, Kit};
+use crate::content::models::{Piece, Placed};
+
+/// How far a gun may turn in a sixtieth of a second, in degrees, and how far it may move, in
+/// metres. The same goes for each part of it, seen from the gun.
+const TURNS: f32 = 16.0;
+const MOVES: f32 = 0.08;
+
+/// What is held down, from this step on.
+type Then = (u16, fn(&mut Command));
+
+/// Every change from one movement to another that a player can make.
+const PLAYED: [(&str, &[Then]); 12] = [
+    ("looked over", &[(20, look), (22, nothing), (200, nothing)]),
+    (
+        "looked over, then aimed",
+        &[
+            (20, look),
+            (22, nothing),
+            (50, aim),
+            (90, nothing),
+            (130, nothing),
+        ],
+    ),
+    (
+        "looked over, then fired",
+        &[
+            (20, look),
+            (22, nothing),
+            (50, fire),
+            (52, nothing),
+            (130, nothing),
+        ],
+    ),
+    (
+        "turning, then aimed",
+        &[(20, look), (22, nothing), (95, aim), (140, nothing)],
+    ),
+    (
+        "turning, then fired",
+        &[
+            (20, look),
+            (22, nothing),
+            (95, fire),
+            (97, nothing),
+            (170, nothing),
+        ],
+    ),
+    (
+        "looked over, then changed",
+        &[(20, look), (22, nothing), (60, other), (170, nothing)],
+    ),
+    ("checked", &[(20, reload), (50, nothing), (190, nothing)]),
+    (
+        "checked, then aimed",
+        &[
+            (20, reload),
+            (70, reload_aiming),
+            (72, aim),
+            (120, nothing),
+            (150, nothing),
+        ],
+    ),
+    (
+        "checked, then fired",
+        &[
+            (20, reload),
+            (70, reload_firing),
+            (72, nothing),
+            (150, nothing),
+        ],
+    ),
+    (
+        "checked, then looked over",
+        &[
+            (20, reload),
+            (60, nothing),
+            (70, look),
+            (72, nothing),
+            (250, nothing),
+        ],
+    ),
+    (
+        "reloaded, aiming and firing",
+        &[
+            (20, fire),
+            (22, nothing),
+            (50, reload),
+            (53, nothing),
+            (80, aim),
+            (110, fire),
+            (112, aim),
+            (300, nothing),
+        ],
+    ),
+    (
+        "looked over, then reloaded, then changed",
+        &[
+            (20, fire),
+            (22, nothing),
+            (50, look),
+            (52, nothing),
+            (90, reload),
+            (93, nothing),
+            (120, other),
+            (200, nothing),
+        ],
+    ),
+];
+
+fn nothing(_: &mut Command) {}
+fn look(command: &mut Command) {
+    command.look_over = true;
+}
+fn aim(command: &mut Command) {
+    command.aiming = true;
+}
+fn fire(command: &mut Command) {
+    command.fire = true;
+}
+fn reload(command: &mut Command) {
+    command.reload = true;
+}
+fn reload_aiming(command: &mut Command) {
+    (command.reload, command.aiming) = (true, true);
+}
+fn reload_firing(command: &mut Command) {
+    (command.reload, command.fire) = (true, true);
+}
+fn other(command: &mut Command) {
+    command.weapon = 1;
+}
+
+/// The gun twice, with something to load it with, whatever it takes.
+fn kit(gun: &kit::Gun) -> Kit {
+    Kit {
+        weapons: [Some(gun.clone()), Some(gun.clone())],
+        magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
+        shells: vec!["core:shells"],
+    }
+}
+
+struct Frame {
+    out: u8,
+    /// Steps since the last shot, if there was one.
+    since: Option<u16>,
+    carried: Carried,
+}
+
+/// What is shown at every step.
+fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
+    let mut raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
+    let mut carries = [Carry::default(), Carry::default()];
+    let mut fired = None;
+    let mut before = raid.snapshot().player.hands;
+    let mut frames = Vec::new();
+    for step in 0..played.last().unwrap().0 {
+        let mut command = Command::default();
+        let held = played.iter().rev().find(|(from, _)| *from <= step);
+        if let Some((_, press)) = held {
+            press(&mut command);
+        }
+        for event in raid.step(&command) {
+            if let Event::Fired { last, .. } = event {
+                fired = Some((step, last));
+            }
+        }
+        let hands = raid.snapshot().player.hands;
+        let doing = hands.doing();
+        let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
+        let since = fired.map(|(at, last)| (step - at, last));
+        let ago = since.map(|(steps, last)| (u64::from(steps), last));
+        let holding = Holding {
+            out: hands.out().into(),
+            raised: hands.raised(),
+            aimed: hands.aimed(),
+            aiming: hands.aimed() > before.aimed(),
+            walked: 0.0,
+            swing: 0.0,
+            thrown: hands.recoiling(),
+            above: hands.above(),
+            doing,
+            nudged: 0.0,
+            motion: Motion::of(&hands, ago, doing),
+            flash: None,
+            ejects: None,
+        };
+        let out = hands.out();
+        if out != before.out() {
+            carries[usize::from(before.out())].put_away();
+        }
+        frames.push(Frame {
+            out,
+            since: since.map(|(steps, _)| steps),
+            carried: carries[usize::from(out)].follow(plan, &moment(&holding), STEP),
+        });
+        before = hands;
+    }
+    frames
+}
+
+#[test]
+fn no_part_jumps_from_one_frame_to_the_next() {
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        for (name, played) in PLAYED {
+            let frames = play(&gun, &plan, played);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                if before.out == now.out {
+                    let shot = now.since.is_some_and(|since| since < 8);
+                    let what = format!("{gun:?} {name}, step {}", step + 1);
+                    compare(&plan, &before.carried, &now.carried, shot, &what);
+                }
+            }
+        }
+    }
+}
+
+/// Out of a look or a check, the sights come straight up to the eye.
+#[test]
+fn aiming_does_not_go_by_way_of_the_hip() {
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        for (name, from) in [("looked over, then aimed", 50), ("checked, then aimed", 70)] {
+            let (_, played) = PLAYED.into_iter().find(|(n, _)| *n == name).unwrap();
+            let frames = play(&gun, &plan, played);
+            let start = frames[from - 1].carried.held.by.x;
+            let furthest = start.max(plan.at_eye.x) + 0.01;
+            for frame in &frames[from..from + 30] {
+                let side = frame.carried.held.by.x;
+                assert!(side < furthest, "{gun:?} {name}: {side} m, from {start} m");
+            }
+        }
+    }
+}
+
+/// A shot leaves a gun that points ahead, apart from its own jump.
+#[test]
+fn nothing_is_fired_from_a_gun_that_is_turned_aside() {
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        for (name, played) in PLAYED.iter().filter(|(name, _)| name.ends_with("fired")) {
+            let frames = play(&gun, &plan, played);
+            let shot = frames.iter().find(|frame| frame.since == Some(0));
+            let turn = shot.expect("the click is not lost").carried.held.turn;
+            let off = turn.as_one().length();
+            assert!(off <= plan.jump.up + 0.1, "{gun:?} {name}: {off}");
+        }
+    }
+}
+
+fn compare(plan: &Plan, before: &Carried, now: &Carried, shot: bool, what: &str) {
+    // Of its own middle: turned around the grip, that goes further.
+    let check = |name: &str, from: Placed, to: Placed| {
+        let turned = from.turn.back().then(to.turn).as_one().length();
+        assert!(turned < TURNS, "{what}: {name} turned {turned}");
+        let moved = (to.put(plan.middle) - from.put(plan.middle)).length();
+        assert!(moved < MOVES, "{what}: {name} moved {moved}");
+    };
+    check("all of it", before.held, now.held);
+    // A slide is thrown back by a shot at once, as it should be.
+    if shot {
+        return;
+    }
+    // The rules swap one magazine for another where the player cannot see it.
+    let swapped = before.magazine != now.magazine;
+    for (i, piece) in plan.shape.pieces.iter().enumerate() {
+        let belongs = Belongs::of(piece);
+        if !(belongs.is_seen(before.magazine) && belongs.is_seen(now.magazine)) {
+            continue;
+        }
+        let places = [before, now].map(|c| in_hand(&plan.shape, c.held, c.placed[i]));
+        if swapped && belongs != Belongs::ToGun {
+            for (at, when) in places.into_iter().zip(["before", "after"]) {
+                let above = above_the_edge(plan, piece, at);
+                assert!(
+                    above < 0.0,
+                    "{what}: {} is {above} m in view {when}",
+                    piece.name
+                );
+            }
+        } else {
+            let [from, to] =
+                [before, now].map(|c| in_hand(&plan.shape, Placed::AT_REST, c.placed[i]));
+            check(&piece.name, from, to);
+        }
+    }
+}
+
+/// How far the highest corner of a piece is above the lower edge of the view, in metres.
+fn above_the_edge(plan: &Plan, piece: &Piece, placed: Placed) -> f32 {
+    let grip = plan.shape.point("grip").unwrap();
+    let half = (FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
+    let above = (0..8).map(|corner| {
+        let size = piece.model.size();
+        let at: [f32; 3] = std::array::from_fn(|i| {
+            let end = if corner >> i & 1 == 1 { size[i] } else { 0 };
+            ((piece.at[i] + end) as f32 - grip[i]) * VOXEL
+        });
+        let seen = placed.put(Vec3::new(at[0], at[1], at[2]));
+        seen.y - seen.z * half
+    });
+    above.fold(f32::MIN, f32::max)
+}

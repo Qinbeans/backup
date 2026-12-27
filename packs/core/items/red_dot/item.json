@@ -1,0 +1,8 @@
+{
+  "_": "dot: its glass shows a light where the gun points.",
+  "id": "red_dot",
+  "name": "Red dot",
+  "tags": ["attachment"],
+  "model": "red_dot.vox",
+  "dot": true
+}

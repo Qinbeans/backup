@@ -37,6 +37,8 @@ pub fn lines(locker: &Locker) -> Vec<String> {
     let taken = |place| match place {
         Place::Worn(_) => true,
         Place::Tiles { grid, .. } => grid == Grid::Backpack,
+        // Part of what it is on.
+        Place::Fitted { .. } => false,
     };
     let things = stash.things().filter(|(_, p)| taken(p.place)).count();
     let with = match weapons[..] {
@@ -59,7 +61,7 @@ mod tests {
 
     #[test]
     fn warns_of_a_gun_without_magazines() {
-        let mut locker = Locker::unsaved();
+        let mut locker = Locker::unsaved().unwrap();
         assert_eq!(lines(&locker), ["You: no weapon, 0 things in all"]);
         let mut things = locker.stash.things();
         let is = |kind: &str| kind == "placeholder:g9";

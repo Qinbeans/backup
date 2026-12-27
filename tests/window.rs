@@ -44,7 +44,7 @@ struct Looking {
 impl SceneBehavior for Looking {
     fn update(&mut self, _: &Scene, _: f32, manager: &Manager) {
         let shot = &self.shots[self.next];
-        view::aim(&self.camera, shot.eye, shot.yaw, shot.pitch);
+        view::aim(&self.camera, shot.eye, shot.yaw, shot.pitch, 0.0);
         let look = Look {
             wobble: shot.wobble,
             // Out of sight: fog could hide a crack.

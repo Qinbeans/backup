@@ -5,7 +5,7 @@ use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
-use super::gun::VOXEL;
+use super::plan::VOXEL;
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
 use crate::render::voxel::Shade;
@@ -21,8 +21,17 @@ const CASING: [Part; 3] = [
     ([3, -1, -1], [4, 1, 2], MOUTH),
 ];
 
-/// As many as can be in the air at a time.
-const MOST: usize = 6;
+const RED: Shade = [168, 44, 30];
+/// 20 mm across and 65 long, with its brass to the right.
+const SHELL: [Part; 4] = [
+    ([-13, -4, -3], [6, 4, 3], RED),
+    ([-13, -3, -4], [6, 3, 4], RED),
+    ([6, -4, -3], [12, 4, 3], BRASS),
+    ([6, -3, -4], [12, 3, 4], BRASS),
+];
+
+/// As many as can be in the air at a time: an automatic throws out fifteen in a second.
+const MOST: usize = 14;
 /// Seconds until it is out of sight.
 const FLIES: f32 = 0.9;
 /// In metres a second: to the right, up, and towards the eye.
@@ -51,14 +60,19 @@ pub struct Casings {
 impl Casings {
     pub fn new(
         gun: &str,
+        shells: bool,
         camera: &Camera3D,
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
+        let (parts, key) = match shells {
+            true => (&SHELL[..], "shell"),
+            false => (&CASING[..], "casing"),
+        };
         let casing = |i| {
-            let mesh = boxes::closed(&CASING, VOXEL).upload()?;
+            let mesh = boxes::closed(parts, VOXEL).upload()?;
             let name = format!("casing {i} of {gun}");
-            let mesh = Mesh3D::new(manager, &name, "casing", mesh, vector(Vec3::ZERO));
+            let mesh = Mesh3D::new(manager, &name, key, mesh, vector(Vec3::ZERO));
             mesh.set_shader(&shader.shader);
             mesh.set_active(false);
             camera.add(&mesh);

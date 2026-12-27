@@ -1,0 +1,8 @@
+{
+  "_": "changes: what it multiplies on the gun that it is fitted to.",
+  "id": "shell_holder",
+  "name": "Shell holder",
+  "tags": ["attachment"],
+  "model": "shell_holder.vox",
+  "changes": {"shell_ms": 0.65}
+}

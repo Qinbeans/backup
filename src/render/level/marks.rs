@@ -12,8 +12,8 @@ use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 use crate::utils::rotation::Rotation;
 
-/// The oldest go first.
-const MOST: usize = 64;
+/// The oldest go first. One shot can leave nine.
+const MOST: usize = 160;
 /// Larger than life, or they could not be seen across a room 240 lines high.
 const VOXEL: f32 = 0.018;
 /// Seconds for which a new one glows.

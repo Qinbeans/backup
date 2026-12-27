@@ -3,14 +3,16 @@
 
 mod handling;
 mod magazines;
+#[cfg(test)]
+pub(super) mod range;
 mod weapon;
 
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 
-pub use handling::{Doing, Stage};
+pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
-pub use weapon::{Action, Recoil, Reload, Weapon};
+pub use weapon::{Loading, Mode, Recoil, Weapon};
 
 /// To put a weapon away, and as many again to take out another.
 const CHANGE_STEPS: u16 = 11;
@@ -21,14 +23,21 @@ pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
+    /// Loose shells of each kind. There are no more kinds than weapons.
+    pub shells: [u16; 2],
 }
 
 /// What is in a weapon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Loaded {
-    /// Whether there is a round ready to fire. If not, the slide is locked back.
+    /// Whether there is a round ready to fire. If not, the slide is locked back, or the pump
+    /// has yet to be worked.
     pub chambered: bool,
+    /// An empty shell is still in it, until the pump throws it out.
+    pub spent: bool,
     pub magazine: Option<Magazine>,
+    /// Which of its modes it is in.
+    mode: u8,
 }
 
 /// Everything is counted in steps, so that nothing is ever rounded.
@@ -37,22 +46,35 @@ pub struct Hands {
     weapons: [Option<Weapon>; 2],
     loaded: [Loaded; 2],
     magazines: Magazines,
+    shells: [u16; 2],
     out: u8,
     raised: u16,
     aimed: u16,
     doing: Option<Doing>,
-    /// Whether the trigger was held in the last step, as each shot takes a new pull.
-    trigger: bool,
+    before: Pressed,
     /// A pull that came before the gun was ready again.
     waiting: bool,
-    /// Steps for which the key to reload has been held.
+    /// The same for a short press of the key to reload.
+    tapped: bool,
+    /// Steps for which that key has been held.
     held: u16,
+    /// Steps until the gun, held aside to look at it or to load it, is back in line.
+    settling: u16,
     /// Steps until it can fire again.
     cooling: u16,
     /// Steps until it is back in line.
     recovering: u16,
     /// Shots fired in all.
     shots: u32,
+}
+
+/// What was held down in the last step, as some things take a new press.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Pressed {
+    fire: bool,
+    aiming: bool,
+    mode: bool,
+    look_over: bool,
 }
 
 /// A shot that has just been fired: what the raid needs to work out where it went.
@@ -66,28 +88,37 @@ pub(crate) struct Shot {
     pub above: u16,
     /// How far off it can be.
     pub spread: u16,
+    pub pellets: u8,
+    /// How far each pellet can be off from the others.
+    pub pattern: u16,
     pub last: bool,
 }
 
 impl Hands {
     /// The first weapon there is comes out.
     pub fn new(loadout: &Loadout) -> Self {
-        let Loadout { weapons, magazines } = *loadout;
+        let Loadout {
+            weapons,
+            magazines,
+            shells,
+        } = *loadout;
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         Self {
             weapons,
             loaded: weapons.map(|weapon| {
-                let action = weapon.and_then(|weapon| weapon.action);
-                action.map_or_else(Loaded::default, |action| Loaded::with(action.magazine))
+                weapon.map_or_else(Loaded::default, |weapon| Loaded::with(weapon.magazine))
             }),
             magazines,
+            shells,
             out: first as u8,
             raised: 0,
             aimed: 0,
             doing: None,
-            trigger: false,
+            before: Pressed::default(),
             waiting: false,
+            tapped: false,
             held: 0,
+            settling: 0,
             cooling: 0,
             recovering: 0,
             shots: 0,
@@ -114,9 +145,9 @@ impl Hands {
         f32::from(self.aimed) / f32::from(steps)
     }
 
-    /// What is in one of the weapons, or none if it cannot be fired.
+    /// What is in one of the weapons.
     pub fn loaded(&self, weapon: u8) -> Option<Loaded> {
-        self.weapon(weapon)?.action?;
+        self.weapon(weapon)?;
         Some(self.loaded[usize::from(weapon)])
     }
 
@@ -124,12 +155,17 @@ impl Hands {
         &self.magazines
     }
 
+    /// Loose shells of a kind.
+    pub fn shells(&self, kind: u8) -> u16 {
+        self.shells.get(usize::from(kind)).copied().unwrap_or(0)
+    }
+
     /// The one that can be seen: in the weapon that is out or, while it is on its way in, in
     /// the hand.
     pub fn magazine(&self) -> Option<Magazine> {
-        let action = self.weapon(self.out)?.action?;
+        let weapon = self.weapon(self.out)?;
         if self.doing.is_some_and(|d| d.stage == Stage::MagazineIn) {
-            return self.magazines.fullest(action.magazine.kind);
+            return self.magazines.fullest(weapon.magazine.kind);
         }
         self.loaded[usize::from(self.out)].magazine
     }
@@ -140,16 +176,15 @@ impl Hands {
 
     /// How much of the last shot's jump is left in the gun, from 1 to 0.
     pub fn recoiling(&self) -> f32 {
-        let action = self.weapon(self.out).and_then(|weapon| weapon.action);
-        action.map_or(0.0, |action| {
-            f32::from(self.recovering) / f32::from(action.recoil.recover.max(1))
+        self.weapon(self.out).map_or(0.0, |weapon| {
+            f32::from(self.recovering) / f32::from(weapon.recoil.recover.max(1))
         })
     }
 
     /// How many degrees above the middle of the view the gun still points, and so shoots.
     pub fn above(&self) -> f32 {
-        let action = self.weapon(self.out).and_then(|weapon| weapon.action);
-        let up = action.map_or(0, |action| i32::from(action.recoil.up));
+        let weapon = self.weapon(self.out);
+        let up = weapon.map_or(0, |weapon| i32::from(weapon.recoil.up));
         Turn::degrees(up) * self.recoiling()
     }
 
@@ -163,18 +198,21 @@ impl Hands {
         let ready = !other && self.raised == CHANGE_STEPS;
         let shot = self.handle(command, ready, events);
         match self.weapon(self.out) {
-            // It takes both hands, and the eyes, to reload.
-            Some(weapon) if command.aiming && ready && self.doing.is_none() => {
+            Some(weapon) if command.aiming && ready && !self.is_aside() => {
                 self.aimed = (self.aimed + 1).min(weapon.aim_steps.max(1));
             }
             _ => self.aimed = self.aimed.saturating_sub(1),
         }
         if other && self.raised == 0 {
-            self.out = command.weapon;
-            self.aimed = 0;
-            self.recovering = 0;
+            self.swap(command.weapon);
         }
         shot
+    }
+
+    /// Whether the gun is held aside: it takes both hands, and the eyes, to load it or to
+    /// look at it.
+    pub fn is_aside(&self) -> bool {
+        self.doing.is_some_and(|doing| doing.stage != Stage::Pump)
     }
 
     /// Everything about them as numbers, to compare them by.
@@ -183,27 +221,38 @@ impl Hands {
             weapons: _, // never changes
             loaded,
             magazines,
+            shells,
             out,
             raised,
             aimed,
             doing,
-            trigger,
+            before,
             waiting,
+            tapped,
             held,
+            settling,
             cooling,
             recovering,
             shots,
         } = self;
+        let Pressed {
+            fire,
+            aiming,
+            mode,
+            look_over,
+        } = before;
         let loaded = loaded.iter().flat_map(|loaded| {
             let rounds = loaded.magazine.map_or(0, |m| u32::from(m.rounds) + 1);
-            [u32::from(loaded.chambered), rounds]
+            let is = [loaded.chambered, loaded.spent].map(u32::from);
+            [is[0], is[1], u32::from(loaded.mode), rounds]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        [*out, u8::from(*trigger), u8::from(*waiting)]
-            .map(u32::from)
+        [fire, aiming, mode, look_over, waiting, tapped]
+            .map(|is| u32::from(*is))
             .into_iter()
-            .chain([*raised, *aimed, *held, *cooling, *recovering].map(u32::from))
-            .chain([*shots])
+            .chain([u32::from(*out), *shots])
+            .chain([*raised, *aimed, *held, *settling, *cooling, *recovering].map(u32::from))
+            .chain(shells.map(u32::from))
             .chain(doing)
             .chain(loaded)
             .chain(magazines.numbers())
@@ -212,15 +261,13 @@ impl Hands {
 
 #[cfg(test)]
 mod tests {
+    use super::range::PISTOL;
     use super::*;
 
-    const LIGHT: Option<Weapon> = Some(Weapon {
-        aim_steps: 10,
-        action: None,
-    });
+    const LIGHT: Option<Weapon> = Some(PISTOL);
     const HEAVY: Option<Weapon> = Some(Weapon {
         aim_steps: 20,
-        action: None,
+        ..PISTOL
     });
 
     fn hands(weapons: [Option<Weapon>; 2]) -> Hands {

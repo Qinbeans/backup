@@ -18,6 +18,10 @@ pub enum Refusal {
     WrongSlot,
     /// There are still things in it.
     NotEmpty,
+    /// It is not made for that.
+    DoesNotFit,
+    /// There is no room for what it takes the place of.
+    NoRoom,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +34,7 @@ pub struct Packed {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stash {
     size: Size,
-    things: BTreeMap<Id, Packed>,
+    pub(super) things: BTreeMap<Id, Packed>,
     next: Id,
 }
 
@@ -132,6 +136,14 @@ impl Stash {
         {
             return Err(Refusal::WrongSlot);
         }
+        if let Place::Fitted { to, at } = place {
+            let host = self.get(to).filter(|_| Some(to) != itself);
+            let host = catalogue.kind(&host.ok_or(Refusal::Unknown)?.item);
+            let mount = host.and_then(|kind| kind.mounts.get(usize::from(at)));
+            if !mount.is_some_and(|mount| mount.takes.contains(&item.kind)) {
+                return Err(Refusal::DoesNotFit);
+            }
+        }
         let area = Area::of(item, place, catalogue).ok_or(Refusal::Unknown)?;
         if let (Some(area), Place::Tiles { grid, .. }) = (area, place) {
             let room = self.room(grid, catalogue);
@@ -142,6 +154,7 @@ impl Stash {
         for (_, other) in self.things().filter(|(id, _)| Some(*id) != itself) {
             let taken = match (place, other.place) {
                 (Place::Worn(here), Place::Worn(there)) => here == there,
+                (Place::Fitted { .. }, there) => place == there,
                 (Place::Tiles { grid: here, .. }, Place::Tiles { grid: there, .. }) => {
                     let theirs = Area::of(&other.item, other.place, catalogue).flatten();
                     here == there && area.zip(theirs).is_some_and(|(a, b)| a.overlaps(b))
@@ -191,24 +204,32 @@ impl Area {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    use crate::stash::{Kind, Worn};
+    use crate::stash::{Kind, Mount, Worn};
     use crate::utils::rng::Rng;
 
-    fn catalogue() -> Catalogue {
+    /// A gun takes both sights, and the second gun only one of them.
+    pub fn catalogue() -> Catalogue {
         let kind = |size, worn, holds, fed_by: Option<&str>| Kind {
             size,
             worn,
             holds,
             fed_by: fed_by.map(Into::into),
+            mounts: Vec::new(),
         };
-        let gun = Some(Worn::Weapon);
+        let taking = |sights: &[&str]| Kind {
+            mounts: vec![Mount {
+                name: "sight".into(),
+                takes: sights.iter().map(|&kind| kind.into()).collect(),
+            }],
+            ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
+        };
         Catalogue::new([
-            (
-                "gun".into(),
-                kind(Size::new(4, 2), gun, None, Some("magazine")),
-            ),
+            ("gun".into(), taking(&["dot", "irons"])),
+            ("other gun".into(), taking(&["dot"])),
+            ("dot".into(), kind(Size::new(1, 1), None, None, None)),
+            ("irons".into(), kind(Size::new(2, 1), None, None, None)),
             ("magazine".into(), kind(Size::new(1, 2), None, None, None)),
             (
                 "bag".into(),
@@ -222,15 +243,15 @@ mod tests {
         ])
     }
 
-    fn item(kind: &str) -> Item {
+    pub fn item(kind: &str) -> Item {
         Item { kind: kind.into() }
     }
 
-    fn tiles(grid: Grid, x: u8, y: u8, turned: bool) -> Place {
+    pub fn tiles(grid: Grid, x: u8, y: u8, turned: bool) -> Place {
         Place::Tiles { grid, x, y, turned }
     }
 
-    fn at(x: u8, y: u8) -> Place {
+    pub fn at(x: u8, y: u8) -> Place {
         tiles(Grid::Stash, x, y, false)
     }
 
@@ -316,23 +337,33 @@ mod tests {
             ("bag", at(0, 4)),
             ("magazine", at(4, 0)),
             ("magazine", at(5, 0)),
+            ("dot", at(6, 0)),
+            ("irons", at(6, 1)),
         ] {
             stash.add(item(kind), place, &all).unwrap();
         }
         let mut moved = 0;
         for _ in 0..20_000 {
+            let id = rng.below(7);
             let place = if rng.below(3) == 0 {
                 Place::Worn(Slot::ALL[rng.below(6) as usize])
+            } else if rng.below(3) == 0 {
+                moved += u32::from(stash.fit(id, rng.below(7), &all).is_ok());
+                Place::Fitted {
+                    to: rng.below(8),
+                    at: rng.below(2) as u8,
+                }
             } else {
                 let grid = [Grid::Stash, Grid::Backpack][rng.below(2) as usize];
                 let (x, y) = (rng.below(9) as u8, rng.below(9) as u8);
                 tiles(grid, x, y, rng.below(2) == 0)
             };
-            moved += u32::from(stash.put(rng.below(5), place, &all).is_ok());
+            moved += u32::from(stash.put(id, place, &all).is_ok());
             // Each thing still fits where it is, with all the others in the way.
             for (id, packed) in stash.things() {
                 assert_eq!(stash.check(id, packed.place, &all), Ok(()), "{stash:?}");
             }
+            assert_eq!(stash.things().count(), 7);
         }
         assert!(moved > 1000, "{moved}");
     }

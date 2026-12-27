@@ -5,7 +5,7 @@ use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
-use super::gun::VOXEL;
+use super::plan::VOXEL;
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
 use crate::render::voxel::{Model, Shade, boxes};
@@ -46,15 +46,16 @@ impl Dot {
         self.away
     }
 
-    /// `off` is how far the glass is from its place before the eye, and `up` how many
-    /// degrees the gun points above the middle of the view. The light is where it points.
-    pub fn show(&self, off: Vec3, up: f32) {
-        let above = (self.away - off.z).max(0.05) * up.to_radians().tan();
-        let seen = off.x.abs() < HALF[0] && (above - off.y).abs() < HALF[1];
+    /// `glass` is where it is, and `ahead` where the gun points, both seen from the eye. The
+    /// light is there too, but only if one sees that through the glass.
+    pub fn show(&self, glass: Vec3, ahead: Vec3) {
+        let away = (-glass.z).max(0.05);
+        let light = ahead * (away / (-ahead.z).max(0.01));
+        let seen = ahead.z < -0.5
+            && (light.x - glass.x).abs() < HALF[0]
+            && (light.y - glass.y).abs() < HALF[1];
         self.light.set_active(seen);
-        let away = (self.away - off.z).max(0.05);
-        self.light
-            .set_position(vector(Vec3::new(0.0, above, -away)));
+        self.light.set_position(vector(light));
     }
 
     pub fn hide(&self) {

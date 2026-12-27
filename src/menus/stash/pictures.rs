@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use backup_sim::stash::Id;
-use beam::{Camera3D, Mesh3D, Scene, Vector3};
+use beam::{Camera3D, Manager, Mesh, Mesh3D, Scene, Vector3};
 
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
+use crate::content::kit::Gun;
 use crate::content::{models, placeholders};
 use crate::render::shaders::{PictureLook, PictureShader};
 use crate::render::voxel::Fit;
@@ -27,9 +28,11 @@ const LOOK: PictureLook = PictureLook {
 
 /// A layer of models over the tiles, seen from the side.
 pub struct Pictures {
+    name: String,
     camera: Camera3D,
     _shader: PictureShader,
-    nodes: HashMap<Id, Mesh3D>,
+    /// Each with what it shows.
+    nodes: HashMap<Id, (Mesh3D, Gun)>,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
 }
@@ -49,24 +52,20 @@ impl Pictures {
 
         let mut nodes = HashMap::new();
         for (id, packed) in locker.stash.things() {
-            let kind = &packed.item.kind;
-            let Some(folder) = placeholders::looks(kind).model else {
+            let Some(thing) = locker.gun(id) else {
                 continue;
             };
-            let size = placeholders::size(kind);
-            let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
-            let room = [half(size.wide), half(size.high)];
-            let side = models::load(folder)?.arrays(room, Fit::Sideways, FINE);
-            let mesh = side.facing_sideways().upload()?;
-            let key = format!("{folder} from the side");
+            let key = key(name, id);
+            let mesh = side(&thing, &packed.item.kind, pixel)?;
             let node = Mesh3D::new(&stage.manager, &key, &key, mesh, Vector3::default());
             node.set_shader(&shader.shader);
             node.set_active(false);
             camera.add(&node);
-            nodes.insert(id, node);
+            nodes.insert(id, (node, thing));
         }
         scene.add(&camera);
         Ok(Self {
+            name: name.into(),
             camera,
             _shader: shader,
             nodes,
@@ -74,25 +73,54 @@ impl Pictures {
         })
     }
 
+    /// Make new pictures of what has something else on it than before.
+    pub fn refresh(&mut self, locker: &Locker, manager: &Manager) -> Result<()> {
+        for (id, (node, shown)) in &mut self.nodes {
+            let (Some(thing), Some(packed)) = (locker.gun(*id), locker.stash.get(*id)) else {
+                continue;
+            };
+            if thing != *shown {
+                let mesh = side(&thing, &packed.item.kind, self.pixel)?;
+                node.set_mesh(manager, &key(&self.name, *id), mesh)?;
+                *shown = thing;
+            }
+        }
+        Ok(())
+    }
+
     pub fn clear(&self) {
         self.camera.set_active(false);
-        for node in self.nodes.values() {
+        for (node, _) in self.nodes.values() {
             node.set_active(false);
         }
     }
 
-    /// Show a thing in the middle of an area, in a picture this wide. Returns whether
-    /// there is a picture of it.
-    pub fn show(&self, id: Id, area: Area, turned: bool, width: f32) -> bool {
-        let Some(node) = self.nodes.get(&id) else {
+    /// Show a thing in the middle of an area, `scale` times as large as on its tiles, in a
+    /// picture this wide. Returns whether there is a picture of it.
+    pub fn show(&self, id: Id, area: Area, turned: bool, scale: f32, width: f32) -> bool {
+        let Some((node, _)) = self.nodes.get(&id) else {
             return false;
         };
         let x = area.x + area.wide / 2.0 - width / 2.0;
         let y = area.y + area.high / 2.0 - PICTURE_HEIGHT as f32 / 2.0;
         node.set_position(Vector3::new(x * self.pixel, -y * self.pixel, -AWAY));
+        node.set_scale(Vector3::new(scale, scale, scale));
         node.set_euler(0.0, 0.0, if turned { 90.0 } else { 0.0 });
         node.set_active(true);
         self.camera.set_active(true);
         true
     }
+}
+
+fn key(layer: &str, id: Id) -> String {
+    format!("{id} among {layer}, from the side")
+}
+
+/// A thing with what is on it, as large as fits on its tiles.
+fn side(thing: &Gun, kind: &str, pixel: f32) -> Result<Mesh> {
+    let size = placeholders::size(kind);
+    let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
+    let room = [half(size.wide), half(size.high)];
+    let side = models::with_fitted(thing)?.arrays(room, Fit::Sideways, FINE);
+    side.facing_sideways().upload()
 }

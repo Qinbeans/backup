@@ -1,0 +1,6 @@
+{
+  "id": "smg9_magazine",
+  "name": "SMG9 magazine",
+  "calibre": "core:9mm",
+  "holds": 30
+}

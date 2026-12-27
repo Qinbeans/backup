@@ -1,0 +1,275 @@
+//! How a gun is carried from moment to moment: at the hip or at the eye, up to be worked on,
+//! or turned around to be looked at. It is worked out here without a window, so that it can
+//! be tested that nothing ever jumps.
+
+use backup_sim::STEP;
+use backup_sim::player::{Magazine, SETTLES, Stage};
+use backup_sim::utils::vec3::Vec3;
+
+use super::blend::{Blend, Takes};
+use super::motion::{Belongs, Motion};
+use super::plan::{Plan, VOXEL};
+use crate::content::models::{Placed, Shape};
+use crate::utils::rotation::Rotation;
+
+/// Degrees that a gun leans over halfway to the eye.
+const LEANING: f32 = 7.0;
+/// How much of a shot's push back is left at the eye.
+const PUSHED_AIMED: f32 = 0.6;
+/// How a gun is held to work on it: where to from the hip, in metres, and how far its muzzle
+/// goes up and to the left and its top to the left, in degrees. The magazine comes out towards the other hand.
+const WORKING: Vec3 = Vec3::new(-0.055, 0.105, -0.050);
+const WORKING_TURN: [f32; 3] = [28.0, 0.0, -22.0];
+/// The same for guns that nothing moves on yet: the muzzle also goes to the left, or there
+/// would only be its stock to see.
+const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
+const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
+/// Looking it over: how far to each side it is turned, how far its muzzle goes up, and how
+/// far it is rolled towards the eye, in degrees.
+const SHOWN: f32 = 68.0;
+const SHOWN_UP: f32 = 8.0;
+const SHOWN_ROLL: f32 = 12.0;
+/// How far below the middle of the view its own middle is then, and how many times its length
+/// away from the eye.
+const SHOWN_DOWN: f32 = 0.015;
+const SHOWN_AWAY: f32 = 0.72;
+/// The least of that, in metres: a short gun is nearly as high as it is long.
+const SHOWN_LEAST: f32 = 0.25;
+/// When the first side is there, when it goes, when the other is there, and when that goes,
+/// as parts of the whole.
+const SIDES: [f32; 4] = [0.17, 0.38, 0.62, 0.83];
+/// How far the pump moves the whole gun back, in metres, and the part of it in which it is
+/// still jumping from the shot.
+const PUMPED: f32 = 0.05;
+const PUMPED_AFTER: f32 = 0.2;
+/// Degrees that the muzzle jerks up when something snaps into place.
+const NUDGED: f32 = 3.0;
+/// Seconds to take a gun up to be worked on or looked at. Back it goes as fast as the rules
+/// say, because it can be fired then.
+const TAKEN_UP: f32 = 0.2;
+const BACK: f32 = SETTLES as f32 * STEP;
+/// Seconds in which a magazine that is let go of is out of sight, or one that was taken out
+/// to change it is back in.
+const DROPS: f32 = 0.22;
+
+/// What there is to know about a moment.
+#[derive(Clone, Copy, Debug)]
+pub struct Moment {
+    /// From 0, at the hip, to 1, at the eye.
+    pub aimed: f32,
+    /// It is on its way up to the eye.
+    pub aiming: bool,
+    /// How far from there it is, by walking and by being taken out, in metres.
+    pub moved: Vec3,
+    /// How much of a shot's jump is left in it, from 1 to 0, and how many degrees it still
+    /// points up.
+    pub thrown: f32,
+    pub above: f32,
+    /// How much is left of something snapping into place, from 1 to 0.
+    pub nudged: f32,
+    /// What hands do with it, and how much of that is done, from 0 to 1.
+    pub doing: Option<(Stage, f32)>,
+    pub motion: Motion,
+}
+
+/// The ways to hold a gun, apart from how near it is to the eye.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Stance {
+    #[default]
+    Ready,
+    Working,
+    Tipped,
+    Shown,
+}
+
+/// Where everything of a gun is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carried {
+    /// Where its grip is, and how it is turned around that.
+    pub held: Placed,
+    /// Each piece in the gun, in voxels.
+    pub placed: Vec<Placed>,
+    /// The magazine that can be seen, if there is any.
+    pub magazine: Option<Magazine>,
+}
+
+/// Remembers what was shown last, to go on from there.
+#[derive(Debug, Default)]
+pub struct Carry {
+    stance: Stance,
+    gun: Blend,
+    pieces: Vec<Blend>,
+    motion: Motion,
+    /// The magazine that was on its way in when that was broken off, and the seconds for
+    /// which it can still be seen going away.
+    dropped: Option<(Magazine, f32)>,
+}
+
+impl Carry {
+    /// Nobody sees it any more.
+    pub fn put_away(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Where everything is, `delta` seconds after the last time.
+    pub fn follow(&mut self, plan: &Plan, now: &Moment, delta: f32) -> Carried {
+        let stance = stance(now.doing.map(|(stage, _)| stage), plan.shape.is_animated());
+        let wanted = wanted(plan, now, stance);
+        if stance != self.stance {
+            let takes = match stance {
+                // Below the eye, where nothing of it sweeps over the view, and straight up:
+                // not first back to the side.
+                Stance::Ready if now.aiming => Takes {
+                    side: BACK.max((1.0 - now.aimed) * plan.raise),
+                    ..Takes::all(BACK)
+                },
+                Stance::Ready => Takes::all(BACK),
+                _ => Takes::all(TAKEN_UP),
+            };
+            self.gun.change_in(wanted, takes);
+            self.stance = stance;
+        }
+        let gun = self.gun.follow(wanted, delta);
+        let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
+        Carried {
+            held: jolted(plan, now, gun),
+            placed,
+            magazine,
+        }
+    }
+
+    fn pieces(
+        &mut self,
+        shape: &Shape,
+        motion: Motion,
+        delta: f32,
+    ) -> (Vec<Placed>, Option<Magazine>) {
+        let before = std::mem::replace(&mut self.motion, motion);
+        if let Some(magazine) = before.magazine.filter(|_| motion.magazine.is_none()) {
+            self.dropped = Some((magazine, DROPS));
+        } else if motion.magazine.is_some() {
+            self.dropped = None;
+        }
+        self.dropped = self
+            .dropped
+            .map(|(magazine, left)| (magazine, left - delta));
+        self.dropped = self.dropped.filter(|(_, left)| *left > 0.0);
+
+        let mut wanted = motion.place(shape);
+        if self.dropped.is_some() {
+            motion.drop_magazine(shape, &mut wanted);
+        }
+        self.pieces.resize(shape.pieces.len(), Blend::default());
+        let new = !motion.goes_on_from(&before);
+        let was_seen = before.magazine.is_some() || self.dropped.is_some();
+        for ((blend, piece), wanted) in self.pieces.iter_mut().zip(&shape.pieces).zip(&mut wanted) {
+            let of_gun = Belongs::of(piece) == Belongs::ToGun;
+            let drops = !of_gun && self.dropped.is_some();
+            if (of_gun && motion.fires()) || (!of_gun && !was_seen) {
+                blend.cut();
+            } else if new && !(drops && before.magazine.is_none()) {
+                // In a reload it may be far away.
+                let far = !of_gun && (drops || before.reloads());
+                blend.change(*wanted, if far { DROPS } else { BACK });
+            }
+            *wanted = blend.follow(*wanted, delta);
+        }
+        let magazine = motion
+            .magazine
+            .or(self.dropped.map(|(magazine, _)| magazine));
+        (shape.placed(&wanted), magazine)
+    }
+}
+
+fn stance(stage: Option<Stage>, animated: bool) -> Stance {
+    match stage {
+        None | Some(Stage::Pump) => Stance::Ready,
+        Some(Stage::LookOver) => Stance::Shown,
+        Some(_) if animated => Stance::Working,
+        Some(_) => Stance::Tipped,
+    }
+}
+
+/// Slow to start and to stop.
+fn eased(part: f32) -> f32 {
+    let part = part.clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
+}
+
+/// Where a gun would be if it had always been held like this.
+fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
+    let near = eased(now.aimed);
+    let leaning = (near * std::f32::consts::PI).sin() * LEANING;
+    let by = plan.at_hip.lerp(plan.at_eye, near);
+    let ready = Placed {
+        turn: Rotation::about(2, leaning),
+        by,
+    };
+    let aside = |away: Vec3, [up, left, over]: [f32; 3]| Placed {
+        turn: Rotation::about(2, over + leaning)
+            .then(Rotation::about(0, up))
+            .then(Rotation::about(1, left)),
+        by: by + away,
+    };
+    match stance {
+        Stance::Ready => ready,
+        Stance::Working => aside(WORKING, WORKING_TURN),
+        Stance::Tipped => aside(TIPPED, TIPPED_TURN),
+        Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
+    }
+}
+
+/// First its right side, then its left one. It turns around its own middle.
+fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
+    let [here, goes, there, back] = SIDES;
+    let up = eased(part / here) * (1.0 - eased((part - back) / (1.0 - back)));
+    let side = 1.0 - 2.0 * eased((part - goes) / (there - goes));
+    let turn = Rotation::about(2, SHOWN_ROLL * side * up)
+        .then(Rotation::about(1, -SHOWN * side * up))
+        .then(Rotation::about(0, SHOWN_UP * up));
+    let away = (plan.length() * SHOWN_AWAY).max(SHOWN_LEAST);
+    let middle = Vec3::new(0.0, -SHOWN_DOWN, -away);
+    let by = middle - turn.turn(plan.middle);
+    Placed {
+        turn,
+        by: ready.by.lerp(by, up),
+    }
+}
+
+/// What happens to a gun wherever it is held: shots, the pump, and walking.
+fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
+    let Moment {
+        aimed,
+        thrown,
+        above,
+        nudged,
+        moved,
+        ..
+    } = *now;
+    let either = |[hip, eye]: [f32; 2]| hip + (eye - hip) * aimed;
+    let up = either([plan.jump.up * thrown, above]) + NUDGED * nudged;
+    let pushed = plan.jump.back * either([1.0, PUSHED_AIMED]) * thrown;
+    let pumped = match now.doing {
+        Some((Stage::Pump, part)) => {
+            let part = ((part - PUMPED_AFTER) / (1.0 - PUMPED_AFTER)).max(0.0);
+            (part * std::f32::consts::PI).sin().powi(2) * PUMPED
+        }
+        _ => 0.0,
+    };
+    Placed {
+        turn: Rotation::about(0, up).then(gun.turn),
+        by: gun.by + moved + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
+    }
+}
+
+/// A piece that is `placed` in a gun, which is `held` by its grip. What it is `put` on is in
+/// metres from the grip.
+pub fn in_hand(shape: &Shape, held: Placed, placed: Placed) -> Placed {
+    let [x, y, z] = shape.point("grip").unwrap_or_default();
+    let grip = Vec3::new(x, y, z);
+    let from_grip = Placed {
+        turn: placed.turn,
+        by: (placed.put(grip) - grip) * VOXEL,
+    };
+    from_grip.on(held)
+}

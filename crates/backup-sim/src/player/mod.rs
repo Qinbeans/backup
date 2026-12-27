@@ -1,6 +1,7 @@
 //! The player's body.
 
 mod hands;
+mod leaning;
 mod movement;
 
 use crate::level::Level;
@@ -9,9 +10,10 @@ use crate::utils::vec3::Vec3;
 
 pub(crate) use hands::Shot;
 pub use hands::{
-    Action, Doing, Fullness, Hands, Loaded, Loadout, Magazine, Magazines, Recoil, Reload, Stage,
-    Weapon,
+    Doing, Fullness, Hands, Loaded, Loading, Loadout, Magazine, Magazines, Mode, Recoil, SETTLES,
+    Stage, Weapon,
 };
+pub use leaning::Leaning;
 pub use movement::WALK_SPEED;
 
 pub const BODY: Body = Body {
@@ -32,6 +34,7 @@ pub struct Player {
     pub walked: f32,
     /// Whether they are pushing against something.
     pub(crate) touching: bool,
+    pub leaning: Leaning,
     pub hands: Hands,
 }
 
@@ -42,11 +45,17 @@ impl Player {
             velocity: Vec3::ZERO,
             walked: 0.0,
             touching: false,
+            leaning: Leaning::default(),
             hands: Hands::new(loadout),
         }
     }
 
     pub fn eye(&self) -> Vec3 {
+        self.upright() + self.leaning.moved
+    }
+
+    /// Where the eye is without leaning.
+    fn upright(&self) -> Vec3 {
         self.position + Vec3::new(0.0, EYE_HEIGHT, 0.0)
     }
 }

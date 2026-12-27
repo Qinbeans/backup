@@ -1,4 +1,5 @@
-//! The stash screen: packing by dragging things between tiles and worn places.
+//! The stash screen: packing by dragging things between tiles and worn places,
+//! and onto guns.
 
 mod drag;
 mod layout;
@@ -6,4 +7,4 @@ mod pictures;
 mod view;
 
 pub use drag::Drag;
-pub use view::View;
+pub use view::{View, Words};

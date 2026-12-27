@@ -2,64 +2,96 @@
 
 use backup_sim::protocol::Command;
 
-/// Steps for which a key is held, for a short press and a long one.
+/// Steps for which a key is held, if it is not said, and to check what is loaded.
 const SHORT: u64 = 3;
 const LONG: u64 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Act {
     Fire,
+    Mode,
     Reload,
-    Check,
+    Aim,
+    LookOver,
+    LeanLeft,
+    LeanRight,
     /// The other weapon comes out.
     Change,
 }
 
-/// Such as `20:fire,40:fire,60:reload`. While there is one, every frame is one step, so that
-/// a picture of a frame is always the same.
+/// Each with its name, and the steps for which it is held.
+const ACTS: [(&str, Act, u64); 9] = [
+    ("fire", Act::Fire, SHORT),
+    ("mode", Act::Mode, SHORT),
+    ("reload", Act::Reload, SHORT),
+    ("check", Act::Reload, LONG),
+    ("aim", Act::Aim, LONG),
+    ("look", Act::LookOver, SHORT),
+    ("left", Act::LeanLeft, LONG),
+    ("right", Act::LeanRight, LONG),
+    ("change", Act::Change, SHORT),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Press {
+    from: u64,
+    act: Act,
+    until: u64,
+}
+
+/// Such as `20:fire,40:fire*30,90:reload`, where the last number is how long it is held.
+/// While there is one, every frame is one step, so that a picture of a frame is always the
+/// same.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Script(Vec<(u64, Act)>);
+pub struct Script(Vec<Press>);
 
 impl Script {
     /// Add what is pressed at `step` to a command.
     pub fn press(&self, step: u64, command: &mut Command) {
-        let pressed = |wanted, during: u64| {
-            let mut acts = self.0.iter();
-            acts.any(|(at, act)| *act == wanted && (*at..at + during).contains(&step))
-        };
-        command.fire |= pressed(Act::Fire, SHORT);
-        command.reload |= pressed(Act::Reload, SHORT) || pressed(Act::Check, LONG);
-        let changes = self
-            .0
-            .iter()
-            .filter(|(at, act)| *act == Act::Change && *at <= step);
-        if changes.count() % 2 == 1 {
-            command.weapon ^= 1;
+        let mut changes = 0;
+        for press in self.0.iter().filter(|press| press.from <= step) {
+            let on = step < press.until;
+            match press.act {
+                Act::Fire => command.fire |= on,
+                Act::Mode => command.mode |= on,
+                Act::Reload => command.reload |= on,
+                Act::Aim => command.aiming |= on,
+                Act::LookOver => command.look_over |= on,
+                Act::LeanLeft => command.lean -= i8::from(on),
+                Act::LeanRight => command.lean += i8::from(on),
+                Act::Change => changes += 1,
+            }
         }
+        command.weapon ^= changes % 2;
     }
+}
+
+fn press(text: &str) -> Option<Press> {
+    let (from, act) = text.trim().split_once(':')?;
+    let (act, held) = match act.split_once('*') {
+        Some((act, held)) => (act, Some(held.parse().ok()?)),
+        None => (act, None),
+    };
+    let from = from.parse().ok()?;
+    let (_, act, usual) = ACTS.into_iter().find(|(name, ..)| *name == act)?;
+    Some(Press {
+        from,
+        act,
+        until: held.unwrap_or(usual).checked_add(from)?,
+    })
 }
 
 impl std::str::FromStr for Script {
     type Err = String;
 
     fn from_str(text: &str) -> Result<Self, String> {
-        let act = |part: &str| {
-            let (step, act) = part.trim().split_once(':')?;
-            let act = match act {
-                "fire" => Act::Fire,
-                "reload" => Act::Reload,
-                "check" => Act::Check,
-                "change" => Act::Change,
-                _ => return None,
-            };
-            Some((step.parse().ok()?, act))
-        };
-        let acts = text.split(',').map(|part| {
-            act(part).ok_or_else(|| {
-                format!("{part:?} is not a step and fire, reload, check or change, as in 20:fire")
+        let presses = text.split(',').map(|part| {
+            press(part).ok_or_else(|| {
+                let names = ACTS.map(|(name, ..)| name).join(", ");
+                format!("{part:?} is not a step and one of {names}, as in 20:fire or 20:fire*30")
             })
         });
-        acts.collect::<Result<_, _>>().map(Self)
+        presses.collect::<Result<_, _>>().map(Self)
     }
 }
 
@@ -78,7 +110,12 @@ mod tests {
         assert_eq!((at(4), at(5)), ((false, false, 0), (true, false, 0)));
         assert_eq!((at(8), at(39)), ((false, false, 0), (false, true, 0)));
         assert_eq!((at(40), at(50)), ((false, false, 0), (false, false, 1)));
-        for wrong in ["fire", "x:fire", "5:jump", "5:fire,"] {
+        let script: Script = "5:fire*20,10:left".parse().unwrap();
+        let mut command = Command::default();
+        script.press(24, &mut command);
+        assert_eq!((command.fire, command.lean), (true, -1));
+        script.press(25, &mut Command::default());
+        for wrong in ["fire", "x:fire", "5:jump", "5:fire,", "5:fire*x"] {
             assert!(wrong.parse::<Script>().is_err(), "{wrong}");
         }
     }

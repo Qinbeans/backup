@@ -81,7 +81,8 @@ mod tests {
     use super::*;
     use crate::STEP_RATE;
     use crate::level::Block;
-    use crate::player::{Loadout, Weapon};
+    use crate::player::Loadout;
+    use crate::player::hands::range::PISTOL;
     use crate::utils::angle::Turn;
 
     /// Walk for a second in the middle of 20 m of nothing.
@@ -137,12 +138,8 @@ mod tests {
     fn aiming_slows_down() {
         let mut level = Level::filled([40, 5, 40], Block::Air);
         level.spawn = Vec3::new(10.0, 0.0, 10.0);
-        let weapon = Weapon {
-            aim_steps: 12,
-            action: None,
-        };
         let loadout = Loadout {
-            weapons: [Some(weapon), None],
+            weapons: [Some(PISTOL), None],
             ..Default::default()
         };
         let mut player = Player::new(&level, &loadout);

@@ -116,7 +116,7 @@ impl Booth {
         // Somebody is breathing here.
         let breath = (time * 0.9).sin() * now.sway;
         let eye = now.eye + Vec3::new(0.0, breath * 0.008, 0.0);
-        view::aim(&self.camera, eye, now.yaw, now.pitch + breath * 0.15);
+        view::aim(&self.camera, eye, now.yaw, now.pitch + breath * 0.15, 0.0);
 
         let glow = flicker(time);
         for part in [&self.screen_glow, &self.screen_words] {

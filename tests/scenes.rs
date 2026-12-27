@@ -6,7 +6,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use backup::config::settings::Settings;
-use backup::content::kit::Kit;
+use backup::content::kit::{Gun, Kit};
 use backup::logging::context;
 use backup::menus::scene as menu;
 use backup::menus::screens::Screen;
@@ -41,8 +41,10 @@ impl NodeBehavior for Walk {
                     mode: "test",
                     seed: 1,
                     kit: Kit {
-                        weapons: [Some("weapons/g9"), Some("weapons/smg9")],
+                        weapons: ["weapons/g9", "weapons/bernard"]
+                            .map(|folder| Some(Gun::plain(folder))),
                         magazines: vec!["core:g9_magazine"],
+                        shells: Vec::new(),
                     },
                     script: Some("14:fire".parse().unwrap()),
                     ..Setup::default()
@@ -62,7 +64,7 @@ impl NodeBehavior for Walk {
 fn raids_can_be_entered_again_and_again() {
     let app = window::open(&Settings::default().look(), false).unwrap();
     let stage = Stage::new(&app, Store::unsaved(), Frames::new(None, None)).unwrap();
-    stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved()).unwrap());
+    stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved().unwrap()).unwrap());
     let in_raid = Rc::new(Cell::new(0));
     let walk = Walk {
         stage: stage.clone(),

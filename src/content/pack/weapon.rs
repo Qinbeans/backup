@@ -1,13 +1,14 @@
+use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::player::{self, Action, Recoil, Reload};
+use backup_sim::player::{self, Loading, Recoil};
 use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Magazine, file};
+use super::{Ammo, Changes, Item, Magazine, extends, file};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -26,18 +27,37 @@ pub struct Weapon {
     pub model: String,
     pub calibre: String,
     /// The full ids of those that fit.
+    #[serde(default)]
     pub magazines: Vec<String>,
+    /// Instead of magazines.
+    pub tube: Option<Tube>,
     fire: Fire,
     recoil: Kick,
     spread: Spread,
     reload: Vec<Stage>,
     check_ms: u32,
     pub handling: Handling,
+    /// The full ids of the items that go on each named point of the model.
+    #[serde(default)]
+    pub places: BTreeMap<String, Vec<String>>,
+    /// What is on them to begin with.
+    #[serde(default)]
+    pub comes_with: BTreeMap<String, String>,
+}
+
+/// Under the barrel, for shells that go in one by one.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tube {
+    pub holds: u8,
+    /// The full ids of those that fit.
+    pub shells: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fire {
+    /// The first is the one it starts in.
     modes: Vec<Mode>,
     rounds_per_minute: u32,
 }
@@ -47,6 +67,16 @@ struct Fire {
 enum Mode {
     /// One shot for each pull of the trigger.
     Single,
+    Automatic,
+}
+
+impl From<Mode> for player::Mode {
+    fn from(mode: Mode) -> Self {
+        match mode {
+            Mode::Single => Self::Single,
+            Mode::Automatic => Self::Automatic,
+        }
+    }
 }
 
 /// In degrees.
@@ -56,6 +86,9 @@ struct Kick {
     up: f32,
     side: f32,
     recover_ms: u32,
+    /// How far the gun itself jumps up at the hip, and how far it is pushed back, in metres.
+    jump: f32,
+    push: f32,
 }
 
 /// How far off a shot can be, in degrees.
@@ -64,6 +97,9 @@ struct Kick {
 struct Spread {
     hip: f32,
     aimed: f32,
+    /// How far each pellet can be off from the middle of the shot.
+    #[serde(default)]
+    pellets: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -79,6 +115,8 @@ enum StageName {
     MagazineOut,
     MagazineIn,
     SlideForward,
+    Shell,
+    Pump,
 }
 
 /// How a gun is held. Lengths are in metres and seen from the eye: to the right, up, and
@@ -94,10 +132,11 @@ pub struct Handling {
     pub raise_ms: u32,
 }
 
-impl Handling {
-    pub fn aim_steps(&self) -> u16 {
-        steps(self.raise_ms)
-    }
+/// How a shot moves the gun itself at the hip: up, in degrees, and back, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Jump {
+    pub up: f32,
+    pub back: f32,
 }
 
 /// The nearest number of the rules' steps, but at least one.
@@ -112,18 +151,34 @@ fn angle(degrees: f32) -> u16 {
 }
 
 impl Weapon {
-    /// From its folder in the core pack. None if it has no such file yet.
-    pub fn load(folder: &str) -> Result<Option<Self>> {
+    /// From its folder in the core pack, such as `weapons/g9`.
+    pub fn load(folder: &str) -> Result<Self> {
+        let name = folder.strip_prefix("weapons/");
+        let name = name.with_context(|| format!("{folder} is no weapon"))?;
+        let read = Value::Object(extends::read("weapon", name)?);
         let path = paths::core_pack()?.join(folder).join("weapon.json");
-        if !path.is_file() {
-            return Ok(None);
+        let read = || -> Result<Self> {
+            let weapon: Self = serde_json::from_value(read)?;
+            weapon.check(folder)?;
+            file::beside(&path, &weapon.model).context("model")?;
+            Ok(weapon)
+        };
+        read().with_context(|| format!("{} is broken", path.display()))
+    }
+
+    pub fn jump(&self) -> Jump {
+        Jump {
+            up: self.recoil.jump,
+            back: self.recoil.push,
         }
-        let weapon: Self = file::json(&path)?;
-        weapon
-            .check(folder)
-            .and_then(|()| file::beside(&path, &weapon.model).context("model"))
-            .with_context(|| format!("{} is broken", path.display()))?;
-        Ok(Some(weapon))
+    }
+
+    /// The ids of what it is loaded with.
+    pub fn takes(&self) -> &[String] {
+        match &self.tube {
+            Some(tube) => &tube.shells,
+            None => &self.magazines,
+        }
     }
 
     fn check(&self, folder: &str) -> Result<()> {
@@ -139,19 +194,42 @@ impl Weapon {
             folder.rsplit('/').next() == Some(&self.id),
             "id is not the folder's name"
         );
-        ensure!(self.fire.modes == [Mode::Single], "fire.modes needs one");
+        let modes = &self.fire.modes[..];
+        ensure!(
+            matches!(modes, [_] | [Mode::Single, Mode::Automatic])
+                || modes == [Mode::Automatic, Mode::Single],
+            "fire.modes has to be single, automatic, or both"
+        );
         let rate = self.fire.rounds_per_minute as f32;
         within("fire.rounds_per_minute", rate, 1.0..=3600.0)?;
         within("recoil.up", self.recoil.up, 0.0..=30.0)?;
         within("recoil.side", self.recoil.side, 0.0..=30.0)?;
+        within("recoil.jump", self.recoil.jump, 0.0..=45.0)?;
+        within("recoil.push", self.recoil.push, 0.0..=0.2)?;
+        within("spread.pellets", self.spread.pellets, 0.0..=30.0)?;
         within("spread.hip", self.spread.hip, 0.0..=30.0)?;
         within("spread.aimed", self.spread.aimed, 0.0..=30.0)?;
         let stages: Vec<_> = self.reload.iter().map(|stage| stage.stage).collect();
-        use StageName::{MagazineIn, MagazineOut, SlideForward};
-        ensure!(
-            stages == [MagazineOut, MagazineIn, SlideForward],
-            "reload has to be magazine_out, magazine_in and slide_forward"
-        );
+        use StageName::{MagazineIn, MagazineOut, Pump, Shell, SlideForward};
+        match &self.tube {
+            Some(tube) => {
+                ensure!(tube.holds > 0, "tube.holds has to be more than 0");
+                ensure!(self.magazines.is_empty(), "it has a tube and magazines");
+                ensure!(stages == [Shell, Pump], "reload has to be shell and pump");
+            }
+            None => ensure!(
+                stages == [MagazineOut, MagazineIn, SlideForward],
+                "reload has to be magazine_out, magazine_in and slide_forward"
+            ),
+        }
+        ensure!(!self.takes().is_empty(), "nothing can be loaded into it");
+        for (place, item) in &self.comes_with {
+            let takes = self.places.get(place);
+            ensure!(
+                takes.is_some_and(|takes| takes.contains(item)),
+                "comes_with: {item} does not go on {place}"
+            );
+        }
         let stages = self.reload.iter().map(|stage| ("reload.ms", stage.ms));
         for (field, ms) in stages.chain([
             ("recoil.recover_ms", self.recoil.recover_ms),
@@ -166,35 +244,58 @@ impl Weapon {
         within("handling.eye", self.handling.eye, 0.01..=2.0)
     }
 
-    /// What the rules have to know.
-    pub fn rules(&self) -> Result<player::Weapon> {
-        let magazine = self.magazines.first().context("magazines is empty")?;
-        let magazine = Magazine::load(magazine)?;
+    /// What the rules have to know, with these things fitted, and with a number for the
+    /// kind of what it is loaded with.
+    pub fn rules(&self, fitted: &[Item], kind: u8) -> Result<player::Weapon> {
+        let changes = fitted.iter().map(|item| item.changes);
+        let faster = changes.fold(1.0, |all, Changes { shell_ms }| all * shell_ms);
+        let first = self.takes().first().context("nothing can be loaded")?;
+        let stage = |i: usize| self.reload[i].ms;
+        let (magazine, calibre, pellets, loading) = match &self.tube {
+            Some(tube) => {
+                let shells = Ammo::load(first)?;
+                let magazine = player::Magazine {
+                    kind,
+                    holds: tube.holds,
+                    rounds: tube.holds,
+                };
+                let loading = Loading::Shells {
+                    each: steps((stage(0) as f32 * faster) as u32),
+                    pump: steps(stage(1)),
+                };
+                (magazine, shells.calibre, shells.pellets, loading)
+            }
+            None => {
+                let magazine = Magazine::load(first)?;
+                let loading = Loading::Magazines {
+                    out: steps(stage(0)),
+                    back_in: steps(stage(1)),
+                    slide_forward: steps(stage(2)),
+                };
+                (magazine.rules(kind), magazine.calibre, 1, loading)
+            }
+        };
         ensure!(
-            magazine.calibre == self.calibre,
-            "{} and {} have different calibres",
-            self.id,
-            magazine.id
+            calibre == self.calibre,
+            "{} and {first} have different calibres",
+            self.id
         );
-        let [out, back_in, forward] = [0, 1, 2].map(|stage| steps(self.reload[stage].ms));
+        let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
-            aim_steps: self.handling.aim_steps(),
-            action: Some(Action {
-                magazine: magazine.rules(),
-                between_shots: steps(60_000 / self.fire.rounds_per_minute),
-                recoil: Recoil {
-                    up: angle(self.recoil.up),
-                    side: angle(self.recoil.side),
-                    recover: steps(self.recoil.recover_ms),
-                },
-                spread: [angle(self.spread.hip), angle(self.spread.aimed)],
-                reload: Reload {
-                    magazine_out: out,
-                    magazine_in: back_in,
-                    slide_forward: forward,
-                    check: steps(self.check_ms),
-                },
-            }),
+            aim_steps: steps(self.handling.raise_ms),
+            magazine,
+            loading,
+            modes: [mode(0), mode(1)],
+            between_shots: steps(60_000 / self.fire.rounds_per_minute),
+            recoil: Recoil {
+                up: angle(self.recoil.up),
+                side: angle(self.recoil.side),
+                recover: steps(self.recoil.recover_ms),
+            },
+            spread: [angle(self.spread.hip), angle(self.spread.aimed)],
+            pellets,
+            pattern: angle(self.spread.pellets),
+            check: steps(self.check_ms),
         })
     }
 }
@@ -203,15 +304,45 @@ impl Weapon {
 mod tests {
     use super::*;
 
+    fn rules(name: &str, fitted: &[&str]) -> player::Weapon {
+        let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
+        let load = |name: &&str| Item::load(&format!("items/{name}")).unwrap();
+        let fitted: Vec<_> = fitted.iter().map(load).collect();
+        weapon.rules(&fitted, 1).unwrap()
+    }
+
     #[test]
-    fn the_g9_as_the_rules_see_it() {
-        let g9 = Weapon::load("weapons/g9").unwrap().unwrap();
-        let rules = g9.rules().unwrap();
-        let action = rules.action.unwrap();
-        assert_eq!((rules.aim_steps, action.between_shots), (12, 9));
-        assert_eq!(action.magazine.holds, 15);
-        assert_eq!(action.reload.magazine_out, 30);
-        assert!(Weapon::load("weapons/smg9").unwrap().is_none());
+    fn the_guns_as_the_rules_see_them() {
+        use player::Mode::{Automatic, Single};
+        let g9 = rules("g9", &[]);
+        assert_eq!((g9.aim_steps, g9.between_shots, g9.pellets), (12, 9, 1));
+        assert_eq!((g9.magazine.kind, g9.magazine.holds), (1, 15));
+        assert_eq!(g9.modes, [Some(Single), None]);
+
+        let smg9 = rules("smg9", &["smg9_irons"]);
+        assert_eq!((smg9.magazine.holds, smg9.between_shots), (30, 4));
+        assert_eq!(smg9.modes, [Some(Automatic), Some(Single)]);
+        assert!(smg9.recoil.up < g9.recoil.up, "each shot kicks less");
+        let climbs = |gun: &player::Weapon| f32::from(gun.recoil.up) / f32::from(gun.between_shots);
+        assert!(climbs(&smg9) > climbs(&g9), "but it rises faster");
+    }
+
+    #[test]
+    fn shotguns_differ_in_character_and_not_in_power() {
+        let (bernard, add) = (rules("bernard", &[]), rules("add", &[]));
+        assert_eq!((bernard.magazine.holds, add.magazine.holds), (5, 6));
+        assert_eq!(
+            (bernard.pellets, bernard.pattern),
+            (add.pellets, add.pattern)
+        );
+        assert!(bernard.pellets > 1);
+        assert!(add.aim_steps > bernard.aim_steps && add.recoil.up < bernard.recoil.up);
+        let each = |gun: player::Weapon| match gun.loading {
+            Loading::Shells { each, .. } => each,
+            Loading::Magazines { .. } => panic!("it takes shells"),
+        };
+        let quicker = rules("bernard", &["shell_holder"]);
+        assert!(each(quicker) < each(bernard));
     }
 
     #[test]
@@ -232,6 +363,8 @@ mod tests {
             ("400", "0", "rounds_per_minute"),
             ("\"ms\": 700", "\"ms\": 0", "reload.ms"),
             ("magazine_in", "magazine_inn", "magazine_inn"),
+            ("[\"single\"]", "[]", "fire.modes"),
+            ("[\"core:g9_magazine\"]", "[]", "loaded"),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),
         ] {
             let error = error(from, to);

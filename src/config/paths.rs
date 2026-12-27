@@ -25,7 +25,7 @@ pub fn config() -> Result<PathBuf> {
     base("XDG_CONFIG_HOME", ".config")
 }
 
-/// Where what the player owns is kept, until a server does: `~/.local/share/backup`.
+/// Where what the player owns is kept: `~/.local/share/backup`.
 pub fn share() -> Result<PathBuf> {
     base("XDG_DATA_HOME", ".local/share")
 }

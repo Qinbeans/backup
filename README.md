@@ -9,7 +9,7 @@ what you found, or stay for one more? If you die, what you carried is gone. The 
 backup is on its way.
 
 **Status:** not a game yet. There are menus, a stash to pack, and one test room to walk
-around and shoot in, with the G9.
+around and shoot in, with four guns.
 
 ## Development
 
@@ -27,20 +27,35 @@ cargo test --test window --test scenes -- --ignored   # and those that open wind
 cargo run -- --screen room --frames 60 --shot room.png   # look at it without playing
 ```
 
-The menus work with the arrow keys, Enter and Escape, or with the mouse. In the stash, drag
-things with the mouse and turn them with R. In the room: W, A, S, D and the mouse, and Escape
-for the menu there. 1 and 2 take out the weapons you wear. Hold the right
-mouse button to aim, and click the left one to fire. Tap R to reload, and hold it to check
-how full the magazine is. Only the G9 can be fired so far.
+The menus work with the arrow keys, Enter and Escape, or with the mouse. In the room:
 
-To shoot, open **Stash** in the lounge. Drag the G9 onto a weapon's place, a backpack onto its
-own, and G9 magazines into the backpack: those are the ones you can reload with. Then choose
-**Ready**.
+| Key | What it does |
+| --- | --- |
+| W, A, S, D and the mouse | walk and look around |
+| Q, E | hold to lean to the left or right |
+| Left mouse button | fire; hold it for an automatic |
+| Right mouse button | hold to aim |
+| R | tap to reload, hold to check how much is loaded |
+| B | switch between automatic and single, if the gun has both |
+| T | look the gun over |
+| 1, 2 | take out the weapons you wear |
+| Escape | menu |
 
-`cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--aim` and
-`--red-dot` to look at the sights,
-`--act 20:fire,40:reload` to let it play by itself for a picture, where every frame is one step,
-`--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
+Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does
+nothing, the corner of the screen says why. The view tilts when you lean, which **Lean tilt**
+in the settings turns off.
+
+To shoot, open **Stash** in the lounge. Drag a gun onto a weapon's place, a backpack onto its
+own, and into the backpack what the gun is loaded with: G9 magazines, SMG9 magazines, or Shells
+for the Bernard and the ADD. Turn things with R while you drag them. Then choose **Ready**.
+
+Attachments are fitted there too. Drag a red dot, a shell holder or the folding irons onto a
+gun: the guns that take it have a green frame. Click a gun to see what is on it, below the
+backpack, and drag that back onto the tiles to take it off.
+
+`cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--aim` to
+look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
+frame is one step and the last number is how many steps a key is held, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
 `~/.config/backup/`, and the stash in `~/.local/share/backup/`.
 
 ## Plans

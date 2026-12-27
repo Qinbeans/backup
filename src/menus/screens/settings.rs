@@ -11,6 +11,7 @@ pub enum Setting {
     Swim,
     Bob,
     Aiming,
+    Leaning,
 }
 
 pub fn page() -> Page {
@@ -28,7 +29,7 @@ pub fn page() -> Page {
 }
 
 impl Setting {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Borderless,
         Self::FieldOfView,
         Self::Sensitivity,
@@ -36,6 +37,7 @@ impl Setting {
         Self::Swim,
         Self::Bob,
         Self::Aiming,
+        Self::Leaning,
     ];
 
     pub fn label(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Setting {
             Self::Swim => "Texture swim",
             Self::Bob => "Gun swing",
             Self::Aiming => "Aiming",
+            Self::Leaning => "Lean tilt",
         }
     }
 
@@ -66,6 +69,8 @@ impl Setting {
             Self::Bob => percent(settings.bob),
             Self::Aiming if settings.aim_stays => "press once".into(),
             Self::Aiming => "hold".into(),
+            Self::Leaning if settings.lean_tilts => "on".into(),
+            Self::Leaning => "off".into(),
         }
     }
 
@@ -84,6 +89,7 @@ impl Setting {
             Self::Swim => settings.swim = step(settings.swim, 0.1),
             Self::Bob => settings.bob = step(settings.bob, 0.1),
             Self::Aiming => settings.aim_stays = !settings.aim_stays,
+            Self::Leaning => settings.lean_tilts = !settings.lean_tilts,
         }
     }
 }
@@ -106,7 +112,10 @@ mod tests {
                     })
                     .collect();
                 assert_ne!(ends[0], before, "{setting:?} up: {up}");
-                if !matches!(setting, Setting::Borderless | Setting::Aiming) {
+                if !matches!(
+                    setting,
+                    Setting::Borderless | Setting::Aiming | Setting::Leaning
+                ) {
                     assert_eq!(ends[118], ends[119], "{setting:?} up: {up}");
                 }
             }

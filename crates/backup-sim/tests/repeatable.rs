@@ -1,11 +1,15 @@
 //! The same seed and commands give the same raid, bit for bit.
 
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{Action, BODY, Loadout, Magazine, Magazines, Recoil, Reload, Weapon};
+use backup_sim::level::{BLOCK_SIZE, Block, Level};
+use backup_sim::player::{
+    BODY, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Stage, Weapon,
+};
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
+use backup_sim::utils::vec3::Vec3;
 
 /// Ten minutes.
 const STEPS: usize = 60 * 600;
@@ -16,36 +20,45 @@ const MAGAZINE: Magazine = Magazine {
     rounds: 15,
 };
 
-/// One that can be fired, and one that can only be held.
+/// One that takes magazines, and one that takes shells.
 fn loadout() -> Loadout {
-    let action = Action {
+    let automatic = Weapon {
+        aim_steps: 12,
         magazine: MAGAZINE,
-        between_shots: 9,
+        loading: Loading::Magazines {
+            out: 30,
+            back_in: 42,
+            slide_forward: 18,
+        },
+        modes: [Some(Mode::Single), Some(Mode::Automatic)],
+        between_shots: 4,
         recoil: Recoil {
             up: 250,
             side: 60,
             recover: 11,
         },
         spread: [400, 30],
-        reload: Reload {
-            magazine_out: 30,
-            magazine_in: 42,
-            slide_forward: 18,
-            check: 60,
+        pellets: 1,
+        pattern: 0,
+        check: 60,
+    };
+    let pump = Weapon {
+        aim_steps: 24,
+        magazine: Magazine {
+            kind: 0,
+            holds: 5,
+            rounds: 5,
         },
+        loading: Loading::Shells { each: 36, pump: 33 },
+        modes: [Some(Mode::Single), None],
+        pellets: 9,
+        pattern: 300,
+        ..automatic
     };
     Loadout {
-        weapons: [
-            Some(Weapon {
-                aim_steps: 12,
-                action: Some(action),
-            }),
-            Some(Weapon {
-                aim_steps: 24,
-                action: None,
-            }),
-        ],
+        weapons: [Some(automatic), Some(pump)],
         magazines: Magazines::new([MAGAZINE; 8]),
+        shells: [60, 0],
     }
 }
 
@@ -62,6 +75,9 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.aiming = rng.below(2) == 0;
                 command.weapon = rng.below(3) as u8;
                 command.reload = rng.below(4) == 0;
+                command.mode = rng.below(6) == 0;
+                command.look_over = rng.below(6) == 0;
+                command.lean = rng.below(3) as i8 - 1;
                 command.pitch = Turn(rng.below(16000) as u16).turned(-8000);
                 turning = rng.below(800) as i16 - 400;
             }
@@ -85,6 +101,10 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
                 !BODY.is_stuck(raid.level(), player.position),
                 "stuck: {player:?}"
             );
+            let [x, y, z] = [0, 1, 2].map(|axis| player.eye()[axis]);
+            let cell = [x, y, z].map(|at| (at / BLOCK_SIZE).floor() as i32);
+            let around = raid.level().block(cell);
+            assert!(!around.is_solid(), "the eye is in a wall: {player:?}");
             raid.snapshot().checksum()
         })
         .collect();
@@ -105,7 +125,11 @@ fn same_seed_and_commands_give_the_same_raid() {
         let count = |wanted: fn(&Event) -> bool| events.iter().filter(|e| wanted(e)).count();
         assert!(count(|e| matches!(e, Event::Bumped { .. })) > 0);
         assert!(count(|e| matches!(e, Event::Fired { .. })) > 30);
-        assert!(count(|e| matches!(e, Event::Handled { .. })) > 10);
+        assert!(count(|e| matches!(e, Event::Struck { .. })) > 60);
+        for wanted in [Stage::MagazineIn, Stage::Shell, Stage::Pump, Stage::Check] {
+            let done = |e: &&Event| matches!(e, Event::Handled { stage } if *stage == wanted);
+            assert!(events.iter().any(|e| done(&e)), "seed {seed}: {wanted:?}");
+        }
     }
 }
 
@@ -128,7 +152,7 @@ fn another_seed_or_command_gives_another_raid() {
 fn is_the_same_in_every_build() {
     let (sums, events) = play(1, &commands(1));
     let hits = events.iter().filter_map(|event| match event {
-        Event::Fired { hit, .. } => Some([hit.at.x, hit.at.y, hit.at.z]),
+        Event::Struck { hit } => Some([hit.at.x, hit.at.y, hit.at.z]),
         _ => None,
     });
     let hits = hits.flatten().fold(0, |sum: u64, at| {
@@ -136,6 +160,36 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&12_173_841_117_278_087_314), 7_958_098_364_556_762_709)
+        (Some(&11_315_718_519_809_537_458), 8_714_725_074_862_774_355)
     );
+}
+
+/// Behind the corner of a pillar one is safe, and still hits what is on the other side.
+#[test]
+fn one_can_shoot_round_a_corner_by_leaning() {
+    let mut level = Level::filled([20, 6, 30], Block::Air);
+    // The edge of it is just to the right of the eye.
+    level.fill([0, 0, 10], [10, 6, 12], Block::Concrete);
+    level.fill([8, 0, 0], [12, 6, 1], Block::Crate);
+    level.spawn = Vec3::new(4.8, 0.0, 6.5);
+    let shoot = |lean| {
+        let mut raid = Raid::new(level.clone(), 1, &loadout());
+        let aim = Command {
+            aiming: true,
+            lean,
+            ..Command::default()
+        };
+        for _ in 0..40 {
+            raid.step(&aim);
+        }
+        let events = raid.step(&Command { fire: true, ..aim });
+        let hit = events.iter().find_map(|event| match event {
+            Event::Struck { hit } => Some(hit.block),
+            _ => None,
+        });
+        hit.unwrap()
+    };
+    assert_eq!(shoot(0), Block::Concrete);
+    assert_eq!(shoot(-1), Block::Concrete);
+    assert_eq!(shoot(1), Block::Crate);
 }

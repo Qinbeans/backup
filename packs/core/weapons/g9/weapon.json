@@ -1,5 +1,5 @@
 {
-  "_": "Angles are in degrees, lengths in metres seen from the eye: right, up, back. Recoil: how far a shot throws up the view, how far to either side at most, and how long the gun itself takes to come back in line.",
+  "_": "Angles are in degrees, lengths in metres seen from the eye: right, up, back. Recoil: how far a shot throws up the view, how far to either side at most, how long the gun itself takes to come back in line, and how far it jumps up and is pushed back at the hip.",
   "id": "g9",
   "name": "G9",
   "tags": ["sidearm"],
@@ -7,7 +7,7 @@
   "calibre": "core:9mm",
   "magazines": ["core:g9_magazine"],
   "fire": {"modes": ["single"], "rounds_per_minute": 400},
-  "recoil": {"up": 1.4, "side": 0.3, "recover_ms": 180},
+  "recoil": {"up": 1.4, "side": 0.3, "recover_ms": 180, "jump": 9.0, "push": 0.030},
   "spread": {"hip": 2.0, "aimed": 0.15},
   "reload": [
     {"stage": "magazine_out", "ms": 500},
@@ -15,5 +15,6 @@
     {"stage": "slide_forward", "ms": 300}
   ],
   "check_ms": 1300,
-  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200}
+  "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200},
+  "places": {"sight": ["core:red_dot"]}
 }

@@ -64,7 +64,7 @@ Each step is playable. Guns come before enemies because the game stands on how t
 4. Waves, and the extraction decision between them
 5. Injuries, bleeding, healing
    Then the stash is kept behind one door in the code
-6. Loot, a backpack, weight, the stash, insurance, the red dot
+6. Loot, a backpack, weight, the stash, insurance
 7. The other weapons, enemies and the rest of the arena
 
 ## Boards

@@ -1,8 +1,8 @@
 use anyhow::Result;
-use backup_sim::stash::{Grid, Place, Slot};
-use beam::{Color, Scene};
+use backup_sim::stash::{Grid, Id, Place, Refusal, Slot};
+use beam::{Color, Manager, Scene};
 
-use super::drag::Drag;
+use super::drag::{Drag, Target};
 use super::layout::{self, Area, TILE};
 use super::pictures::Pictures;
 use crate::content::placeholders::{Looks, looks};
@@ -16,12 +16,30 @@ const WORDS: Color = Color::rgb(104, 118, 98);
 const LIGHT: Color = Color::rgb(232, 232, 212);
 const FITS: Color = Color::rgb(64, 156, 72);
 const REFUSED: Color = Color::rgb(178, 40, 28);
+/// Lighter, for words.
+const REFUSAL: Color = Color::rgb(232, 96, 72);
+const SELECTED: Color = Color::rgb(168, 184, 152);
+/// Under the tiles, where it says what is wrong or what can be done.
+const SAID: (f32, f32) = (14.0, 222.0);
+/// The width of the longest name of something fitted, in pixels.
+const NAME: f32 = 72.0;
+/// The worn guns in the lounge: how much larger than on their tiles, and where, from the
+/// right edge and the top.
+const LARGE: f32 = 2.0;
+const IN_LOUNGE: [(f32, f32); 2] = [(148.0, 100.0), (148.0, 160.0)];
 
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
 
 /// Letters of raylib's font are at most this wide, in pixels.
 const LETTER: f32 = 6.5;
+
+/// Words beside the tiles, and where they go.
+pub struct Words {
+    pub words: String,
+    pub at: (f32, f32),
+    pub color: Color,
+}
 
 /// The tiles, and what lies on them. What is held lies over everything else.
 pub struct View {
@@ -33,15 +51,21 @@ pub struct View {
 
 impl View {
     /// Each grid is lines over one box, and each thing takes one with an edge.
-    const MOST: usize = 128;
+    const MOST: usize = 160;
 
     pub fn new(scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
             pictures: Pictures::new("things", scene, stage, locker)?,
-            held: Boxes::new(scene, 3),
+            held: Boxes::new(scene, 48),
             held_picture: Pictures::new("held", scene, stage, locker)?,
         })
+    }
+
+    /// Take in that something was fitted or taken off.
+    pub fn refresh(&mut self, locker: &Locker, manager: &Manager) -> Result<()> {
+        self.pictures.refresh(locker, manager)?;
+        self.held_picture.refresh(locker, manager)
     }
 
     pub fn clear(&mut self) {
@@ -55,7 +79,30 @@ impl View {
         self.boxes.draw(area, color, words, ink);
     }
 
-    pub fn show(&mut self, locker: &Locker, drag: &Drag, pointer: (f32, f32), width: f32) {
+    /// The guns that are worn, large, with what is on them.
+    pub fn show_worn(&mut self, locker: &Locker, width: f32) {
+        self.clear();
+        let slots = [Slot::FirstWeapon, Slot::SecondWeapon].into_iter();
+        let worn = slots.filter_map(|slot| locker.worn(slot));
+        for (id, (right, y)) in worn.zip(IN_LOUNGE) {
+            let area = Area {
+                x: width - right,
+                y,
+                wide: 5.0 * TILE * LARGE,
+                high: 2.0 * TILE * LARGE,
+            };
+            self.pictures.show(id, area, false, LARGE, width);
+        }
+    }
+
+    /// Returns the words that go with it.
+    pub fn show(
+        &mut self,
+        locker: &Locker,
+        drag: &Drag,
+        pointer: (f32, f32),
+        width: f32,
+    ) -> Vec<Words> {
         self.clear();
         for grid in [Grid::Stash, Grid::Backpack] {
             self.grid(locker, grid);
@@ -65,15 +112,27 @@ impl View {
             self.draw(grown(area, 1.0), GRID, "", GRID);
             self.draw(area, EMPTY, name, WORDS);
         }
+        let mut words = Vec::new();
+        if let Some(gun) = drag.selected {
+            self.places(locker, gun, &mut words);
+        }
+        let said = said(locker, drag, pointer);
+        words.extend(said.map(|(words, color)| Words {
+            words,
+            at: SAID,
+            color,
+        }));
         let held = drag.held;
         for (id, packed) in locker.stash.things() {
-            let Some(area) = layout::area(&packed.item, packed.place, &locker.catalogue) else {
+            let Some(area) =
+                layout::area(&packed.item, packed.place, drag.selected, &locker.catalogue)
+            else {
                 continue;
             };
             let looks = looks(&packed.item.kind);
             let turned = matches!(packed.place, Place::Tiles { turned: true, .. });
             let away = held.is_some_and(|held| held.id == id);
-            if !away && self.pictures.show(id, area, turned, width) {
+            if !away && self.pictures.show(id, area, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", METAL);
             } else {
                 let part = if away { 3 } else { 1 };
@@ -82,19 +141,41 @@ impl View {
             }
         }
 
-        let Some(held) = held else { return };
+        if let Some(area) = drag.selected.and_then(|gun| covered(locker, gun)) {
+            frame(&mut self.held, area, SELECTED);
+        }
+        let Some(held) = held else { return words };
         let Some(packed) = locker.stash.get(held.id) else {
-            return;
+            return words;
         };
-        if let Some((place, allowed)) = held.over
-            && let Some(area) = layout::area(&packed.item, place, &locker.catalogue)
-        {
-            let color = if allowed { FITS } else { REFUSED };
+        // The guns that take it.
+        for (gun, _) in locker.stash.things() {
+            if locker.stash.mount(held.id, gun, &locker.catalogue).is_ok()
+                && let Some(area) = covered(locker, gun)
+            {
+                frame(&mut self.held, area, FITS);
+            }
+        }
+        if let Some((target, may)) = held.over {
+            let color = if may.is_ok() { FITS } else { REFUSED };
             // Over the pictures, or one would hide that something is in the way.
-            self.held.fill(within(area, place, locker), color);
+            match target {
+                Target::Place(place) => {
+                    let (item, catalogue) = (&packed.item, &locker.catalogue);
+                    if let Some(area) = layout::area(item, place, drag.selected, catalogue) {
+                        self.held.fill(within(area, place, locker), color);
+                    }
+                }
+                Target::Thing(gun) => {
+                    if let Some(area) = covered(locker, gun) {
+                        frame(&mut self.held, area, color);
+                        frame(&mut self.held, grown(area, -1.0), color);
+                    }
+                }
+            }
         }
         let Some(size) = locker.catalogue.size(&packed.item) else {
-            return;
+            return words;
         };
         let size = size.turned(held.turned);
         let looks = looks(&packed.item.kind);
@@ -105,10 +186,53 @@ impl View {
             high: f32::from(size.high) * TILE,
         };
         let area = grown(area, -1.0);
-        if self.held_picture.show(held.id, area, held.turned, width) {
+        if self
+            .held_picture
+            .show(held.id, area, held.turned, 1.0, width)
+        {
             thing(&mut self.held, area, "", METAL);
         } else {
             thing(&mut self.held, area, label(looks, area), looks.color);
+        }
+        words
+    }
+
+    /// The places on a gun. What is on them is drawn like any other thing.
+    fn places(&mut self, locker: &Locker, gun: Id, words: &mut Vec<Words>) {
+        let Some(packed) = locker.stash.get(gun) else {
+            return;
+        };
+        let mounts = locker.catalogue.kind(&packed.item).map(|kind| &kind.mounts);
+        words.push(Words {
+            words: looks(&packed.item.kind).name.into(),
+            at: layout::SELECTED,
+            color: SELECTED,
+        });
+        for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
+            let area = layout::mount(at);
+            self.draw(grown(area, 1.0), GRID, "", GRID);
+            self.draw(area, EMPTY, "", WORDS);
+            // Behind the words, which are longer than the locker is wide.
+            let beside = Area {
+                x: area.x + area.wide + 1.0,
+                wide: NAME,
+                ..area
+            };
+            self.draw(beside, EMPTY, "", WORDS);
+            // The place, or what is on it.
+            let mut fitted = locker.stash.fitted(gun);
+            let on = fitted.find(|(place, ..)| *place == at);
+            let on = on.map(|(.., packed)| looks(&packed.item.kind).name.to_owned());
+            let empty = on.is_none();
+            words.push(Words {
+                words: on.unwrap_or_else(|| {
+                    let mut name = mount.name.clone();
+                    name[..1].make_ascii_uppercase();
+                    name
+                }),
+                at: (area.x + area.wide + 5.0, area.y + 2.0),
+                color: if empty { WORDS } else { SELECTED },
+            });
         }
     }
 
@@ -130,6 +254,64 @@ impl View {
             let high = 1.0;
             self.draw(Area { x, y, wide, high }, GRID, "", GRID);
         }
+    }
+}
+
+/// What a gun covers, wherever it is.
+fn covered(locker: &Locker, id: Id) -> Option<Area> {
+    let packed = locker.stash.get(id)?;
+    layout::area(&packed.item, packed.place, None, &locker.catalogue)
+}
+
+/// What is wrong with where something is held, or else what can be done with it.
+fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Color)> {
+    let name = |id| Some(looks(&locker.stash.get(id)?.item.kind).name);
+    if let Some((target, why)) = drag.refused() {
+        let on = match target {
+            Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => name(gun),
+            Target::Place(_) => None,
+        };
+        let words = match why {
+            Refusal::DoesNotFit => format!("It does not go on the {}", on.unwrap_or("gun")),
+            Refusal::Taken => "Something else is there".into(),
+            Refusal::Outside => "It would stick out".into(),
+            Refusal::WrongSlot => "It is not worn there".into(),
+            Refusal::NotEmpty => "There are still things in it".into(),
+            Refusal::NoRoom => "No room for what comes off".into(),
+            Refusal::Unknown => return None,
+        };
+        return Some((words, REFUSAL));
+    }
+    let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
+    let id = drag.held.map(|held| held.id).or_else(pointed_at)?;
+    let packed = locker.stash.get(id)?;
+    let fitted = locker.catalogue.is_fitted(&packed.item);
+    let words = match packed.place {
+        Place::Fitted { .. } => "Drag it onto the tiles to take it off",
+        _ if fitted => "Drag it onto a gun to fit it",
+        _ if drag.held.is_none()
+            && super::drag::has_places(id, &locker.stash, &locker.catalogue) =>
+        {
+            "Click to see what is on it"
+        }
+        _ => return None,
+    };
+    Some((words.into(), SELECTED))
+}
+
+/// Four thin lines around an area.
+fn frame(boxes: &mut Boxes, area: Area, color: Color) {
+    let Area {
+        x, y, wide, high, ..
+    } = area;
+    for (x, y, wide, high) in [
+        (x - 1.0, y - 1.0, wide + 1.0, 1.0),
+        (x - 1.0, y + high - 1.0, wide + 1.0, 1.0),
+        (x - 1.0, y - 1.0, 1.0, high + 1.0),
+        (x + wide - 1.0, y - 1.0, 1.0, high + 1.0),
+    ] {
+        let line = Area { x, y, wide, high };
+        boxes.fill(line, color);
     }
 }
 

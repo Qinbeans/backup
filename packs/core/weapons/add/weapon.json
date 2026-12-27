@@ -1,0 +1,14 @@
+{
+  "_": "Heavier: slower to raise and to pump, and it kicks less.",
+  "extends": "core:shotgun_base",
+  "id": "add",
+  "name": "ADD",
+  "model": "add.vox",
+  "tube": {"holds": 6, "shells": ["core:shells"]},
+  "recoil": {"up": 4.2, "side": 0.7, "jump": 11.0, "push": 0.042},
+  "reload": [
+    {"stage": "shell", "ms": 600},
+    {"stage": "pump", "ms": 620}
+  ],
+  "handling": {"held": [0.100, -0.143, -0.300], "eye": 0.18, "raise_ms": 400}
+}

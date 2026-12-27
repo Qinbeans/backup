@@ -2,9 +2,10 @@
 //! is part of the game.
 
 mod catalogue;
+mod fitting;
 mod packing;
 mod place;
 
-pub use catalogue::{Catalogue, Item, Kind, Size};
+pub use catalogue::{Catalogue, Item, Kind, Mount, Size};
 pub use packing::{Id, Packed, Refusal, Stash};
 pub use place::{Grid, Place, Slot, Worn};

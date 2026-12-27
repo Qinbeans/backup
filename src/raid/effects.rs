@@ -1,13 +1,11 @@
 //! What is seen of handling a weapon beside the weapon itself, worked out from events.
 
 use backup_sim::STEP;
-use backup_sim::player::{Fullness, Stage};
-use backup_sim::protocol::Event;
+use backup_sim::player::{Fullness, Mode, Stage};
+use backup_sim::protocol::{Event, Why};
 
 /// Steps for which the muzzle flashes.
 const FLASHES: u64 = 3;
-/// Seconds to raise a gun to be worked on.
-const RAISING: f32 = 0.16;
 /// Seconds until something that snapped into place is still again.
 const NUDGING: f32 = 0.12;
 /// Seconds for which words stay.
@@ -25,8 +23,6 @@ struct Shot {
 pub struct Effects {
     shot: Option<Shot>,
     shots: u32,
-    /// How far the gun is held up to be worked on, from 0 to 1.
-    working: f32,
     /// Seconds left, and how strong it is.
     nudged: (f32, f32),
     said: Option<(&'static str, f32)>,
@@ -49,7 +45,8 @@ impl Effects {
             Event::Handled { stage } => match stage {
                 Stage::MagazineIn => self.nudged = (NUDGING, 1.0),
                 Stage::SlideForward => self.nudged = (NUDGING, -1.0),
-                Stage::MagazineOut | Stage::Check => {}
+                Stage::Shell => self.nudged = (NUDGING, 0.7),
+                Stage::MagazineOut | Stage::Pump | Stage::Check | Stage::LookOver => {}
             },
             Event::Checked { magazine } => self.say(match magazine {
                 None => "No magazine",
@@ -59,8 +56,25 @@ impl Effects {
                 Some(Fullness::NearlyFull) => "Nearly full",
                 Some(Fullness::Full) => "Full",
             }),
-            Event::NoMagazine => self.say("No spare magazine"),
-            Event::Footstep { .. } | Event::Bumped { .. } => {}
+            Event::ModeChanged { mode } => self.say(match mode {
+                Mode::Single => "Single",
+                Mode::Automatic => "Automatic",
+            }),
+            // There is no sound yet, and nothing at all would look like a fault.
+            Event::Refused { why } => self.say(match why {
+                Why::NoWeapon => "No weapon",
+                Why::Empty => "Empty",
+                Why::NoMagazine => "No magazine",
+                Why::SlideBack => "Not loaded",
+                Why::Reloading => "Reloading",
+                Why::Full => "Full",
+                Why::NoSpare => "No spare magazine",
+                Why::NoShells => "No shells",
+            }),
+            Event::Footstep { .. }
+            | Event::Bumped { .. }
+            | Event::Struck { .. }
+            | Event::Ejected => {}
         }
     }
 
@@ -68,13 +82,16 @@ impl Effects {
         self.said = Some((words, SAID_FOR));
     }
 
-    /// Let `delta` seconds pass. `busy` is whether something is being done with the gun.
-    pub fn update(&mut self, delta: f32, busy: bool) {
-        let by = delta / RAISING * if busy { 1.0 } else { -1.0 };
-        self.working = (self.working + by).clamp(0.0, 1.0);
+    /// Let `delta` seconds pass.
+    pub fn update(&mut self, delta: f32) {
         self.nudged.0 = (self.nudged.0 - delta).max(0.0);
         self.said = self.said.map(|(words, left)| (words, left - delta));
         self.said = self.said.filter(|(_, left)| *left > 0.0);
+    }
+
+    /// The number of the last shot.
+    pub fn shots(&self) -> u32 {
+        self.shots
     }
 
     /// Steps since the last shot from the weapon that is out, and whether that left the
@@ -96,11 +113,6 @@ impl Effects {
             .shot
             .map_or(FLASHES, |shot| step.saturating_sub(shot.step));
         1.0 - ago.min(FLASHES) as f32 / FLASHES as f32
-    }
-
-    pub fn working(&self) -> f32 {
-        // Slow to start and to stop.
-        self.working * self.working * (3.0 - 2.0 * self.working)
     }
 
     pub fn nudged(&self) -> f32 {

@@ -1,3 +1,5 @@
+use super::Id;
+
 /// Where tiles are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grid {
@@ -60,4 +62,10 @@ pub enum Place {
         turned: bool,
     },
     Worn(Slot),
+    /// On another thing, which it moves with. It takes no tiles there.
+    Fitted {
+        to: Id,
+        /// The number of the mount.
+        at: u8,
+    },
 }
