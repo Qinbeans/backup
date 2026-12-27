@@ -88,6 +88,15 @@ fn short(name: &str) -> String {
     name.replace("subsonic", "sub")
 }
 
+/// What is on a gun with a magazine in it.
+fn loaded(rounds: u16, parts: usize) -> String {
+    match parts {
+        0 => format!("{rounds} rounds"),
+        1 => format!("{rounds} rounds, 1 part"),
+        parts => format!("{rounds} rounds, {parts} parts"),
+    }
+}
+
 /// An offer of a thing, with so many parts on it.
 fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer {
     let kind = catalogue.kind(item);
@@ -143,9 +152,15 @@ fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
         let value = catalogue.value_new(kind, with.values().copied());
         let item = catalogue.new_item(kind);
         let price = asked(value, trader.asks);
+        let magazine = with.get(placeholders::MAGAZINE).copied();
+        let parts = with.len() - usize::from(magazine.is_some());
+        let mut offer = offer(&item, parts, price, catalogue);
+        if let Some(magazine) = magazine {
+            offer.about[2] = loaded(catalogue.new_item(magazine).count, parts);
+        }
         Offer {
             picture: Shown::new_of(kind),
-            ..offer(&item, with.len(), price, catalogue)
+            ..offer
         }
     });
     offers.collect()
@@ -165,7 +180,12 @@ fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
             continue;
         }
         let parts = stash.fitted(id).count();
+        let magazine = stash.magazine_in(id, catalogue);
+        let parts = parts - usize::from(magazine.is_some());
         let mut new = offer(&packed.item, parts, price, catalogue);
+        if let Some((_, inside)) = magazine {
+            new.about[2] = loaded(inside.count, parts);
+        }
         if parts > 0 {
             new.name = format!("{} +{parts}", new.name);
         }
@@ -373,7 +393,7 @@ mod tests {
         counter.at(g9);
         assert_eq!(counter.choose(g9, &mut locker), None);
         assert_eq!(counter.choose(g9, &mut locker), Some(Heard::Deal));
-        assert_eq!(locker.money, 500 + 135);
+        assert_eq!(locker.money, 500 + 126);
         // Anything else goes at once.
         assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
         assert!(counter.offers().is_empty());

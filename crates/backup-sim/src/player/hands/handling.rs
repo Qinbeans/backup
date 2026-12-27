@@ -30,7 +30,7 @@ pub enum Stage {
 
 impl Stage {
     /// Whether it is part of a reload, and not only a look.
-    fn loads(self) -> bool {
+    pub(super) fn loads(self) -> bool {
         match self {
             Self::MagazineOut | Self::MagazineIn | Self::SlideForward | Self::Shell => true,
             Self::Pump | Self::Check | Self::LookOver => false,
@@ -56,13 +56,38 @@ impl Loaded {
     /// The first round comes out of the magazine.
     pub fn with(magazine: Magazine) -> Self {
         let mut loaded = Self {
-            magazine: Some(magazine),
+            magazine: Some(Magazine {
+                id: None,
+                ..magazine
+            }),
             round: magazine.round,
             last: magazine.round,
             ..Self::default()
         };
         loaded.chamber();
         loaded
+    }
+
+    /// The same with whatever magazine there is for a weapon, or none.
+    pub fn of(weapon: &Weapon, magazine: Option<Magazine>) -> Self {
+        let empty = Self {
+            round: weapon.magazine.round,
+            last: weapon.magazine.round,
+            ..Self::default()
+        };
+        magazine.map_or(empty, Self::with)
+    }
+
+    /// With another magazine in it, or none. What is ready to fire stays.
+    pub fn holding(self, magazine: Option<Magazine>) -> Self {
+        Self {
+            magazine: magazine.map(|magazine| Magazine {
+                id: None,
+                ..magazine
+            }),
+            last: magazine.map_or(self.last, |magazine| magazine.round),
+            ..self
+        }
     }
 
     fn chamber(&mut self) {

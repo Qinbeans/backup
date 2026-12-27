@@ -189,7 +189,12 @@ impl View {
                 continue;
             };
             let looks = looks(&packed.item.kind);
-            let turned = matches!(packed.place, Place::Tiles { turned: true, .. });
+            let on_gun = matches!(packed.place, Place::Fitted { .. });
+            let is_high = locker.catalogue.size(&packed.item);
+            let is_high = is_high.is_some_and(|size| size.high > size.wide);
+            // The places on a gun are low and wide.
+            let turned =
+                matches!(packed.place, Place::Tiles { turned: true, .. }) || (on_gun && is_high);
             let away = held.is_some_and(|held| held.id == id);
             if locker.unknown.contains(&id) {
                 thing(&mut self.boxes, area, "?", UNKNOWN);
@@ -206,7 +211,14 @@ impl View {
                 if !away {
                     self.pictures.show(id, area, turned, 1.0, width);
                 }
-                digits::write(&mut self.numbers, foot(area), count, LIGHT);
+                // Beside it where there is room for that.
+                let beside = Area {
+                    x: area.x + area.wide - TILE,
+                    wide: TILE,
+                    ..area
+                };
+                let at = if on_gun { beside } else { area };
+                digits::write(&mut self.numbers, foot(at), count, LIGHT);
                 let is_low = !away && count < most;
                 if is_low {
                     // How much of it is gone, along its foot.
@@ -385,6 +397,8 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     let named = named_in_full(id).filter(|_| !drag.in_raid);
     let fitted = locker.catalogue.is_fitted(&packed.item);
     let words = match packed.place {
+        // How many there are matters more, and there is no room for both.
+        _ if locker.catalogue.most(&packed.item).is_some() => return Some((named?, SELECTED)),
         Place::Fitted { .. } => "Drag it onto the tiles to take it off",
         _ if fitted => "Drag it onto a gun to fit it",
         _ if drag.held.is_none()

@@ -25,10 +25,22 @@ const LOWERS: u16 = 15;
 /// How many kinds of loose shells there can be.
 pub const KINDS: usize = 16;
 
+/// What is in a weapon when a raid begins.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Begins {
+    /// As much as goes into it, of the kind of round that most is carried of.
+    #[default]
+    Full,
+    /// This magazine, or none.
+    With(Option<Magazine>),
+}
+
 /// What somebody takes into a raid.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
+    /// What is in them.
+    pub begins: [Begins; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
     /// Loose shells of each kind.
@@ -134,6 +146,7 @@ impl Hands {
     pub fn new(loadout: &Loadout) -> Self {
         let Loadout {
             weapons,
+            begins,
             magazines,
             shells,
             armour: _,
@@ -144,11 +157,14 @@ impl Hands {
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         let weapons =
             weapons.map(|weapon| weapon.map(|weapon| loaded_first(weapon, &magazines, &shells)));
+        let inside = |place: usize| match (weapons[place], begins[place]) {
+            (None, _) => Loaded::default(),
+            (Some(weapon), Begins::Full) => Loaded::with(weapon.magazine),
+            (Some(weapon), Begins::With(magazine)) => Loaded::of(&weapon, magazine),
+        };
         Self {
             weapons,
-            loaded: weapons.map(|weapon| {
-                weapon.map_or_else(Loaded::default, |weapon| Loaded::with(weapon.magazine))
-            }),
+            loaded: [0, 1].map(inside),
             magazines,
             shells,
             out: first as u8,
@@ -274,14 +290,31 @@ impl Hands {
         shot
     }
 
-    /// From now on this is carried to load guns with. What is in the hands just then stays.
+    /// From now on this is carried to load guns with, and these magazines are in the weapons
+    /// that take any. What is in the hands just then stays.
     pub(crate) fn restock(
         &mut self,
         magazines: impl IntoIterator<Item = Magazine>,
         shells: [u16; KINDS],
+        inside: [Option<Magazine>; 2],
     ) {
         self.magazines.restock(magazines);
         self.shells = shells;
+        for (place, magazine) in (0u8..).zip(inside) {
+            let takes_any = self
+                .weapon(place)
+                .is_some_and(|weapon| matches!(weapon.loading, Loading::Magazines { .. }));
+            let loaded = &mut self.loaded[usize::from(place)];
+            let now = loaded.holding(magazine);
+            if !takes_any || *loaded == now {
+                continue;
+            }
+            *loaded = now;
+            if place == self.out && self.doing.is_some_and(|doing| doing.stage.loads()) {
+                // It is not the gun any more that this was begun with.
+                self.break_off();
+            }
+        }
     }
 
     /// From now on there is this weapon in one of the two places, or none, with what is in it.
@@ -461,6 +494,63 @@ mod tests {
             "that is the gun's"
         );
         assert_eq!(handy.rounds, plain.rounds);
+    }
+
+    #[test]
+    fn a_gun_begins_with_the_magazine_that_is_in_it() {
+        let magazine = |rounds| Magazine {
+            rounds,
+            id: Some(4),
+            ..PISTOL.magazine
+        };
+        let inside = |begins| {
+            let hands = Hands::new(&Loadout {
+                weapons: [LIGHT, None],
+                begins: [begins, Begins::Full],
+                ..Default::default()
+            });
+            let loaded = hands.loaded(0).unwrap();
+            (loaded.chambered, loaded.magazine.map(|m| (m.rounds, m.id)))
+        };
+        let holds = PISTOL.magazine.rounds;
+        assert_eq!(inside(Begins::Full), (true, Some((holds - 1, None))));
+        let with = |rounds| inside(Begins::With(Some(magazine(rounds))));
+        assert_eq!(with(3), (true, Some((2, None))), "one is ready to fire");
+        assert_eq!(with(0), (false, Some((0, None))));
+        assert_eq!(inside(Begins::With(None)), (false, None));
+    }
+
+    #[test]
+    fn a_magazine_put_in_by_hand_breaks_off_a_reload() {
+        let spare = Magazine {
+            rounds: 2,
+            id: Some(1),
+            ..PISTOL.magazine
+        };
+        let mut hands = Hands::new(&Loadout {
+            weapons: [LIGHT, None],
+            begins: [Begins::With(None); 2],
+            magazines: Magazines::new([spare]),
+            ..Default::default()
+        });
+        steps(&mut hands, DRAW, 0, false);
+        for reload in [true, false, false] {
+            let command = Command {
+                reload,
+                ..Default::default()
+            };
+            hands.step(&command, &mut Vec::new());
+        }
+        assert!(hands.doing().is_some());
+        // The same as before changes nothing.
+        hands.restock([spare], [0; KINDS], [None; 2]);
+        assert!(hands.doing().is_some());
+        hands.restock([], [0; KINDS], [Some(spare), None]);
+        assert!(hands.doing().is_none());
+        let loaded = hands.loaded(0).unwrap();
+        assert_eq!(loaded.magazine.map(|m| (m.rounds, m.id)), Some((2, None)));
+        assert!(!loaded.chambered, "the slide is still back");
+        assert_eq!(hands.magazines().iter().count(), 0);
     }
 
     #[test]

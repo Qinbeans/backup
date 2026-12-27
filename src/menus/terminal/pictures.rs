@@ -121,7 +121,7 @@ fn half(area: Area) -> [f32; 2] {
 
 /// Whether it turns round when it is large. A still picture is flat.
 fn turns(thing: &Shown) -> bool {
-    matches!(thing, Shown::Model(_))
+    matches!(thing, Shown::Model(..))
 }
 
 fn arrays(thing: &Shown, large: bool) -> Result<MeshArrays> {

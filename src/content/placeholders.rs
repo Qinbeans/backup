@@ -11,6 +11,10 @@ use super::kit::Gun;
 use super::pack;
 use crate::logging::events;
 
+/// The place for a magazine on every gun that takes any. It is not in the files of the guns, as
+/// it follows from what feeds them.
+pub const MAGAZINE: &str = "magazine";
+
 /// The tiles everybody has at home.
 pub const STASH_SIZE: Size = Size::new(10, 13);
 
@@ -875,6 +879,14 @@ pub fn catalogue() -> Result<Catalogue> {
                 takes: takes.collect::<Result<_>>()?,
             })
         });
+        // First, so that it is there on the narrowest screen too.
+        let magazine = usual_magazine(thing.id).map(|_| {
+            Ok(Mount {
+                name: MAGAZINE.into(),
+                takes: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            })
+        });
+        let mounts = magazine.into_iter().chain(mounts);
         let kind = Kind {
             size: thing.size,
             grams: thing.grams,
@@ -890,23 +902,34 @@ pub fn catalogue() -> Result<Catalogue> {
     Ok(Catalogue::new(kinds.collect::<Result<Vec<_>>>()?))
 }
 
-/// What everybody starts with: a pistol, and it is worn.
+/// The magazine that a gun comes with, if it takes any.
+pub fn usual_magazine(gun: &str) -> Option<&'static str> {
+    let first = thing(gun)?.fed_by.first()?;
+    matches!(loads(first), Some(Loads::Magazine(..))).then_some(first)
+}
+
+/// What everybody starts with: a loaded pistol, and it is worn.
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
     let place = Place::Worn(Slot::FirstWeapon);
     let g9 = stash.add(catalogue.new_item("placeholder:g9"), place, catalogue);
-    g9.map_err(|why| anyhow::anyhow!("nobody can wear the first pistol: {why:?}"))?;
+    let g9 = g9.map_err(|why| anyhow::anyhow!("nobody can wear the first pistol: {why:?}"))?;
+    for (name, kind) in comes_with("placeholder:g9")? {
+        fit(&mut stash, g9, &name, kind, catalogue)?;
+    }
     Ok(stash)
 }
 
-/// What a kind has on it when it is new: the names of the places, and the kinds there.
+/// What a kind has on it when it is new: the names of the places, and the kinds there. A
+/// magazine is one of them.
 pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
     let weapon = thing(kind).map(weapon).transpose()?.flatten();
     let with = weapon.map(|weapon| weapon.comes_with).unwrap_or_default();
     let with = with
         .into_iter()
         .map(|(place, id)| Ok((place, fitted_kind(&id)?)));
-    with.collect()
+    let magazine = usual_magazine(kind).map(|magazine| Ok((MAGAZINE.into(), magazine)));
+    with.chain(magazine).collect()
 }
 
 /// Put something new on a thing, at the place of that name.
@@ -1064,12 +1087,14 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" => 11,
-                "placeholder:saba" => 6,
+                "placeholder:smg9" => 12,
+                "placeholder:saba" => 7,
+                "placeholder:g9" => 2,
                 _ => 1,
             };
             assert_eq!(mounts.len(), places, "{kind}");
         }
-        assert!(!comes_with("placeholder:smg9").unwrap().is_empty());
+        assert_eq!(comes_with("placeholder:smg9").unwrap().len(), 2);
+        assert!(comes_with("placeholder:add").unwrap().is_empty());
     }
 }

@@ -160,6 +160,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     };
     if let Some(search) = &search {
         let Stock { magazines, shells } = search.stock()?;
+        loadout.begins = search.begins()?;
         loadout.magazines = Magazines::new(magazines);
         loadout.shells = shells;
     }
@@ -405,10 +406,11 @@ impl Playing {
         let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
         // Everything has a new number in there now.
         let stock = search.stock();
+        let inside = search.in_weapons();
         let grams = search.grams();
         let taken = taken.and_then(|found| {
             let Stock { magazines, shells } = stock?;
-            self.raid.restock(magazines, shells);
+            self.raid.restock(magazines, shells, inside?);
             self.raid.wear(found.kit.rules()?.armour);
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
@@ -450,8 +452,8 @@ impl Playing {
             self.sounds.round(volume);
         }
         match search.restocked() {
-            Ok(Some(Stock { magazines, shells })) => {
-                self.raid.restock(magazines, shells);
+            Ok(Some((Stock { magazines, shells }, inside))) => {
+                self.raid.restock(magazines, shells, inside);
                 self.raid.burden(search.grams());
             }
             Ok(None) => {}
@@ -532,9 +534,8 @@ impl Playing {
             under_way.outcome = "escaped";
         }
         let mut looted = 0;
-        if let Some(mut search) = self.search.take() {
-            search.keep_count(&self.raid.snapshot().player.hands);
-            let pack = search.into_pack();
+        if let Some(search) = self.search.take() {
+            let pack = search.into_pack(&self.raid.snapshot().player.hands);
             let new = |(kind, now): (String, usize)| {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
             };

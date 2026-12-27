@@ -256,9 +256,16 @@ impl Raid {
         }
     }
 
-    /// The player has these magazines and loose rounds in the backpack from now on.
-    pub fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>, shells: [u16; KINDS]) {
-        self.state.player.hands.restock(magazines, shells);
+    /// The player has these magazines and loose rounds in the backpack from now on, and these
+    /// in the weapons that take any.
+    pub fn restock(
+        &mut self,
+        magazines: impl IntoIterator<Item = Magazine>,
+        shells: [u16; KINDS],
+        inside: [Option<Magazine>; 2],
+    ) {
+        let hands = &mut self.state.player.hands;
+        hands.restock(magazines, shells, inside);
     }
 
     /// The player has this weapon in one of the two places from now on, or none there.

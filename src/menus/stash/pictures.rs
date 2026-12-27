@@ -39,8 +39,8 @@ struct Picture {
 /// What a picture of a thing is made from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// With what is on it.
-    Model(Gun),
+    /// With what is on it, and whether there is a magazine in it if it takes any.
+    Model(Gun, bool),
     /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
     Still(String, Option<String>),
 }
@@ -49,7 +49,12 @@ impl Shown {
     /// Of a thing in the stash, if it has been modelled.
     pub fn of(id: Id, locker: &Locker) -> Option<Self> {
         let item = &locker.stash.get(id)?.item;
-        Self::stills(&item.kind, item.count).or_else(|| locker.gun(id).map(Self::Model))
+        Self::stills(&item.kind, item.count).or_else(|| {
+            let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+            let is_empty = stash.magazine_place(id, catalogue).is_some()
+                && stash.magazine_in(id, catalogue).is_none();
+            Some(Self::Model(locker.gun(id)?, !is_empty))
+        })
     }
 
     /// Of one as it is bought.
@@ -60,11 +65,13 @@ impl Shown {
             let with = placeholders::comes_with(kind).unwrap_or_default();
             let fitted = with
                 .into_iter()
+                .filter(|(place, _)| place != placeholders::MAGAZINE)
                 .filter_map(|(place, part)| Some((place, placeholders::looks(part).model?)));
-            Some(Self::Model(Gun {
+            let gun = Gun {
                 folder,
                 fitted: fitted.collect(),
-            }))
+            };
+            Some(Self::Model(gun, true))
         })
     }
 
@@ -82,7 +89,7 @@ impl Shown {
 
     pub fn model(&self) -> Result<Model> {
         match self {
-            Self::Model(gun) => models::with_fitted(gun),
+            Self::Model(gun, with_magazine) => models::with_fitted(gun, *with_magazine),
             Self::Still(folder, round) => models::still(folder, round.as_deref()),
         }
     }

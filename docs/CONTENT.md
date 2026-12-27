@@ -102,7 +102,8 @@ seen on the gun, and whoever takes it gets them too:
 Of rounds, and in a magazine, there can be some number between two, `"count": [6, 24]`. Without that
 there are as many as go on a tile or into it.
 
-A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
+A gun that takes `magazines` has a place for one by itself, called `magazine`: it is not among its
+`places`, and no part can have that name. A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
 tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds.
 `art/models/rounds/make.py` draws them.
 

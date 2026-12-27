@@ -86,6 +86,65 @@ impl Stash {
         }
     }
 
+    /// The place on a gun where a magazine goes, if it takes any.
+    pub fn magazine_place(&self, gun: Id, catalogue: &Catalogue) -> Option<Place> {
+        let mounts = &catalogue.kind(&self.get(gun)?.item)?.mounts;
+        let at = mounts.iter().position(|mount| {
+            let first = mount.takes.first().map(|kind| catalogue.new_item(kind));
+            let first = first.as_ref().and_then(|item| catalogue.kind(item));
+            matches!(
+                first.and_then(|kind| kind.rounds.as_ref()),
+                Some(Rounds::Magazine { .. })
+            )
+        })?;
+        let at = u8::try_from(at).ok()?;
+        Some(Place::Fitted { to: gun, at })
+    }
+
+    /// The magazine that is in a gun.
+    pub fn magazine_in(&self, gun: Id, catalogue: &Catalogue) -> Option<(Id, &Item)> {
+        let place = self.magazine_place(gun, catalogue)?;
+        let mut things = self.things();
+        let (id, packed) = things.find(|(_, packed)| packed.place == place)?;
+        Some((id, &packed.item))
+    }
+
+    /// There is this magazine in a gun from now on, or none. Returns whether it is of another
+    /// kind than before, and not only with more or fewer rounds.
+    pub fn set_magazine(&mut self, gun: Id, now: Option<Item>, catalogue: &Catalogue) -> bool {
+        let Some(place) = self.magazine_place(gun, catalogue) else {
+            return false;
+        };
+        let before = self.magazine_in(gun, catalogue);
+        let before = before.map(|(id, item)| (id, item.kind.clone(), item.count));
+        match (before, now) {
+            (Some((id, kind, count)), Some(now)) => {
+                self.set_rounds(id, &now.kind, now.count);
+                kind != now.kind || (count == 0) != (now.count == 0)
+            }
+            (Some((id, ..)), None) => self.things.remove(&id).is_some(),
+            (None, Some(now)) => self.add(now, place, catalogue).is_ok(),
+            (None, None) => false,
+        }
+    }
+
+    /// Take the round that is ready to fire out of a gun: back into its magazine, or else to
+    /// the loose ones in the backpack. Without room for it, it is lost.
+    pub fn unchamber(&mut self, gun: Id, round: &str, catalogue: &Catalogue) {
+        let magazine = self.magazine_in(gun, catalogue).filter(|(_, item)| {
+            let kind = catalogue.kind(item).and_then(|kind| kind.rounds.as_ref());
+            matches!(kind, Some(Rounds::Magazine { of, holds, .. })
+                if of == round && item.count < *holds)
+        });
+        let id = magazine.map(|(id, _)| id);
+        match id.and_then(|id| self.things.get_mut(&id)) {
+            Some(magazine) => magazine.item.count += 1,
+            None => {
+                self.lay_out(round, 1, Grid::Backpack, catalogue);
+            }
+        }
+    }
+
     /// Put loose rounds onto one tile of a grid, where others are first. Returns how many had
     /// room there.
     fn lay_out(&mut self, kind: &str, many: u16, grid: Grid, catalogue: &Catalogue) -> u16 {
@@ -248,6 +307,42 @@ mod tests {
         assert_eq!(stash.get(more).unwrap().item.count, 5);
         let weight = |count| all.grams(&some("magazine", count));
         assert_eq!((weight(0), weight(5)), (50, 200));
+    }
+
+    #[test]
+    fn a_gun_has_its_magazine_in_a_place_of_its_own() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let dots = stash.add(item("gun"), at(0, 0), &all).unwrap();
+        assert_eq!(stash.magazine_place(dots, &all), None, "only for sights");
+        assert!(!stash.set_magazine(dots, Some(item("magazine")), &all));
+        let gun = stash.add(item("fed gun"), at(0, 2), &all).unwrap();
+        assert_eq!(stash.magazine_in(gun, &all), None);
+        let now = |count| Some(some("magazine", count));
+        assert!(stash.set_magazine(gun, now(4), &all), "it is new");
+        assert!(!stash.set_magazine(gun, now(3), &all), "only a round less");
+        assert!(stash.set_magazine(gun, now(0), &all), "it looks empty");
+        let slugs = some("magazine of slugs", 5);
+        assert!(stash.set_magazine(gun, Some(slugs.clone()), &all));
+        assert_eq!(stash.magazine_in(gun, &all).unwrap().1, &slugs);
+        assert_eq!(stash.value(gun, &all), 800 + 10 + 50);
+
+        // What was ready to fire goes back in, if it is the same and there is room.
+        let bag = Place::Worn(crate::stash::Slot::Backpack);
+        stash.add(item("bag"), bag, &all).unwrap();
+        stash.set_magazine(gun, Some(some("magazine of slugs", 4)), &all);
+        stash.unchamber(gun, "slug", &all);
+        assert_eq!(stash.magazine_in(gun, &all).unwrap().1.count, 5);
+        for round in ["slug", "ball", "ball"] {
+            stash.unchamber(gun, round, &all);
+        }
+        let loose = |kind: &str| {
+            let mut things = stash.things();
+            things.find(|(_, p)| p.item.kind == kind).unwrap().1.clone()
+        };
+        assert_eq!((loose("slug").item.count, loose("ball").item.count), (1, 2));
+        assert!(stash.set_magazine(gun, None, &all));
+        assert_eq!(stash.magazine_in(gun, &all), None);
     }
 
     #[test]

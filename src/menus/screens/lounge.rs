@@ -59,6 +59,17 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
         if things == 1 { "thing" } else { "things" }
     )];
     lines.push(weight(locker, stats));
+    for slot in [Slot::FirstWeapon, Slot::SecondWeapon] {
+        let Some(gun) = locker.worn(slot) else {
+            continue;
+        };
+        let inside = stash.magazine_in(gun, &locker.catalogue);
+        let takes_any = stash.magazine_place(gun, &locker.catalogue).is_some();
+        if takes_any && inside.is_none_or(|(_, item)| item.count == 0) {
+            let name = stash.worn(slot).map_or("gun", |p| looks(&p.item.kind).name);
+            lines.push(format!("Your {name} is not loaded"));
+        }
+    }
     for kind in stash.missing(&locker.catalogue) {
         // Any round will do.
         let name = looks(&kind).name;
@@ -108,9 +119,20 @@ mod tests {
         locker.stash.put(g9, worn, &locker.catalogue).unwrap();
         let expected = [
             "You: G9, 1 thing in all",
-            "0.7 of 13 kg",
+            "1.0 of 13 kg",
             "No G9 magazine in your backpack",
         ];
         assert_eq!(lines(&locker), expected);
+        let (magazine, _) = locker.stash.magazine_in(g9, &locker.catalogue).unwrap();
+        for left in [Some(0), None] {
+            match left {
+                Some(count) => {
+                    let kind = "placeholder:g9_magazine";
+                    locker.stash.set_rounds(magazine, kind, count);
+                }
+                None => locker.stash.throw_away(magazine).unwrap(),
+            }
+            assert_eq!(lines(&locker)[2], "Your G9 is not loaded");
+        }
     }
 }

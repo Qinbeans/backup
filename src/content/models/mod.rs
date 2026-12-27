@@ -244,6 +244,12 @@ impl Shape {
     pub fn whole(&self) -> Model {
         Model::together(self.size, self.pieces.iter().map(|p| (&p.model, p.at)))
     }
+
+    /// The same, as large, but without the piece of this name.
+    fn without(&self, name: &str) -> Model {
+        let left = self.pieces.iter().filter(|piece| piece.name != name);
+        Model::together(self.size, left.map(|p| (&p.model, p.at)))
+    }
 }
 
 /// `packs/core/<folder>/<name>.<kind>`, where `name` is the last part of `folder`.
@@ -260,9 +266,14 @@ pub fn load(folder: &str) -> Result<Model> {
         .whole())
 }
 
-/// A gun for looking at, with what is on it.
-pub fn with_fitted(gun: &Gun) -> Result<Model> {
-    Ok(Shape::of_gun(gun)?.whole())
+/// A gun for looking at, with what is on it, and with or without its magazine.
+pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
+    let shape = Shape::of_gun(gun)?;
+    Ok(if magazine {
+        shape.whole()
+    } else {
+        shape.without("magazine")
+    })
 }
 
 /// What is on the tiles of a magazine or of loose rounds: a still picture, as the models of
@@ -355,14 +366,20 @@ mod tests {
     fn a_sight_is_seen_on_top_of_its_gun() {
         let plain = Gun::plain("weapons/g9");
         let with = plain.clone().with("sight", "items/red_dot");
-        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun).unwrap().size());
+        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();
         assert!(
             with[1] > plain[1] && with[1] <= plain[1] + dot[1],
             "{with:?}"
         );
         assert_eq!(with[2], plain[2], "but not longer");
-        assert!(with_fitted(&Gun::plain("weapons/g9").with("side", "items/red_dot")).is_err());
+        assert!(
+            with_fitted(
+                &Gun::plain("weapons/g9").with("side", "items/red_dot"),
+                true
+            )
+            .is_err()
+        );
     }
 
     #[test]

@@ -55,12 +55,13 @@ in the settings turns off.
 
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
 through the portal, and all of it already helps in the raid you find it in, as soon as you stop
-searching. A gun has to be on a weapon's place, and is as full as its owner left it. You can
-also change what is fitted to your guns.
+searching. A gun has to be on a weapon's place, and the magazine in it is as full as its owner left
+it. You can also change what is fitted to your guns, and swap their magazines by hand.
 
 To take something else, open **Stash** in the lounge. Drag a gun onto a weapon's place, a backpack onto its
 own, and into the backpack what the gun is loaded with: G9 magazines, SMG9 magazines, or 00 buck
-for the Bernard and the ADD. Turn things with R while you drag them. Then choose **Ready**.
+for the Bernard and the ADD. The magazine in a gun is the first of its places: drag another onto the
+gun to swap it. A raid begins with what is in there. Turn things with R while you drag them. Then choose **Ready**.
 
 Attachments are fitted there too. Drag a red dot, a shell holder or the folding irons onto a
 gun: the guns that take it have a green frame. Click a gun to see what is on it, below the

@@ -301,6 +301,10 @@ impl Weapon {
                 "muzzle.round does not go into the tube"
             );
         }
+        ensure!(
+            !self.places.contains_key("magazine"),
+            "places: magazine is there by itself"
+        );
         for (place, item) in &self.comes_with {
             let takes = self.places.get(place);
             ensure!(

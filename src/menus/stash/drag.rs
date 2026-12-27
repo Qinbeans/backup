@@ -551,11 +551,38 @@ mod tests {
         let irons = locker.stash.get(id(&locker, "smg9_irons")).unwrap();
         let irons = layout::area(&irons.item, irons.place, None, &locker.catalogue).unwrap();
         let irons = (irons.x + 3.0, irons.y + 3.0);
-        // Its sight is the seventh of its places.
-        let area = layout::mount(6);
+        // Its sight is the eighth of its places.
+        let area = layout::mount(7);
         let sight = (area.x + 3.0, area.y + 3.0);
         assert_eq!(go(&mut locker, irons, sight), (true, None, Some(smg9)));
         assert_eq!(place_of(&locker, "smg9_irons"), on);
+        // Its magazine is the first. Taken out, the gun has none, and another goes in there.
+        let area = layout::mount(0);
+        let first = (area.x + 3.0, area.y + 3.0);
+        let inside = |locker: &Locker| {
+            let magazine = locker.stash.magazine_in(smg9, &locker.catalogue);
+            magazine.map(|(_, item)| item.kind.replace("placeholder:smg9_magazine", ""))
+        };
+        assert_eq!(inside(&locker).as_deref(), Some(""));
+        let (magazine, _) = locker.stash.magazine_in(smg9, &locker.catalogue).unwrap();
+        let mut after = locker.stash.clone();
+        after
+            .lay_down(magazine, Grid::Stash, &locker.catalogue)
+            .unwrap();
+        let free = after.get(magazine).unwrap();
+        let free = layout::area(&free.item, free.place, None, &locker.catalogue).unwrap();
+        let free = (free.x + 3.0, free.y + 3.0);
+        assert_eq!(go(&mut locker, first, free), (true, None, Some(smg9)));
+        assert_eq!(inside(&locker), None);
+        let piercing = id(&locker, "smg9_magazine_armour_piercing");
+        let piercing = locker.stash.get(piercing).unwrap();
+        let area = layout::area(&piercing.item, piercing.place, None, &locker.catalogue);
+        let area = area.unwrap();
+        let piercing = (area.x + 3.0, area.y + 3.0);
+        assert_eq!(go(&mut locker, piercing, first), (true, None, Some(smg9)));
+        assert_eq!(inside(&locker).as_deref(), Some("_armour_piercing"));
+        let (wrong, ..) = go(&mut locker, tile(Grid::Stash, 2, 7), first);
+        assert!(!wrong, "that is one of the G9");
     }
 
     /// The one on this tile of the stash: what it is, and how many rounds there are.

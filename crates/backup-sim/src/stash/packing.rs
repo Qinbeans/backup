@@ -321,6 +321,16 @@ pub(super) mod tests {
         Catalogue::new([
             ("gun".into(), taking(&["dot", "irons"])),
             ("other gun".into(), taking(&["dot"])),
+            (
+                "fed gun".into(),
+                Kind {
+                    mounts: vec![Mount {
+                        name: "magazine".into(),
+                        takes: vec!["magazine".into(), "magazine of slugs".into()],
+                    }],
+                    ..taking(&[])
+                },
+            ),
             ("dot".into(), kind(Size::new(1, 1), None, None, None)),
             ("irons".into(), kind(Size::new(2, 1), None, None, None)),
             magazine("magazine", "ball"),

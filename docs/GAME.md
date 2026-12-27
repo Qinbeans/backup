@@ -150,6 +150,11 @@ part of the game. The sizes and the rest are a proposal.
 - **Magazines are filled and emptied by hand**, with a right click or by dropping loose rounds on
   one. At home that is done at once. In a raid it goes round by round, about three in a second in
   and five out, one can hear it, and any click ends it.
+- **A gun's magazine has a place on the gun**, decided, like any part, with the number of rounds left
+  on it. It is dragged in, swapped and taken out, at home and in a raid, and a reload swaps it with
+  one from the backpack. A raid begins with what is in the gun, and without a magazine or with an
+  empty one the lounge says that it is not loaded. On the way out, the round that was ready to fire
+  goes back into the magazine. Shotguns with a tube have no such place, and for now begin full.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid. It only unfolds where there is room for it.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
@@ -510,7 +515,7 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.
 - **Buying and selling** (decided by Ryan) is for money, called CR, which is kept with the stash. A
   new player has 500. A trader's page has Buy and Sell. What is bought goes into the stash at once:
-  magazines full of ball, guns with the parts they come with, and loose rounds onto tiles that have
+  magazines full of ball, guns with a full magazine and the parts they come with, and loose rounds onto tiles that have
   room first. The list stays open, to buy again. Sell lists only what lies on the tiles of the stash
   and what that trader takes, with things that are the same on one row. Guns, and things with
   something on them, are chosen twice. The numbers below are a proposal.
