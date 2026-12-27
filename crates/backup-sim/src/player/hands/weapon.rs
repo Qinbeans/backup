@@ -24,6 +24,8 @@ pub struct Weapon {
     pub rounds: [Option<Round>; ROUNDS],
     /// Looking how much is loaded.
     pub check: u16,
+    /// How far off an enemy sees somebody whose gun shines, in percent of the usual.
+    pub seen: u16,
 }
 
 impl Weapon {
@@ -63,7 +65,7 @@ impl Weapon {
         }
     }
 
-    pub(super) const NUMBERS: usize = 18 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 19 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -87,6 +89,7 @@ impl Weapon {
             spread,
             rounds,
             check,
+            seen,
         } = self;
         let loading = match loading {
             Loading::Magazines {
@@ -117,6 +120,7 @@ impl Weapon {
             spread[0].into(),
             spread[1].into(),
             check.into(),
+            seen.into(),
         ];
         let mut all = [0; Self::NUMBERS];
         all[..first.len()].copy_from_slice(&first);

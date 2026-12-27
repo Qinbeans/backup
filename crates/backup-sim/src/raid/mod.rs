@@ -149,6 +149,15 @@ impl Raid {
         &self.level
     }
 
+    /// Where something that goes straight on from here in this direction, which is one long,
+    /// meets a wall or somebody.
+    pub fn first_met(&self, from: Vec3, direction: Vec3) -> Vec3 {
+        let wall = (self.level.first_hit(from, direction).at - from).length();
+        let enemies = self.state.enemies.iter().flatten();
+        let met = enemies.filter_map(|enemy| enemy.first_hit(from, direction));
+        from + direction * met.fold(wall, |near, (away, _)| near.min(away))
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         self.state
     }

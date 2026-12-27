@@ -1,5 +1,6 @@
 //! Showing the state of a raid.
 
+pub mod beams;
 pub mod creature;
 pub mod hands;
 pub mod level;

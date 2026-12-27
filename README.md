@@ -42,6 +42,7 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | R | tap to reload, hold to check how much is loaded |
 | B | switch between automatic and single, if the gun has both |
 | T | look the gun over |
+| C | switch the torch or the laser on the gun on and off, if it has one. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |

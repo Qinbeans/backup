@@ -31,6 +31,9 @@ pub struct WorldShader {
     flash: i32,
     glow_at: i32,
     glow_color: i32,
+    torch_at: i32,
+    torch_ahead: i32,
+    torch_color: i32,
 }
 
 impl WorldShader {
@@ -50,6 +53,9 @@ impl WorldShader {
             flash: shader.get_location("flash"),
             glow_at: shader.get_location("glowAt"),
             glow_color: shader.get_location("glowColor"),
+            torch_at: shader.get_location("torchAt"),
+            torch_ahead: shader.get_location("torchAhead"),
+            torch_color: shader.get_location("torchColor"),
             shader,
         })
     }
@@ -64,6 +70,15 @@ impl WorldShader {
     pub fn glow(&self, at: Vec3, [r, g, b]: [f32; 3]) {
         self.shader.set_vec3(self.glow_at, at.x, at.y, at.z);
         self.shader.set_vec3(self.glow_color, r, g, b);
+    }
+
+    /// Point a torch from a place in a direction, which is one long. It stays so, and black is
+    /// none.
+    pub fn torch(&self, at: Vec3, ahead: Vec3, [r, g, b]: [f32; 3]) {
+        self.shader.set_vec3(self.torch_at, at.x, at.y, at.z);
+        self.shader
+            .set_vec3(self.torch_ahead, ahead.x, ahead.y, ahead.z);
+        self.shader.set_vec3(self.torch_color, r, g, b);
     }
 
     /// Set it up for the coming frame. The window may have changed shape since the last.

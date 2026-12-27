@@ -14,6 +14,8 @@ enum Act {
     Reload,
     Aim,
     LookOver,
+    /// Switch what shines on or off.
+    Light,
     LeanLeft,
     LeanRight,
     /// The other weapon comes out.
@@ -35,13 +37,14 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 18] = [
+const ACTS: [(&str, Act, u64); 19] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
     ("check", Act::Reload, LONG),
     ("aim", Act::Aim, LONG),
     ("look", Act::LookOver, SHORT),
+    ("light", Act::Light, SHORT),
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
     ("change", Act::Change, SHORT),
@@ -72,7 +75,7 @@ pub struct Script(Vec<Press>);
 impl Script {
     /// Add what is pressed at `step` to a command.
     pub fn press(&self, step: u64, command: &mut Command) {
-        let mut changes = 0;
+        let (mut changes, mut switched) = (0, 0);
         for press in self.0.iter().filter(|press| press.from <= step) {
             let on = step < press.until;
             match press.act {
@@ -84,6 +87,7 @@ impl Script {
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
+                Act::Light => switched += 1,
                 Act::Walk => command.forward |= i8::from(on),
                 Act::Sprint => {
                     command.forward |= i8::from(on);
@@ -98,6 +102,7 @@ impl Script {
             }
         }
         command.weapon ^= changes % 2;
+        command.light ^= switched % 2 == 1;
     }
 
     /// Whether to look at whatever matters most at `step`.

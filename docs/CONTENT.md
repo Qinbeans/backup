@@ -21,7 +21,7 @@ flowchart LR
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
 | `ammo`, `magazine` | Damage, penetration, speed, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
-| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
+| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |

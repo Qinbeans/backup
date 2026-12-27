@@ -4,6 +4,7 @@ in vec2 uv;
 noperspective in vec2 flatUv;
 in float depth;
 in vec3 glow;
+in vec3 place;
 
 uniform sampler2D texture0;
 uniform vec4 colDiffuse;
@@ -11,14 +12,33 @@ uniform float swim; // from 0, textures lie still, to 1, as on a PS1
 uniform vec3 fogColor;
 uniform float flash; // how brightly the muzzle lights the room, from 0 to 1
 uniform vec2 fogRange; // where it starts and where it hides everything, in metres
+uniform vec3 torchAt;    // where it is, in metres
+uniform vec3 torchAhead; // where it points, one long
+uniform vec3 torchColor; // and how strong it is; black is none
 
 out vec4 color;
+
+// A bright middle in a wider, fainter ring. Walls are too large to do this at their corners.
+vec3 torch() {
+    if (torchColor == vec3(0.0)) return vec3(0.0);
+    vec3 way = place - torchAt;
+    float far = max(length(way), 0.01);
+    float ahead = dot(way / far, torchAhead);
+    float cone = smoothstep(0.86, 0.93, ahead) * 0.35 + smoothstep(0.94, 0.985, ahead) * 0.65;
+    // Less on what it only grazes.
+    vec3 side = cross(dFdx(place), dFdy(place));
+    float straight = abs(dot(side, way)) / max(length(side) * far, 1e-9);
+    return torchColor * cone * (0.35 + 0.65 * straight) / (1.0 + far * far * 0.02);
+}
 
 void main() {
     vec3 texel = texture(texture0, mix(uv, flatUv, swim)).rgb;
     // Half is neutral, so that light can also brighten.
     vec3 fire = vec3(1.0, 0.72, 0.38) * flash / (1.0 + depth * depth * 0.12);
-    vec3 lit = min(texel * (light.rgb * colDiffuse.rgb * 2.0 + fire + glow), vec3(1.0));
+    // Things made of voxels have no texture, and their colours are in the light.
+    vec3 paint = texel == vec3(1.0) ? light.rgb : texel;
+    vec3 lit = texel * (light.rgb * colDiffuse.rgb * 2.0 + fire + glow) + paint * torch();
+    lit = min(lit, vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
     color = vec4(mix(lit, fogColor, fog), 1.0);
 }

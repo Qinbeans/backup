@@ -36,7 +36,7 @@ impl Enemy {
     pub(super) fn sees(&self, level: &Level, player: &Player) -> bool {
         let away = (player.position - self.position).length();
         !player.health.is_dead()
-            && away <= self.kind.sees * player.shows()
+            && away <= self.kind.sees * player.shows() * player.hands.seen()
             && (away < FELT || self.is_facing(player.position))
             && level.is_open(self.eye(), player.eye())
     }

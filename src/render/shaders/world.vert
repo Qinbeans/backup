@@ -19,6 +19,7 @@ out vec2 uv;
 noperspective out vec2 flatUv; // as the PS1 did it, without depth
 out float depth;
 out vec3 glow;
+out vec3 place; // in the world, in metres
 
 void main() {
     vec4 at = mvp * vec4(vertexPosition, 1.0);
@@ -32,6 +33,7 @@ void main() {
     uv = vertexTexCoord;
     flatUv = vertexTexCoord;
     depth = at.w;
-    vec3 away = glowAt - (matModel * vec4(vertexPosition, 1.0)).xyz;
+    place = (matModel * vec4(vertexPosition, 1.0)).xyz;
+    vec3 away = glowAt - place;
     glow = glowColor / (1.0 + dot(away, away) * 0.5);
 }

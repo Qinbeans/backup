@@ -2,6 +2,7 @@ use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
+use super::Beam;
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
 use super::dot::Dot;
@@ -72,7 +73,8 @@ impl Gun {
     }
 
     /// Show it `delta` seconds after the last time. `flash` is the number of the shot that
-    /// still flashes, and `ejects` that of the one whose casing flies out now.
+    /// still flashes, and `ejects` that of the one whose casing flies out now. Returns where
+    /// everything on it shines that can.
     pub fn show(
         &mut self,
         moment: &Moment,
@@ -80,7 +82,7 @@ impl Gun {
         flash: Option<u32>,
         ejects: Option<u32>,
         tint: Color,
-    ) {
+    ) -> Vec<Beam> {
         let carried = self.carry.follow(&self.plan, moment, delta);
         for part in &self.parts {
             let at = in_hand(&self.plan.shape, carried.held, carried.placed[part.piece]);
@@ -107,6 +109,20 @@ impl Gun {
         }
         self.casings.update(delta);
         self.casings.show(tint);
+        let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+        let shines = self.plan.shines.iter().map(|(place, shines)| {
+            let named = [place.as_str(), "muzzle"];
+            let point = named
+                .into_iter()
+                .find(|name| self.plan.point(name).is_some());
+            let at = point.and_then(|name| Some((name, self.plan.point(name)?)));
+            Beam {
+                shines: *shines,
+                at: at.map_or(Vec3::ZERO, |(name, at)| self.on_piece(&carried, name, at)),
+                ahead,
+            }
+        });
+        shines.collect()
     }
 
     /// Where something is that is on the same piece as a named point, and in metres from the

@@ -1,9 +1,10 @@
 {
   "id": "lazer_box",
   "name": "Lazer box",
-  "description": "Shows where it points without looking down the sights.",
+  "description": "Puts a green dot where the gun points. C switches it on.",
   "price": 420,
   "tags": ["attachment"],
   "model": "lazer_box.vox",
+  "shines": {"as": "laser", "light": [70, 255, 80], "seen": 1.2},
   "changes": {"hip": 0.6}
 }

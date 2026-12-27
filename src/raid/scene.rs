@@ -33,11 +33,12 @@ use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::{Earned, Screen};
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
+use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion};
 use crate::render::level::{self, Lights, Marks};
 use crate::render::portal::Gate;
-use crate::render::view;
+use crate::render::view::{self, Head};
 use crate::stage::Stage;
 use crate::storage::stash::{Locker, Stock};
 
@@ -201,6 +202,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;
+    let beams = Beams::new(&camera, manager)?;
     // All that can ever come, as nothing can be added later.
     let creatures = cast.iter().flat_map(|cast| {
         let new = |who| Creature::new(who, cast.npc(who), &camera, shader, manager);
@@ -229,7 +231,9 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             marks,
             splashes,
             gate,
+            beams,
             glow: [0.0; 3],
+            can_shine: false,
             cast,
             skipped: waves.unwrap_or(0) as u8,
             creatures,
@@ -292,8 +296,11 @@ struct Playing {
     marks: Marks,
     splashes: Splashes,
     gate: Gate,
+    beams: Beams,
     /// How brightly the portal lights the hands.
     glow: [f32; 3],
+    /// Whether the gun that is out has a torch or a laser.
+    can_shine: bool,
     cast: Option<Cast>,
     /// Waves that were left out.
     skipped: u8,
@@ -610,6 +617,9 @@ impl Playing {
         }
         let settings = self.stage.settings();
         self.weapons.read(manager, settings.aim_stays);
+        if manager.is_key_pressed(keys::LIGHT) {
+            self.switch();
+        }
         let moved = manager.get_mouse_delta();
         // As much slower as things look larger.
         let slower = 1.0 + (CLOSER - 1.0) * self.aimed();
@@ -618,6 +628,18 @@ impl Playing {
         let keys = Keys::read(manager);
         self.stance.read(keys, manager, delta);
         keys
+    }
+
+    /// Switch what shines on the gun on or off.
+    fn switch(&mut self) {
+        if !self.can_shine {
+            return self.effects.say("No light on this gun");
+        }
+        self.weapons.light = !self.weapons.light;
+        let (_, volume) = self.stage.settings().volumes();
+        let out = self.raid.snapshot().player.hands.out();
+        self.sounds.swap(Some(out.into()), "selector", volume);
+        tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
     }
 
     /// How near the eye is to the sights right now, from 0 to 1.
@@ -817,7 +839,13 @@ impl Playing {
         };
         let roll = between(roll, FALLEN_ROLL, fallen);
         let pitch = looking.pitch * (1.0 - fallen);
-        view::aim(&self.camera, eye, looking.yaw, pitch, roll);
+        let head = Head {
+            eye,
+            yaw: looking.yaw,
+            pitch,
+            roll,
+        };
+        view::aim(&self.camera, head);
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
@@ -874,7 +902,14 @@ impl Playing {
         let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let look = settings.look();
-        self.hands.show(holding, delta, light, &look, manager);
+        let mut beams = self.hands.show(holding, delta, light, &look, manager);
+        self.can_shine = !beams.is_empty();
+        if !now.hands.is_lit() {
+            beams.clear();
+        }
+        let shader = &self.stage.shader;
+        self.beams
+            .show(&beams, head, &self.raid, &look, shader, manager);
         let width = manager.get_screen_width() as f32;
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);

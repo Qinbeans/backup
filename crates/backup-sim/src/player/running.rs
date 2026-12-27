@@ -136,6 +136,7 @@ mod tests {
         posture: crate::player::Posture::Standing,
         sprint: false,
         jump: false,
+        light: false,
         aiming: false,
         fire: false,
         mode: false,

@@ -13,7 +13,7 @@ use beam::{Camera3D, Color, Mesh3D, Vector3};
 
 use super::screens::Screen;
 use crate::render::level::{self, Lights};
-use crate::render::view;
+use crate::render::view::{self, Head};
 use crate::stage::Stage;
 
 pub const FIELD_OF_VIEW: f32 = 55.0;
@@ -120,7 +120,13 @@ impl Booth {
         // Somebody is breathing here.
         let breath = (time * 0.9).sin() * now.sway;
         let eye = now.eye + Vec3::new(0.0, breath * 0.008, 0.0);
-        view::aim(&self.camera, eye, now.yaw, now.pitch + breath * 0.15, 0.0);
+        let head = Head {
+            eye,
+            yaw: now.yaw,
+            pitch: now.pitch + breath * 0.15,
+            roll: 0.0,
+        };
+        view::aim(&self.camera, head);
 
         let glow = flicker(time);
         for part in [&self.screen_glow, &self.screen_words] {

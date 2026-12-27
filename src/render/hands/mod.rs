@@ -21,6 +21,7 @@ use super::level::to_color;
 use super::shaders::{Look, WorldShader};
 use super::voxel::boxes;
 use crate::content::kit;
+use crate::content::pack::Shines;
 use carry::Moment;
 use gun::Gun;
 pub use motion::Motion;
@@ -35,6 +36,15 @@ const SWING_AIMED: f32 = 0.08;
 /// the seconds in which most of that light comes and goes.
 const LIT: f32 = 0.8;
 const LIT_IN: f32 = 0.12;
+/// A torch or a laser, and where it is and points. Seen from the eye.
+#[derive(Clone, Copy, Debug)]
+pub struct Beam {
+    pub shines: Shines,
+    pub at: Vec3,
+    /// One long.
+    pub ahead: Vec3,
+}
+
 /// What there is to show at a moment.
 #[derive(Clone, Copy, Debug)]
 pub struct Holding {
@@ -112,7 +122,7 @@ impl Hands {
     }
 
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light
-    /// around the eye.
+    /// around the eye. Returns what could shine on the gun that is out.
     pub fn show(
         &mut self,
         holding: Holding,
@@ -120,7 +130,7 @@ impl Hands {
         light: [f32; 3],
         look: &Look,
         manager: &Manager,
-    ) {
+    ) -> Vec<Beam> {
         let aimed = holding.aimed;
         self.shader.apply(
             &Look {
@@ -136,15 +146,17 @@ impl Hands {
         self.lit += (lit - self.lit) * (1.0 - (-delta / LIT_IN).exp());
         let light = light.map(|channel| channel * (1.0 + LIT * self.lit));
         let (moment, tint) = (moment(&holding), tint(light));
+        let mut beams = Vec::new();
         for (i, gun) in self.guns.iter_mut().enumerate() {
             match gun {
                 Some(gun) if i == holding.out => {
-                    gun.show(&moment, delta, holding.flash, holding.ejects, tint);
+                    beams = gun.show(&moment, delta, holding.flash, holding.ejects, tint);
                 }
                 Some(gun) => gun.hide(),
                 None => {}
             }
         }
+        beams
     }
 }
 

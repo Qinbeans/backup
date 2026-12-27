@@ -41,6 +41,7 @@ pub const PISTOL: Weapon = Weapon {
     spread: [300, 20],
     rounds: [Some(BALL), None, None, None],
     check: 50,
+    seen: 100,
 };
 pub const AUTOMATIC: Weapon = Weapon {
     modes: [Some(Mode::Automatic), Some(Mode::Single)],
@@ -83,6 +84,7 @@ pub const NOTHING: Command = Command {
     posture: crate::player::Posture::Standing,
     sprint: false,
     jump: false,
+    light: false,
     aiming: false,
     fire: false,
     mode: false,

@@ -368,6 +368,13 @@ fn plain(item: Item, grams: u32, left: Option<u16>) -> Details {
             numbers.push(number("Mends", "ruined limbs"));
         }
     }
+    if let Some(shines) = item.shines {
+        let seen = format!("{:+.0}% further", (shines.seen - 1.0) * 100.0);
+        numbers.push(Number {
+            tone: Tone::Worse,
+            ..number("Seen when on", seen)
+        });
+    }
     numbers.extend(changed(&item.changes));
     Details {
         name: item.name,

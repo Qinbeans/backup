@@ -26,6 +26,8 @@ pub struct Item {
     pub model: Option<String>,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
+    /// If it can be switched on.
+    pub shines: Option<Shines>,
     #[serde(default)]
     pub changes: Changes,
     /// If it protects whoever wears it.
@@ -117,6 +119,27 @@ pub struct Dot {
     /// With a ring around the dot.
     #[serde(default)]
     pub ring: bool,
+}
+
+/// A torch or a laser.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shines {
+    #[serde(rename = "as")]
+    pub kind: Shine,
+    /// Red, green and blue.
+    pub light: [u8; 3],
+    /// How much further off enemies see whoever has it on.
+    pub seen: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Shine {
+    /// Lights up what it is pointed at.
+    Torch,
+    /// Puts a dot there.
+    Laser,
 }
 
 /// What it multiplies on its gun.
@@ -213,6 +236,11 @@ impl Item {
                 "{shown}: changes.{field} is {by}, and has to be from {least} to 10"
             );
         }
+        let seen = item.shines.map_or(1.0, |shines| shines.seen);
+        ensure!(
+            (1.0..=5.0).contains(&seen),
+            "{shown}: shines.seen is {seen}, and has to be from 1 to 5"
+        );
         let stops = item.armour.map_or(0, |armour| armour.stops);
         ensure!(stops <= 100, "{shown}: armour.stops is over 100");
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);

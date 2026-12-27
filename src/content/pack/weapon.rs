@@ -374,6 +374,8 @@ impl Weapon {
                 (magazine.rules(&self.muzzle.round)?, loading)
             }
         };
+        let shines = fitted.iter().filter_map(|item| item.shines);
+        let seen = shines.fold(1.0, |most: f32, shines| most.max(shines.seen));
         let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
             aim_steps: changed(self.handling.raise_ms, changes.raise_ms),
@@ -394,6 +396,8 @@ impl Weapon {
             ],
             rounds,
             check: steps(self.check_ms),
+            // Of two that shine, the one that is seen from further off.
+            seen: (seen * 100.0).round() as u16,
         })
     }
 }

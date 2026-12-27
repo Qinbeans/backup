@@ -46,6 +46,8 @@ pub const INVENTORY: i32 = 258; // Tab
 pub const RELOAD: i32 = 82; // R
 /// The next way to fire, for guns that have several.
 pub const FIRE_MODE: i32 = 66; // B
+/// Switches a torch or a laser on the gun on and off.
+pub const LIGHT: i32 = 67; // C
 /// Looks the gun over from both sides.
 pub const LOOK_OVER: i32 = 84; // T
 /// Searches a body, and stops doing so.

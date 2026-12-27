@@ -6,7 +6,7 @@ use backup_sim::utils::vec3::Vec3;
 use super::motion::{self, Belongs};
 use crate::content::kit;
 use crate::content::models::Shape;
-use crate::content::pack::{Changes, Dot, Item, Jump, Weapon};
+use crate::content::pack::{Changes, Dot, Item, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
 
 /// The edge of a voxel, in metres: the scale of all guns.
@@ -27,6 +27,8 @@ pub struct Plan {
     pub parts: Vec<Planned>,
     /// If it is aimed with a light in a glass.
     pub dot: Option<Dot>,
+    /// What can be switched on, each with the place it is at.
+    pub shines: Vec<(String, Shines)>,
     /// How bright the flash of a shot is.
     pub flash: f32,
     /// Whether shells fly out of it, and not cases of brass.
@@ -63,6 +65,8 @@ impl Plan {
         let items = gun.fitted.values().map(|item| Item::load(item));
         let items = items.collect::<Result<Vec<_>>>()?;
         let changes = Changes::together(&items);
+        let shines = gun.fitted.keys().zip(&items);
+        let shines = shines.filter_map(|(place, item)| Some((place.clone(), item.shines?)));
 
         let mut parts = Vec::new();
         for (number, piece) in shape.pieces.iter().enumerate() {
@@ -79,6 +83,7 @@ impl Plan {
         let middle = shape.size.map(|n| n as f32 / 2.0);
         Ok(Self {
             dot: items.iter().find_map(|item| item.dot),
+            shines: shines.collect(),
             flash: changes.flash,
             throws_shells: weapon.throws_shells(),
             jump: weapon.jump(),

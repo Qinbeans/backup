@@ -1,9 +1,10 @@
 {
   "id": "shurfire_torch",
   "name": "Shurfire torch",
-  "description": "Clamps on the rail. Makes pointing from the hip a little easier.",
+  "description": "Lights up what you point at. C switches it on, and others see it too.",
   "price": 210,
   "tags": ["attachment"],
   "model": "shurfire_torch.vox",
+  "shines": {"as": "torch", "light": [255, 236, 190], "seen": 1.5},
   "changes": {"hip": 0.88}
 }

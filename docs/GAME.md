@@ -240,6 +240,10 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
   a second.
 - **Fog close in**, near-black with a sick green or sodium orange. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
+- **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
+  points at. A laser puts a dot there, which meets the shots at 8 metres. While one is on, enemies
+  see you from further off: by half with the torch, and by a fifth with the laser. Those of enemies
+  do not shine yet.
 - **Palette:** rust, wet concrete, oily black and hospital green. Blood red and hazard
   yellow are kept for things that matter.
 

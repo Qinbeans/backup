@@ -88,6 +88,8 @@ pub struct Hands {
     /// Steps by which it is lowered, because the player sprints.
     lowered: u16,
     aimed: u16,
+    /// Whatever shines on it does so.
+    lit: bool,
     doing: Option<Doing>,
     before: Pressed,
     /// A pull that came before the gun was ready again.
@@ -171,6 +173,7 @@ impl Hands {
             raised: 0,
             lowered: 0,
             aimed: 0,
+            lit: false,
             doing: None,
             before: Pressed::default(),
             waiting: false,
@@ -219,6 +222,17 @@ impl Hands {
     pub fn aimed(&self) -> f32 {
         let steps = self.weapon(self.out).map_or(1, |w| w.aim_steps.max(1));
         f32::from(self.aimed) / f32::from(steps)
+    }
+
+    /// Whether a torch or a laser on it would be on.
+    pub fn is_lit(&self) -> bool {
+        self.lit
+    }
+
+    /// How much further off an enemy sees who holds it.
+    pub(crate) fn seen(&self) -> f32 {
+        let weapon = self.weapon(self.out).filter(|_| self.lit);
+        weapon.map_or(1.0, |weapon| f32::from(weapon.seen) / 100.0)
     }
 
     /// What is in one of the weapons.
@@ -277,6 +291,7 @@ impl Hands {
             self.raised = self.raised.saturating_add(part).min(OUT);
         }
         let ready = !other && self.raised == OUT && self.lowered == 0;
+        self.lit = command.light && self.raised > 0;
         let shot = self.handle(command, ready, events);
         match self.weapon(self.out) {
             Some(weapon) if command.aiming && ready && !self.is_aside() => {
@@ -357,6 +372,7 @@ impl Hands {
             raised,
             lowered,
             aimed,
+            lit,
             doing,
             before,
             waiting,
@@ -392,7 +408,7 @@ impl Hands {
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        [fire, aiming, mode, look_over, waiting, tapped]
+        [fire, aiming, mode, look_over, waiting, tapped, lit]
             .map(|is| u32::from(*is))
             .into_iter()
             .chain([u32::from(*out), *shots])

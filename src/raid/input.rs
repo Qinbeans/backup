@@ -112,6 +112,8 @@ impl Press {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Weapons {
     pub aiming: bool,
+    /// Torches and lasers are switched on, on whichever gun they are.
+    pub light: bool,
     fire: Press,
     mode: Press,
     reload: Press,
@@ -165,6 +167,7 @@ impl Weapons {
             reload,
             look_over,
             aiming: _,
+            light: _,
             out: _,
         } = self;
         [fire, mode, reload, look_over]
@@ -208,6 +211,7 @@ impl Keys {
             sprint: self.sprint,
             jump: self.jump,
             aiming: weapons.aiming,
+            light: weapons.light,
             fire: weapons.fire.is_on(),
             mode: weapons.mode.is_on(),
             reload: weapons.reload.is_on(),

@@ -101,6 +101,7 @@ fn loadout(damage: u16) -> Loadout {
             None,
             None,
         ],
+        seen: 200,
         check: 60,
     };
     Loadout {
@@ -683,4 +684,46 @@ fn a_quiet_shot_is_not_heard_from_afar_but_a_hit_is_felt() {
     };
     assert_eq!(miss(36), Mood::Startled);
     assert!(matches!(miss(5), Mood::Standing | Mood::Roaming));
+}
+
+/// Whoever has a torch on is seen from further off, and only then.
+#[test]
+fn a_light_gives_one_away() {
+    const SEES: f32 = 6.0;
+    let noticed = |light: bool, away: f32| {
+        let mut raid = Raid::new(hall(), 1, &loadout(40));
+        let far = raid.level().spawn - Vec3::new(0.0, 0.0, away);
+        let short_sighted = Kind {
+            sees: SEES,
+            ..bandit()
+        };
+        raid = raid.with_enemy_at(short_sighted, far, Turn::from_degrees(180.0));
+        (0..20).any(|_| {
+            raid.step(&Command {
+                light,
+                ..Command::default()
+            });
+            assert_eq!(raid.snapshot().player.hands.is_lit(), light);
+            let mood = raid.snapshot().enemies[0].unwrap().mood;
+            !matches!(mood, Mood::Standing | Mood::Roaming)
+        })
+    };
+    assert!(noticed(false, SEES * 0.8) && noticed(true, SEES * 0.8));
+    assert!(!noticed(false, SEES * 1.5) && noticed(true, SEES * 1.5));
+}
+
+#[test]
+fn a_laser_ends_at_whoever_is_in_its_way() {
+    let mut raid = Raid::new(hall(), 1, &loadout(40));
+    let from = Vec3::new(5.0, 1.2, 12.0);
+    let ahead = Vec3::new(0.0, 0.0, -1.0);
+    let wall = raid.first_met(from, ahead);
+    assert!((wall.z).abs() < 0.01, "{wall:?}");
+    raid = raid.with_enemy_at(
+        bandit(),
+        Vec3::new(5.0, 0.0, 6.0),
+        Turn::from_degrees(180.0),
+    );
+    let met = raid.first_met(from, ahead);
+    assert!((5.8..6.5).contains(&met.z), "{met:?}");
 }

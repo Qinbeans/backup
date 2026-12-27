@@ -369,6 +369,7 @@ mod tests {
         posture: backup_sim::player::Posture::Standing,
         sprint: false,
         jump: false,
+        light: false,
         aiming: false,
         fire: false,
         mode: false,

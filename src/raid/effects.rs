@@ -103,7 +103,8 @@ impl Effects {
         }
     }
 
-    fn say(&mut self, words: &'static str) {
+    /// Tell the player something for a moment.
+    pub fn say(&mut self, words: &'static str) {
         self.said = Some((words, SAID_FOR));
     }
 
