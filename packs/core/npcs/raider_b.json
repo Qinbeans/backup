@@ -27,6 +27,7 @@
     "loot": 100
   },
   "inventory": [
+    {"item": "core:9mm_armour_piercing", "loot": 40, "count": [10, 25]},
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine_hollow_point", "loot": 60},
     {"item": "core:bandage", "loot": 90},

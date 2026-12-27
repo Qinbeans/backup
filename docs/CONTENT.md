@@ -96,6 +96,13 @@ seen on the gun, and whoever takes it gets them too:
 }
 ```
 
+Of rounds, and in a magazine, there can be some number between two, `"count": [6, 24]`. Without that
+there are as many as go on a tile or into it.
+
+A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
+tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds.
+`art/models/rounds/make.py` draws them.
+
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
 A raid is a list of waves. Of each group, `count` come, chosen from `of`. `together` are there at

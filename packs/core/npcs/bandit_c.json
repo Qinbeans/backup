@@ -17,6 +17,7 @@
     "loot": 100
   },
   "inventory": [
+    {"item": "core:9mm", "loot": 45, "count": [6, 24]},
     {"item": "core:bandage", "loot": 60},
     {"item": "core:scrap", "loot": 50},
     {"item": "core:no_4_buck", "loot": 50},

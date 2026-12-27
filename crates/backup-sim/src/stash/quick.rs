@@ -22,7 +22,25 @@ impl Stash {
                 }
             }
         }
-        self.lay_down(id, to, catalogue)
+        self.join(id, to, catalogue);
+        match self.get(id) {
+            Some(_) => self.lay_down(id, to, catalogue),
+            None => Ok(()),
+        }
+    }
+
+    /// Put loose rounds to others of their kind in a grid, as far as there is room.
+    fn join(&mut self, id: Id, to: Grid, catalogue: &Catalogue) {
+        let there = |place| matches!(place, Place::Tiles { grid, .. } if grid == to);
+        let others = self.things().filter(|(_, packed)| there(packed.place));
+        let others: Vec<Id> = others.map(|(other, _)| other).collect();
+        for other in others {
+            // Not into magazines: that is only done when it is asked for.
+            let same = self.get(id).map(|p| &p.item.kind) == self.get(other).map(|p| &p.item.kind);
+            if same {
+                let _ = self.fill(id, other, u16::MAX, catalogue);
+            }
+        }
     }
 
     /// Move something to the first free tiles of a grid.

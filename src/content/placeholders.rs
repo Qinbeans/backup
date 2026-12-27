@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Kind, Mount, Place, Size, Slot, Stash, Worn};
+use backup_sim::stash::{Catalogue, Grid, Id, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn};
 
 use super::kit::Gun;
 use super::pack;
@@ -39,7 +39,8 @@ struct Thing {
 pub enum Loads {
     /// The magazine, and the round that it is loaded with.
     Magazine(&'static str, &'static str),
-    Shells(&'static str),
+    /// Loose ones.
+    Rounds(&'static str),
 }
 
 const PLAIN: Thing = Thing {
@@ -82,6 +83,7 @@ const THINGS: &[Thing] = &[
         short: "Mag",
         grams: 260,
         color: [92, 98, 110],
+        model: Some("magazines/g9_magazine"),
         loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm")),
         starts: &[(2, 7), (3, 7), (4, 7)],
         ..PLAIN
@@ -92,6 +94,7 @@ const THINGS: &[Thing] = &[
         short: "Mag",
         grams: 500,
         color: [80, 92, 104],
+        model: Some("magazines/smg9_magazine"),
         loads: Some(Loads::Magazine("core:smg9_magazine", "core:9mm")),
         size: Size::new(1, 2),
         starts: &[(8, 0), (9, 0)],
@@ -103,7 +106,7 @@ const THINGS: &[Thing] = &[
         short: "00",
         grams: 950,
         color: [146, 52, 36],
-        loads: Some(Loads::Shells("core:00_buck")),
+        loads: Some(Loads::Rounds("core:00_buck")),
         starts: &[(5, 7)],
         ..PLAIN
     },
@@ -524,6 +527,7 @@ const THINGS: &[Thing] = &[
         short: "HP",
         grams: 260,
         color: [152, 100, 56],
+        model: Some("magazines/g9_magazine"),
         loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm_hollow_point")),
         starts: &[(0, 10)],
         ..PLAIN
@@ -534,6 +538,7 @@ const THINGS: &[Thing] = &[
         short: "AP",
         grams: 260,
         color: [132, 40, 40],
+        model: Some("magazines/g9_magazine"),
         loads: Some(Loads::Magazine(
             "core:g9_magazine",
             "core:9mm_armour_piercing",
@@ -547,6 +552,7 @@ const THINGS: &[Thing] = &[
         short: "Sub",
         grams: 290,
         color: [92, 66, 124],
+        model: Some("magazines/g9_magazine"),
         loads: Some(Loads::Magazine("core:g9_magazine", "core:9mm_subsonic")),
         starts: &[(2, 10)],
         ..PLAIN
@@ -557,6 +563,7 @@ const THINGS: &[Thing] = &[
         short: "HP",
         grams: 500,
         color: [152, 100, 56],
+        model: Some("magazines/smg9_magazine"),
         loads: Some(Loads::Magazine(
             "core:smg9_magazine",
             "core:9mm_hollow_point",
@@ -571,6 +578,7 @@ const THINGS: &[Thing] = &[
         short: "AP",
         grams: 500,
         color: [132, 40, 40],
+        model: Some("magazines/smg9_magazine"),
         loads: Some(Loads::Magazine(
             "core:smg9_magazine",
             "core:9mm_armour_piercing",
@@ -585,9 +593,50 @@ const THINGS: &[Thing] = &[
         short: "Sub",
         grams: 560,
         color: [92, 66, 124],
+        model: Some("magazines/smg9_magazine"),
         loads: Some(Loads::Magazine("core:smg9_magazine", "core:9mm_subsonic")),
         size: Size::new(1, 2),
         starts: &[(5, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9mm",
+        name: "9 mm ball",
+        short: "9mm",
+        grams: 600,
+        color: [92, 98, 110],
+        loads: Some(Loads::Rounds("core:9mm")),
+        starts: &[(5, 9)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9mm_hollow_point",
+        name: "9 mm hollow point",
+        short: "HP",
+        grams: 600,
+        color: [152, 100, 56],
+        loads: Some(Loads::Rounds("core:9mm_hollow_point")),
+        starts: &[(6, 9)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9mm_armour_piercing",
+        name: "9 mm armour piercing",
+        short: "AP",
+        grams: 600,
+        color: [132, 40, 40],
+        loads: Some(Loads::Rounds("core:9mm_armour_piercing")),
+        starts: &[(7, 9)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:9mm_subsonic",
+        name: "9 mm subsonic",
+        short: "Sub",
+        grams: 700,
+        color: [92, 66, 124],
+        loads: Some(Loads::Rounds("core:9mm_subsonic")),
+        starts: &[(8, 9)],
         ..PLAIN
     },
     Thing {
@@ -596,7 +645,7 @@ const THINGS: &[Thing] = &[
         short: "#4",
         grams: 950,
         color: [62, 108, 60],
-        loads: Some(Loads::Shells("core:no_4_buck")),
+        loads: Some(Loads::Rounds("core:no_4_buck")),
         starts: &[(5, 8)],
         ..PLAIN
     },
@@ -606,7 +655,7 @@ const THINGS: &[Thing] = &[
         short: "Slug",
         grams: 850,
         color: [156, 132, 48],
-        loads: Some(Loads::Shells("core:slug")),
+        loads: Some(Loads::Rounds("core:slug")),
         starts: &[(6, 8)],
         ..PLAIN
     },
@@ -616,7 +665,7 @@ const THINGS: &[Thing] = &[
         short: "Flch",
         grams: 750,
         color: [56, 76, 140],
-        loads: Some(Loads::Shells("core:flechette")),
+        loads: Some(Loads::Rounds("core:flechette")),
         starts: &[(7, 8)],
         ..PLAIN
     },
@@ -666,6 +715,28 @@ fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
     folder.map(pack::Weapon::load).transpose()
 }
 
+/// How many rounds it is or holds comes from the core pack.
+fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
+    let stack = |id| Ok::<_, anyhow::Error>(pack::Ammo::load(id)?.stack);
+    Ok(match thing.loads {
+        None => None,
+        Some(Loads::Rounds(id)) => Some(Rounds::Loose { most: stack(id)? }),
+        Some(Loads::Magazine(id, round)) => {
+            let of = kind(round)?;
+            let holds = u16::from(pack::Magazine::load(id)?.holds);
+            // What is left of its weight without them.
+            let each = THINGS.iter().find(|t| t.id == of).map_or(0, |t| t.grams);
+            let all = each * u32::from(holds) / u32::from(stack(round)?);
+            Some(Rounds::Magazine {
+                holds,
+                of: of.into(),
+                family: id.into(),
+                empty: thing.grams.saturating_sub(all),
+            })
+        }
+    })
+}
+
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
     let kinds = THINGS.iter().map(|thing| {
@@ -680,6 +751,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let kind = Kind {
             size: thing.size,
             grams: thing.grams,
+            rounds: rounds(thing)?,
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
@@ -694,8 +766,7 @@ pub fn catalogue() -> Result<Catalogue> {
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
     let place = Place::Worn(Slot::FirstWeapon);
-    let kind = "placeholder:g9".into();
-    let g9 = stash.add(Item { kind }, place, catalogue);
+    let g9 = stash.add(catalogue.new_item("placeholder:g9"), place, catalogue);
     g9.map_err(|why| anyhow::anyhow!("nobody can wear the first pistol: {why:?}"))?;
     Ok(stash)
 }
@@ -717,7 +788,7 @@ pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalo
     let (at, _) = mounts
         .find(|(_, mount)| mount.name == name)
         .with_context(|| format!("there is no place {name} for {kind}"))?;
-    let item = Item { kind: kind.into() };
+    let item = catalogue.new_item(kind);
     stash
         .add(item, Place::Fitted { to, at }, catalogue)
         .map_err(|why| anyhow::anyhow!("{kind} cannot be at {name}: {why:?}"))?;
@@ -732,14 +803,15 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
             let anywhere =
                 (0..STASH_SIZE.high).flat_map(|y| (0..STASH_SIZE.wide).map(move |x| (x, y)));
             let added = std::iter::once(start).chain(anywhere).find_map(|(x, y)| {
-                let kind = thing.id.into();
                 let place = Place::Tiles {
                     grid: Grid::Stash,
                     x,
                     y,
                     turned: false,
                 };
-                stash.add(Item { kind }, place, catalogue).ok()
+                stash
+                    .add(catalogue.new_item(thing.id), place, catalogue)
+                    .ok()
             });
             let Some(id) = added else {
                 tracing::warn!(event = events::NO_ROOM, kind = thing.id);
@@ -768,6 +840,11 @@ pub fn medicine(kind: &str) -> Option<pack::Medicine> {
 /// What guns are loaded with, if that is what it is.
 pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads
+}
+
+/// The kinds that guns are loaded with, and what each is.
+pub fn loading() -> impl Iterator<Item = (&'static str, Loads)> {
+    THINGS.iter().filter_map(|t| Some((t.id, t.loads?)))
 }
 
 /// How many tiles one takes up as it comes.
@@ -806,6 +883,20 @@ mod tests {
     use crate::content::pack::{Ammo, Item, Magazine};
 
     #[test]
+    fn magazines_weigh_something_without_rounds() {
+        let catalogue = catalogue().unwrap();
+        for (kind, _) in loading() {
+            let mut item = catalogue.new_item(kind);
+            let full = catalogue.grams(&item);
+            item.count = 0;
+            let empty = catalogue.grams(&item);
+            assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
+            let is_magazine = kind.contains("magazine");
+            assert_eq!(is_magazine, (60..200).contains(&empty), "{kind}: {empty}");
+        }
+    }
+
+    #[test]
     fn things_are_called_the_same_in_the_pack() {
         for thing in THINGS {
             if let Some(weapon) = weapon(thing).unwrap() {
@@ -820,7 +911,7 @@ mod tests {
                     let kind = round.strip_prefix("9 mm ").unwrap();
                     format!("{}, {kind}", Magazine::load(id).unwrap().name)
                 }
-                Some(Loads::Shells(id)) => Ammo::load(id).unwrap().name,
+                Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
                 None => continue,
             };
             assert_eq!(name, thing.name);

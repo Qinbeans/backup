@@ -4,6 +4,8 @@ use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
 
 use super::context::{Choice, Context, choose};
 use super::layout::{self, TILE};
+use super::work::{self, Task, Work};
+use crate::logging::events;
 use crate::menus::input::Input;
 
 /// Seconds for which it says why something was refused.
@@ -44,6 +46,8 @@ pub struct Drag {
     pub in_raid: bool,
     /// What the player wants to use now.
     uses: Option<Id>,
+    /// The magazine that is being loaded or unloaded in a raid.
+    pub work: Option<Work>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
 }
@@ -77,6 +81,17 @@ impl Drag {
     ) -> bool {
         let refused = self.refused.map(|(to, why, left)| (to, why, left - delta));
         self.refused = refused.filter(|(.., left)| *left > 0.0);
+        if input.click || input.context {
+            self.work = None;
+        }
+        if let Some(work) = &mut self.work {
+            let went = work.update(delta, &self.fixed, stash, catalogue);
+            if went.is_err() {
+                self.work = None;
+            }
+            // Nothing else goes on meanwhile.
+            return went == Ok(true);
+        }
         if self.selected.is_none() {
             let worn = [Slot::FirstWeapon, Slot::SecondWeapon].map(Place::Worn);
             let mut things = stash.things();
@@ -94,11 +109,16 @@ impl Drag {
             return false;
         }
         if input.click
-            && let Some(context) = self.context.take()
+            && let Some(mut context) = self.context.take()
         {
             let Some(choice) = context.under(input.pointer) else {
                 return false;
             };
+            if choice == Choice::Discard {
+                context.ask_again();
+                self.context = Some(context);
+                return false;
+            }
             return self.choose(choice, context.id, stash, catalogue);
         }
         if self.context.is_some() {
@@ -141,6 +161,12 @@ impl Drag {
             self.refused = Some((to, why, SAID_FOR));
             return false;
         }
+        if let Target::Thing(to) = to
+            && work::is_loose(held.id, stash, catalogue)
+        {
+            let from = held.id;
+            return self.work_on(Task::Fill { from, to }, stash, catalogue);
+        }
         let before = stash.get(held.id).map(|packed| packed.place);
         if go(held.id, to, stash, catalogue).is_err() {
             return false;
@@ -158,16 +184,35 @@ impl Drag {
         now != before
     }
 
+    /// Move rounds: at home all at once, and in a raid into magazines one after another.
+    fn work_on(&mut self, task: Task, stash: &mut Stash, catalogue: &Catalogue) -> bool {
+        let work = Work::new(task.clone());
+        if self.in_raid && work::is_magazine(work.on(), stash, catalogue) {
+            self.work = Some(work);
+            return false;
+        }
+        let done = task.whole(&self.fixed, stash, catalogue);
+        self.refused = done.err().map(|why| (Target::Across, why, SAID_FOR));
+        done.is_ok()
+    }
+
     /// What was asked for in the list at the pointer.
     fn choose(&mut self, choice: Choice, id: Id, stash: &mut Stash, all: &Catalogue) -> bool {
         match choice {
             Choice::Use => self.uses = Some(id),
             Choice::Look => self.selected = Some(id),
-            Choice::Across | Choice::Pack | Choice::Fit(_) => {}
+            Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
+            Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
+            _ => {}
         }
-        if let Err(why) = choose(choice, id, stash, all) {
+        let kind = stash.get(id).map(|packed| packed.item.kind.clone());
+        if let Err(why) = choose(&choice, id, stash, all) {
             self.refused = Some((Target::Across, why, SAID_FOR));
             return false;
+        }
+        if choice == Choice::DiscardForGood {
+            tracing::info!(event = events::THING_THROWN_AWAY, thing = kind);
+            self.selected = self.selected.filter(|shown| stash.get(*shown).is_some());
         }
         if let Choice::Fit(gun) = choice {
             self.selected = Some(gun);
@@ -200,6 +245,17 @@ impl Drag {
             let thing = thing.filter(|id| *id != held.id && has_places(*id, stash, catalogue));
             if let Some(target) = mounts.or(thing.map(Target::Thing)) {
                 return Some(target);
+            }
+        }
+        if work::is_loose(held.id, stash, catalogue) {
+            let onto = self.under(point, stash, catalogue).filter(|id| {
+                *id != held.id
+                    && !self.fixed.contains(id)
+                    && (work::is_loose(*id, stash, catalogue)
+                        || work::is_magazine(*id, stash, catalogue))
+            });
+            if let Some(onto) = onto {
+                return Some(Target::Thing(onto));
             }
         }
         let place = layout::place(point, held.by, held.turned, stash, catalogue);
@@ -235,6 +291,9 @@ pub fn has_places(id: Id, stash: &Stash, catalogue: &Catalogue) -> bool {
 
 fn go(id: Id, to: Target, stash: &mut Stash, catalogue: &Catalogue) -> Result<(), Refusal> {
     match to {
+        Target::Thing(to) if work::is_loose(id, stash, catalogue) => {
+            stash.fill(id, to, u16::MAX, catalogue).map(|_| ())
+        }
         Target::Thing(gun) => stash.fit(id, gun, catalogue),
         Target::Place(place @ Place::Fitted { .. }) => stash.fit_at(id, place, catalogue),
         Target::Place(place) => stash.put(id, place, catalogue),
@@ -299,23 +358,23 @@ mod tests {
         let mut locker = Locker::with_everything().unwrap();
         let stash = |x, y| tile(Grid::Stash, x, y);
         // The submachine gun, held by its third tile, goes down and onto its side.
-        assert!(drag(&mut locker, stash(2, 0), stash(8, 11), true));
+        assert!(drag(&mut locker, stash(2, 0), stash(8, 5), true));
         let turned = Place::Tiles {
             grid: Grid::Stash,
             x: 8,
-            y: 9,
+            y: 3,
             turned: true,
         };
         assert_eq!(place_of(&locker, "smg9"), turned);
         // Onto the shotgun, and past the edge, it is refused.
-        assert!(!drag(&mut locker, stash(8, 9), stash(0, 2), false));
-        assert!(!drag(&mut locker, stash(8, 9), stash(9, 12), false));
+        assert!(!drag(&mut locker, stash(8, 3), stash(0, 2), false));
+        assert!(!drag(&mut locker, stash(8, 3), stash(9, 12), false));
         assert_eq!(place_of(&locker, "smg9"), turned);
         // It can be worn as a weapon and not on the head.
-        assert!(!drag(&mut locker, stash(8, 9), worn(Slot::Helmet), false));
+        assert!(!drag(&mut locker, stash(8, 3), worn(Slot::Helmet), false));
         assert!(drag(
             &mut locker,
-            stash(8, 9),
+            stash(8, 3),
             worn(Slot::SecondWeapon),
             false
         ));
@@ -484,5 +543,150 @@ mod tests {
         let sight = (area.x + 3.0, area.y + 3.0);
         assert_eq!(go(&mut locker, irons, sight), (true, None, Some(smg9)));
         assert_eq!(place_of(&locker, "smg9_irons"), on);
+    }
+
+    /// The one on this tile of the stash: what it is, and how many rounds there are.
+    fn on(locker: &Locker, (x, y): (u8, u8)) -> (Id, String, u16) {
+        let drag = Drag::default();
+        let (stash, all) = (&locker.stash, &locker.catalogue);
+        let id = drag.under(tile(Grid::Stash, x, y), stash, all).unwrap();
+        let item = &stash.get(id).unwrap().item;
+        (id, item.kind.replace("placeholder:", ""), item.count)
+    }
+
+    /// Choose this from the list of what is on a tile.
+    fn ask(drag: &mut Drag, locker: &mut Locker, (x, y): (u8, u8), words: &str) -> bool {
+        let pointer = tile(Grid::Stash, x, y);
+        let right = Input {
+            pointer,
+            context: true,
+            ..Input::default()
+        };
+        drag.update(&right, &mut locker.stash, &locker.catalogue, 0.1);
+        let context = drag.context.as_ref().unwrap();
+        let mut rows = context.choices.iter();
+        let row = rows.position(|(_, says)| says.starts_with(words)).unwrap();
+        let area = context.row(row);
+        let click = Input {
+            pointer: (area.x + 5.0, area.y + 5.0),
+            click: true,
+            ..Input::default()
+        };
+        drag.update(&click, &mut locker.stash, &locker.catalogue, 0.1)
+    }
+
+    const MAGAZINE: (u8, u8) = (2, 7);
+    const BALL: (u8, u8) = (5, 9);
+    const HOLLOW: (u8, u8) = (6, 9);
+
+    #[test]
+    fn magazines_are_emptied_and_filled_at_once_at_home() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut drag = Drag::default();
+        let (_, kind, holds) = on(&locker, MAGAZINE);
+        assert_eq!((kind.as_str(), holds), ("g9_magazine", 15));
+        let (_, kind, loose) = on(&locker, BALL);
+        assert_eq!(kind, "9mm");
+        let most = 50.min(loose + holds);
+        assert!(ask(&mut drag, &mut locker, MAGAZINE, "Unload"));
+        assert_eq!(on(&locker, MAGAZINE).2, 0);
+        assert_eq!(on(&locker, BALL).2, most, "they join the others");
+        // An empty one takes any kind, and is called after it.
+        assert!(ask(&mut drag, &mut locker, MAGAZINE, "Load 9 mm hollow"));
+        let (_, kind, rounds) = on(&locker, MAGAZINE);
+        assert_eq!((kind.as_str(), rounds), ("g9_magazine_hollow_point", 15));
+        // Another kind does not go on top.
+        assert!(!drag_with(
+            &mut drag,
+            &mut locker,
+            tile(Grid::Stash, BALL.0, BALL.1),
+            tile(Grid::Stash, MAGAZINE.0, MAGAZINE.1),
+            false
+        ));
+        assert_eq!(on(&locker, MAGAZINE).2, 15);
+        // Rounds that are dropped on it go in.
+        assert!(ask(&mut drag, &mut locker, MAGAZINE, "Unload"));
+        let before = on(&locker, HOLLOW).2;
+        assert!(drag_with(
+            &mut drag,
+            &mut locker,
+            tile(Grid::Stash, HOLLOW.0, HOLLOW.1),
+            tile(Grid::Stash, MAGAZINE.0, MAGAZINE.1),
+            false
+        ));
+        assert_eq!(on(&locker, MAGAZINE).2, 15);
+        assert_eq!(on(&locker, HOLLOW).2, before - 15);
+    }
+
+    #[test]
+    fn in_a_raid_they_go_in_one_by_one_until_something_else_is_done() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut drag = Drag {
+            in_raid: true,
+            ..Drag::default()
+        };
+        let wait = |drag: &mut Drag, locker: &mut Locker, steps| {
+            let step = |_| {
+                let input = Input::default();
+                drag.update(&input, &mut locker.stash, &locker.catalogue, 0.05)
+            };
+            (0..steps).map(step).filter(|moved| *moved).count()
+        };
+        assert!(!ask(&mut drag, &mut locker, MAGAZINE, "Unload"));
+        assert_eq!(wait(&mut drag, &mut locker, 21), 5, "one in 0.2 s");
+        assert_eq!(on(&locker, MAGAZINE).2, 10);
+        // A click ends it.
+        let away = Input {
+            click: true,
+            ..Input::default()
+        };
+        drag.update(&away, &mut locker.stash, &locker.catalogue, 0.05);
+        assert!(drag.work.is_none());
+        assert_eq!(wait(&mut drag, &mut locker, 40), 0);
+        // Filling it takes longer, and ends when it is full.
+        assert!(!ask(&mut drag, &mut locker, MAGAZINE, "Load 9 mm ball"));
+        assert_eq!(wait(&mut drag, &mut locker, 15), 2, "one in 0.35 s");
+        assert_eq!(wait(&mut drag, &mut locker, 200), 3);
+        assert!(drag.work.is_none());
+        assert_eq!(on(&locker, MAGAZINE).2, 15);
+    }
+
+    #[test]
+    fn things_are_thrown_away_only_when_asked_twice_and_only_at_home() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut drag = Drag::default();
+        let gun = (0, 0);
+        let (id, kind, _) = on(&locker, gun);
+        assert_eq!(kind, "smg9");
+        let on_it = locker.stash.fitted(id).count();
+        let before = locker.stash.things().count();
+        assert!(!ask(&mut drag, &mut locker, gun, "Throw away"));
+        assert!(locker.stash.get(id).is_some(), "it asks again");
+        let context = drag.context.clone().unwrap();
+        let (_, words) = context.choices.last().unwrap();
+        assert_eq!(words, "Sure? Gone for good");
+        let area = context.row(context.choices.len() - 1);
+        let click = Input {
+            pointer: (area.x + 5.0, area.y + 5.0),
+            click: true,
+            ..Input::default()
+        };
+        assert!(drag.update(&click, &mut locker.stash, &locker.catalogue, 0.1));
+        assert!(locker.stash.get(id).is_none());
+        assert_ne!(drag.selected, Some(id));
+        assert_eq!(locker.stash.things().count(), before - 1 - on_it);
+
+        let mut raid = Drag {
+            in_raid: true,
+            ..Drag::default()
+        };
+        let right = Input {
+            pointer: tile(Grid::Stash, MAGAZINE.0, MAGAZINE.1),
+            context: true,
+            ..Input::default()
+        };
+        raid.update(&right, &mut locker.stash, &locker.catalogue, 0.1);
+        let choices = raid.context.unwrap().choices;
+        assert!(choices.iter().all(|(choice, _)| *choice != Choice::Discard));
     }
 }

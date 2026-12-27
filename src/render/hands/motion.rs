@@ -247,6 +247,7 @@ mod tests {
     fn a_magazine_shows_roughly_what_is_in_it() {
         let shown = |rounds| {
             let magazine = Some(Magazine {
+                id: None,
                 kind: 0,
                 holds: 15,
                 rounds,

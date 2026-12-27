@@ -23,8 +23,7 @@ impl Stash {
 
     /// What all that weighs, in grams.
     pub fn grams(&self, catalogue: &Catalogue) -> u32 {
-        let kinds = self.carried().filter_map(|(_, p)| catalogue.kind(&p.item));
-        kinds.map(|kind| kind.grams).sum()
+        self.carried().map(|(_, p)| catalogue.grams(&p.item)).sum()
     }
 }
 

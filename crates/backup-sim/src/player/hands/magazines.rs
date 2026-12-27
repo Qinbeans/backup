@@ -7,6 +7,8 @@ pub struct Magazine {
     pub rounds: u8,
     /// The kind of round in it. For a tube, the kind that it began with.
     pub round: u8,
+    /// Tells where in the backpack it is, for whoever keeps that. One in a gun is nowhere.
+    pub id: Option<u32>,
 }
 
 /// What a look at a magazine tells: never a number.
@@ -44,7 +46,26 @@ pub struct Magazines([Option<Magazine>; Self::MOST + 2]);
 
 impl Magazines {
     /// To begin with. There is room for two more, the ones in the guns.
-    pub const MOST: usize = 24;
+    pub const MOST: usize = 25;
+
+    /// From now on there are these beside the ones that are nowhere in the backpack, which are
+    /// in the hands just then.
+    pub(super) fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>) {
+        let nowhere: Vec<_> = self.iter().filter(|m| m.id.is_none()).collect();
+        let mut all = Self::new(magazines);
+        for magazine in nowhere.into_iter().take(2) {
+            all.put(magazine);
+        }
+        *self = all;
+    }
+
+    /// What came out of the gun goes where the one was that went into it.
+    pub(super) fn takes_place(&mut self, kind: u8, id: Option<u32>) {
+        let mut all = self.0.iter_mut().flatten();
+        if let Some(out) = all.find(|m| m.kind == kind && m.id.is_none()) {
+            out.id = id;
+        }
+    }
 
     /// Any beyond [`Self::MOST`] are left behind.
     pub fn new(magazines: impl IntoIterator<Item = Magazine>) -> Self {
@@ -82,7 +103,10 @@ impl Magazines {
 
     /// Everything about them as numbers, to compare them by.
     pub(super) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
-        self.0.iter().map(|place| place.map_or(0, Magazine::number))
+        let id = |magazine: Magazine| magazine.id.map_or(0, |id| id.wrapping_add(1));
+        self.0
+            .iter()
+            .flat_map(move |place| [place.map_or(0, Magazine::number), place.map_or(0, id)])
     }
 }
 
@@ -96,6 +120,7 @@ mod tests {
             holds: 15,
             rounds,
             round: 0,
+            id: None,
         }
     }
 

@@ -274,16 +274,14 @@ impl Hands {
         shot
     }
 
-    /// What was found goes to the rest, as far as there is room.
-    pub(crate) fn find(&mut self, found: &Loadout) {
-        for magazine in found.magazines.iter() {
-            if self.magazines.iter().count() < Magazines::MOST {
-                self.magazines.put(magazine);
-            }
-        }
-        for (have, more) in self.shells.iter_mut().zip(found.shells) {
-            *have = have.saturating_add(more);
-        }
+    /// From now on this is carried to load guns with. What is in the hands just then stays.
+    pub(crate) fn restock(
+        &mut self,
+        magazines: impl IntoIterator<Item = Magazine>,
+        shells: [u16; KINDS],
+    ) {
+        self.magazines.restock(magazines);
+        self.shells = shells;
     }
 
     /// From now on there is this weapon in one of the two places, or none, with what is in it.

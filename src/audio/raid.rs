@@ -121,6 +121,11 @@ impl Sounds {
         self.search.play("rustle", volume);
     }
 
+    /// A round went into a magazine or came out of one.
+    pub fn round(&self, volume: f32) {
+        self.search.play("round", volume);
+    }
+
     /// Play what begins at this step. `fire` is whether the trigger is held.
     pub fn step(
         &mut self,

@@ -17,6 +17,8 @@ pub struct Magazine {
     pub calibre: String,
     /// How many rounds.
     pub holds: u8,
+    /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that.
+    pub part_of: String,
 }
 
 impl Magazine {
@@ -39,6 +41,7 @@ impl Magazine {
             holds: self.holds,
             rounds: self.holds,
             round: super::number("ammo", round)?,
+            id: None,
         })
     }
 }

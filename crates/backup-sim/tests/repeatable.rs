@@ -19,6 +19,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
+    id: None,
 };
 
 const BALL: Round = Round {
@@ -64,6 +65,7 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
+            id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },
         modes: [Some(Mode::Single), None],
@@ -202,7 +204,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&13_303_584_410_581_459_607), 2_682_330_816_729_336_265)
+        (Some(&7_155_842_476_435_137_511), 2_682_330_816_729_336_265)
     );
 }
 

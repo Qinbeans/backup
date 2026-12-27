@@ -17,6 +17,7 @@
   ],
   "equipped": {"item": "core:wrench", "part": "wrench", "loot": 100},
   "inventory": [
+    {"item": "core:9mm", "loot": 55, "count": [6, 24]},
     {"item": "core:bandage", "loot": 80},
     {"item": "core:scrap", "loot": 60},
     {"item": "core:wiring", "loot": 35},

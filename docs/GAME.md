@@ -144,7 +144,12 @@ part of the game. The sizes and the rest are a proposal.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
 - **Secured containers** of 2, 4 and 6 slots are 1 x 2, 2 x 2 and 3 x 2 tiles, so shape matters too.
 - **Worn things have their own places**, not tiles: two weapons, helmet, vest, backpack, container.
-- **Rounds stack.** Magazines do not, because each remembers what is in it.
+- **Rounds stack.** Magazines do not, because each remembers what is in it. The number on each says
+  how many rounds are left, the colour of the round on top which kind, and the line at its foot how
+  full it is. What a tile shows is a still picture; the model is for looking at closely.
+- **Magazines are filled and emptied by hand**, with a right click or by dropping loose rounds on
+  one. At home that is done at once. In a raid it goes round by round, about three in a second in
+  and five out, one can hear it, and any click ends it.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid. It only unfolds where there is room for it.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
@@ -156,6 +161,8 @@ part of the game. The sizes and the rest are a proposal.
   magazines. What is fitted to a gun can be changed in a raid too.
 - **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
   little, a medkit much more and mends broken limbs. The gun is down meanwhile.
+- **Throw away** is in the list of the right click, at home only. It asks once more, because nothing
+  comes back from there.
 - Still to come: sort, in the stash only.
 
 The rules (what fits where) are in `backup-sim`.
@@ -185,7 +192,7 @@ numbers are a proposal. Armour decides which one wants.
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
   with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
   know where you are anyway.
-- **A magazine holds one kind**, the one it was found or bought with. A shotgun's tube takes them
+- **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
   that most is left of. A gun comes from home loaded with the kind that you carry most of for it.

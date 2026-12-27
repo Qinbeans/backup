@@ -60,6 +60,7 @@ pub const EXPERIENCE_EARNED: &str = "experience_earned";
 pub const POINT_SPENT: &str = "point_spent";
 /// On a body.
 pub const THING_FOUND: &str = "thing_found";
+pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

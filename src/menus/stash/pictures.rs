@@ -7,9 +7,10 @@ use beam::{Camera3D, Manager, Mesh, Mesh3D, Scene, Vector3};
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
-use crate::content::{models, placeholders};
+use crate::content::models;
+use crate::content::placeholders::{self, Loads};
 use crate::render::shaders::{PictureLook, PictureShader};
-use crate::render::voxel::{Fit, boxes};
+use crate::render::voxel::{Fit, Model, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -35,12 +36,42 @@ struct Picture {
     key: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Shown {
+    /// With what is on it.
+    Model(Gun),
+    /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
+    Still(String, Option<String>),
+}
+
+impl Shown {
+    fn of(id: Id, locker: &Locker) -> Option<Self> {
+        let item = &locker.stash.get(id)?.item;
+        let folder = |kind: &str, id: &str| Some(format!("{kind}/{}", id.strip_prefix("core:")?));
+        match placeholders::loads(&item.kind) {
+            Some(Loads::Magazine(magazine, round)) => {
+                let round = folder("ammo", round).filter(|_| item.count > 0);
+                Some(Self::Still(folder("magazines", magazine)?, round))
+            }
+            Some(Loads::Rounds(round)) => Some(Self::Still(folder("ammo", round)?, None)),
+            None => locker.gun(id).map(Self::Model),
+        }
+    }
+
+    fn model(&self) -> Result<Model> {
+        match self {
+            Self::Model(gun) => models::with_fitted(gun),
+            Self::Still(folder, round) => models::still(folder, round.as_deref()),
+        }
+    }
+}
+
 /// A layer of models over the tiles, seen from the side.
 pub struct Pictures {
     camera: Camera3D,
     _shader: PictureShader,
     /// Each with what it shows.
-    shown: HashMap<Id, (Picture, Gun)>,
+    shown: HashMap<Id, (Picture, Shown)>,
     spare: Vec<Picture>,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
@@ -62,7 +93,7 @@ impl Pictures {
         let things = locker
             .stash
             .things()
-            .filter(|(id, _)| locker.gun(*id).is_some());
+            .filter(|(id, _)| Shown::of(*id, locker).is_some());
         let mut spare = Vec::new();
         for i in 0..things.count() + SPARE {
             let key = format!("{name} {i}, from the side");
@@ -90,7 +121,7 @@ impl Pictures {
         let gone: Vec<Id> = self
             .shown
             .iter()
-            .filter(|(id, (_, shown))| locker.gun(**id).as_ref() != Some(shown))
+            .filter(|(id, (_, shown))| Shown::of(**id, locker).as_ref() != Some(shown))
             .map(|(id, _)| *id)
             .collect();
         for (picture, _) in gone.iter().filter_map(|id| self.shown.remove(id)) {
@@ -101,7 +132,7 @@ impl Pictures {
             if self.shown.contains_key(&id) {
                 continue;
             }
-            let Some(thing) = locker.gun(id) else {
+            let Some(thing) = Shown::of(id, locker) else {
                 continue;
             };
             // Without one it is shown by its name.
@@ -140,10 +171,44 @@ impl Pictures {
 }
 
 /// A thing with what is on it, as large as fits on its tiles.
-fn side(thing: &Gun, kind: &str, pixel: f32) -> Result<Mesh> {
+fn side(thing: &Shown, kind: &str, pixel: f32) -> Result<Mesh> {
     let size = placeholders::size(kind);
     let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
     let room = [half(size.wide), half(size.high)];
-    let side = models::with_fitted(thing)?.arrays(room, Fit::Sideways, FINE);
+    let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
     side.facing_sideways().upload()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stills_are_as_large_as_their_tiles_and_an_empty_magazine_has_no_round_on_it() {
+        let mut locker = Locker::with_everything().unwrap();
+        let all = &locker.catalogue;
+        let things: Vec<_> = locker.stash.things().map(|(id, _)| id).collect();
+        for id in things {
+            let item = locker.stash.get(id).unwrap().item.clone();
+            if all.most(&item).is_none() {
+                continue;
+            }
+            let shown = |locker: &Locker| Shown::of(id, locker).unwrap().model().unwrap();
+            let full = shown(&locker);
+            let size = placeholders::size(&item.kind);
+            let pixels = |tiles: u8| (f32::from(tiles) * TILE - 2.0 * EDGE) as i32;
+            let [_, high, wide] = full.size();
+            assert_eq!(
+                [wide, high],
+                [size.wide, size.high].map(pixels),
+                "{}",
+                item.kind
+            );
+            if locker.stash.empty(id, u16::MAX, all).is_ok() {
+                let empty = shown(&locker);
+                assert_eq!(empty.size(), full.size(), "it does not jump");
+                assert_ne!(empty, full);
+            }
+        }
+    }
 }

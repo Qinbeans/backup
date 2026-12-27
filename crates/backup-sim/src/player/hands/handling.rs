@@ -271,7 +271,10 @@ impl Hands {
             }
             Stage::MagazineIn => {
                 let last = self.inside().last;
-                let magazine = self.magazines.take(kind, last);
+                let mut magazine = self.magazines.take(kind, last);
+                if let Some(magazine) = &mut magazine {
+                    self.magazines.takes_place(kind, magazine.id.take());
+                }
                 let inside = self.inside();
                 inside.magazine = magazine;
                 inside.last = magazine.map_or(last, |magazine| magazine.round);
@@ -875,6 +878,7 @@ mod tests {
                 holds: 0,
                 rounds: 0,
                 round: 7,
+                id: None,
             },
             aim_steps: 0,
             modes: [None; 2],

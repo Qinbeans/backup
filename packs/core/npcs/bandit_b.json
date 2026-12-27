@@ -17,6 +17,7 @@
   ],
   "equipped": {"item": "core:g9", "loot": 50},
   "inventory": [
+    {"item": "core:9mm", "loot": 75, "count": [6, 24]},
     {"item": "core:g9_magazine", "loot": 90},
     {"item": "core:g9_magazine_hollow_point", "loot": 40},
     {"item": "core:g9_magazine_subsonic", "loot": 25},

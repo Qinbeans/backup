@@ -22,6 +22,10 @@ pub enum Refusal {
     DoesNotFit,
     /// There is no room for what it takes the place of.
     NoRoom,
+    /// No more rounds go into it.
+    Full,
+    /// There are rounds of another kind in it.
+    OtherRounds,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,6 +153,21 @@ impl Stash {
         Ok(())
     }
 
+    /// Get rid of it for good, with everything that is on it. A backpack has to be empty.
+    pub fn throw_away(&mut self, id: Id) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        let is_backpack = packed.place == Place::Worn(Slot::Backpack);
+        if is_backpack && self.in_grid(Grid::Backpack).next().is_some() {
+            return Err(Refusal::NotEmpty);
+        }
+        let on: Vec<Id> = self.fitted(id).map(|(_, on, _)| on).collect();
+        for on in on {
+            self.throw_away(on)?;
+        }
+        self.things.remove(&id);
+        Ok(())
+    }
+
     /// The kinds that worn weapons need and that are not in the backpack.
     pub fn missing(&self, catalogue: &Catalogue) -> Vec<String> {
         let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]
@@ -157,7 +176,7 @@ impl Stash {
                 let fed_by = &catalogue.kind(&self.worn(slot)?.item)?.fed_by;
                 let is_fed = self
                     .in_grid(Grid::Backpack)
-                    .any(|p| fed_by.contains(&p.item.kind));
+                    .any(|p| p.item.count > 0 && fed_by.contains(&p.item.kind));
                 fed_by.first().filter(|_| !is_fed).cloned()
             })
             .collect();
@@ -255,7 +274,7 @@ impl Area {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::stash::{Kind, Mount, Worn};
+    use crate::stash::{Kind, Mount, Rounds, Worn};
     use crate::utils::rng::Rng;
 
     /// A gun takes both sights, and the second gun only one of them.
@@ -263,6 +282,7 @@ pub(super) mod tests {
         let kind = |size: Size, worn, holds, fed_by: Option<&str>| Kind {
             size,
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
+            rounds: None,
             worn,
             holds,
             fed_by: fed_by.into_iter().map(Into::into).collect(),
@@ -275,12 +295,35 @@ pub(super) mod tests {
             }],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
+        let magazine = |id: &str, of: &str| {
+            let rounds = Rounds::Magazine {
+                holds: 5,
+                of: of.into(),
+                family: "magazine".into(),
+                empty: 50,
+            };
+            let kind = Kind {
+                rounds: Some(rounds),
+                ..kind(Size::new(1, 2), None, None, None)
+            };
+            (id.into(), kind)
+        };
+        let loose = |id: &str| {
+            let kind = Kind {
+                rounds: Some(Rounds::Loose { most: 8 }),
+                ..kind(Size::new(1, 1), None, None, None)
+            };
+            (id.into(), kind)
+        };
         Catalogue::new([
             ("gun".into(), taking(&["dot", "irons"])),
             ("other gun".into(), taking(&["dot"])),
             ("dot".into(), kind(Size::new(1, 1), None, None, None)),
             ("irons".into(), kind(Size::new(2, 1), None, None, None)),
-            ("magazine".into(), kind(Size::new(1, 2), None, None, None)),
+            magazine("magazine", "ball"),
+            magazine("magazine of slugs", "slug"),
+            loose("ball"),
+            loose("slug"),
             (
                 "bag".into(),
                 kind(
@@ -294,7 +337,7 @@ pub(super) mod tests {
     }
 
     pub fn item(kind: &str) -> Item {
-        Item { kind: kind.into() }
+        catalogue().new_item(kind)
     }
 
     pub fn tiles(grid: Grid, x: u8, y: u8, turned: bool) -> Place {
@@ -416,5 +459,21 @@ pub(super) mod tests {
             assert_eq!(stash.things().count(), 7);
         }
         assert!(moved > 1000, "{moved}");
+    }
+
+    #[test]
+    fn what_is_thrown_away_is_gone_and_a_full_backpack_stays() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let bag = stash.add(item("bag"), at(0, 0), &all).unwrap();
+        let magazine = stash.add(item("magazine"), at(7, 0), &all).unwrap();
+        stash.put(bag, Place::Worn(Slot::Backpack), &all).unwrap();
+        let inside = tiles(Grid::Backpack, 0, 0, false);
+        stash.put(magazine, inside, &all).unwrap();
+        assert_eq!(stash.throw_away(bag), Err(Refusal::NotEmpty));
+        assert_eq!(stash.throw_away(magazine), Ok(()));
+        assert_eq!(stash.throw_away(magazine), Err(Refusal::Unknown));
+        assert_eq!(stash.throw_away(bag), Ok(()));
+        assert_eq!(stash.things().count(), 0);
     }
 }

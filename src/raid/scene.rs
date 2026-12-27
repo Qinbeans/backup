@@ -5,7 +5,7 @@ use anyhow::{Result, ensure};
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
-use backup_sim::player::{BODY, Loadout, WALK_SPEED};
+use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
@@ -39,7 +39,7 @@ use crate::render::level::{self, Lights, Marks};
 use crate::render::portal::Gate;
 use crate::render::view;
 use crate::stage::Stage;
-use crate::storage::stash::Locker;
+use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
 
@@ -152,11 +152,17 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aim = Aim::new(start.yaw, start.pitch);
     }
     let floor = room.spawn.y;
-    let loadout = Loadout {
+    let search = pack.map(Search::new).transpose()?;
+    let mut loadout = Loadout {
         stats: stage.character().stats(),
-        grams: pack.as_ref().map_or(0, Locker::grams),
+        grams: search.as_ref().map_or(0, Search::grams),
         ..kit.rules()?
     };
+    if let Some(search) = &search {
+        let Stock { magazines, shells } = search.stock()?;
+        loadout.magazines = Magazines::new(magazines);
+        loadout.shells = shells;
+    }
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => {
@@ -228,8 +234,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             pain: Pain::default(),
             red: None,
             earned: Earned::default(),
-            brought: pack.as_ref().map(Locker::carried).unwrap_or_default(),
-            search: pack.map(Search::new),
+            brought: search.as_ref().map(Search::carried).unwrap_or_default(),
+            search,
             chance,
             gone: None,
             pointer: (0.0, 0.0),
@@ -339,6 +345,7 @@ impl Playing {
     fn begin_search(&mut self, who: u8, manager: &Manager) {
         let enemy = self.raid.snapshot().enemies[usize::from(who)];
         if let (Some(search), Some(cast), Some(enemy)) = (&mut self.search, &self.cast, enemy) {
+            search.keep_count(&self.raid.snapshot().player.hands);
             let npc = cast.npc(who.into());
             if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
                 return self.stage.fail(error);
@@ -350,10 +357,12 @@ impl Playing {
 
     /// Look at what the player has with them.
     fn open_inventory(&mut self, manager: &Manager) {
-        let at = self.raid.snapshot().player.position;
+        let player = self.raid.snapshot().player;
         let Some(search) = &mut self.search else {
             return;
         };
+        let at = player.position;
+        search.keep_count(&player.hands);
         if let Err(error) = search.look(at, manager) {
             return self.stage.fail(error);
         }
@@ -392,10 +401,15 @@ impl Playing {
             return;
         };
         let hands = self.raid.snapshot().player.hands;
+        search.keep_count(&hands);
         let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
+        // Everything has a new number in there now.
+        let stock = search.stock();
         let grams = search.grams();
         let taken = taken.and_then(|found| {
-            self.raid.find(&found.kit.rules()?);
+            let Stock { magazines, shells } = stock?;
+            self.raid.restock(magazines, shells);
+            self.raid.wear(found.kit.rules()?.armour);
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
         });
@@ -426,6 +440,25 @@ impl Playing {
         Ok(())
     }
 
+    /// Tell the rules what there is to load guns with, if that has changed.
+    fn restock(&mut self) {
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        if search.has_clicked() {
+            let (_, volume) = self.stage.settings().volumes();
+            self.sounds.round(volume);
+        }
+        match search.restocked() {
+            Ok(Some(Stock { magazines, shells })) => {
+                self.raid.restock(magazines, shells);
+                self.raid.burden(search.grams());
+            }
+            Ok(None) => {}
+            Err(error) => self.stage.fail(error),
+        }
+    }
+
     /// Go through what is on the body.
     fn search(&mut self, delta: f32, manager: &Manager) {
         let input = Input::read(manager);
@@ -433,6 +466,8 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
+        // A reload that has begun goes on.
+        search.keep_count(&self.raid.snapshot().player.hands);
         if let Some(thing) = search.update(&input, delta) {
             tracing::info!(event = events::THING_FOUND, thing);
             let (_, volume) = self.stage.settings().volumes();
@@ -454,6 +489,7 @@ impl Playing {
             search.take_all();
         }
         self.treat();
+        self.restock();
         let kept_up = self.search.as_mut().map(|search| search.keep_up(manager));
         if let Some(Err(error)) = kept_up {
             return self.stage.fail(error);
@@ -496,7 +532,8 @@ impl Playing {
             under_way.outcome = "escaped";
         }
         let mut looted = 0;
-        if let Some(search) = self.search.take() {
+        if let Some(mut search) = self.search.take() {
+            search.keep_count(&self.raid.snapshot().player.hands);
             let pack = search.into_pack();
             let new = |(kind, now): (String, usize)| {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))

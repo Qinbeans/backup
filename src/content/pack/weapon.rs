@@ -337,6 +337,7 @@ impl Weapon {
                     holds: tube.holds,
                     rounds: tube.holds,
                     round: usual,
+                    id: None,
                 };
                 let loading = Loading::Shells {
                     each: changed(stage(0), changes.shell_ms),

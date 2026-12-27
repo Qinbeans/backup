@@ -46,7 +46,7 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
-| Right click | on a thing: a list of what can be done with it, such as using a medkit |
+| Right click | on a thing: a list of what can be done with it, such as using a medkit, loading or unloading a magazine, or throwing it away |
 | Escape | menu |
 
 Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does

@@ -5,10 +5,10 @@ mod shooting;
 mod waves;
 
 use crate::enemies::{Around, Blow, Enemy, Kind};
-use crate::health::{Limb, Medicine};
+use crate::health::{Armour, Limb, Medicine};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
-use crate::player::{BODY, Loaded, Loadout, Player, Treating, Weapon};
+use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
@@ -247,16 +247,18 @@ impl Raid {
         events
     }
 
-    /// The player has found this beside what they brought, and has it from now on. Weapons
-    /// are not among it: those they [`Self::carry`].
-    pub fn find(&mut self, found: &Loadout) {
-        let player = &mut self.state.player;
-        player.hands.find(found);
-        for (limb, armour) in Limb::ALL.into_iter().zip(found.armour) {
+    /// The player wears this armour from now on, by limb. Where it holds nothing, it stays.
+    pub fn wear(&mut self, armour: [Armour; 4]) {
+        for (limb, armour) in Limb::ALL.into_iter().zip(armour) {
             if armour.holds > 0 {
-                player.health.wear(limb, armour);
+                self.state.player.health.wear(limb, armour);
             }
         }
+    }
+
+    /// The player has these magazines and loose rounds in the backpack from now on.
+    pub fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>, shells: [u16; KINDS]) {
+        self.state.player.hands.restock(magazines, shells);
     }
 
     /// The player has this weapon in one of the two places from now on, or none there.

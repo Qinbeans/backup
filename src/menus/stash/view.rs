@@ -2,6 +2,7 @@ use anyhow::Result;
 use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
+use super::digits;
 use super::drag::{Drag, Target};
 use super::layout::{self, Area, TILE};
 use super::pictures::Pictures;
@@ -55,6 +56,8 @@ impl Words {
 /// The tiles, and what lies on them. What is held lies over everything else.
 pub struct View {
     boxes: Boxes,
+    /// How many rounds there are.
+    numbers: Boxes,
     pictures: Pictures,
     held: Boxes,
     held_picture: Pictures,
@@ -67,6 +70,12 @@ impl View {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
         let places = Slot::ALL.len() + layout::MOST_MOUNTS;
         Self::boxes(stash) + Self::boxes(pack) + 2 * places * 2
+    };
+    /// Two digits on every tile that there is, and two for how much of it is gone.
+    const MOST_NUMBERS: usize = {
+        let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
+        let tiles = stash.wide as usize * stash.high as usize;
+        (2 * digits::MOST + 2) * (tiles + pack.wide as usize * pack.high as usize)
     };
     /// A line is four of them, around every gun that takes what is held.
     const MOST_HELD: usize = 320;
@@ -84,6 +93,7 @@ impl View {
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
             pictures: Pictures::new(name, scene, stage, locker)?,
+            numbers: Boxes::new(scene, Self::MOST_NUMBERS),
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker)?,
         })
@@ -97,6 +107,7 @@ impl View {
 
     pub fn clear(&mut self) {
         self.boxes.clear();
+        self.numbers.clear();
         self.pictures.clear();
         self.held.clear();
         self.held_picture.clear();
@@ -182,6 +193,34 @@ impl View {
             let away = held.is_some_and(|held| held.id == id);
             if locker.unknown.contains(&id) {
                 thing(&mut self.boxes, area, "?", UNKNOWN);
+            } else if let Some(most) = locker.catalogue.most(&packed.item) {
+                let count = packed.item.count;
+                // The colour tells the kind of round.
+                let color = looks.color.map(|c| c / 3);
+                thing(
+                    &mut self.boxes,
+                    area,
+                    "",
+                    if count > 0 { color } else { METAL },
+                );
+                if !away {
+                    self.pictures.show(id, area, turned, 1.0, width);
+                }
+                digits::write(&mut self.numbers, foot(area), count, LIGHT);
+                let is_low = !away && count < most;
+                if is_low {
+                    // How much of it is gone, along its foot.
+                    let inside = grown(area, -1.0);
+                    let wide = inside.wide * f32::from(count) / f32::from(most);
+                    let y = inside.y + inside.high - 2.0;
+                    let gone = Area {
+                        y,
+                        high: 1.0,
+                        ..inside
+                    };
+                    self.numbers.fill(gone, REFUSED);
+                    self.numbers.fill(Area { wide, ..gone }, LIGHT);
+                }
             } else if !away && self.pictures.show(id, area, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", METAL);
             } else {
@@ -313,6 +352,7 @@ fn covered(locker: &Locker, id: Id) -> Option<Area> {
 /// it.
 fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Color)> {
     let name = |id| Some(looks(&locker.stash.get(id)?.item.kind).name);
+    let named_in_full = |id| Some(locker.named(&locker.stash.get(id)?.item));
     if let Some((target, why)) = drag.refused() {
         let on = match target {
             Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => name(gun),
@@ -326,6 +366,8 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NotEmpty => "There are still things in it".into(),
             Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),
+            Refusal::Full => "It is full".into(),
+            Refusal::OtherRounds => "Other rounds are in it: unload it first".into(),
             Refusal::Unknown => return None,
         };
         return Some((words, REFUSAL));
@@ -340,7 +382,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     }
     let packed = locker.stash.get(id)?;
     // In a raid the name is written over the tiles already.
-    let named = name(id).filter(|_| !drag.in_raid);
+    let named = named_in_full(id).filter(|_| !drag.in_raid);
     let fitted = locker.catalogue.is_fitted(&packed.item);
     let words = match packed.place {
         Place::Fitted { .. } => "Drag it onto the tiles to take it off",
@@ -350,7 +392,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         {
             "Click to see what is on it"
         }
-        _ => return Some((named?.into(), SELECTED)),
+        _ => return Some((named?, SELECTED)),
     };
     let words = named.map_or_else(|| words.into(), |name| format!("{name}: {words}"));
     Some((words, SELECTED))
@@ -391,6 +433,13 @@ fn thing(boxes: &mut Boxes, area: Area, words: &str, [r, g, b]: [u8; 3]) {
     boxes.draw(grown(inside, -1.0), Color::rgb(r, g, b), words, LIGHT);
 }
 
+/// Where the number is on a magazine: on its foot, over the line that tells how full it is.
+fn foot(area: Area) -> Area {
+    let high = 6.0;
+    let y = area.y + area.high - high - 3.0;
+    Area { y, high, ..area }
+}
+
 /// What fits on a thing that has no picture. Better nothing than half a word: the name is
 /// shown when it is pointed at.
 fn label(looks: Looks, area: Area) -> &'static str {
@@ -425,7 +474,6 @@ fn within(area: Area, place: Place, locker: &Locker) -> Area {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::stash::Item;
 
     use super::*;
 
@@ -451,12 +499,12 @@ mod tests {
 
     #[test]
     fn there_are_boxes_for_a_full_stash() {
-        // 130 tiles, a pack of 25, 6 things worn and 12 on a gun, with their edges and
-        // what is under them, and the lines of two grids.
-        const { assert!(View::MOST >= 2 * (130 + 25 + 6 + 12) + 2 * (6 + 12) + 26 + 13) };
+        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 12 on a gun
+        // with their edges and what is under them, and the lines of two grids.
+        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 12) + 26 + 13) };
         let catalogue = placeholders::catalogue().unwrap();
         for kind in placeholders::weapons().chain(["placeholder:backpack"]) {
-            let kind = catalogue.kind(&Item { kind: kind.into() }).unwrap();
+            let kind = catalogue.kind(&catalogue.new_item(kind)).unwrap();
             assert!(kind.mounts.len() <= layout::MOST_MOUNTS);
             let holds = kind.holds.unwrap_or(layout::LARGEST_PACK);
             assert!(holds.wide <= layout::LARGEST_PACK.wide);
@@ -476,10 +524,10 @@ mod tests {
             let at = (area.x + 2.0, area.y + 2.0);
             said(&locker, &drag, at).unwrap().0
         };
-        assert_eq!(named("g9_magazine"), "G9 magazine, ball");
+        assert_eq!(named("g9_magazine"), "G9 magazine, ball: 15 of 15");
         let piercing = named("smg9_magazine_armour_piercing");
-        assert_eq!(piercing, "SMG9 magazine, armour piercing");
-        assert_eq!(named("no_4_buck"), "No. 4 buck");
+        assert_eq!(piercing, "SMG9 magazine, armour piercing: 30 of 30");
+        assert_eq!(named("no_4_buck"), "No. 4 buck: 20");
         assert_eq!(named("red_dot"), "Red dot: Drag it onto a gun to fit it");
     }
 }

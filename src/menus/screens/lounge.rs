@@ -70,7 +70,7 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::stash::{Item, Place};
+    use backup_sim::stash::Place;
 
     use super::*;
 
@@ -83,9 +83,9 @@ mod tests {
             ("add", Slot::SecondWeapon),
         ];
         for (kind, slot) in heavy {
-            let kind = format!("placeholder:{kind}");
+            let item = locker.catalogue.new_item(&format!("placeholder:{kind}"));
             let worn = Place::Worn(slot);
-            let added = locker.stash.add(Item { kind }, worn, &locker.catalogue);
+            let added = locker.stash.add(item, worn, &locker.catalogue);
             added.unwrap();
         }
         let line = weight(&locker, Stats::default());

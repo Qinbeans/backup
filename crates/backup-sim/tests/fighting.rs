@@ -71,6 +71,7 @@ fn loadout(damage: u16) -> Loadout {
             holds: 30,
             rounds: 30,
             round: 0,
+            id: None,
         },
         loading: Loading::Magazines {
             out: 30,
