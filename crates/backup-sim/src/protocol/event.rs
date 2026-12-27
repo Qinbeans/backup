@@ -38,10 +38,18 @@ pub enum Event {
     Wounded { who: u8, at: Vec3, wound: Wound },
     /// The player was hit, by somebody at this place.
     Hurt { from: Vec3, wound: Wound },
+    /// The player has looked after themselves, and it helped.
+    Treated,
+    /// The next enemies come. The first wave has the number 1.
+    WaveComes { number: u8 },
     /// The way out has opened.
     PortalOpened,
-    /// The player has waited too long to take it.
-    SwarmComes,
+    /// It is about to close.
+    PortalCloses,
+    /// It has closed, and nobody took it.
+    PortalClosed,
+    /// That was the last one. From now on there are always more enemies.
+    FloodComes,
     /// The player has taken it.
     Escaped,
 }

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use backup_sim::health;
+use backup_sim::{STEP_RATE, health};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -19,13 +19,34 @@ pub struct Item {
     /// Beside this file. Its point with the name of a place on a gun goes there, and if it
     /// has an `aim` point too, that is where one looks from then on.
     pub model: String,
-    /// It is a sight whose glass shows a light where the gun points.
-    #[serde(default)]
-    pub dot: bool,
+    /// If it is a sight whose glass shows a light where the gun points.
+    pub dot: Option<Dot>,
     #[serde(default)]
     pub changes: Changes,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
+    /// If it helps whoever is hurt. It is used up then.
+    pub medicine: Option<Medicine>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Medicine {
+    /// How much health it gives back in all, to what is hurt worst first.
+    pub heals: u16,
+    /// Whether it helps a limb that has nothing left.
+    pub mends: bool,
+    pub ms: u32,
+}
+
+impl Medicine {
+    pub fn rules(self) -> health::Medicine {
+        health::Medicine {
+            heals: self.heals,
+            mends: self.mends,
+            takes: (self.ms * STEP_RATE).div_ceil(1000) as u16,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -69,17 +90,85 @@ pub fn armour<'a>(items: impl IntoIterator<Item = &'a Item>) -> [health::Armour;
     all
 }
 
+/// What is seen in the glass of a sight.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dot {
+    /// How wide and high the glass is around its `aim` point, in voxels.
+    pub glass: [f32; 2],
+    /// Red, green and blue.
+    pub light: [u8; 3],
+    /// With a ring around the dot.
+    #[serde(default)]
+    pub ring: bool,
+}
+
 /// What it multiplies on its gun.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Changes {
-    /// How long it takes to load a shell.
+    /// How long it takes to load a shell, and to put a magazine in.
     pub shell_ms: f32,
+    pub magazine_ms: f32,
+    /// How long it takes to raise it to the eye, and to take it out.
+    pub raise_ms: f32,
+    pub draw_ms: f32,
+    /// How far a shot throws it, and how far off shots are at the hip and at the eye.
+    pub recoil: f32,
+    pub hip: f32,
+    pub aimed: f32,
+    /// How loud a shot is, and how bright its flash.
+    pub loud: f32,
+    pub flash: f32,
 }
 
 impl Default for Changes {
     fn default() -> Self {
-        Self { shell_ms: 1.0 }
+        Self {
+            shell_ms: 1.0,
+            magazine_ms: 1.0,
+            raise_ms: 1.0,
+            draw_ms: 1.0,
+            recoil: 1.0,
+            hip: 1.0,
+            aimed: 1.0,
+            loud: 1.0,
+            flash: 1.0,
+        }
+    }
+}
+
+impl Changes {
+    fn all(&self) -> [(&'static str, f32); 9] {
+        [
+            ("shell_ms", self.shell_ms),
+            ("magazine_ms", self.magazine_ms),
+            ("raise_ms", self.raise_ms),
+            ("draw_ms", self.draw_ms),
+            ("recoil", self.recoil),
+            ("hip", self.hip),
+            ("aimed", self.aimed),
+            ("loud", self.loud),
+            ("flash", self.flash),
+        ]
+    }
+
+    /// Of several things on one gun.
+    pub fn together(items: &[Item]) -> Self {
+        items.iter().fold(Self::default(), |all, item| {
+            let more = item.changes;
+            Self {
+                shell_ms: all.shell_ms * more.shell_ms,
+                magazine_ms: all.magazine_ms * more.magazine_ms,
+                raise_ms: all.raise_ms * more.raise_ms,
+                draw_ms: all.draw_ms * more.draw_ms,
+                recoil: all.recoil * more.recoil,
+                hip: all.hip * more.hip,
+                aimed: all.aimed * more.aimed,
+                loud: all.loud * more.loud,
+                flash: all.flash * more.flash,
+            }
+        })
     }
 }
 
@@ -91,13 +180,22 @@ impl Item {
         let shown = path.display();
         let is_named = folder.rsplit('/').next() == Some(&item.id);
         ensure!(is_named, "{shown}: id is not the folder's name");
-        let by = item.changes.shell_ms;
-        ensure!(
-            (0.1..=10.0).contains(&by),
-            "{shown}: changes.shell_ms is {by}, and has to be from 0.1 to 10"
-        );
+        for (field, by) in item.changes.all() {
+            // Only a shot can be without a sound or a flash.
+            let least = if matches!(field, "loud" | "flash") {
+                0.0
+            } else {
+                0.1
+            };
+            ensure!(
+                (least..=10.0).contains(&by),
+                "{shown}: changes.{field} is {by}, and has to be from {least} to 10"
+            );
+        }
         let stops = item.armour.map_or(0, |armour| armour.stops);
         ensure!(stops <= 100, "{shown}: armour.stops is over 100");
+        let takes = item.medicine.map_or(0, |medicine| medicine.ms);
+        ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
         file::beside(&path, &item.model).with_context(|| format!("{shown}: model"))?;
         Ok(item)
     }

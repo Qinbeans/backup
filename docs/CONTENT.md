@@ -23,7 +23,7 @@ flowchart LR
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
 | `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up |
-| `wave` | Who comes, how many, from where, and how it grows |
+| `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `arena` | The level, spawn points, lift, lamps |
 
@@ -39,7 +39,7 @@ packs/core/
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
   magazines/g9_magazine/  magazine.json
-  waves/pump_hall.json
+  raids/factory.json
 ```
 
 ```json
@@ -83,6 +83,31 @@ gone from there once it is broken or taken.
 }
 ```
 
+What somebody holds can have parts on it, in `fitted`, by the names of the gun's places. They are
+seen on the gun, and whoever takes it gets them too:
+
+```json
+"equipped": {
+  "item": "core:smg9",
+  "fitted": {"sight": "core:eyeotek_holo", "barrel": "core:long_pipe", "muzzle": "core:hush_can"},
+  "loot": 100
+}
+```
+
+A raid is a list of waves. Of each group, `count` come, chosen from `of`. `together` are there at
+once, and one more every `every_s` seconds:
+
+```json
+{
+  "id": "factory",
+  "waves": [
+    {"groups": [{"of": ["core:bandit_a", "core:bandit_b"], "count": 5}], "together": 2, "every_s": 12, "lasts_s": 300}
+  ],
+  "way_out_s": 60,
+  "flood": {"of": ["core:bandit_a", "core:raider_a"], "every_s": 5}
+}
+```
+
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 
 ```json
@@ -91,7 +116,7 @@ A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pell
   "id": "bernard",
   "name": "Bernard",
   "model": "bernard.vox",
-  "tube": {"holds": 5, "shells": ["core:shells"]},
+  "tube": {"holds": 5, "shells": ["core:00_buck"]},
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500}
 }
 ```

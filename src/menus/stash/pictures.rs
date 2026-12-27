@@ -27,7 +27,7 @@ const LOOK: PictureLook = PictureLook {
 };
 
 /// Pictures that can be added later, as nodes cannot.
-const SPARE: usize = 24;
+const SPARE: usize = 60;
 
 /// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
 struct Picture {

@@ -13,7 +13,8 @@ use crate::content::kit::{Gun, Kit};
 use crate::content::placeholders::{self, Loads};
 
 /// What things were called in stashes saved before the guns had their names.
-const RENAMED: [(&str, &str); 6] = [
+const RENAMED: [(&str, &str); 7] = [
+    ("placeholder:shells", "placeholder:00_buck"),
     ("placeholder:pistol", "placeholder:g9"),
     ("placeholder:pistol_magazine", "placeholder:g9_magazine"),
     ("placeholder:shotgun", "placeholder:bernard"),

@@ -1,0 +1,7 @@
+{
+  "id": "lazer_box",
+  "name": "Lazer box",
+  "tags": ["attachment"],
+  "model": "lazer_box.vox",
+  "changes": {"hip": 0.6}
+}

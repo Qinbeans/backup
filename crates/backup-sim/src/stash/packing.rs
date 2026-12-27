@@ -138,6 +138,17 @@ impl Stash {
         Ok(())
     }
 
+    /// It is used up. What is on it or in it stays, so only what has neither can go.
+    pub fn use_up(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        let kind = catalogue.kind(&packed.item).ok_or(Refusal::Unknown)?;
+        if kind.holds.is_some() || !kind.mounts.is_empty() {
+            return Err(Refusal::NotEmpty);
+        }
+        self.things.remove(&id);
+        Ok(())
+    }
+
     /// The kinds that worn weapons need and that are not in the backpack.
     pub fn missing(&self, catalogue: &Catalogue) -> Vec<String> {
         let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]

@@ -16,6 +16,18 @@
   ],
   "check_ms": 1400,
   "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.15, "raise_ms": 280, "draw_ms": 620, "stow_ms": 450},
-  "places": {"sight": ["core:smg9_irons", "core:red_dot"]},
+  "places": {
+    "sight": ["core:smg9_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq"],
+    "barrel": ["core:long_pipe", "core:stub_pipe"],
+    "muzzle": ["core:hush_can"],
+    "handguard": ["core:long_shroud", "core:short_shroud"],
+    "stock": ["core:cheeky_stock", "core:trombone_stock"],
+    "grip": ["core:hoagie_grip", "core:skinny_grip"],
+    "trigger": ["core:timmy_trigger"],
+    "well": ["core:big_mouth_funnel"],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box"],
+    "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
   "comes_with": {"sight": "core:smg9_irons"}
 }

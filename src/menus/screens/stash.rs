@@ -6,7 +6,8 @@ pub fn page() -> Page {
         title: "Stash",
         rows: vec![Row::Choice("Back", Act::Back)],
         title_top: 12.0,
-        body: (258.0, 170.0),
+        // Above the tiles, as beside them are the places of a gun.
+        body: (110.0, 10.0),
         ..Page::default()
     }
 }

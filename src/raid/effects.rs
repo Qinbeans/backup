@@ -72,7 +72,16 @@ impl Effects {
                 Why::NoShells => "No shells",
             }),
             Event::PortalOpened => self.say("A way out has opened"),
-            Event::SwarmComes => self.say("They are coming"),
+            Event::WaveComes { number } => self.say(match number {
+                1 => "Wave 1",
+                2 => "Wave 2",
+                3 => "Wave 3",
+                _ => "The next wave",
+            }),
+            Event::PortalCloses => self.say("The way out is closing"),
+            Event::PortalClosed => self.say("The way out has closed"),
+            Event::FloodComes => self.say("They are all coming"),
+            Event::Treated => self.say("That helped"),
             Event::Enemy { .. }
             | Event::Wounded { .. }
             | Event::Hurt { .. }

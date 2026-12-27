@@ -14,7 +14,7 @@ use crate::render::view::vector;
 
 struct Part {
     mesh: Mesh3D,
-    /// The piece of the gun that it is, or is fitted to.
+    /// The piece of the gun that it is.
     piece: usize,
     belongs: Belongs,
 }
@@ -61,8 +61,8 @@ impl Gun {
             }
         }
         let dot = plan
-            .has_dot
-            .then(|| Dot::new(&own, plan.eye, camera, shader, manager));
+            .dot
+            .map(|dot| Dot::new(&own, dot, plan.eye, camera, shader, manager));
         Ok(Self {
             parts,
             dot: dot.transpose()?,
@@ -101,6 +101,7 @@ impl Gun {
         }
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
+            let flash = flash.filter(|_| self.plan.flash > 0.0);
             self.flash.show(flash, muzzle, carried.held.turn);
         }
         if let (Some(shot), Some(port)) = (ejects, self.plan.point("port")) {

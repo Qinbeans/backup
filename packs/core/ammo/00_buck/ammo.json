@@ -1,0 +1,9 @@
+{
+  "_": "12 gauge 00 buck: nine big pellets. What one shell throws, and how many shells one tile holds. damage: what one pellet does.",
+  "id": "00_buck",
+  "name": "00 buck",
+  "calibre": "core:12g",
+  "pellets": 9,
+  "damage": 16,
+  "stack": 20
+}

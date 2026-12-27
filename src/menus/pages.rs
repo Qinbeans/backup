@@ -133,8 +133,11 @@ impl Pages {
         if input.down {
             self.select((self.selected() + 1) % count);
         }
-        if input.back {
+        if input.back || (input.inventory && self.screen() == Screen::Stash) {
             return self.back();
+        }
+        if input.inventory && matches!(self.screen(), Screen::Lounge(_) | Screen::Workshop) {
+            return Some(self.open(Screen::Stash));
         }
         let clicked = input.click && under.is_some();
         match self.page.rows[self.selected()] {

@@ -1,0 +1,15 @@
+{
+  "model": "big_mouth_funnel.vox",
+  "size": [
+    24,
+    43,
+    10
+  ],
+  "points": {
+    "well": [
+      12.0,
+      22.0,
+      9.0
+    ]
+  }
+}

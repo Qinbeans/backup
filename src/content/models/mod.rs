@@ -7,7 +7,7 @@ mod rig;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use backup_sim::level::Cell;
 use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
@@ -121,6 +121,95 @@ impl Shape {
         all
     }
 
+    /// A gun with everything that is on it.
+    pub fn of_gun(gun: &Gun) -> Result<Self> {
+        let mut shape = Self::load(gun.folder)?;
+        let load = |(place, folder): (&String, &&'static str)| {
+            Ok((place.clone(), *folder, Self::load(folder)?))
+        };
+        let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
+        // What others go on comes before them.
+        while !left.is_empty() {
+            let waits = |place: &str| {
+                let mut others = left.iter().filter(|(own, ..)| own != place);
+                others.any(|(.., other)| other.point(place).is_some())
+            };
+            let next = left.iter().position(|(place, ..)| !waits(place));
+            let (place, folder, own) = left.remove(next.unwrap_or(0));
+            shape
+                .fit(&place, folder, own)
+                .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
+        }
+        shape.enclose();
+        Ok(shape)
+    }
+
+    /// Put something where the point of that name is, which it has too. If there is a piece
+    /// of that name, it takes its place, and moves as that one did. All its other points
+    /// count from then on, and where it ends is the new muzzle, if it has an `exit`.
+    fn fit(&mut self, place: &str, folder: &str, own: Self) -> Result<()> {
+        let &(on, spot) = self
+            .points
+            .get(place)
+            .context("the gun has no such point")?;
+        let foot = own.point(place).context("it has no such point")?;
+        let low: [f32; 3] = std::array::from_fn(|i| spot[i] - foot[i]);
+        let at = low.map(|n| n.round() as i32);
+        let model = own.whole();
+        let replaced = self.pieces.iter().position(|piece| piece.name == place);
+        let number = match replaced {
+            Some(number) => {
+                let piece = &mut self.pieces[number];
+                (piece.model, piece.at) = (model, at);
+                number
+            }
+            None => {
+                self.pieces.push(Piece {
+                    name: folder.into(),
+                    model,
+                    at,
+                    parent: Some(on),
+                    joint: Vec3::new(spot[0], spot[1], spot[2]),
+                });
+                self.pieces.len() - 1
+            }
+        };
+        for (name, (_, point)) in own.points {
+            if name == place {
+                continue;
+            }
+            let name = if name == "exit" {
+                "muzzle".into()
+            } else {
+                name
+            };
+            let point = std::array::from_fn(|i| at[i] as f32 + point[i]);
+            self.points.insert(name, (number, point));
+        }
+        Ok(())
+    }
+
+    /// Count from the lowest voxel there is now, and as far as they go.
+    fn enclose(&mut self) {
+        let ends = |i: usize| {
+            let pieces = self.pieces.iter();
+            let pieces = pieces.map(move |p| (p.at[i], p.at[i] + p.model.size()[i]));
+            pieces.fold((i32::MAX, i32::MIN), |(low, high), (from, to)| {
+                (low.min(from), high.max(to))
+            })
+        };
+        let ends: [(i32, i32); 3] = std::array::from_fn(ends);
+        let by = ends.map(|(low, _)| low as f32);
+        self.size = ends.map(|(low, high)| high - low);
+        for piece in &mut self.pieces {
+            piece.at = std::array::from_fn(|i| piece.at[i] - ends[i].0);
+            piece.joint = piece.joint - Vec3::new(by[0], by[1], by[2]);
+        }
+        for (_, point) in self.points.values_mut() {
+            *point = std::array::from_fn(|i| point[i] - by[i]);
+        }
+    }
+
     /// All of it as one model, at rest.
     pub fn whole(&self) -> Model {
         Model::together(self.size, self.pieces.iter().map(|p| (&p.model, p.at)))
@@ -143,28 +232,7 @@ pub fn load(folder: &str) -> Result<Model> {
 
 /// A gun for looking at, with what is on it.
 pub fn with_fitted(gun: &Gun) -> Result<Model> {
-    let shape = Shape::load(gun.folder)?;
-    let whole = shape.whole();
-    let mut all = vec![(whole, [0; 3])];
-    for (place, folder) in &gun.fitted {
-        let own = Shape::load(folder)?;
-        let (Some(spot), Some(foot)) = (shape.point(place), own.point(place)) else {
-            bail!("{folder} cannot be at {place} of {}", gun.folder);
-        };
-        let low = std::array::from_fn(|i| (spot[i] - foot[i]).round() as i32);
-        all.push((own.whole(), low));
-    }
-    // What sticks out needs room too.
-    let first: Cell = std::array::from_fn(|i| all.iter().map(|(_, low)| low[i]).min().unwrap_or(0));
-    let size = std::array::from_fn(|i| {
-        let ends = all.iter().map(|(model, low)| low[i] + model.size()[i]);
-        ends.max().unwrap_or(0) - first[i]
-    });
-    let moved = |low: Cell| std::array::from_fn(|i| low[i] - first[i]);
-    Ok(Model::together(
-        size,
-        all.iter().map(|(model, low)| (model, moved(*low))),
-    ))
+    Ok(Shape::of_gun(gun)?.whole())
 }
 
 #[cfg(test)]
@@ -241,5 +309,40 @@ mod tests {
         );
         assert_eq!(with[2], plain[2], "but not longer");
         assert!(with_fitted(&Gun::plain("weapons/g9").with("side", "items/red_dot")).is_err());
+    }
+
+    #[test]
+    fn parts_take_the_places_of_the_gun_s_own() {
+        let plain = Gun::plain("weapons/smg9");
+        let long = plain
+            .clone()
+            .with("handguard", "items/long_shroud")
+            .with("barrel", "items/long_pipe")
+            .with("muzzle", "items/hush_can")
+            .with("left", "items/shurfire_torch");
+        let [plain, long] = [plain, long].map(|gun| Shape::of_gun(&gun).unwrap());
+        let length = |shape: &Shape| shape.size[2];
+        assert!(length(&long) > length(&plain) + 100, "{:?}", long.size);
+        // Two were replaced, and two are more than there were.
+        assert_eq!(long.pieces.len(), plain.pieces.len() + 2);
+        let pieces = |shape: &Shape| shape.pieces.iter().map(|p| p.name.clone()).collect();
+        let (before, after): (Vec<_>, Vec<_>) = (pieces(&plain), pieces(&long));
+        assert_eq!(before, after[..before.len()]);
+        // The shot leaves the very end of it, and everything is somewhere in it.
+        let [_, _, muzzle] = long.point("muzzle").unwrap();
+        assert!((0.0..=1.0).contains(&muzzle), "{muzzle}");
+        for piece in &long.pieces {
+            for i in 0..3 {
+                let end = piece.at[i] + piece.model.size()[i];
+                assert!(piece.at[i] >= 0 && end <= long.size[i], "{}", piece.name);
+            }
+        }
+        // The grip is where it was, seen from the back of the gun.
+        let from_back = |shape: &Shape| length(shape) as f32 - shape.point("grip").unwrap()[2];
+        assert_eq!(from_back(&long), from_back(&plain));
+        let torch = long.pieces.last().unwrap();
+        let on = torch.parent.map(|parent| long.pieces[parent].name.as_str());
+        assert!(["items/shurfire_torch", "items/hush_can"].contains(&torch.name.as_str()));
+        assert!(matches!(on, Some("handguard" | "barrel")), "{on:?}");
     }
 }

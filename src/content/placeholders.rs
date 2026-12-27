@@ -4,9 +4,10 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Kind, Mount, Place, Size, Slot, Stash, Worn};
 
+use super::kit::Gun;
 use super::pack;
 use crate::logging::events;
 
@@ -56,6 +57,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:bandage",
         name: "Bandage",
         short: "Bnd",
+        model: Some("items/bandage"),
         color: [150, 140, 116],
         starts: &[(0, 7), (1, 7)],
         ..PLAIN
@@ -80,11 +82,11 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
-        id: "placeholder:shells",
-        name: "Shells",
+        id: "placeholder:00_buck",
+        name: "00 buck",
         short: "12g",
         color: [146, 52, 36],
-        loads: Some(Loads::Shells("core:shells")),
+        loads: Some(Loads::Shells("core:00_buck")),
         starts: &[(5, 7)],
         ..PLAIN
     },
@@ -92,6 +94,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:medkit",
         name: "Medkit",
         short: "Med",
+        model: Some("items/medkit"),
         color: [58, 112, 78],
         size: Size::new(2, 2),
         starts: &[(3, 4)],
@@ -179,7 +182,7 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/bernard"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:shells"),
+        fed_by: Some("placeholder:00_buck"),
         starts: &[(0, 2)],
         ..PLAIN
     },
@@ -191,7 +194,7 @@ const THINGS: &[Thing] = &[
         model: Some("weapons/add"),
         size: Size::new(5, 2),
         worn: Some(Worn::Weapon),
-        fed_by: Some("placeholder:shells"),
+        fed_by: Some("placeholder:00_buck"),
         starts: &[(0, 8)],
         ..PLAIN
     },
@@ -237,6 +240,169 @@ const THINGS: &[Thing] = &[
         starts: &[],
         ..PLAIN
     },
+    // Only found on raiders.
+    Thing {
+        id: "placeholder:long_shroud",
+        name: "Long shroud",
+        short: "Shrd",
+        color: [58, 60, 62],
+        model: Some("items/long_shroud"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:short_shroud",
+        name: "Short shroud",
+        short: "Shrd",
+        color: [58, 60, 62],
+        model: Some("items/short_shroud"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:long_pipe",
+        name: "Long pipe",
+        short: "Pipe",
+        color: [66, 66, 70],
+        model: Some("items/long_pipe"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:stub_pipe",
+        name: "Stub pipe",
+        short: "Pipe",
+        color: [66, 66, 70],
+        model: Some("items/stub_pipe"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:hush_can",
+        name: "Hush can",
+        short: "Hush",
+        color: [48, 48, 50],
+        model: Some("items/hush_can"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:cheeky_stock",
+        name: "Cheeky stock",
+        short: "Stck",
+        color: [74, 72, 60],
+        model: Some("items/cheeky_stock"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:trombone_stock",
+        name: "Trombone stock",
+        short: "Stck",
+        color: [62, 64, 66],
+        model: Some("items/trombone_stock"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:hoagie_grip",
+        name: "Hoagie grip",
+        short: "Grip",
+        color: [60, 58, 54],
+        model: Some("items/hoagie_grip"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:skinny_grip",
+        name: "Skinny grip",
+        short: "Grip",
+        color: [60, 58, 54],
+        model: Some("items/skinny_grip"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:timmy_trigger",
+        name: "Timmy trigger",
+        short: "Trig",
+        color: [150, 120, 50],
+        model: Some("items/timmy_trigger"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:big_mouth_funnel",
+        name: "Big mouth funnel",
+        short: "Funl",
+        color: [70, 70, 74],
+        model: Some("items/big_mouth_funnel"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:slanted_foregrip",
+        name: "Slanted foregrip",
+        short: "Fore",
+        color: [60, 62, 60],
+        model: Some("items/slanted_foregrip"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:finger_stop",
+        name: "Finger stop",
+        short: "Stop",
+        color: [60, 62, 60],
+        model: Some("items/finger_stop"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:shurfire_torch",
+        name: "Shurfire torch",
+        short: "Trch",
+        color: [90, 90, 80],
+        model: Some("items/shurfire_torch"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:lazer_box",
+        name: "Lazer box",
+        short: "Lazr",
+        color: [110, 60, 50],
+        model: Some("items/lazer_box"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:eyeotek_holo",
+        name: "Eyeotek holo",
+        short: "Holo",
+        color: [80, 78, 66],
+        model: Some("items/eyeotek_holo"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:maelstrom_sparq",
+        name: "Maelstrom sparq",
+        short: "Sprq",
+        color: [60, 60, 64],
+        model: Some("items/maelstrom_sparq"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plate_carrier",
+        name: "Plate carrier",
+        short: "Plat",
+        color: [84, 82, 62],
+        model: Some("items/plate_carrier"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:combat_helmet",
+        name: "Combat helmet",
+        short: "Helm",
+        color: [80, 82, 64],
+        model: Some("items/combat_helmet"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
 ];
 
 fn thing(kind: &str) -> Option<&'static Thing> {
@@ -257,6 +423,24 @@ pub fn kind(id: &str) -> Result<&'static str> {
     let mut things = THINGS.iter();
     let thing = things.find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
+}
+
+/// What the core pack calls `core:<name>`, with the things that are on it, if it is a gun.
+pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
+    let own = thing(kind(id)?).filter(|thing| thing.worn == Some(Worn::Weapon));
+    let Some(folder) = own.and_then(|thing| thing.model) else {
+        ensure!(fitted.is_empty(), "nothing can be on {id}");
+        return Ok(None);
+    };
+    let places = pack::Weapon::load(folder)?.places;
+    let mut gun = Gun::plain(folder);
+    for (place, on) in fitted {
+        let takes = places.get(place).is_some_and(|takes| takes.contains(on));
+        ensure!(takes, "{on} does not go on {place} of {id}");
+        let model = looks(fitted_kind(on)?).model;
+        gun = gun.with(place, model.context("it has no model")?);
+    }
+    Ok(Some(gun))
 }
 
 /// The file of a weapon.
@@ -357,6 +541,12 @@ pub fn weapons() -> impl Iterator<Item = &'static str> {
     weapons.map(|thing| thing.id)
 }
 
+/// What it does for somebody who is hurt, if that is what it is for.
+pub fn medicine(kind: &str) -> Option<pack::Medicine> {
+    let folder = thing(kind).filter(|thing| thing.worn.is_none())?.model?;
+    pack::Item::load(folder).ok()?.medicine
+}
+
 /// What guns are loaded with, if that is what it is.
 pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads
@@ -425,7 +615,8 @@ mod tests {
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
-            assert_eq!(mounts.len(), 1, "{kind}");
+            let places = if kind == "placeholder:smg9" { 11 } else { 1 };
+            assert_eq!(mounts.len(), places, "{kind}");
         }
         assert!(!comes_with("placeholder:smg9").unwrap().is_empty());
     }

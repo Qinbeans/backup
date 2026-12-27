@@ -156,7 +156,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             }
             Event::PortalOpened => add(Source::Portal, "open", portal),
             Event::Escaped => add(Source::Portal, "through", None),
-            Event::SwarmComes => add(Source::Portal, "swarm", None),
+            Event::FloodComes => add(Source::Portal, "swarm", None),
             _ => {}
         }
     }
@@ -221,7 +221,11 @@ impl Cues {
                 | Event::Wounded { .. }
                 | Event::Hurt { .. }
                 | Event::PortalOpened
-                | Event::SwarmComes
+                | Event::FloodComes
+                | Event::WaveComes { .. }
+                | Event::PortalCloses
+                | Event::PortalClosed
+                | Event::Treated
                 | Event::Escaped => {}
                 Event::Bumped { .. }
                 | Event::Struck { .. }
@@ -279,7 +283,7 @@ mod tests {
         let kit = Kit {
             weapons: guns.map(|gun| Some(Gun::plain(gun))),
             magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
-            shells: vec!["core:shells"],
+            shells: vec!["core:00_buck"],
             armour: Vec::new(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
@@ -422,13 +426,13 @@ mod tests {
     /// Two enemies who find a player that does nothing.
     #[test]
     fn enemies_are_heard_where_they_are_and_the_pack_has_all_of_it() {
-        let cast = Cast::new(2).unwrap();
+        let cast = Cast::new(2, &[]).unwrap();
         let kinds = cast.kinds().unwrap();
         let mut raid = Raid::new(test_room(1), 4, &Kit::default().rules().unwrap());
-        for kind in &kinds {
+        for kind in &kinds[..2] {
             raid = raid.with_enemy(*kind);
         }
-        raid = raid.with_swarm(kinds);
+        raid = raid.with_flood(cast.flood(&kinds), cast.stays);
         let (mut cues, mut heard) = (Cues::default(), Vec::new());
         for _ in 0..60 * 60 {
             let before = raid.snapshot();
@@ -450,7 +454,10 @@ mod tests {
             let folder = match cue.source {
                 Source::Enemy(who) => cast.npc(who.into()).sounds(),
                 Source::EnemyGun(who) => {
-                    format!("{}/sounds", cast.npc(who.into()).weapon().unwrap())
+                    format!(
+                        "{}/sounds",
+                        cast.npc(who.into()).gun().unwrap().unwrap().folder
+                    )
                 }
                 Source::Steps => "sounds/steps".into(),
                 Source::Portal => "sounds/portal".into(),

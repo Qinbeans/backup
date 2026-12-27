@@ -8,7 +8,7 @@ use backup_sim::level::{Block, Level};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event};
-use backup_sim::raid::Raid;
+use backup_sim::raid::{Flood, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -44,6 +44,7 @@ fn bandit() -> Kind {
         turns: 730,
         sees: 14.0,
         hears: 6.0,
+        tracks: false,
         startled: 30,
         attack: Attack {
             reach: 1.4,
@@ -51,6 +52,8 @@ fn bandit() -> Kind {
             recover: 45,
             damage: 34,
             hits: None,
+            shots: 1,
+            between: 0,
         },
     }
 }
@@ -298,6 +301,7 @@ fn shooter() -> Kind {
             recover: 50,
             damage: 26,
             hits: Some(60),
+            ..bandit().attack
         },
         ..bandit()
     }
@@ -355,6 +359,13 @@ fn one_with_a_gun_shoots_from_afar_and_not_through_walls() {
     assert_eq!(raid.snapshot().player.health, Health::default());
 }
 
+fn flood(kinds: &[Kind]) -> Flood {
+    Flood {
+        who: kinds.to_vec(),
+        every: 90,
+    }
+}
+
 /// Kill both, and then do what `then` says with where the portal is.
 fn after_both_are_dead(then: impl Fn(&Raid) -> Command, seconds: u32) -> (Raid, Vec<Event>) {
     let mut raid = Raid::new(test_room(1), 5, &loadout(200));
@@ -363,7 +374,7 @@ fn after_both_are_dead(then: impl Fn(&Raid) -> Command, seconds: u32) -> (Raid, 
     for (kind, x) in kinds.into_iter().zip([2.0, 3.0]) {
         raid = raid.with_enemy_at(kind, spawn + Vec3::new(x, 0.0, 0.0), Turn::default());
     }
-    raid = raid.with_swarm(kinds.to_vec());
+    raid = raid.with_flood(flood(&kinds), 60 * 20);
     let mut events = Vec::new();
     for step in 0..60 * seconds {
         let alive = |i: usize| !raid.snapshot().enemies[i].unwrap().is_dead();
@@ -423,9 +434,9 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
 }
 
 #[test]
-fn whoever_stays_is_killed_by_the_swarm() {
+fn whoever_stays_is_killed_by_the_flood() {
     let (raid, events) = after_both_are_dead(|_| Command::default(), 90);
-    assert_eq!(count(&events, &Event::SwarmComes), 1);
+    assert_eq!(count(&events, &Event::FloodComes), 1);
     assert!(raid.snapshot().player.health.is_dead());
     let came = raid.snapshot().enemies.iter().flatten().count();
     assert!((4..=MOST_ENEMIES).contains(&came), "{came}");
@@ -437,8 +448,8 @@ fn whoever_stays_is_killed_by_the_swarm() {
 #[test]
 fn portals_open_in_different_places() {
     let place = |seed| {
-        let mut raid = Raid::new(test_room(1), seed, &loadout(40)).with_swarm(vec![bandit()]);
-        raid = raid.with_enemy(bandit());
+        let mut raid = Raid::new(test_room(1), seed, &loadout(40)).with_enemy(bandit());
+        raid = raid.with_flood(flood(&[bandit()]), 60 * 20);
         for _ in 0..60 * 60 {
             let command = look_at(&raid, 1.2);
             let fire = raid.snapshot().step % 10 == 5;
@@ -452,4 +463,136 @@ fn portals_open_in_different_places() {
     let places: Vec<_> = (0..6).filter_map(place).collect();
     assert!(places.len() >= 3, "{places:?}");
     assert!(places.iter().any(|at| *at != places[0]), "{places:?}");
+}
+
+/// Look at whoever is alive and nearest, and fire once they are close.
+fn shoot_all(raid: &Raid) -> Command {
+    let now = raid.snapshot();
+    let alive = now
+        .enemies
+        .iter()
+        .flatten()
+        .filter(|enemy| !enemy.is_dead());
+    let to = alive.map(|enemy| enemy.position + Vec3::new(0.0, 1.2, 0.0) - now.player.eye());
+    let nearest = to.min_by(|a, b| a.length().total_cmp(&b.length()));
+    let Some(to) = nearest else {
+        return Command::default();
+    };
+    Command {
+        yaw: Turn::towards(to.x, to.z).unwrap(),
+        pitch: Turn::towards(to.y, -Vec3::new(to.x, 0.0, to.z).length()).unwrap(),
+        fire: to.length() < 2.5 && now.step % 10 == 5,
+        ..Command::default()
+    }
+}
+
+/// Harmless ones who come by themselves.
+fn visitor() -> Kind {
+    let bandit = bandit();
+    Kind {
+        tracks: true,
+        attack: Attack {
+            damage: 0,
+            ..bandit.attack
+        },
+        ..bandit
+    }
+}
+
+#[test]
+fn waves_follow_each_other_with_a_way_out_between_them() {
+    let wave = |count| Wave {
+        who: vec![visitor(); count],
+        together: 2,
+        every: 60 * 3,
+        lasts: 60 * 300,
+    };
+    let mut loadout = loadout(200);
+    if let Some(gun) = &mut loadout.weapons[0] {
+        gun.magazine.rounds = 250;
+        gun.magazine.holds = 250;
+    }
+    let mut raid = Raid::new(test_room(1), 5, &loadout);
+    raid = raid.with_waves(vec![wave(5), wave(2), wave(7)]);
+    raid = raid.with_flood(flood(&[bandit()]), 60 * 60);
+    let mut told = Vec::new();
+    for _ in 0..60 * 60 * 5 {
+        let command = shoot_all(&raid);
+        let step = raid.snapshot().step;
+        for event in raid.step(&command) {
+            match event {
+                Event::WaveComes { .. }
+                | Event::PortalOpened
+                | Event::PortalCloses
+                | Event::PortalClosed
+                | Event::FloodComes => told.push((step, event)),
+                _ => {}
+            }
+        }
+        if raid.snapshot().step == 60 {
+            let there = raid.snapshot().enemies.iter().flatten().count();
+            assert_eq!(there, 2, "the others come later");
+        }
+    }
+    use Event::{FloodComes, PortalClosed, PortalCloses, PortalOpened, WaveComes};
+    let mut expected = Vec::new();
+    for number in 1..=3 {
+        expected.extend([
+            WaveComes { number },
+            PortalOpened,
+            PortalCloses,
+            PortalClosed,
+        ]);
+    }
+    expected.push(FloodComes);
+    assert!(told.iter().map(|(_, e)| e).eq(&expected), "{told:?}");
+    for portal in told.chunks_exact(4) {
+        assert_eq!(portal[3].0 - portal[1].0, 60 * 60, "a minute");
+    }
+    assert_eq!(raid.in_waves(), 14);
+}
+
+#[test]
+fn a_wave_does_not_last_for_ever() {
+    let hidden = Wave {
+        who: vec![Kind {
+            sees: 0.0,
+            hears: 0.0,
+            ..bandit()
+        }],
+        together: 1,
+        every: 1,
+        lasts: 60 * 20,
+    };
+    let mut raid = Raid::new(test_room(1), 5, &loadout(200)).with_waves(vec![hidden]);
+    raid = raid.with_flood(flood(&[bandit()]), 60 * 60);
+    let opened = (0..60 * 30).find(|_| {
+        let events = raid.step(&Command::default());
+        events.contains(&Event::PortalOpened)
+    });
+    assert_eq!(opened, Some(60 * 20));
+    assert!(!raid.snapshot().enemies[0].unwrap().is_dead());
+}
+
+#[test]
+fn a_burst_is_several_shots() {
+    let mut raid = Raid::new(hall(), 3, &loadout(40));
+    let mut kind = shooter();
+    (kind.attack.shots, kind.attack.between, kind.attack.damage) = (4, 5, 1);
+    let at = Vec3::new(5.0, 0.0, 4.0);
+    raid = raid.with_enemy_at(kind, at, Turn::from_degrees(180.0));
+    let mut shots = Vec::new();
+    for step in 0..60 * 6 {
+        for event in raid.step(&Command::default()) {
+            if let Event::Enemy {
+                did: Did::Fired, ..
+            } = event
+            {
+                shots.push(step);
+            }
+        }
+    }
+    let apart: Vec<i32> = shots.windows(2).map(|two| two[1] - two[0]).collect();
+    assert_eq!(apart[..3], [5, 5, 5], "{apart:?}");
+    assert!(apart[3] > 60, "{apart:?}");
 }

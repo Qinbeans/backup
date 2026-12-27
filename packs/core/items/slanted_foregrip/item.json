@@ -1,0 +1,7 @@
+{
+  "id": "slanted_foregrip",
+  "name": "Slanted foregrip",
+  "tags": ["attachment"],
+  "model": "slanted_foregrip.vox",
+  "changes": {"recoil": 0.85}
+}

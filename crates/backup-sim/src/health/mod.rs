@@ -22,6 +22,17 @@ pub struct Armour {
     pub holds: u16,
 }
 
+/// Something that is used up to make somebody better.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Medicine {
+    /// How much it gives back in all.
+    pub heals: u16,
+    /// Whether it helps a limb that has nothing left.
+    pub mends: bool,
+    /// Steps that it takes.
+    pub takes: u16,
+}
+
 /// By limb, in the order of [`Limb::ALL`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Health {
@@ -96,6 +107,31 @@ impl Health {
         }
     }
 
+    /// The limb of a person that this would help most: the one with the smallest share left.
+    fn worst(&self, medicine: &Medicine) -> Option<usize> {
+        let helps = |i: &usize| {
+            let (left, whole) = (self.left[*i], Self::PERSON[*i]);
+            left < whole && (left > 0 || medicine.mends)
+        };
+        let share = |i: &usize| u32::from(self.left[*i]) * 1000 / u32::from(Self::PERSON[*i]);
+        (0..self.left.len()).filter(helps).min_by_key(share)
+    }
+
+    /// Whether it would do anything for a person.
+    pub fn is_helped(&self, medicine: &Medicine) -> bool {
+        !self.is_dead() && medicine.heals > 0 && self.worst(medicine).is_some()
+    }
+
+    /// Point by point, always to what is worst then.
+    pub(crate) fn heal(&mut self, medicine: &Medicine) {
+        for _ in 0..medicine.heals {
+            let Some(limb) = self.worst(medicine).filter(|_| !self.is_dead()) else {
+                return;
+            };
+            self.left[limb] += 1;
+        }
+    }
+
     /// Everything about it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let left = self.left.iter().map(|left| u32::from(*left));
@@ -140,6 +176,33 @@ mod tests {
         assert_eq!(hits.map(|hit| hit.damage), [20, 30, 40]);
         assert_eq!(hits.map(|hit| hit.broke), [false, true, false]);
         assert!(hits[2].killed);
+    }
+
+    #[test]
+    fn medicine_goes_to_what_is_worst() {
+        let bandage = Medicine {
+            heals: 30,
+            mends: false,
+            takes: 1,
+        };
+        let mut health = Health::default();
+        assert!(!health.is_helped(&bandage), "nothing is wrong");
+        health.left = [35, 60, 0, 50];
+        assert!(health.is_helped(&bandage));
+        health.heal(&bandage);
+        assert_eq!(health.left[0], 35);
+        assert_eq!(health.left[2], 0, "that takes more");
+        assert_eq!(health.left[1] + health.left[3], 140);
+        assert!(health.left[1] > 80 && health.left[3] > 50);
+        let medkit = Medicine {
+            heals: 500,
+            mends: true,
+            takes: 1,
+        };
+        health.heal(&medkit);
+        assert_eq!(health.left, Health::PERSON, "and never more than that");
+        health.left[1] = 0;
+        assert!(!health.is_helped(&medkit), "it is too late");
     }
 
     #[test]

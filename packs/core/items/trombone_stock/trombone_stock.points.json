@@ -1,0 +1,15 @@
+{
+  "model": "trombone_stock.vox",
+  "size": [
+    24,
+    88,
+    46
+  ],
+  "points": {
+    "stock": [
+      12.0,
+      39.0,
+      34.0
+    ]
+  }
+}

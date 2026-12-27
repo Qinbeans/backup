@@ -20,6 +20,8 @@ pub struct Kind {
     /// everywhere.
     pub sees: f32,
     pub hears: f32,
+    /// It always knows where to go.
+    pub tracks: bool,
     /// How long it is taken aback when it notices somebody.
     pub startled: u16,
     pub attack: Attack,
@@ -36,4 +38,7 @@ pub struct Attack {
     /// If it shoots instead: how many of a hundred shots hit somebody close by who stands
     /// still.
     pub hits: Option<u8>,
+    /// How many shots it fires one after another, and the time from one to the next.
+    pub shots: u8,
+    pub between: u16,
 }

@@ -8,18 +8,20 @@ pub mod file;
 mod item;
 mod magazine;
 mod npc;
+mod raid;
 mod weapon;
 
 use anyhow::{Context, Result, ensure};
 
 pub use ammo::Ammo;
-pub use item::{Changes, Item, armour};
+pub use item::{Changes, Dot, Item, Medicine, armour};
 pub use magazine::Magazine;
-pub use npc::{HELD, Npc};
+pub use npc::{Carried, HELD, Npc};
+pub use raid::Raid;
 pub use weapon::{Handling, Jump, Weapon};
 
 /// The name in an id such as `core:g9`, which is also that of its folder.
-fn name(id: &str) -> Result<&str> {
+pub fn name(id: &str) -> Result<&str> {
     let name = id.strip_prefix("core:");
     let name = name.with_context(|| format!("{id} is not from the core pack"))?;
     let plain = |c: char| c.is_ascii_alphanumeric() || c == '_';

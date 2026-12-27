@@ -26,6 +26,11 @@ pub const TAB_RIGHT: i32 = 69; // E
 /// Turns a thing on its side in the stash.
 pub const TURN: i32 = 82; // R
 
+/// Held down while clicking: a thing goes to the other side at once.
+pub const QUICK: [i32; 2] = [340, 344]; // Shift
+/// Opens the backpack in a raid and the stash in the lounge, and closes them.
+pub const INVENTORY: i32 = 258; // Tab
+
 /// Reloads, or checks what is loaded when it is held.
 pub const RELOAD: i32 = 82; // R
 /// The next way to fire, for guns that have several.

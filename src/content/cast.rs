@@ -1,41 +1,174 @@
 //! Who is in a raid beside the player.
 
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
+use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
+use backup_sim::protocol::MOST_ENEMIES;
+use backup_sim::raid::{Flood, Wave};
+use backup_sim::utils::rng::Rng;
 
-use super::pack::Npc;
+use super::pack::{self, Npc};
 
-/// Those that are there from the beginning, and that the swarm is made of, in turns.
-const NPCS: [&str; 2] = ["bandit_a", "bandit_b"];
+/// Those of a raid without waves, in turns.
+const PLAIN: [&str; 2] = ["bandit_a", "bandit_b"];
+const PLAIN_EVERY: u32 = STEP_RATE * 3;
 
 #[derive(Clone, Debug)]
 pub struct Cast {
     pub npcs: Vec<Npc>,
-    /// How many there are to begin with. The numbers after theirs are for the swarm.
+    /// Which of them each enemy is, by its number in the rules.
+    slots: Vec<usize>,
+    /// How many of the numbers are for the waves. Those after them are for the flood.
     pub first: usize,
+    /// How long each wave is in those numbers, and what else the rules need to know of it.
+    waves: Vec<(usize, Wave)>,
+    flood_every: u32,
+    /// Steps for which a way out is open.
+    pub stays: u32,
+}
+
+/// So many of these, as evenly as it goes, in any order.
+fn draw(of: &[usize], count: usize, rng: &mut Rng) -> Vec<usize> {
+    let mut below = |most: usize| rng.below(most as u32) as usize;
+    let even = count / of.len() * of.len();
+    let mut drawn: Vec<usize> = of.iter().copied().cycle().take(even).collect();
+    drawn.extend((even..count).map(|_| of[below(of.len())]));
+    for i in (1..drawn.len()).rev() {
+        drawn.swap(i, below(i + 1));
+    }
+    drawn
 }
 
 impl Cast {
-    pub fn new(first: usize) -> Result<Self> {
-        let npcs = NPCS.into_iter().map(Npc::load);
+    /// So many that are there from the beginning, and the flood after them. They are `who`
+    /// in turns, or the plain ones if that is empty.
+    pub fn new(first: usize, who: &[String]) -> Result<Self> {
+        let who: Vec<&str> = match who {
+            [] => PLAIN.into(),
+            who => who.iter().map(String::as_str).collect(),
+        };
+        let npcs = who.iter().copied().map(Npc::load);
+        let turns = (0..first).chain(0..).map(|i| i % who.len());
         Ok(Self {
             npcs: npcs.collect::<Result<_>>()?,
+            slots: turns.take(MOST_ENEMIES).collect(),
             first,
+            waves: Vec::new(),
+            flood_every: PLAIN_EVERY,
+            stays: STEP_RATE * 60,
+        })
+    }
+
+    /// Those of a raid from the pack, without the first `skipped` waves. `chance` decides
+    /// who it is.
+    pub fn of_raid(raid: &pack::Raid, skipped: usize, chance: u64) -> Result<Self> {
+        let mut npcs: Vec<Npc> = Vec::new();
+        let mut number = |id: &String| -> Result<usize> {
+            let name = pack::name(id)?;
+            if let Some(known) = npcs.iter().position(|npc| npc.id == name) {
+                return Ok(known);
+            }
+            npcs.push(Npc::load(name)?);
+            Ok(npcs.len() - 1)
+        };
+        let mut rng = Rng::new(chance ^ 0x0ca5_7000);
+        let (mut slots, mut waves) = (Vec::new(), Vec::new());
+        for wave in raid.waves.iter().skip(skipped) {
+            let mut who = Vec::new();
+            for group in &wave.groups {
+                let of = group.of.iter().map(&mut number);
+                who.extend(draw(
+                    &of.collect::<Result<Vec<_>>>()?,
+                    group.count,
+                    &mut rng,
+                ));
+            }
+            waves.push((
+                who.len(),
+                Wave {
+                    who: Vec::new(),
+                    together: wave.together,
+                    every: wave.every_s * STEP_RATE,
+                    lasts: wave.lasts_s * STEP_RATE,
+                },
+            ));
+            slots.extend(who);
+        }
+        let first = slots.len();
+        let left = MOST_ENEMIES.checked_sub(first).filter(|left| *left > 0);
+        let left = left.with_context(|| format!("{first} enemies are too many"))?;
+        let of = raid.flood.of.iter().map(&mut number);
+        slots.extend(draw(&of.collect::<Result<Vec<_>>>()?, left, &mut rng));
+        ensure!(!npcs.is_empty(), "nobody is in it");
+        Ok(Self {
+            npcs,
+            slots,
+            first,
+            waves,
+            flood_every: raid.flood.every_s * STEP_RATE,
+            stays: raid.way_out_s * STEP_RATE,
         })
     }
 
     /// Which of the npcs an enemy is, by its number in the rules.
     pub fn which(&self, who: usize) -> usize {
-        who.checked_sub(self.first).unwrap_or(who) % self.npcs.len()
+        self.slots.get(who).copied().unwrap_or(0)
     }
 
     pub fn npc(&self, who: usize) -> &Npc {
         &self.npcs[self.which(who)]
     }
 
-    /// What the rules have to know about each.
+    /// What the rules have to know about each enemy, by its number.
     pub fn kinds(&self) -> Result<Vec<Kind>> {
         let kinds = self.npcs.iter().map(|npc| npc.rules(&npc.shape()?));
-        kinds.collect()
+        let kinds = kinds.collect::<Result<Vec<_>>>()?;
+        Ok(self.slots.iter().map(|which| kinds[*which]).collect())
+    }
+
+    /// The waves of it, for its own `kinds`.
+    pub fn waves(&self, kinds: &[Kind]) -> Vec<Wave> {
+        let mut kinds = kinds.iter().copied();
+        let waves = self.waves.iter().map(|(count, wave)| Wave {
+            who: kinds.by_ref().take(*count).collect(),
+            ..wave.clone()
+        });
+        waves.collect()
+    }
+
+    pub fn flood(&self, kinds: &[Kind]) -> Flood {
+        Flood {
+            who: kinds[self.first..].to_vec(),
+            every: self.flood_every,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_factory_is_as_it_was_asked_for() {
+        let raid = pack::Raid::load("factory").unwrap();
+        for chance in 0..20 {
+            let cast = Cast::of_raid(&raid, 0, chance).unwrap();
+            let kinds = cast.kinds().unwrap();
+            let waves = cast.waves(&kinds);
+            let counts: Vec<_> = waves.iter().map(|wave| wave.who.len()).collect();
+            assert_eq!((counts, cast.first), (vec![5, 2, 7], 14));
+            let is_raider = |who: usize| cast.npc(who).id.starts_with("raider");
+            let raiders: Vec<_> = (0..14).filter(|who| is_raider(*who)).collect();
+            assert_eq!(raiders, [5, 6, 12, 13]);
+            assert!(waves.iter().all(|wave| wave.lasts == 300 * STEP_RATE));
+            assert_eq!(cast.stays, 60 * STEP_RATE);
+            assert_eq!(cast.flood(&kinds).who.len(), MOST_ENEMIES - 14);
+            // Some of them have a pistol, and its magazines.
+            let shoot = (0..5).filter(|who| cast.npc(*who).id == "bandit_b").count();
+            assert!((2..=3).contains(&shoot));
+        }
+        let late = Cast::of_raid(&raid, 1, 1).unwrap();
+        assert_eq!((late.waves.len(), late.first), (2, 9));
+        assert_eq!(Cast::of_raid(&raid, 9, 1).unwrap().first, 0);
     }
 }

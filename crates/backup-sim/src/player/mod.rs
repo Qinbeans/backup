@@ -3,6 +3,7 @@
 mod hands;
 mod leaning;
 mod movement;
+mod treating;
 
 use crate::health::Health;
 use crate::level::Level;
@@ -16,6 +17,7 @@ pub use hands::{
 };
 pub use leaning::Leaning;
 pub use movement::WALK_SPEED;
+pub use treating::Treating;
 
 pub const BODY: Body = Body {
     half_width: 0.3,
@@ -38,6 +40,8 @@ pub struct Player {
     pub leaning: Leaning,
     pub hands: Hands,
     pub health: Health,
+    /// What they are doing about that.
+    pub treating: Option<Treating>,
 }
 
 impl Player {
@@ -50,6 +54,7 @@ impl Player {
             leaning: Leaning::default(),
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour),
+            treating: None,
         }
     }
 

@@ -23,7 +23,7 @@ pub struct Ammo {
 }
 
 impl Ammo {
-    /// By its full id, such as `core:shells`.
+    /// By its full id, such as `core:00_buck`.
     pub fn load(id: &str) -> Result<Self> {
         let name = super::name(id)?;
         let path = paths::core_pack()?.join("ammo").join(name);

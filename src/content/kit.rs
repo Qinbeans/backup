@@ -103,7 +103,7 @@ mod tests {
                 Some(Gun::plain("weapons/g9")),
             ],
             magazines: vec!["core:g9_magazine", "core:smg9_magazine", "core:g9_magazine"],
-            shells: vec!["core:shells"],
+            shells: vec!["core:00_buck"],
             armour: vec!["items/helmet"],
         };
         let rules = kit.rules().unwrap();
@@ -125,7 +125,7 @@ mod tests {
         let holder = Gun::plain("weapons/add").with("side", "items/shell_holder");
         let kit = Kit {
             weapons: [Some(Gun::plain("weapons/bernard")), Some(holder)],
-            shells: vec!["core:shells"; 2],
+            shells: vec!["core:00_buck"; 2],
             ..Kit::default()
         };
         let rules = kit.rules().unwrap();

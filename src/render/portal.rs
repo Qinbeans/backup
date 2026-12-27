@@ -4,7 +4,7 @@ use std::f32::consts::TAU;
 
 use anyhow::Result;
 use backup_sim::STEP;
-use backup_sim::raid::{PORTAL_HIGH, PORTAL_WIDE, Portal};
+use backup_sim::raid::{PORTAL_HIGH, PORTAL_WARNS, PORTAL_WIDE, Portal};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
@@ -29,6 +29,8 @@ const TURNS: f32 = 0.9;
 const POSES: f32 = 15.0;
 /// Seconds until it is as bright as it gets.
 const OPENS: f32 = 0.5;
+/// Seconds before it closes in which it flickers and gets smaller.
+const CLOSES: f32 = PORTAL_WARNS as f32 * STEP;
 /// What it does to everything around it.
 const GLOW: [f32; 3] = [0.16, 1.5, 0.34];
 
@@ -139,7 +141,11 @@ impl Gate {
         };
         let since = portal.since as f32 * STEP;
         let time = (since * POSES).floor() / POSES;
-        let bright = (since / OPENS).min(1.0);
+        let left = portal.left as f32 * STEP;
+        // Faster and faster towards the end.
+        let dying = 1.0 - (left / CLOSES).min(1.0);
+        let blinks = (dying * dying * 60.0).sin().abs() * dying * 0.7;
+        let bright = (since / OPENS).min(1.0) * (left / OPENS).min(1.0) * (1.0 - blinks);
         let middle = portal.position + Vec3::new(0.0, FLOATS + PORTAL_HIGH / 2.0, 0.0);
         let turned = f32::from(portal.facing.0) * 360.0 / 65536.0;
         // The words are for whoever looks, from either side.

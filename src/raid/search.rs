@@ -1,24 +1,47 @@
-//! Searching bodies. The raid goes on meanwhile.
+//! Going through bodies and one's own things. The raid goes on meanwhile.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, anyhow};
-use backup_sim::health::Health;
+use backup_sim::health::{Health, Limb};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
-use beam::{Manager, Scene};
+use backup_sim::utils::vec3::Vec3;
+use beam::{Color, Manager, Scene};
 
 use crate::content::kit::Kit;
-use crate::content::pack::Npc;
+use crate::content::pack::{Medicine, Npc};
 use crate::content::placeholders;
 use crate::menus::input::Input;
-use crate::menus::stash::{Drag, View, Words};
+use crate::menus::stash::{Drag, SAID, View, Words};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
 /// The tiles of a body.
-pub const ROOM: Size = Size::new(6, 5);
+pub const ROOM: Size = Size::new(7, 7);
 /// Seconds to find one thing.
 const FINDS: f32 = 0.8;
+/// Seconds for which it says why something was not used.
+const SAID_FOR: f32 = 2.5;
+/// Metres within which one gets at what was put down.
+const REACH: f32 = 2.0;
+/// Where the limbs are written, with what is left of each.
+const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
+    (Limb::Head, "Head", (160.0, 199.0)),
+    (Limb::Torso, "Body", (205.0, 199.0)),
+    (Limb::Arms, "Arms", (160.0, 210.0)),
+    (Limb::Legs, "Legs", (205.0, 210.0)),
+];
+const WELL: Color = Color::rgb(168, 184, 152);
+const HURT: Color = Color::rgb(232, 176, 72);
+const BADLY: Color = Color::rgb(232, 96, 72);
+
+/// Whose things are in front of the player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Where {
+    Body(u8),
+    /// What was put down at a place, by its number.
+    Floor(usize),
+}
 
 /// What is on a body that nobody is searching right now.
 #[derive(Debug)]
@@ -29,17 +52,33 @@ struct Body {
     seen: Vec<(Id, String)>,
 }
 
+impl Body {
+    fn empty() -> Self {
+        Self {
+            things: Stash::new(ROOM),
+            unknown: BTreeSet::new(),
+            seen: Vec::new(),
+        }
+    }
+}
+
 /// What a player has with them, and what is on the bodies they search.
 pub struct Search {
     /// With what is on the body in front of them, if there is one.
     pack: Locker,
-    bodies: BTreeMap<u8, Body>,
-    /// Whose body that is, and what can be seen on it.
-    open: Option<(u8, Vec<(Id, String)>)>,
+    bodies: BTreeMap<Where, Body>,
+    /// Where things were put down.
+    floors: Vec<Vec3>,
+    /// What is open, and what can be seen on it.
+    open: Option<(Where, Vec<(Id, String)>)>,
     /// What the rules know of. It stays where it is.
     kit: BTreeSet<Id>,
     /// Seconds until the next thing is found.
     wait: f32,
+    /// Why something was not used, and the seconds for which that is still said.
+    said: Option<(&'static str, f32)>,
+    /// The pictures are of something else.
+    has_changed: bool,
     drag: Drag,
     view: Option<View>,
 }
@@ -66,6 +105,9 @@ impl Search {
     pub fn new(pack: Locker) -> Self {
         Self {
             bodies: BTreeMap::new(),
+            floors: Vec::new(),
+            said: None,
+            has_changed: false,
             open: None,
             kit: kit(&pack),
             pack,
@@ -100,36 +142,91 @@ impl Search {
         manager: &Manager,
     ) -> Result<()> {
         self.begin(who, npc, health, chance)?;
-        let view = self.view.as_mut();
-        view.map_or(Ok(()), |view| view.refresh(&self.pack, manager))
+        self.refresh(manager)
+    }
+
+    /// Just look at what one has, at this place. There things can be put down too.
+    pub fn look(&mut self, at: Vec3, manager: &Manager) -> Result<()> {
+        self.begin_at(at)?;
+        self.refresh(manager)
+    }
+
+    fn begin_at(&mut self, at: Vec3) -> Result<()> {
+        let mut floors = self.floors.iter();
+        let near = floors.position(|floor| (*floor - at).length() < REACH);
+        let number = near.unwrap_or(self.floors.len());
+        if near.is_none() {
+            self.floors.push(at);
+        }
+        let floor = Where::Floor(number);
+        let body = self.bodies.remove(&floor).unwrap_or_else(Body::empty);
+        self.lay_out(floor, body)
     }
 
     fn begin(&mut self, who: u8, npc: &Npc, health: &Health, chance: u64) -> Result<()> {
-        let body = match self.bodies.remove(&who) {
+        let body = match self.bodies.remove(&Where::Body(who)) {
             Some(body) => body,
             None => self.body(npc, health, chance ^ u64::from(who) << 32)?,
         };
+        self.lay_out(Where::Body(who), body)
+    }
+
+    fn lay_out(&mut self, place: Where, body: Body) -> Result<()> {
         let there = self
             .pack
             .stash
             .add_from(&body.things, |_| true, &self.pack.catalogue)
-            .map_err(|why| anyhow!("there is no room for what is on a body: {why:?}"))?;
+            .map_err(|why| anyhow!("there is no room for what is there: {why:?}"))?;
         self.pack.unknown = body.unknown.iter().map(|id| there[id]).collect();
         self.drag.fixed = self.kit.union(&self.pack.unknown).copied().collect();
+        self.drag.in_raid = true;
         let seen = body.seen.into_iter().map(|(id, part)| (there[&id], part));
-        self.open = Some((who, seen.collect()));
+        self.open = Some((place, seen.collect()));
         self.wait = FINDS;
         Ok(())
+    }
+
+    /// Make pictures of what is new.
+    fn refresh(&mut self, manager: &Manager) -> Result<()> {
+        self.has_changed = false;
+        let view = self.view.as_mut();
+        view.map_or(Ok(()), |view| view.refresh(&self.pack, manager))
+    }
+
+    /// The same, if anything was changed since.
+    pub fn keep_up(&mut self, manager: &Manager) -> Result<()> {
+        if self.has_changed {
+            self.refresh(manager)?;
+        }
+        Ok(())
+    }
+
+    /// Close the list at the pointer. Returns whether there was one.
+    pub fn close_list(&mut self) -> bool {
+        self.drag.context.take().is_some()
+    }
+
+    /// What the player wants to use now. It is still there until it is [`Self::used_up`].
+    pub fn wanted(&mut self) -> Option<(Id, Medicine)> {
+        let id = self.drag.used()?;
+        let medicine = placeholders::medicine(&self.pack.stash.get(id)?.item.kind)?;
+        Some((id, medicine))
+    }
+
+    pub fn used_up(&mut self, id: Id) {
+        // It is in a list of what is there to use, so it can go.
+        let gone = self.pack.stash.use_up(id, &self.pack.catalogue);
+        self.has_changed |= gone.is_ok();
+    }
+
+    pub fn say(&mut self, words: &'static str) {
+        self.said = Some((words, SAID_FOR));
     }
 
     /// One that has not been searched yet. Broken armour is not worth finding.
     fn body(&self, npc: &Npc, health: &Health, chance: u64) -> Result<Body> {
         let covers = npc.covers()?;
-        let mut body = Body {
-            things: Stash::new(ROOM),
-            unknown: BTreeSet::new(),
-            seen: Vec::new(),
-        };
+        let mut body = Body::empty();
         for thing in npc.loot(chance) {
             let part = thing.part.as_deref();
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
@@ -139,6 +236,10 @@ impl Search {
             let kind = placeholders::kind(&thing.item)?;
             let id = lay_down(&mut body.things, kind, &self.pack)
                 .ok_or_else(|| anyhow!("there is no room on the body for {kind}"))?;
+            for (place, on) in &thing.fitted {
+                let on = placeholders::kind(on)?;
+                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
+            }
             body.unknown.insert(id);
             body.seen.extend(part.map(|part| (id, part.to_owned())));
         }
@@ -150,7 +251,9 @@ impl Search {
         let Locker {
             stash, catalogue, ..
         } = &mut self.pack;
-        self.drag.update(input, stash, catalogue, delta);
+        self.has_changed |= self.drag.update(input, stash, catalogue, delta);
+        let said = self.said.map(|(words, left)| (words, left - delta));
+        self.said = said.filter(|(_, left)| *left > 0.0);
         let next = self.pack.unknown.first().copied()?;
         self.wait -= delta;
         if self.wait > 0.0 {
@@ -166,7 +269,9 @@ impl Search {
     /// Whose body it is, and each part of its model that shows something which could be
     /// taken, with whether that is still there.
     pub fn seen(&self) -> Option<(u8, impl Iterator<Item = (&str, bool)>)> {
-        let (who, seen) = self.open.as_ref()?;
+        let (Where::Body(who), seen) = self.open.as_ref()? else {
+            return None;
+        };
         let still = seen.iter().map(|(id, part)| {
             let place = self.pack.stash.get(*id).map(|packed| packed.place);
             let still = matches!(place, Some(Place::Tiles { grid, .. }) if grid == Grid::Stash);
@@ -175,8 +280,15 @@ impl Search {
         Some((*who, still))
     }
 
-    /// Returns the words that go with it.
-    pub fn show(&mut self, pointer: (f32, f32), width: f32) -> Vec<Words> {
+    /// Returns the words that go with it. `treating` is how far the player is with that, from 0
+    /// to 1.
+    pub fn show(
+        &mut self,
+        pointer: (f32, f32),
+        width: f32,
+        health: &Health,
+        treating: Option<f32>,
+    ) -> Vec<Words> {
         let Some(view) = &mut self.view else {
             return Vec::new();
         };
@@ -190,10 +302,38 @@ impl Search {
         let title = if searching {
             "Searching..."
         } else {
-            "On the body"
+            match self.open {
+                Some((Where::Floor(_), _)) => "On the floor",
+                _ => "On the body",
+            }
         };
         words.push(Words::plain(title, (14.0, 34.0)));
-        words.push(Words::plain(name.unwrap_or("F  Done"), (160.0, 34.0)));
+        words.push(Words::plain(name.unwrap_or("Tab  Done"), (160.0, 34.0)));
+        let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));
+        let kind = named.and_then(|id| Some(&stash.get(id)?.item.kind));
+        // Its model can only be made before a raid begins.
+        let is_gun = kind.is_some_and(|kind| placeholders::weapons().any(|gun| gun == kind));
+        let is_new = is_gun && !named.is_some_and(|id| self.kit.contains(&id));
+        let note = is_new.then(|| "You can fire it from the next raid on".into());
+        let said = self.said.map(|(words, _)| words.to_owned());
+        if let Some(note) = said.or(treating).or(note) {
+            words.retain(|words| words.at != SAID);
+            words.push(Words::plain(&note, SAID));
+        }
+        for (limb, name, at) in LIMBS {
+            let (left, whole) = (health.left(limb), Health::PERSON[limb as usize]);
+            let color = match u32::from(left) * 100 / u32::from(whole) {
+                100 => WELL,
+                41.. => HURT,
+                _ => BADLY,
+            };
+            let left = format!("{name} {left}");
+            words.push(Words {
+                words: left,
+                at,
+                color,
+            });
+        }
         words
     }
 
@@ -345,6 +485,58 @@ mod tests {
         search.close().unwrap();
         let home = search.into_pack().stash.things().count();
         assert_eq!(home, 4, "the pistol, a backpack, a magazine and a vest");
+    }
+
+    #[test]
+    fn raiders_have_guns_with_everything_on_them() {
+        for id in ["raider_a", "raider_b"] {
+            let npcs = [Npc::load(id).unwrap()];
+            let chance = chance(&npcs);
+            let mut search = search();
+            search.begin(0, &npcs[0], &holds(9, 9), chance).unwrap();
+            assert!(find_all(&mut search).contains(&"SMG9"), "{id}");
+            let mut things = search.pack.stash.things();
+            let is = |kind: &str| kind == "placeholder:smg9";
+            let (gun, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
+            let there = search.pack.gun(gun).unwrap();
+            assert_eq!(Some(there), npcs[0].gun().unwrap());
+        }
+    }
+
+    #[test]
+    fn things_are_put_down_and_found_there_again() {
+        let mut search = search();
+        let here = Vec3::new(1.0, 0.0, 1.0);
+        search.begin_at(here).unwrap();
+        assert!(search.seen().is_none(), "it is nobody");
+        let bandage = Item {
+            kind: "placeholder:bandage".into(),
+        };
+        let place = Place::Tiles {
+            grid: Grid::Stash,
+            x: 0,
+            y: 0,
+            turned: false,
+        };
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.add(bandage, place, catalogue).unwrap();
+        search.close().unwrap();
+        let count = |search: &Search| search.pack.stash.things().count();
+        assert_eq!(count(&search), 1, "the pistol");
+        search.begin_at(here + Vec3::new(9.0, 0.0, 0.0)).unwrap();
+        assert_eq!(count(&search), 1, "it is not over there");
+        search.close().unwrap();
+        search.begin_at(here + Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        assert_eq!(count(&search), 2);
+        let mut things = search.pack.stash.things();
+        let is = |kind: &str| placeholders::medicine(kind).is_some();
+        let (id, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
+        drop(things);
+        search.used_up(id);
+        assert_eq!(count(&search), 1);
+        assert!(search.has_changed);
     }
 
     #[test]

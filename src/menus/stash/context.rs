@@ -1,0 +1,164 @@
+//! What can be done with a thing, in a list at the pointer.
+
+use std::collections::BTreeSet;
+
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
+
+use super::drag::has_places;
+use super::layout::{self, Area};
+use crate::content::placeholders;
+
+const ROW: f32 = 12.0;
+const WIDE: f32 = 112.0;
+/// The size of the narrowest picture.
+const NARROWEST: f32 = 320.0;
+const HIGH: f32 = 240.0;
+/// More guns than this are not offered.
+const GUNS: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// Use it up, to get better.
+    Use,
+    /// To the other side.
+    Across,
+    /// Into the backpack, though it could be worn.
+    Pack,
+    /// Onto this gun.
+    Fit(Id),
+    /// Show what is on it.
+    Look,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Context {
+    pub id: Id,
+    at: (f32, f32),
+    pub choices: Vec<(Choice, String)>,
+}
+
+impl Context {
+    /// For a thing that lies under `point`, in a picture this wide. `fixed` stays as it is.
+    pub fn new(
+        id: Id,
+        point: (f32, f32),
+        width: f32,
+        stash: &Stash,
+        catalogue: &Catalogue,
+        fixed: &BTreeSet<Id>,
+        in_raid: bool,
+    ) -> Option<Self> {
+        let packed = stash.get(id)?;
+        let kind = catalogue.kind(&packed.item)?;
+        let mut choices = Vec::new();
+        let mut add = |choice, words: &str| choices.push((choice, words.to_owned()));
+        if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
+            add(Choice::Use, "Use");
+        }
+        let packs = stash
+            .clone()
+            .lay_down(id, Grid::Backpack, catalogue)
+            .is_ok();
+        match packed.place {
+            Place::Tiles {
+                grid: Grid::Stash, ..
+            } => {
+                let is_free = |slot: &Slot| Some(slot.takes()) == kind.worn;
+                let mut slots = Slot::ALL.into_iter().filter(is_free);
+                let wears = slots.any(|slot| stash.worn(slot).is_none());
+                if wears {
+                    add(Choice::Across, "Put on");
+                }
+                let words = if in_raid {
+                    "Take"
+                } else {
+                    "Put in the backpack"
+                };
+                if packs {
+                    add(Choice::Pack, words);
+                } else if !wears {
+                    // It says why not.
+                    add(Choice::Across, words);
+                }
+            }
+            Place::Tiles { .. } => {
+                add(
+                    Choice::Across,
+                    if in_raid {
+                        "Put down"
+                    } else {
+                        "Put in the stash"
+                    },
+                );
+            }
+            Place::Worn(_) | Place::Fitted { .. } => add(Choice::Across, "Take off"),
+        }
+        let guns = stash.things().filter(|(gun, _)| !fixed.contains(gun));
+        let guns = guns.filter(|(gun, _)| stash.mount(id, *gun, catalogue).is_ok());
+        let on = |gun| matches!(packed.place, Place::Fitted { to, .. } if to == gun);
+        for (gun, host) in guns.filter(|(gun, _)| !on(*gun)).take(GUNS) {
+            let name = placeholders::looks(&host.item.kind).name;
+            add(Choice::Fit(gun), &format!("Fit to the {name}"));
+        }
+        if has_places(id, stash, catalogue) {
+            add(Choice::Look, "See what is on it");
+        }
+        let high = choices.len() as f32 * ROW;
+        Some(Self {
+            id,
+            at: (
+                point.0.min(width.max(NARROWEST) - WIDE - 2.0),
+                point.1.min(HIGH - high - 2.0),
+            ),
+            choices,
+        })
+    }
+
+    /// Around all of it.
+    pub fn area(&self) -> Area {
+        Area {
+            x: self.at.0,
+            y: self.at.1,
+            wide: WIDE,
+            high: self.choices.len() as f32 * ROW,
+        }
+    }
+
+    pub fn row(&self, row: usize) -> Area {
+        let y = self.at.1 + row as f32 * ROW;
+        let high = ROW;
+        Area {
+            y,
+            high,
+            ..self.area()
+        }
+    }
+
+    pub fn under(&self, point: (f32, f32)) -> Option<Choice> {
+        let mut rows = (0..).zip(&self.choices);
+        let (_, (choice, _)) = rows.find(|(row, _)| self.row(*row).holds(point))?;
+        Some(*choice)
+    }
+
+    /// Whether words that start there would show through it.
+    pub fn covers(&self, (x, y): (f32, f32)) -> bool {
+        let Area { wide, high, .. } = self.area();
+        let across = x < self.at.0 + wide && x + layout::TILE * 4.0 > self.at.0;
+        across && y < self.at.1 + high && y + ROW > self.at.1
+    }
+}
+
+/// Do it, unless it is something that only the raid can do.
+pub fn choose(
+    choice: Choice,
+    id: Id,
+    stash: &mut Stash,
+    catalogue: &Catalogue,
+) -> Result<(), Refusal> {
+    match choice {
+        Choice::Use | Choice::Look => Ok(()),
+        Choice::Across => stash.quick_move(id, catalogue),
+        Choice::Pack => stash.lay_down(id, Grid::Backpack, catalogue),
+        Choice::Fit(gun) => stash.fit(id, gun, catalogue),
+    }
+}

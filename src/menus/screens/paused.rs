@@ -4,7 +4,10 @@ use super::{Act, Page, Row, Screen};
 pub fn page() -> Page {
     Page {
         title: "In a raid",
-        lines: vec!["It goes on without you".into()],
+        lines: vec![
+            "It goes on without you".into(),
+            "Tab  Inventory      F  Search".into(),
+        ],
         rows: vec![
             Row::Choice("Resume", Act::Resume),
             Row::Choice("Settings", Act::Open(Screen::Settings)),

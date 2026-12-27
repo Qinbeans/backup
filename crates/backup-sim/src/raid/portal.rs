@@ -1,4 +1,4 @@
-//! The way out, and what happens to those who do not take it.
+//! The way out. It is only open for a while.
 
 use crate::STEP_RATE;
 use crate::level::{Level, Paths};
@@ -13,11 +13,12 @@ pub const HIGH: f32 = 1.95;
 const TAKES: (f32, f32) = (0.55, 0.3);
 /// It never opens on top of somebody.
 const AWAY: f32 = 3.0;
-/// Steps from the last death until it opens, and from then until the swarm comes.
+/// Steps from the last death until it opens.
 pub(super) const OPENS: u16 = (STEP_RATE * 2) as u16;
-pub(super) const PATIENCE: u32 = STEP_RATE * 45;
-/// Steps from one of the swarm to the next.
-pub(super) const NEXT_COMES: u32 = STEP_RATE * 3 / 2;
+/// Steps for which it stays open, if nobody says otherwise, and for how many of them one is
+/// warned.
+pub(super) const STAYS: u32 = STEP_RATE * 60;
+pub const WARNS: u32 = STEP_RATE * 10;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Portal {
@@ -25,15 +26,22 @@ pub struct Portal {
     pub position: Vec3,
     /// Where one comes out of it. Either side is as good.
     pub facing: Turn,
-    /// Steps since it opened.
+    /// Steps since it opened, and until it closes.
     pub since: u32,
+    pub left: u32,
     /// Somebody has gone through.
     pub is_taken: bool,
 }
 
 impl Portal {
     /// Anywhere with room for all of it.
-    pub(super) fn open(level: &Level, paths: &Paths, player: Vec3, seed: u64) -> Option<Self> {
+    pub(super) fn open(
+        level: &Level,
+        paths: &Paths,
+        player: Vec3,
+        stays: u32,
+        seed: u64,
+    ) -> Option<Self> {
         let mut rng = Rng::new(seed ^ 0x45_5849_5245);
         let mut fits = Vec::new();
         for at in paths.places().filter(|at| (*at - player).length() > AWAY) {
@@ -54,6 +62,7 @@ impl Portal {
             position,
             facing,
             since: 0,
+            left: stays,
             is_taken: false,
         })
     }
@@ -70,6 +79,6 @@ impl Portal {
         let Vec3 { x, y, z } = self.position;
         let floats = [x, y, z].map(f32::to_bits).into_iter();
         let facing = u32::from(self.facing.0);
-        floats.chain([facing, self.since, self.is_taken.into()])
+        floats.chain([facing, self.since, self.left, self.is_taken.into()])
     }
 }

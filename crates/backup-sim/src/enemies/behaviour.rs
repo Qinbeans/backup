@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::Enemy;
+use super::{Attack, Enemy};
 use crate::STEP;
 use crate::health::Limb;
 use crate::level::{BLOCK_SIZE, Level, Paths};
@@ -61,6 +61,7 @@ impl Enemy {
     pub(super) fn become_(&mut self, mood: Mood) {
         self.mood = mood;
         self.since = 0;
+        self.fired = 0;
     }
 
     /// Let one step pass. `events` has what the player did in it, and gets what the enemy
@@ -72,6 +73,7 @@ impl Enemy {
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         self.since = self.since.saturating_add(1);
+        self.since_shot = self.since_shot.saturating_add(1);
         if self.is_dead() {
             return None;
         }
@@ -81,7 +83,8 @@ impl Enemy {
         let did = |did| Event::Enemy { who, at, did };
         let (sees, hears) = (
             self.sees(around.level, player),
-            !player.health.is_dead() && (self.is_swarm || self.hears(player, events)),
+            !player.health.is_dead()
+                && (self.is_flood || self.kind.tracks || self.hears(player, events)),
         );
         self.knows = match sees || hears {
             true => REMEMBERS,
@@ -140,13 +143,22 @@ impl Enemy {
                 if self.kind.attack.hits.is_some() && !sees {
                     // Whoever gets behind something in time is not shot at.
                     self.become_(Mood::Hunting);
-                } else if let (Some(hits), true) = (
-                    self.kind.attack.hits,
-                    self.since >= self.kind.attack.wind_up,
-                ) {
-                    events.push(did(Did::Fired));
-                    self.become_(Mood::Recovering);
-                    return self.shoot(around, hits, player, &mut rng, events);
+                } else if let Some(hits) = self.kind.attack.hits {
+                    let Attack {
+                        wind_up,
+                        between,
+                        shots,
+                        ..
+                    } = self.kind.attack;
+                    if self.since >= wind_up + u16::from(self.fired) * between {
+                        events.push(did(Did::Fired));
+                        self.fired += 1;
+                        self.since_shot = 0;
+                        if self.fired >= shots {
+                            self.become_(Mood::Recovering);
+                        }
+                        return self.shoot(around, hits, player, &mut rng, events);
+                    }
                 } else if self.since >= self.kind.attack.wind_up {
                     events.push(did(Did::Swung));
                     self.become_(Mood::Recovering);

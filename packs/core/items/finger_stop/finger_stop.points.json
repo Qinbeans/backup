@@ -1,0 +1,15 @@
+{
+  "model": "finger_stop.vox",
+  "size": [
+    12,
+    15,
+    14
+  ],
+  "points": {
+    "under": [
+      6.0,
+      7.0,
+      12.0
+    ]
+  }
+}

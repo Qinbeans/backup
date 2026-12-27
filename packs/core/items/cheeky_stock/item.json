@@ -1,0 +1,7 @@
+{
+  "id": "cheeky_stock",
+  "name": "Cheeky stock",
+  "tags": ["attachment"],
+  "model": "cheeky_stock.vox",
+  "changes": {"recoil": 0.82, "raise_ms": 1.05}
+}

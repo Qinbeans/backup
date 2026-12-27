@@ -1,0 +1,8 @@
+{
+  "id": "eyeotek_holo",
+  "name": "Eyeotek holo",
+  "tags": ["attachment"],
+  "model": "eyeotek_holo.vox",
+  "dot": {"glass": [14, 19], "light": [255, 48, 28], "ring": true},
+  "changes": {"raise_ms": 0.95}
+}

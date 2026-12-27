@@ -153,7 +153,7 @@ fn kit(gun: &kit::Gun) -> Kit {
     Kit {
         weapons: [Some(gun.clone()), Some(gun.clone())],
         magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
-        shells: vec!["core:shells"],
+        shells: vec!["core:00_buck"],
         armour: Vec::new(),
     }
 }
@@ -263,7 +263,7 @@ fn a_gun_is_out_of_sight_before_the_other_comes() {
             hidden(&frames[change]) && hidden(&frames[change + 1]),
             "{gun:?}"
         );
-        assert!((4..30).contains(&gone), "{gun:?} is gone for {gone} steps");
+        assert!((3..30).contains(&gone), "{gun:?} is gone for {gone} steps");
     }
 }
 

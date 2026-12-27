@@ -25,7 +25,7 @@ pub struct Enemy {
     /// Its place among the others.
     number: u8,
     /// It always knows where to go.
-    is_swarm: bool,
+    is_flood: bool,
     /// Between the feet, in metres.
     pub position: Vec3,
     pub facing: Turn,
@@ -42,6 +42,10 @@ pub struct Enemy {
     knows: u16,
     /// Steps for which it stands still after a hit.
     flinching: u16,
+    /// How many of its shots it has fired, of those that belong together, and the steps since
+    /// the last one.
+    pub(crate) fired: u8,
+    pub since_shot: u16,
 }
 
 impl Enemy {
@@ -49,7 +53,7 @@ impl Enemy {
         Self {
             kind,
             number: 0,
-            is_swarm: false,
+            is_flood: false,
             position,
             facing,
             steps: 0.0,
@@ -60,6 +64,8 @@ impl Enemy {
             next: position,
             knows: 0,
             flinching: 0,
+            fired: 0,
+            since_shot: u16::MAX,
         }
     }
 
@@ -69,10 +75,10 @@ impl Enemy {
     }
 
     /// The same, but it comes straight for the player, wherever they are.
-    pub(crate) fn of_swarm(self) -> Self {
+    pub(crate) fn of_flood(self) -> Self {
         let mood = Mood::Hunting;
         Self {
-            is_swarm: true,
+            is_flood: true,
             mood,
             ..self
         }
@@ -171,7 +177,7 @@ impl Enemy {
         let Self {
             kind: _,
             number: _,
-            is_swarm: _,
+            is_flood: _,
             position,
             facing,
             steps,
@@ -182,10 +188,13 @@ impl Enemy {
             next,
             knows,
             flinching,
+            fired,
+            since_shot,
         } = self;
         let floats = [position, goal, next].into_iter();
         let floats = floats.flat_map(|v| [v.x, v.y, v.z]).chain([*steps]);
         let small = [facing.0, *mood as u16, *since, *knows, *flinching];
+        let small = small.into_iter().chain([u16::from(*fired), *since_shot]);
         floats
             .map(f32::to_bits)
             .chain(small.map(u32::from))

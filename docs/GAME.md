@@ -148,7 +148,11 @@ part of the game. The sizes and the rest are a proposal.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
 - **Tiles and weight both limit you.** Tiles decide what fits, weight how fast and loud you are.
 - **In a raid** the grid opens without pausing, and found things are searched one by one.
-- Shortcuts: quick move to the other grid, and sort, in the stash only.
+- **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
+  click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
+- **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
+  little, a medkit much more and mends broken limbs. The gun is down meanwhile.
+- Still to come: sort, in the stash only.
 
 The rules (what fits where) are in `backup-sim`.
 
@@ -217,21 +221,30 @@ For these, and any later song:
 | --- | --- |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
 | Weapons | Pistol, two shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: two so far, one with a wrench and armour, one with a G9 and a backpack. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
+| Enemies | **Bandit**: two so far, one with a wrench and armour, one with a G9 and a backpack. **Raider**: two, with armour and SMG9s. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
-| Items | Magazines, three kinds of round (9 mm, buckshot, slug), bandage, splint, medkit, helmet, vest, backpack, secured containers |
+| Items | Magazines, 9 mm and 00 buck (nine big pellets), with more kinds of round to come, bandage, splint, medkit, helmet, vest, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
 
 ### The demo
 
-Asked for by Ryan on 2026-12-27, to show a whole raid before there are waves:
+Asked for by Ryan on 2026-12-27, to show a whole raid. You begin with only a G9 and the 15 rounds
+in it.
 
-1. You begin with only a G9. Two bandits are somewhere in the room, each with other equipment.
-2. Two seconds after both are dead, a green portal opens at a random place, with **EXIRE AUDE**
-   above it: dare to leave.
-3. Whoever leaves keeps what they found.
-4. After 45 seconds the swarm comes: eight bandits who know where you are.
+| Wave | Who comes | Lasts at most |
+| --- | --- | --- |
+| 1 | Five bandits | 5 minutes |
+| 2 | Two raiders | 5 minutes |
+| 3 | Five bandits and two raiders | 5 minutes |
+| 4 | Anybody, by chance, one after another | Until you are dead |
+
+- **Between two waves a way out opens for a minute:** a green portal at a random place, with
+  **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
+- **Bandits** have a wrench and some armour, or a G9 and a backpack. **Raiders** have a helmet, a
+  plate carrier and an SMG9: a long one with a silencer, or a very short one with the best parts.
+- **Everything they have can be found on them,** each thing by its own chance.
+- Who comes and when is data: `packs/core/raids/factory.json`.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.

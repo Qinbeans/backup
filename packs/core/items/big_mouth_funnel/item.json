@@ -1,0 +1,7 @@
+{
+  "id": "big_mouth_funnel",
+  "name": "Big mouth funnel",
+  "tags": ["attachment"],
+  "model": "big_mouth_funnel.vox",
+  "changes": {"magazine_ms": 0.7}
+}

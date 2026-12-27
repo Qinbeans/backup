@@ -1,0 +1,15 @@
+{
+  "model": "slanted_foregrip.vox",
+  "size": [
+    12,
+    36,
+    23
+  ],
+  "points": {
+    "under": [
+      6.0,
+      18.0,
+      21.0
+    ]
+  }
+}

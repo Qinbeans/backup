@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
 
+use super::context::{Choice, Context, choose};
 use super::layout::{self, TILE};
 use crate::menus::input::Input;
 
@@ -25,6 +26,8 @@ pub enum Target {
     Place(Place),
     /// Onto another thing, to be fitted to it.
     Thing(Id),
+    /// Wherever there is room on the other side.
+    Across,
 }
 
 /// Moves things around in a stash with the mouse, and onto each other.
@@ -35,6 +38,12 @@ pub struct Drag {
     pub selected: Option<Id>,
     /// What stays where it is.
     pub fixed: BTreeSet<Id>,
+    /// What can be done with something, while that is asked.
+    pub context: Option<Context>,
+    /// During a raid some things can be used.
+    pub in_raid: bool,
+    /// What the player wants to use now.
+    uses: Option<Id>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
 }
@@ -73,6 +82,38 @@ impl Drag {
             let mut things = stash.things();
             let first = things.find(|(_, packed)| worn.contains(&packed.place));
             self.selected = first.map(|(id, _)| id);
+        }
+        if input.context {
+            self.held = None;
+            self.refused = None;
+            let under = self.under(input.pointer, stash, catalogue);
+            let id = under.filter(|id| !self.fixed.contains(id));
+            let (at, width, in_raid) = (input.pointer, input.width, self.in_raid);
+            self.context = id
+                .and_then(|id| Context::new(id, at, width, stash, catalogue, &self.fixed, in_raid));
+            return false;
+        }
+        if input.click
+            && let Some(context) = self.context.take()
+        {
+            let Some(choice) = context.under(input.pointer) else {
+                return false;
+            };
+            return self.choose(choice, context.id, stash, catalogue);
+        }
+        if self.context.is_some() {
+            return false;
+        }
+        if input.click && input.quick {
+            self.held = None;
+            self.refused = None;
+            let under = self.under(input.pointer, stash, catalogue);
+            let Some(id) = under.filter(|id| !self.fixed.contains(id)) else {
+                return false;
+            };
+            let moved = go(id, Target::Across, stash, catalogue);
+            self.refused = moved.err().map(|why| (Target::Across, why, SAID_FOR));
+            return moved.is_ok();
         }
         if input.click {
             self.held = self.pick_up(input.pointer, stash, catalogue);
@@ -113,6 +154,28 @@ impl Drag {
             self.selected = Some(gun);
         }
         stash.get(held.id).map(|packed| packed.place) != before
+    }
+
+    /// What was asked for in the list at the pointer.
+    fn choose(&mut self, choice: Choice, id: Id, stash: &mut Stash, all: &Catalogue) -> bool {
+        match choice {
+            Choice::Use => self.uses = Some(id),
+            Choice::Look => self.selected = Some(id),
+            Choice::Across | Choice::Pack | Choice::Fit(_) => {}
+        }
+        if let Err(why) = choose(choice, id, stash, all) {
+            self.refused = Some((Target::Across, why, SAID_FOR));
+            return false;
+        }
+        if let Choice::Fit(gun) = choice {
+            self.selected = Some(gun);
+        }
+        !matches!(choice, Choice::Use | Choice::Look)
+    }
+
+    /// What the player has just chosen to use.
+    pub fn used(&mut self) -> Option<Id> {
+        self.uses.take()
     }
 
     /// Where the held thing would go. What can be fitted goes onto things that have places.
@@ -173,6 +236,7 @@ fn go(id: Id, to: Target, stash: &mut Stash, catalogue: &Catalogue) -> Result<()
         Target::Thing(gun) => stash.fit(id, gun, catalogue),
         Target::Place(place @ Place::Fitted { .. }) => stash.fit_at(id, place, catalogue),
         Target::Place(place) => stash.put(id, place, catalogue),
+        Target::Across => stash.quick_move(id, catalogue),
     }
 }
 
@@ -271,6 +335,93 @@ mod tests {
     }
 
     #[test]
+    fn a_click_with_shift_moves_things_across() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut drag = Drag::default();
+        let mut click = |locker: &mut Locker, pointer| {
+            let input = Input {
+                pointer,
+                click: true,
+                holding: true,
+                quick: true,
+                ..Input::default()
+            };
+            let moved = drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1);
+            assert_eq!(drag.held, None);
+            (moved, drag.refused().map(|(_, why)| why))
+        };
+        let medkit = tile(Grid::Stash, 3, 4);
+        let refused = (false, Some(Refusal::NoRoom));
+        assert_eq!(click(&mut locker, medkit), refused, "no backpack");
+        assert_eq!(click(&mut locker, tile(Grid::Stash, 0, 4)), (true, None));
+        assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
+        assert_eq!(click(&mut locker, medkit), (true, None));
+        let inside = tile(Grid::Backpack, 0, 0);
+        assert!(matches!(
+            place_of(&locker, "medkit"),
+            Place::Tiles {
+                grid: Grid::Backpack,
+                ..
+            }
+        ));
+        assert_eq!(click(&mut locker, inside), (true, None));
+        assert!(matches!(
+            place_of(&locker, "medkit"),
+            Place::Tiles {
+                grid: Grid::Stash,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn a_right_click_asks_what_to_do() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut drag = Drag {
+            in_raid: true,
+            ..Drag::default()
+        };
+        let mut press = |locker: &mut Locker, pointer, right: bool| {
+            let input = Input {
+                pointer,
+                click: !right,
+                context: right,
+                ..Input::default()
+            };
+            let moved = drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1);
+            let rows = drag.context.iter().flat_map(|context| {
+                let rows = context.choices.iter().enumerate();
+                rows.map(|(i, (_, words))| (words.clone(), context.row(i)))
+            });
+            let rows: Vec<_> = rows.collect();
+            (moved, rows, drag.used())
+        };
+        let names = |rows: &[(String, layout::Area)]| -> Vec<String> {
+            rows.iter().map(|(words, _)| words.clone()).collect()
+        };
+        let middle = |(_, area): &(String, layout::Area)| (area.x + 5.0, area.y + 5.0);
+
+        let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 0, 4), true);
+        assert_eq!(names(&rows), ["Put on"], "the backpack");
+        assert!(press(&mut locker, middle(&rows[0]), false).0);
+        assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
+
+        let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 3, 4), true);
+        assert_eq!(names(&rows), ["Use", "Take"], "the medkit");
+        let (moved, rows, used) = press(&mut locker, middle(&rows[0]), false);
+        assert!(!moved && rows.is_empty());
+        let kind = &locker.stash.get(used.unwrap()).unwrap().item.kind;
+        assert_eq!(kind, "placeholder:medkit");
+
+        let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 6, 7), true);
+        let words = names(&rows);
+        assert_eq!(words[0], "Take", "the red dot");
+        assert!(words.contains(&"Fit to the G9".to_owned()), "{words:?}");
+        let (moved, rows, _) = press(&mut locker, (1.0, 1.0), false);
+        assert!(!moved && rows.is_empty(), "a click beside it closes it");
+    }
+
+    #[test]
     fn attachments_are_dragged_onto_guns_and_off_again() {
         let mut locker = Locker::with_everything().unwrap();
         let mut drag = Drag::default();
@@ -289,8 +440,8 @@ mod tests {
         let smg9 = id(&locker, "smg9");
         let (dot, gun) = (stash(6, 7), stash(1, 1));
         assert_eq!(go(&mut locker, dot, gun), (true, None, Some(smg9)));
-        let fitted = Place::Fitted { to: smg9, at: 0 };
-        assert_eq!(place_of(&locker, "red_dot"), fitted);
+        let on = place_of(&locker, "red_dot");
+        assert!(matches!(on, Place::Fitted { to, .. } if to == smg9));
         assert!(matches!(
             place_of(&locker, "smg9_irons"),
             Place::Tiles { .. }
@@ -322,7 +473,10 @@ mod tests {
         let irons = locker.stash.get(id(&locker, "smg9_irons")).unwrap();
         let irons = layout::area(&irons.item, irons.place, None, &locker.catalogue).unwrap();
         let irons = (irons.x + 3.0, irons.y + 3.0);
-        assert_eq!(go(&mut locker, irons, mount), (true, None, Some(smg9)));
-        assert_eq!(place_of(&locker, "smg9_irons"), fitted);
+        // Its sight is the seventh of its places.
+        let area = layout::mount(6);
+        let sight = (area.x + 3.0, area.y + 3.0);
+        assert_eq!(go(&mut locker, irons, sight), (true, None, Some(smg9)));
+        assert_eq!(place_of(&locker, "smg9_irons"), on);
     }
 }

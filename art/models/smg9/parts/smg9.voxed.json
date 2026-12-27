@@ -24,6 +24,7 @@
         { "name": "aim", "position": [0.0, 12.0, 73.0] },
         { "name": "sight", "position": [0.0, 36.0, 65.0] },
         { "name": "magazine", "position": [0.0, 73.0, 18.0] },
+        { "name": "well", "position": [0.0, 73.0, 18.0] },
         { "name": "stock", "position": [0.0, -6.0, 48.0] },
         { "name": "handguard", "position": [0.0, 90.0, 51.0] },
         { "name": "barrel", "position": [0.0, 114.0, 52.0] },
@@ -688,7 +689,12 @@
     {
       "name": "handguard",
       "on": { "part": "body", "point": "handguard" },
-      "points": [{ "name": "support", "position": [0.0, 110.0, 36.0] }],
+      "points": [
+        { "name": "support", "position": [0.0, 110.0, 36.0] },
+        { "name": "left", "position": [-8.0, 112.0, 51.0] },
+        { "name": "right", "position": [8.0, 112.0, 51.0] },
+        { "name": "under", "position": [0.0, 112.0, 36.0] }
+      ],
       "shapes": [
         {
           "id": "upper_front",

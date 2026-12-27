@@ -1,0 +1,7 @@
+{
+  "id": "trombone_stock",
+  "name": "Trombone stock",
+  "tags": ["attachment"],
+  "model": "trombone_stock.vox",
+  "changes": {"recoil": 0.92, "raise_ms": 0.88, "draw_ms": 0.9}
+}

@@ -1,0 +1,15 @@
+{
+  "model": "timmy_trigger.vox",
+  "size": [
+    4,
+    6,
+    9
+  ],
+  "points": {
+    "trigger": [
+      2.0,
+      2.0,
+      9.0
+    ]
+  }
+}

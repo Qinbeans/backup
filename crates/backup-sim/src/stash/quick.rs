@@ -1,0 +1,91 @@
+//! Moving something to the other side at once, wherever there is room for it.
+
+use super::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
+
+impl Stash {
+    /// From the stash, or a body that is searched, it is put on if nothing like it is worn, or
+    /// else goes into the backpack. From anywhere else it goes to the stash.
+    pub fn quick_move(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        let to = match packed.place {
+            Place::Tiles {
+                grid: Grid::Stash, ..
+            } => Grid::Backpack,
+            _ => Grid::Stash,
+        };
+        if to == Grid::Backpack {
+            let free = |slot: &Slot| self.worn(*slot).is_none();
+            let slots: Vec<Slot> = Slot::ALL.into_iter().filter(free).collect();
+            for slot in slots {
+                if self.put(id, Place::Worn(slot), catalogue).is_ok() {
+                    return Ok(());
+                }
+            }
+        }
+        self.lay_down(id, to, catalogue)
+    }
+
+    /// Move something to the first free tiles of a grid.
+    pub fn lay_down(&mut self, id: Id, to: Grid, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let place = self.get(id).ok_or(Refusal::Unknown)?.place;
+        let turned = matches!(place, Place::Tiles { turned: true, .. });
+        let room = self.room(to, catalogue);
+        let mut why = Refusal::NoRoom;
+        for turned in [turned, !turned] {
+            for (x, y) in (0..room.high).flat_map(|y| (0..room.wide).map(move |x| (x, y))) {
+                let place = Place::Tiles {
+                    grid: to,
+                    x,
+                    y,
+                    turned,
+                };
+                match self.put(id, place, catalogue) {
+                    Ok(()) => return Ok(()),
+                    // Free tiles would not help.
+                    Err(Refusal::NotEmpty) => why = Refusal::NotEmpty,
+                    Err(_) => {}
+                }
+            }
+        }
+        Err(why)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::packing::tests::{at, catalogue, item, tiles};
+    use super::super::{Size, Worn};
+    use super::*;
+
+    #[test]
+    fn it_goes_to_the_other_side_and_back() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let bag = stash.add(item("bag"), at(0, 0), &all).unwrap();
+        let magazine = stash.add(item("magazine"), at(5, 5), &all).unwrap();
+        assert_eq!(stash.quick_move(magazine, &all), Err(Refusal::NoRoom));
+        assert_eq!(stash.quick_move(bag, &all), Ok(()), "it is put on");
+        let worn = stash.get(bag).unwrap().place;
+        assert!(matches!(worn, Place::Worn(slot) if slot.takes() == Worn::Backpack));
+        assert_eq!(stash.quick_move(magazine, &all), Ok(()));
+        let inside = tiles(Grid::Backpack, 0, 0, false);
+        assert_eq!(stash.get(magazine).unwrap().place, inside);
+        assert_eq!(stash.quick_move(bag, &all), Err(Refusal::NotEmpty));
+        assert_eq!(stash.quick_move(magazine, &all), Ok(()));
+        assert_eq!(stash.get(magazine).unwrap().place, at(0, 0));
+        assert_eq!(stash.quick_move(bag, &all), Ok(()));
+        assert_eq!(stash.quick_move(99, &all), Err(Refusal::Unknown));
+    }
+
+    #[test]
+    fn what_is_on_a_gun_comes_off() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let gun = stash.add(item("gun"), at(0, 0), &all).unwrap();
+        let dot = stash.add(item("dot"), at(7, 7), &all).unwrap();
+        stash.fit(dot, gun, &all).unwrap();
+        assert_eq!(stash.quick_move(dot, &all), Ok(()));
+        assert!(matches!(stash.get(dot).unwrap().place, Place::Tiles { .. }));
+        assert_eq!(stash.fitted(gun).count(), 0);
+    }
+}

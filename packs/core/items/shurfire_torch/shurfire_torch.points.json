@@ -1,0 +1,15 @@
+{
+  "model": "shurfire_torch.vox",
+  "size": [
+    14,
+    55,
+    12
+  ],
+  "points": {
+    "left": [
+      13.0,
+      27.0,
+      6.0
+    ]
+  }
+}

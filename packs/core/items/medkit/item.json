@@ -1,0 +1,7 @@
+{
+  "id": "medkit",
+  "name": "Medkit",
+  "tags": ["medicine"],
+  "model": "medkit.vox",
+  "medicine": {"heals": 130, "mends": true, "ms": 5000}
+}

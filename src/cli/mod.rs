@@ -40,7 +40,7 @@ pub struct Cli {
     /// With --start or --screen room: press things by itself, such as
     /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
     /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
-    /// look, left, right, change, walk, search and follow, which looks at the nearest enemy
+    /// look, left, right, change, walk, search, inventory and follow, which looks at the nearest enemy
     /// or else at the way out
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,
@@ -48,6 +48,13 @@ pub struct Cli {
     /// Once for each of them. Without this there are none
     #[arg(long, value_name = "PLACE", allow_hyphen_values = true)]
     enemy: Vec<Appears>,
+    /// Who those are, in turns, such as raider_a. Without this they are bandits
+    #[arg(long, value_name = "NAME", requires = "enemy")]
+    who: Vec<String>,
+    /// With --start or --screen room: begin with this wave of the factory, instead of with
+    /// --enemy. After the last one comes the flood
+    #[arg(long, value_name = "N", conflicts_with = "enemy", value_parser = clap::value_parser!(u8).range(1..))]
+    wave: Option<u8>,
     /// With --start or --screen room: what happens by chance goes by this number
     #[arg(long, value_name = "N", default_value_t = 1)]
     chance: u64,
@@ -220,6 +227,8 @@ impl Cli {
                 pack: Some(pack),
                 chance: self.chance,
                 enemies: self.enemy.clone(),
+                who: self.who.clone(),
+                waves: self.wave.map(|wave| usize::from(wave) - 1),
                 start: self.start,
                 paused,
                 aiming: self.aim,

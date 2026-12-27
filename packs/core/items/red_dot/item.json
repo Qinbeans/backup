@@ -1,8 +1,8 @@
 {
-  "_": "dot: its glass shows a light where the gun points.",
+  "_": "dot: its glass shows a light where the gun points. glass: how wide and high that is, in voxels.",
   "id": "red_dot",
   "name": "Red dot",
   "tags": ["attachment"],
   "model": "red_dot.vox",
-  "dot": true
+  "dot": {"glass": [8, 10], "light": [255, 40, 24]}
 }

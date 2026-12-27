@@ -11,7 +11,7 @@ use super::stash::{Drag, View, Words};
 use super::terminal::{self, Pictures, Session};
 use crate::content::placeholders::looks;
 use crate::logging::events;
-use crate::raid::{self, Appears, Setup};
+use crate::raid::{self, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -81,7 +81,7 @@ impl Menu {
                         kit: self.locker.kit(),
                         pack: Some(pack),
                         chance: Uuid::new_v4().as_u64_pair().0,
-                        enemies: vec![Appears::Somewhere; 2],
+                        waves: Some(0),
                         ..Setup::default()
                     };
                     raid::new(&self.stage, setup)
@@ -129,8 +129,12 @@ impl Menu {
                 let held = self.drag.held.map(|held| held.id);
                 let named = held.or_else(|| self.drag.under(input.pointer, stash, catalogue));
                 let name = named.and_then(|id| Some(looks(&stash.get(id)?.item.kind).name));
-                let hint = if held.is_some() { "R turns it" } else { "" };
-                self.pages.say(vec![name.unwrap_or("").into(), hint.into()]);
+                let line = match (name, held) {
+                    (Some(name), Some(_)) => format!("{name}: R turns it"),
+                    (Some(name), None) => name.into(),
+                    (None, _) => "Shift+click moves it, right click for more".into(),
+                };
+                self.pages.say(vec![line]);
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
@@ -180,7 +184,17 @@ impl SceneBehavior for Menu {
         self.pages.fit(width);
         let input = Input::read(manager);
         let input = self.session.update(self.pages.screen(), input, delta);
-        if let Some(outcome) = self.pages.update(&input) {
+        // A list at the pointer has it all to itself.
+        let asked = self.drag.context.is_some();
+        let outcome = match asked {
+            true if input.back => {
+                self.drag.context = None;
+                None
+            }
+            true => None,
+            false => self.pages.update(&input),
+        };
+        if let Some(outcome) = outcome {
             self.follow(outcome);
         }
         let words = self.kit(&input, width, delta);

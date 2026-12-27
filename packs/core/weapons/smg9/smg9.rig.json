@@ -11,6 +11,7 @@
         "aim": [8, 15, 57],
         "sight": [8, 39, 49],
         "magazine": [8, 76, 2],
+        "well": [8, 76, 2],
         "stock": [8, -3, 32],
         "handguard": [8, 93, 35],
         "barrel": [8, 117, 36],
@@ -36,7 +37,10 @@
       "attach": [8, 93, 35],
       "parent": "body",
       "mount": { "point": "handguard", "position": [8, 0, 15] },
-      "points": { "support": [8, 20, 0] }
+      "points": { "support": [8, 20, 0],
+        "left": [0, 22, 15],
+        "right": [16, 22, 15],
+        "under": [8, 22, 0] }
     },
     {
       "name": "grip",

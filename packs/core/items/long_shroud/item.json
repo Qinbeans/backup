@@ -1,0 +1,7 @@
+{
+  "id": "long_shroud",
+  "name": "Long shroud",
+  "tags": ["attachment"],
+  "model": "long_shroud.vox",
+  "changes": {"raise_ms": 1.08, "aimed": 0.9, "recoil": 0.94}
+}

@@ -34,16 +34,18 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     (area, name)
 }
 
-/// Where the name of the selected gun is, and under it a line for each of its places.
+/// Where the name of the selected gun is, and under it its places in two columns, of so many
+/// each. Only the first of them fits on the narrowest screen.
 pub const SELECTED: (f32, f32) = (252.0, 117.0);
-const MOUNT: f32 = 17.0;
+const MOUNTS: u8 = 6;
+const MOUNT: (f32, f32) = (56.0, 15.0);
 
 /// One of the places on the selected gun.
 pub fn mount(at: u8) -> Area {
     Area {
-        x: SELECTED.0,
-        y: SELECTED.1 + 13.0 + f32::from(at) * MOUNT,
-        wide: 2.0 * TILE,
+        x: SELECTED.0 + f32::from(at / MOUNTS) * MOUNT.0,
+        y: SELECTED.1 + 13.0 + f32::from(at % MOUNTS) * MOUNT.1,
+        wide: 4.0 * TILE,
         high: TILE,
     }
 }

@@ -1,0 +1,7 @@
+{
+  "id": "hush_can",
+  "name": "Hush can",
+  "tags": ["attachment"],
+  "model": "hush_can.vox",
+  "changes": {"loud": 0.35, "flash": 0.0, "recoil": 0.88, "raise_ms": 1.08}
+}

@@ -14,7 +14,9 @@ use serde_json::Value;
 use super::item::Limb;
 use super::{Item, armour, file};
 use crate::config::paths;
+use crate::content::kit::Gun;
 use crate::content::models::Shape;
+use crate::content::placeholders;
 
 /// The part that stands for what is in its hand, where that is a model of its own.
 pub const HELD: &str = "held";
@@ -58,6 +60,9 @@ pub struct Carried {
     pub item: String,
     /// The part of the model that shows it.
     pub part: Option<String>,
+    /// If it is a gun: what is on it, by the names of the places.
+    #[serde(default)]
+    pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
     loot: u8,
 }
@@ -83,6 +88,9 @@ struct Senses {
     sees: f32,
     hears: f32,
     startled_ms: u32,
+    /// It always knows where the player is.
+    #[serde(default)]
+    tracks: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -94,6 +102,15 @@ struct Attack {
     damage: u16,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
     hits: Option<u8>,
+    /// And how many it fires one after another, with this much time from one to the next.
+    #[serde(default = "one")]
+    shots: u8,
+    #[serde(default)]
+    between_ms: u32,
+}
+
+fn one() -> u8 {
+    1
 }
 
 fn steps(ms: u32) -> u16 {
@@ -156,9 +173,12 @@ impl Npc {
             let Attack {
                 wind_up_ms,
                 recover_ms,
+                shots,
+                between_ms,
                 ..
             } = npc.attack;
-            for ms in [wind_up_ms, recover_ms, npc.senses.startled_ms] {
+            ensure!((1..=30).contains(&shots), "attack.shots is {shots}");
+            for ms in [wind_up_ms, recover_ms, between_ms, npc.senses.startled_ms] {
                 ensure!(ms <= 60_000, "{ms} ms is too long");
             }
             Ok(())
@@ -180,15 +200,12 @@ impl Npc {
             .filter(move |thing| rng.below(100) < u32::from(thing.loot))
     }
 
-    /// The weapon in its hand, if that is one: its folder in the core pack.
-    pub fn weapon(&self) -> Option<String> {
-        let id = &self.equipped.as_ref()?.item;
-        let folder = format!("weapons/{}", id.strip_prefix("core:")?);
-        paths::core_pack()
-            .ok()?
-            .join(&folder)
-            .is_dir()
-            .then_some(folder)
+    /// The gun in its hand, if that is one, with what is on it.
+    pub fn gun(&self) -> Result<Option<Gun>> {
+        let Some(Carried { item, fitted, .. }) = &self.equipped else {
+            return Ok(None);
+        };
+        placeholders::gun(item, fitted)
     }
 
     /// Whether a part of the model is there: those of its limbs, and what it has.
@@ -270,6 +287,7 @@ impl Npc {
             turns: Turn::from_degrees(turns).0,
             sees: self.senses.sees,
             hears: self.senses.hears,
+            tracks: self.senses.tracks,
             startled: steps(self.senses.startled_ms),
             attack: enemies::Attack {
                 reach: self.attack.reach,
@@ -277,6 +295,8 @@ impl Npc {
                 recover: steps(self.attack.recover_ms),
                 damage: self.attack.damage,
                 hits: self.attack.hits,
+                shots: self.attack.shots,
+                between: steps(self.attack.between_ms),
             },
         })
     }
@@ -317,7 +337,8 @@ mod tests {
     #[test]
     fn the_two_bandits_have_different_things() {
         let [a, b] = ["bandit_a", "bandit_b"].map(|id| Npc::load(id).unwrap());
-        assert_eq!((a.weapon(), b.weapon()), (None, Some("weapons/g9".into())));
+        let guns = [&a, &b].map(|npc| npc.gun().unwrap());
+        assert_eq!(guns, [None, Some(Gun::plain("weapons/g9"))]);
         assert_eq!(b.equipped.as_ref().unwrap().part.as_deref(), Some(HELD));
         let shows =
             |npc: &Npc| ["helmet", "wrench", "backpack", "head"].map(|part| npc.shows(part));

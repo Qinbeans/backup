@@ -2,27 +2,32 @@
 
 mod portal;
 mod shooting;
+mod waves;
 
 use crate::enemies::{Around, Enemy, Kind};
-use crate::health::Limb;
+use crate::health::{Limb, Medicine};
+use crate::level::collision::Body;
 use crate::level::{Level, Paths};
-use crate::player::{BODY, Loadout, Player};
+use crate::player::{BODY, Loadout, Player, Treating};
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
-pub use portal::{HIGH as PORTAL_HIGH, Portal, WIDE as PORTAL_WIDE};
+pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
+pub use waves::{Flood, Wave};
 
 #[derive(Clone, Debug)]
 pub struct Raid {
     level: Level,
     seed: u64,
     state: Snapshot,
-    /// For each enemy the ways it can go.
-    paths: Vec<Paths>,
-    /// Who comes for those that stay, and nobody until everybody else is dead.
-    swarm: Vec<Kind>,
-    /// How many there were to begin with. Their bodies stay.
-    first: usize,
+    /// The ways that each size of body can go.
+    paths: Vec<(Body, Paths)>,
+    /// Their enemies have the first numbers, one wave after another. The bodies stay.
+    waves: Vec<Wave>,
+    /// Those after them are for the flood. If nobody is in it, no way out opens either.
+    flood: Flood,
+    /// Steps for which a way out stays open.
+    stays: u32,
 }
 
 impl Raid {
@@ -36,48 +41,89 @@ impl Raid {
                 step: 0,
                 player,
                 enemies: [None; MOST_ENEMIES],
+                wave: 0,
+                wave_since: 0,
                 portal: None,
             },
             paths: Vec::new(),
-            swarm: Vec::new(),
-            first: 0,
+            waves: Vec::new(),
+            flood: Flood::default(),
+            stays: portal::STAYS,
         }
     }
 
-    /// With one more enemy, of this kind, somewhere in it.
+    /// With one more enemy, of this kind, somewhere in it from the beginning.
     ///
     /// # Panics
-    /// If there are too many.
+    /// If there are too many, or if there are waves.
     pub fn with_enemy(mut self, kind: Kind) -> Self {
-        let paths = Paths::new(&self.level, kind.body, self.level.spawn.y);
-        self.state.enemies[self.first] = self.somewhere(kind, &paths, self.first, self.level.spawn);
-        self.paths.push(paths);
-        self.first += 1;
+        self.know_ways(&kind);
+        let number = self.in_waves();
+        self.state.enemies[number] = self.somewhere(kind, number, self.level.spawn);
+        match &mut self.waves[..] {
+            [] => self.waves.push(Wave::at_once(vec![kind])),
+            [first] => {
+                first.who.push(kind);
+                first.together += 1;
+            }
+            _ => panic!("there are waves already"),
+        }
         self
     }
 
     /// The same, but at a certain place, looking a certain way.
     pub fn with_enemy_at(self, kind: Kind, at: Vec3, facing: Turn) -> Self {
         let mut raid = self.with_enemy(kind);
-        let last = raid.first - 1;
+        let last = raid.in_waves() - 1;
         raid.state.enemies[last] = Some(Enemy::new(kind, at, facing).numbered(last as u8));
         raid
     }
 
-    /// Of these kinds are the ones that come for whoever stays when a portal is open. One
-    /// opens once everybody else is dead.
-    pub fn with_swarm(mut self, kinds: Vec<Kind>) -> Self {
-        self.swarm = kinds;
+    /// With enemies who come in waves.
+    ///
+    /// # Panics
+    /// If there are too many.
+    pub fn with_waves(mut self, waves: Vec<Wave>) -> Self {
+        for kind in waves.iter().flat_map(|wave| &wave.who) {
+            self.know_ways(kind);
+        }
+        self.waves.extend(waves);
+        assert!(self.in_waves() <= MOST_ENEMIES, "too many enemies");
         self
     }
 
-    /// The kind that comes at a place among the enemies, once the swarm does.
-    pub fn swarm_at(&self, number: usize) -> Option<&Kind> {
-        let number = number.checked_sub(self.first)?;
-        self.swarm.get(number % self.swarm.len().max(1))
+    /// After each wave a way out opens for so many steps, and after the last one the flood
+    /// comes.
+    pub fn with_flood(mut self, flood: Flood, stays: u32) -> Self {
+        for kind in &flood.who {
+            self.know_ways(kind);
+        }
+        self.flood = flood;
+        self.stays = stays;
+        self
     }
 
-    fn somewhere(&self, kind: Kind, paths: &Paths, number: usize, from: Vec3) -> Option<Enemy> {
+    /// How many enemies there are in all waves. Whoever has a number after theirs is of the
+    /// flood.
+    pub fn in_waves(&self) -> usize {
+        self.waves.iter().map(|wave| wave.who.len()).sum()
+    }
+
+    fn know_ways(&mut self, kind: &Kind) {
+        if self.ways(kind).is_none() {
+            let paths = Paths::new(&self.level, kind.body, self.level.spawn.y);
+            self.paths.push((kind.body, paths));
+        }
+    }
+
+    fn ways(&self, kind: &Kind) -> Option<&Paths> {
+        let mut all = self.paths.iter();
+        all.find(|(body, _)| *body == kind.body)
+            .map(|(_, paths)| paths)
+    }
+
+    fn somewhere(&self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {
+        let paths = self.ways(&kind)?;
         // Not where another is. After a few tries it does not matter.
         let is_free = |at: Vec3| {
             let mut others = self.state.enemies.iter().flatten();
@@ -113,9 +159,29 @@ impl Raid {
             step,
             player,
             enemies,
-            portal: _,
+            ..
         } = &mut self.state;
         if !player.health.is_dead() {
+            let mut command = *command;
+            if let Some(treating) = &mut player.treating {
+                treating.done += 1;
+                // There is no hand left for anything else.
+                command = Command {
+                    aiming: false,
+                    fire: false,
+                    mode: false,
+                    reload: false,
+                    look_over: false,
+                    weapon: player.hands.out(),
+                    ..command
+                };
+                if treating.done >= treating.medicine.takes {
+                    player.health.heal(&treating.medicine);
+                    player.treating = None;
+                    events.push(Event::Treated);
+                }
+            }
+            let command = &command;
             let shot = player.hands.step(command, &mut events);
             player.walk(&self.level, command, &mut events);
             for enemy in enemies.iter().flatten().filter(|enemy| !enemy.is_dead()) {
@@ -129,10 +195,9 @@ impl Raid {
                 events.extend(fired);
             }
         }
-        for (i, enemy) in enemies.iter_mut().enumerate() {
-            // The swarm goes the ways of the others.
-            let paths = self.paths.get(i).or(self.paths.first());
-            let (Some(enemy), Some(paths)) = (enemy, paths) else {
+        for enemy in enemies.iter_mut().flatten() {
+            let mut ways = self.paths.iter();
+            let Some((_, paths)) = ways.find(|(body, _)| *body == enemy.kind().body) else {
                 continue;
             };
             let around = Around {
@@ -155,7 +220,7 @@ impl Raid {
                 }
             }
         }
-        self.way_out(&mut events);
+        self.go_on(&mut events);
         events
     }
 
@@ -171,49 +236,98 @@ impl Raid {
         }
     }
 
+    /// The player begins to use this, which is used up from now on. Returns whether they do:
+    /// not if it would not help, or while they are at it already.
+    pub fn treat(&mut self, medicine: Medicine) -> bool {
+        let is_over = self.is_over();
+        let player = &mut self.state.player;
+        let begins = !is_over && player.treating.is_none() && player.health.is_helped(&medicine);
+        if begins {
+            player.treating = Some(Treating { medicine, done: 0 });
+        }
+        begins
+    }
+
     /// Whether the player is gone, and nothing happens any more.
     pub fn is_over(&self) -> bool {
         self.state.portal.is_some_and(|portal| portal.is_taken)
     }
 
-    /// The portal, and the swarm.
-    fn way_out(&mut self, events: &mut Vec<Event>) {
+    /// The way out, and whoever comes next.
+    fn go_on(&mut self, events: &mut Vec<Event>) {
+        // For the dead nothing more happens.
+        if self.state.player.health.is_dead() {
+            return;
+        }
         let player = self.state.player.position;
-        let is_dead = self.state.player.health.is_dead();
-        let Some(portal) = &mut self.state.portal else {
-            let first = &self.state.enemies[..self.first];
-            let done = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
-            if self.swarm.is_empty() || is_dead || !first.iter().flatten().all(done) {
-                return;
+        if let Some(portal) = &mut self.state.portal {
+            portal.since += 1;
+            portal.left = portal.left.saturating_sub(1);
+            if portal.takes(player) {
+                portal.is_taken = true;
+                events.push(Event::Escaped);
+            } else if portal.left == portal::WARNS {
+                events.push(Event::PortalCloses);
+            } else if portal.left == 0 {
+                self.state.portal = None;
+                self.state.wave += 1;
+                self.state.wave_since = 0;
+                events.push(Event::PortalClosed);
             }
-            if let Some(paths) = self.paths.first() {
-                self.state.portal = Portal::open(&self.level, paths, player, self.seed);
+            return;
+        }
+        let number = usize::from(self.state.wave);
+        let since = self.state.wave_since;
+        self.state.wave_since += 1;
+        let Some(wave) = self.waves.get(number) else {
+            return self.pour_in(since, events);
+        };
+        if since == 0 {
+            let number = self.state.wave + 1;
+            events.push(Event::WaveComes { number });
+        }
+        let first: usize = self.waves[..number].iter().map(|w| w.who.len()).sum();
+        let (all, come) = (wave.who.len(), wave.come(since));
+        let is_late = since >= wave.lasts;
+        let new: Vec<_> = (first..).zip(wave.who[..come].iter().copied()).collect();
+        for (i, kind) in new {
+            if self.state.enemies[i].is_none() {
+                self.state.enemies[i] = self.somewhere(kind, i, player);
+            }
+        }
+        // Also of the waves before it, if somebody is left of them.
+        let done = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
+        let mut enemies = self.state.enemies.iter().flatten();
+        let is_over = is_late || (come == all && enemies.all(done));
+        if is_over && !self.flood.who.is_empty() {
+            let seed = self.seed ^ u64::from(self.state.wave) << 48;
+            // Where one body can go, there is room for another.
+            if let Some((_, paths)) = self.paths.first() {
+                self.state.portal = Portal::open(&self.level, paths, player, self.stays, seed);
                 events.extend(self.state.portal.map(|_| Event::PortalOpened));
             }
-            return;
-        };
-        portal.since += 1;
-        if !is_dead && portal.takes(player) {
-            portal.is_taken = true;
-            events.push(Event::Escaped);
+        }
+    }
+
+    /// One more of the flood, if there is room for it.
+    fn pour_in(&mut self, since: u32, events: &mut Vec<Event>) {
+        if self.flood.who.is_empty() {
             return;
         }
-        let Some(late) = portal.since.checked_sub(portal::PATIENCE) else {
-            return;
-        };
-        if late == 0 {
-            events.push(Event::SwarmComes);
+        if since == 0 {
+            events.push(Event::FloodComes);
         }
-        if late % portal::NEXT_COMES == 0 && !is_dead {
-            let lies = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
-            let mut places = self.first..MOST_ENEMIES;
-            let free = places.find(|i| self.state.enemies[*i].as_ref().is_none_or(lies));
-            if let (Some(i), Some(paths)) = (free, self.paths.first())
-                && let Some(kind) = self.swarm_at(i)
-            {
-                let one = self.somewhere(*kind, paths, i, player);
-                self.state.enemies[i] = one.map(Enemy::of_swarm);
-            }
+        if since % self.flood.every.max(1) != 0 {
+            return;
+        }
+        let first = self.in_waves();
+        let last = MOST_ENEMIES.min(first + waves::MOST_OF_FLOOD);
+        let lies = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
+        let free = (first..last).find(|i| self.state.enemies[*i].as_ref().is_none_or(lies));
+        if let Some(i) = free {
+            let kind = self.flood.who[(i - first) % self.flood.who.len()];
+            let one = self.somewhere(kind, i, self.state.player.position);
+            self.state.enemies[i] = one.map(Enemy::of_flood);
         }
     }
 }

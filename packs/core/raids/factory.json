@@ -1,0 +1,17 @@
+{
+  "_": "waves: one after another. Of each group, `count` come, as evenly from `of` as it goes and by chance beyond that. `together` are there at once, and then one more every `every_s` seconds. A wave is over when all are dead, or after `lasts_s` seconds. Then a way out opens for `way_out_s` seconds. After the last wave there is only the flood, which does not end.",
+  "id": "factory",
+  "waves": [
+    {"groups": [{"of": ["core:bandit_a", "core:bandit_b"], "count": 5}], "together": 2, "every_s": 12, "lasts_s": 300},
+    {"groups": [{"of": ["core:raider_a", "core:raider_b"], "count": 2}], "together": 2, "every_s": 12, "lasts_s": 300},
+    {
+      "groups": [
+        {"of": ["core:bandit_a", "core:bandit_b"], "count": 5},
+        {"of": ["core:raider_a", "core:raider_b"], "count": 2}
+      ],
+      "together": 3, "every_s": 12, "lasts_s": 300
+    }
+  ],
+  "way_out_s": 60,
+  "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:raider_a", "core:raider_b"], "every_s": 5}
+}

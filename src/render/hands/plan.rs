@@ -6,7 +6,7 @@ use backup_sim::utils::vec3::Vec3;
 use super::motion::{self, Belongs};
 use crate::content::kit;
 use crate::content::models::Shape;
-use crate::content::pack::{Item, Jump, Weapon};
+use crate::content::pack::{Changes, Dot, Item, Jump, Weapon};
 use crate::render::voxel::Model;
 
 /// The edge of a voxel, in metres: the scale of all guns.
@@ -17,7 +17,7 @@ pub struct Planned {
     pub model: Model,
     /// Which of its voxels is at the gun's grip.
     pub origin: [f32; 3],
-    /// The piece of the gun that it is, or is fitted to.
+    /// The piece of the gun that it is.
     pub piece: usize,
     pub belongs: Belongs,
 }
@@ -25,8 +25,10 @@ pub struct Planned {
 pub struct Plan {
     pub shape: Shape,
     pub parts: Vec<Planned>,
-    /// Whether it is aimed with a light in a glass.
-    pub has_dot: bool,
+    /// If it is aimed with a light in a glass.
+    pub dot: Option<Dot>,
+    /// How bright the flash of a shot is.
+    pub flash: f32,
     /// Whether shells fly out of it, and not cases of brass.
     pub throws_shells: bool,
     pub jump: Jump,
@@ -47,59 +49,41 @@ impl Plan {
         let weapon = Weapon::load(folder)?;
         let handling = weapon.handling;
         let [right, up, back] = handling.held;
-        let shape = Shape::load(folder)?;
+        let shape = Shape::of_gun(gun)?;
         if shape.is_animated() {
             motion::check(&shape).with_context(|| format!("{folder} cannot be animated"))?;
         }
-        let need = |shape: &Shape, name: &str| {
+        let need = |name: &str| {
             let point = shape.point(name);
-            point.with_context(|| format!("{folder} or what is on it has no point {name}"))
+            point.with_context(|| format!("{folder} has no point {name}"))
         };
-        for point in ["muzzle", "port"] {
-            need(&shape, point)?;
-        }
-        let grip = need(&shape, "grip")?;
+        need("muzzle")?;
+        need("port")?;
+        let (grip, aim) = (need("grip")?, need("aim")?);
+        let items = gun.fitted.values().map(|item| Item::load(item));
+        let items = items.collect::<Result<Vec<_>>>()?;
+        let changes = Changes::together(&items);
 
         let mut parts = Vec::new();
         for (number, piece) in shape.pieces.iter().enumerate() {
+            let model = &piece.model;
             parts.push(Planned {
                 name: piece.name.clone(),
-                model: piece.model.clone(),
+                // One cannot see through voxels.
+                model: super::dot::without_glass(model),
                 origin: minus(grip, piece.at.map(|n| n as f32)),
                 piece: number,
                 belongs: Belongs::of(piece),
             });
         }
-        let (mut aim, mut has_dot) = (need(&shape, "aim")?, false);
-        for (place, on) in &gun.fitted {
-            let item = Item::load(on)?;
-            let own = Shape::load(on)?;
-            // Its point of that name goes on the gun's.
-            let (spot, foot) = (need(&shape, place)?, need(&own, place)?);
-            if let Some(looked_from) = own.point("aim") {
-                aim = plus(spot, minus(looked_from, foot));
-                has_dot = item.dot;
-            }
-            let whole = own.whole();
-            parts.push(Planned {
-                name: (*on).into(),
-                model: if item.dot {
-                    super::dot::without_glass(&whole)
-                } else {
-                    whole
-                },
-                origin: plus(foot, minus(grip, spot)),
-                piece: shape.piece_with(place).unwrap_or(0),
-                belongs: Belongs::ToGun,
-            });
-        }
         let middle = shape.size.map(|n| n as f32 / 2.0);
         Ok(Self {
-            has_dot,
+            dot: items.iter().find_map(|item| item.dot),
+            flash: changes.flash,
             throws_shells: weapon.tube.is_some(),
             jump: weapon.jump(),
             eye: handling.eye,
-            raise: handling.raise_ms as f32 / 1000.0,
+            raise: handling.raise_ms as f32 * changes.raise_ms / 1000.0,
             at_hip: Vec3::new(right, up, back),
             at_eye: metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye),
             middle: metres(minus(middle, grip)),
@@ -140,10 +124,6 @@ fn metres(voxels: [f32; 3]) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-fn plus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    std::array::from_fn(|i| a[i] + b[i])
-}
-
 fn minus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|i| a[i] - b[i])
 }
@@ -151,7 +131,7 @@ fn minus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::content::pack::Item;
+    use crate::content::pack::{Item, Npc};
     use crate::content::placeholders;
 
     /// The corners of a gun whose grip is here.
@@ -164,24 +144,31 @@ pub mod tests {
             .collect()
     }
 
-    /// Every weapon there is, with everything that can be fitted to it, one at a time, and
-    /// plain if it can be aimed like that.
+    /// Every weapon there is as it comes, and with everything that can be fitted to it, one at
+    /// a time.
     pub fn guns() -> Vec<kit::Gun> {
         let mut guns = Vec::new();
         for kind in placeholders::weapons() {
             let folder = placeholders::looks(kind).model.expect("a model");
             let weapon = Weapon::load(folder).unwrap();
-            if weapon.comes_with.is_empty() {
-                guns.push(kit::Gun::plain(folder));
+            let leaked = |id: &str| -> &'static str { Item::folder(id).unwrap().leak() };
+            let mut new = kit::Gun::plain(folder);
+            for (place, item) in &weapon.comes_with {
+                new = new.with(place, leaked(item));
             }
+            guns.push(new.clone());
             for (place, items) in &weapon.places {
                 for item in items {
-                    let item: &'static str = Item::folder(item).unwrap().leak();
-                    guns.push(kit::Gun::plain(folder).with(place, item));
+                    guns.push(new.clone().with(place, leaked(item)));
                 }
             }
         }
         assert!(guns.len() >= 8);
+        // Those that others carry.
+        for npc in ["raider_a", "raider_b"] {
+            let npc = Npc::load(npc).unwrap();
+            guns.push(npc.gun().unwrap().expect("a gun"));
+        }
         guns
     }
 
@@ -190,22 +177,28 @@ pub mod tests {
         for gun in guns() {
             let plan = Plan::new(&gun).unwrap();
             for (place, item) in &gun.fitted {
-                let part = plan.parts.iter().find(|part| part.name == *item).unwrap();
-                let [wide, ..] = part.model.size();
-                let right = (wide as f32 - part.origin[0]) * VOXEL;
+                let own = Shape::load(item).unwrap().whole().size();
+                // It is called as what it replaces, or else as itself.
+                let mut parts = plan.parts.iter();
+                let part = parts.find(|part| part.name == *item || part.name == *place);
+                let part = part.unwrap_or_else(|| panic!("{item} is not on {gun:?}"));
+                assert_eq!(part.model.size(), own, "{gun:?}");
+                let right = (own[0] as f32 - part.origin[0]) * VOXEL;
                 assert!(place != "side" || right < 0.0, "it is on the left: {right}");
-                // It moves with what it is on.
-                assert_eq!(plan.shape.piece_with(place), Some(part.piece), "{gun:?}");
             }
         }
     }
 
     #[test]
     fn no_gun_reaches_the_eye() {
+        let half = (super::super::FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
         for gun in guns() {
             let plan = Plan::new(&gun).unwrap();
             for corner in corners(&plan, plan.at_hip) {
-                assert!(corner.z < -0.06, "{gun:?} at {corner:?}");
+                // A long stock ends beside the player, below what they see.
+                let away = -corner.z;
+                let seen = corner.y > -away * half && corner.x < away * half * 2.0;
+                assert!(away > 0.06 || !seen, "{gun:?} at {corner:?}");
             }
         }
     }
@@ -250,7 +243,7 @@ pub mod tests {
                     assert!(!hidden, "{gun:?} is in the way at {cell:?}");
                 }
             }
-            if plan.has_dot {
+            if plan.dot.is_some() {
                 continue;
             }
             // The furthest thing near the middle of the view is the front sight.

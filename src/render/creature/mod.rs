@@ -6,7 +6,7 @@ mod splashes;
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
-use backup_sim::enemies::{Enemy, Mood};
+use backup_sim::enemies::Enemy;
 use backup_sim::health::Limb;
 use backup_sim::protocol::Did;
 use backup_sim::utils::vec3::Vec3;
@@ -17,7 +17,7 @@ use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
 use crate::content::models::{Placed, Shape};
-use crate::content::pack::{HELD, Npc};
+use crate::content::pack::{Changes, HELD, Item, Npc};
 use crate::utils::rotation::Rotation;
 pub use splashes::Splashes;
 
@@ -46,6 +46,7 @@ struct Held {
     /// In metres from the grip.
     muzzle: Vec3,
     flash: Flash,
+    flashes: bool,
 }
 
 pub struct Creature {
@@ -107,16 +108,19 @@ impl Creature {
                 });
             }
         }
-        let held = npc.weapon().map(|folder| -> Result<Held> {
-            let gun = Shape::load(&folder)?;
+        let held = npc.gun()?.map(|carried| -> Result<Held> {
+            let gun = Shape::of_gun(&carried)?;
+            let items = carried.fitted.values().map(|item| Item::load(item));
+            let changes = Changes::together(&items.collect::<Result<Vec<_>>>()?);
             let point = |shape: &Shape, name: &str| {
                 let at = shape.point(name);
                 at.with_context(|| format!("there is no point {name}"))
             };
             let (grip, muzzle) = (point(&gun, "grip")?, point(&gun, "muzzle")?);
-            let meshes = gun.whole().whole(GUN, grip);
+            let model = gun.whole();
+            let meshes = model.whole(GUN, grip);
             let meshes = meshes.iter().enumerate();
-            let meshes = meshes.map(|(i, arrays)| add(format!("{folder} in a hand {i}"), arrays));
+            let meshes = meshes.map(|(i, arrays)| add(format!("gun of {} {i}", npc.id), arrays));
             let hand = point(&shape, "hand")?;
             Ok(Held {
                 meshes: meshes.collect::<Result<_>>()?,
@@ -125,6 +129,7 @@ impl Creature {
                 muzzle: Vec3::new(muzzle[0], muzzle[1], muzzle[2])
                     - Vec3::new(grip[0], grip[1], grip[2]),
                 flash: Flash::new(&format!("enemy {who}"), FIRE, camera, shader, manager)?,
+                flashes: changes.flash > 0.0,
             })
         });
         Ok(Self {
@@ -229,7 +234,7 @@ impl Creature {
             mesh.set_tint(light);
             mesh.set_active(!self.bare.contains(HELD));
         }
-        let fires = now.mood == Mood::Recovering && self.has_struck && now.since < FLASHES;
+        let fires = held.flashes && !now.is_dead() && now.since_shot < FLASHES;
         let muzzle = by + turn.turn(held.muzzle * GUN);
         held.flash.show(fires.then_some(self.shots), muzzle, turn);
     }

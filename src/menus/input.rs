@@ -19,10 +19,18 @@ pub struct Input {
     /// Where the pointer is, in pixels of the small picture.
     pub pointer: (f32, f32),
     pub click: bool,
+    /// Ask what can be done with what is under the pointer.
+    pub context: bool,
+    /// How wide the picture is.
+    pub width: f32,
     /// Whether the button is still down.
     pub holding: bool,
     /// Turn what is held on its side.
     pub turn: bool,
+    /// What is clicked goes to the other side at once.
+    pub quick: bool,
+    /// Open what one has, or close it.
+    pub inventory: bool,
 }
 
 impl Input {
@@ -41,8 +49,12 @@ impl Input {
             any: click || manager.get_key_pressed() != 0,
             pointer: (manager.get_mouse_x() as f32, manager.get_mouse_y() as f32),
             click,
+            context: manager.is_mouse_button_pressed(keys::RIGHT_BUTTON),
+            width: manager.get_screen_width() as f32,
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),
             turn: pressed(&[keys::TURN]),
+            quick: keys::QUICK.iter().any(|&key| manager.is_key_down(key)),
+            inventory: pressed(&[keys::INVENTORY]),
         }
     }
 }

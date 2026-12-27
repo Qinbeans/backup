@@ -1,0 +1,7 @@
+{
+  "id": "stub_pipe",
+  "name": "Stub pipe",
+  "tags": ["attachment"],
+  "model": "stub_pipe.vox",
+  "changes": {"aimed": 1.2, "raise_ms": 0.88, "draw_ms": 0.88, "loud": 1.15, "flash": 1.3}
+}

@@ -39,7 +39,15 @@ pub const ENEMY_WOUNDED: &str = "enemy_wounded";
 pub const PLAYER_HURT: &str = "player_hurt";
 pub const PLAYER_DIED: &str = "player_died";
 pub const PORTAL_OPENED: &str = "portal_opened";
-pub const SWARM_CAME: &str = "swarm_came";
+/// Nobody took it.
+pub const PORTAL_CLOSED: &str = "portal_closed";
+/// The next enemies: `number`.
+pub const WAVE_CAME: &str = "wave_came";
+/// After all waves, enemies without end.
+pub const FLOOD_CAME: &str = "flood_came";
+/// The player began to use something to get better, and it helped.
+pub const PLAYER_TREATS: &str = "player_treats";
+pub const PLAYER_TREATED: &str = "player_treated";
 /// The player went through the portal.
 pub const PLAYER_ESCAPED: &str = "player_escaped";
 /// On a body.

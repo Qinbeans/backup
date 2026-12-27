@@ -25,6 +25,7 @@ pub fn of(enemy: &Enemy, has_struck: bool, part: f32, time: f32) -> (&'static st
     let since = (f32::from(enemy.since) + part) * STEP;
     // Clips of steps are a second long, have two steps, and end as they began.
     let walked = (enemy.steps / 2.0).fract();
+    let since_shot = (f32::from(enemy.since_shot) + part) * STEP;
     let shoots = enemy.kind().attack.hits.is_some();
     let (clip, seconds) = match enemy.mood {
         Mood::Dead => ("die", since),
@@ -33,9 +34,10 @@ pub fn of(enemy: &Enemy, has_struck: bool, part: f32, time: f32) -> (&'static st
         Mood::Roaming => ("walk", walked),
         Mood::Startled => ("startled", since),
         Mood::Hunting => ("run", walked),
+        Mood::WindingUp if shoots && since_shot < since => ("shoot", since_shot),
         Mood::WindingUp if shoots => ("aim", since),
         Mood::WindingUp => ("wind_up", since),
-        Mood::Recovering if has_struck && shoots => ("shoot", since),
+        Mood::Recovering if has_struck && shoots => ("shoot", since_shot),
         Mood::Recovering if has_struck => ("swing", since),
         Mood::Recovering => ("hurt", since / STAGGER),
     };

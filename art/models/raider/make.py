@@ -1,0 +1,304 @@
+"""make.py PACK: a raider, with a plate carrier and a combat helmet that one can wear.
+
+He is built like the bandit and walks like him, but has better things, and holds a gun with both
+hands. What is the same comes from the bandit's own file."""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+spec = importlib.util.spec_from_file_location("bandit", Path(__file__).parent.parent / "bandit/make.py")
+b = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(b)
+b.PALETTE.clear()
+b.rng = np.random.default_rng(11)
+ink, pick, rounded, worn, Part, clip = b.ink, b.pick, b.rounded, b.worn, b.Part, b.clip
+
+# The same clothes in other colours: dark trousers and shirt, tan gear.
+b.SUIT[:] = [ink(56, 60, 50), ink(48, 52, 44), ink(66, 68, 54), ink(40, 42, 36)]
+b.GRIME[:] = [ink(34, 34, 30), ink(72, 66, 48)]
+b.BOOT[:] = [ink(96, 78, 54), ink(84, 68, 46)]
+b.SOLE = ink(34, 28, 22)
+b.GLOVE[:] = [ink(30, 32, 32), ink(38, 40, 38)]
+b.STRAP = ink(30, 30, 26)
+b.PAD[:] = [ink(36, 38, 36), ink(28, 30, 28)]
+b.STEEL[:] = [ink(86, 88, 86), ink(70, 72, 72), ink(104, 106, 104)]
+b.BLOOD = ink(62, 26, 20)
+CARRIER = [ink(112, 100, 70), ink(102, 90, 62), ink(122, 110, 78)]
+WEB = [ink(86, 76, 52), ink(78, 70, 48)]
+POUCH = [ink(94, 84, 58), ink(104, 92, 64)]
+MAG = ink(28, 28, 30)
+SHELL = [ink(108, 100, 74), ink(98, 90, 66), ink(118, 110, 82)]
+RAIL = ink(38, 38, 36)
+CUP = [ink(48, 52, 44), ink(40, 44, 38)]
+MASK = [ink(26, 28, 28), ink(34, 36, 36)]
+FRAME = ink(20, 20, 20)
+LENS = [ink(66, 104, 112), ink(120, 164, 168)]
+SKIN = [ink(158, 124, 98), ink(146, 112, 88)]
+
+
+def head(x, y, z):
+    """A balaclava with goggles, which catch the light."""
+    if z < 50:
+        return pick(MASK) if rounded(x, y, 0, -0.4, 2.4, 2.4, 2) else 0
+    if not rounded(x, y, 0, 0, 3.7, 4.0, 2.6):
+        return FRAME if 4 <= y < 5 and 54 <= z < 57 and abs(x + 0.5) < 3.4 else 0
+    if 54 <= z < 57 and y >= 3:
+        if abs(x + 0.5) > 3.2:
+            return FRAME
+        return LENS[1] if z == 56 and x < 0 else LENS[0]
+    if z in (54, 55, 56):
+        return FRAME                                                  # their strap
+    if z == 53 and y >= 3 and abs(x + 0.5) < 2.5:
+        return pick(SKIN)
+    return pick(MASK)
+
+
+def combat_helmet(x, y, z):
+    """High over the ears, with rails, a mount in front, and a headset below."""
+    side = abs(x + 0.5)
+    if 53 <= z < 57 and 3.9 < side < 5.6 and -2 <= y < 2:
+        return pick(CUP)
+    if rounded(x, y, 0, 0, 3.8, 4.1, 2.6) and z < 60:
+        return 0
+    low = 57 if y > -2 else 55
+    r = 4.9 - max(0, z - 59) * 0.7
+    if z < low or not rounded(x, y, 0, 0, r, r + 0.4, 2.4):
+        return 0
+    if z in (58, 59) and side > 4 and -4 <= y < 3:
+        return RAIL
+    if z in (59, 60, 61) and y >= 3 and side < 1.6:
+        return RAIL
+    if z == 57 or z == 55:
+        return pick(WEB)
+    return worn(x, y, z, SHELL, WEB, 0.12)
+
+
+def plate_carrier(x, y, z):
+    """Plates before and behind, magazines in front, and a radio."""
+    side = abs(x + 0.5)
+    if not rounded(x, y, 0, 0, 6.2, 3.95):
+        plate = side < 5.2 - max(0, z - 43) * 0.45 and 32 <= z < 47
+        if plate and (4 <= y < 5 or -5 <= y < -4):
+            if z in (34, 37, 40) and side < 4.6:
+                return pick(WEB)
+            return worn(x, y, z, CARRIER, b.GRIME, 0.06)
+        if 31 <= z < 38 and 5 <= y < 7 and side < 4.8:
+            if side < 0.6 or 1.6 < side < 2.0 or 3.0 < side < 3.6:
+                return 0
+            return MAG if z >= 36 else pick(POUCH)
+        if 40 <= z < 46 and 5 <= y < 7 and -5 <= x < -2:
+            return MAG if z < 45 or x == -4 else 0
+        if 33 <= z < 38 and 5.2 <= side < 7.8 and -3 <= y < 3:
+            return pick(CARRIER)                                      # round the sides
+    if 46 <= z < 49 and 2.4 < side < 5 and -5 <= y < 5 and not (z < 48 and abs(y + 0.5) < 4):
+        return pick(WEB)                                              # over the shoulders
+    return 0
+
+
+parts = [
+    Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(b.torso),
+    Part("plate_carrier", (-9, -5, 31), (9, 7, 49), (0, 0, 31), "torso").fill(plate_carrier),
+    Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso").fill(head),
+    Part("combat_helmet", (-6, -6, 53), (6, 7, 64), (0, 0, 57), "head").fill(combat_helmet),
+    *b.arm(-1), *b.arm(1),
+    *b.leg(-1), *b.leg(1),
+]
+
+
+def with_hands(parts):
+    """The gloves become parts of their own, which turn at the wrist."""
+    out = []
+    for part in parts:
+        out.append(part)
+        if not part.name.startswith("forearm"):
+            continue
+        side = part.name.split("_")[1]
+        x = int(part.joint[0])
+        own = Part(f"hand_{side}", part.low, (part.high[0], part.high[1], WRIST), (x, 0, WRIST), part.name, part.points)
+        own.cells[:] = part.cells[:, :, :WRIST - part.low[2]]
+        part.cells = part.cells[:, :, WRIST - part.low[2]:]
+        part.low = np.array([*part.low[:2], WRIST])
+        part.points = {}
+        out.append(own)
+    return out
+
+
+WRIST, HAND = 27, 24
+parts = with_hands(parts)
+
+# Both hands on the gun, which the right one holds by its grip and the left one from below. Where
+# the gun is says where the arms are: the grip, beside the right shoulder and ahead of it, in voxels
+# of the whole; then how far the muzzle is up and to the left, in degrees. All of it is as seen
+# from the torso.
+SHOULDER, UPPER, FORE = 47.0, 12.0, 35.0 - WRIST
+SUPPORT = np.array([0, 6.6, 0.4])                                     # of the left hand, from the grip
+ELBOWS = {"right": np.array([0.8, -0.5, -1.0]), "left": np.array([-0.5, 0.1, -1.0])}
+READY = (2.0, 8.0, 38.0, -28.0, 34.0)
+
+
+def about(axis, degrees):
+    a = np.radians(degrees)
+    out = np.eye(3)
+    u, v = (axis + 1) % 3, (axis + 2) % 3
+    out[u, u], out[u, v], out[v, u], out[v, v] = np.cos(a), -np.sin(a), np.sin(a), np.cos(a)
+    return out
+
+
+def turned(x, y, z):
+    """As the game does it: x, then y, then z."""
+    return about(2, z) @ about(1, y) @ about(0, x)
+
+
+def angles(m):
+    return np.degrees([np.arctan2(m[2, 1], m[2, 2]), np.arcsin(np.clip(-m[2, 0], -1, 1)), np.arctan2(m[1, 0], m[0, 0])])
+
+
+def reach(side, wrist, hand):
+    """The turns of an arm whose wrist is there, with the hand turned like that, or like the
+    forearm if it is None."""
+    shoulder = np.array([10.0 if side == "right" else -10.0, 0, SHOULDER])
+    way = wrist - shoulder
+    far = np.linalg.norm(way)
+    # The search for the left wrist begins too far away.
+    way, far = way / far, np.clip(far, UPPER - FORE + 0.1, UPPER + FORE - 0.05)
+    along = (UPPER ** 2 - FORE ** 2 + far ** 2) / (2 * far)
+    out = ELBOWS[side] - way * (ELBOWS[side] @ way)
+    elbow = shoulder + way * along + out / np.linalg.norm(out) * np.sqrt(UPPER ** 2 - along ** 2)
+    down, on = (elbow - shoulder) / UPPER, (wrist - elbow) / FORE
+    ahead = on - down * (on @ down)
+    ahead = ahead / np.linalg.norm(ahead)
+    upper = np.stack([np.cross(ahead, -down), ahead, -down], 1)
+    bend = np.degrees(np.arccos(np.clip(down @ on, -1, 1)))
+    fore = upper @ about(0, bend)
+    own = np.zeros(3) if hand is None else angles(fore.T @ hand)
+    return {f"arm_{side}": angles(upper), f"forearm_{side}": np.array([bend, 0, 0]), f"hand_{side}": own}
+
+
+def holding(gun):
+    """The turns of both arms, if the gun is there."""
+    grip, way = np.array(gun[:3]), turned(gun[3], 0, gun[4])
+    fist = way @ about(0, 90)                                         # at rest it points down
+    right = reach("right", grip + fist @ [0, 0, WRIST - HAND], fist)
+    # The left hand goes on as its forearm does, so the wrist is as far before it as that is long.
+    below = grip + way @ SUPPORT
+    wrist = below
+    for _ in range(30):
+        left = reach("left", wrist, None)
+        fore = turned(*left["arm_left"]) @ turned(*left["forearm_left"])
+        wrist = below + fore @ [0, 0, WRIST - HAND]
+    far = np.linalg.norm(wrist - [-10, 0, SHOULDER])
+    assert far < UPPER + FORE, ("the left arm is too short", gun, far)
+    return {**right, **left}
+
+
+def seen_from(torso, grip):
+    """The gun level and straight ahead of him, however the torso is turned."""
+    back = turned(*torso).T
+    way = back @ [0, 1, 0]
+    foot = np.array([0, 0, 28.0])
+    at = back @ (np.array(grip) - foot) + foot
+    return (*at, np.degrees(np.arcsin(way[2])), np.degrees(np.arctan2(-way[0], way[1])))
+
+
+def arms(keys, steps=1):
+    """Tracks for both arms from (part of the time, gun). In between they are worked out too, so
+    that no hand leaves the gun."""
+    tracks, last = {}, {}
+    for i, (at, gun) in enumerate(keys):
+        before = keys[i - 1] if i else (at, gun)
+        for step in range(1 if i else steps, steps + 1):
+            part = step / steps
+            mixed = [a + (c - a) * b.smooth(part) for a, c in zip(before[1], gun)]
+            for name, turns in holding(mixed).items():
+                if name in last:                                      # the short way round
+                    turns = turns + 360 * np.round((last[name] - turns) / 360)
+                last[name] = turns
+                tracks.setdefault(name, []).append((before[0] + (at - before[0]) * part, tuple(np.round(turns, 2))))
+    return tracks
+
+
+def carried(own, swing):
+    """The bandit's legs and body, with the gun held still but for a little sway."""
+    tracks = []
+    for track in own["tracks"]:
+        name = track["part"]
+        if "arm" in name:
+            continue
+        tracks.append(track)
+    x, y, z, up, left = READY
+    keys = []
+    for i in range(13):
+        by = np.sin(4 * np.pi * i / 12)
+        keys.append((i / 12, (x, y + swing * 0.12 * by, z - swing * 0.1 * by, up + swing * by, left)))
+    for name, turns in arms(keys).items():
+        tracks.append({"part": name, "keys": [[round(at * own["duration"], 4), list(v)] for at, v in turns]})
+    return {**own, "tracks": sorted(tracks, key=lambda t: t["part"])}
+
+
+walk = carried(b.walk, 1.5)
+run = carried(b.run, 4)
+# Aiming, the left shoulder comes ahead, and the head and feet stay where they were.
+LEANS = (-7, 0, -22)
+AIM = seen_from(LEANS, (5.0, 9.5, 44.5))
+KICKED = seen_from((-4, 0, -21), (5.0, 8.3, 45.2))
+KICKED = (*KICKED[:3], KICKED[3] + 5, KICKED[4])
+HALF = tuple((a + c) / 2 for a, c in zip(READY, AIM))
+stand = clip(3.2, {
+    "leg_left": [(0, (12, 4, 0)), (0.5, (10, 4, 0)), (1, (12, 4, 0))], "leg_right": [(0, (0, -5, 0)), (0.5, (2, -5, 0)), (1, (0, -5, 0))],
+    "shin_left": [(0, (-20, 0, 0)), (0.5, (-17, 0, 0)), (1, (-20, 0, 0))], "shin_right": [(0, (-10, 0, 0)), (0.5, (-13, 0, 0)), (1, (-10, 0, 0))],
+    "torso": [(0, (-6, 0, 0)), (0.5, (-4, 0, 0)), (1, (-6, 0, 0))],
+    "head": [(0, (2, 0, 0)), (0.3, (2, 0, 22)), (0.5, (2, 0, 22)), (0.8, (2, 0, -20)), (1, (2, 0, 0))],
+    **arms([(0, READY), (0.5, (*READY[:2], READY[2] + 0.5, *READY[3:])), (1, READY)], 3),
+}, None, True)
+startled = clip(0.35, {
+    "torso": [(0, (-5, 0, 0)), (0.4, (3, 0, -4)), (1, (-6, 0, -10))],
+    "head": [(0, (2, 0, 0)), (1, (4, 0, 10))],
+    "leg_left": [(0, (12, 4, 0)), (1, (24, 4, 10))], "leg_right": [(0, (0, -5, 0)), (1, (-10, -5, 10))],
+    "shin_left": [(0, (-20, 0, 0)), (1, (-30, 0, 0))], "shin_right": [(0, (-10, 0, 0)), (1, (-22, 0, 0))],
+    **arms([(0, READY), (0.3, READY), (1, HALF)], 6),
+}, {"torso": [(0, (0, 0, 0)), (1, (0, 0, -1))]})
+LEGS = {
+    "leg_left": [(0, (28, 5, 22))], "leg_right": [(0, (-6, -7, 22))],
+    "shin_left": [(0, (-32, 0, 0))], "shin_right": [(0, (-28, 0, 0))],
+}
+HEAD = (6, 7, 22)
+DOWN = {"torso": [(0, (0, 0, -1.8))]}
+aim = clip(0.7, {
+    "torso": [(0, (-6, 0, -10)), (0.35, LEANS), (1, LEANS)], "head": [(0, (4, 0, 10)), (0.35, HEAD), (1, HEAD)],
+    **arms([(0, HALF), (0.35, AIM), (1, AIM)], 6), **LEGS,
+}, DOWN)
+swing = clip(0.6, {"torso": [(0, LEANS)], "head": [(0, HEAD)], **arms([(0, AIM)]), **LEGS}, DOWN)
+shoot = clip(0.8, {
+    "torso": [(0, (-4, 0, -21)), (0.12, LEANS), (1, LEANS)],
+    "head": [(0, (4, 7, 21)), (0.12, HEAD), (1, HEAD)],
+    **arms([(0, KICKED), (0.12, AIM), (1, AIM)], 4), **LEGS,
+}, DOWN)
+hurt = clip(0.14, {
+    "torso": [(0, (9, 0, 10)), (1, (-4, 0, 0))], "head": [(0, (-12, 0, 8)), (1, (2, 0, 0))],
+    **arms([(0, (*READY[:3], READY[3] - 14, READY[4] + 8)), (1, READY)], 3),
+    "leg_left": [(0, (24, 4, 0)), (1, (12, 4, 0))], "shin_left": [(0, (-40, 0, 0)), (1, (-20, 0, 0))],
+    "leg_right": [(0, (8, -5, 0)), (1, (0, -5, 0))], "shin_right": [(0, (-28, 0, 0)), (1, (-10, 0, 0))],
+})
+
+if __name__ == "__main__":
+    pack = Path(sys.argv[1])
+    out = pack / "npcs/raider"
+    out.mkdir(parents=True, exist_ok=True)
+    b.vox(out / "raider.vox", [p.cells for p in parts])
+    rig = b.rig(parts)
+    for one in rig:
+        one["model"] = one["model"].replace("bandit.vox", "raider.vox")
+    clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=b.die)
+    (out / "raider.rig.json").write_text(json.dumps({"name": "Raider", "parts": rig, "clips": clips}, default=float))
+    for name in ("plate_carrier", "combat_helmet"):
+        part = next(p for p in parts if p.name == name)
+        folder = pack / "items" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        # The stash shows things from the right, and this one is only something from the front.
+        cells = np.rot90(part.cells, -1) if name == "plate_carrier" else part.cells
+        b.vox(folder / f"{name}.vox", [cells])
+        (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
+    print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

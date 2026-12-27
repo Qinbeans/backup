@@ -253,8 +253,8 @@ impl Weapon {
     /// What the rules have to know, with these things fitted, and with a number for the
     /// kind of what it is loaded with.
     pub fn rules(&self, fitted: &[Item], kind: u8) -> Result<player::Weapon> {
-        let changes = fitted.iter().map(|item| item.changes);
-        let faster = changes.fold(1.0, |all, Changes { shell_ms }| all * shell_ms);
+        let changes = Changes::together(fitted);
+        let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
         let stage = |i: usize| self.reload[i].ms;
         let (magazine, ammo, loading) = match &self.tube {
@@ -266,7 +266,7 @@ impl Weapon {
                     rounds: tube.holds,
                 };
                 let loading = Loading::Shells {
-                    each: steps((stage(0) as f32 * faster) as u32),
+                    each: changed(stage(0), changes.shell_ms),
                     pump: steps(stage(1)),
                 };
                 (magazine, shells, loading)
@@ -275,7 +275,7 @@ impl Weapon {
                 let magazine = Magazine::load(first)?;
                 let loading = Loading::Magazines {
                     out: steps(stage(0)),
-                    back_in: steps(stage(1)),
+                    back_in: changed(stage(1), changes.magazine_ms),
                     slide_forward: steps(stage(2)),
                 };
                 (
@@ -292,19 +292,22 @@ impl Weapon {
         );
         let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
         Ok(player::Weapon {
-            aim_steps: steps(self.handling.raise_ms),
-            draw: steps(self.handling.draw_ms),
+            aim_steps: changed(self.handling.raise_ms, changes.raise_ms),
+            draw: changed(self.handling.draw_ms, changes.draw_ms),
             stow: steps(self.handling.stow_ms),
             magazine,
             loading,
             modes: [mode(0), mode(1)],
             between_shots: steps(60_000 / self.fire.rounds_per_minute),
             recoil: Recoil {
-                up: angle(self.recoil.up),
-                side: angle(self.recoil.side),
+                up: angle(self.recoil.up * changes.recoil),
+                side: angle(self.recoil.side * changes.recoil),
                 recover: steps(self.recoil.recover_ms),
             },
-            spread: [angle(self.spread.hip), angle(self.spread.aimed)],
+            spread: [
+                angle(self.spread.hip * changes.hip),
+                angle(self.spread.aimed * changes.aimed),
+            ],
             pellets: ammo.pellets,
             damage: ammo.damage,
             pattern: angle(self.spread.pellets),

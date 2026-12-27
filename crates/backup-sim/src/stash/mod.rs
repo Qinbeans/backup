@@ -5,6 +5,7 @@ mod catalogue;
 mod fitting;
 mod packing;
 mod place;
+mod quick;
 
 pub use catalogue::{Catalogue, Item, Kind, Mount, Size};
 pub use packing::{Id, Packed, Refusal, Stash};

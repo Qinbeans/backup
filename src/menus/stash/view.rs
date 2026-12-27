@@ -20,9 +20,7 @@ const REFUSED: Color = Color::rgb(178, 40, 28);
 const REFUSAL: Color = Color::rgb(232, 96, 72);
 const SELECTED: Color = Color::rgb(168, 184, 152);
 /// Under the tiles, where it says what is wrong or what can be done.
-const SAID: (f32, f32) = (14.0, 222.0);
-/// The width of the longest name of something fitted, in pixels.
-const NAME: f32 = 72.0;
+pub const SAID: (f32, f32) = (14.0, 222.0);
 /// The worn guns in the lounge: how much larger than on their tiles, and where, from the
 /// right edge and the top.
 const LARGE: f32 = 2.0;
@@ -116,6 +114,27 @@ impl View {
         pointer: (f32, f32),
         width: f32,
     ) -> Vec<Words> {
+        let mut words = self.show_things(locker, drag, pointer, width);
+        if let Some(context) = &drag.context {
+            // Words are over all boxes.
+            words.retain(|words| !context.covers(words.at));
+            self.held.fill(grown(context.area(), 1.0), SELECTED);
+            for (i, (_, words)) in context.choices.iter().enumerate() {
+                let row = context.row(i);
+                let color = if row.holds(pointer) { GRID } else { EMPTY };
+                self.held.draw(row, color, words, LIGHT);
+            }
+        }
+        words
+    }
+
+    fn show_things(
+        &mut self,
+        locker: &Locker,
+        drag: &Drag,
+        pointer: (f32, f32),
+        width: f32,
+    ) -> Vec<Words> {
         self.clear();
         for grid in [Grid::Stash, Grid::Backpack] {
             self.grid(locker, grid);
@@ -181,6 +200,7 @@ impl View {
                         self.held.fill(within(area, place, locker), color);
                     }
                 }
+                Target::Across => {}
                 Target::Thing(gun) => {
                     if let Some(area) = covered(locker, gun) {
                         frame(&mut self.held, area, color);
@@ -227,26 +247,16 @@ impl View {
             let area = layout::mount(at);
             self.draw(grown(area, 1.0), GRID, "", GRID);
             self.draw(area, EMPTY, "", WORDS);
-            // Behind the words, which are longer than the locker is wide.
-            let beside = Area {
-                x: area.x + area.wide + 1.0,
-                wide: NAME,
-                ..area
-            };
-            self.draw(beside, EMPTY, "", WORDS);
-            // The place, or what is on it.
-            let mut fitted = locker.stash.fitted(gun);
-            let on = fitted.find(|(place, ..)| *place == at);
-            let on = on.map(|(.., packed)| looks(&packed.item.kind).name.to_owned());
-            let empty = on.is_none();
+            // The place, unless something is on it, which is drawn over this.
+            if locker.stash.fitted(gun).any(|(place, ..)| place == at) {
+                continue;
+            }
+            let mut name = mount.name.clone();
+            name[..1].make_ascii_uppercase();
             words.push(Words {
-                words: on.unwrap_or_else(|| {
-                    let mut name = mount.name.clone();
-                    name[..1].make_ascii_uppercase();
-                    name
-                }),
-                at: (area.x + area.wide + 5.0, area.y + 2.0),
-                color: if empty { WORDS } else { SELECTED },
+                words: name,
+                at: (area.x + 3.0, area.y + 2.0),
+                color: WORDS,
             });
         }
     }
@@ -284,7 +294,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     if let Some((target, why)) = drag.refused() {
         let on = match target {
             Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => name(gun),
-            Target::Place(_) => None,
+            Target::Place(_) | Target::Across => None,
         };
         let words = match why {
             Refusal::DoesNotFit => format!("It does not go on the {}", on.unwrap_or("gun")),
@@ -292,6 +302,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::Outside => "It would stick out".into(),
             Refusal::WrongSlot => "It is not worn there".into(),
             Refusal::NotEmpty => "There are still things in it".into(),
+            Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),
             Refusal::Unknown => return None,
         };

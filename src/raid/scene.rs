@@ -3,6 +3,7 @@ use std::str::FromStr;
 use anyhow::{Result, ensure};
 use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
+use backup_sim::health::Health;
 use backup_sim::level::rooms::test_room;
 use backup_sim::player::{BODY, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
@@ -23,6 +24,7 @@ use crate::audio::Sounds;
 use crate::config::keys;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
+use crate::content::pack;
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -104,6 +106,10 @@ pub struct Setup {
     /// Everything that is taken along. Without it, nothing can be taken home.
     pub pack: Option<Locker>,
     pub enemies: Vec<Appears>,
+    /// Who they are, in turns. The plain ones if it is empty.
+    pub who: Vec<String>,
+    /// In place of those: the waves of the factory, without the first so many.
+    pub waves: Option<usize>,
     pub start: Option<Start>,
     /// Open its menu at once.
     pub paused: bool,
@@ -122,6 +128,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         kit,
         pack,
         enemies,
+        who,
+        waves,
         start,
         paused,
         aiming,
@@ -142,14 +150,20 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     }
     let floor = room.spawn.y;
     let mut raid = Raid::new(room, chance, &kit.rules()?);
-    let cast = match enemies.is_empty() {
-        true => None,
-        false => Some(Cast::new(enemies.len())?),
+    let cast = match waves {
+        Some(skipped) => {
+            let factory = pack::Raid::load("factory")?;
+            Some(Cast::of_raid(&factory, skipped, chance)?)
+        }
+        None if enemies.is_empty() => None,
+        None => Some(Cast::new(enemies.len(), &who)?),
     };
     if let Some(cast) = &cast {
         let kinds = cast.kinds()?;
-        for (who, appears) in enemies.into_iter().enumerate() {
-            let kind = kinds[cast.which(who)];
+        if waves.is_some() {
+            raid = raid.with_waves(cast.waves(&kinds));
+        }
+        for (kind, appears) in kinds.iter().copied().zip(enemies) {
             raid = match appears {
                 Appears::Somewhere => raid.with_enemy(kind),
                 Appears::At { x, z, yaw } => {
@@ -160,7 +174,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
                 }
             };
         }
-        raid = raid.with_swarm(kinds);
+        raid = raid.with_flood(cast.flood(&kinds), cast.stays);
     }
 
     let (shader, manager) = (&stage.shader, &stage.manager);
@@ -200,6 +214,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             gate,
             glow: [0.0; 3],
             cast,
+            skipped: waves.unwrap_or(0) as u8,
             creatures,
             pain: Pain::default(),
             red: None,
@@ -261,6 +276,8 @@ struct Playing {
     /// How brightly the portal lights the hands.
     glow: [f32; 3],
     cast: Option<Cast>,
+    /// Waves that were left out.
+    skipped: u8,
     /// By their numbers in the rules.
     creatures: Vec<Creature>,
     pain: Pain,
@@ -284,7 +301,7 @@ struct Playing {
 }
 
 impl Playing {
-    /// The body within reach that is nearest. Those of the swarm are not worth it: whoever has
+    /// The body within reach that is nearest. Those of the flood are not worth it: whoever has
     /// time for that has had time to leave.
     fn body(&self) -> Option<u8> {
         let first = self.cast.as_ref()?.first;
@@ -315,6 +332,42 @@ impl Playing {
             }
             self.weapons.let_go();
             manager.set_mouse_captured(false);
+        }
+    }
+
+    /// Look at what the player has with them.
+    fn open_inventory(&mut self, manager: &Manager) {
+        let at = self.raid.snapshot().player.position;
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        if let Err(error) = search.look(at, manager) {
+            return self.stage.fail(error);
+        }
+        self.weapons.let_go();
+        manager.set_mouse_captured(false);
+    }
+
+    /// Use something from the backpack or from the floor, if it would help.
+    fn treat(&mut self) {
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        let Some((id, medicine)) = search.wanted() else {
+            return;
+        };
+        let player = self.raid.snapshot().player;
+        if self.raid.treat(medicine.rules()) {
+            search.used_up(id);
+            tracing::info!(event = events::PLAYER_TREATS, heals = medicine.heals);
+            let (_, volume) = self.stage.settings().volumes();
+            self.sounds.found(volume);
+        } else if player.treating.is_some() {
+            search.say("One thing at a time");
+        } else if player.health.left == Health::PERSON {
+            search.say("You are not hurt");
+        } else {
+            search.say("That takes a medkit");
         }
     }
 
@@ -355,7 +408,14 @@ impl Playing {
                 creature.has(part, still);
             }
         }
-        if input.back || manager.is_key_pressed(keys::SEARCH) {
+        self.treat();
+        let kept_up = self.search.as_mut().map(|search| search.keep_up(manager));
+        if let Some(Err(error)) = kept_up {
+            return self.stage.fail(error);
+        }
+        let list_closed = input.back && self.search.as_mut().is_some_and(Search::close_list);
+        let done = input.back || input.inventory || manager.is_key_pressed(keys::SEARCH);
+        if done && !list_closed {
             self.stop_search(manager);
         }
     }
@@ -406,6 +466,12 @@ impl Playing {
             && let Some(who) = self.body()
         {
             self.begin_search(who, manager);
+            return Keys::default();
+        }
+        let scripted = self.script.as_ref();
+        let scripted = scripted.is_some_and(|script| script.opens(step));
+        if scripted || manager.is_key_pressed(keys::INVENTORY) {
+            self.open_inventory(manager);
             return Keys::default();
         }
         if manager.is_key_pressed(keys::ESCAPE) {
@@ -502,6 +568,12 @@ impl Playing {
         self.sounds
             .step(before, &now, &events, command.fire, self.aim.yaw, volume);
         for event in events {
+            let event = match event {
+                Event::WaveComes { number } => Event::WaveComes {
+                    number: number + self.skipped,
+                },
+                event => event,
+            };
             self.effects.follow(&event, step);
             match event {
                 Event::Footstep { surface } => {
@@ -560,7 +632,13 @@ impl Playing {
                     let at = now.portal.map_or(Vec3::ZERO, |portal| portal.position);
                     tracing::info!(event = events::PORTAL_OPENED, x = at.x, z = at.z);
                 }
-                Event::SwarmComes => tracing::info!(event = events::SWARM_CAME),
+                Event::WaveComes { number } => {
+                    tracing::info!(event = events::WAVE_CAME, number);
+                }
+                Event::PortalCloses => {}
+                Event::PortalClosed => tracing::info!(event = events::PORTAL_CLOSED),
+                Event::FloodComes => tracing::info!(event = events::FLOOD_CAME),
+                Event::Treated => tracing::info!(event = events::PLAYER_TREATED),
                 Event::Escaped => {
                     tracing::info!(event = events::PLAYER_ESCAPED);
                     let manager = self.stage.manager.clone();
@@ -598,7 +676,7 @@ impl Playing {
                 creature.hide();
                 continue;
             };
-            // One of the swarm can take the place of a dead one.
+            // One of the flood can take the place of a dead one.
             let before = self.before.enemies[who].as_ref();
             let same = before.filter(|before| !before.is_dead() || now.is_dead());
             if same.is_none() {
@@ -621,7 +699,8 @@ impl Playing {
                 between(before.hands.raised(), now.hands.raised(), part)
             } else {
                 now.hands.raised()
-            } * (1.0 - fallen),
+            } * (1.0 - fallen)
+                * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
             aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
@@ -657,7 +736,10 @@ impl Playing {
                 None if is_searching => {
                     writing.clear();
                     let search = self.search.as_mut();
-                    let words = search.map(|search| search.show(self.pointer, width));
+                    let words = search.map(|search| {
+                        let treating = now.treating.map(|treating| treating.part());
+                        search.show(self.pointer, width, &now.health, treating)
+                    });
                     for Words { words, at, color } in words.unwrap_or_default() {
                         writing.plain(&words, at.0, at.1, color);
                     }
@@ -665,7 +747,14 @@ impl Playing {
                 None => match self.effects.said() {
                     Some(words) => writing.say(words),
                     None if can_search => writing.say("F  Search"),
-                    None => writing.clear(),
+                    None => match (now.treating, present.portal) {
+                        (Some(_), _) => writing.say("Patching up..."),
+                        (None, Some(portal)) if !portal.is_taken => {
+                            let left = (portal.left as f32 * STEP).ceil();
+                            writing.say(&format!("Way out: {left:.0} s"));
+                        }
+                        _ => writing.clear(),
+                    },
                 },
             }
         }
