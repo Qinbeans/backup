@@ -2,6 +2,7 @@
   "_": "One heavy lump. It goes through soft armour, and kicks more.",
   "id": "slug",
   "name": "Slug",
+  "description": "One big piece of lead. Turns a shotgun into something you aim.",
   "tags": ["ammo"],
   "price": 100,
   "calibre": "core:12g",

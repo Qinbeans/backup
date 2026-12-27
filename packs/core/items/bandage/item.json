@@ -2,6 +2,7 @@
   "_": "medicine: how much health it gives back in all, to what is hurt worst first, whether it helps a limb that has nothing left, and how long it takes.",
   "id": "bandage",
   "name": "Bandage",
+  "description": "Stops the worst of it. It will not bring back a limb that has nothing left.",
   "price": 40,
   "tags": ["medicine"],
   "model": "bandage.vox",

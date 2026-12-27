@@ -1,6 +1,7 @@
 {
   "id": "medkit",
   "name": "Medkit",
+  "description": "Enough to get a ruined limb working again, if nobody interrupts you.",
   "price": 260,
   "tags": ["medicine"],
   "model": "medkit.vox",

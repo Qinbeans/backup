@@ -21,6 +21,9 @@ pub struct Weapon {
     _schema: Option<String>,
     pub id: String,
     pub name: String,
+    /// What is said about it to whoever looks closer.
+    #[serde(default)]
+    pub description: String,
     /// What a new one costs.
     pub price: u32,
     #[serde(default)]

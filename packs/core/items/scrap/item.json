@@ -2,5 +2,6 @@
   "_": "Loot. It has no model yet.",
   "id": "scrap",
   "name": "Scrap",
+  "description": "Bent metal. Somebody pays for it by weight.",
   "price": 30
 }

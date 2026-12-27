@@ -1,6 +1,7 @@
 {
   "id": "short_shroud",
   "name": "Short shroud",
+  "description": "Leaves off everything that is not needed. Quicker in the hands.",
   "price": 220,
   "tags": ["attachment"],
   "model": "short_shroud.vox",

@@ -1,6 +1,7 @@
 {
   "id": "skinny_grip",
   "name": "Skinny grip",
+  "description": "A slim grip that comes out of the holster and up in one move.",
   "price": 150,
   "tags": ["attachment"],
   "model": "skinny_grip.vox",

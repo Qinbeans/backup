@@ -1,6 +1,7 @@
 {
   "id": "padded_jacket",
   "name": "Padded jacket",
+  "description": "Quilted work jacket. It takes the edge off, and that is all.",
   "price": 250,
   "tags": ["armour"],
   "model": "padded_jacket.vox",

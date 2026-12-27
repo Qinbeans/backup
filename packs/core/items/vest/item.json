@@ -1,6 +1,7 @@
 {
   "id": "vest",
   "name": "Vest",
+  "description": "Soft armour with a panel in front. Good against pistols, little else.",
   "price": 750,
   "tags": ["armour"],
   "model": "vest.vox",

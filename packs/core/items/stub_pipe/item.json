@@ -1,6 +1,7 @@
 {
   "id": "stub_pipe",
   "name": "Stub pipe",
+  "description": "Hardly a barrel at all. Quick, loud and best up close.",
   "price": 240,
   "tags": ["attachment"],
   "model": "stub_pipe.vox",

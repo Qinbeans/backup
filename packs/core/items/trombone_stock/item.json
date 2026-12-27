@@ -1,6 +1,7 @@
 {
   "id": "trombone_stock",
   "name": "Trombone stock",
+  "description": "Slides in and out. Quick to shoulder, if less steady.",
   "price": 300,
   "tags": ["attachment"],
   "model": "trombone_stock.vox",

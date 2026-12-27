@@ -1,6 +1,7 @@
 {
   "id": "combat_helmet",
   "name": "Combat helmet",
+  "description": "A proper helmet that takes far more than the plain one before it breaks.",
   "price": 900,
   "tags": ["armour"],
   "model": "combat_helmet.vox",

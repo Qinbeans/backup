@@ -2,6 +2,7 @@
   "extends": "core:shotgun_base",
   "id": "bernard",
   "name": "Bernard",
+  "description": "A pump shotgun without surprises. Quick to raise, loaded shell by shell.",
   "price": 1400,
   "model": "bernard.vox",
   "tube": {"holds": 5, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},

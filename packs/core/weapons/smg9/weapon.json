@@ -2,6 +2,7 @@
   "_": "Each shot kicks less than the G9's, but fifteen of them come in a second. The first mode is the one it starts in.",
   "id": "smg9",
   "name": "SMG9",
+  "description": "Fifteen shots a second and hardly any kick. Takes almost any part you can find.",
   "price": 1900,
   "tags": ["submachine_gun", "gun"],
   "model": "smg9.rig.json",

@@ -2,6 +2,7 @@
   "_": "Slower than sound, so much quieter, most of all with a silencer.",
   "id": "9mm_subsonic",
   "name": "9 mm subsonic",
+  "description": "Slower than sound, so there is no crack. Made for a silencer.",
   "tags": ["ammo"],
   "price": 100,
   "calibre": "core:9mm",

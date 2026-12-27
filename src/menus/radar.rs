@@ -73,6 +73,15 @@ impl Radar {
             }
         }
     }
+
+    /// Only the edge of another shape, to compare it with the one that is drawn.
+    pub fn outline(self, boxes: &mut Boxes, shares: &[f32], color: Color) {
+        for (a, b) in sides(&self.shape(shares)) {
+            for run in line(a, b) {
+                boxes.fill(run, color);
+            }
+        }
+    }
 }
 
 type Point = (f32, f32);

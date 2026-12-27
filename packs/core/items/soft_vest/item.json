@@ -1,6 +1,7 @@
 {
   "id": "soft_vest",
   "name": "Soft vest",
+  "description": "Thin enough to forget. Stops ordinary pistol rounds a little.",
   "price": 550,
   "tags": ["armour"],
   "model": "soft_vest.vox",

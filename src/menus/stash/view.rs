@@ -1,7 +1,9 @@
 use anyhow::Result;
+use backup_sim::health::Health;
 use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
+use super::card::Card;
 use super::digits;
 use super::drag::{Drag, Target};
 use super::layout::{self, Area, TILE};
@@ -36,7 +38,7 @@ const METAL: [u8; 3] = [34, 44, 38];
 const UNKNOWN: [u8; 3] = [38, 42, 40];
 
 /// Letters of raylib's font are at most this wide, in pixels.
-const LETTER: f32 = 6.5;
+pub const LETTER: f32 = 6.5;
 
 /// Words beside the tiles, and where they go.
 pub struct Words {
@@ -61,6 +63,9 @@ pub struct View {
     pictures: Pictures,
     held: Boxes,
     held_picture: Pictures,
+    card: Card,
+    /// What is left of the armour that is worn, during a raid.
+    pub armour: Option<Health>,
 }
 
 impl View {
@@ -96,6 +101,8 @@ impl View {
             numbers: Boxes::new(scene, Self::MOST_NUMBERS),
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker)?,
+            card: Card::new(scene),
+            armour: None,
         })
     }
 
@@ -111,6 +118,7 @@ impl View {
         self.pictures.clear();
         self.held.clear();
         self.held_picture.clear();
+        self.card.clear();
     }
 
     fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
@@ -153,6 +161,28 @@ impl View {
             }
         }
         words
+    }
+
+    /// The details of what is looked at closely, over all else. `words` are all that there are,
+    /// and those behind it go.
+    pub fn show_details(
+        &mut self,
+        locker: &Locker,
+        drag: &Drag,
+        width: f32,
+        words: &mut Vec<Words>,
+    ) {
+        let looked_at = drag.details().filter(|id| !locker.unknown.contains(id));
+        let Some((id, packed)) = looked_at.and_then(|id| Some((id, locker.stash.get(id)?))) else {
+            return;
+        };
+        let area = layout::area(&packed.item, packed.place, drag.selected, &locker.catalogue);
+        let Some(area) = area else { return };
+        let limb = placeholders::armour(&packed.item.kind).map(|armour| armour.limb.rules());
+        let is_worn = matches!(packed.place, Place::Worn(_));
+        let health = self.armour.as_ref().filter(|_| is_worn);
+        let left = limb.and_then(|limb| Some(health?.armour(limb).holds));
+        self.card.show(locker, id, area, width, left, words);
     }
 
     fn show_things(

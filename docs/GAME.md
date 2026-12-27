@@ -396,12 +396,21 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 
 ### Showing stats
 
-Decided: a gun's stats are shown as a **radar diagram**, in the stash and the lounge. The rest is
-a proposal.
+Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
+rest the pointer on a thing for a second, or right-click it and choose "Details".
+
+- **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
+  they change and whether that is good, and the rest has a description.
+- **Armour** has four axes: how much of a hit it stops, its rating, how long it lasts and how light it
+  is. In a raid it says what is left of the one that is worn.
+- **Not for what has not been found yet**, on a body that is still being searched.
+
+How the diagram of a gun works:
 
 - Six axes, always in the same places so that a shape can be learnt: damage, range, fire
   rate, handling, control (of recoil) and capacity. Further out is always better.
-- **Two guns can be laid over each other:** yours filled, the other as an outline.
+- **Two can be laid over each other:** the one that is looked at filled, the one that is worn as an
+  outline. That goes for armour too.
 - **Worked out from the gun's own data**, with what is fitted and loaded, never typed in by
   hand. So the diagram cannot disagree with the gun, and guns from other packs get one too.
 - The scale is fixed, not stretched to the best gun you own. Exact numbers are shown beside it.
@@ -503,8 +512,8 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   that types itself in quickly; a blinking cursor; clicks and a hum. It never makes you wait.
 - **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
   of each thing, and the chosen one is shown large beside it, turning slowly, with its size in tiles
-  and its price; magazines and rounds are their still pictures. A radar diagram for guns is still to
-  come.
+  and its price; magazines and rounds are their still pictures. The details that the stash shows are
+  still to come here.
 - **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
   from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
   line by line, quickly. Things keep enough of their own colour to be told apart.

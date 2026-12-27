@@ -1,6 +1,7 @@
 {
   "id": "hush_can",
   "name": "Hush can",
+  "description": "Swallows most of the noise and all of the flash. Best with subsonic rounds.",
   "price": 850,
   "tags": ["attachment"],
   "model": "hush_can.vox",

@@ -2,6 +2,7 @@
   "_": "A hard core, which makes a small hole.",
   "id": "9mm_armour_piercing",
   "name": "9 mm armour piercing",
+  "description": "A hard core that goes through plates and leaves a smaller hole.",
   "tags": ["ammo"],
   "price": 180,
   "calibre": "core:9mm",

@@ -1,6 +1,7 @@
 {
   "id": "hoagie_grip",
   "name": "Hoagie grip",
+  "description": "A fat, soft grip that fills the hand.",
   "price": 140,
   "tags": ["attachment"],
   "model": "hoagie_grip.vox",

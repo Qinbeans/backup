@@ -2,5 +2,6 @@
   "_": "Loot. It has no model yet.",
   "id": "wiring",
   "name": "Wiring",
+  "description": "Copper, pulled out of a wall. Always wanted.",
   "price": 70
 }

@@ -1,6 +1,7 @@
 {
   "id": "heavy_suit",
   "name": "Heavy suit",
+  "description": "Plates all around. Almost nothing gets through, and you will not run in it.",
   "price": 4500,
   "tags": ["armour"],
   "model": "heavy_suit.vox",

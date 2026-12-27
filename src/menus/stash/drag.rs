@@ -11,6 +11,9 @@ use crate::menus::input::Input;
 /// Seconds for which it says why something was refused.
 const SAID_FOR: f32 = 2.5;
 
+/// Seconds for which the pointer rests on something until its details are shown.
+const RESTS: f32 = 1.0;
+
 /// Something held with the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Held {
@@ -40,8 +43,14 @@ pub struct Drag {
     pub selected: Option<Id>,
     /// What stays where it is.
     pub fixed: BTreeSet<Id>,
+    /// What has not been found yet.
+    pub unknown: BTreeSet<Id>,
     /// What can be done with something, while that is asked.
     pub context: Option<Context>,
+    /// What the pointer rests on, and for how many seconds.
+    rests: Option<(Id, f32)>,
+    /// What the player asked for the details of. They stay until the next click.
+    asked: Option<Id>,
     /// During a raid some things can be used.
     pub in_raid: bool,
     /// What the player wants to use now.
@@ -71,6 +80,37 @@ impl Drag {
         }
     }
 
+    /// The thing whose details are to be shown.
+    pub fn details(&self) -> Option<Id> {
+        if self.held.is_some() || self.context.is_some() {
+            return None;
+        }
+        let rests = self.rests.filter(|(_, time)| *time >= RESTS);
+        self.asked.or(rests.map(|(id, _)| id))
+    }
+
+    /// Whether a list or a panel is open that has to be closed first.
+    pub fn asks(&self) -> bool {
+        self.context.is_some() || self.asked.is_some()
+    }
+
+    /// Close that. Returns whether there was one.
+    pub fn close(&mut self) -> bool {
+        let was_open = self.asks();
+        (self.context, self.asked) = (None, None);
+        was_open
+    }
+
+    fn rest(&mut self, input: &Input, stash: &Stash, catalogue: &Catalogue, delta: f32) {
+        let under = self.under(input.pointer, stash, catalogue);
+        let under = under.filter(|id| !self.unknown.contains(id));
+        let is_busy = input.click || input.context || self.held.is_some() || self.context.is_some();
+        self.rests = match (under, self.rests) {
+            (Some(id), Some((same, time))) if id == same && !is_busy => Some((id, time + delta)),
+            (under, _) => under.map(|id| (id, 0.0)),
+        };
+    }
+
     /// Returns whether something was moved. `delta` is the time since the last frame.
     pub fn update(
         &mut self,
@@ -81,6 +121,11 @@ impl Drag {
     ) -> bool {
         let refused = self.refused.map(|(to, why, left)| (to, why, left - delta));
         self.refused = refused.filter(|(.., left)| *left > 0.0);
+        self.rest(input, stash, catalogue, delta);
+        let had_asked = (input.click || input.context) && self.asked.take().is_some();
+        if had_asked && input.click {
+            return false;
+        }
         if input.click || input.context {
             self.work = None;
         }
@@ -102,7 +147,7 @@ impl Drag {
             self.held = None;
             self.refused = None;
             let under = self.under(input.pointer, stash, catalogue);
-            let id = under.filter(|id| !self.fixed.contains(id));
+            let id = under.filter(|id| !self.unknown.contains(id));
             let (at, width, in_raid) = (input.pointer, input.width, self.in_raid);
             self.context = id
                 .and_then(|id| Context::new(id, at, width, stash, catalogue, &self.fixed, in_raid));
@@ -201,6 +246,7 @@ impl Drag {
         match choice {
             Choice::Use => self.uses = Some(id),
             Choice::Look => self.selected = Some(id),
+            Choice::Details => self.asked = Some(id),
             Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
             Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
             _ => {}
@@ -217,7 +263,7 @@ impl Drag {
         if let Choice::Fit(gun) = choice {
             self.selected = Some(gun);
         }
-        !matches!(choice, Choice::Use | Choice::Look)
+        !matches!(choice, Choice::Use | Choice::Look | Choice::Details)
     }
 
     /// What the player has just chosen to use.
@@ -476,12 +522,12 @@ mod tests {
         let middle = |(_, area): &(String, layout::Area)| (area.x + 5.0, area.y + 5.0);
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 0, 4), true);
-        assert_eq!(names(&rows), ["Put on"], "the backpack");
-        assert!(press(&mut locker, middle(&rows[0]), false).0);
+        assert_eq!(names(&rows), ["Details", "Put on"], "the backpack");
+        assert!(press(&mut locker, middle(&rows[1]), false).0);
         assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 3, 4), true);
-        assert_eq!(names(&rows), ["Use", "Take"], "the medkit");
+        assert_eq!(names(&rows), ["Use", "Details", "Take"], "the medkit");
         let (moved, rows, used) = press(&mut locker, middle(&rows[0]), false);
         assert!(!moved && rows.is_empty());
         let kind = &locker.stash.get(used.unwrap()).unwrap().item.kind;
@@ -489,7 +535,7 @@ mod tests {
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 6, 7), true);
         let words = names(&rows);
-        assert_eq!(words[0], "Take", "the red dot");
+        assert_eq!(words[1], "Take", "the red dot");
         assert!(words.contains(&"Fit to the G9".to_owned()), "{words:?}");
         let (moved, rows, _) = press(&mut locker, (1.0, 1.0), false);
         assert!(!moved && rows.is_empty(), "a click beside it closes it");
@@ -728,5 +774,83 @@ mod tests {
         raid.update(&right, &mut locker.stash, &locker.catalogue, 0.1);
         let choices = raid.context.unwrap().choices;
         assert!(choices.iter().all(|(choice, _)| *choice != Choice::Discard));
+    }
+
+    fn with_worn_gun() -> Locker {
+        let locker = Locker::unsaved().unwrap();
+        assert!(locker.worn(Slot::FirstWeapon).is_some());
+        locker
+    }
+
+    #[test]
+    fn details_come_after_a_second_and_go_with_the_pointer() {
+        let mut locker = with_worn_gun();
+        let mut drag = Drag::default();
+        let mut wait = |drag: &mut Drag, pointer, seconds| {
+            let input = Input {
+                pointer,
+                width: 427.0,
+                ..Input::default()
+            };
+            let (stash, catalogue) = (&mut locker.stash, &locker.catalogue);
+            drag.update(&input, stash, catalogue, seconds);
+            drag.details()
+        };
+        let gun = worn(Slot::FirstWeapon);
+        assert_eq!(wait(&mut drag, gun, 0.6), None, "it has just come there");
+        assert_eq!(wait(&mut drag, gun, 0.6), None);
+        let near = (gun.0 + 2.0, gun.1);
+        assert!(
+            wait(&mut drag, near, 0.6).is_some(),
+            "still on the same thing"
+        );
+        assert_eq!(wait(&mut drag, (2.0, 2.0), 5.0), None);
+        assert_eq!(wait(&mut drag, gun, 5.0), None, "a new second starts");
+
+        let id = drag.under(gun, &locker.stash, &locker.catalogue).unwrap();
+        drag.unknown.insert(id);
+        for _ in 0..3 {
+            let input = Input {
+                pointer: gun,
+                width: 427.0,
+                ..Input::default()
+            };
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 5.0);
+        }
+        assert_eq!(drag.details(), None, "it has not been found yet");
+    }
+
+    #[test]
+    fn asked_for_details_stay_until_the_next_click() {
+        let mut locker = with_worn_gun();
+        let mut drag = Drag::default();
+        let gun = worn(Slot::FirstWeapon);
+        let id = drag.under(gun, &locker.stash, &locker.catalogue).unwrap();
+        // Even what cannot be moved can be looked at.
+        drag.fixed.insert(id);
+        let mut go = |drag: &mut Drag, pointer, context, click| {
+            let input = Input {
+                pointer,
+                context,
+                click,
+                width: 427.0,
+                ..Input::default()
+            };
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1)
+        };
+        go(&mut drag, gun, true, false);
+        let context = drag.context.clone().unwrap();
+        let choices: Vec<_> = context.choices.iter().map(|(choice, _)| choice).collect();
+        assert_eq!(choices, [&Choice::Details, &Choice::Look]);
+        let row = context.row(0);
+        let row = (row.x + 5.0, row.y + 5.0);
+        assert!(!go(&mut drag, row, false, true));
+        assert_eq!(drag.details(), Some(id));
+        go(&mut drag, (2.0, 2.0), false, false);
+        assert_eq!(drag.details(), Some(id), "wherever the pointer is");
+        assert!(drag.asks());
+        go(&mut drag, (2.0, 2.0), false, true);
+        assert_eq!(drag.details(), None);
+        assert!(!drag.close(), "nothing is open");
     }
 }

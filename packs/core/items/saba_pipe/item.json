@@ -1,6 +1,7 @@
 {
   "id": "saba_pipe",
   "name": "Saba long pipe",
+  "description": "A longer barrel for the Saba. Tighter and faster, but clumsy in corridors.",
   "price": 340,
   "tags": ["attachment"],
   "model": "saba_pipe.vox",

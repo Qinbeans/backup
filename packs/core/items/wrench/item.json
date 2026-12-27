@@ -1,6 +1,7 @@
 {
   "id": "wrench",
   "name": "Wrench",
+  "description": "Heavy, rusty and still better than most tools down here.",
   "price": 50,
   "model": "wrench.vox"
 }

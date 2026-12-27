@@ -1,0 +1,521 @@
+//! What there is to know about a thing: its numbers as they are in the pack, with what is
+//! fitted to it counted in, and the shape that they make on a radar diagram.
+
+use anyhow::Result;
+use backup_sim::STEP_RATE;
+use backup_sim::player::Loading;
+use backup_sim::stash::{Id, Place};
+use backup_sim::utils::angle::Turn;
+
+use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon};
+use crate::content::placeholders::{self, Loads};
+use crate::storage::stash::Locker;
+
+/// The axes for each kind of thing. Further out is always better.
+const GUN: &[&str] = &["DMG", "RNG", "RATE", "HND", "CTL", "CAP"];
+const ROUND: &[&str] = &["DMG", "PEN", "SPD", "CTL"];
+const ARMOUR: &[&str] = &["STOP", "RTG", "LAST", "MOB"];
+
+/// What is at the end of an axis. These stay as they are, so that a shape always means the
+/// same, and nothing that there is goes past them.
+const DAMAGE: f32 = 180.0;
+/// Metres.
+const RANGE: f32 = 130.0;
+const RATE: f32 = 1000.0;
+/// Seconds until it is out and at the eye: at the middle, and at the end.
+const HANDLING: (f32, f32) = (1.6, 0.4);
+/// Degrees that a shot throws it up, at the middle.
+const KICK: f32 = 7.0;
+const CAPACITY: f32 = 40.0;
+const PENETRATION: f32 = 45.0;
+const SPEED: f32 = 550.0;
+/// Of what the gun kicks, at the middle and at the end.
+const ROUND_KICK: (f32, f32) = (1.3, 0.7);
+const LASTS: f32 = 180.0;
+/// Grams, at the middle, for the head and for the body.
+const HEAVIEST: (f32, f32) = (4_500.0, 18_000.0);
+
+/// Half as wide as somebody's body, in metres. Range is how far off every shot still lands
+/// on that.
+const BODY: f32 = 0.25;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    Plain,
+    Better,
+    Worse,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    pub axes: &'static [&'static str],
+    /// From 0 to 1 along each.
+    pub shares: Vec<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Number {
+    pub what: &'static str,
+    pub value: String,
+    pub tone: Tone,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Details {
+    pub name: String,
+    pub shape: Option<Shape>,
+    pub numbers: Vec<Number>,
+    pub about: String,
+}
+
+fn number(what: &'static str, value: impl Into<String>) -> Number {
+    Number {
+        what,
+        value: value.into(),
+        tone: Tone::Plain,
+    }
+}
+
+fn weight(grams: u32) -> Number {
+    let kilograms = grams as f32 / 1000.0;
+    let value = if grams < 1000 {
+        format!("{grams} g")
+    } else {
+        format!("{kilograms:.1} kg")
+    };
+    number("Weight", value)
+}
+
+/// How far along from one end to the other, which may be the smaller one.
+fn along((from, to): (f32, f32), at: f32) -> f32 {
+    ((at - from) / (to - from)).clamp(0.0, 1.0)
+}
+
+fn damage(pellets: u8, each: u16) -> String {
+    if pellets > 1 {
+        format!("{pellets} x {each}")
+    } else {
+        each.to_string()
+    }
+}
+
+impl Details {
+    /// `left` is what is left of a piece of armour, where that is known.
+    pub fn of(locker: &Locker, id: Id, left: Option<u16>) -> Result<Option<Self>> {
+        let Some(packed) = locker.stash.get(id) else {
+            return Ok(None);
+        };
+        let kind = packed.item.kind.as_str();
+        let mut grams = locker.catalogue.grams(&packed.item);
+        for (_, _, on) in locker.stash.fitted(id) {
+            grams += locker.catalogue.grams(&on.item);
+        }
+        let mut details = if placeholders::weapons().any(|gun| gun == kind) {
+            gun(locker, id)?
+        } else {
+            match placeholders::loads(kind) {
+                Some(Loads::Magazine(magazine, round)) => {
+                    in_magazine(&Magazine::load(magazine)?, round, packed.item.count)?
+                }
+                Some(Loads::Rounds(round)) => {
+                    let ammo = Ammo::load(round)?;
+                    let mut numbers = vec![number("Rounds", packed.item.count.to_string())];
+                    numbers.extend(of_round(&ammo));
+                    Self {
+                        shape: Some(shape_of_round(&ammo)),
+                        numbers,
+                        name: ammo.name,
+                        about: ammo.description,
+                    }
+                }
+                None => {
+                    let name = kind.strip_prefix("placeholder:").unwrap_or(kind);
+                    let item = Item::load(&format!("items/{name}"))?;
+                    let holds = locker.catalogue.kind(&packed.item).and_then(|k| k.holds);
+                    let mut details = plain(item, grams, left);
+                    if let Some(room) = holds {
+                        let room = format!("{} x {} tiles", room.wide, room.high);
+                        details.numbers.push(number("Room", room));
+                    }
+                    details
+                }
+            }
+        };
+        details.numbers.push(weight(grams));
+        Ok(Some(details))
+    }
+
+    /// What the player wears in the place where this one would go, to compare it with.
+    pub fn rival(locker: &Locker, id: Id) -> Option<Id> {
+        let packed = locker.stash.get(id)?;
+        let worn = locker.catalogue.kind(&packed.item)?.worn?;
+        if matches!(packed.place, Place::Worn(_)) {
+            return None;
+        }
+        let mut others = locker
+            .stash
+            .things()
+            .filter(|(_, other)| matches!(other.place, Place::Worn(slot) if slot.takes() == worn));
+        others.next().map(|(id, _)| id)
+    }
+}
+
+fn gun(locker: &Locker, id: Id) -> Result<Details> {
+    let Some(gun) = locker.gun(id) else {
+        anyhow::bail!("it has no model");
+    };
+    let weapon = Weapon::load(gun.folder)?;
+    let fitted = gun.fitted.values().map(|item| Item::load(item));
+    let fitted = fitted.collect::<Result<Vec<_>>>()?;
+    let rules = weapon.rules(&fitted)?;
+    let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
+    let degrees = |steps: u16| Turn::degrees(steps.into());
+
+    let magazine = match rules.loading {
+        Loading::Shells { .. } => Some(rules.magazine),
+        Loading::Magazines { .. } => locker.magazine_in(id)?,
+    };
+    // What is in it now, or else what it usually fires.
+    let loaded = magazine.map_or(rules.magazine.round, |magazine| magazine.round);
+    let round = rules.round(loaded);
+    let off = degrees(rules.spread[1]) + degrees(round.pattern);
+    let range = BODY / off.max(0.01).to_radians().tan();
+    let (each, reload) = match rules.loading {
+        // Firing again waits for the pump as well.
+        Loading::Shells { each, pump } => (
+            rules.between_shots.max(pump),
+            format!("{:.1} s a shell", seconds(each)),
+        ),
+        Loading::Magazines {
+            out,
+            back_in,
+            slide_forward,
+        } => (
+            rules.between_shots,
+            format!("{:.1} s", seconds(out + back_in + slide_forward)),
+        ),
+    };
+    let rate = 60.0 / seconds(each.max(1));
+    let ready = seconds(rules.draw + rules.aim_steps);
+    let kick = degrees(rules.recoil.up) * f32::from(round.kick) / 100.0;
+    let holds = magazine.map(|magazine| magazine.holds);
+
+    let shares = vec![
+        f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
+        range / RANGE,
+        rate / RATE,
+        along(HANDLING, ready),
+        1.0 - kick / KICK,
+        f32::from(holds.unwrap_or(0)) / CAPACITY,
+    ];
+    let numbers = vec![
+        number("Damage", damage(round.pellets, round.damage)),
+        number("Penetration", round.penetration.to_string()),
+        number("Range", format!("{range:.0} m")),
+        number("Rate", format!("{rate:.0} a min")),
+        number("Ready in", format!("{ready:.2} s")),
+        number("Kick", format!("{kick:.1} deg")),
+        number(
+            "Holds",
+            holds.map_or("no magazine".into(), |holds| holds.to_string()),
+        ),
+        number("Reload", reload),
+        number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
+    ];
+    Ok(Details {
+        name: weapon.name,
+        shape: Some(Shape { axes: GUN, shares }),
+        numbers,
+        about: weapon.description,
+    })
+}
+
+fn of_round(ammo: &Ammo) -> [Number; 4] {
+    let kick = (ammo.recoil - 1.0) * 100.0;
+    [
+        number("Damage", damage(ammo.pellets, ammo.damage)),
+        number("Penetration", ammo.penetration.to_string()),
+        number("Speed", format!("{} m/s", ammo.speed)),
+        number(
+            "Kick",
+            if kick.abs() < 0.5 {
+                "normal".into()
+            } else {
+                format!("{kick:+.0}%")
+            },
+        ),
+    ]
+}
+
+fn shape_of_round(ammo: &Ammo) -> Shape {
+    let shares = vec![
+        f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE,
+        f32::from(ammo.penetration) / PENETRATION,
+        f32::from(ammo.speed) / SPEED,
+        along(ROUND_KICK, ammo.recoil),
+    ];
+    Shape {
+        axes: ROUND,
+        shares,
+    }
+}
+
+fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> {
+    let ammo = Ammo::load(round)?;
+    let mut numbers = vec![number("Rounds", format!("{count} of {}", magazine.holds))];
+    let is_loaded = count > 0;
+    if is_loaded {
+        numbers.extend(of_round(&ammo));
+    }
+    let name = if is_loaded {
+        format!("{}, {}", magazine.name, ammo.name)
+    } else {
+        format!("{}, empty", magazine.name)
+    };
+    Ok(Details {
+        name,
+        shape: is_loaded.then(|| shape_of_round(&ammo)),
+        numbers,
+        about: magazine.description.clone(),
+    })
+}
+
+/// Armour, medicine, parts of guns, and whatever only has a description.
+fn plain(item: Item, grams: u32, left: Option<u16>) -> Details {
+    let mut numbers = Vec::new();
+    let mut shape = None;
+    if let Some(armour) = item.armour {
+        let (covers, heaviest) = match armour.limb {
+            Limb::Head => ("head", HEAVIEST.0),
+            Limb::Torso => ("body", HEAVIEST.1),
+            Limb::Arms => ("arms", HEAVIEST.1),
+            Limb::Legs => ("legs", HEAVIEST.1),
+        };
+        let lasts = match left {
+            Some(left) => format!("{left} of {}", armour.holds),
+            None => armour.holds.to_string(),
+        };
+        let is_worse = left.is_some_and(|left| left < armour.holds);
+        numbers.extend([
+            number("Covers", covers),
+            number("Stops", format!("{}%", armour.stops)),
+            number("Rating", armour.rating.to_string()),
+            Number {
+                tone: if is_worse { Tone::Worse } else { Tone::Plain },
+                ..number("Lasts", lasts)
+            },
+        ]);
+        let shares = vec![
+            f32::from(armour.stops) / 100.0,
+            f32::from(armour.rating) / PENETRATION,
+            f32::from(left.unwrap_or(armour.holds)) / LASTS,
+            1.0 - grams as f32 / heaviest,
+        ];
+        shape = Some(Shape {
+            axes: ARMOUR,
+            shares,
+        });
+    }
+    if let Some(medicine) = item.medicine {
+        numbers.extend([
+            number("Heals", medicine.heals.to_string()),
+            number("Takes", format!("{:.1} s", medicine.ms as f32 / 1000.0)),
+        ]);
+        if medicine.mends {
+            numbers.push(number("Mends", "ruined limbs"));
+        }
+    }
+    numbers.extend(changed(&item.changes));
+    Details {
+        name: item.name,
+        shape,
+        numbers,
+        about: item.description,
+    }
+}
+
+/// What a part does to its gun.
+fn changed(changes: &Changes) -> impl Iterator<Item = Number> {
+    // More of the first is better, and of all others worse.
+    let all = [
+        ("Base speed", changes.speed),
+        ("Kick", changes.recoil),
+        ("To aim", changes.raise_ms),
+        ("To draw", changes.draw_ms),
+        ("Aimed spread", changes.aimed),
+        ("Hip spread", changes.hip),
+        ("Magazine in", changes.magazine_ms),
+        ("Shell in", changes.shell_ms),
+        ("Noise", changes.loud),
+        ("Flash", changes.flash),
+    ];
+    let all = all.into_iter().enumerate();
+    all.filter_map(|(i, (what, by))| {
+        let percent = ((by - 1.0) * 100.0).round();
+        let is_better = (percent > 0.0) == (i == 0);
+        let tone = if is_better { Tone::Better } else { Tone::Worse };
+        let value = format!("{percent:+.0}%");
+        (percent != 0.0).then_some(Number { what, value, tone })
+    })
+}
+
+#[cfg(test)]
+pub mod tests {
+    use backup_sim::stash::{Grid, Size, Slot, Stash};
+
+    use super::*;
+
+    /// One of each kind that there is, and a helmet, a vest and a gun that are worn.
+    pub fn one_of_each() -> Locker {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.stash = Stash::new(Size::new(60, 60));
+        let catalogue = &locker.catalogue;
+        for (kind, _) in placeholders::tagged().unwrap() {
+            let item = catalogue.new_item(kind);
+            let added = locker.stash.add_anywhere(&item, Grid::Stash, catalogue);
+            let id = added.unwrap();
+            for (name, on) in placeholders::comes_with(kind).unwrap() {
+                placeholders::fit(&mut locker.stash, id, &name, on, catalogue).unwrap();
+            }
+        }
+        for (kind, slot) in [
+            ("placeholder:helmet", Slot::Helmet),
+            ("placeholder:soft_vest", Slot::Vest),
+            ("placeholder:bernard", Slot::FirstWeapon),
+        ] {
+            let id = find(&locker, kind);
+            locker
+                .stash
+                .put(id, Place::Worn(slot), &locker.catalogue)
+                .unwrap();
+        }
+        locker
+    }
+
+    fn find(locker: &Locker, kind: &str) -> Id {
+        let mut things = locker.stash.things();
+        let found = things.find(|(_, packed)| packed.item.kind == kind);
+        found.unwrap_or_else(|| panic!("no {kind}")).0
+    }
+
+    fn details(locker: &Locker, kind: &str) -> Details {
+        let id = find(locker, kind);
+        Details::of(locker, id, None).unwrap().unwrap()
+    }
+
+    fn value(details: &Details, what: &str) -> String {
+        let mut numbers = details.numbers.iter();
+        let found = numbers.find(|number| number.what == what);
+        found.unwrap_or_else(|| panic!("no {what}")).value.clone()
+    }
+
+    #[test]
+    fn everything_says_what_it_is_and_stays_on_the_diagram() {
+        let locker = one_of_each();
+        for (id, packed) in locker.stash.things() {
+            let details = Details::of(&locker, id, None).unwrap().unwrap();
+            let kind = &packed.item.kind;
+            assert!(details.about.len() > 20, "{kind} has no description");
+            assert!(details.numbers.iter().any(|n| n.what == "Weight"));
+            let Some(shape) = details.shape else {
+                assert!(
+                    locker
+                        .catalogue
+                        .kind(&packed.item)
+                        .unwrap()
+                        .rounds
+                        .is_none()
+                );
+                continue;
+            };
+            assert_eq!(shape.axes.len(), shape.shares.len());
+            for (axis, share) in shape.axes.iter().zip(&shape.shares) {
+                assert!((0.0..=1.0).contains(share), "{kind}: {axis} is {share}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_gun_shows_its_real_numbers() {
+        let locker = one_of_each();
+        let g9 = details(&locker, "placeholder:g9");
+        assert_eq!(value(&g9, "Damage"), "40");
+        assert_eq!(value(&g9, "Rate"), "400 a min");
+        assert_eq!(value(&g9, "Holds"), "15");
+        assert_eq!(value(&g9, "Reload"), "1.5 s");
+        assert_eq!(value(&g9, "Base speed"), "360 m/s");
+        let bernard = details(&locker, "placeholder:bernard");
+        assert_eq!(value(&bernard, "Damage"), "9 x 16");
+        // The pump is slower than the gun itself.
+        assert_eq!(value(&bernard, "Rate"), "106 a min");
+        let shares = |details: Details| details.shape.unwrap().shares;
+        let (g9, bernard) = (shares(g9), shares(bernard));
+        assert!(bernard[0] > g9[0] && bernard[1] < g9[1], "strong up close");
+    }
+
+    #[test]
+    fn what_is_fitted_changes_the_shape() {
+        let mut locker = one_of_each();
+        let gun = find(&locker, "placeholder:smg9");
+        let plain = Details::of(&locker, gun, None).unwrap().unwrap();
+        for part in ["placeholder:long_pipe", "placeholder:slanted_foregrip"] {
+            let part = find(&locker, part);
+            locker.stash.fit(part, gun, &locker.catalogue).unwrap();
+        }
+        let better = Details::of(&locker, gun, None).unwrap().unwrap();
+        assert_eq!(value(&plain, "Base speed"), "380 m/s");
+        assert_eq!(value(&better, "Base speed"), "403 m/s");
+        let (before, now) = (plain.shape.unwrap().shares, better.shape.unwrap().shares);
+        assert!(now[1] > before[1], "it reaches further");
+        assert!(now[3] < before[3], "it is slower to raise");
+        assert!(now[4] > before[4], "it kicks less");
+
+        let (magazine, _) = locker.stash.magazine_in(gun, &locker.catalogue).unwrap();
+        locker
+            .stash
+            .quick_move(magazine, &locker.catalogue)
+            .unwrap();
+        let empty = Details::of(&locker, gun, None).unwrap().unwrap();
+        assert_eq!(value(&empty, "Holds"), "no magazine");
+        assert_eq!(empty.shape.unwrap().shares[5], 0.0);
+    }
+
+    #[test]
+    fn armour_says_what_is_left_of_it() {
+        let locker = one_of_each();
+        let vest = find(&locker, "placeholder:vest");
+        let new = Details::of(&locker, vest, None).unwrap().unwrap();
+        assert_eq!(value(&new, "Lasts"), "45");
+        let used = Details::of(&locker, vest, Some(12)).unwrap().unwrap();
+        assert_eq!(value(&used, "Lasts"), "12 of 45");
+        assert!(used.shape.unwrap().shares[2] < new.shape.unwrap().shares[2]);
+    }
+
+    #[test]
+    fn a_part_says_what_it_does_and_whether_that_is_good() {
+        let locker = one_of_each();
+        let pipe = details(&locker, "placeholder:long_pipe");
+        let tone = |what| pipe.numbers.iter().find(|n| n.what == what).unwrap().tone;
+        assert_eq!(value(&pipe, "Base speed"), "+6%");
+        assert_eq!(tone("Base speed"), Tone::Better);
+        assert_eq!(value(&pipe, "To aim"), "+10%");
+        assert_eq!(tone("To aim"), Tone::Worse);
+        assert_eq!(tone("Aimed spread"), Tone::Better);
+    }
+
+    #[test]
+    fn something_else_is_compared_with_what_is_worn() {
+        let locker = one_of_each();
+        for (id, packed) in locker.stash.things() {
+            let rival = Details::rival(&locker, id);
+            let is_compared = ["placeholder:g9", "placeholder:vest", "placeholder:hard_hat"];
+            assert!(rival.is_some() || !is_compared.contains(&packed.item.kind.as_str()));
+            let is_worn = matches!(packed.place, Place::Worn(_));
+            assert!(!is_worn || rival.is_none());
+            if let Some(rival) = rival {
+                let kind = |id| locker.catalogue.kind(&locker.stash.get(id).unwrap().item);
+                assert_eq!(kind(id).unwrap().worn, kind(rival).unwrap().worn);
+            }
+        }
+    }
+}

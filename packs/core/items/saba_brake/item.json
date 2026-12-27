@@ -1,6 +1,7 @@
 {
   "id": "saba_brake",
   "name": "Saba brake",
+  "description": "Vents the blast sideways. Kicks less, and everyone hears it.",
   "price": 240,
   "tags": ["attachment"],
   "model": "saba_brake.vox",

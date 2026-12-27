@@ -18,7 +18,7 @@ use anyhow::{Context, Result, ensure};
 use crate::config::paths;
 
 pub use ammo::Ammo;
-pub use item::{Changes, Dot, Item, Medicine, armour};
+pub use item::{Armour, Changes, Dot, Item, Limb, Medicine, armour};
 pub use magazine::Magazine;
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;

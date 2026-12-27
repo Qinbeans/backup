@@ -1,6 +1,7 @@
 {
   "id": "long_pipe",
   "name": "Long pipe",
+  "description": "A longer barrel: faster rounds that land closer together, on a slower gun.",
   "price": 320,
   "tags": ["attachment"],
   "model": "long_pipe.vox",

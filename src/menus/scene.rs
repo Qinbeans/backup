@@ -192,6 +192,9 @@ impl Menu {
                 let mut words = words.unwrap_or_default();
                 let money = format!("{} {MONEY}", self.locker.money);
                 words.push(Words::plain(&money, MONEY_AT));
+                if let Some(view) = &mut self.view {
+                    view.show_details(&self.locker, &self.drag, input.width, &mut words);
+                }
                 return words;
             }
             Screen::Terminal(Tab::Character) => {
@@ -247,10 +250,10 @@ impl SceneBehavior for Menu {
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
         // A list at the pointer has it all to itself.
-        let asked = self.drag.context.is_some();
+        let asked = self.drag.asks();
         let outcome = match asked {
             true if input.back => {
-                self.drag.context = None;
+                self.drag.close();
                 None
             }
             true => None,

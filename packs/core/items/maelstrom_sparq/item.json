@@ -1,6 +1,7 @@
 {
   "id": "maelstrom_sparq",
   "name": "Maelstrom sparq",
+  "description": "Tiny, bright and quick to look through.",
   "price": 520,
   "tags": ["attachment"],
   "model": "maelstrom_sparq.vox",

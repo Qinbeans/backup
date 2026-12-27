@@ -27,7 +27,7 @@ pub struct Writing {
 
 impl Writing {
     /// Enough for the fullest screen.
-    const MOST: usize = 48;
+    const MOST: usize = 96;
 
     pub fn new(scene: &Scene) -> Self {
         // Before the words, which are drawn over them.

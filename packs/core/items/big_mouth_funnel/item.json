@@ -1,6 +1,7 @@
 {
   "id": "big_mouth_funnel",
   "name": "Big mouth funnel",
+  "description": "A flared well. The magazine finds its own way in.",
   "price": 160,
   "tags": ["attachment"],
   "model": "big_mouth_funnel.vox",

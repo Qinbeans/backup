@@ -2,6 +2,7 @@
   "_": "changes: what it multiplies on the gun that it is fitted to.",
   "id": "shell_holder",
   "name": "Shell holder",
+  "description": "Shells on the side of the gun, where the hand already is.",
   "price": 150,
   "tags": ["attachment"],
   "model": "shell_holder.vox",

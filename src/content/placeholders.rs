@@ -988,6 +988,14 @@ pub fn medicine(kind: &str) -> Option<pack::Medicine> {
     pack::Item::load(folder).ok()?.medicine
 }
 
+/// How it protects whoever wears it, if that is what it is for.
+pub fn armour(kind: &str) -> Option<pack::Armour> {
+    let folder = thing(kind)?
+        .model
+        .filter(|folder| folder.starts_with("items/"))?;
+    pack::Item::load(folder).ok()?.armour
+}
+
 /// What guns are loaded with, if that is what it is.
 pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads

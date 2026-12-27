@@ -1,6 +1,7 @@
 {
   "id": "shurfire_torch",
   "name": "Shurfire torch",
+  "description": "Clamps on the rail. Makes pointing from the hip a little easier.",
   "price": 210,
   "tags": ["attachment"],
   "model": "shurfire_torch.vox",

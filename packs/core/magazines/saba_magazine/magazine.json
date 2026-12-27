@@ -1,6 +1,7 @@
 {
   "id": "saba_magazine",
   "name": "Saba magazine",
+  "description": "Eight shells in a curved box. Bulky, and quicker than loading one by one.",
   "tags": ["magazine"],
   "price": 140,
   "calibre": "core:12g",

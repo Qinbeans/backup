@@ -1,6 +1,7 @@
 {
   "id": "heavy_helmet",
   "name": "Heavy helmet",
+  "description": "Thick, with a faceplate. Your neck pays for it.",
   "price": 1800,
   "tags": ["armour"],
   "model": "heavy_helmet.vox",

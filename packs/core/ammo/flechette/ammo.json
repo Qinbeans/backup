@@ -2,6 +2,7 @@
   "_": "Small steel darts, which go through all but the heaviest.",
   "id": "flechette",
   "name": "Flechette",
+  "description": "Small steel darts that slip through armour and do little each.",
   "tags": ["ammo"],
   "price": 200,
   "calibre": "core:12g",

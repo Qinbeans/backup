@@ -418,6 +418,7 @@ impl Search {
             .map_err(|why| anyhow!("there is no room for what is there: {why:?}"))?;
         self.pack.unknown = body.unknown.iter().map(|id| there[id]).collect();
         self.drag.fixed = self.kit.union(&self.pack.unknown).copied().collect();
+        self.drag.unknown.clone_from(&self.pack.unknown);
         self.drag.in_raid = true;
         let inside = body.inside.into_iter();
         self.inside
@@ -445,7 +446,7 @@ impl Search {
 
     /// Close the list at the pointer. Returns whether there was one.
     pub fn close_list(&mut self) -> bool {
-        self.drag.context.take().is_some()
+        self.drag.close()
     }
 
     /// What the player wants to use now. It is still there until it is [`Self::used_up`].
@@ -536,6 +537,7 @@ impl Search {
         self.wait = FINDS;
         self.pack.unknown.remove(&next);
         self.drag.fixed.remove(&next);
+        self.drag.unknown.remove(&next);
         let kind = &self.pack.stash.get(next)?.item.kind;
         Some(placeholders::looks(kind).name)
     }
@@ -616,6 +618,10 @@ impl Search {
                 at,
                 color,
             });
+        }
+        if let Some(view) = &mut self.view {
+            view.armour = Some(*health);
+            view.show_details(&self.pack, &self.drag, width, &mut words);
         }
         words
     }

@@ -2,6 +2,7 @@
   "_": "dot: its glass shows a light where the gun points. glass: how wide and high that is, in voxels.",
   "id": "red_dot",
   "name": "Red dot",
+  "description": "Small sight with a single dot. Look, and it is there.",
   "price": 380,
   "tags": ["attachment"],
   "model": "red_dot.vox",

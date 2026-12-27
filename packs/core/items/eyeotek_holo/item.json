@@ -1,6 +1,7 @@
 {
   "id": "eyeotek_holo",
   "name": "Eyeotek holo",
+  "description": "Wide window, with a ring around the dot. Easy to find in a hurry.",
   "price": 750,
   "tags": ["attachment"],
   "model": "eyeotek_holo.vox",

@@ -1,6 +1,7 @@
 {
   "id": "saba_rail_guard",
   "name": "Saba rail guard",
+  "description": "Metal instead of wood. Heavier in front, so it climbs less.",
   "price": 300,
   "tags": ["attachment"],
   "model": "saba_rail_guard.vox",

@@ -2,6 +2,7 @@
   "_": "The usual round.",
   "id": "9mm",
   "name": "9 mm ball",
+  "description": "The ordinary round. Does a bit of everything.",
   "tags": ["ammo"],
   "price": 60,
   "calibre": "core:9mm",

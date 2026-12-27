@@ -1,6 +1,7 @@
 {
   "id": "cheeky_stock",
   "name": "Cheeky stock",
+  "description": "Solid stock with a rest for the cheek. Takes a good part of the kick.",
   "price": 280,
   "tags": ["attachment"],
   "model": "cheeky_stock.vox",

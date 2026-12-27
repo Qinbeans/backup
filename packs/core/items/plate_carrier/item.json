@@ -1,6 +1,7 @@
 {
   "id": "plate_carrier",
   "name": "Plate carrier",
+  "description": "Hard plates front and back. Heavy, and worth it.",
   "price": 2200,
   "tags": ["armour"],
   "model": "plate_carrier.vox",

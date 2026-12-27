@@ -2,6 +2,7 @@
   "_": "Opens up in what it hits, and hardly gets through anything.",
   "id": "9mm_hollow_point",
   "name": "9 mm hollow point",
+  "description": "Opens up in flesh. Even a thin vest stops it.",
   "tags": ["ammo"],
   "price": 90,
   "calibre": "core:9mm",

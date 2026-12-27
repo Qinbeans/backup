@@ -1,6 +1,7 @@
 {
   "id": "timmy_trigger",
   "name": "Timmy trigger",
+  "description": "A short, light pull that does not drag the shot aside.",
   "price": 240,
   "tags": ["attachment"],
   "model": "timmy_trigger.vox",

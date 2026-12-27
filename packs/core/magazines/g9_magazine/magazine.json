@@ -1,6 +1,7 @@
 {
   "id": "g9_magazine",
   "name": "G9 magazine",
+  "description": "Fifteen rounds for the G9. Small enough to carry several.",
   "tags": ["magazine"],
   "price": 60,
   "calibre": "core:9mm",

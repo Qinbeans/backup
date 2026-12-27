@@ -221,6 +221,8 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
 - **Shotguns share an abstract base**, `core:shotgun_base`, so a new one states only its
   differences. The `ammo` holds the damage, not the gun.
 - **No made-up scores for the radar diagram.** The game works them out from the real numbers.
+- **Weapons, items, magazines and rounds have a `description`**, one or two short sentences that the
+  details of a thing end with. Up to about 90 letters fit.
 - **Paths stay inside the pack**, relative to the file, or `pack:path` for another pack.
   Never `..`.
 - **Data chooses and tunes; code acts.** An `npc` picks behaviours by name ("ambush from

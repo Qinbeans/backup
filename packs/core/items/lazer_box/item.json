@@ -1,6 +1,7 @@
 {
   "id": "lazer_box",
   "name": "Lazer box",
+  "description": "Shows where it points without looking down the sights.",
   "price": 420,
   "tags": ["attachment"],
   "model": "lazer_box.vox",

@@ -29,6 +29,8 @@ pub enum Choice {
     Fit(Id),
     /// Show what is on it.
     Look,
+    /// Show all that there is to know about it.
+    Details,
     /// Put loose rounds of this kind into it.
     Load(String),
     /// Take the rounds out of it.
@@ -64,6 +66,7 @@ impl Context {
         if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
             add(Choice::Use, "Use");
         }
+        add(Choice::Details, "Details");
         for (kind, count) in stash.rounds_for(id, fixed, catalogue) {
             // It is loaded from their side, and not they from it.
             if work::is_magazine(id, stash, catalogue) {
@@ -124,6 +127,10 @@ impl Context {
         }
         if !in_raid {
             add(Choice::Discard, "Throw away");
+        }
+        if fixed.contains(&id) {
+            // It can still be looked at.
+            choices.retain(|(choice, _)| matches!(choice, Choice::Details | Choice::Look));
         }
         let high = choices.len() as f32 * ROW;
         Some(Self {
@@ -187,7 +194,12 @@ pub fn choose(
     catalogue: &Catalogue,
 ) -> Result<(), Refusal> {
     match choice {
-        Choice::Use | Choice::Look | Choice::Load(_) | Choice::Unload | Choice::Discard => Ok(()),
+        Choice::Use
+        | Choice::Look
+        | Choice::Details
+        | Choice::Load(_)
+        | Choice::Unload
+        | Choice::Discard => Ok(()),
         Choice::DiscardForGood => stash.throw_away(id),
         Choice::Across => stash.quick_move(id, catalogue),
         Choice::Pack => stash.lay_down(id, Grid::Backpack, catalogue),

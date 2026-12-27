@@ -1,6 +1,7 @@
 {
   "id": "smg9_magazine",
   "name": "SMG9 magazine",
+  "description": "Thirty rounds, gone in two seconds if you let it.",
   "tags": ["magazine"],
   "price": 110,
   "calibre": "core:9mm",

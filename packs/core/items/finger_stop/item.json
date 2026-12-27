@@ -1,6 +1,7 @@
 {
   "id": "finger_stop",
   "name": "Finger stop",
+  "description": "A small hook, so the hand always lands in the same place.",
   "price": 90,
   "tags": ["attachment"],
   "model": "finger_stop.vox",

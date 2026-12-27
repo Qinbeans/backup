@@ -1,6 +1,7 @@
 {
   "id": "backpack",
   "name": "Backpack",
+  "description": "Room for what you find. Everything in it stays behind if you do.",
   "tags": ["backpack"],
   "price": 300,
   "model": "backpack.vox"

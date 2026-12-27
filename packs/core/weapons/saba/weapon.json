@@ -3,6 +3,7 @@
   "extends": "core:shotgun_base",
   "id": "saba",
   "name": "Saba",
+  "description": "A shotgun fed by a magazine, as fast as you can pull the trigger. It fights back.",
   "price": 2600,
   "model": "saba.rig.json",
   "magazines": ["core:saba_magazine"],
