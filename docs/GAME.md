@@ -190,8 +190,9 @@ floor; each enemy recognisable by ear; guns loud enough to be frightening. Music
 Decided by Ryan. There are two songs so far:
 
 - **The chant**, in Latin. A leader screams a question, a group shouts the answer, and it ends
-  with everybody as one. Boots stomping keep the beat, with one bass note under every stomp and
-  nothing else. Shouted, never sung: no melody, no choir, nothing like a church. It is defiant
+  with everybody as one. Boots stomping keep the beat, with a deep thud under every stomp that is
+  felt in the chest. Behind it, at most, a group of men humming one very low note. No other
+  instruments. Shouted, never sung: no melody, no choir, nothing like a church. It is defiant
   and at full power from start to end, and easy to follow. One leader and the same men all the
   way through.
 - **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
