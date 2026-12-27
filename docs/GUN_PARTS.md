@@ -21,7 +21,7 @@ found are in [research/2026-12-26-real-gun-parts.md](research/2026-12-26-real-gu
 Nothing here changes a gun's damage, which belongs to the round, or makes a gun fire automatically
 that did not before.
 
-## Submachine gun (roughly an APC9)
+## SMG9 (submachine gun, roughly an APC9)
 
 The first gun to get all of its parts: 30 places, 73 parts.
 
@@ -134,7 +134,7 @@ Each fits together by the rules above.
 | **Whisper** | Hushed barrel, folding stock, crisp trigger, rubber grip, rubber bumper | Long and calm, a cough and a click |
 | **Anvil** | Standard barrel and handguard, metal lower, adjustable stock, stubby grip, window sight, funnel, clamped 30s | Heavy and flat, hardly moves |
 
-## Pistol (roughly a Glock 19)
+## G9 (pistol, roughly a Glock 19)
 
 | Place | Parts | What the second one does |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Each fits together by the rules above.
 | Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
 
-## Shotgun M (roughly a Benelli M3)
+## Bernard (shotgun, roughly a Benelli M3)
 
 Its party trick is real: twist the ring at the end of the pump, and it changes between pump and
 semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it.
@@ -186,7 +186,7 @@ semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it.
 | Shell holder | None / side / on the stock | reload +++ / reload ++ |
 | Sling point | Factory / side plate (*invented*) | Puts the gun away faster |
 
-## Shotgun S (roughly a SPAS-12)
+## ADD (shotgun, roughly a SPAS-12)
 
 Hardly anybody makes parts for the real one, so most of these are versions the factory made.
 
@@ -199,7 +199,7 @@ Hardly anybody makes parts for the real one, so most of these are versions the f
 | Safety | Button / quick lever | handling + |
 | Buffer | Old rubber / new | Fewer jams |
 | Sight | Peep / rail for a red dot (*invented*) | handling + |
-| Pump, trigger, bolt, handle, follower, shell holder | Factory / one each (*invented*) | As on Shotgun M |
+| Pump, trigger, bolt, handle, follower, shell holder | Factory / one each (*invented*) | As on the Bernard |
 
 ## The satisfying ones
 
@@ -209,8 +209,8 @@ What owners talk about most is feel and sound, so these get their own sounds and
 2. **The folding charging handle:** pull it, and it tucks itself away.
 3. **The crisp trigger:** a short, clean click.
 4. **The funnel:** the magazine drops in without looking.
-5. **The ring on Shotgun M:** twist, and it is another gun.
-6. **The hook on Shotgun S:** ugly, famous, and nearly useless.
+5. **The ring on the Bernard:** twist, and it is another gun.
+6. **The hook on the ADD:** ugly, famous, and nearly useless.
 
 ## How sure we are
 
