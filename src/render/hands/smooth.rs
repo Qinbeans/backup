@@ -185,7 +185,11 @@ fn other(command: &mut Command) {
 fn kit(gun: &kit::Gun) -> Kit {
     Kit {
         weapons: [Some(gun.clone()), Some(gun.clone())],
-        magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
+        magazines: vec![
+            "core:g9_magazine",
+            "core:smg9_magazine",
+            "core:saba_magazine",
+        ],
         shells: vec!["core:00_buck"],
         armour: Vec::new(),
     }

@@ -1,0 +1,7 @@
+{
+  "id": "saba_pipe",
+  "name": "Saba long pipe",
+  "tags": ["attachment"],
+  "model": "saba_pipe.vox",
+  "changes": {"aimed": 0.8, "hip": 0.95, "raise_ms": 1.1, "draw_ms": 1.1}
+}

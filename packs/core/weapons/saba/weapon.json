@@ -1,0 +1,25 @@
+{
+  "_": "A shotgun as strong as the others, fed by a magazine: as fast as the trigger is pulled. It kicks harder, takes longer to reload and is rarely found.",
+  "extends": "core:shotgun_base",
+  "id": "saba",
+  "name": "Saba",
+  "model": "saba.rig.json",
+  "magazines": ["core:saba_magazine"],
+  "fire": {"rounds_per_minute": 260},
+  "recoil": {"up": 6.0, "side": 1.6, "jump": 13.0, "push": 0.043},
+  "reload": [
+    {"stage": "magazine_out", "ms": 900},
+    {"stage": "magazine_in", "ms": 1400},
+    {"stage": "slide_forward", "ms": 700}
+  ],
+  "check_ms": 1700,
+  "handling": {"held": [0.116, -0.170, -0.360], "eye": 0.31, "raise_ms": 390, "draw_ms": 800, "stow_ms": 550},
+  "places": {
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq"],
+    "barrel": ["core:saba_pipe"],
+    "muzzle": ["core:saba_brake"],
+    "handguard": ["core:saba_rail_guard"],
+    "stock": ["core:cheeky_stock", "core:trombone_stock"],
+    "grip": ["core:hoagie_grip", "core:skinny_grip"]
+  }
+}

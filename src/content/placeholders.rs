@@ -82,6 +82,16 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:saba_magazine",
+        name: "Saba magazine",
+        short: "Mag",
+        color: [88, 70, 58],
+        loads: Some(Loads::Magazine("core:saba_magazine")),
+        size: Size::new(1, 2),
+        starts: &[(8, 4), (9, 4)],
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:00_buck",
         name: "00 buck",
         short: "12g",
@@ -196,6 +206,18 @@ const THINGS: &[Thing] = &[
         worn: Some(Worn::Weapon),
         fed_by: Some("placeholder:00_buck"),
         starts: &[(0, 8)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba",
+        name: "Saba",
+        short: "Saba",
+        color: [84, 66, 56],
+        model: Some("weapons/saba"),
+        size: Size::new(5, 2),
+        worn: Some(Worn::Weapon),
+        fed_by: Some("placeholder:saba_magazine"),
+        starts: &[(0, 10)],
         ..PLAIN
     },
     Thing {
@@ -381,6 +403,35 @@ const THINGS: &[Thing] = &[
         short: "Sprq",
         color: [60, 60, 64],
         model: Some("items/maelstrom_sparq"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_brake",
+        name: "Saba brake",
+        short: "Brk",
+        color: [52, 52, 56],
+        model: Some("items/saba_brake"),
+        starts: &[(7, 6)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_pipe",
+        name: "Saba long pipe",
+        short: "Pipe",
+        color: [66, 66, 70],
+        model: Some("items/saba_pipe"),
+        size: Size::new(3, 1),
+        starts: &[(5, 10)],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:saba_rail_guard",
+        name: "Saba rail guard",
+        short: "Rail",
+        color: [58, 60, 62],
+        model: Some("items/saba_rail_guard"),
+        size: Size::new(2, 1),
+        starts: &[(5, 11)],
         ..PLAIN
     },
     Thing {
@@ -615,7 +666,11 @@ mod tests {
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
-            let places = if kind == "placeholder:smg9" { 11 } else { 1 };
+            let places = match kind {
+                "placeholder:smg9" => 11,
+                "placeholder:saba" => 6,
+                _ => 1,
+            };
             assert_eq!(mounts.len(), places, "{kind}");
         }
         assert!(!comes_with("placeholder:smg9").unwrap().is_empty());

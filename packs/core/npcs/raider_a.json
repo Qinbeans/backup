@@ -27,7 +27,9 @@
   "inventory": [
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine", "loot": 60},
-    {"item": "core:medkit", "loot": 50}
+    {"item": "core:medkit", "loot": 50},
+    {"item": "core:saba_magazine", "loot": 12},
+    {"item": "core:saba", "loot": 6}
   ],
   "health": {
     "head": 35,

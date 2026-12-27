@@ -627,6 +627,42 @@ mod tests {
     }
 
     #[test]
+    fn a_raider_now_and_then_has_a_saba_and_there_is_room_for_all_of_it() {
+        let npcs = [Npc::load("raider_a").unwrap()];
+        let has = |seed: u64, id: &str| npcs[0].loot(seed).any(|thing| thing.item == id);
+        let with = (0..1000).filter(|&seed| has(seed, "core:saba")).count();
+        assert!((20..120).contains(&with), "{with} of 1000");
+        let all =
+            (0..1_000_000).find(|&seed| npcs[0].loot(seed).count() == npcs[0].things().count());
+        // Or else one with everything that matters.
+        let most = |seed| {
+            [
+                "core:saba",
+                "core:saba_magazine",
+                "core:smg9_magazine",
+                "core:medkit",
+            ]
+            .iter()
+            .all(|id| has(seed, id))
+                && has(seed, "core:plate_carrier")
+                && has(seed, "core:combat_helmet")
+        };
+        let seed = all
+            .or_else(|| (0..10_000_000).find(|&seed| most(seed)))
+            .unwrap();
+        let mut search = search();
+        search.begin(0, &npcs[0], &holds(9, 9), seed).unwrap();
+        let found = find_all(&mut search);
+        assert!(found.contains(&"Saba") && found.contains(&"Saba magazine"));
+        put(&mut search, "saba", Place::Worn(Slot::SecondWeapon));
+        let mut found = search.close([None; 2]).unwrap();
+        let (_, armed) = found.weapons.pop().unwrap();
+        let armed = armed.unwrap();
+        assert_eq!(armed.gun, Gun::plain("weapons/saba"));
+        assert!(armed.loaded.magazine.unwrap().rounds <= 8);
+    }
+
+    #[test]
     fn a_gun_that_is_found_can_be_used_and_remembers_what_is_in_it() {
         let npcs = [Npc::load("raider_a").unwrap()];
         let chance = chance(&npcs);

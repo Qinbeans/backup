@@ -104,6 +104,20 @@ mod tests {
     }
 
     #[test]
+    fn a_saba_magazine_is_full_of_the_shells_there_are() {
+        let kit = Kit {
+            weapons: [Some(Gun::plain("weapons/saba")), None],
+            magazines: vec!["core:saba_magazine"],
+            ..Kit::default()
+        };
+        let rules = kit.rules().unwrap();
+        let saba = rules.weapons[0].unwrap();
+        let buck = pack::Ammo::load("core:00_buck").unwrap();
+        assert_eq!((saba.pellets, saba.damage), (buck.pellets, buck.damage));
+        assert!(rules.magazines.iter().eq([saba.magazine]));
+    }
+
+    #[test]
     fn shotguns_share_their_shells() {
         let holder = Gun::plain("weapons/add").with("side", "items/shell_holder");
         let kit = Kit {

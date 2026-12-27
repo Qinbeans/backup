@@ -10,6 +10,5 @@
     {"stage": "shell", "ms": 600},
     {"stage": "pump", "ms": 560}
   ],
-  "check_ms": 1300,
-  "places": {"side": ["core:shell_holder"]}
+  "check_ms": 1300
 }

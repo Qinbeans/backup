@@ -177,6 +177,11 @@ impl Weapon {
         }
     }
 
+    /// Whether it throws shells and not cases of brass, however it is loaded.
+    pub fn throws_shells(&self) -> bool {
+        self.tags.iter().any(|tag| tag == "shotgun")
+    }
+
     /// The ids of what it is loaded with.
     pub fn takes(&self) -> &[String] {
         match &self.tube {
@@ -277,7 +282,7 @@ impl Weapon {
                     back_in: changed(stage(1), changes.magazine_ms),
                     slide_forward: steps(stage(2)),
                 };
-                (magazine.rules()?, Ammo::load(&magazine.calibre)?, loading)
+                (magazine.rules()?, Ammo::load(magazine.ammo())?, loading)
             }
         };
         ensure!(
@@ -354,6 +359,28 @@ mod tests {
         };
         let quicker = rules("bernard", &["shell_holder"]);
         assert!(each(quicker) < each(bernard));
+    }
+
+    #[test]
+    fn the_saba_hits_like_the_other_shotguns_and_costs_more_to_keep_going() {
+        let (bernard, saba) = (rules("bernard", &[]), rules("saba", &[]));
+        assert_eq!(
+            (saba.pellets, saba.damage, saba.pattern),
+            (bernard.pellets, bernard.damage, bernard.pattern)
+        );
+        assert_eq!(saba.modes, [Some(player::Mode::Single), None]);
+        assert_eq!(saba.magazine.holds, 8);
+        assert!(saba.between_shots < bernard.between_shots);
+        assert!(saba.recoil.up > bernard.recoil.up);
+        let reload = |gun: &player::Weapon| match gun.loading {
+            Loading::Magazines {
+                out,
+                back_in,
+                slide_forward,
+            } => out + back_in + slide_forward,
+            Loading::Shells { .. } => panic!("it takes magazines"),
+        };
+        assert!(reload(&saba) > reload(&rules("smg9", &["smg9_irons"])));
     }
 
     #[test]

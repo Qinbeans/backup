@@ -15,6 +15,8 @@ pub struct Magazine {
     pub id: String,
     pub name: String,
     pub calibre: String,
+    /// What it is filled with, where that is not called like the calibre.
+    ammo: Option<String>,
     /// How many rounds.
     pub holds: u8,
 }
@@ -30,6 +32,11 @@ impl Magazine {
         ensure!(magazine.id == name, "{shown}: id is not the folder's name");
         ensure!(magazine.holds > 0, "{shown}: holds has to be more than 0");
         Ok(magazine)
+    }
+
+    /// The id of what is in it.
+    pub fn ammo(&self) -> &str {
+        self.ammo.as_deref().unwrap_or(&self.calibre)
     }
 
     /// A full one, as the rules know it.

@@ -1,0 +1,7 @@
+{
+  "id": "saba_brake",
+  "name": "Saba brake",
+  "tags": ["attachment"],
+  "model": "saba_brake.vox",
+  "changes": {"recoil": 0.85, "raise_ms": 1.05, "loud": 1.15, "flash": 1.2}
+}

@@ -121,6 +121,15 @@ A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pell
 }
 ```
 
+A shotgun may have `magazines` instead, as the Saba does. Where a calibre has no round of its own
+name, as 12 gauge has not, the magazine says in `ammo` what it is filled with:
+
+```json
+{"id": "saba_magazine", "name": "Saba magazine", "calibre": "core:12g", "ammo": "core:00_buck", "holds": 8}
+```
+
+A gun tagged `shotgun` throws shells when it is fired or pumped, and any other throws brass.
+
 A gun lists the `places` it has for attachments, with what fits each, and in `comes_with` what
 is fitted at first. The attachment says what it multiplies in `changes`, such as
 `{"shell_ms": 0.65}`. In `recoil`, `jump` and `push` are only what is seen of the gun: how far

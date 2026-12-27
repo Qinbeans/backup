@@ -73,8 +73,17 @@ fn steps(ms: u32) -> u16 {
     ((ms * STEP_RATE + 500) / 1000) as u16
 }
 
-/// What is heard while hands do something. `shells` is whether they go in one by one.
-fn during(stage: Stage, shells: bool) -> &'static [(&'static str, At)] {
+/// What a gun is like, as far as it is heard.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sounding {
+    /// Its shells go in one by one.
+    pub by_hand: bool,
+    /// It throws shells and not brass.
+    pub shells: bool,
+}
+
+/// What is heard while hands do something.
+fn during(stage: Stage, by_hand: bool) -> &'static [(&'static str, At)] {
     use At::{AfterStart, BeforeEnd};
     match stage {
         Stage::MagazineOut => &[("magazine_out", AfterStart(50))],
@@ -86,7 +95,7 @@ fn during(stage: Stage, shells: bool) -> &'static [(&'static str, At)] {
         ],
         Stage::Shell => &[("shell_in", BeforeEnd(128))],
         Stage::Pump => &[("pump", AfterStart(100))],
-        Stage::Check if shells => &[("look_over", AfterStart(50))],
+        Stage::Check if by_hand => &[("look_over", AfterStart(50))],
         Stage::Check => &[
             ("magazine_out", AfterStart(80)),
             ("magazine_in", BeforeEnd(200)),
@@ -197,19 +206,19 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
 }
 
 impl Cues {
-    /// What begins to sound at a step. `fire` is whether the trigger is held, and `shells`
-    /// which guns throw those and not brass.
+    /// What begins to sound at a step. `fire` is whether the trigger is held, and `guns`
+    /// what the two that are carried are like.
     pub fn step(
         &mut self,
         before: &Snapshot,
         now: &Snapshot,
         events: &[Event],
         fire: bool,
-        shells: [bool; 2],
+        guns: [Sounding; 2],
     ) -> Vec<Cue> {
         let hands = &now.player.hands;
         let out = hands.out();
-        let shells = shells.get(usize::from(out)).is_some_and(|shells| *shells);
+        let Sounding { by_hand, shells } = guns.get(usize::from(out)).copied().unwrap_or_default();
         let gun = |name| Cue::here(Source::Gun(out), name);
         let mut cues = others(before, now, events);
         for event in events {
@@ -225,7 +234,12 @@ impl Cues {
                 Event::Fired { weapon, last, .. } => {
                     self.pulled = true;
                     // The slide stays back only where there is a magazine.
-                    let name = if last && !shells { "fire_last" } else { "fire" };
+                    let by_hand = guns.get(usize::from(weapon)).is_some_and(|gun| gun.by_hand);
+                    let name = if last && !by_hand {
+                        "fire_last"
+                    } else {
+                        "fire"
+                    };
                     cues.push(Cue::here(Source::Gun(weapon), name));
                 }
                 Event::DryFired => {
@@ -276,7 +290,7 @@ impl Cues {
                 };
                 doing.done == at.clamp(1.min(last), last)
             };
-            let due = during(doing.stage, shells).iter();
+            let due = during(doing.stage, by_hand).iter();
             cues.extend(due.filter(|(_, at)| is_now(at)).map(|(name, _)| gun(name)));
         }
         self.waiting.retain(|&(due, cue)| {
@@ -307,19 +321,27 @@ mod tests {
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let kit = Kit {
             weapons: guns.map(|gun| Some(Gun::plain(gun))),
-            magazines: vec!["core:g9_magazine", "core:smg9_magazine"],
+            magazines: vec![
+                "core:g9_magazine",
+                "core:smg9_magazine",
+                "core:saba_magazine",
+            ],
             shells: vec!["core:00_buck"],
             armour: Vec::new(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
-        let shells = guns.map(|gun| gun.ends_with("bernard") || gun.ends_with("add"));
+        let sounding = guns.map(|gun| {
+            let by_hand = gun.ends_with("bernard") || gun.ends_with("add");
+            let shells = by_hand || gun.ends_with("saba");
+            Sounding { by_hand, shells }
+        });
         let (mut cues, mut heard) = (Cues::default(), Vec::new());
         for (command, count) in held {
             for _ in 0..*count {
                 let before = raid.snapshot();
                 let events: Vec<_> = raid.step(command).into_iter().collect();
                 let now = raid.snapshot();
-                let new = cues.step(&before, &now, &events, command.fire, shells);
+                let new = cues.step(&before, &now, &events, command.fire, sounding);
                 heard.extend(new.into_iter().map(|cue| (now.step, cue)));
             }
         }
@@ -388,6 +410,26 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_saba_throws_shells_and_is_racked() {
+        let held = [
+            (NOTHING, 80),
+            (FIRE, 2),
+            (NOTHING, 20),
+            (FIRE, 2),
+            (NOTHING, 20),
+        ];
+        let shots = [held.as_slice(); 4].concat();
+        let after = [(NOTHING, 60), (RELOAD, 5), (NOTHING, 260)];
+        let held = [shots, after.to_vec()].concat();
+        let heard = names(&hear(["weapons/saba", "weapons/g9"], &held));
+        let count = |name| heard.iter().filter(|heard| **heard == name).count();
+        assert_eq!((count("fire"), count("fire_last")), (7, 1), "{heard:?}");
+        assert_eq!((count("shell"), count("brass")), (8, 0));
+        let reload = ["magazine_out", "magazine_in", "slide_back", "slide_forward"];
+        assert!(heard.ends_with(&reload), "{heard:?}");
+    }
+
+    #[test]
     fn nothing_is_asked_for_that_the_pack_does_not_have() {
         let pack = paths::core_pack().unwrap();
         let held = |command: Command| (command, 30);
@@ -439,14 +481,15 @@ mod tests {
                 90,
             ),
         ];
-        let guns = ["g9", "smg9", "bernard", "add"];
+        let guns = ["g9", "smg9", "bernard", "add", "saba"];
         for (i, gun) in guns.iter().enumerate() {
-            let other = guns[(i + 1) % 4];
+            let other = guns[(i + 1) % guns.len()];
             let folder = |name| match name {
                 "g9" => "weapons/g9",
                 "smg9" => "weapons/smg9",
                 "bernard" => "weapons/bernard",
-                _ => "weapons/add",
+                "add" => "weapons/add",
+                _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);
             let in_folder = |name: &str| {
@@ -487,7 +530,7 @@ mod tests {
             let before = raid.snapshot();
             let events = raid.step(&NOTHING);
             let now = raid.snapshot();
-            for cue in cues.step(&before, &now, &events, false, [false; 2]) {
+            for cue in cues.step(&before, &now, &events, false, [Sounding::default(); 2]) {
                 if let Source::Enemy(who) | Source::EnemyGun(who) = cue.source {
                     let at = now.enemies[usize::from(who)].unwrap().position;
                     assert!(

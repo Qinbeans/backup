@@ -8,7 +8,7 @@ lives there, wave after wave. After each one the lift has power for a moment. Le
 what you found, or stay for one more? If you die, what you carried is gone. The radio says
 backup is on its way.
 
-**Status:** a first demo. There are menus, a stash to pack, four guns, and one room with two
+**Status:** a first demo. There are menus, a stash to pack, five guns, and one room with two
 bandits in it. Kill both and a way out opens. Take it, or see who comes when you stay.
 
 ## Development
