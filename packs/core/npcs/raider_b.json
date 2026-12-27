@@ -2,13 +2,14 @@
   "_": "See bandit_a.json for what everything means. fitted: what is on the gun, by the names of its places. tracks: it always knows where the player is. shots and between_ms: how many it fires one after another.",
   "id": "raider_b",
   "name": "Raider",
+  "experience": 100,
   "model": "raider/raider.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
   "tint": [0.82, 0.9, 1.0],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 70},
-    {"item": "core:plate_carrier", "part": "plate_carrier", "loot": 65}
+    {"item": "core:soft_vest", "part": "soft_vest", "loot": 65}
   ],
   "equipped": {
     "item": "core:smg9",
@@ -26,8 +27,9 @@
     "loot": 100
   },
   "inventory": [
+    {"item": "core:9mm_armour_piercing", "loot": 40, "count": [10, 25]},
     {"item": "core:smg9_magazine", "loot": 100},
-    {"item": "core:smg9_magazine", "loot": 60},
+    {"item": "core:smg9_magazine_hollow_point", "loot": 60},
     {"item": "core:bandage", "loot": 90},
     {"item": "core:bandage", "loot": 60}
   ],
@@ -62,6 +64,7 @@
     "wind_up_ms": 480,
     "recover_ms": 850,
     "damage": 12,
+    "penetration": 20,
     "hits": 34,
     "shots": 5,
     "between_ms": 70

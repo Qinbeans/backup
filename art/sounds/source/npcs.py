@@ -99,6 +99,13 @@ def die(seed):
     return b.add(0.86, b.clack(1050, 0.03, 0.6), 0.4).add(0.95, b.rattle(0.12, 900, 5200, 5), 0.14).hall(0.3, 0.16).y
 
 
+def round_click(seed):
+    """A round pushed under the lips of a magazine."""
+    b = Bench(0.16, seed)
+    b.add(0, b.scrape(0.030, 1400, 7200, 70, 0.4), 0.35)
+    return b.add(0.026, b.clack(2300, 0.007, 0.15), 1.0).y
+
+
 def rustle(seed):
     """Going through somebody's pockets."""
     b = Bench(0.6, seed)

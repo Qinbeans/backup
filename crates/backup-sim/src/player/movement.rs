@@ -48,7 +48,8 @@ impl Player {
         } else {
             WALK_SPEED
         };
-        let speed = usual * self.pace() * (1.0 - AIMING_SLOWS * self.hands.aimed());
+        let able = self.stats.speed(self.grams) as f32 / 100.0;
+        let speed = usual * able * self.pace() * (1.0 - AIMING_SLOWS * self.hands.aimed());
         let ahead = direction(command);
         let wanted = ahead * speed;
         let rate = if !self.stands {
@@ -179,6 +180,7 @@ fn direction(command: &Command) -> Vec3 {
 mod tests {
     use super::*;
     use crate::STEP_RATE;
+    use crate::character::Stats;
     use crate::level::Block;
     use crate::player::Loadout;
     use crate::player::hands::range::PISTOL;
@@ -230,6 +232,37 @@ mod tests {
             };
             let speed = second(command).0.velocity.length();
             assert!((speed - WALK_SPEED).abs() < 1e-3, "{command:?}: {speed}");
+        }
+    }
+
+    #[test]
+    fn a_heavy_pack_slows_down_and_agility_helps() {
+        let speed = |stats: [u8; 4], grams| {
+            let mut level = Level::filled([40, 5, 40], Block::Air);
+            level.spawn = Vec3::new(10.0, 0.0, 10.0);
+            let loadout = Loadout {
+                stats: Stats::new(stats).unwrap(),
+                grams,
+                ..Loadout::default()
+            };
+            let mut player = Player::new(&level, &loadout);
+            let command = Command {
+                forward: 1,
+                ..Command::default()
+            };
+            for _ in 0..STEP_RATE {
+                player.walk(&level, &command, false, &mut Vec::new());
+            }
+            player.velocity.length() / WALK_SPEED
+        };
+        for (stats, grams, expected) in [
+            ([3, 3, 3, 3], 13_000, 1.0),
+            ([3, 3, 3, 3], 23_000, 0.7),
+            ([8, 3, 3, 3], 23_000, 1.0),
+            ([3, 3, 10, 3], 0, 1.21),
+        ] {
+            let speed = speed(stats, grams);
+            assert!((speed - expected).abs() < 1e-3, "{stats:?}: {speed}");
         }
     }
 

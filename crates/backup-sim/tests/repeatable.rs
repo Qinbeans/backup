@@ -3,7 +3,7 @@
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
-    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Stage, Weapon,
+    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Round, Stage, Weapon,
 };
 use backup_sim::protocol::{Command, Event, Pace};
 use backup_sim::raid::Raid;
@@ -18,6 +18,19 @@ const MAGAZINE: Magazine = Magazine {
     kind: 0,
     holds: 15,
     rounds: 15,
+    round: 0,
+    id: None,
+};
+
+const BALL: Round = Round {
+    kind: 0,
+    pellets: 1,
+    pattern: 0,
+    damage: 40,
+    penetration: 20,
+    kick: 100,
+    speed: 360,
+    noise: 36,
 };
 
 /// One that takes magazines, and one that takes shells.
@@ -40,9 +53,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        pellets: 1,
-        pattern: 0,
-        damage: 40,
+        rounds: [Some(BALL), None, None, None],
         check: 60,
     };
     let pump = Weapon {
@@ -53,11 +64,21 @@ fn loadout() -> Loadout {
             kind: 0,
             holds: 5,
             rounds: 5,
+            round: 0,
+            id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },
         modes: [Some(Mode::Single), None],
-        pellets: 9,
-        pattern: 300,
+        rounds: [
+            Some(Round {
+                pellets: 9,
+                pattern: 300,
+                ..BALL
+            }),
+            None,
+            None,
+            None,
+        ],
         ..automatic
     };
     Loadout {
@@ -183,7 +204,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&11_119_452_142_446_392_155), 2_682_330_816_729_336_265)
+        (Some(&7_155_842_476_435_137_511), 2_682_330_816_729_336_265)
     );
 }
 
@@ -205,7 +226,11 @@ fn one_can_shoot_round_a_corner_by_leaning() {
         for _ in 0..40 {
             raid.step(&aim);
         }
-        let events = raid.step(&Command { fire: true, ..aim });
+        let mut events = raid.step(&Command { fire: true, ..aim });
+        // It takes a moment to get there.
+        for _ in 0..10 {
+            events.extend(raid.step(&aim));
+        }
         let hit = events.iter().find_map(|event| match event {
             Event::Struck { hit } => Some(hit.block),
             _ => None,

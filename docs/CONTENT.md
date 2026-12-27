@@ -19,10 +19,10 @@ flowchart LR
 | Kind | Holds |
 | --- | --- |
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
-| `ammo`, `magazine` | Damage, piercing, pellets, how many go on a tile, what fits what |
+| `ammo`, `magazine` | Damage, penetration, speed, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
 | `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers |
-| `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up |
+| `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `arena` | The level, spawn points, lift, lamps |
@@ -35,6 +35,7 @@ One folder for each thing, with everything it needs, so it can be copied or dele
 packs/core/
   pack.json
   weapons/g9/          weapon.json  g9.vox  g9.rig.json  sounds/fire_1.wav
+  ammo/slug/           ammo.json
   npcs/bandit_a.json   who somebody is; bandit_b.json is another with the same body
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
@@ -51,6 +52,7 @@ packs/core/
   "model": "g9.rig.json",
   "calibre": "core:9mm",
   "magazines": ["core:g9_magazine"],
+  "muzzle": {"round": "core:9mm", "speed": 360},
   "fire": {"modes": ["single"], "rounds_per_minute": 400},
   "recoil": {"up": 1.4, "side": 0.3, "recover_ms": 180},
   "spread": {"hip": 2.0, "aimed": 0.15},
@@ -94,6 +96,15 @@ seen on the gun, and whoever takes it gets them too:
 }
 ```
 
+Of rounds, and in a magazine, there can be some number between two, `"count": [6, 24]`. Without that
+there are as many as go on a tile or into it.
+
+A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
+tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds.
+`art/models/rounds/make.py` draws them.
+
+An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
+
 A raid is a list of waves. Of each group, `count` come, chosen from `of`. `together` are there at
 once, and one more every `every_s` seconds:
 
@@ -116,19 +127,47 @@ A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pell
   "id": "bernard",
   "name": "Bernard",
   "model": "bernard.vox",
-  "tube": {"holds": 5, "shells": ["core:00_buck"]},
+  "tube": {"holds": 5, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
+  "muzzle": {"round": "core:00_buck", "speed": 400},
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500}
 }
 ```
 
-A shotgun may have `magazines` instead, as the Saba does. Where a calibre has no round of its own
-name, as 12 gauge has not, the magazine says in `ammo` what it is filled with:
+A shotgun may have `magazines` instead, as the Saba does. A gun tagged `shotgun` throws shells when
+it is fired or pumped, and any other throws brass.
+
+### Rounds
+
+One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
+shotgun those that its `tube` names, and there is room for four kinds.
 
 ```json
-{"id": "saba_magazine", "name": "Saba magazine", "calibre": "core:12g", "ammo": "core:00_buck", "holds": 8}
+{
+  "id": "9mm_armour_piercing",
+  "name": "9 mm armour piercing",
+  "calibre": "core:9mm",
+  "pellets": 1,
+  "damage": 29,
+  "penetration": 38,
+  "speed": 440,
+  "pattern": 1.0,
+  "recoil": 1.1,
+  "loud": 1.1,
+  "stack": 50
+}
 ```
 
-A gun tagged `shotgun` throws shells when it is fired or pumped, and any other throws brass.
+`pattern`, `recoil` and `loud` multiply the gun's own. A gun's `muzzle` names its usual round and
+the `speed`, in metres a second, at which that leaves its barrel. A barrel part changes it with
+`speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
+as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
+metres a second, it is much quieter.
+
+### Armour
+
+An item with `armour` covers a `limb`. `stops` is the share of a hit it takes, in percent, `holds`
+how much damage it can take until it is broken, and `rating` what it is made to stop. See
+[GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 
 A gun lists the `places` it has for attachments, with what fits each, and in `comes_with` what
 is fitted at first. The attachment says what it multiplies in `changes`, such as

@@ -6,17 +6,18 @@ use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
 use super::drag::has_places;
 use super::layout::{self, Area};
+use super::work;
 use crate::content::placeholders;
 
 const ROW: f32 = 12.0;
-const WIDE: f32 = 112.0;
+const WIDE: f32 = 142.0;
 /// The size of the narrowest picture.
 const NARROWEST: f32 = 320.0;
 const HIGH: f32 = 240.0;
 /// More guns than this are not offered.
 const GUNS: usize = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Choice {
     /// Use it up, to get better.
     Use,
@@ -28,6 +29,14 @@ pub enum Choice {
     Fit(Id),
     /// Show what is on it.
     Look,
+    /// Put loose rounds of this kind into it.
+    Load(String),
+    /// Take the rounds out of it.
+    Unload,
+    /// Ask whether to get rid of it, as it does not come back.
+    Discard,
+    /// Get rid of it.
+    DiscardForGood,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +63,16 @@ impl Context {
         let mut add = |choice, words: &str| choices.push((choice, words.to_owned()));
         if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
             add(Choice::Use, "Use");
+        }
+        for (kind, count) in stash.rounds_for(id, fixed, catalogue) {
+            // It is loaded from their side, and not they from it.
+            if work::is_magazine(id, stash, catalogue) {
+                let name = placeholders::looks(&kind).name;
+                add(Choice::Load(kind), &format!("Load {name} ({count})"));
+            }
+        }
+        if work::is_magazine(id, stash, catalogue) && packed.item.count > 0 {
+            add(Choice::Unload, "Unload");
         }
         let packs = stash
             .clone()
@@ -103,6 +122,9 @@ impl Context {
         if has_places(id, stash, catalogue) {
             add(Choice::Look, "See what is on it");
         }
+        if !in_raid {
+            add(Choice::Discard, "Throw away");
+        }
         let high = choices.len() as f32 * ROW;
         Some(Self {
             id,
@@ -112,6 +134,15 @@ impl Context {
             ),
             choices,
         })
+    }
+
+    /// Ask once more before something is thrown away.
+    pub fn ask_again(&mut self) {
+        for (choice, words) in &mut self.choices {
+            if *choice == Choice::Discard {
+                (*choice, *words) = (Choice::DiscardForGood, "Sure? Gone for good".into());
+            }
+        }
     }
 
     /// Around all of it.
@@ -137,7 +168,7 @@ impl Context {
     pub fn under(&self, point: (f32, f32)) -> Option<Choice> {
         let mut rows = (0..).zip(&self.choices);
         let (_, (choice, _)) = rows.find(|(row, _)| self.row(*row).holds(point))?;
-        Some(*choice)
+        Some(choice.clone())
     }
 
     /// Whether words that start there would show through it.
@@ -150,15 +181,16 @@ impl Context {
 
 /// Do it, unless it is something that only the raid can do.
 pub fn choose(
-    choice: Choice,
+    choice: &Choice,
     id: Id,
     stash: &mut Stash,
     catalogue: &Catalogue,
 ) -> Result<(), Refusal> {
     match choice {
-        Choice::Use | Choice::Look => Ok(()),
+        Choice::Use | Choice::Look | Choice::Load(_) | Choice::Unload | Choice::Discard => Ok(()),
+        Choice::DiscardForGood => stash.throw_away(id),
         Choice::Across => stash.quick_move(id, catalogue),
         Choice::Pack => stash.lay_down(id, Grid::Backpack, catalogue),
-        Choice::Fit(gun) => stash.fit(id, gun, catalogue),
+        Choice::Fit(gun) => stash.fit(id, *gun, catalogue),
     }
 }

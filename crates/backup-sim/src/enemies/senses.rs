@@ -45,7 +45,7 @@ impl Enemy {
     pub(super) fn hears(&self, player: &Player, events: &[Event]) -> bool {
         let away = (player.position - self.position).length();
         events.iter().any(|event| match event {
-            Event::Fired { .. } => true,
+            Event::Fired { noise, .. } => away <= f32::from(*noise),
             Event::Footstep { pace, .. } => {
                 let further = match pace {
                     Pace::Sneaks => SNEAKING,

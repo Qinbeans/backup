@@ -45,7 +45,7 @@ fn place(screen: Screen) -> Place {
         Screen::Lounge(_) => (4.3, 4.6, 9.3, 152.0, -6.0),
         Screen::Stash => (5.4, 4.5, 10.2, 178.0, -6.0),
         Screen::Settings | Screen::Sound => (4.6, 4.55, 9.9, -108.0, -3.0),
-        Screen::Terminal(_) | Screen::Trader(_) | Screen::Order(..) => {
+        Screen::Terminal(_) | Screen::Records | Screen::Trader(_) | Screen::Order(..) => {
             (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0)
         }
         Screen::Workshop | Screen::Wip(_) => (5.2, 4.6, 10.4, 68.0, -12.0),

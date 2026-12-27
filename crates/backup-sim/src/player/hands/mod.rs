@@ -7,13 +7,14 @@ mod magazines;
 pub(super) mod range;
 mod weapon;
 
+use crate::character::Stats;
 use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
-pub use weapon::{Loading, Mode, Recoil, Weapon};
+pub use weapon::{HEARD, Loading, Mode, ROUNDS, Recoil, Round, Weapon};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
@@ -34,7 +35,14 @@ pub struct Loadout {
     pub shells: [u16; KINDS],
     /// What is worn, by limb.
     pub armour: [Armour; 4],
+    /// Whose it is.
+    pub stats: Stats,
+    /// What everything they have with them weighs.
+    pub grams: u32,
 }
+
+/// The most shells that a tube can hold.
+pub const TUBE: usize = 8;
 
 /// What is in a weapon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,6 +53,13 @@ pub struct Loaded {
     /// An empty shell is still in it, until the pump throws it out.
     pub spent: bool,
     pub magazine: Option<Magazine>,
+    /// The kind of round that is ready to fire.
+    pub round: u8,
+    /// The kind that was put in last.
+    pub(super) last: u8,
+    /// The shells in a tube that are of another kind than it began with, by their places: the
+    /// kind and one more, or nothing.
+    pub(super) under: [u8; TUBE],
     /// Which of its modes it is in.
     mode: u8,
 }
@@ -95,15 +110,12 @@ pub(crate) struct Shot {
     pub number: u32,
     pub weapon: u8,
     pub recoil: Recoil,
+    /// What was fired.
+    pub round: Round,
     /// How far the gun is still thrown up by the shot before.
     pub above: u16,
     /// How far off it can be.
     pub spread: u16,
-    pub pellets: u8,
-    /// How far each pellet can be off from the others.
-    pub pattern: u16,
-    /// Of each pellet.
-    pub damage: u16,
     pub last: bool,
 }
 
@@ -125,8 +137,13 @@ impl Hands {
             magazines,
             shells,
             armour: _,
+            stats,
+            grams: _,
         } = *loadout;
+        let weapons = weapons.map(|weapon| weapon.map(|weapon| stats.handle(weapon)));
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
+        let weapons =
+            weapons.map(|weapon| weapon.map(|weapon| loaded_first(weapon, &magazines, &shells)));
         Self {
             weapons,
             loaded: weapons.map(|weapon| {
@@ -208,7 +225,8 @@ impl Hands {
     pub fn magazine(&self) -> Option<Magazine> {
         let weapon = self.weapon(self.out)?;
         if self.doing.is_some_and(|d| d.stage == Stage::MagazineIn) {
-            return self.magazines.fullest(weapon.magazine.kind);
+            let last = self.loaded[usize::from(self.out)].last;
+            return self.magazines.next(weapon.magazine.kind, last);
         }
         self.loaded[usize::from(self.out)].magazine
     }
@@ -256,16 +274,14 @@ impl Hands {
         shot
     }
 
-    /// What was found goes to the rest, as far as there is room.
-    pub(crate) fn find(&mut self, found: &Loadout) {
-        for magazine in found.magazines.iter() {
-            if self.magazines.iter().count() < Magazines::MOST {
-                self.magazines.put(magazine);
-            }
-        }
-        for (have, more) in self.shells.iter_mut().zip(found.shells) {
-            *have = have.saturating_add(more);
-        }
+    /// From now on this is carried to load guns with. What is in the hands just then stays.
+    pub(crate) fn restock(
+        &mut self,
+        magazines: impl IntoIterator<Item = Magazine>,
+        shells: [u16; KINDS],
+    ) {
+        self.magazines.restock(magazines);
+        self.shells = shells;
     }
 
     /// From now on there is this weapon in one of the two places, or none, with what is in it.
@@ -330,7 +346,17 @@ impl Hands {
         let loaded = loaded.iter().flat_map(|loaded| {
             let is = [loaded.chambered, loaded.spent].map(u32::from);
             let magazine = loaded.magazine.map_or(0, Magazine::number);
-            [is[0], is[1], u32::from(loaded.mode), magazine]
+            let [a, b, c, d, e, f, g, h] = loaded.under;
+            [
+                is[0],
+                is[1],
+                u32::from(loaded.mode),
+                magazine,
+                u32::from(loaded.round),
+                u32::from(loaded.last),
+                u32::from_le_bytes([a, b, c, d]),
+                u32::from_le_bytes([e, f, g, h]),
+            ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
         [fire, aiming, mode, look_over, waiting, tapped]
@@ -345,6 +371,26 @@ impl Hands {
             .chain(weapons)
             .chain(magazines.numbers())
     }
+}
+
+/// A weapon comes loaded with the kind of round that most is carried of for it, and with its
+/// usual one if nothing is.
+fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]) -> Weapon {
+    let carried = |round: &Round| match weapon.loading {
+        Loading::Shells { .. } => shells.get(usize::from(round.kind)).map_or(0, |&n| n.into()),
+        Loading::Magazines { .. } => magazines
+            .iter()
+            .filter(|m| m.kind == weapon.magazine.kind && m.round == round.kind)
+            .map(|m| u32::from(m.rounds))
+            .sum::<u32>(),
+    };
+    let rounds = weapon.rounds.iter().flatten();
+    // Of two with as much, the one that comes first.
+    let most = rounds.rev().max_by_key(|round| carried(round));
+    if let Some(round) = most.filter(|round| carried(round) > 0) {
+        weapon.magazine.round = round.kind;
+    }
+    weapon
 }
 
 #[cfg(test)]
@@ -391,6 +437,30 @@ mod tests {
             steps(&mut hands, needed, 0, false);
             assert_eq!(hands.aimed(), 0.0);
         }
+    }
+
+    #[test]
+    fn handy_people_are_quicker_and_steadier() {
+        let hands = |points| {
+            let stats = Stats::new([3, points, 3, 3]).unwrap();
+            let weapons = [HEAVY, None];
+            Hands::new(&Loadout {
+                weapons,
+                stats,
+                ..Default::default()
+            })
+        };
+        let [plain, handy] = [Stats::FIRST, Stats::MOST].map(|points| hands(points).weapon(0));
+        let (plain, handy) = (plain.unwrap(), handy.unwrap());
+        assert_eq!(Some(plain), HEAVY);
+        assert_eq!((plain.aim_steps, handy.aim_steps), (20, 15));
+        assert!(handy.draw < plain.draw && handy.recoil.up < plain.recoil.up);
+        assert!(handy.spread[0] < plain.spread[0] && handy.loading != plain.loading);
+        assert_eq!(
+            handy.between_shots, plain.between_shots,
+            "that is the gun's"
+        );
+        assert_eq!(handy.rounds, plain.rounds);
     }
 
     #[test]

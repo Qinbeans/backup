@@ -1,6 +1,7 @@
 //! What is on each screen. One file for each; nothing here draws.
 
 mod died;
+mod earned;
 mod escaped;
 pub mod lounge;
 mod main_menu;
@@ -13,7 +14,10 @@ mod title;
 mod wip;
 mod workshop;
 
+use backup_sim::character::Stat;
+
 use crate::config::settings::Settings;
+pub use earned::Earned;
 pub use settings::Setting;
 pub use terminal::Tab;
 
@@ -43,6 +47,8 @@ pub enum Screen {
     Stash,
     /// The booth's computer.
     Terminal(Tab),
+    /// In it, what the player has done so far.
+    Records,
     /// A trader in it, by its place in the list.
     Trader(usize),
     /// Wanting to buy something: whose, and which.
@@ -70,6 +76,8 @@ pub enum Act {
     Resume,
     /// Give the raid up.
     Abandon,
+    /// Put a point into this.
+    Spend(Stat),
     /// Close the game.
     Exit,
 }
@@ -115,6 +123,7 @@ impl Screen {
         match self {
             Self::Terminal(tab) => Some(tab),
             Self::Trader(_) | Self::Order(..) => Some(Tab::Traders),
+            Self::Records => Some(Tab::Character),
             _ => None,
         }
     }
@@ -132,6 +141,7 @@ impl Screen {
             Self::Workshop => workshop::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
+            Self::Records => terminal::records(),
             Self::Trader(index) => terminal::trader(index),
             Self::Order(trader, good) => terminal::order(trader, good),
             Self::Settings => settings::page(),
@@ -155,6 +165,8 @@ impl Screen {
             Self::Stash => "stash",
             Self::Terminal(Tab::Traders) => "terminal_traders",
             Self::Terminal(Tab::Market) => "terminal_market",
+            Self::Terminal(Tab::Character) => "terminal_character",
+            Self::Records => "terminal_records",
             Self::Trader(_) => "terminal_trader",
             Self::Order(..) => "terminal_order",
             Self::Settings => "settings",

@@ -1,8 +1,7 @@
 {
-  "_": "ammo: what it is filled with, where the calibre has no round of its own name.",
   "id": "saba_magazine",
   "name": "Saba magazine",
   "calibre": "core:12g",
-  "ammo": "core:00_buck",
-  "holds": 8
+  "holds": 8,
+  "part_of": "core:saba"
 }

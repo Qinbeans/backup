@@ -186,9 +186,9 @@ fn kit(gun: &kit::Gun) -> Kit {
     Kit {
         weapons: [Some(gun.clone()), Some(gun.clone())],
         magazines: vec![
-            "core:g9_magazine",
-            "core:smg9_magazine",
-            "core:saba_magazine",
+            ("core:g9_magazine", "core:9mm"),
+            ("core:smg9_magazine", "core:9mm"),
+            ("core:saba_magazine", "core:00_buck"),
         ],
         shells: vec!["core:00_buck"],
         armour: Vec::new(),

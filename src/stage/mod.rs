@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell, RefMut};
 use std::rc::Rc;
 
 use anyhow::{Error, Result};
+use backup_sim::character::Character;
 use beam::{App, Manager, Scene, SceneManager};
 
 use crate::audio::{self, Bank, Music};
@@ -11,6 +12,7 @@ use crate::config::paths;
 use crate::config::settings::Settings;
 use crate::menus::screens::Setting;
 use crate::render::shaders::WorldShader;
+use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
@@ -26,6 +28,7 @@ pub struct Stage {
     has_sound: bool,
     scenes: SceneManager,
     settings: Rc<RefCell<Store>>,
+    sheet: Rc<RefCell<Sheet>>,
     frames: Rc<RefCell<Frames>>,
     music: Rc<RefCell<Music>>,
     /// To hear how loud sound effects are while that is changed, and how long not to yet.
@@ -36,7 +39,7 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(app: &App, settings: Store, frames: Frames) -> Result<Self> {
+    pub fn new(app: &App, settings: Store, sheet: Sheet, frames: Frames) -> Result<Self> {
         let manager = app.get_manager();
         let sound = audio::device(&manager);
         let test = paths::core_pack()?.join("weapons/g9/sounds");
@@ -49,6 +52,7 @@ impl Stage {
             shader: Rc::new(WorldShader::new()?),
             scenes: app.get_scene_manager(),
             settings: Rc::new(RefCell::new(settings)),
+            sheet: Rc::new(RefCell::new(sheet)),
             frames: Rc::new(RefCell::new(frames)),
             pack: Rc::default(),
             failure: Rc::default(),
@@ -66,6 +70,20 @@ impl Stage {
 
     pub fn store(&self) -> RefMut<'_, Store> {
         self.settings.borrow_mut()
+    }
+
+    /// Who the player is now.
+    pub fn character(&self) -> Character {
+        self.sheet.borrow().character
+    }
+
+    /// Let something become of them. It is kept with the next [`Self::save_character`].
+    pub fn change_character<T>(&self, change: impl FnOnce(&mut Character) -> T) -> T {
+        change(&mut self.sheet.borrow_mut().character)
+    }
+
+    pub fn save_character(&self) {
+        self.sheet.borrow().save();
     }
 
     /// Turn a setting up or down, and let it take effect.
@@ -121,7 +139,8 @@ impl Stage {
         self.show(&scene.get_name());
     }
 
-    /// Let go of a scene that is over, with all it has. It must not be the one shown now.
+    /// Let go of a scene that is over, with all it has. It must not be the one shown now. In
+    /// an update or when a scene is entered, it only goes once that is done for all scenes.
     pub fn forget(&self, name: &str) {
         self.scenes.add(&Scene::new(name));
     }
@@ -151,6 +170,8 @@ impl Stage {
     /// Run the game until it closes.
     pub fn run(&self, app: &App) -> Result<()> {
         app.run();
+        // The window can be closed in the middle of a raid.
+        self.save_character();
         self.failure.take().map_or(Ok(()), Err)
     }
 }

@@ -17,6 +17,8 @@ pub const STORAGE_FAILED: &str = "storage_failed";
 /// There is nothing to play sound on. The game goes on without.
 pub const NO_SOUND: &str = "no_sound";
 pub const SONG_STARTED: &str = "song_started";
+/// Something is not drawn that should be.
+pub const BOXES_RAN_OUT: &str = "boxes_ran_out";
 pub const NO_ROOM: &str = "no_room_in_stash";
 
 pub const RAID_STARTED: &str = "raid_started";
@@ -52,8 +54,13 @@ pub const PLAYER_TREATS: &str = "player_treats";
 pub const PLAYER_TREATED: &str = "player_treated";
 /// The player went through the portal.
 pub const PLAYER_ESCAPED: &str = "player_escaped";
+/// For a kill: `experience`.
+pub const EXPERIENCE_EARNED: &str = "experience_earned";
+/// A point was put into a stat.
+pub const POINT_SPENT: &str = "point_spent";
 /// On a body.
 pub const THING_FOUND: &str = "thing_found";
+pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

@@ -5,8 +5,8 @@ mod hit_boxes;
 mod kind;
 mod senses;
 
-pub(crate) use behaviour::Around;
 pub use behaviour::Mood;
+pub(crate) use behaviour::{Around, Blow};
 pub use hit_boxes::{HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 
@@ -163,6 +163,7 @@ impl Enemy {
         if self.is_dead() || wounds.is_empty() {
             return;
         }
+        self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
         } else if damage >= STAGGERS {

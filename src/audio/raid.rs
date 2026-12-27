@@ -1,4 +1,5 @@
 use anyhow::Result;
+use backup_sim::player::HEARD;
 use backup_sim::protocol::{Event, Snapshot};
 use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
@@ -8,7 +9,7 @@ use super::cues::{Cues, Sounding, Source};
 use crate::config::paths;
 use crate::content::cast::Cast;
 use crate::content::kit::Gun;
-use crate::content::pack::{Changes, Item, Weapon};
+use crate::content::pack::Weapon;
 use crate::logging::events;
 
 /// How loud a shot is, with everything else at 1. Many of them overlap.
@@ -16,10 +17,11 @@ const SHOTS: f32 = 0.7;
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
 
-/// How loud its shots are with everything that is on it.
+/// How loud the shots of a gun are with its usual round, as those of an enemy are.
 fn loud(gun: &Gun) -> Result<f32> {
-    let items = gun.fitted.values().map(|item| Item::load(item));
-    Ok(Changes::together(&items.collect::<Result<Vec<_>>>()?).loud)
+    let weapon = gun.rules()?;
+    let noise = weapon.round(weapon.magazine.round).noise;
+    Ok(f32::from(noise) / f32::from(HEARD))
 }
 
 /// How far something is to the right, up and ahead of somebody who looks that way.
@@ -33,8 +35,6 @@ fn from_here(ears: Vec3, yaw: f32, at: Vec3) -> Vec3 {
 #[derive(Default)]
 struct Heard {
     bank: Bank,
-    /// How loud its shots are.
-    loud: f32,
     sounding: Sounding,
 }
 
@@ -43,7 +43,6 @@ impl Heard {
         let folder = paths::core_pack()?.join(gun.folder).join("sounds");
         Ok(Self {
             bank: Bank::load(&folder, manager)?,
-            loud: loud(gun)?,
             sounding: {
                 let weapon = Weapon::load(gun.folder)?;
                 Sounding {
@@ -127,6 +126,11 @@ impl Sounds {
         self.search.play("rustle", volume);
     }
 
+    /// A round went into a magazine or came out of one.
+    pub fn round(&self, volume: f32) {
+        self.search.play("round", volume);
+    }
+
     /// Play what begins at this step. `fire` is whether the trigger is held.
     pub fn step(
         &mut self,
@@ -159,8 +163,8 @@ impl Sounds {
                 },
             };
             let shot = matches!(cue.name, "fire" | "fire_last");
+            // How loud the player's own shot is comes with its cue.
             let loud = match cue.source {
-                Source::Gun(weapon) => self.guns[usize::from(weapon)].loud,
                 Source::EnemyGun(who) => voices(who).map_or(1.0, |(.., loud)| *loud),
                 _ => 1.0,
             };

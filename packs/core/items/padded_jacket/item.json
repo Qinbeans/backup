@@ -1,0 +1,7 @@
+{
+  "id": "padded_jacket",
+  "name": "Padded jacket",
+  "tags": ["armour"],
+  "model": "padded_jacket.vox",
+  "armour": {"limb": "torso", "stops": 25, "holds": 35, "rating": 12}
+}

@@ -57,14 +57,15 @@ pub fn shift(width: f32) -> f32 {
 
 /// Where a tab can be clicked. Its name starts at the left of it.
 pub fn tab(tab: Tab) -> Area {
-    let x = match tab {
-        Tab::Traders => LEFT,
-        Tab::Market => LEFT + 88.0,
+    let (x, wide) = match tab {
+        Tab::Traders => (LEFT, 68.0),
+        Tab::Market => (LEFT + 68.0, 62.0),
+        Tab::Character => (LEFT + 130.0, 84.0),
     };
     Area {
         x,
         y: TABS_TOP - 4.0,
-        wide: 84.0,
+        wide,
         high: 18.0,
     }
 }
@@ -113,7 +114,7 @@ mod tests {
 
     #[test]
     fn all_text_is_on_the_glass() {
-        for (top, right) in [(TABS_TOP, LEFT + 176.0), (PROMPT, LEFT + 208.0)] {
+        for (top, right) in [(TABS_TOP, LEFT + 212.0), (PROMPT, LEFT + 208.0)] {
             for y in [top, top + 10.0] {
                 let on = |x| strips(2.0).any(|strip| strip.holds((x, y)));
                 assert!(on(LEFT) && on(right), "at {y}");

@@ -7,6 +7,7 @@ mod posture;
 mod running;
 mod treating;
 
+use crate::character::Stats;
 use crate::health::Health;
 use crate::level::Level;
 use crate::level::collision::Body;
@@ -14,8 +15,8 @@ use crate::utils::vec3::Vec3;
 
 pub(crate) use hands::Shot;
 pub use hands::{
-    Doing, Fullness, Hands, KINDS, Loaded, Loading, Loadout, Magazine, Magazines, Mode, Recoil,
-    SETTLES, Stage, Weapon,
+    Doing, Fullness, HEARD, Hands, KINDS, Loaded, Loading, Loadout, Magazine, Magazines, Mode,
+    ROUNDS, Recoil, Round, SETTLES, Stage, TUBE, Weapon,
 };
 pub use leaning::Leaning;
 pub use movement::WALK_SPEED;
@@ -53,6 +54,9 @@ pub struct Player {
     pub health: Health,
     /// What they are doing about that.
     pub treating: Option<Treating>,
+    pub stats: Stats,
+    /// What everything they have with them weighs, in grams.
+    pub(crate) grams: u32,
 }
 
 impl Player {
@@ -70,6 +74,8 @@ impl Player {
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour),
             treating: None,
+            stats: loadout.stats,
+            grams: loadout.grams,
         }
     }
 

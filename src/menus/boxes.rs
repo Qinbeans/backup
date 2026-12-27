@@ -1,5 +1,7 @@
 use beam::{Button, Color, Padding, Scene, Vector2};
 
+use crate::logging::events;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub x: f32,
@@ -19,6 +21,8 @@ impl Area {
 pub struct Boxes {
     boxes: Vec<Button>,
     used: usize,
+    /// Whether there were too few before. That is only logged once.
+    ran_out: bool,
 }
 
 impl Boxes {
@@ -34,6 +38,7 @@ impl Boxes {
         Self {
             boxes: (0..most).map(make).collect(),
             used: 0,
+            ran_out: false,
         }
     }
 
@@ -46,6 +51,9 @@ impl Boxes {
 
     pub fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
         let Some(made) = self.boxes.get(self.used) else {
+            if !std::mem::replace(&mut self.ran_out, true) {
+                tracing::warn!(event = events::BOXES_RAN_OUT, most = self.boxes.len());
+            }
             return;
         };
         self.used += 1;

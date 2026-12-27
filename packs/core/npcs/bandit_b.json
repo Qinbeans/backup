@@ -2,6 +2,7 @@
   "_": "See bandit_a.json for what everything means.",
   "id": "bandit_b",
   "name": "Bandit",
+  "experience": 35,
   "model": "bandit/bandit.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
@@ -11,12 +12,15 @@
     0.7
   ],
   "wears": [
-    {"item": "core:backpack", "part": "backpack", "loot": 100}
+    {"item": "core:backpack", "part": "backpack", "loot": 100},
+    {"item": "core:soft_vest", "part": "soft_vest", "loot": 60}
   ],
   "equipped": {"item": "core:g9", "loot": 50},
   "inventory": [
+    {"item": "core:9mm", "loot": 75, "count": [6, 24]},
     {"item": "core:g9_magazine", "loot": 90},
-    {"item": "core:g9_magazine", "loot": 40},
+    {"item": "core:g9_magazine_hollow_point", "loot": 40},
+    {"item": "core:g9_magazine_subsonic", "loot": 25},
     {"item": "core:medkit", "loot": 30},
     {"item": "core:bandage", "loot": 50}
   ],
@@ -50,6 +54,7 @@
     "wind_up_ms": 700,
     "recover_ms": 900,
     "damage": 20,
+    "penetration": 20,
     "hits": 45
   }
 }

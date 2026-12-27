@@ -5,6 +5,7 @@
   "name": "Saba",
   "model": "saba.rig.json",
   "magazines": ["core:saba_magazine"],
+  "muzzle": {"round": "core:00_buck", "speed": 400},
   "fire": {"rounds_per_minute": 260},
   "recoil": {"up": 6.0, "side": 1.6, "jump": 13.0, "push": 0.043},
   "reload": [

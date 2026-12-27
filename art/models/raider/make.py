@@ -1,4 +1,5 @@
-"""make.py PACK: a raider, with a plate carrier and a combat helmet that one can wear.
+"""make.py PACK: a raider, with what one can wear of his: a plate carrier and a combat helmet, or a
+heavy suit and a helmet with a face shield.
 
 He is built like the bandit and walks like him, but has better things, and holds a gun with both
 hands. What is the same comes from the bandit's own file."""
@@ -98,6 +99,53 @@ def plate_carrier(x, y, z):
     return 0
 
 
+def heavy_helmet(x, y, z):
+    """A great steel pot with a shield before the whole face, and a slit to look through."""
+    steel = [ink(94, 102, 98), ink(84, 92, 88), ink(104, 112, 106)]
+    plate = [ink(62, 68, 66), ink(54, 60, 58)]
+    bolt = ink(150, 150, 140)
+    side = abs(x + 0.5)
+    if 5 <= y < 7 and side < 4.6 and 49 <= z < 59 and not (side > 3.6 and y == 6):   # the shield
+        if 54 <= z < 56 and side < 3.2:
+            return LENS[1] if z == 55 and x < 0 else LENS[0]
+        if z in (53, 56) and side < 3.8:
+            return FRAME
+        return pick(plate)
+    if 4.6 < side < 6.2 and 0 <= y < 5 and 56 <= z < 59:
+        return bolt if z == 57 and y == 2 else pick(plate)            # where it hinges
+    r = 5.8 - max(0, z - 60) ** 2 * 0.35
+    low = 57 if y > 1 else 52
+    if rounded(x, y, 0, 0, 3.8, 4.1, 2.6) and z < 60 or z < low or not rounded(x, y, 0, 0, r, r + 0.2, 2.4):
+        return 0
+    if side < 1 and z >= 62:
+        return pick(plate)
+    return pick(steel)
+
+
+def heavy_suit(x, y, z):
+    """Thick all round, with a high collar, caps on the shoulders and a flap below."""
+    cloth = [ink(72, 82, 54), ink(64, 74, 48), ink(80, 90, 60)]
+    plate = [ink(96, 104, 76), ink(86, 94, 68)]
+    seam = ink(34, 38, 28)
+    side = abs(x + 0.5)
+    if 47 <= z < 52:                                                  # the collar
+        ring = rounded(x, y, 0, 0, 4.6, 5.0, 3) and not rounded(x, y, 0, 0, 3.0, 3.4, 3)
+        if ring and not (y > 2 and z > 49):
+            return seam if z == 49 else pick(plate)
+    if 24 <= z < 31:                                                  # the flap before the groin
+        return (seam if z == 27 else pick(plate)) if side < 4.2 - (30 - z) * 0.3 and 4 <= y < 6 else 0
+    if 42 <= z < 48 and 6.4 <= side < 10.6 - max(0, z - 45) and -4 <= y < 4:
+        return seam if z == 44 else pick(plate)                       # the caps
+    wide = 7.8 + max(0, z - 34) * 0.08 - max(0, z - 46) * 0.8
+    if not 30 <= z < 48 or not rounded(x, y, 0, 0, wide, 6.0, 3.5) or rounded(x, y, 0, 0, wide - 2.0, 3.9):
+        return 0
+    if y > 4 and side < 4.8 and 34 <= z < 45:
+        return seam if z in (37, 41) else pick(plate)                 # the plate in front
+    if z in (31, 32) or side < 0.6 and y > 0:
+        return seam
+    return worn(x, y, z, cloth, b.GRIME, 0.06)
+
+
 parts = [
     Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(b.torso),
     Part("plate_carrier", (-9, -5, 31), (9, 7, 49), (0, 0, 31), "torso").fill(plate_carrier),
@@ -105,6 +153,10 @@ parts = [
     Part("combat_helmet", (-6, -6, 53), (6, 7, 64), (0, 0, 57), "head").fill(combat_helmet),
     *b.arm(-1), *b.arm(1),
     *b.leg(-1), *b.leg(1),
+    # Added later, and filled last, so that the dirt on the others stays where it was.
+    Part("soft_vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(b.soft_vest),
+    Part("heavy_suit", (-11, -7, 24), (11, 7, 52), (0, 0, 31), "torso").fill(heavy_suit),
+    Part("heavy_helmet", (-7, -7, 49), (7, 7, 65), (0, 0, 57), "head").fill(heavy_helmet),
 ]
 
 
@@ -293,12 +345,12 @@ if __name__ == "__main__":
         one["model"] = one["model"].replace("bandit.vox", "raider.vox")
     clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=b.die)
     (out / "raider.rig.json").write_text(json.dumps({"name": "Raider", "parts": rig, "clips": clips}, default=float))
-    for name in ("plate_carrier", "combat_helmet"):
+    for name in ("plate_carrier", "combat_helmet", "heavy_suit", "heavy_helmet"):
         part = next(p for p in parts if p.name == name)
         folder = pack / "items" / name
         folder.mkdir(parents=True, exist_ok=True)
         # The stash shows things from the right, and this one is only something from the front.
-        cells = np.rot90(part.cells, -1) if name == "plate_carrier" else part.cells
+        cells = np.rot90(part.cells, -1) if name in ("plate_carrier", "heavy_suit", "heavy_helmet") else part.cells
         b.vox(folder / f"{name}.vox", [cells])
         (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

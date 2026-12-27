@@ -1,5 +1,6 @@
 //! The booth's old computer, seen from close by: its glass, its start-up and its text.
 
+mod character;
 mod faces;
 pub mod layout;
 mod pictures;

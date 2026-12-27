@@ -1,6 +1,8 @@
 //! Moving between screens and along their rows. It only says what should happen, so all
 //! of it is tested without a window.
 
+use backup_sim::character::Stat;
+
 use super::input::Input;
 use super::screens::{Act, Mode, Page, Row, Screen, Setting, Tab};
 use super::terminal::layout;
@@ -21,6 +23,8 @@ pub enum Outcome {
     /// A slider was dragged to this many percent.
     Slide(Setting, u8),
     Start(Mode),
+    /// Put a point into this.
+    Spend(Stat),
     Resume,
     Abandon,
     Exit,
@@ -167,14 +171,14 @@ impl Pages {
 
     /// The tab that a key or a click asks for, on the booth's computer.
     fn tab_wanted(&self, input: &Input) -> Option<Tab> {
-        self.screen().tab()?;
+        let now = self.screen().tab()?;
         let (x, y) = input.pointer;
         let at = (x - layout::shift(self.width), y);
         let under = |tab: &Tab| input.click && layout::tab(*tab).holds(at);
         if input.tab_left || input.left {
-            Some(Tab::Traders)
+            now.beside(false)
         } else if input.tab_right || input.right {
-            Some(Tab::Market)
+            now.beside(true)
         } else {
             Tab::ALL.into_iter().find(under)
         }
@@ -195,6 +199,7 @@ impl Pages {
             Act::Open(screen) => self.open(screen),
             Act::Back => return self.back(),
             Act::Start(mode) => Outcome::Start(mode),
+            Act::Spend(stat) => Outcome::Spend(stat),
             Act::Resume => Outcome::Resume,
             Act::Abandon => Outcome::Abandon,
             Act::Exit => Outcome::Exit,
@@ -402,9 +407,10 @@ mod tests {
     }
 
     #[test]
-    fn both_tabs_with_keys_and_mouse() {
+    fn every_tab_with_keys_and_mouse() {
         let traders = Screen::Terminal(Tab::Traders);
         let market = Screen::Terminal(Tab::Market);
+        let character = Screen::Terminal(Tab::Character);
         let nothing = Input::default();
         let key = |left| Input {
             tab_left: left,
@@ -433,14 +439,24 @@ mod tests {
                 (click(Tab::Market), click(Tab::Traders)),
             ] {
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
-                assert_eq!(pages.update(&to_market), None, "already there");
                 assert_eq!(pages.update(&to_traders), Some(Outcome::Opened(traders)));
+                assert_eq!(pages.update(&to_traders), None, "already there");
                 // From a trader, too.
                 choose(&mut pages, "MAGPIE");
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
                 assert_eq!(pages.update(&to_traders), Some(Outcome::Opened(traders)));
             }
             pages.update(&key(false));
+            pages.update(&click(Tab::Character));
+            assert_eq!(pages.screen(), character);
+            assert_eq!(pages.update(&key(false)), None, "the last one");
+            assert_eq!(pages.update(&key(true)), Some(Outcome::Opened(market)));
+            pages.update(&key(false));
+            let spend = Some(Outcome::Spend(Stat::Agility));
+            assert_eq!(choose(&mut pages, "AGILITY"), spend);
+            let records = Some(Outcome::Opened(Screen::Records));
+            assert_eq!(choose(&mut pages, "RECORDS"), records);
+            assert_eq!(pages.update(&back), Some(Outcome::Opened(character)));
             let main = Some(Outcome::Opened(Screen::Main));
             assert_eq!(pages.update(&back), main, "in one step");
         }

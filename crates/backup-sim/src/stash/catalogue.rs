@@ -28,14 +28,43 @@ impl Size {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kind {
     pub size: Size,
+    /// What it weighs, without anything that is on it, and with all the rounds that it can be
+    /// or hold.
+    pub grams: u32,
+    /// What it has to do with rounds, if anything.
+    pub rounds: Option<Rounds>,
     /// What it can be worn as, if at all.
     pub worn: Option<Worn>,
     /// The room it gives when worn, such as a backpack's.
     pub holds: Option<Size>,
-    /// The kind that feeds it, for a weapon.
-    pub fed_by: Option<String>,
+    /// The kinds that feed it, for a weapon.
+    pub fed_by: Vec<String>,
     /// The places on it for other things.
     pub mounts: Vec<Mount>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rounds {
+    /// Loose ones, and so many of them on a tile at most.
+    Loose { most: u16 },
+    Magazine {
+        holds: u16,
+        /// The kind of loose ones that is in it.
+        of: String,
+        /// The same for all kinds that are the same magazine, with other rounds in it.
+        family: String,
+        /// What it weighs with nothing in it, in grams.
+        empty: u32,
+    },
+}
+
+impl Rounds {
+    pub fn most(&self) -> u16 {
+        match self {
+            Self::Loose { most } => *most,
+            Self::Magazine { holds, .. } => *holds,
+        }
+    }
 }
 
 /// A place on a thing where another one can be fitted, such as for a sight.
@@ -50,6 +79,8 @@ pub struct Mount {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub kind: String,
+    /// How many rounds it is or holds. 0 for what has nothing to do with them.
+    pub count: u16,
 }
 
 /// Every kind of thing there is, by its id.
@@ -63,6 +94,44 @@ impl Catalogue {
 
     pub fn kind(&self, item: &Item) -> Option<&Kind> {
         self.0.get(&item.kind)
+    }
+
+    /// One of a kind as it comes: with all the rounds that it can be or hold.
+    pub fn new_item(&self, kind: &str) -> Item {
+        let rounds = self.0.get(kind).and_then(|kind| kind.rounds.as_ref());
+        Item {
+            kind: kind.into(),
+            count: rounds.map_or(0, Rounds::most),
+        }
+    }
+
+    /// How many rounds it can be or hold, if it has to do with them.
+    pub fn most(&self, item: &Item) -> Option<u16> {
+        self.kind(item)?.rounds.as_ref().map(Rounds::most)
+    }
+
+    /// What it weighs with what is in it, in grams.
+    pub fn grams(&self, item: &Item) -> u32 {
+        let Some(kind) = self.kind(item) else {
+            return 0;
+        };
+        let (empty, most) = match &kind.rounds {
+            None => return kind.grams,
+            Some(Rounds::Loose { most }) => (0, *most),
+            Some(Rounds::Magazine { holds, empty, .. }) => (*empty, *holds),
+        };
+        let full = kind.grams.saturating_sub(empty);
+        empty + full * u32::from(item.count) / u32::from(most.max(1))
+    }
+
+    /// The kind that a magazine of this family is with these rounds in it.
+    pub(super) fn magazine(&self, wanted: &str, with: &str) -> Option<&str> {
+        let mut kinds = self.0.iter();
+        let found = kinds.find(|(_, kind)| {
+            matches!(&kind.rounds, Some(Rounds::Magazine { of, family, .. })
+                if family == wanted && of == with)
+        });
+        found.map(|(id, _)| id.as_str())
     }
 
     /// Whether there is anything that it can be fitted to.

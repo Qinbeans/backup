@@ -15,10 +15,10 @@ pub struct Magazine {
     pub id: String,
     pub name: String,
     pub calibre: String,
-    /// What it is filled with, where that is not called like the calibre.
-    ammo: Option<String>,
     /// How many rounds.
     pub holds: u8,
+    /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that.
+    pub part_of: String,
 }
 
 impl Magazine {
@@ -34,17 +34,14 @@ impl Magazine {
         Ok(magazine)
     }
 
-    /// The id of what is in it.
-    pub fn ammo(&self) -> &str {
-        self.ammo.as_deref().unwrap_or(&self.calibre)
-    }
-
-    /// A full one, as the rules know it.
-    pub fn rules(&self) -> Result<player::Magazine> {
+    /// A full one with rounds of this id, as the rules know it.
+    pub fn rules(&self, round: &str) -> Result<player::Magazine> {
         Ok(player::Magazine {
             kind: super::number("magazines", &format!("core:{}", self.id))?,
             holds: self.holds,
             rounds: self.holds,
+            round: super::number("ammo", round)?,
+            id: None,
         })
     }
 }

@@ -19,17 +19,50 @@ pub struct Weapon {
     pub recoil: Recoil,
     /// How far a shot can be off to each side, from the hip and with the eye at the sights.
     pub spread: [u16; 2],
-    /// How many fly out at once, and how far each can be off from the others.
-    pub pellets: u8,
-    pub pattern: u16,
-    /// What each of them does to whoever it hits.
-    pub damage: u16,
+    /// The kinds of round that it takes, and what each does when fired from it. The usual
+    /// one comes first.
+    pub rounds: [Option<Round>; ROUNDS],
     /// Looking how much is loaded.
     pub check: u16,
 }
 
 impl Weapon {
-    pub(super) const NUMBERS: usize = 21;
+    /// With only so many percent of its times, of its kick and of how far shots stray. How
+    /// fast it fires is up to the gun.
+    pub(crate) fn handled(mut self, percent: u32) -> Self {
+        let less = |much: &mut u16| {
+            let left = u32::from(*much) * percent;
+            // A time that is not zero stays so.
+            *much = left.div_ceil(100) as u16;
+        };
+        for much in [&mut self.aim_steps, &mut self.draw, &mut self.stow] {
+            less(much);
+        }
+        let Recoil { up, side, .. } = &mut self.recoil;
+        let [hip, aimed] = &mut self.spread;
+        for much in [up, side, hip, aimed, &mut self.check] {
+            less(much);
+        }
+        match &mut self.loading {
+            Loading::Magazines {
+                out,
+                back_in,
+                slide_forward,
+            } => [out, back_in, slide_forward].map(less),
+            Loading::Shells { each, pump } => [each, pump, &mut 0].map(less),
+        };
+        self
+    }
+
+    pub(super) const NUMBERS: usize = 18 + ROUNDS * Round::NUMBERS;
+
+    /// What a round of this kind does when fired from it. For a kind that it does not take,
+    /// what its usual one does.
+    pub fn round(&self, kind: u8) -> Round {
+        let mut rounds = self.rounds.iter().flatten();
+        let own = rounds.find(|round| round.kind == kind).copied();
+        own.or(self.rounds[0]).unwrap_or_default()
+    }
 
     /// Everything about it as numbers, to compare it by.
     pub(super) fn numbers(self) -> [u32; Self::NUMBERS] {
@@ -43,9 +76,7 @@ impl Weapon {
             between_shots,
             recoil: Recoil { up, side, recover },
             spread,
-            pellets,
-            pattern,
-            damage,
+            rounds,
             check,
         } = self;
         let loading = match loading {
@@ -58,7 +89,7 @@ impl Weapon {
         };
         let [way, first, second, third] = loading.map(u32::from);
         let modes = modes.map(|mode| mode.map_or(0, |mode| mode as u32 + 1));
-        [
+        let first = [
             1,
             magazine.number(),
             way,
@@ -76,10 +107,63 @@ impl Weapon {
             recover.into(),
             spread[0].into(),
             spread[1].into(),
-            pellets.into(),
-            pattern.into(),
-            damage.into(),
             check.into(),
+        ];
+        let mut all = [0; Self::NUMBERS];
+        all[..first.len()].copy_from_slice(&first);
+        let each = all[first.len()..].chunks_exact_mut(Round::NUMBERS);
+        for (place, round) in each.zip(rounds) {
+            place.copy_from_slice(&round.map_or([0; Round::NUMBERS], Round::numbers));
+        }
+        all
+    }
+}
+
+/// How many kinds of round one weapon can take.
+pub const ROUNDS: usize = 4;
+
+/// How far off a shot with a plain loudness is heard, in metres.
+pub const HEARD: u8 = 36;
+
+/// What one kind of round does when fired from a certain weapon.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Round {
+    /// Tells it from the other kinds.
+    pub kind: u8,
+    /// How many fly out of one, and how far each can be off from the others.
+    pub pellets: u8,
+    pub pattern: u16,
+    /// What each of them does to whoever it hits, and what it gets through armour with.
+    pub damage: u16,
+    pub penetration: u8,
+    /// How much it kicks, in percent of the weapon's recoil.
+    pub kick: u16,
+    /// Metres a second as it leaves the muzzle.
+    pub speed: u16,
+    /// How far off it is heard, in metres.
+    pub noise: u8,
+}
+
+impl Round {
+    const NUMBERS: usize = 5;
+
+    fn numbers(self) -> [u32; Self::NUMBERS] {
+        let Self {
+            kind,
+            pellets,
+            pattern,
+            damage,
+            penetration,
+            kick,
+            speed,
+            noise,
+        } = self;
+        [
+            u32::from_le_bytes([1, kind, pellets, penetration]),
+            u32::from(pattern) << 16 | u32::from(damage),
+            kick.into(),
+            speed.into(),
+            noise.into(),
         ]
     }
 }

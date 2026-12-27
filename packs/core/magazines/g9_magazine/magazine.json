@@ -2,5 +2,6 @@
   "id": "g9_magazine",
   "name": "G9 magazine",
   "calibre": "core:9mm",
-  "holds": 15
+  "holds": 15,
+  "part_of": "core:g9"
 }

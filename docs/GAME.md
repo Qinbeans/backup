@@ -55,7 +55,7 @@ to 10.
 
 - **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud,
   lowers the gun and lasts six seconds; a click or R brings the gun up again first. A jump gets you
-  onto a crate a metre high, and shots from the air go wide. C crouches and X lies down: lower is slower, quieter,
+  onto a crate a metre high, and shots from the air go wide. Control crouches and Z lies down: lower is slower, quieter,
   steadier to shoot from, and harder to see and to hit. Hold Q or E to lean: shots come from the leaned eye, and walls stop you. No double jump, no sliding.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
@@ -144,7 +144,12 @@ part of the game. The sizes and the rest are a proposal.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
 - **Secured containers** of 2, 4 and 6 slots are 1 x 2, 2 x 2 and 3 x 2 tiles, so shape matters too.
 - **Worn things have their own places**, not tiles: two weapons, helmet, vest, backpack, container.
-- **Rounds stack.** Magazines do not, because each remembers what is in it.
+- **Rounds stack.** Magazines do not, because each remembers what is in it. The number on each says
+  how many rounds are left, the colour of the round on top which kind, and the line at its foot how
+  full it is. What a tile shows is a still picture; the model is for looking at closely.
+- **Magazines are filled and emptied by hand**, with a right click or by dropping loose rounds on
+  one. At home that is done at once. In a raid it goes round by round, about three in a second in
+  and five out, one can hear it, and any click ends it.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid. It only unfolds where there is room for it.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
@@ -156,9 +161,53 @@ part of the game. The sizes and the rest are a proposal.
   magazines. What is fitted to a gun can be changed in a raid too.
 - **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
   little, a medkit much more and mends broken limbs. The gun is down meanwhile.
+- **Throw away** is in the list of the right click, at home only. It asks once more, because nothing
+  comes back from there.
 - Still to come: sort, in the stash only.
 
 The rules (what fits where) are in `backup-sim`.
+
+### Rounds and armour
+
+Decided by Ryan: several kinds of round, as in Tarkov, with penetration and speed. The kinds and
+numbers are a proposal. Armour decides which one wants.
+
+| Round | Damage | Penetration | Speed, m/s | For |
+| --- | --- | --- | --- | --- |
+| 00 buck | 9 x 16 | 12 | 400 | The all-rounder |
+| No. 4 buck | 27 x 6 | 6 | 405 | Bare skin; wide |
+| Slug | 95 | 26 | 475 | One hit, through soft armour; kicks more |
+| Flechette | 18 x 7 | 34 | 410 | Through most armour |
+| 9 mm ball | 40 | 20 | 360 | The usual one |
+| 9 mm hollow point | 55 | 7 | 350 | Bare skin |
+| 9 mm armour piercing | 29 | 38 | 440 | Armour |
+| 9 mm subsonic | 36 | 14 | 300 | Quiet |
+
+- **Armour stops its share of a round up to its rating, and wears by what it stopped.** A round
+  that penetrates more goes through: the armour takes only a fifth of its share, and wears by no
+  more. One with less than half the rating is blunt: the armour stops half of the rest as well,
+  and wears only half as much.
+- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
+  slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
+  with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
+  know where you are anyway.
+- **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
+  shell by shell, and fires the last one in first.
+- **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
+  that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
+
+| Armour | Covers | Stops | Holds | Rating | Who wears it |
+| --- | --- | --- | --- | --- | --- |
+| Hard hat | head | 60% | 30 | 12 | Bandits |
+| Helmet | head | 100% | 40 | 22 | Bandits |
+| Combat helmet | head | 100% | 70 | 26 | Raiders |
+| Heavy helmet, with a face shield | head | 100% | 120 | 40 | The heavy raider |
+| Padded jacket | body | 25% | 35 | 12 | Bandits |
+| Soft vest | body | 40% | 40 | 22 | Bandits, raiders |
+| Vest | body | 50% | 45 | 22 | Bandits |
+| Plate carrier | body | 70% | 110 | 32 | Raiders |
+| Heavy suit | body | 80% | 170 | 40 | The heavy raider |
 
 ### Injuries
 
@@ -225,10 +274,10 @@ For these, and any later song:
 | --- | --- |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: two so far, one with a wrench and armour, one with a G9 and a backpack. **Raider**: two, with armour and SMG9s. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
+| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
-| Items | Magazines, 9 mm and 00 buck (nine big pellets), with more kinds of round to come, bandage, splint, medkit, helmet, vest, backpack, secured containers |
+| Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
 
 ### The demo
@@ -245,9 +294,10 @@ in it.
 
 - **Between two waves a way out opens for a minute:** a green portal at a random place, with
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
-- **Bandits** have a wrench and some armour, or a G9 and a backpack. **Raiders** have a helmet, a
-  plate carrier and an SMG9: a long one with a silencer, or a very short one with the best parts.
-  Now and then one of the first kind has a Saba or its magazine on them.
+- **Bandits** have a wrench and a helmet and vest, or a hard hat and padded jacket, or a G9, a
+  backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
+  short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
+  then the first kind has a Saba or its magazine on them.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json`.
 
@@ -283,7 +333,7 @@ names never appear in the game.
 - **The pistol and submachine gun share 9 mm**, but not magazines. What feeds one is
   missing from the other.
 - **Shotguns differ in character, not in power.** Decided: they all do about the same. Damage
-  belongs to the shell, so no shotgun is simply the best one. What sets them apart is look,
+  belongs to the shell, and every shotgun takes the same ones, so no shotgun is simply the best one. What sets them apart is look,
   sound, how they cycle, how many shells they hold, and small differences in weight. That
   makes another one cheap to add: a model, sounds, clips and a short file built on a shared base.
 - **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun.
@@ -410,7 +460,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
 | Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
-| Terminal | The computer's screen, up close | Two tabs: Traders and Market. See below |
+| Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
 | Settings | A fuse box | Video, sound (sliders for Master, Music and SFX), controls, comfort |
@@ -436,8 +486,8 @@ you came from.
 ### The terminal
 
 Decided: buying and selling happen on the booth's old computer. The camera moves in until its screen
-fills most of the picture, and it feels like getting into a system you should not be in. Two tabs
-are at the top: **Traders** and **Market**. The rest is a proposal.
+fills most of the picture, and it feels like getting into a system you should not be in. Three tabs
+are at the top: **Traders**, **Market** and **Character**. The rest is a proposal.
 
 - **It stays a computer.** The edge of the monitor is always in view, the glass is curved and has
   scanlines, and the booth's lamp glints on it. Text is green; amber marks a warning.
@@ -460,6 +510,25 @@ are at the top: **Traders** and **Market**. The rest is a proposal.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
 a hold-to-check for the magazine; the lift's countdown on the lift itself.
+
+### Character
+
+Decided: a tab in the terminal, "think RPG", with a radar diagram of four stats.
+
+| Stat | Each point |
+| --- | --- |
+| **Strength** | 2 kg more without being slowed. The first three give 13 kg |
+| **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
+| **Agility** | Walks and runs 3% faster |
+| **Intelligence** | Allows a higher level of crafting. Shown, but there is no crafting yet |
+
+- **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
+  it back. The first level needs 100 experience, and each one after it 100 more than the last.
+- **Experience comes from kills.** How much is in the enemy's own file.
+- **Every kilogram too many costs 3% of one's speed,** down to half. The lounge and the stash show
+  what one carries. The numbers are a first try, to be balanced by playing.
+- **Records** are one step further: raids, escapes, deaths, kills, things looted, distance, time.
+- Dying takes neither experience nor points.
 
 ## How it is built
 

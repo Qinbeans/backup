@@ -1,4 +1,6 @@
-use anyhow::{Result, ensure};
+use std::fs;
+
+use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -18,6 +20,15 @@ pub struct Ammo {
     pub pellets: u8,
     /// What each of them does to whoever it hits.
     pub damage: u16,
+    /// Armour that is rated lower than this is gone through.
+    pub penetration: u8,
+    /// Metres a second, from a gun that it is the usual round of.
+    pub speed: u16,
+    /// What it multiplies of its gun's: how far apart the pellets fly, how much it kicks, and
+    /// how loud it is.
+    pub pattern: f32,
+    pub recoil: f32,
+    pub loud: f32,
     /// How many lie on one tile.
     pub stack: u16,
 }
@@ -31,9 +42,42 @@ impl Ammo {
         let ammo: Self = file::json(&path)?;
         let shown = path.display();
         ensure!(ammo.id == name, "{shown}: id is not the folder's name");
-        ensure!(ammo.pellets > 0, "{shown}: pellets has to be more than 0");
+        ensure!(
+            (1..=32).contains(&ammo.pellets),
+            "{shown}: pellets has to be from 1 to 32"
+        );
+        ensure!(
+            (1..=2000).contains(&ammo.speed),
+            "{shown}: speed has to be from 1 to 2000"
+        );
+        for (field, by) in [
+            ("pattern", ammo.pattern),
+            ("recoil", ammo.recoil),
+            ("loud", ammo.loud),
+        ] {
+            ensure!(
+                (0.0..=10.0).contains(&by),
+                "{shown}: {field} is {by}, and has to be from 0 to 10"
+            );
+        }
         ensure!(ammo.damage > 0, "{shown}: damage has to be more than 0");
         ensure!(ammo.stack > 0, "{shown}: stack has to be more than 0");
         Ok(ammo)
+    }
+
+    /// The full ids of all of a calibre.
+    pub fn of_calibre(calibre: &str) -> Result<Vec<String>> {
+        let folder = paths::core_pack()?.join("ammo");
+        let shown = folder.display();
+        let entries = fs::read_dir(&folder).with_context(|| format!("could not read {shown}"))?;
+        let mut all = Vec::new();
+        for entry in entries {
+            let id = format!("core:{}", entry?.file_name().to_string_lossy());
+            if Self::load(&id)?.calibre == calibre {
+                all.push(id);
+            }
+        }
+        all.sort();
+        Ok(all)
     }
 }

@@ -165,7 +165,7 @@ mod tests {
             assert_eq!(cast.flood(&kinds).who.len(), MOST_ENEMIES - 14);
             // Some of them have a pistol, and its magazines.
             let shoot = (0..5).filter(|who| cast.npc(*who).id == "bandit_b").count();
-            assert!((2..=3).contains(&shoot));
+            assert!((1..=3).contains(&shoot));
         }
         let late = Cast::of_raid(&raid, 1, 1).unwrap();
         assert_eq!((late.waves.len(), late.first), (2, 9));

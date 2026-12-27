@@ -10,8 +10,8 @@ use super::pack;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kit {
     pub weapons: [Option<Gun>; 2],
-    /// By their ids. All are full.
-    pub magazines: Vec<&'static str>,
+    /// By their ids, and that of the round in each. All are full.
+    pub magazines: Vec<(&'static str, &'static str)>,
     /// The ids of what lies on one tile each.
     pub shells: Vec<&'static str>,
     /// The folders of the armour that is worn.
@@ -52,7 +52,7 @@ impl Kit {
     pub fn rules(&self) -> Result<Loadout> {
         let [first, second] = &self.weapons;
         let weapon = |gun: &Option<Gun>| gun.as_ref().map(Gun::rules).transpose();
-        let magazine = |id: &&str| pack::Magazine::load(id)?.rules();
+        let magazine = |(id, round): &(&str, &str)| pack::Magazine::load(id)?.rules(round);
         let magazines = self.magazines.iter().map(magazine);
         let magazines = magazines.collect::<Result<Vec<_>>>()?;
         let mut shells = [0u16; KINDS];
@@ -69,6 +69,7 @@ impl Kit {
             magazines: Magazines::new(magazines),
             shells,
             armour: pack::armour(&armour),
+            ..Loadout::default()
         })
     }
 }
@@ -84,20 +85,26 @@ mod tests {
                 Some(Gun::plain("weapons/smg9")),
                 Some(Gun::plain("weapons/g9")),
             ],
-            magazines: vec!["core:g9_magazine", "core:smg9_magazine", "core:g9_magazine"],
+            magazines: vec![
+                ("core:g9_magazine", "core:9mm"),
+                ("core:smg9_magazine", "core:9mm_subsonic"),
+                ("core:g9_magazine", "core:9mm"),
+            ],
             shells: vec!["core:00_buck"],
             armour: vec!["items/helmet"],
         };
         let rules = kit.rules().unwrap();
         let [smg9, g9] = rules.weapons.map(|weapon| weapon.unwrap().magazine);
         assert_ne!(smg9.kind, g9.kind, "they do not fit each other");
-        assert!(rules.magazines.iter().eq([g9, smg9, g9]));
+        let kinds = rules.magazines.iter().map(|magazine| magazine.kind);
+        assert!(kinds.eq([g9.kind, smg9.kind, g9.kind]));
         let shells: u16 = rules.shells.iter().sum();
         assert_eq!(shells, 20, "a gun for them may still be found");
         let holds = rules.armour.map(|armour| armour.holds);
         assert_eq!(holds, [40, 0, 0, 0], "on the head");
+        assert_ne!(rules.magazines.iter().nth(1).unwrap().round, g9.round);
         let wrong = Kit {
-            magazines: vec!["core:missing"],
+            magazines: vec![("core:missing", "core:9mm")],
             ..Kit::default()
         };
         assert!(wrong.rules().is_err());
@@ -107,13 +114,15 @@ mod tests {
     fn a_saba_magazine_is_full_of_the_shells_there_are() {
         let kit = Kit {
             weapons: [Some(Gun::plain("weapons/saba")), None],
-            magazines: vec!["core:saba_magazine"],
+            magazines: vec![("core:saba_magazine", "core:00_buck")],
             ..Kit::default()
         };
         let rules = kit.rules().unwrap();
         let saba = rules.weapons[0].unwrap();
-        let buck = pack::Ammo::load("core:00_buck").unwrap();
-        assert_eq!((saba.pellets, saba.damage), (buck.pellets, buck.damage));
+        assert_eq!(
+            Some(saba.magazine.round),
+            pack::number("ammo", "core:00_buck").ok()
+        );
         assert!(rules.magazines.iter().eq([saba.magazine]));
     }
 
