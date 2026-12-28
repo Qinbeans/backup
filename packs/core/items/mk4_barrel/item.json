@@ -1,0 +1,8 @@
+{
+  "id": "mk4_barrel",
+  "name": "Mk4 barrel",
+  "description": "A middling barrel for doing everything. The one all others are measured by.",
+  "price": 280,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "barrel"}
+}

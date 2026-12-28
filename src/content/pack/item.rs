@@ -162,6 +162,8 @@ pub struct Changes {
     /// How long it takes to load a shell, and to put a magazine in.
     pub shell_ms: f32,
     pub magazine_ms: f32,
+    /// How long it takes to let the slide or bolt of an empty gun go forward.
+    pub slide_ms: f32,
     /// How long it takes to raise it to the eye, and to take it out.
     pub raise_ms: f32,
     pub draw_ms: f32,
@@ -181,6 +183,7 @@ impl Default for Changes {
         Self {
             shell_ms: 1.0,
             magazine_ms: 1.0,
+            slide_ms: 1.0,
             raise_ms: 1.0,
             draw_ms: 1.0,
             recoil: 1.0,
@@ -210,10 +213,11 @@ impl Changes {
         Ok(())
     }
 
-    fn all(&self) -> [(&'static str, f32); 10] {
+    fn all(&self) -> [(&'static str, f32); 11] {
         [
             ("shell_ms", self.shell_ms),
             ("magazine_ms", self.magazine_ms),
+            ("slide_ms", self.slide_ms),
             ("raise_ms", self.raise_ms),
             ("draw_ms", self.draw_ms),
             ("recoil", self.recoil),
@@ -230,6 +234,7 @@ impl Changes {
         changes.into_iter().fold(Self::default(), |all, more| Self {
             shell_ms: all.shell_ms * more.shell_ms,
             magazine_ms: all.magazine_ms * more.magazine_ms,
+            slide_ms: all.slide_ms * more.slide_ms,
             raise_ms: all.raise_ms * more.raise_ms,
             draw_ms: all.draw_ms * more.draw_ms,
             recoil: all.recoil * more.recoil,

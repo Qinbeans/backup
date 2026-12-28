@@ -1,0 +1,27 @@
+{
+  "_": "Its wide well makes reloading quicker.",
+  "extends": "core:rifle_base",
+  "id": "novacain",
+  "name": "NovaCain",
+  "description": "Cut from one block, short and dear. A magazine falls into its wide mouth by itself.",
+  "price": 2300,
+  "model": "novacain.rig.json",
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 800},
+  "reload": [
+    {"stage": "magazine_out", "ms": 600},
+    {"stage": "magazine_in", "ms": 700},
+    {"stage": "slide_forward", "ms": 600}
+  ],
+  "comes_with": {
+    "sight": "core:novacain_irons",
+    "barrel": "core:novacain_barrel",
+    "muzzle": "core:novacain_pig",
+    "handguard": "core:novacain_handguard",
+    "stock": "core:novacain_stock",
+    "grip": "core:novacain_grip",
+    "trigger": "core:novacain_trigger",
+    "bolt": "core:novacain_bolt",
+    "charging_handle": "core:novacain_handle"
+  }
+}

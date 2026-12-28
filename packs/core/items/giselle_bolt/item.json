@@ -1,0 +1,9 @@
+{
+  "id": "giselle_bolt",
+  "name": "Giselle bolt",
+  "description": "Polished where it matters. The rifle shakes a little less.",
+  "price": 280,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "bolt"},
+  "changes": {"recoil": 0.97}
+}

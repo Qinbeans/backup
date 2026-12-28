@@ -1,0 +1,17 @@
+{
+  "_": "After the Mk 262: heavy and slower, breaks up in what it hits.",
+  "id": "5_56_open_tip",
+  "name": "5.56 open tip",
+  "description": "Heavy, and breaks up in flesh. Helmets and plates stop it.",
+  "tags": ["ammo"],
+  "price": 260,
+  "calibre": "core:5_56",
+  "pellets": 1,
+  "damage": 66,
+  "penetration": 24,
+  "speed": 790,
+  "pattern": 1.0,
+  "recoil": 1.08,
+  "loud": 1.25,
+  "stack": 40
+}

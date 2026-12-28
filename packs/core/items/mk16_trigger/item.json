@@ -1,0 +1,9 @@
+{
+  "id": "mk16_trigger",
+  "name": "Mk16 trigger",
+  "description": "It counts to three, and every pull feels a little different.",
+  "price": 70,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk16", "piece": "trigger"},
+  "changes": {"aimed": 1.12}
+}

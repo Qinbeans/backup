@@ -1,0 +1,9 @@
+{
+  "id": "mk16_barrel",
+  "name": "Mk16 barrel",
+  "description": "Twenty inches. Fast and soft, and always in the way.",
+  "price": 300,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk16", "piece": "barrel"},
+  "changes": {"speed": 1.06, "recoil": 0.8, "aimed": 0.88, "raise_ms": 1.2, "draw_ms": 1.15}
+}

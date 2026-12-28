@@ -21,15 +21,15 @@ const ARMOUR: &[&str] = &["STOP", "RTG", "LAST", "MOB"];
 /// same, and nothing that there is goes past them.
 const DAMAGE: f32 = 180.0;
 /// Metres.
-const RANGE: f32 = 130.0;
+const RANGE: f32 = 150.0;
 const RATE: f32 = 1000.0;
 /// Seconds until it is out and at the eye: at the middle, and at the end.
 const HANDLING: (f32, f32) = (1.6, 0.4);
 /// Degrees that a shot throws it up, at the middle.
 const KICK: f32 = 7.0;
 const CAPACITY: f32 = 40.0;
-const PENETRATION: f32 = 45.0;
-const SPEED: f32 = 550.0;
+const PENETRATION: f32 = 55.0;
+const SPEED: f32 = 1000.0;
 /// Of what the gun kicks, at the middle and at the end.
 const ROUND_KICK: (f32, f32) = (1.3, 0.7);
 const LASTS: f32 = 180.0;
@@ -417,6 +417,7 @@ fn changed(changes: &Changes) -> impl Iterator<Item = Number> {
         ("Aimed spread", changes.aimed),
         ("Hip spread", changes.hip),
         ("Magazine in", changes.magazine_ms),
+        ("Bolt home", changes.slide_ms),
         ("Shell in", changes.shell_ms),
         ("Noise", changes.loud),
         ("Flash", changes.flash),

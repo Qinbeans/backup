@@ -1,0 +1,27 @@
+{
+  "_": "Its large bolt catch makes the last step of a reload quicker.",
+  "extends": "core:rifle_base",
+  "id": "giselle",
+  "name": "Giselle",
+  "description": "The sand-coloured one with the trigger. Slow to come up, and then it does not miss.",
+  "price": 1800,
+  "model": "giselle.rig.json",
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 720},
+  "reload": [
+    {"stage": "magazine_out", "ms": 600},
+    {"stage": "magazine_in", "ms": 850},
+    {"stage": "slide_forward", "ms": 540}
+  ],
+  "comes_with": {
+    "sight": "core:giselle_irons",
+    "barrel": "core:giselle_barrel",
+    "muzzle": "core:shurfire_prong",
+    "handguard": "core:giselle_handguard",
+    "stock": "core:giselle_stock",
+    "grip": "core:giselle_grip",
+    "trigger": "core:giselle_trigger",
+    "bolt": "core:giselle_bolt",
+    "charging_handle": "core:giselle_handle"
+  }
+}

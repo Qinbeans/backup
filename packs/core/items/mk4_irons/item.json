@@ -1,0 +1,8 @@
+{
+  "id": "mk4_irons",
+  "name": "Mk4 irons",
+  "description": "A tall post and a small hole. No batteries.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "mk4_irons.rig.json"
+}

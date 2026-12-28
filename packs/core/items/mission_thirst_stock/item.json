@@ -1,0 +1,9 @@
+{
+  "id": "mission_thirst_stock",
+  "name": "Mission thirst stock",
+  "description": "Hardly more than a frame. Light and quick, and you feel each shot.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "mission_thirst_stock.vox",
+  "changes": {"raise_ms": 0.92, "draw_ms": 0.95, "recoil": 1.06}
+}

@@ -1,0 +1,17 @@
+{
+  "_": "After the M855 and M855A1: steel in its nose.",
+  "id": "5_56_green_tip",
+  "name": "5.56 green tip",
+  "description": "Steel in its nose. Goes through the plates that ball stops, but not the heaviest.",
+  "tags": ["ammo"],
+  "price": 220,
+  "calibre": "core:5_56",
+  "pellets": 1,
+  "damage": 44,
+  "penetration": 37,
+  "speed": 900,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.3,
+  "stack": 40
+}

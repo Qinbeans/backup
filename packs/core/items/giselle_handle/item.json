@@ -1,0 +1,9 @@
+{
+  "id": "giselle_handle",
+  "name": "Giselle handle",
+  "description": "Charging handle with wide latches for either hand, in sand.",
+  "price": 140,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "charging_handle"},
+  "changes": {"slide_ms": 0.85}
+}

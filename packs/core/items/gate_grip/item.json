@@ -1,0 +1,8 @@
+{
+  "id": "gate_grip",
+  "name": "Gate grip",
+  "description": "The old one, with a bump for a finger that is never where yours is.",
+  "price": 30,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "grip"}
+}

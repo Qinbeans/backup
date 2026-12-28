@@ -22,7 +22,9 @@
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine_armour_piercing", "loot": 60},
     {"item": "core:slug", "loot": 40},
-    {"item": "core:medkit", "loot": 40}
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:stanag_magazine_armour_piercing", "loot": 15},
+    {"item": "core:mk16", "loot": 4}
   ],
   "health": {
     "head": 35,
