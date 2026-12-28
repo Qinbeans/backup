@@ -7,7 +7,7 @@ use backup_sim::player::{Loading, Mode};
 use backup_sim::stash::{Grid, Id, Place, Stash};
 use backup_sim::utils::angle::Turn;
 
-use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon};
+use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon, calibre_name};
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
 use crate::storage::stash::Locker;
@@ -136,7 +136,7 @@ impl Details {
                     let name = kind.strip_prefix("placeholder:").unwrap_or(kind);
                     let item = Item::load(&format!("items/{name}"))?;
                     let holds = locker.catalogue.kind(&packed.item).and_then(|k| k.holds);
-                    let mut details = plain(item, grams, left);
+                    let mut details = plain(item, grams, left)?;
                     if let Some(room) = holds {
                         let room = format!("{} x {} tiles", room.wide, room.high);
                         details.numbers.push(number("Room", room));
@@ -257,6 +257,9 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let ready = seconds(rules.draw + rules.aim_steps);
     let kick = degrees(rules.recoil.up) * f32::from(round.kick) / 100.0;
     let holds = magazine.map(|magazine| magazine.holds);
+    let holding = holds.map_or("nothing".into(), |holds| holds.to_string());
+    let calibre = weapon.muzzle(&fitted).calibre()?;
+    let calibre = calibre_name(&calibre);
 
     let shares = vec![
         f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
@@ -274,10 +277,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Fires", fires(positions.copied())),
         number("Ready in", format!("{ready:.2} s")),
         number("Kick", format!("{kick:.1} deg")),
-        number(
-            "Holds",
-            holds.map_or("no magazine".into(), |holds| holds.to_string()),
-        ),
+        number("Holds", format!("{holding}, {calibre}")),
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
@@ -343,7 +343,7 @@ fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> 
 }
 
 /// Armour, medicine, parts of guns, and whatever only has a description.
-fn plain(item: Item, grams: u32, left: Option<u16>) -> Details {
+fn plain(item: Item, grams: u32, left: Option<u16>) -> Result<Details> {
     let mut numbers = Vec::new();
     let mut shape = None;
     if let Some(armour) = item.armour {
@@ -394,13 +394,22 @@ fn plain(item: Item, grams: u32, left: Option<u16>) -> Details {
             ..number("Seen when on", seen)
         });
     }
+    if let Some(muzzle) = &item.muzzle {
+        let calibre = muzzle.calibre()?;
+        numbers.push(number("Calibre", calibre_name(&calibre)));
+        numbers.push(number("Base speed", format!("{} m/s", muzzle.speed)));
+    }
+    if !item.calibres.is_empty() {
+        let only: Vec<_> = item.calibres.iter().map(|c| calibre_name(c)).collect();
+        numbers.push(number("Only for", only.join(", ")));
+    }
     numbers.extend(changed(&item.changes));
-    Details {
+    Ok(Details {
         name: item.name,
         shape,
         numbers,
         about: item.description,
-    }
+    })
 }
 
 /// What a part does to its gun.
@@ -511,7 +520,7 @@ pub mod tests {
         assert_eq!(value(&g9, "Damage"), "40");
         assert_eq!(value(&g9, "Rate"), "400 a min");
         assert_eq!(value(&g9, "Fires"), "semi");
-        assert_eq!(value(&g9, "Holds"), "15");
+        assert_eq!(value(&g9, "Holds"), "15, 9 mm");
         assert_eq!(value(&g9, "Reload"), "1.5 s");
         assert_eq!(value(&g9, "Base speed"), "360 m/s");
         let bernard = details(&locker, "placeholder:bernard");
@@ -547,7 +556,7 @@ pub mod tests {
             .quick_move(magazine, &locker.catalogue)
             .unwrap();
         let empty = Details::of(&locker, gun, None).unwrap().unwrap();
-        assert_eq!(value(&empty, "Holds"), "no magazine");
+        assert_eq!(value(&empty, "Holds"), "nothing, 9 mm");
         assert_eq!(empty.shape.unwrap().shares[5], 0.0);
     }
 

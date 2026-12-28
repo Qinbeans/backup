@@ -491,14 +491,24 @@ impl Search {
                 .things
                 .add_anywhere(&item, Grid::Stash, &self.pack.catalogue)
                 .map_err(|_| anyhow!("there is no room on the body for {kind}"))?;
-            if let Some(usual) = placeholders::usual_magazine(kind) {
+            let mut parts = placeholders::comes_with(kind)?;
+            parts.remove(placeholders::MAGAZINE);
+            for (place, on) in &thing.fitted {
+                parts.insert(place.clone(), placeholders::kind(on)?);
+            }
+            for (place, on) in &parts {
+                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
+            }
+            // What suits it with these parts on it.
+            let fed_by = body.things.fed_by(id, &self.pack.catalogue);
+            if placeholders::usual_magazine(kind).is_some() {
                 // Of the same kind as the others that they had, if they had any.
-                let fed_by = self.pack.catalogue.kind(&item).map(|kind| &kind.fed_by);
-                let own = npc.things().filter_map(|thing| {
+                let mut own = npc.things().filter_map(|thing| {
                     let kind = placeholders::kind(&thing.item).ok()?;
-                    fed_by?.iter().any(|fed| fed == kind).then_some(kind)
+                    fed_by.contains(&kind).then_some(kind)
                 });
-                let kind = own.into_iter().next().unwrap_or(usual);
+                let first = fed_by.first().copied();
+                let kind = own.next().or(first).context("nothing feeds it")?;
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 let full = self.pack.catalogue.new_item(kind);
                 let left = u64::from(full.count) * percent / 100;
@@ -511,14 +521,6 @@ impl Search {
             } else if placeholders::weapons().any(|gun| gun == kind) {
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 body.inside.insert(id, Inside::Percent(percent as u8));
-            }
-            let mut parts = placeholders::comes_with(kind)?;
-            parts.remove(placeholders::MAGAZINE);
-            for (place, on) in &thing.fitted {
-                parts.insert(place.clone(), placeholders::kind(on)?);
-            }
-            for (place, on) in &parts {
-                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
             }
             body.unknown.insert(id);
             body.seen.extend(part.map(|part| (id, part.to_owned())));
@@ -683,7 +685,7 @@ impl Search {
             }
         }
         let now = weapons(&self.pack);
-        let mut changed = Vec::new();
+        let (mut changed, mut no_use) = (Vec::new(), Vec::new());
         for (place, (before, now)) in (0u8..).zip(self.weapons.iter().zip(&now)) {
             if before == now {
                 continue;
@@ -693,6 +695,9 @@ impl Search {
                 let inside = self.inside.get(id).copied();
                 let inside = inside.unwrap_or(Inside::Percent(100));
                 let loaded = inside.loaded(&weapon, self.pack.magazine_in(*id)?);
+                if loaded.chambered && !weapon.fires(loaded.round) {
+                    no_use.push((*id, loaded.round));
+                }
                 let gun = gun.clone();
                 anyhow::Ok(Armed {
                     gun,
@@ -701,6 +706,13 @@ impl Search {
                 })
             });
             changed.push((place, armed.transpose()?));
+        }
+        // What was ready to fire comes out when the barrel is for something else now.
+        for (gun, round) in no_use {
+            if let Some(round) = self.kinds.rounds.get(&usize::from(round)) {
+                let (stash, catalogue) = (&mut self.pack.stash, &self.pack.catalogue);
+                stash.unchamber(gun, round, catalogue);
+            }
         }
         Ok(changed)
     }

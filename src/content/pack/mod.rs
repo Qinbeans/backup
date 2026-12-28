@@ -17,12 +17,12 @@ use anyhow::{Context, Result, ensure};
 
 use crate::config::paths;
 
-pub use ammo::Ammo;
+pub use ammo::{Ammo, calibre_name};
 pub use item::{Armour, Changes, Dot, Item, Limb, Medicine, Shine, Shines, armour};
 pub use magazine::Magazine;
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
-pub use weapon::{Fitted, Handling, Jump, Weapon};
+pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
 
 /// A number for each id of a kind, such as `ammo`: its place among all of them. It is the same
 /// for as long as the pack is, whatever anybody carries.

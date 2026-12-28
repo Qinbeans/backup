@@ -458,13 +458,15 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
                 new.map(|(name, kind)| (name, kind.into())).collect()
             }
         };
+        // The magazine last, as the parts tell what suits the gun.
+        let mut fitted: Vec<_> = fitted.into_iter().collect();
+        fitted.sort_by_key(|(name, _)| name == placeholders::MAGAZINE);
         for (name, on) in fitted {
-            placeholders::fit(&mut stash, id, &name, &present_name(on), catalogue)?;
-        }
-        let magazine = stash.magazine_in(id, catalogue);
-        if let (Some((magazine, item)), Some(count)) = (magazine, count) {
-            let (kind, most) = (item.kind.clone(), item.count);
-            stash.set_rounds(magazine, &kind, count.min(most));
+            let mut item = catalogue.new_item(&present_name(on));
+            if name == placeholders::MAGAZINE {
+                item.count = count.map_or(item.count, |count| count.min(item.count));
+            }
+            placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
         }
     }
     Ok(Some((stash, money)))

@@ -150,7 +150,8 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for four kinds.
+shotgun those that its `tube` names, and there is room for four kinds. A magazine names the
+`calibres` of the rounds that go into it, one kind at a time.
 
 ```json
 {
@@ -175,6 +176,29 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 `speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
+
+### Another calibre
+
+A part can make its gun fire something else, with a `muzzle` like the gun's own:
+
+```json
+{
+  "id": "blk_barrel",
+  "muzzle": {"round": "core:300_blk", "speed": 660}
+}
+```
+
+- **The calibre is that of the round.** With the part on, the gun has that calibre's rounds, speed,
+  kick and noise, and takes magazines with those rounds in them. Its own `calibre` and `muzzle` are
+  for what it comes with, so nothing in `comes_with` brings another.
+- **A magazine for both** names both in its `calibres`. The list of the gun's `magazines` stays as
+  it is. The game has a thing for each kind of round in it, as for any magazine.
+- **`calibres` on a part** are the only ones that it goes with, such as a brake too narrow for a
+  wider bullet. Without that it goes with all.
+- **Nothing of another calibre gets in.** A magazine or a brake for another one is refused. While
+  the magazine in the gun has rounds in it, the barrel cannot be changed to another calibre, and the
+  game says to take it out first. An empty one can stay. A round that was ready to fire comes out
+  when the barrel is changed in a raid.
 
 ### Prices and traders
 

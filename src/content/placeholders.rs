@@ -5,7 +5,9 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::stash::{Catalogue, Grid, Id, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn};
+use backup_sim::stash::{
+    Catalogue, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
+};
 
 use super::kit::Gun;
 use super::models::Shape;
@@ -956,6 +958,26 @@ fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
     folder.map(pack::Weapon::load).transpose()
 }
 
+/// The file of something that can be fitted to a weapon, or worn.
+fn part(thing: &Thing) -> Result<Option<pack::Item>> {
+    let folder = thing.model.filter(|folder| folder.starts_with("items/"));
+    folder.map(pack::Item::load).transpose()
+}
+
+/// The only calibres that it goes with: a magazine with that of the rounds in it.
+fn suits(thing: &Thing) -> Result<Vec<String>> {
+    Ok(match thing.loads {
+        Some(Loads::Magazine(id, round)) => {
+            let calibre = pack::Ammo::load(round)?.calibre;
+            let fits = pack::Magazine::load(id)?.calibres.contains(&calibre);
+            ensure!(fits, "{round} does not go into {id}");
+            vec![calibre]
+        }
+        Some(Loads::Rounds(_)) => Vec::new(),
+        None => part(thing)?.map_or_else(Vec::new, |part| part.calibres),
+    })
+}
+
 /// How many rounds it is or holds comes from the core pack.
 fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
     let stack = |id| Ok::<_, anyhow::Error>(pack::Ammo::load(id)?.stack);
@@ -1016,6 +1038,13 @@ pub fn catalogue() -> Result<Catalogue> {
         let weapon = weapon(thing)?;
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
         let shape = shape.transpose()?;
+        let calibre = match &weapon {
+            Some(weapon) => Some(weapon.calibre.clone()),
+            None => {
+                let muzzle = part(thing)?.and_then(|part| part.muzzle);
+                muzzle.map(|muzzle| muzzle.calibre()).transpose()?
+            }
+        };
         let (places, needs) = weapon.map(|w| (w.places, w.needs)).unwrap_or_default();
         let is_place = |piece: &&str| places.contains_key(*piece);
         let mounts = places.iter().map(|(name, ids)| {
@@ -1046,6 +1075,8 @@ pub fn catalogue() -> Result<Catalogue> {
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            calibre,
+            suits: suits(thing)?,
             mounts: mounts.collect::<Result<_>>()?,
         };
         Ok((thing.id.into(), kind))
@@ -1091,12 +1122,23 @@ pub fn is_own_part(kind: &str) -> bool {
 
 /// Put something new on a thing, at the place of that name.
 pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalogue) -> Result<()> {
+    fit_item(stash, to, name, catalogue.new_item(kind), catalogue)
+}
+
+/// The same for something that may not be new: a magazine with fewer rounds in it.
+pub fn fit_item(
+    stash: &mut Stash,
+    to: Id,
+    name: &str,
+    item: Item,
+    catalogue: &Catalogue,
+) -> Result<()> {
+    let kind = item.kind.clone();
     let host = stash.get(to).and_then(|p| catalogue.kind(&p.item));
     let mut mounts = (0..).zip(host.map_or(&[][..], |kind| &kind.mounts));
     let (at, _) = mounts
         .find(|(_, mount)| mount.name == name)
         .with_context(|| format!("there is no place {name} for {kind}"))?;
-    let item = catalogue.new_item(kind);
     stash
         .add(item, Place::Fitted { to, at }, catalogue)
         .map_err(|why| anyhow::anyhow!("{kind} cannot be at {name}: {why:?}"))?;
@@ -1224,8 +1266,11 @@ mod tests {
             let name = match thing.loads {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
-                    let kind = round.strip_prefix("9 mm ").unwrap_or(&round);
-                    format!("{}, {kind}", Magazine::load(id).unwrap().name)
+                    let magazine = Magazine::load(id).unwrap();
+                    // One that takes several calibres says it if it is not the first.
+                    let calibre = pack::calibre_name(&magazine.calibres[0]);
+                    let kind = round.strip_prefix(calibre).unwrap_or(&round);
+                    format!("{}, {}", magazine.name, kind.trim())
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
                 None => continue,

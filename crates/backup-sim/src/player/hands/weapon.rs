@@ -76,6 +76,16 @@ impl Weapon {
         all().nth(at).unwrap_or(Mode::Semi)
     }
 
+    /// Whether it can be loaded with this magazine: it has to fit, and what is in it too.
+    pub fn takes(&self, magazine: Magazine) -> bool {
+        magazine.kind == self.magazine.kind && (magazine.rounds == 0 || self.fires(magazine.round))
+    }
+
+    /// Whether a round of this kind can be fired from it.
+    pub fn fires(&self, kind: u8) -> bool {
+        self.rounds.iter().flatten().any(|round| round.kind == kind)
+    }
+
     pub(super) const NUMBERS: usize = 22 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,

@@ -3,7 +3,7 @@ use backup_sim::{STEP_RATE, health};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::file;
+use super::{Muzzle, file};
 use crate::config::paths;
 
 /// `items/<id>/item.json`. Things that are fitted to guns, and armour.
@@ -33,6 +33,11 @@ pub struct Item {
     pub shines: Option<Shines>,
     #[serde(default)]
     pub changes: Changes,
+    /// If its gun fires something else with it on: a barrel of another calibre.
+    pub muzzle: Option<Muzzle>,
+    /// The only calibres that it goes with, if not all of them.
+    #[serde(default)]
+    pub calibres: Vec<String>,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
     /// If it helps whoever is hurt. It is used up then.
@@ -254,6 +259,9 @@ impl Item {
             item.model.is_none() || item.part_of.is_none(),
             "{shown}: it is part_of a gun, and has a model too"
         );
+        if let Some(muzzle) = &item.muzzle {
+            muzzle.check().with_context(|| shown.to_string())?;
+        }
         let seen = item.shines.map_or(1.0, |shines| shines.seen);
         ensure!(
             (1.0..=5.0).contains(&seen),

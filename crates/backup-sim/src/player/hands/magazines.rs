@@ -85,16 +85,16 @@ impl Magazines {
         *free.expect("a place for each magazine") = Some(magazine);
     }
 
-    /// The one that comes next, unless all are empty: the fullest with this kind of round,
-    /// or else the fullest there is.
-    pub(super) fn next(&self, kind: u8, round: u8) -> Option<Magazine> {
-        let helps = self.iter().filter(|m| m.kind == kind && m.rounds > 0);
+    /// The one that comes next, unless all are empty: of those that fit, the fullest with this
+    /// kind of round, or else the fullest there is.
+    pub(super) fn next(&self, fits: impl Fn(Magazine) -> bool, round: u8) -> Option<Magazine> {
+        let helps = self.iter().filter(|m| fits(*m) && m.rounds > 0);
         helps.max_by_key(|m| (m.round == round, m.rounds))
     }
 
     /// Take out the one that comes next.
-    pub(super) fn take(&mut self, kind: u8, round: u8) -> Option<Magazine> {
-        let next = self.next(kind, round)?;
+    pub(super) fn take(&mut self, fits: impl Fn(Magazine) -> bool, round: u8) -> Option<Magazine> {
+        let next = self.next(fits, round)?;
         self.0
             .iter_mut()
             .find(|place| **place == Some(next))?
@@ -124,6 +124,10 @@ mod tests {
         }
     }
 
+    fn of(kind: u8) -> impl Fn(Magazine) -> bool {
+        move |magazine| magazine.kind == kind
+    }
+
     #[test]
     fn a_look_tells_roughly() {
         let look = |rounds| magazine(0, rounds).fullness();
@@ -146,12 +150,12 @@ mod tests {
     #[test]
     fn the_fullest_that_fits_comes_first() {
         let mut all = Magazines::new([magazine(0, 3), magazine(1, 15), magazine(0, 9)]);
-        assert_eq!(all.take(0, 0), Some(magazine(0, 9)));
-        assert_eq!(all.take(0, 0), Some(magazine(0, 3)));
-        assert_eq!(all.take(0, 0), None);
+        assert_eq!(all.take(of(0), 0), Some(magazine(0, 9)));
+        assert_eq!(all.take(of(0), 0), Some(magazine(0, 3)));
+        assert_eq!(all.take(of(0), 0), None);
         all.put(magazine(0, 0));
-        assert_eq!(all.next(1, 0), Some(magazine(1, 15)));
-        assert_eq!(all.take(0, 0), None, "an empty one is no help");
+        assert_eq!(all.next(of(1), 0), Some(magazine(1, 15)));
+        assert_eq!(all.take(of(0), 0), None, "an empty one is no help");
     }
 
     #[test]
@@ -161,8 +165,8 @@ mod tests {
             ..magazine(0, rounds)
         };
         let mut all = Magazines::new([magazine(0, 15), other(2), other(7)]);
-        assert_eq!(all.take(0, 1), Some(other(7)));
-        assert_eq!(all.take(0, 1), Some(other(2)));
-        assert_eq!(all.take(0, 1), Some(magazine(0, 15)));
+        assert_eq!(all.take(of(0), 1), Some(other(7)));
+        assert_eq!(all.take(of(0), 1), Some(other(2)));
+        assert_eq!(all.take(of(0), 1), Some(magazine(0, 15)));
     }
 }

@@ -72,13 +72,29 @@ pub struct Tube {
 }
 
 /// How fast it throws what it usually fires.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Muzzle {
     /// The full id of its usual round.
     pub round: String,
     /// Metres a second, from its own barrel.
     pub speed: u16,
+}
+
+impl Muzzle {
+    pub(super) fn check(&self) -> Result<()> {
+        let speed = self.speed;
+        ensure!(
+            (1..=2000).contains(&speed),
+            "muzzle.speed is {speed}, and has to be from 1 to 2000"
+        );
+        Ok(())
+    }
+
+    /// That of its usual round.
+    pub fn calibre(&self) -> Result<String> {
+        Ok(Ammo::load(&self.round)?.calibre)
+    }
 }
 
 /// Metres a second. What leaves a gun slower is much quieter, by this.
@@ -233,23 +249,29 @@ impl Weapon {
         Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
     }
 
+    /// What it usually fires with these things on it: what one of them brings, or its own.
+    pub fn muzzle<'a>(&'a self, fitted: &'a Fitted) -> &'a Muzzle {
+        let mut brought = fitted.values().filter_map(|item| item.muzzle.as_ref());
+        brought.next().unwrap_or(&self.muzzle)
+    }
+
     /// Its speed with these things fitted: what its usual round leaves at.
     pub fn speed(&self, fitted: &Fitted) -> u16 {
         let by = self.changes(fitted).speed;
-        (f32::from(self.muzzle.speed) * by).round() as u16
+        (f32::from(self.muzzle(fitted).speed) * by).round() as u16
     }
 
     /// What one of this kind of round does when fired from it, with these things fitted.
     pub fn round(&self, ammo: &Ammo, fitted: &Fitted) -> Result<player::Round> {
+        let usual = Ammo::load(&self.muzzle(fitted).round)?;
         ensure!(
-            ammo.calibre == self.calibre,
+            ammo.calibre == usual.calibre,
             "{} and core:{} have different calibres",
             self.id,
             ammo.id
         );
         let changes = self.changes(fitted);
         // Both the gun and what is on it make any round faster or slower by the same part.
-        let usual = Ammo::load(&self.muzzle.round)?;
         let by = f32::from(self.speed(fitted)) / f32::from(usual.speed);
         let speed = (f32::from(ammo.speed) * by).round() as u16;
         let quiet = if speed < SOUND { QUIET } else { 1.0 };
@@ -266,13 +288,14 @@ impl Weapon {
         })
     }
 
-    /// The full ids of the rounds that it can fire, the usual one first.
-    pub fn fires(&self) -> Result<Vec<String>> {
+    /// The full ids of the rounds that it can fire with these things on it, the usual one first.
+    pub fn fires(&self, fitted: &Fitted) -> Result<Vec<String>> {
+        let muzzle = self.muzzle(fitted);
         let mut all = match &self.tube {
             Some(tube) => tube.shells.clone(),
-            None => Ammo::of_calibre(&self.calibre)?,
+            None => Ammo::of_calibre(&muzzle.calibre()?)?,
         };
-        all.sort_by_key(|id| *id != self.muzzle.round);
+        all.sort_by_key(|id| *id != muzzle.round);
         Ok(all)
     }
 
@@ -335,8 +358,11 @@ impl Weapon {
             ),
         }
         ensure!(!self.takes().is_empty(), "nothing can be loaded into it");
-        let speed = f32::from(self.muzzle.speed);
-        within("muzzle.speed", speed, 1.0..=2000.0)?;
+        self.muzzle.check()?;
+        ensure!(
+            self.muzzle.calibre()? == self.calibre,
+            "muzzle.round is not of its calibre"
+        );
         if let Some(tube) = &self.tube {
             ensure!(usize::from(tube.holds) <= TUBE, "tube.holds is over {TUBE}");
             ensure!(
@@ -391,13 +417,14 @@ impl Weapon {
         let changed = |ms: u32, by: f32| steps((ms as f32 * by) as u32);
         let first = self.takes().first().context("nothing can be loaded")?;
         let stage = |i: usize| self.reload[i].ms;
-        let ids = self.fires()?;
+        let ids = self.fires(fitted)?;
         ensure!(ids.len() <= ROUNDS, "it takes more than {ROUNDS} kinds");
         let mut rounds = [None; ROUNDS];
         for (place, id) in rounds.iter_mut().zip(&ids) {
             *place = Some(self.round(&Ammo::load(id)?, fitted)?);
         }
-        let usual = super::number("ammo", &self.muzzle.round)?;
+        let muzzle = self.muzzle(fitted);
+        let usual = super::number("ammo", &muzzle.round)?;
         let (magazine, loading) = match &self.tube {
             Some(tube) => {
                 let magazine = player::Magazine {
@@ -421,11 +448,11 @@ impl Weapon {
                     slide_forward: steps(stage(2)),
                 };
                 ensure!(
-                    magazine.calibre == self.calibre,
+                    magazine.calibres.contains(&muzzle.calibre()?),
                     "{} and {first} have different calibres",
                     self.id
                 );
-                (magazine.rules(&self.muzzle.round)?, loading)
+                (magazine.rules(&muzzle.round)?, loading)
             }
         };
         let shines = fitted.values().filter_map(|item| item.shines);

@@ -53,7 +53,7 @@ impl Stash {
         if on_it.any(|mount| has(&mount.name)) && !has(&own.name) {
             return Err(Refusal::HoldsOther);
         }
-        Ok(())
+        self.suits_without(id, to, catalogue)
     }
 
     fn mounts<'a>(&self, id: Id, catalogue: &'a Catalogue) -> &'a [Mount] {

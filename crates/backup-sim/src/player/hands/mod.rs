@@ -259,7 +259,7 @@ impl Hands {
         let weapon = self.weapon(self.out)?;
         if self.doing.is_some_and(|d| d.stage == Stage::MagazineIn) {
             let last = self.loaded[usize::from(self.out)].last;
-            return self.magazines.next(weapon.magazine.kind, last);
+            return self.magazines.next(|m| weapon.takes(m), last);
         }
         self.loaded[usize::from(self.out)].magazine
     }
@@ -343,7 +343,8 @@ impl Hands {
             return;
         }
         self.weapons[i] = carried.map(|(weapon, _)| weapon);
-        self.loaded[i] = carried.map_or_else(Loaded::default, |(_, loaded)| loaded);
+        self.loaded[i] =
+            carried.map_or_else(Loaded::default, |(weapon, loaded)| loaded.for_a(&weapon));
         if place == self.out {
             self.doing = None;
             (self.raised, self.cooling) = (0, 0);
@@ -645,6 +646,62 @@ mod tests {
         steps(&mut hands, DRAW, 0, false);
         assert_eq!((hands.out(), hands.raised()), (1, 1.0));
         hands.carry(7, found);
+    }
+
+    /// The same gun with another barrel takes the same magazines, but not with the same rounds.
+    #[test]
+    fn a_gun_of_another_calibre_leaves_what_it_cannot_fire() {
+        let wide = |round: Round| Round { kind: 1, ..round };
+        let changed = Weapon {
+            rounds: PISTOL.rounds.map(|round| round.map(wide)),
+            magazine: Magazine {
+                round: 1,
+                ..PISTOL.magazine
+            },
+            ..PISTOL
+        };
+        let spare = |round, rounds| Magazine {
+            round,
+            rounds,
+            ..PISTOL.magazine
+        };
+        let mut hands = Hands::new(&Loadout {
+            weapons: [LIGHT, None],
+            magazines: Magazines::new([spare(0, 5), spare(1, 2)]),
+            ..Loadout::default()
+        });
+        steps(&mut hands, DRAW, 0, false);
+        // Its magazine came out before the barrel, and the round that was ready did not.
+        let ready = Loaded {
+            magazine: None,
+            ..hands.loaded(0).unwrap()
+        };
+        assert!(ready.chambered);
+        hands.carry(0, Some((changed, ready)));
+        assert!(!hands.loaded(0).unwrap().chambered, "it is no use now");
+        steps(&mut hands, DRAW, 0, false);
+        let mut events = Vec::new();
+        let press = |reload| Command {
+            reload,
+            ..range::NOTHING
+        };
+        for i in 0..200 {
+            hands.step(&press(i < 3), &mut events);
+        }
+        let loaded = hands.loaded(0).unwrap();
+        let inside = loaded.magazine.map(|m| (m.round, m.rounds));
+        assert_eq!(
+            (loaded.chambered, loaded.round, inside),
+            (true, 1, Some((1, 1)))
+        );
+        let left = hands.magazines().iter().map(|m| (m.round, m.rounds));
+        assert!(left.eq([(0, 5)]), "the fuller one is for the other barrel");
+
+        // With one of those still in it, which cannot happen, it is as good as empty.
+        let wrong = Loaded::with(spare(0, 5));
+        hands.carry(0, Some((changed, wrong)));
+        let now = hands.loaded(0).unwrap();
+        assert_eq!((now.chambered, now.magazine), (false, None));
     }
 
     #[test]
