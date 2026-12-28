@@ -116,7 +116,7 @@ impl Raid {
 
     fn know_ways(&mut self, kind: &Kind) {
         if self.ways(kind).is_none() {
-            let paths = Paths::new(&self.level, kind.body, self.level.spawn.y);
+            let paths = Paths::new(&self.level, kind.body);
             self.paths.push((kind.body, paths));
         }
     }
@@ -127,22 +127,24 @@ impl Raid {
             .map(|(_, paths)| paths)
     }
 
-    fn somewhere(&self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {
-        let paths = self.ways(&kind)?;
+    fn somewhere(&mut self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {
+        let mut all = self.paths.iter_mut();
+        let (_, paths) = all.find(|(body, _)| *body == kind.body)?;
         // Not where another is. After a few tries it does not matter.
         let is_free = |at: Vec3| {
             let mut others = self.state.enemies.iter().flatten();
             others.all(|other| other.is_dead() || (other.position - at).length() > 1.5)
         };
         let seed = self.seed ^ (number as u64) << 24 ^ self.state.step << 32;
-        let mut tries =
-            (0..8).filter_map(|i| Enemy::somewhere(kind, &self.level, paths, from, seed ^ i << 16));
-        let first = tries.next()?;
-        let found = match is_free(first.position) {
-            true => first,
-            false => tries.find(|enemy| is_free(enemy.position)).unwrap_or(first),
-        };
-        Some(found.numbered(number as u8))
+        let mut first = None;
+        for i in 0..8 {
+            let one = Enemy::somewhere(kind, &self.level, paths, from, seed ^ i << 16)?;
+            if is_free(one.position) {
+                return Some(one.numbered(number as u8));
+            }
+            first = first.or(Some(one));
+        }
+        first.map(|one| one.numbered(number as u8))
     }
 
     pub fn level(&self) -> &Level {
@@ -223,17 +225,17 @@ impl Raid {
         // What has been fired flies on, whatever becomes of whoever fired it.
         shooting::fly(&self.level, flying, enemies, &mut events);
         for enemy in enemies.iter_mut().flatten() {
-            let mut ways = self.paths.iter();
+            let mut ways = self.paths.iter_mut();
             let Some((_, paths)) = ways.find(|(body, _)| *body == enemy.kind().body) else {
                 continue;
             };
-            let around = Around {
+            let mut around = Around {
                 level: &self.level,
                 paths,
                 seed: self.seed,
                 step: *step,
             };
-            if let Some(blow) = enemy.step(&around, player, &mut events) {
+            if let Some(blow) = enemy.step(&mut around, player, &mut events) {
                 let Blow {
                     limb,
                     damage,
@@ -355,7 +357,7 @@ impl Raid {
         if is_over && !self.flood.who.is_empty() {
             let seed = self.seed ^ u64::from(self.state.wave) << 48;
             // Where one body can go, there is room for another.
-            if let Some((_, paths)) = self.paths.first() {
+            if let Some((_, paths)) = self.paths.first_mut() {
                 self.state.portal = Portal::open(&self.level, paths, player, self.stays, seed);
                 events.extend(self.state.portal.map(|_| Event::PortalOpened));
             }

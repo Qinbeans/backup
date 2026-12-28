@@ -23,8 +23,19 @@ pub enum Surface {
 }
 
 impl Block {
+    /// Whether bodies cannot be where it is.
     pub fn is_solid(self) -> bool {
         self != Self::Air
+    }
+
+    /// Whether nothing that is fired gets through it.
+    pub fn stops_shots(self) -> bool {
+        self.is_solid()
+    }
+
+    /// Whether nobody can see through it.
+    pub fn stops_sight(self) -> bool {
+        self.is_solid()
     }
 
     pub fn surface(self) -> Surface {

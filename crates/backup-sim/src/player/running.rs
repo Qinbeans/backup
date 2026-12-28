@@ -267,7 +267,8 @@ mod tests {
 
     #[test]
     fn one_gets_onto_a_crate_but_not_over_a_wall() {
-        for (blocks, height) in [(1, 0.5), (2, 1.0), (3, 0.0)] {
+        // What can be walked up, and where one gets to with a jump.
+        for (blocks, walked, height) in [(1, 0.5, 0.5), (2, 0.0, 1.0), (3, 0.0, 0.0)] {
             let (mut level, mut player) = player();
             // Half a metre ahead, and wide enough to stand on for as long as it takes.
             let edge = (player.position.z / crate::level::BLOCK_SIZE) as i32 - 2;
@@ -279,7 +280,7 @@ mod tests {
                 };
                 step(&level, &mut player, command);
             }
-            assert_eq!(player.position.y, 0.0, "not by walking");
+            assert_eq!(player.position.y, walked, "{blocks} blocks");
             jump(&level, &mut player);
             assert_eq!(player.position.y, height, "{blocks} blocks");
         }

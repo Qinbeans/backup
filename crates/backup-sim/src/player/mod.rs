@@ -48,6 +48,8 @@ pub struct Player {
     pub(crate) touching: bool,
     /// How high their eyes are above their feet now.
     pub(crate) eyes: f32,
+    /// How far they still are above that after a step down, or below it after one up.
+    pub(crate) lifted: f32,
     pub leaning: Leaning,
     pub running: Running,
     pub hands: Hands,
@@ -69,6 +71,7 @@ impl Player {
             walked: 0.0,
             touching: false,
             eyes: EYE_HEIGHT,
+            lifted: 0.0,
             leaning: Leaning::default(),
             running: Running::default(),
             hands: Hands::new(loadout),
@@ -85,6 +88,6 @@ impl Player {
 
     /// Where the eye is without leaning.
     fn upright(&self) -> Vec3 {
-        self.position + Vec3::new(0.0, self.eyes, 0.0)
+        self.position + Vec3::new(0.0, self.eyes + self.lifted, 0.0)
     }
 }

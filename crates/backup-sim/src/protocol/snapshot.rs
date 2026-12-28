@@ -42,6 +42,7 @@ impl Snapshot {
             walked,
             touching,
             eyes,
+            lifted,
             leaning,
             running,
             hands,
@@ -52,7 +53,7 @@ impl Snapshot {
         } = player;
         let floats = [
             position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, *walked,
-            *rising, *eyes,
+            *rising, *eyes, *lifted,
         ];
         let floats = floats.into_iter().chain(leaning.numbers());
         let enemies = enemies.iter().flatten().flat_map(Enemy::numbers);
