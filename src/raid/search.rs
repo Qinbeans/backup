@@ -16,9 +16,9 @@ use crate::content::pack::{self, Medicine, Npc, SIDES};
 use crate::content::placeholders::{self, Loads};
 use crate::logging::events;
 use crate::menus::input::Input;
-use crate::menus::stash::{Drag, SAID, View, Words};
+use crate::menus::stash::{Drag, SAID, SPARE, View, Words};
 use crate::stage::Stage;
-use crate::storage::stash::{Locker, Stock};
+use crate::storage::stash::{Guard, Locker, Stock};
 
 /// The tiles of a body.
 pub const ROOM: Size = Size::new(7, 9);
@@ -127,6 +127,8 @@ pub struct Search {
     bodies: BTreeMap<Where, Body>,
     /// Where things were put down.
     floors: Vec<Vec3>,
+    /// What armour the rules know of.
+    guards: Vec<(Id, Guard)>,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
     /// What each magazine is called with a kind of round in it, and each kind of loose ones, by
@@ -185,6 +187,7 @@ impl Kinds {
         Some(Item {
             kind: (*kind).into(),
             count: magazine.rounds.into(),
+            dials: [0; 2],
         })
     }
 }
@@ -207,6 +210,7 @@ impl Search {
             said: None,
             clicked: false,
             has_changed: false,
+            guards: Vec::new(),
             open: None,
             weapons: weapons(&pack),
             inside: BTreeMap::new(),
@@ -262,11 +266,21 @@ impl Search {
     }
 
     /// Write down what the armour has taken since. Whoever changes what is worn asks for this
-    /// first, as it goes by what is worn now.
+    /// first. While something is open, what was worn before still protects, and is hit.
     pub fn wear_down(&mut self, health: &Health) {
         if !self.is_open() {
-            self.pack.wear_down(health);
+            self.guards = self.pack.guards();
         }
+        self.pack.wear_down(&self.guards, health);
+    }
+
+    /// How the selectors and the sights of the weapons were left the last time.
+    pub fn dials(&self) -> [[u8; 2]; 2] {
+        [0, 1].map(|weapon: usize| {
+            let worn = self.weapons[weapon].as_ref();
+            let packed = worn.and_then(|(id, _)| self.pack.stash.get(*id));
+            packed.map_or([0; 2], |packed| packed.item.dials)
+        })
     }
 
     /// Write down what the player has fired and loaded since.
@@ -280,6 +294,7 @@ impl Search {
                 stash, catalogue, ..
             } = &mut self.pack;
             self.has_changed |= stash.set_magazine(*gun, item, catalogue);
+            stash.set_dials(*gun, loaded.dials());
         }
         let stash = &mut self.pack.stash;
         let known: BTreeMap<u32, Magazine> =
@@ -329,7 +344,7 @@ impl Search {
 
     /// Before the words are, which go over it.
     pub fn init(&mut self, scene: &Scene, stage: &Stage) -> Result<()> {
-        self.view = Some(View::new("found", scene, stage, &self.pack)?);
+        self.view = Some(View::new("found", scene, stage, &self.pack, SPARE)?);
         Ok(())
     }
 
@@ -349,6 +364,7 @@ impl Search {
             let Inside::Left(loaded) = inside else {
                 continue;
             };
+            stash.set_dials(gun, loaded.dials());
             let round = self.kinds.rounds.get(&usize::from(loaded.round));
             if let Some(round) = round.filter(|_| loaded.chambered)
                 && stash.magazine_place(gun, catalogue).is_some()
@@ -715,7 +731,10 @@ impl Search {
                 let weapon = gun.rules()?;
                 let inside = self.inside.get(id).copied();
                 let inside = inside.unwrap_or(Inside::Percent(100));
-                let loaded = inside.loaded(&weapon, self.pack.magazine_in(*id)?);
+                let mut loaded = inside.loaded(&weapon, self.pack.magazine_in(*id)?);
+                if let (Inside::Percent(_), Some(packed)) = (inside, self.pack.stash.get(*id)) {
+                    loaded = loaded.dialled(packed.item.dials, &weapon);
+                }
                 if loaded.chambered && !weapon.fires(loaded.round) {
                     no_use.push((*id, loaded.round));
                 }
@@ -881,6 +900,7 @@ mod tests {
             "G9 magazine, hollow point",
             "G9 magazine, subsonic",
             "Bandage",
+            "Nuts and bolts",
         ];
         assert_eq!(find_all(&mut search), all);
         put(&mut search, "backpack", Place::Worn(Slot::Backpack));
@@ -936,6 +956,9 @@ mod tests {
         assert_eq!(torso(search.pack.kit()), 12);
         search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
         assert!(search.pack.unknown.is_empty(), "all of it was found before");
+        // Hit once more, with something open.
+        search.wear_down(&holds(0, 7));
+        assert_eq!(torso(search.pack.kit()), 7);
         search.close([None; 2]).unwrap();
         let stock = search.stock().unwrap();
         let loadout = Loadout {
@@ -1242,6 +1265,41 @@ mod tests {
         let before = rounds(&search.pack);
         let pack = search.into_pack(&raid.snapshot().player.hands);
         assert_eq!(rounds(&pack), before + 1, "not one is lost");
+    }
+
+    #[test]
+    fn a_gun_is_set_as_it_was_left() {
+        use backup_sim::level::rooms::test_room;
+        use backup_sim::player::Mode;
+        use backup_sim::protocol::Command;
+        use backup_sim::raid::Raid;
+
+        let mut locker = Locker::unsaved().unwrap();
+        locker.stash = Stash::new(crate::content::placeholders::STASH_SIZE);
+        let smg = locker.catalogue.new_item("placeholder:smg9");
+        let place = Place::Worn(Slot::FirstWeapon);
+        locker.stash.add(smg, place, &locker.catalogue).unwrap();
+        let mut modes = Vec::new();
+        for _ in 0..4 {
+            let search = Search::new(locker, Stats::default()).unwrap();
+            let loadout = Loadout {
+                begins: search.begins().unwrap(),
+                dials: search.dials(),
+                ..search.pack.kit().rules().unwrap()
+            };
+            let mut raid = Raid::new(test_room(1), 1, &loadout);
+            modes.push(raid.snapshot().player.hands.mode().unwrap());
+            // To the next one, once it is out.
+            for step in 0..200 {
+                raid.step(&Command {
+                    mode: step == 100,
+                    ..Command::default()
+                });
+            }
+            locker = search.into_pack(&raid.snapshot().player.hands);
+        }
+        // Whoever left it on safe finds it ready to fire.
+        assert_eq!(modes, [Mode::Semi, Mode::Auto, Mode::Semi, Mode::Auto]);
     }
 
     #[test]

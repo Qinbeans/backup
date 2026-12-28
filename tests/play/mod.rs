@@ -45,6 +45,10 @@ pub fn armed() -> Locker {
         for (place, on) in placeholders::comes_with(&kind).unwrap() {
             placeholders::fit(stash, id, &place, on, &catalogue).unwrap();
         }
+        // Set in another way than a new one.
+        if slot == Slot::FirstWeapon {
+            stash.set_dials(id, [1, 0]);
+        }
     }
     for (kind, many) in [("smg9_magazine", 4), ("bandage", 3)] {
         let item = catalogue.new_item(&format!("placeholder:{kind}"));
@@ -105,6 +109,7 @@ impl Player {
             // Not on safe, and the trigger is pulled anew each time.
             fire: nearest.is_some() && now.step % 8 < 4,
             aiming: nearest.is_some(),
+            adjust: now.step % 400 < 4,
             reload: nearest.is_none() && now.step % 120 < 5 && goal.is_none(),
             ..Command::default()
         };

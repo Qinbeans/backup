@@ -6,7 +6,7 @@ use super::card::Card;
 use super::digits;
 use super::drag::{Drag, Target};
 use super::inspect::Closeup;
-use super::layout::{self, Area, TILE};
+use super::layout::{self, Area, Seen, TILE};
 use super::letters;
 use super::pictures::Pictures;
 use crate::content::pack::{POINT, SIDES};
@@ -73,13 +73,14 @@ pub struct View {
 }
 
 impl View {
-    /// Enough for a stash with something on every tile. Each grid is lines over one box, and
-    /// each thing, place on a gun and place for something worn is a box with an edge.
+    /// Enough for a stash with something on every tile that is on the screen. Each grid is lines
+    /// over one box, and each thing, place on a gun and place for something worn is a box with an
+    /// edge. And the bar beside the stash.
     const MOST: usize = {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
         let places = Slot::ALL.len() + layout::MOST_MOUNTS;
         let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
-        Self::boxes(stash) + carried + 2 * places * 2
+        Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
     /// Two digits on every tile that there is, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
@@ -101,16 +102,26 @@ impl View {
         1 + lines + 2 * wide * high
     }
 
-    /// `name` tells its pictures from those of others.
-    pub fn new(name: &str, scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
+    /// `name` tells its pictures from those of others. There can be `more` things later than there
+    /// are now.
+    pub fn new(
+        name: &str,
+        scene: &Scene,
+        stage: &Stage,
+        locker: &Locker,
+        more: usize,
+    ) -> Result<Self> {
         let held = format!("{name}, held");
         let close = format!("{name}, closely");
+        let boxes = Boxes::new(scene, Self::MOST);
+        let pictures = Pictures::new(name, scene, stage, locker, more)?;
+        pictures.keep_in(layout::window());
         Ok(Self {
-            boxes: Boxes::new(scene, Self::MOST),
-            pictures: Pictures::new(name, scene, stage, locker)?,
+            boxes,
+            pictures,
             numbers: Boxes::new(scene, Self::MOST_NUMBERS),
             held: Boxes::new(scene, Self::MOST_HELD),
-            held_picture: Pictures::new(&held, scene, stage, locker)?,
+            held_picture: Pictures::new(&held, scene, stage, locker, more)?,
             card: Card::new(scene),
             closeup: Closeup::new(&close, scene, stage)?,
         })
@@ -191,7 +202,7 @@ impl View {
         let Some((id, packed)) = looked_at.and_then(|id| Some((id, locker.stash.get(id)?))) else {
             return;
         };
-        let area = layout::area(&packed.item, packed.place, drag.selected, &locker.catalogue);
+        let area = layout::area(&packed.item, packed.place, drag.seen(), &locker.catalogue);
         let Some(area) = area else { return };
         self.card.show(locker, id, area, width, words);
     }
@@ -205,7 +216,7 @@ impl View {
     ) -> Vec<Words> {
         self.clear();
         for grid in layout::GRIDS {
-            self.grid(locker, grid);
+            self.grid(locker, grid, drag.top);
         }
         for slot in Slot::ALL {
             let (area, name) = layout::slot(slot);
@@ -236,9 +247,10 @@ impl View {
         }));
         let held = drag.held;
         for (id, packed) in locker.stash.things() {
-            let Some(area) =
-                layout::area(&packed.item, packed.place, drag.selected, &locker.catalogue)
-            else {
+            let (item, seen) = (&packed.item, drag.seen());
+            let area = layout::area(item, packed.place, seen, &locker.catalogue);
+            let whole = layout::whole(item, packed.place, seen, &locker.catalogue);
+            let Some((area, whole)) = area.zip(whole) else {
                 continue;
             };
             let looks = looks(&packed.item.kind);
@@ -263,10 +275,10 @@ impl View {
                     if count > 0 { color } else { METAL },
                 );
                 if !away {
-                    self.pictures.show(id, area, turned, 1.0, width);
+                    self.pictures.show(id, whole, turned, 1.0, width);
                 }
                 self.write_count(area, on_gun, count, (count, most), away);
-            } else if !away && self.pictures.show(id, area, turned, 1.0, width) {
+            } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", behind(locker, id));
             } else {
                 let part = if away { 3 } else { 1 };
@@ -282,7 +294,7 @@ impl View {
 
         let selected = drag.selected.and_then(|gun| {
             let (_, color) = title("", locker.stash.get(gun)?.place);
-            Some((covered(locker, gun)?, color))
+            Some((covered(locker, gun, drag.top)?, color))
         });
         if let Some((area, color)) = selected {
             frame(&mut self.held, area, color);
@@ -294,7 +306,7 @@ impl View {
         // The guns that take it.
         for (gun, _) in locker.stash.things() {
             if locker.stash.mount(held.id, gun, &locker.catalogue).is_ok()
-                && let Some(area) = covered(locker, gun)
+                && let Some(area) = covered(locker, gun, drag.top)
             {
                 frame(&mut self.held, area, FITS);
             }
@@ -305,13 +317,13 @@ impl View {
             match target {
                 Target::Place(place) => {
                     let (item, catalogue) = (&packed.item, &locker.catalogue);
-                    if let Some(area) = layout::area(item, place, drag.selected, catalogue) {
-                        self.held.fill(within(area, place, locker), color);
+                    if let Some(area) = layout::area(item, place, drag.seen(), catalogue) {
+                        self.held.fill(within(area, place, drag.top, locker), color);
                     }
                 }
                 Target::Across => {}
                 Target::Thing(gun) => {
-                    if let Some(area) = covered(locker, gun) {
+                    if let Some(area) = covered(locker, gun, drag.top) {
                         frame(&mut self.held, area, color);
                         frame(&mut self.held, grown(area, -1.0), color);
                     }
@@ -435,10 +447,19 @@ impl View {
         }
     }
 
-    fn grid(&mut self, locker: &Locker, grid: Grid) {
-        let room = locker.stash.room(grid, &locker.catalogue);
+    /// `top` is the first row of the stash that is seen.
+    fn grid(&mut self, locker: &Locker, grid: Grid, top: u8) {
+        let mut room = locker.stash.room(grid, &locker.catalogue);
         if room.wide == 0 {
             return;
+        }
+        if grid == Grid::Stash {
+            for (part, color) in
+                (layout::bar(room.high, top).into_iter().flatten()).zip([GRID, WORDS])
+            {
+                self.boxes.fill(part, color);
+            }
+            room.high = room.high.min(layout::ROWS);
         }
         let (x, y) = layout::grid(grid);
         let (wide, high) = (f32::from(room.wide) * TILE, f32::from(room.high) * TILE);
@@ -462,10 +483,14 @@ fn behind(locker: &Locker, id: Id) -> [u8; 3] {
     if is_whole { METAL } else { BROKEN }
 }
 
-/// What a gun covers, wherever it is.
-fn covered(locker: &Locker, id: Id) -> Option<Area> {
+/// What a gun covers, wherever it is. `top` is the first row of the stash that is seen.
+fn covered(locker: &Locker, id: Id, top: u8) -> Option<Area> {
     let packed = locker.stash.get(id)?;
-    layout::area(&packed.item, packed.place, None, &locker.catalogue)
+    let seen = Seen {
+        selected: None,
+        top,
+    };
+    layout::area(&packed.item, packed.place, seen, &locker.catalogue)
 }
 
 /// What is wrong with where something is held, or else what it is and what can be done with
@@ -584,16 +609,18 @@ fn grown(area: Area, by: f32) -> Area {
     }
 }
 
-/// The part of an area that is on its grid.
-fn within(area: Area, place: Place, locker: &Locker) -> Area {
+/// The part of an area that is on its grid. `top` is the first row of the stash that is seen.
+fn within(area: Area, place: Place, top: u8, locker: &Locker) -> Area {
     let Place::Tiles { grid, .. } = place else {
         return area;
     };
     let room = locker.stash.room(grid, &locker.catalogue);
-    let (left, top) = layout::grid(grid);
+    let (left, first) = layout::grid(grid);
+    let above = if grid == Grid::Stash { top } else { 0 };
+    let rows = f32::from(room.high.saturating_sub(above));
     Area {
         wide: area.wide.min(left + f32::from(room.wide) * TILE - area.x),
-        high: area.high.min(top + f32::from(room.high) * TILE - area.y),
+        high: area.high.min(first + rows * TILE - area.y),
         ..area
     }
 }
@@ -646,7 +673,13 @@ mod tests {
             let kind = format!("placeholder:{kind}");
             let mut things = locker.stash.things();
             let (_, packed) = things.find(|(_, p)| p.item.kind == kind).unwrap();
-            let area = layout::area(&packed.item, packed.place, None, &locker.catalogue).unwrap();
+            let area = layout::area(
+                &packed.item,
+                packed.place,
+                Seen::default(),
+                &locker.catalogue,
+            )
+            .unwrap();
             let at = (area.x + 2.0, area.y + 2.0);
             said(&locker, &drag, at).unwrap().0
         };

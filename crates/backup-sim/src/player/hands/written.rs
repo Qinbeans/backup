@@ -4,7 +4,7 @@ use super::{Loaded, Magazine, TUBE};
 
 impl Loaded {
     /// Everything but the magazine.
-    pub fn to_bytes(self) -> [u8; 4 + TUBE] {
+    pub fn to_bytes(self) -> [u8; 5 + TUBE] {
         let Self {
             chambered,
             spent,
@@ -13,17 +13,18 @@ impl Loaded {
             last,
             under,
             turned,
+            set,
         } = self;
-        let mut bytes = [0; 4 + TUBE];
+        let mut bytes = [0; 5 + TUBE];
         let is = u8::from(chambered) | u8::from(spent) << 1;
-        bytes[..4].copy_from_slice(&[is, round, last, turned]);
-        bytes[4..].copy_from_slice(&under);
+        bytes[..5].copy_from_slice(&[is, round, last, turned, set]);
+        bytes[5..].copy_from_slice(&under);
         bytes
     }
 
     /// The same again. None if there is no such thing.
-    pub fn from_bytes(bytes: [u8; 4 + TUBE], magazine: Option<Magazine>) -> Option<Self> {
-        let [is, round, last, turned, under @ ..] = bytes;
+    pub fn from_bytes(bytes: [u8; 5 + TUBE], magazine: Option<Magazine>) -> Option<Self> {
+        let [is, round, last, turned, set, under @ ..] = bytes;
         (is < 4).then_some(Self {
             chambered: is & 1 != 0,
             spent: is & 2 != 0,
@@ -32,6 +33,7 @@ impl Loaded {
             last,
             under,
             turned,
+            set,
         })
     }
 }

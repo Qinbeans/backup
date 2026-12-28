@@ -113,7 +113,7 @@ mod tests {
         }
         let line = weight(&locker, Stats::default());
         assert!(line.ends_with("of 13 kg: it slows you down"), "{line}");
-        let strong = Stats::new([Stats::MOST; 4]).unwrap();
+        let strong = Stats::new([Stats::MOST; 5]).unwrap();
         assert!(weight(&locker, strong).ends_with("of 27 kg"));
     }
 

@@ -49,6 +49,53 @@ pub struct Air {
     /// How loud the wind is, from 0, not to be heard, to 1.
     #[serde(default)]
     pub wind: f32,
+    /// How much dust or mist there is for light to be seen in, from 0, clear, to 1.
+    #[serde(default = "thick")]
+    pub thick: f32,
+    /// Where it is different.
+    #[serde(default)]
+    pub places: Places,
+}
+
+/// Where a map does not say it: a beam is seen, but one has to look for it.
+fn thick() -> f32 {
+    0.25
+}
+
+/// The most that can be thicker or thinner in one map. `air.glsl` has room for as many.
+const PLACES: usize = 8;
+
+/// Later ones count for more where they overlap.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(try_from = "Vec<Place>")]
+pub struct Places([Option<Place>; PLACES]);
+
+/// Air that is thicker or thinner than elsewhere. It becomes like the rest within a metre.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    /// Its lowest and its highest corner, in metres: x, up and z.
+    pub from: [f32; 3],
+    pub to: [f32; 3],
+    pub thick: f32,
+}
+
+impl Places {
+    pub fn iter(&self) -> impl Iterator<Item = &Place> + Clone {
+        self.0.iter().flatten()
+    }
+}
+
+impl TryFrom<Vec<Place>> for Places {
+    type Error = String;
+
+    fn try_from(all: Vec<Place>) -> Result<Self, String> {
+        if all.len() > PLACES {
+            return Err(format!("there can be at most {PLACES} places"));
+        }
+        let mut all = all.into_iter();
+        Ok(Self(std::array::from_fn(|_| all.next())))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -98,6 +145,8 @@ impl Default for Air {
             moon: None,
             sky: None,
             wind: 0.0,
+            thick: thick(),
+            places: Places::default(),
         }
     }
 }
@@ -122,6 +171,17 @@ impl Air {
         }
         if let Some(sky) = self.sky {
             ensure!(sky.stars <= 2000, "sky: stars are at most 2000");
+        }
+        let mut thick = self.places.iter().map(|place| place.thick);
+        ensure!(
+            thick.all(|n| (0.0..=1.0).contains(&n)) && (0.0..=1.0).contains(&self.thick),
+            "thick has to be from 0 to 1"
+        );
+        for Place { from, to, .. } in self.places.iter() {
+            ensure!(
+                from.iter().zip(to).all(|(from, to)| from < to),
+                "places: from has to be lower than to, in all three"
+            );
         }
         Ok(())
     }
@@ -168,7 +228,8 @@ mod tests {
         let good = r#"{"id": "one", "name": "One", "says": "A.", "place": [0.5, 0.5],
             "level": "factory", "raid": "core:factory",
             "air": {"light": [0.1, 0.1, 0.1], "fog": {"color": [1, 2, 3], "from": 2, "to": 13},
-            "moon": {"color": [0.1, 0.1, 0.1], "from": [1, 1, 0]}}}"#;
+            "moon": {"color": [0.1, 0.1, 0.1], "from": [1, 1, 0]},
+            "thick": 0.5, "places": [{"from": [1, 0, 1], "to": [2, 3, 4], "thick": 0.9}]}}"#;
         let read = |text: &str| -> Result<()> { serde_json::from_str::<Map>(text)?.check("one") };
         read(good).unwrap();
         for (from, to, named) in [
@@ -179,9 +240,32 @@ mod tests {
             ("\"to\": 13", "\"to\": 1", "fog"),
             ("[1, 1, 0]", "[1, 0, 0]", "moon"),
             ("\"light\"", "\"lite\"", "lite"),
+            ("0.5, \"places", "1.5, \"places", "thick"),
+            ("0.9}", "-1}", "thick"),
+            ("[2, 3, 4]", "[2, 0, 4]", "places"),
         ] {
             let error = format!("{:#}", read(&good.replace(from, to)).unwrap_err());
             assert!(error.contains(named), "{to}: {error}");
         }
+    }
+
+    /// Maps from before there was dust do not say anything of it.
+    #[test]
+    fn air_is_as_thick_as_the_map_says() {
+        let read = |rest: &str| {
+            let fog = r#""fog": {"color": [1, 2, 3], "from": 2, "to": 13}"#;
+            serde_json::from_str::<Air>(&format!("{{\"light\": [0.1, 0.1, 0.1], {fog}{rest}}}"))
+        };
+        let old = read("").unwrap();
+        assert_eq!(old.thick, Air::default().thick);
+        assert_eq!(old.places.iter().count(), 0);
+        let place = r#"{"from": [1, 0, 1], "to": [2, 3, 4], "thick": 0.9}"#;
+        let new = read(&format!(r#", "thick": 0, "places": [{place}]"#)).unwrap();
+        assert_eq!(new.thick, 0.0);
+        let thick: Vec<f32> = new.places.iter().map(|place| place.thick).collect();
+        assert_eq!(thick, [0.9]);
+        let many = [place; PLACES + 1].join(", ");
+        let error = read(&format!(r#", "places": [{many}]"#)).unwrap_err();
+        assert!(error.to_string().contains("at most 8"), "{error}");
     }
 }

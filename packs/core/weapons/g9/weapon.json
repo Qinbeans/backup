@@ -23,7 +23,7 @@
   "places": {
     "slide": ["core:g9_slide"],
     "barrel": ["core:g9_barrel"],
-    "sight": ["core:red_dot"],
+    "sight": ["core:red_dot", "core:maelstrom_venim"],
     "trigger": ["core:g9_trigger"]
   },
   "comes_with": {"slide": "core:g9_slide", "barrel": "core:g9_barrel", "trigger": "core:g9_trigger"},

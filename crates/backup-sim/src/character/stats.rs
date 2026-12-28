@@ -9,22 +9,25 @@ pub enum Stat {
     Dexterity,
     /// How fast they are.
     Agility,
-    /// What they can make, once there is a workbench.
+    /// How long they can sprint.
+    Stamina,
+    /// What they can make at the workbench.
     Intelligence,
 }
 
 impl Stat {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Strength,
         Self::Dexterity,
         Self::Agility,
+        Self::Stamina,
         Self::Intelligence,
     ];
 }
 
 /// How good somebody is at each, from [`Self::FIRST`] to [`Self::MOST`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stats([u8; 4]);
+pub struct Stats([u8; 5]);
 
 /// What somebody carries without being slowed down, in grams, at the start and with each
 /// point of strength.
@@ -36,13 +39,16 @@ const KILOGRAM_SLOWS: u32 = 3;
 const SLOWEST: u32 = 50;
 /// How much each point of agility adds to their speed, in percent.
 const FASTER: u32 = 3;
+/// Seconds that somebody can sprint for, at the start and with each point of stamina.
+const SPRINTS: u32 = 9;
+const LONGER: u32 = 1;
 /// How much each point of dexterity takes off the time that a gun needs, off its kick and off
 /// how far its shots stray, in percent.
 const HANDIER: u32 = 4;
 
 impl Default for Stats {
     fn default() -> Self {
-        Self([Self::FIRST; 4])
+        Self([Self::FIRST; 5])
     }
 }
 
@@ -52,14 +58,14 @@ impl Stats {
     pub const MOST: u8 = 10;
 
     /// In the order of [`Stat::ALL`]. None if one of them is not possible.
-    pub fn new(all: [u8; 4]) -> Option<Self> {
+    pub fn new(all: [u8; 5]) -> Option<Self> {
         let possible = Self::FIRST..=Self::MOST;
         all.iter()
             .all(|n| possible.contains(n))
             .then_some(Self(all))
     }
 
-    pub fn all(self) -> [u8; 4] {
+    pub fn all(self) -> [u8; 5] {
         self.0
     }
 
@@ -100,6 +106,11 @@ impl Stats {
         fast * left.max(SLOWEST) / 100
     }
 
+    /// How many seconds they can sprint for, once they have all their breath.
+    pub fn sprints(self) -> u32 {
+        SPRINTS + LONGER * self.above_first(Stat::Stamina)
+    }
+
     /// What is left of the time that a gun needs, of its kick and of how far its shots
     /// stray, in percent.
     pub fn handling(self) -> u32 {
@@ -122,7 +133,7 @@ mod tests {
     use super::*;
 
     fn with(stat: Stat, points: u8) -> Stats {
-        let mut all = [Stats::FIRST; 4];
+        let mut all = [Stats::FIRST; 5];
         all[stat as usize] = points;
         Stats::new(all).unwrap()
     }
@@ -143,13 +154,14 @@ mod tests {
         assert_eq!(weak.speed(u32::MAX / 4), 50, "never quite still");
         assert_eq!(with(Stat::Agility, Stats::MOST).speed(0), 121);
         assert_eq!(with(Stat::Dexterity, Stats::MOST).handling(), 72);
+        assert_eq!((weak.sprints(), with(Stat::Stamina, 10).sprints()), (9, 16));
         assert_eq!(with(Stat::Intelligence, 7).crafts(), 7);
     }
 
     #[test]
     fn what_is_not_possible_is_refused() {
-        assert_eq!(Stats::new([Stats::FIRST - 1, 3, 3, 3]), None);
-        assert_eq!(Stats::new([3, 3, 3, Stats::MOST + 1]), None);
+        assert_eq!(Stats::new([Stats::FIRST - 1, 3, 3, 3, 3]), None);
+        assert_eq!(Stats::new([3, 3, 3, 3, Stats::MOST + 1]), None);
         let most = with(Stat::Agility, Stats::MOST);
         assert_eq!(most.with_more(Stat::Agility), None);
         let more = most.with_more(Stat::Strength).unwrap();

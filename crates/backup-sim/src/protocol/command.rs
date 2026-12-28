@@ -36,6 +36,8 @@ pub struct Command {
     pub count: bool,
     /// The key to look into the chamber is held.
     pub chamber: bool,
+    /// The key to set the sight in the next way is held.
+    pub adjust: bool,
     /// Whatever shines on the gun is switched on.
     pub light: bool,
     /// The weapon to have out: 0 or 1.

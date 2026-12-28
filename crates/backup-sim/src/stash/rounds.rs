@@ -221,7 +221,7 @@ impl Stash {
             if self.fills(id, magazine, catalogue).is_err() {
                 continue;
             }
-            let Item { kind, count } = &packed.item;
+            let Item { kind, count, .. } = &packed.item;
             match all.iter_mut().find(|(known, _)| known == kind) {
                 Some((_, all)) => *all = all.saturating_add(*count),
                 None => all.push((kind.clone(), *count)),
@@ -248,10 +248,15 @@ impl Stash {
     /// So many rounds are in a magazine from now on, and it is of this kind.
     pub fn set_rounds(&mut self, id: Id, kind: &str, count: u16) {
         if let Some(packed) = self.things.get_mut(&id) {
-            packed.item = Item {
-                kind: kind.into(),
-                count,
-            };
+            packed.item.kind = kind.into();
+            packed.item.count = count;
+        }
+    }
+
+    /// The selector and the sight of a gun are like this from now on.
+    pub fn set_dials(&mut self, id: Id, dials: [u8; 2]) {
+        if let Some(packed) = self.things.get_mut(&id) {
+            packed.item.dials = dials;
         }
     }
 

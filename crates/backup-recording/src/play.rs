@@ -101,16 +101,17 @@ fn keys(command: &Command) -> u16 {
         light,
         count,
         chamber,
+        adjust,
         weapon: _,
     } = *command;
     let all = [
-        sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber,
+        sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber, adjust,
     ];
     (0..).zip(all).map(|(bit, on)| u16::from(on) << bit).sum()
 }
 
 fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
-    if keys >= 1 << 10 {
+    if keys >= 1 << 11 {
         return Err(Wrong::Broken("there is no such key"));
     }
     let on = |bit: u8| keys & 1 << bit != 0;
@@ -124,6 +125,7 @@ fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
     command.light = on(7);
     command.count = on(8);
     command.chamber = on(9);
+    command.adjust = on(10);
     Ok(())
 }
 
@@ -334,10 +336,10 @@ mod tests {
         let mut before = Command::default();
         let mut bytes = Vec::new();
         for ways in 0..162 {
-            for keys in [0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x3ff] {
+            for keys in [0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x7ff] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
-                    pitch: Turn(64_000 + keys),
+                    pitch: Turn(63_000 + keys),
                     ..Command::default()
                 };
                 read_ways(ways, &mut now).unwrap();
@@ -354,7 +356,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [1 << 10, u64::from(u16::MAX)] {
+        for keys in [1 << 11, u64::from(u16::MAX)] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());

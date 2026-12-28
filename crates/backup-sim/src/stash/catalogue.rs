@@ -97,6 +97,9 @@ pub struct Item {
     /// How many rounds it is or holds, or how much it can still take if it is armour. 0 for
     /// what has nothing to do with either.
     pub count: u16,
+    /// How many positions the selector and the sight of a gun were turned on, which it keeps from
+    /// one raid to the next.
+    pub dials: [u8; 2],
 }
 
 /// Every kind of thing there is, by its id.
@@ -120,6 +123,7 @@ impl Catalogue {
         Item {
             kind: kind.into(),
             count: rounds.map(Rounds::most).or(lasts).unwrap_or(0),
+            dials: [0; 2],
         }
     }
 

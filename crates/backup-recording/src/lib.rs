@@ -25,7 +25,7 @@ pub use replay::{Book, Happened, Replay};
 use backup_sim::STEP_RATE;
 
 /// Raised when what is written means something else.
-pub const FORMAT: u8 = 2;
+pub const FORMAT: u8 = 3;
 
 /// Tells these rules from all others.
 pub const RULES: u64 = u64::from_le_bytes(*include_bytes!(concat!(env!("OUT_DIR"), "/rules")));

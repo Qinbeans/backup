@@ -2,6 +2,7 @@
 
 mod close;
 mod picture;
+mod screen;
 
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
@@ -9,6 +10,7 @@ use beam::{Manager, Shader};
 
 pub use close::CloseShader;
 pub use picture::{PictureLook, PictureShader};
+pub use screen::{Reticle, ScreenShader, minute};
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,10 +96,4 @@ impl WorldShader {
         shader.set_vec3(self.fog_color, r, g, b);
         shader.set_vec2(self.fog_range, look.fog_range[0], look.fog_range[1]);
     }
-}
-
-/// Brings the finished picture down to 15-bit colour while it is scaled up.
-pub fn screen_shader() -> Result<Shader> {
-    beam::load_shader_from_memory(None, Some(include_str!("screen.frag")))
-        .context("the screen shader did not compile")
 }

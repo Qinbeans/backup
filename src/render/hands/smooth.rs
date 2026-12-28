@@ -18,7 +18,7 @@ use super::arms::{self, COARSE};
 use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
 use super::motion::{Belongs, Motion};
 use super::plan::{Plan, VOXEL, tests::each_gun};
-use super::{FIELD_OF_VIEW, Holding, moment};
+use super::{FIELD_OF_VIEW, Holding, Through, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
 
@@ -337,6 +337,9 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
             lowered: hands.lowered(),
             crowded: hands.crowded(),
             aimed: hands.aimed(),
+            setting: hands.setting(),
+            through: Through::default(),
+            field: 70.0,
             aiming: hands.aimed() > before.aimed(),
             walked: 0.0,
             swing: 0.0,
@@ -649,6 +652,9 @@ fn no_muzzle_goes_into_a_wall() {
                 lowered: 0.0,
                 crowded: hands.crowded(),
                 aimed: 0.0,
+                setting: 0,
+                through: Through::default(),
+                field: 70.0,
                 aiming: false,
                 walked: 0.0,
                 swing: 0.0,

@@ -270,8 +270,45 @@ maelstrom_sparq.put(((X) ** 2 + (Y - 39) ** 2 < 16) & (Z > 92) & (Z < 96), PART)
 maelstrom_sparq.paint(((X) ** 2 + (Y - 39) ** 2 < 5) & (Z > 95), GOLD).paint(cross(2, (12, 13), 39, 84), GOLD)
 maelstrom_sparq.put(cross(2, (5, 9), 33, 66), STEEL)
 
+maelstrom_venim = Part("maelstrom_venim", "sight", SIGHT, aim=(0, 40, 77))
+maelstrom_venim.put(box(7, (26, 47), (65, 69)), POLY).put(box(6, (24, 28), (65, 71)), PART)
+hood = (abs(X) < 7.5) & (Y > 37) & (Y < 43) & (Z > 68) & (Z < 85) & (abs(X) + (Z - 78) * 0.7 < 10.5)
+maelstrom_venim.put(hood, POLY).put((abs(X) < 5.5) & (Y > 36) & (Y < 44) & (Z > 71) & (Z < 83) & (abs(X) + (Z - 78) * 0.7 < 8.5), 0)
+maelstrom_venim.put((abs(X) < 5.5) & (Y > 41) & (Y < 42) & (Z > 71) & (Z < 83) & (abs(X) + (Z - 78) * 0.7 < 8.5), GLASS)
+maelstrom_venim.paint((Y > 37) & (Y < 38) & (Z > 83), EDGE).paint((abs(X) > 6) & (Z > 66) & (Z < 67), RED)
+maelstrom_venim.put(block((-1, 1), (28, 31), (69, 70)), STEEL).put(cross(1.2, (7, 8), 33, 67), STEEL)
+
+maelstrom_hughie = Part("maelstrom_hughie", "sight", SIGHT, aim=(0, 36, 84))
+maelstrom_hughie.put(box(6, (20, 56), (63, 66)), PART).put(box(4, (20, 56), (62, 65)), 0)
+maelstrom_hughie.put(box(9, (20, 56), (66, 74)), POLY).put((abs(X) > 7) & (Y < 23) & (Z > 66), 0)
+hood = (abs(X) < 11) & (Y > 30) & (Y < 57) & (Z > 73) & (Z < 97) & (abs(X) + (Z - 88) * 0.8 < 13)
+maelstrom_hughie.put(hood, POLY).put((abs(X) < 7.5) & (Y > 29) & (Y < 58) & (Z > 76) & (Z < 92), 0)
+maelstrom_hughie.put((abs(X) < 7.5) & (Y > 50) & (Y < 51) & (Z > 76) & (Z < 92), GLASS)
+maelstrom_hughie.paint((abs(X) > 9) & (Y > 34) & (Y < 53) & ((Y + Z) % 6 < 2) & (Z > 78) & (Z < 90), GROOVE)                # ribs
+maelstrom_hughie.paint((Y > 30) & (Y < 31) & (Z > 92), EDGE).paint((Z > 94) & (abs(X) < 3) & (Y > 38) & (Y < 48), RED)
+maelstrom_hughie.put(cross(3.2, (9, 14), 30, 70), PART).paint(cross(1.4, (13, 14), 30, 70), GOLD)                           # the battery
+for y in (22, 26):
+    maelstrom_hughie.put(block((-3, 3), (y, y + 2), (74, 75)), RUBBER_LIGHT)
+
+maelstrom_hit_eagle = Part("maelstrom_hit_eagle", "sight", SIGHT, aim=(0, 12, 86))
+for y in (28, 62):                                                    # rings on one mount
+    maelstrom_hit_eagle.put(block((-7, 7), (y, y + 9), (72, 95)) & ((X ** 2 + (Z - 86) ** 2) < 90), PART)
+    maelstrom_hit_eagle.put(cross(1.3, (6, 9), y + 4.5, 86), STEEL)
+maelstrom_hit_eagle.put(box(6, (24, 76), (63, 67)), PART).put(box(4, (24, 76), (62, 65)), 0)
+maelstrom_hit_eagle.put(box(5, (27, 72), (67, 76)), PART).put((abs(X) < 6) & (Y > 40) & (Y < 60) & (Z > 67) & (Z < 76), 0)
+maelstrom_hit_eagle.put(tube(6, (8, 106), 86), POLY).put(tube(8.6, (0, 20), 86), POLY).put(tube(9, (0, 4), 86), RUBBER)
+maelstrom_hit_eagle.put(tube(7.4, (92, 107), 86), POLY).put(tube(8.4, (20, 27), 86), RUBBER_LIGHT)                         # the zoom ring
+maelstrom_hit_eagle.paint(tube(9, (20, 27), 86) & (np.sin(12 * np.arctan2(Z - 86, X + 0.0)) > 0.3), GROOVE)
+maelstrom_hit_eagle.put(block((-15, -7), (21, 25), (84, 88)), PART).paint((X < -13) & (Z > 80), RED)                        # its lever
+maelstrom_hit_eagle.put((X ** 2 + (Y - 50) ** 2 < 34) & (Z > 86) & (Z < 98), PART).paint((X ** 2 + (Y - 50) ** 2 > 22) & (Z > 94), EDGE)
+maelstrom_hit_eagle.put(cross(5, (6, 13), 50, 86), PART).put(cross(4.4, (-12, -5), 50, 86), PART)
+maelstrom_hit_eagle.paint(cross(1.4, (12, 13), 50, 86), GOLD).paint((X ** 2 + (Y - 50) ** 2 < 3) & (Z > 97), GOLD)
+maelstrom_hit_eagle.put(tube(6.6, (104, 107), 86), 0).put(tube(6.6, (103, 104), 86), LENS_DARK)
+maelstrom_hit_eagle.put(tube(7, (-1, 3), 86), 0).put(tube(7, (2, 3), 86), GROOVE)
+
 PARTS = [long_shroud, short_shroud, long_pipe, stub_pipe, hush_can, cheeky_stock, trombone_stock, hoagie_grip, skinny_grip,
-         timmy_trigger, big_mouth_funnel, slanted_foregrip, finger_stop, shurfire_torch, lazer_box, eyeotek_holo, maelstrom_sparq]
+         timmy_trigger, big_mouth_funnel, slanted_foregrip, finger_stop, shurfire_torch, lazer_box, eyeotek_holo, maelstrom_sparq,
+         maelstrom_venim, maelstrom_hughie, maelstrom_hit_eagle]
 
 if __name__ == "__main__":
     for part in PARTS:

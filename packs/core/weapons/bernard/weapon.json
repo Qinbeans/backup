@@ -10,7 +10,7 @@
   "selector": ["safe", "pump", "semi"],
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500},
   "places": {
-    "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq"],
+    "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq", "core:maelstrom_venim"],
     "barrel": ["core:bernard_barrel"],
     "pump": ["core:bernard_pump"],
     "stock": ["core:bernard_stock"],

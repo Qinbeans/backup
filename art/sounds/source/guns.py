@@ -121,6 +121,13 @@ def selector(gun, seed):
     return b.add(0, b.scrape(0.018, 3300, 12000, 200, 0.2), 0.2).add(0.016, b.clack(2350 * p, 0.009, 0.2), 1.0).add(0.020, b.metal(2000, 7000, 0.010), 0.2).y
 
 
+def optic(gun, seed):
+    """A finger finds a rubber button or a ring, and it clicks. The same on every gun: it is the sight that is heard."""
+    b = Bench(0.25, seed)
+    b.add(0, b.burst(500, 2200, 0.030, 0.02), 0.22).add(0.030, b.scrape(0.040, 1500, 5200, 120, 0.3), 0.20)
+    return b.add(0.066, b.clack(3100, 0.006, 0.15), 1.0).add(0.092, b.clack(2500, 0.007, 0.15), 0.55).y
+
+
 def stock(gun, seed):
     b = Bench(0.6, seed)
     b.add(0, b.clack(1900, 0.008, 0.2), 0.5).add(0.020, b.scrape(0.210, 1100, 4680, 45, 0.5), 0.26)
@@ -162,7 +169,7 @@ def case(kind, seed):
 
 ONCE, FEW, MANY = 1, 3, 4
 BOLT = {"slide_back": (slide_back, ONCE), "slide_forward": (slide_forward, ONCE)}
-COMMON = {"dry_fire": (dry_fire, ONCE), "trigger": (trigger, ONCE), "draw": (draw, ONCE), "look_over": (look_over, ONCE)}
+COMMON = {"optic": (optic, ONCE), "dry_fire": (dry_fire, ONCE), "trigger": (trigger, ONCE), "draw": (draw, ONCE), "look_over": (look_over, ONCE)}
 MAGAZINE = {"slide_forward": (slide_forward, ONCE), "magazine_out": (magazine_out, ONCE), "magazine_in": (magazine_in, ONCE)}
 SOUNDS = {
     "g9": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE},

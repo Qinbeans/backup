@@ -153,6 +153,7 @@ fn data(locker: &Locker, character: &Character) -> Data {
     Data {
         money: locker.money,
         things: things(locker, |_| true),
+        made: locker.made.clone(),
         person: Person::of(character),
     }
 }

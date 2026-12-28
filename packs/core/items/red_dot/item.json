@@ -1,10 +1,10 @@
 {
-  "_": "dot: its glass shows a light where the gun points. glass: how wide and high that is, in voxels.",
+  "_": "dot: its glass shows a light where the gun points. glass: how wide and high that is, in voxels. sets: what the key for the sight goes through. moa: how wide the light is.",
   "id": "red_dot",
   "name": "Red dot",
   "description": "Small sight with a single dot. Look, and it is there.",
   "price": 380,
   "tags": ["attachment"],
   "model": "red_dot.vox",
-  "dot": {"glass": [8, 10], "light": [255, 40, 24]}
+  "dot": {"glass": [8, 10], "light": [255, 40, 24], "sets": [{"moa": 3.25}, {"moa": 3.25, "bright": 0.45}]}
 }

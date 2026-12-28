@@ -20,13 +20,14 @@ use crate::content::{maps, placeholders};
 use crate::storage::stash::{Locker, Stock};
 
 /// The folders with files that the rules get their numbers from.
-const NUMBERS: [&str; 7] = [
+const NUMBERS: [&str; 8] = [
     "ammo",
     "items",
     "magazines",
     "maps",
     "npcs",
     "raids",
+    "recipes",
     "weapons",
 ];
 /// How many guns are remembered. There are more ways to put one together than anybody needs.
@@ -71,6 +72,10 @@ pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Beg
         guns: [0, 1].map(|i: usize| kit.weapons[i].as_ref().map(named)),
         loadout: Loadout {
             begins,
+            dials: slots.map(|slot| {
+                let gun = taken.worn(slot).and_then(|id| taken.stash.get(id));
+                gun.map_or([0; 2], |packed| packed.item.dials)
+            }),
             magazines: Magazines::new(magazines),
             shells,
             stats,

@@ -13,7 +13,7 @@ use crate::config::settings::Settings;
 use crate::content::pack::Air;
 use crate::menus::screens::Setting;
 use crate::online::Online;
-use crate::render::shaders::{Look, WorldShader};
+use crate::render::shaders::{Look, ScreenShader, WorldShader};
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -27,6 +27,8 @@ const BETWEEN_TESTS: f32 = 0.4;
 pub struct Stage {
     pub manager: Manager,
     pub shader: Rc<WorldShader>,
+    /// What everything goes through on its way to the screen.
+    pub screen: Rc<ScreenShader>,
     has_sound: bool,
     scenes: SceneManager,
     settings: Rc<RefCell<Store>>,
@@ -46,7 +48,12 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(app: &App, settings: Store, sheet: Sheet, frames: Frames) -> Result<Self> {
+    pub fn new(
+        (app, screen): (&App, ScreenShader),
+        settings: Store,
+        sheet: Sheet,
+        frames: Frames,
+    ) -> Result<Self> {
         let manager = app.get_manager();
         let sound = audio::device(&manager);
         let test = paths::core_pack()?.join("weapons/g9/sounds");
@@ -60,6 +67,7 @@ impl Stage {
             has_sound: sound.is_some(),
             manager,
             shader: Rc::new(WorldShader::new()?),
+            screen: Rc::new(screen),
             scenes: app.get_scene_manager(),
             settings: Rc::new(RefCell::new(settings)),
             sheet: Rc::new(RefCell::new(sheet)),

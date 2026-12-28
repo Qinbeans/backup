@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn nobody_has_more_than_they_earned() {
-        let strong = Stats::new([Stats::FIRST + 2, Stats::FIRST, Stats::FIRST, Stats::FIRST]);
+        let strong = Stats::new([5, 3, 3, 3, 3]);
         let strong = strong.unwrap();
         let restored = |experience| Character::restore(strong, experience, Record::default());
         assert_eq!(restored(299), None);

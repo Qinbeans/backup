@@ -341,11 +341,12 @@ mod tests {
         assert_eq!(shop.pages.screen(), Screen::Buy(foreman()), "still there");
         shop.step(|input| input.details = true, 0.1);
         assert!(shop.name().is_some());
-        // Above the first row is the way back, about which there is nothing to say.
-        while shop.pages.selected() > 0 {
-            shop.step(|input| input.up = true, 0.1);
+        // Below the last row is the way back, about which there is nothing to say.
+        let back = shop.pages.page().rows.len() - 1;
+        while shop.pages.selected() < back {
+            assert!(shop.name().is_some());
+            shop.step(|input| input.down = true, 0.1);
         }
-        shop.step(|input| input.up = true, 0.1);
         assert_eq!(shop.name(), None);
     }
 

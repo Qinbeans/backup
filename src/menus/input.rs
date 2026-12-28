@@ -9,6 +9,9 @@ pub struct Input {
     pub down: bool,
     pub left: bool,
     pub right: bool,
+    /// As far up or down as there is on the screen.
+    pub page_up: bool,
+    pub page_down: bool,
     pub choose: bool,
     pub back: bool,
     /// To the tab on this side.
@@ -48,6 +51,8 @@ impl Input {
             down: pressed(&[keys::DOWN_ARROW, keys::BACK]),
             left: pressed(&[keys::LEFT_ARROW, keys::LEFT]),
             right: pressed(&[keys::RIGHT_ARROW, keys::RIGHT]),
+            page_up: pressed(&[keys::PAGE_UP]),
+            page_down: pressed(&[keys::PAGE_DOWN]),
             choose: pressed(&[keys::ENTER, keys::SPACE]),
             back: pressed(&[keys::ESCAPE]),
             tab_left: pressed(&[keys::TAB_LEFT]),

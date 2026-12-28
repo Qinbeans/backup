@@ -1,6 +1,6 @@
 //! What somebody owns, as it is sent.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::{Character, Record, Stat, Stats};
@@ -8,10 +8,11 @@ use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash};
 use serde::{Deserialize, Serialize};
 
 use crate::content::placeholders::{self, Loads};
+use crate::content::recipes;
 use crate::storage::stash::Locker;
 
 /// The most things that anybody has at once. There are not even as many tiles.
-const MOST: usize = 256;
+const MOST: usize = 512;
 
 /// One thing with everything that is on it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -21,10 +22,17 @@ pub struct Thing {
     /// How many rounds it is or holds, or how much it can still take if it is armour.
     #[serde(default)]
     pub count: u16,
+    /// How the selector and the sight of a gun are set.
+    #[serde(default, skip_serializing_if = "is_untouched")]
+    pub dials: [u8; 2],
     pub at: At,
     /// By the names of the places on it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub on: BTreeMap<String, Part>,
+}
+
+fn is_untouched(dials: &[u8; 2]) -> bool {
+    *dials == [0; 2]
 }
 
 /// Something that is on another thing.
@@ -111,6 +119,7 @@ pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
         Some(Thing {
             kind: packed.item.kind.clone(),
             count: packed.item.count,
+            dials: packed.item.dials,
             at: At::of(packed.place)?,
             on: on.collect(),
         })
@@ -177,11 +186,13 @@ impl Contents {
     }
 }
 
-/// A stash with these in it. Everything goes through the rules, so that no more fits than
-/// fits.
-pub fn stash(things: &[Thing], catalogue: &Catalogue) -> Result<Stash> {
+/// A stash with these in it, as large as what was made at the workbench makes it. Everything
+/// goes through the rules, so that no more fits than fits.
+pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -> Result<Stash> {
     ensure!(things.len() <= MOST, "there are too many things");
+    ensure!(recipes::can_be(made)?, "nobody can have made {made:?}");
     let mut stash = Stash::new(placeholders::STASH_SIZE);
+    stash.grow(recipes::rows(made));
     // Worn things first: without a backpack or pockets there is no room in them.
     let (worn, others): (Vec<_>, Vec<_>) =
         (things.iter()).partition(|thing| matches!(thing.at, At::Worn { .. }));
@@ -193,6 +204,7 @@ pub fn stash(things: &[Thing], catalogue: &Catalogue) -> Result<Stash> {
         let id = stash.add(item, place, catalogue);
         let id = id.map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
         fit(&mut stash, id, &thing.on, catalogue)?;
+        stash.set_dials(id, thing.dials);
     }
     Ok(stash)
 }
@@ -230,7 +242,7 @@ fn fit(
 pub struct Person {
     pub experience: u32,
     /// In the order of `Stat::ALL`.
-    pub stats: [u8; 4],
+    pub stats: [u8; 5],
     pub raids: u32,
     pub escapes: u32,
     pub deaths: u32,
@@ -287,14 +299,19 @@ mod tests {
 
     #[test]
     fn everything_comes_back_as_it_was_sent() {
-        let locker = Locker::with_everything().unwrap();
+        let mut locker = Locker::with_everything().unwrap();
+        let mut all = locker.stash.things();
+        let gun = all.find(|(_, packed)| placeholders::is_gun(&packed.item.kind));
+        let gun = gun.unwrap().0;
+        drop(all);
+        locker.stash.set_dials(gun, [1, 2]);
         let sent = things(&locker, |_| true);
         assert!(sent.len() > 20);
         let text = serde_json::to_string(&sent).unwrap();
         let read: Vec<Thing> = serde_json::from_str(&text).unwrap();
         assert_eq!(read, sent);
         let mut again = Locker::unsaved().unwrap();
-        again.stash = stash(&read, &again.catalogue).unwrap();
+        again.stash = stash(&read, &again.made, &again.catalogue).unwrap();
         let order = |mut things: Vec<Thing>| {
             things.sort();
             things
@@ -307,6 +324,7 @@ mod tests {
         let thing = |kind: &str, count| Thing {
             kind: format!("placeholder:{kind}"),
             count,
+            dials: [0; 2],
             at: At::Worn { slot: 0 },
             on: BTreeMap::new(),
         };
@@ -333,6 +351,7 @@ mod tests {
         let worn = Thing {
             kind: carrier.into(),
             count: 0,
+            dials: [0; 2],
             at: At::Worn {
                 slot: slot.unwrap() as u8,
             },
@@ -347,6 +366,7 @@ mod tests {
         let pocket = Thing {
             kind: "placeholder:bandage".into(),
             count: 0,
+            dials: [0; 2],
             at: At::Vest {
                 x: 0,
                 y: 0,
@@ -355,7 +375,7 @@ mod tests {
             on: BTreeMap::new(),
         };
         let sent = [pocket, worn];
-        locker.stash = stash(&sent, &locker.catalogue).unwrap();
+        locker.stash = stash(&sent, &locker.made, &locker.catalogue).unwrap();
         let mut again = things(&locker, |_| true);
         again.sort_by_key(|thing| thing.on.len());
         assert_eq!(again, sent);
@@ -366,7 +386,7 @@ mod tests {
         let [pocket, mut worn] = sent;
         let front = worn.on.get_mut("front").unwrap();
         front.count = locker.catalogue.new_item(plate).count + 1;
-        assert!(stash(&[pocket, worn], &locker.catalogue).is_err());
+        assert!(stash(&[pocket, worn], &locker.made, &locker.catalogue).is_err());
     }
 
     #[test]
@@ -376,7 +396,7 @@ mod tests {
         let wrong = |change: &dyn Fn(&mut Thing)| {
             let mut things = good.clone();
             change(&mut things[0]);
-            stash(&things, &locker.catalogue).is_err()
+            stash(&things, &locker.made, &locker.catalogue).is_err()
         };
         assert!(!wrong(&|_| {}));
         assert!(wrong(&|thing| thing.kind = "placeholder:cannon".into()));
@@ -386,7 +406,30 @@ mod tests {
             thing.on.get_mut("magazine").unwrap().count = 200;
         }));
         let twice = [good.clone(), good.clone()].concat();
-        assert!(stash(&twice, &locker.catalogue).is_err());
+        assert!(stash(&twice, &locker.made, &locker.catalogue).is_err());
+    }
+
+    #[test]
+    fn a_larger_stash_has_to_be_made() {
+        let mut locker = Locker::unsaved().unwrap();
+        let mut low = things(&locker, |_| true)[0].clone();
+        low.kind = "placeholder:bandage".into();
+        (low.count, low.on) = (0, BTreeMap::new());
+        low.at = At::Stash {
+            x: 0,
+            y: placeholders::STASH_SIZE.high,
+            turned: false,
+        };
+        let packed = |locker: &Locker| stash(&[low.clone()], &locker.made, &locker.catalogue);
+        assert!(packed(&locker).is_err());
+        let all = recipes::open().unwrap();
+        locker.made.insert(all[0].recipe.id.clone());
+        assert!(packed(&locker).is_ok());
+        // One comes after the other.
+        locker.made = [all[1].recipe.id.clone()].into();
+        assert!(packed(&locker).is_err());
+        locker.made = ["core:palace".to_owned()].into();
+        assert!(packed(&locker).is_err());
     }
 
     #[test]
@@ -398,7 +441,7 @@ mod tests {
         let person = Person::of(&character);
         assert_eq!(person.character(), Some(character));
         let mut strong = person;
-        strong.stats = [9; 4];
+        strong.stats = [9; 5];
         assert_eq!(strong.character(), None);
         let endless = Person {
             seconds: f64::NAN,

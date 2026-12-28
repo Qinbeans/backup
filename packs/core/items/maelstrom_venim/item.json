@@ -1,0 +1,10 @@
+{
+  "id": "maelstrom_venim",
+  "name": "Maelstrom venim",
+  "description": "A big, low window and a dot that nobody can miss. It covers more of what is far away.",
+  "price": 460,
+  "tags": ["attachment"],
+  "model": "maelstrom_venim.vox",
+  "dot": {"glass": [11, 11], "light": [255, 36, 20], "sets": [{"moa": 6}, {"moa": 6, "bright": 0.45}]},
+  "changes": {"raise_ms": 0.86}
+}

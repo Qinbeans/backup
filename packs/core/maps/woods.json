@@ -1,5 +1,5 @@
 {
-  "_": "See factory.json for what everything means. moon: its light, and the way to it: right, up and back. sky: what is above the fog, up to the top, and how many stars there are. wind: how loud it is, from 0 to 1.",
+  "_": "See factory.json for what everything means. moon: its light, and the way to it: right, up and back. sky: what is above the fog, up to the top, and how many stars there are. wind: how loud it is, from 0 to 1. places: the mist that lies low over the stream.",
   "id": "woods",
   "name": "Woods",
   "says": "Open ground. Whoever moves is seen",
@@ -11,6 +11,13 @@
     "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
     "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
     "sky": {"top": [18, 26, 50], "stars": 260},
-    "wind": 0.3
+    "wind": 0.3,
+    "thick": 0.55,
+    "places": [
+      {"from": [34, 0, 0], "to": [44, 2.8, 40], "thick": 0.95},
+      {"from": [37, 0, 39], "to": [47, 2.8, 58], "thick": 0.95},
+      {"from": [43, 0, 57], "to": [53, 2.8, 79], "thick": 0.95},
+      {"from": [46, 0, 78], "to": [59, 2.8, 92], "thick": 0.95}
+    ]
   }
 }

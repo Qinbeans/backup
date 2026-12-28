@@ -1,5 +1,5 @@
 """What the four rifles sound like. They share their magazine and most of their insides, so most of it differs only a little."""
-from guns import MANY, ONCE, cloth
+from guns import MANY, ONCE, cloth, optic
 from synth import Bench
 
 # As in guns.py. ring: of the muzzle, after the shot. spring: the long one in the stock, that sings a little.
@@ -98,7 +98,7 @@ def look_over(gun, seed):
 
 
 OWN = {
-    "fire": (fire, MANY), "fire_last": (lambda gun, seed: fire(gun, seed, True), ONCE), "dry_fire": (dry_fire, ONCE), "trigger": (trigger, ONCE),
+    "optic": (optic, ONCE), "fire": (fire, MANY), "fire_last": (lambda gun, seed: fire(gun, seed, True), ONCE), "dry_fire": (dry_fire, ONCE), "trigger": (trigger, ONCE),
     "draw": (draw, ONCE), "look_over": (look_over, ONCE), "slide_back": (slide_back, ONCE), "slide_forward": (slide_forward, ONCE),
     "magazine_out": (magazine_out, ONCE), "magazine_in": (magazine_in, ONCE), "selector": (selector, ONCE)}
 SOUNDS = {gun: OWN for gun in SHOT}

@@ -1,6 +1,8 @@
 //! What is said to a server and what it answers, as JSON. It says what the game would like;
 //! what comes of it is not up to the game.
 
+use std::collections::BTreeSet;
+
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -26,6 +28,9 @@ pub struct Account {
 pub struct Data {
     pub money: u32,
     pub things: Vec<Thing>,
+    /// The full ids of what was made at the workbench.
+    #[serde(default)]
+    pub made: BTreeSet<String>,
     pub person: Person,
 }
 

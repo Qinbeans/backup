@@ -8,7 +8,7 @@ use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{
-    Ammo, Changes, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
+    Ammo, Changes, Dot, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -278,7 +278,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         1.0 - kick / KICK,
         f32::from(holds.unwrap_or(0)) / CAPACITY,
     ];
-    let numbers = vec![
+    let mut numbers = vec![
         number("Damage", damage(round.pellets, round.damage)),
         number("Penetration", round.penetration.to_string()),
         number("Range", format!("{range:.0} m")),
@@ -290,6 +290,9 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+        numbers.push(number("Dot", dot.size()));
+    }
     Ok(Details {
         name: weapon.name,
         shape: Some(Shape { axes: GUN, shares }),
@@ -448,6 +451,18 @@ fn protects(
     Some((Shape { axes, shares }, numbers))
 }
 
+/// What there is to choose a sight by.
+fn sees(dot: &Dot) -> Vec<Number> {
+    let mut numbers = vec![number("Dot", dot.size())];
+    if dot.is_scope() {
+        let steps: Vec<_> = dot.zoom.iter().map(f32::to_string).collect();
+        numbers.push(number("Zoom", format!("{}x", steps.join(", "))));
+    } else if let Some(switches) = dot.switches() {
+        numbers.push(number("V changes", switches));
+    }
+    numbers
+}
+
 /// Medicine, parts of guns, and whatever only has a description.
 fn plain(item: Item) -> Result<Details> {
     let mut numbers = Vec::new();
@@ -462,6 +477,9 @@ fn plain(item: Item) -> Result<Details> {
         if medicine.mends {
             numbers.push(number("Mends", "ruined limbs"));
         }
+    }
+    if let Some(dot) = &item.dot {
+        numbers.extend(sees(dot));
     }
     if let Some(shines) = item.shines {
         let seen = format!("{:+.0}% further", (shines.seen - 1.0) * 100.0);

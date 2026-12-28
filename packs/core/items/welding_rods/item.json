@@ -1,0 +1,7 @@
+{
+  "id": "welding_rods",
+  "name": "Welding rods",
+  "description": "Kept dry, for once. Raiders weld shut what they do not want opened.",
+  "price": 160,
+  "model": "welding_rods.vox"
+}

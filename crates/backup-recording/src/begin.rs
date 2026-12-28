@@ -52,6 +52,7 @@ impl Begin {
         let Loadout {
             weapons: _,
             begins,
+            dials,
             magazines,
             shells,
             armour,
@@ -81,6 +82,7 @@ impl Begin {
                 }
             }
         }
+        to.extend(dials.as_flattened());
         write_magazines(to, magazines.iter());
         write_shells(to, shells);
         write_armour(to, armour);
@@ -109,6 +111,7 @@ impl Begin {
         let loadout = Loadout {
             weapons: [None; 2],
             begins,
+            dials: [from.array()?, from.array()?],
             magazines: Magazines::new(read_magazines(from)?),
             shells: read_shells(from)?,
             armour: read_armour(from)?,

@@ -43,11 +43,12 @@ use crate::menus::{self, Boxes, Writing};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
-use crate::render::hands::{Hands, Holding, Motion};
+use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
+use crate::storage::file;
 use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
@@ -206,6 +207,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     if let Some(search) = &search {
         let Stock { magazines, shells } = search.stock()?;
         loadout.begins = search.begins()?;
+        loadout.dials = search.dials();
         loadout.magazines = Magazines::new(magazines);
         loadout.shells = shells;
     }
@@ -262,7 +264,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;
-    let beams = Beams::new(&camera, manager)?;
     // All that can ever come, as nothing can be added later.
     let creatures = cast.iter().flat_map(|cast| {
         let new = |who| Creature::new(who, cast.npc(who), &camera, shader, manager);
@@ -270,6 +271,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     });
     let creatures = creatures.collect::<Result<Vec<_>>>()?;
     let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
+    // One sees all of the others through them.
+    let beams = Beams::new(&air, &camera, hands.camera(), manager)?;
     let sounds = Sounds::new(&kit.weapons, cast.as_ref(), air.wind, stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
@@ -301,6 +304,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             skipped: waves.unwrap_or(0) as u8,
             creatures,
             pain: Pain::default(),
+            rim: None,
+            through: Through::default(),
             red: None,
             figure: Figure::new(),
             body_boxes: None,
@@ -391,6 +396,9 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
+    /// What is around the glass of a scope, and how the player looks through it.
+    rim: Option<Boxes>,
+    through: Through,
     /// How one's own body is.
     figure: Figure,
     body_boxes: Option<Boxes>,
@@ -502,8 +510,10 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        let hands = self.raid.snapshot().player.hands;
+        let player = self.raid.snapshot().player;
+        let hands = player.hands;
         search.keep_count(&hands);
+        search.wear_down(&player.health);
         let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
         // Everything has a new number in there now.
         let stock = search.stock();
@@ -654,6 +664,9 @@ impl Playing {
             };
             looted = pack.carried().into_iter().map(new).sum();
             self.report(Some(&pack));
+            if let Err(error) = pack.send_home() {
+                file::failed(&error);
+            }
             self.stage.bring_home(pack);
         }
         self.stage.change_character(|one| {
@@ -728,8 +741,11 @@ impl Playing {
         let moved = manager.get_mouse_delta();
         // As much slower as things look larger.
         let slower = 1.0 + (CLOSER - 1.0) * self.aimed();
-        self.aim
-            .turn(moved.x, moved.y, settings.sensitivity * slower);
+        self.aim.turn(
+            moved.x,
+            moved.y,
+            settings.sensitivity * slower / self.through.zoomed(),
+        );
         let keys = Keys::read(manager);
         self.stance.read(keys, manager, delta);
         keys
@@ -783,7 +799,7 @@ impl Playing {
             }
             Outcome::Exit => manager.close(),
             // Those are in the main menu.
-            Outcome::Start(..) | Outcome::Spend(_) | Outcome::Deal(_) => {}
+            Outcome::Start(..) | Outcome::Spend(_) | Outcome::Deal(_) | Outcome::Make(_) => {}
         }
     }
 
@@ -875,6 +891,11 @@ impl Playing {
                 Event::ChamberSeen { round, spent } => {
                     tracing::debug!(event = events::CHAMBER_SEEN, round, spent);
                 }
+                Event::SightSet { setting } => {
+                    tracing::debug!(event = events::SIGHT_SET, setting);
+                    self.effects
+                        .say(self.hands.says(now.player.hands.out().into(), setting));
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }
@@ -954,7 +975,11 @@ impl Playing {
         let heaved = between(heaved[0], heaved[1], part);
         eye.y += heaved * HEAVES * (1.0 - fallen);
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
-        self.camera.set_fovy(settings.field_of_view * closer);
+        let (out, setting) = (now.hands.out().into(), now.hands.setting());
+        self.through = self.hands.look_through(out, setting, aimed, delta);
+        let half = (settings.field_of_view * closer / 2.0).to_radians().tan();
+        let field = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
+        self.camera.set_fovy(field);
         // Straight from the mouse and not from the rules, so that aiming never lags.
         let over = between(before.leaning.over(), now.leaning.over(), part);
         let roll = if settings.lean_tilts {
@@ -979,7 +1004,7 @@ impl Playing {
         let sight = Sight::new(
             eye,
             head.turn(Vec3::new(0.0, 0.0, -1.0)),
-            settings.field_of_view * closer,
+            field,
             picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
             look.fog_range[1],
         );
@@ -1031,6 +1056,9 @@ impl Playing {
             } * (1.0 - fallen)
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
+            setting,
+            through: self.through,
+            field,
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             crowded: between(before.hands.crowded(), now.hands.crowded(), part),
             aiming: now.hands.aimed() > before.hands.aimed(),
@@ -1057,6 +1085,11 @@ impl Playing {
         let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
+        // It is drawn over everything, so also over an inventory or the dark.
+        let is_open = self.is_searching() || self.menu.is_some();
+        let is_over = self.gone.is_some() || self.pain.is_dead();
+        let reticle = self.hands.reticle().filter(|_| !is_open && !is_over);
+        self.stage.screen.show(reticle);
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
             beams.clear();
@@ -1065,6 +1098,9 @@ impl Playing {
         self.beams
             .show(&beams, head, &self.raid, &look, shader, manager);
         let width = manager.get_screen_width() as f32;
+        if let Some(rim) = &mut self.rim {
+            scope::show(self.through, rim, width);
+        }
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);
             pain::breath(now.running.breath(), red, width);
@@ -1136,6 +1172,7 @@ impl Drop for Playing {
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.
+        self.rim = Some(Boxes::new(scene, scope::BOXES));
         self.red = Some(Boxes::new(scene, 16));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
@@ -1181,6 +1218,7 @@ impl SceneBehavior for Playing {
         self.effects.update(delta);
         self.marks.update(delta);
         self.splashes.update(delta);
+        self.beams.update(delta);
         self.pain.update(delta);
         self.figure.update(delta);
         self.gone = self.gone.map(|gone| gone + delta);
@@ -1198,6 +1236,7 @@ impl SceneBehavior for Playing {
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
+        self.stage.screen.show(None);
         self.stage.set_air(Air::default());
         self.report(None);
         self.under_way = None;

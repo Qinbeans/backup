@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Id, Place, Refusal, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
 use super::context::{Choice, Context, choose};
 use super::inspect::Inspect;
-use super::layout::{self, TILE};
+use super::layout::{self, Seen, TILE};
 use super::swap::{Deed, Swap};
 use super::work::{self, Task, Work};
 use crate::logging::events;
@@ -15,6 +15,17 @@ const SAID_FOR: f32 = 2.5;
 
 /// Seconds for which the pointer rests on something until its details are shown.
 pub const RESTS: f32 = 1.0;
+
+/// How many rows of the stash a notch of the wheel and an arrow go on, and with Page Up and Page
+/// Down one row of those that were seen stays.
+const NOTCH: f32 = 2.0;
+const ARROW: i32 = 4;
+const PAGE: i32 = layout::ROWS as i32 - 1;
+/// With something held over an edge of the stash it goes on by itself: how far from the edge that
+/// is, in pixels, on both sides of it, and the seconds until it begins and for each row after that.
+const EDGE: (f32, f32) = (12.0, 3.0);
+const EDGE_BEGINS: f32 = 0.3;
+const EDGE_GOES_ON: f32 = 0.09;
 
 /// Something held with the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +54,12 @@ pub struct Drag {
     pub held: Option<Held>,
     /// The gun whose places are shown.
     pub selected: Option<Id>,
+    /// The first row of the stash that is seen.
+    pub top: u8,
+    /// Whether the bar beside the stash is held.
+    pulls_bar: bool,
+    /// Seconds until the next row comes, while something is held over an edge of the stash.
+    edge: Option<f32>,
     /// What stays where it is.
     pub fixed: BTreeSet<Id>,
     /// What has not been found yet.
@@ -70,12 +87,90 @@ pub struct Drag {
 impl Drag {
     /// What lies under a point.
     pub fn under(&self, point: (f32, f32), stash: &Stash, catalogue: &Catalogue) -> Option<Id> {
-        let covers = |place, item| layout::area(item, place, self.selected, catalogue);
+        let covers = |place, item| layout::area(item, place, self.seen(), catalogue);
         let mut things = stash.things();
         let found = things.find(|(_, packed)| {
             covers(packed.place, &packed.item).is_some_and(|area| area.holds(point))
         });
         found.map(|(id, _)| id)
+    }
+
+    /// What is seen of all that there is.
+    pub fn seen(&self) -> Seen {
+        Seen {
+            selected: self.selected,
+            top: self.top,
+        }
+    }
+
+    /// Go up and down in a stash that is higher than the screen. Returns whether the pointer has
+    /// the bar beside it, and so nothing else.
+    fn scroll(&mut self, input: &Input, rows: u8, delta: f32) -> bool {
+        let last = layout::last_top(rows);
+        self.pulls_bar &= input.holding;
+        let bar = layout::bar(rows, self.top);
+        if let Some([groove, _]) = bar.filter(|_| input.click && self.context.is_none()) {
+            let wide = layout::Area {
+                x: groove.x - 2.0,
+                wide: groove.wide + 5.0,
+                ..groove
+            };
+            self.pulls_bar = wide.holds(input.pointer);
+        }
+        if self.pulls_bar {
+            self.top = layout::top_at(input.pointer.1, rows);
+            return true;
+        }
+        let mut by = -(input.wheel * NOTCH).round() as i32;
+        by += ARROW * (i32::from(input.down) - i32::from(input.up));
+        by += PAGE * (i32::from(input.page_down) - i32::from(input.page_up));
+        by += self.over_edge(input.pointer, delta);
+        // What is open at a thing belongs to where that is.
+        if self.context.is_none() && self.asked.is_none() {
+            let top = i32::from(self.top) + by;
+            self.top = top.clamp(0, i32::from(last)) as u8;
+        }
+        false
+    }
+
+    /// The rows to go on now, as something is held over an edge of the stash.
+    fn over_edge(&mut self, (x, y): (f32, f32), delta: f32) -> i32 {
+        let window = layout::window();
+        let (outside, inside) = EDGE;
+        let bottom = window.y + window.high;
+        let is_beside = !(window.x..window.x + window.wide).contains(&x);
+        let by = match y - window.y {
+            _ if self.held.is_none() || is_beside => 0,
+            over if (-outside..inside).contains(&over) => -1,
+            _ if (bottom - inside..bottom + outside).contains(&y) => 1,
+            _ => 0,
+        };
+        if by == 0 {
+            self.edge = None;
+            return 0;
+        }
+        let left = self.edge.unwrap_or(EDGE_BEGINS) - delta;
+        let goes_on = left <= 0.0;
+        self.edge = Some(if goes_on { EDGE_GOES_ON } else { left });
+        if goes_on { by } else { 0 }
+    }
+
+    /// Go to where something is that was moved into the stash.
+    fn go_to(&mut self, id: Id, stash: &Stash, catalogue: &Catalogue) {
+        let Some(packed) = stash.get(id) else { return };
+        let (
+            Place::Tiles {
+                grid, y, turned, ..
+            },
+            Some(size),
+        ) = (packed.place, catalogue.size(&packed.item))
+        else {
+            return;
+        };
+        if grid == Grid::Stash {
+            let end = y.saturating_add(size.turned(turned).high);
+            self.top = self.top.max(end.saturating_sub(layout::ROWS)).min(y);
+        }
     }
 
     /// What is wrong with where the thing is held, or was let go of a moment ago.
@@ -132,6 +227,10 @@ impl Drag {
             if !goes_on {
                 self.inspected = None;
             }
+            self.rests = None;
+            return false;
+        }
+        if self.scroll(input, stash.room(Grid::Stash, catalogue).high, delta) {
             self.rests = None;
             return false;
         }
@@ -204,6 +303,7 @@ impl Drag {
                 return false;
             }
             let moved = go(id, Target::Across, stash, catalogue);
+            self.go_to(id, stash, catalogue);
             self.refused = moved.err().map(|why| (Target::Across, why, SAID_FOR));
             return moved.is_ok();
         }
@@ -312,6 +412,7 @@ impl Drag {
         if let Choice::Fit(gun) = choice {
             self.selected = Some(gun);
         }
+        self.go_to(id, stash, all);
         !matches!(
             choice,
             Choice::Use | Choice::Look | Choice::Details | Choice::Inspect
@@ -357,7 +458,7 @@ impl Drag {
                 return Some(Target::Thing(onto));
             }
         }
-        let place = layout::place(point, held.by, held.turned, stash, catalogue);
+        let place = layout::place(point, held.by, held.turned, self.top, stash, catalogue);
         place.map(Target::Place)
     }
 
@@ -368,7 +469,7 @@ impl Drag {
         let (turned, by) = match packed.place {
             Place::Worn(_) | Place::Fitted { .. } => (false, (0, 0)),
             Place::Tiles { turned, .. } => {
-                let area = layout::area(&packed.item, packed.place, None, catalogue)?;
+                let area = layout::whole(&packed.item, packed.place, self.seen(), catalogue)?;
                 let tile = |at: f32, from: f32| ((at - from) / TILE) as u8;
                 (turned, (tile(point.0, area.x), tile(point.1, area.y)))
             }
@@ -444,6 +545,153 @@ mod tests {
         assert!(!step(from, true, true, false));
         assert!(!step(to, false, true, turn));
         step(to, false, false, false)
+    }
+
+    /// A new pistol, a bandage in the first row, and room for 31 rows.
+    fn high_stash() -> Locker {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.stash.grow(31);
+        let bandage = locker.catalogue.new_item("placeholder:bandage");
+        let first = at(0, 0);
+        locker.stash.add(bandage, first, &locker.catalogue).unwrap();
+        locker
+    }
+
+    fn at(x: u8, y: u8) -> Place {
+        Place::Tiles {
+            grid: Grid::Stash,
+            x,
+            y,
+            turned: false,
+        }
+    }
+
+    #[test]
+    fn a_high_stash_goes_up_and_down_with_wheel_keys_and_bar() {
+        let mut locker = high_stash();
+        let mut drag = Drag::default();
+        let mut after = |drag: &mut Drag, input: Input| {
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1);
+            drag.top
+        };
+        let nothing = Input::default();
+        let wheel = |wheel| Input { wheel, ..nothing };
+        assert_eq!(after(&mut drag, wheel(1.0)), 0, "it is at the top");
+        assert_eq!(after(&mut drag, wheel(-1.0)), 2);
+        assert_eq!(after(&mut drag, wheel(-100.0)), 18, "31 rows, and 13 seen");
+        let key = |up, down, page_up, page_down| Input {
+            up,
+            down,
+            page_up,
+            page_down,
+            ..nothing
+        };
+        assert_eq!(after(&mut drag, key(true, false, false, false)), 14);
+        assert_eq!(after(&mut drag, key(false, false, true, false)), 2);
+        assert_eq!(after(&mut drag, key(false, true, false, false)), 6);
+        assert_eq!(after(&mut drag, key(false, false, false, true)), 18);
+
+        // The bar, however far the pointer strays from it, until it is let go.
+        let [groove, knob] = layout::bar(31, 18).unwrap();
+        assert_eq!(knob.y + knob.high, groove.y + groove.high);
+        let pull = |x, y, click, holding| Input {
+            pointer: (x, y),
+            click,
+            holding,
+            ..nothing
+        };
+        assert_eq!(after(&mut drag, pull(groove.x, groove.y, true, true)), 0);
+        let middle = groove.y + groove.high / 2.0;
+        assert_eq!(after(&mut drag, pull(300.0, middle, false, true)), 9);
+        assert_eq!(after(&mut drag, pull(300.0, 239.0, false, true)), 18);
+        assert_eq!(after(&mut drag, pull(300.0, middle, false, false)), 18);
+        assert_eq!(after(&mut drag, pull(groove.x, middle, false, true)), 18);
+
+        // As high as the screen, there is nowhere to go.
+        assert_eq!(layout::bar(13, 0), None);
+        let mut low = Locker::unsaved().unwrap();
+        let mut drag = Drag::default();
+        drag.update(&wheel(-3.0), &mut low.stash, &low.catalogue, 0.1);
+        assert_eq!(drag.top, 0);
+    }
+
+    #[test]
+    fn things_are_carried_to_the_last_row_and_taken_from_there() {
+        let mut locker = high_stash();
+        let mut drag = Drag::default();
+        let mut step = |drag: &mut Drag, pointer, click, holding, time| {
+            let input = Input {
+                pointer,
+                click,
+                holding,
+                ..Input::default()
+            };
+            drag.update(&input, &mut locker.stash, &locker.catalogue, time)
+        };
+        let window = layout::window();
+        let below = (window.x + 5.0, window.y + window.high + 6.0);
+        step(&mut drag, tile(Grid::Stash, 0, 0), true, true, 0.1);
+        step(&mut drag, below, false, true, 0.1);
+        assert_eq!(drag.top, 0, "not at once");
+        for _ in 0..60 {
+            step(&mut drag, below, false, true, 0.05);
+        }
+        assert_eq!(drag.top, 18);
+        assert!(step(&mut drag, tile(Grid::Stash, 4, 12), false, false, 0.1));
+        assert_eq!(place_of(&locker, "bandage"), at(4, 30));
+
+        // The lower half of something is seen in the first row, and taken by that.
+        let medkit = locker.catalogue.new_item("placeholder:medkit");
+        let medkit = locker.stash.add(medkit, at(0, 9), &locker.catalogue);
+        let medkit = medkit.unwrap();
+        drag.top = 10;
+        let area = |locker: &Locker, top| {
+            let packed = locker.stash.get(medkit).unwrap();
+            let selected = None;
+            layout::area(
+                &packed.item,
+                packed.place,
+                Seen { selected, top },
+                &locker.catalogue,
+            )
+        };
+        assert_eq!(area(&locker, 10).unwrap().high, TILE);
+        assert_eq!(area(&locker, 11), None);
+        let lower = tile(Grid::Stash, 1, 0);
+        let to = tile(Grid::Stash, 6, 5);
+        assert!(drag_with(&mut drag, &mut locker, lower, to, false));
+        assert_eq!(place_of(&locker, "medkit"), at(5, 14));
+        // What is not seen is not under the pointer.
+        let (stash, all) = (&locker.stash, &locker.catalogue);
+        assert_eq!(drag.under(tile(Grid::Stash, 4, 13), stash, all), None);
+    }
+
+    #[test]
+    fn what_is_moved_into_the_stash_is_seen_there() {
+        let mut locker = high_stash();
+        let all = locker.catalogue.clone();
+        // Helmets, five in two rows, and the pistol goes below them.
+        for _ in 0..45 {
+            let item = all.new_item("placeholder:helmet");
+            locker.stash.add_anywhere(&item, Grid::Stash, &all).unwrap();
+        }
+        let mut drag = Drag::default();
+        let input = Input {
+            pointer: worn(Slot::FirstWeapon),
+            click: true,
+            holding: true,
+            quick: true,
+            ..Input::default()
+        };
+        assert!(drag.update(&input, &mut locker.stash, &all, 0.1));
+        let gun = locker
+            .stash
+            .things()
+            .find(|(_, p)| p.item.kind == "placeholder:g9");
+        let (_, gun) = gun.unwrap();
+        assert!(matches!(gun.place, Place::Tiles { y: 13.., .. }), "{gun:?}");
+        assert!(drag.top > 0);
+        assert!(layout::area(&gun.item, gun.place, drag.seen(), &all).is_some());
     }
 
     fn place_of(locker: &Locker, kind: &str) -> Place {
@@ -656,7 +904,8 @@ mod tests {
         // A click on another gun shows its places, and there it can be let go of too.
         assert_eq!(go(&mut locker, gun, gun), (false, None, Some(smg9)));
         let irons = locker.stash.get(id(&locker, "smg9_irons")).unwrap();
-        let irons = layout::area(&irons.item, irons.place, None, &locker.catalogue).unwrap();
+        let irons =
+            layout::area(&irons.item, irons.place, Seen::default(), &locker.catalogue).unwrap();
         let irons = (irons.x + 3.0, irons.y + 3.0);
         // Its sight is the eighth of its places.
         let area = layout::mount(7);
@@ -677,13 +926,19 @@ mod tests {
             .lay_down(magazine, Grid::Stash, &locker.catalogue)
             .unwrap();
         let free = after.get(magazine).unwrap();
-        let free = layout::area(&free.item, free.place, None, &locker.catalogue).unwrap();
+        let free =
+            layout::area(&free.item, free.place, Seen::default(), &locker.catalogue).unwrap();
         let free = (free.x + 3.0, free.y + 3.0);
         assert_eq!(go(&mut locker, first, free), (true, None, Some(smg9)));
         assert_eq!(inside(&locker), None);
         let piercing = id(&locker, "smg9_magazine_armour_piercing");
         let piercing = locker.stash.get(piercing).unwrap();
-        let area = layout::area(&piercing.item, piercing.place, None, &locker.catalogue);
+        let area = layout::area(
+            &piercing.item,
+            piercing.place,
+            Seen::default(),
+            &locker.catalogue,
+        );
         let area = area.unwrap();
         let piercing = (area.x + 3.0, area.y + 3.0);
         assert_eq!(go(&mut locker, piercing, first), (true, None, Some(smg9)));

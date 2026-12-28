@@ -136,6 +136,7 @@ pub mod tests {
                 data: Data {
                     money: 500,
                     things: Vec::new(),
+                    made: Default::default(),
                     person: Person::default(),
                 },
             },
