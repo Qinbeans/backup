@@ -44,6 +44,17 @@ pub fn home(pack: &Locker) -> Result<Vec<Thing>> {
     Ok(home)
 }
 
+/// The kinds of what somebody takes home that others had come with, and the numbers of those.
+pub fn of_others(who: u8, pack: &Locker) -> Vec<(u8, String)> {
+    let all = pack.stash.things();
+    let all = all.filter(|(_, packed)| packed.place.goes_along());
+    let others = all.filter_map(|(id, packed)| {
+        let other = Store::came_with(id).filter(|other| *other != who)?;
+        Some((other, packed.item.kind.clone()))
+    });
+    others.collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +67,15 @@ mod tests {
         home.sort();
         all.sort();
         assert_eq!(home, all);
+    }
+
+    #[test]
+    fn it_is_known_whose_things_somebody_has() {
+        let all = things(&Locker::dressed(), Place::goes_along);
+        let pack = taken(2, &all).unwrap();
+        assert!(of_others(2, &pack).is_empty());
+        let of_others = of_others(1, &pack);
+        assert_eq!(of_others.len(), all.len());
+        assert!(of_others.iter().all(|(who, _)| *who == 2));
     }
 }

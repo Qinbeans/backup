@@ -90,6 +90,12 @@ impl Store {
         pack
     }
 
+    /// Who came with the thing of this number, if anybody did.
+    pub fn came_with(id: Id) -> Option<u8> {
+        let who = u8::try_from(id / EACH).ok()?;
+        (usize::from(who) < MOST_PLAYERS).then_some(who)
+    }
+
     /// Somebody comes with what they have, [`Self::numbered`] as the rules know it.
     pub fn enter(&mut self, who: u8, pack: Locker, looks: Looks) -> Result<()> {
         let place = self.carriers.get_mut(usize::from(who));
