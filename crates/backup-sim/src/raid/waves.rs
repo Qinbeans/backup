@@ -1,8 +1,14 @@
 //! Who comes when. One wave follows another, with a way out between them, until the last,
-//! which does not end.
+//! which does not end. In a large level a wave is over after so many kills, and whoever is
+//! killed or lost is followed by somebody else.
 
+use super::{Raid, portal};
 use crate::STEP_RATE;
-use crate::enemies::Kind;
+use crate::enemies::{Enemy, Kind};
+use crate::level::Level;
+use crate::player::EYE_HEIGHT;
+use crate::protocol::{Event, Snapshot};
+use crate::utils::vec3::Vec3;
 
 /// Enemies that belong together.
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +19,17 @@ pub struct Wave {
     pub every: u32,
     /// After so many steps it is over, whoever is still alive.
     pub lasts: u32,
+    /// Or it is over after so many kills, however long that takes, and they keep coming.
+    pub hunt: Option<Hunt>,
+}
+
+/// A wave of which not everybody has to be found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hunt {
+    /// How many the player has to kill. Whoever is not of the wave counts too.
+    pub kills: u16,
+    /// So many are alive at once at most, with those that are left of the waves before.
+    pub most: usize,
 }
 
 /// Those that come for whoever is still there after all the waves. They know where to go, and
@@ -25,6 +42,18 @@ pub struct Flood {
     pub every: u32,
 }
 
+/// Whoever knows nothing of the player and is further than this, in metres, makes room for
+/// somebody nearer.
+const LOST: f32 = 90.0;
+/// A body makes room for somebody else after so many steps, from so far away, in metres. Out of
+/// sight it does so sooner, and nearer. If nobody else is there it only must not be the one that
+/// the player searches.
+const LIES: u16 = (STEP_RATE * 60) as u16;
+const LEFT_ALONE: f32 = 70.0;
+const LIES_HIDDEN: u16 = (STEP_RATE * 20) as u16;
+const ASIDE: f32 = 8.0;
+const BESIDE: f32 = 3.0;
+
 /// How many of the flood there can be at once.
 pub const MOST_OF_FLOOD: usize = 8;
 
@@ -36,6 +65,7 @@ impl Wave {
             who,
             every: STEP_RATE,
             lasts: u32::MAX,
+            hunt: None,
         }
     }
 
@@ -43,5 +73,90 @@ impl Wave {
     pub(super) fn come(&self, since: u32) -> usize {
         let more = since / self.every.max(1);
         (self.together + more as usize).min(self.who.len())
+    }
+}
+
+/// Whether the player could see somebody of this kind who stands or lies there.
+fn is_seen(level: &Level, player: Vec3, enemy: &Enemy) -> bool {
+    let eye = player + Vec3::new(0.0, EYE_HEIGHT, 0.0);
+    let mut parts = [enemy.kind().eyes, 0.3].into_iter();
+    parts.any(|up| level.is_seen(eye, enemy.position + Vec3::new(0.0, up, 0.0)))
+}
+
+impl Raid {
+    /// One step of a wave that is over after so many kills. Returns whether it is.
+    pub(super) fn hunt_on(&mut self, number: usize, since: u32, events: &[Event]) -> bool {
+        let Some(wave) = self.waves.get(number) else {
+            return false;
+        };
+        let Some(hunt) = wave.hunt else { return false };
+        let is_kill =
+            |event: &&Event| matches!(event, Event::Wounded { wound, .. } if wound.killed);
+        let killed = events.iter().filter(is_kill).count() as u16;
+        let left = match self.state.kills_left {
+            Some(left) => left.saturating_sub(killed),
+            None => hunt.kills,
+        };
+        self.state.kills_left = Some(left);
+        if left == 0 {
+            // The last one falls first.
+            let mut dead = self.state.enemies.iter().flatten();
+            return dead.all(|one| !one.is_dead() || one.since >= portal::OPENS);
+        }
+        // The first of them one after the other, as each needs a place.
+        if since < wave.together as u32 || since % wave.every.max(1) == 0 {
+            self.send_one(number, hunt.most);
+        }
+        false
+    }
+
+    /// One more of this wave comes for the player, if there is room.
+    fn send_one(&mut self, number: usize, most: usize) {
+        let first: usize = self.waves[..number].iter().map(|w| w.who.len()).sum();
+        let last = first + self.waves[number].who.len();
+        let Snapshot {
+            enemies, player, ..
+        } = &mut *self.state;
+        let player = player.position;
+        let away = |enemy: &Enemy| (enemy.position - player).length();
+        let alive = |enemy: &&Enemy| !enemy.is_dead();
+        let mut there = enemies[..last].iter().flatten().filter(alive).count();
+        if there >= most {
+            let is_lost = |enemy: &Enemy| {
+                !enemy.is_dead()
+                    && !enemy.knows_of_somebody()
+                    && away(enemy) > LOST
+                    && !is_seen(&self.level, player, enemy)
+            };
+            let all = enemies[..last].iter().enumerate();
+            let lost =
+                all.filter_map(|(i, one)| Some((i, away(one.as_ref().filter(|e| is_lost(e))?))));
+            let Some((i, _)) = lost.max_by(|(_, a), (_, b)| a.total_cmp(b)) else {
+                return;
+            };
+            enemies[i] = None;
+            there -= 1;
+        }
+        // First those who have not been there, and then the places of the dead.
+        let has_room = |enemy: &Enemy| {
+            let (far, since) = (away(enemy), enemy.since);
+            let is_hidden = far > ASIDE && !is_seen(&self.level, player, enemy);
+            enemy.is_dead()
+                && (far > LEFT_ALONE && since >= LIES
+                    || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
+        };
+        let own = || (first..last).zip(&enemies[first..last]);
+        let new = own().find(|(_, one)| one.is_none()).map(|(i, _)| i);
+        let oldest = || {
+            let dead = own().filter_map(|(i, one)| Some((i, one.as_ref()?)));
+            let dead = dead.filter(|(_, one)| has_room(one));
+            dead.max_by_key(|(i, one)| (one.since, last - i))
+                .map(|(i, _)| i)
+        };
+        if let Some(i) = new.or_else(oldest) {
+            let kind = self.waves[number].who[i - first];
+            let one = self.somewhere(kind, i, player);
+            self.put(i, one.map(|one| one.sent_to(player)));
+        }
     }
 }

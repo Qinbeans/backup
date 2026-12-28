@@ -41,19 +41,17 @@ impl Roamers {
         (self.first..self.first + self.who.len()).contains(&number)
     }
 
-    /// Put one of them somewhere, far from the player.
+    /// One of them somewhere, far from the player.
     fn place(
         &self,
         i: usize,
         level: &Level,
         paths: &[(Body, Paths)],
-        state: &mut Snapshot,
+        state: &Snapshot,
         seed: u64,
-    ) {
+    ) -> Option<Enemy> {
         let Roamer { kind, party } = self.who[i];
-        let Some((_, paths)) = paths.iter().find(|(body, _)| *body == kind.body) else {
-            return;
-        };
+        let (_, paths) = paths.iter().find(|(body, _)| *body == kind.body)?;
         let (mut others, mut beside) = (Vec::new(), None);
         for (other, roamer) in self.who.iter().enumerate().filter(|(other, _)| *other != i) {
             let one = state.enemies[self.first + other].as_ref();
@@ -70,9 +68,7 @@ impl Roamers {
         // Nobody appears next to the player, whoever is there already.
         let beside = beside.filter(|at| (*at - player).length() > LEFT_ALONE);
         let new = Enemy::who_hunts(kind, level, paths, player, &others, beside, seed);
-        if let Some(new) = new {
-            state.enemies[number] = Some(new.of_party(party).numbered(number as u8));
-        }
+        new.map(|new| new.of_party(party).numbered(number as u8))
     }
 }
 
@@ -89,7 +85,8 @@ impl Raid {
             "too many enemies"
         );
         for i in 0..roamers.who.len() {
-            roamers.place(i, &self.level, &self.paths, &mut self.state, self.seed);
+            let new = roamers.place(i, &self.level, &self.paths, &self.state, self.seed);
+            self.put(roamers.first + i, new);
         }
         self.roamers = roamers;
         self
@@ -118,7 +115,11 @@ impl Raid {
         };
         let one = self.state.enemies[roamers.first + i].as_ref();
         if one.is_none_or(is_gone) && self.state.step % 30 < count {
-            roamers.place(i, &self.level, &self.paths, &mut self.state, self.seed);
+            let new = roamers.place(i, &self.level, &self.paths, &self.state, self.seed);
+            let number = roamers.first + i;
+            if new.is_some() {
+                self.put(number, new);
+            }
         }
     }
 }

@@ -6,7 +6,7 @@ use std::thread;
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
-use backup_sim::enemies::{Enemy, Mood};
+use backup_sim::enemies::Mood;
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
@@ -77,9 +77,8 @@ pub struct Start {
     pub y: Option<f32>,
 }
 
-/// Metres from which a body can be searched, and steps until it lies still.
+/// Metres from which a body can be searched.
 const SEARCHED_FROM: f32 = 2.0;
-const LIES: u16 = 66;
 /// Metres from the side of a car or another container from which one gets at what is in it.
 const OPENED_FROM: f32 = 1.0;
 /// Metres that the eye goes down in a hard landing.
@@ -633,19 +632,10 @@ impl Playing {
         first.map(|(is_known, _, near)| (near, is_known))
     }
 
-    /// The body within reach that is nearest, and how far away it is. Those of the flood are not
-    /// worth it: whoever has time for that has had time to leave.
+    /// The body within reach that is nearest, and how far away it is.
     fn body(&self) -> Option<(u8, f32)> {
-        let first = self.cast.as_ref()?.first;
-        let now = self.raid.state();
-        let away = |enemy: &Enemy| (enemy.position - now.player.position).length();
-        let bodies = (0u8..).zip(&now.enemies).take(first);
-        let bodies = bodies.filter_map(|(who, enemy)| Some((who, enemy.as_ref()?)));
-        let near = bodies
-            .filter(|(_, enemy)| enemy.is_dead() && enemy.since > LIES)
-            .filter(|(_, enemy)| away(enemy) < SEARCHED_FROM);
-        let nearest = near.min_by(|(_, a), (_, b)| away(a).total_cmp(&away(b)));
-        nearest.map(|(who, enemy)| (who, away(enemy)))
+        self.cast.as_ref()?;
+        self.raid.state().body_near(SEARCHED_FROM)
     }
 
     fn is_searching(&self) -> bool {
@@ -666,6 +656,7 @@ impl Playing {
                     return;
                 };
                 let npc = cast.npc(who.into());
+                let who = (who, enemy.before());
                 search.open(who, npc, &enemy.health, self.chance, manager)
             }
             Near::Container(number) => {
@@ -1435,12 +1426,10 @@ impl Playing {
                 creature.hide();
                 continue;
             };
-            // One of the flood can take the place of a dead one.
+            creature.is_now(now.before());
+            // Somebody else can have the number now.
             let before = self.before.enemies[who].as_ref();
-            let same = before.filter(|before| !before.is_dead() || now.is_dead());
-            if same.is_none() {
-                creature.hide();
-            }
+            let same = before.filter(|before| before.before() == now.before());
             // Whoever is behind the eye, a hill or the fog costs no time.
             let is_seen = sight.has(now.middle(), CREATURE)
                 && !self.behind.has(who, now, eye, self.raid.level());
@@ -1577,6 +1566,9 @@ impl Playing {
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
             writing.range(range, width);
+            let left = present.kills_left.filter(|left| *left > 0 && !is_open);
+            let left = left.filter(|_| self.gone.is_none() && !self.pain.is_dead());
+            writing.kills_left(left, width);
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
                 None if is_searching => {

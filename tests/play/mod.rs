@@ -1,6 +1,7 @@
 //! Somebody who plays a raid in the factory by themselves, without a window.
 
 use backup::content::cast::Cast;
+use backup::content::pack::Npc;
 use backup::content::placeholders;
 use backup::online::book::{self, Core, Place};
 use backup::storage::stash::{Locker, Stock};
@@ -175,7 +176,7 @@ impl Player {
         }
         self.raid.search(Some(who));
         let npc = self.cast.npc(who.into()).clone();
-        let loot = npc.loot(self.chance ^ u64::from(who) << 32);
+        let loot = npc.loot(Npc::chance((who, 0), self.chance));
         let mut taken = Vec::new();
         for thing in loot {
             // It takes a moment to find each.

@@ -217,6 +217,10 @@ A raid on a large map can have more, which `raids/moor.json` does:
 }
 ```
 
+- In a large level nobody finds all of a wave. There it can have `kills` and `most` instead of `lasts_s`: it is over once the
+  player has killed so many, whoever that was. Until then one more comes every `every_s`, as long as fewer than `most` are
+  alive, and whoever is far off and has lost the player makes room. The groups say who comes, and when all of them have been
+  there, they come again. Best is a few more of them than `kills`, so that bodies stay.
 - `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.

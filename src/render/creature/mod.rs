@@ -59,6 +59,8 @@ pub struct Creature {
     tint: [f32; 3],
     /// Parts that somebody took off it.
     bare: BTreeSet<String>,
+    /// How many had its number before the one that it is.
+    before: u16,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
     /// So that no two shots look the same.
@@ -134,6 +136,7 @@ impl Creature {
             muzzle,
             tint: npc.tint,
             bare: BTreeSet::new(),
+            before: 0,
             has_struck: false,
             shots: 0,
         })
@@ -157,6 +160,14 @@ impl Creature {
             self.bare.remove(part);
         } else {
             self.bare.insert(part.to_owned());
+        }
+    }
+
+    /// It is the one who came after so many others. Nothing has been taken off a new one.
+    pub fn is_now(&mut self, before: u16) {
+        if self.before != before {
+            self.before = before;
+            self.bare.clear();
         }
     }
 

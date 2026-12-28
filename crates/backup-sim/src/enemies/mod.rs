@@ -27,11 +27,16 @@ use crate::level::Level;
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
+/// Steps after which a dead one lies there.
+const LIES: u16 = 66;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Enemy {
     kind: Kind,
     /// Its place among the others.
     number: u8,
+    /// How many had that place before it.
+    before: u16,
     /// It always knows where to go.
     is_flood: bool,
     /// Between the feet, in metres.
@@ -72,6 +77,7 @@ impl Enemy {
         Self {
             kind,
             number: 0,
+            before: 0,
             is_flood: false,
             position,
             lifted: 0.0,
@@ -98,6 +104,22 @@ impl Enemy {
         Self { number, ..self }
     }
 
+    /// The same, but in the place of so many others who had it one after the other.
+    pub(crate) fn after(self, before: u16) -> Self {
+        Self { before, ..self }
+    }
+
+    /// The same, but it goes to this place first, as fast as it hunts, and looks around there.
+    pub(crate) fn sent_to(self, goal: Vec3) -> Self {
+        let (mood, stalk) = (Mood::Hunting, self.stalk.sent_to(goal));
+        Self {
+            mood,
+            goal,
+            stalk,
+            ..self
+        }
+    }
+
     /// The same, but it comes straight for the player, wherever they are.
     pub(crate) fn of_flood(self) -> Self {
         let mood = Mood::Hunting;
@@ -111,6 +133,23 @@ impl Enemy {
     /// Its place among the others.
     pub fn number(&self) -> u8 {
         self.number
+    }
+
+    /// How many had that place before it. Together they tell it from everybody else.
+    pub fn before(&self) -> u16 {
+        self.before
+    }
+
+    /// Whether somebody can search its body: once it lies there, and not if it came after all the
+    /// waves. Whoever has time for those has had time to leave.
+    pub fn is_searchable(&self) -> bool {
+        self.is_dead() && self.since > LIES && !self.is_flood
+    }
+
+    /// Whether it has noticed the player and not forgotten yet, or is on its way.
+    pub(crate) fn knows_of_somebody(&self) -> bool {
+        let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming);
+        self.knows > 0 || !is_calm
     }
 
     pub fn kind(&self) -> &Kind {
@@ -235,7 +274,8 @@ impl Enemy {
         let Self {
             kind: _,
             number: _,
-            is_flood: _,
+            before,
+            is_flood,
             position,
             lifted,
             facing,
@@ -268,5 +308,6 @@ impl Enemy {
             .chain(health.numbers())
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
+            .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }

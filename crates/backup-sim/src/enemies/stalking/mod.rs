@@ -10,6 +10,7 @@ pub use trail::Trail;
 
 use super::behaviour::{Around, Blow, aim};
 use super::{Enemy, Mood};
+use crate::health::Region;
 use crate::level::BLOCK_SIZE;
 use crate::player::{EYE_HEIGHT, Player};
 use crate::protocol::{Did, Event};
@@ -102,6 +103,11 @@ struct Bullet {
 }
 
 impl Stalk {
+    /// Told where somebody was, and not that they are still there.
+    pub(super) fn sent_to(self, last: Vec3) -> Self {
+        Self { last, ..self }
+    }
+
     pub fn new(party: u8, holds: u8) -> Self {
         Self {
             party,
@@ -320,7 +326,12 @@ impl Enemy {
         if hits {
             let way = there - from;
             let is_caught = (around.friends).hit(self, from, way.normalized(), way.length());
-            return (!is_caught).then(|| self.wound(rng));
+            let mut blow = self.wound(rng);
+            // Nobody is dead before they know that somebody shoots.
+            if blow.region == Region::Head && player.health.is_whole() {
+                blow.region = Region::Torso;
+            }
+            return (!is_caught).then_some(blow);
         }
         let near = (PAST / (to - from).length()).min(1.0);
         self.miss(around, from, (to - from).normalized(), near, rng, events);

@@ -30,6 +30,20 @@ pub struct Writing {
     fps: [Text; 2],
     /// How far off a scope is set, in its glass.
     range: [Text; 2],
+    /// How many are left to kill, in the corner.
+    kills: [Text; 2],
+}
+
+/// Write something small with its shadow there, or nothing.
+fn put(texts: &[Text; 2], words: &str, (x, y): (f32, f32), color: Color) {
+    for (text, (away, color)) in texts.iter().zip([(1.0, SHADOW), (0.0, color)]) {
+        text.set_text(words);
+        text.set_position(x.round() + away, y + away);
+        text.set_font_size(SMALL);
+        text.set_font_spacing(1.0);
+        text.set_color(color);
+        text.set_active(!words.is_empty());
+    }
 }
 
 impl Writing {
@@ -49,6 +63,7 @@ impl Writing {
             texts: (0..Self::MOST).map(|_| [text(), text()]).collect(),
             fps: [text(), text()],
             range: [text(), text()],
+            kills: [text(), text()],
             used: 0,
             sliders,
         }
@@ -78,32 +93,25 @@ impl Writing {
     /// Tell how many pictures there are in a second, in the corner of one this wide.
     pub fn fps(&self, fps: Option<u32>, width: f32) {
         let words = fps.map(|fps| format!("{fps} FPS")).unwrap_or_default();
-        let x = (width - words.len() as f32 * 6.5 - 4.0).round();
-        for (text, (away, color)) in self.fps.iter().zip([(1.0, SHADOW), (0.0, DIM)]) {
-            text.set_text(&words);
-            text.set_position(x + away, 3.0 + away);
-            text.set_font_size(SMALL);
-            text.set_font_spacing(1.0);
-            text.set_color(color);
-            text.set_active(fps.is_some());
-        }
+        let x = width - words.len() as f32 * 6.5 - 4.0;
+        put(&self.fps, &words, (x, 3.0), DIM);
+    }
+
+    /// Tell how many the player still has to kill, below that.
+    pub fn kills_left(&self, left: Option<u16>, width: f32) {
+        let words = left.map(|left| format!("{left} to kill"));
+        let words = words.unwrap_or_default();
+        let x = width - words.len() as f32 * 6.5 - 4.0;
+        put(&self.kills, &words, (x, 15.0), PLAIN);
     }
 
     /// Tell for how many metres a scope is set, low in the glass in the middle of a picture this
     /// wide.
     pub fn range(&self, metres: Option<u16>, width: f32) {
-        let words = metres
-            .map(|metres| format!("{metres} m"))
-            .unwrap_or_default();
-        let x = (width / 2.0 - words.len() as f32 * 3.0).round();
-        for (text, (away, color)) in self.range.iter().zip([(1.0, SHADOW), (0.0, PLAIN)]) {
-            text.set_text(&words);
-            text.set_position(x + away, RANGE_AT + away);
-            text.set_font_size(SMALL);
-            text.set_font_spacing(1.0);
-            text.set_color(color);
-            text.set_active(metres.is_some());
-        }
+        let words = metres.map(|metres| format!("{metres} m"));
+        let words = words.unwrap_or_default();
+        let x = width / 2.0 - words.len() as f32 * 3.0;
+        put(&self.range, &words, (x, RANGE_AT), PLAIN);
     }
 
     /// Only these words, low on the left.

@@ -84,7 +84,8 @@ pub struct Found {
 /// Whose things are in front of the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Where {
-    Body(u8),
+    /// By its number among the enemies, and how many had that before it.
+    Body(u8, u16),
     /// What was put down at a place, by its number.
     Floor(usize),
     /// By its number in the level.
@@ -485,7 +486,7 @@ impl Search {
     /// Begin with a body, or go on where one left off. What is on it comes from `chance`.
     pub fn open(
         &mut self,
-        who: u8,
+        who: (u8, u16),
         npc: &Npc,
         health: &Health,
         chance: u64,
@@ -592,13 +593,14 @@ impl Search {
         self.lay_out(floor, body)
     }
 
-    fn begin(&mut self, who: u8, npc: &Npc, health: &Health, chance: u64) -> Result<()> {
-        let body = match self.bodies.remove(&Where::Body(who)) {
+    fn begin(&mut self, who: (u8, u16), npc: &Npc, health: &Health, chance: u64) -> Result<()> {
+        let place = Where::Body(who.0, who.1);
+        let body = match self.bodies.remove(&place) {
             Some(body) => body,
-            None => self.body(npc, health, chance ^ u64::from(who) << 32)?,
+            None => self.body(npc, health, Npc::chance(who, chance))?,
         };
         self.title = "On the body".into();
-        self.lay_out(Where::Body(who), body)
+        self.lay_out(place, body)
     }
 
     fn begin_container(&mut self, number: usize, one: &Container, chance: u64) -> Result<()> {
@@ -831,7 +833,7 @@ impl Search {
     /// Whose body it is, and each part of its model that shows something which could be
     /// taken, with whether that is still there.
     pub fn seen(&self) -> Option<(u8, impl Iterator<Item = (&str, bool)>)> {
-        let (Where::Body(who), seen) = self.open.as_ref()? else {
+        let (Where::Body(who, _), seen) = self.open.as_ref()? else {
             return None;
         };
         let still = seen.iter().map(|(id, part)| {
@@ -1142,6 +1144,51 @@ mod tests {
     }
 
     #[test]
+    fn somebody_new_with_the_same_number_has_things_of_their_own() {
+        let npc = Npc::load("hunter").unwrap();
+        let mut search = search();
+        let on = |search: &Search| {
+            let things = search.pack.stash.things();
+            let there = things.filter(
+                |(_, packed)| matches!(packed.place, Place::Tiles { grid, .. } if grid == Grid::Stash),
+            );
+            let mut kinds: Vec<_> = there
+                .map(|(id, packed)| (id, packed.item.kind.clone(), packed.item.count))
+                .collect();
+            kinds.sort();
+            kinds
+        };
+        let of = |before| (152, before);
+        search.begin(of(0), &npc, &holds(0, 0), 3).unwrap();
+        let first = on(&search);
+        assert!(!first.is_empty());
+        find_all(&mut search);
+        for (id, ..) in &first {
+            let Locker {
+                stash, catalogue, ..
+            } = &mut search.pack;
+            // What was fitted to another goes with it.
+            let _ = stash.throw_away(*id, catalogue);
+        }
+        search.close([None; 2]).unwrap();
+        search.begin(of(0), &npc, &holds(0, 0), 3).unwrap();
+        assert!(on(&search).is_empty(), "it was emptied");
+        search.close([None; 2]).unwrap();
+        let mut kinds = std::collections::BTreeSet::new();
+        for before in 1..6 {
+            search.begin(of(before), &npc, &holds(0, 0), 3).unwrap();
+            let there = on(&search);
+            assert!(!there.is_empty(), "{before}");
+            let what = there.into_iter().map(|(_, kind, count)| (kind, count));
+            kinds.insert(what.collect::<Vec<_>>());
+            search.close([None; 2]).unwrap();
+        }
+        assert!(kinds.len() > 1, "not all the same");
+        // The first with a number has what it always had.
+        assert_eq!(Npc::chance((3, 0), 7), 7 ^ 3 << 32);
+    }
+
+    #[test]
     fn two_bodies_are_searched_and_what_helps_counts_at_once() {
         let npcs = ["bandit_a", "bandit_b"].map(|id| Npc::load(id).unwrap());
         let chance = chance(&npcs);
@@ -1153,7 +1200,9 @@ mod tests {
             turned: false,
         };
 
-        search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
+        search
+            .begin((1, 0), &npcs[1], &holds(0, 0), chance)
+            .unwrap();
         assert!(
             search.update(&Input::default(), 0.1).is_none(),
             "it takes a while"
@@ -1181,7 +1230,9 @@ mod tests {
         assert_eq!(search.stock().unwrap().magazines.len(), 1);
         assert!(found.weapons.is_empty(), "they are the same");
 
-        search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
+        search
+            .begin((0, 0), &npcs[0], &holds(40, 45), chance)
+            .unwrap();
         // Half of it, and later the rest.
         for _ in 0..25 {
             search.update(&Input::default(), 0.1);
@@ -1195,7 +1246,9 @@ mod tests {
             "as it was on them"
         );
 
-        search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
+        search
+            .begin((0, 0), &npcs[0], &holds(40, 45), chance)
+            .unwrap();
         assert_eq!(search.pack.unknown.len(), 7);
         assert_eq!(
             find_all(&mut search),
@@ -1222,7 +1275,9 @@ mod tests {
         search.wear_down(&holds(0, 12));
         let torso = |kit: Kit| kit.armour.armour[Limb::Torso as usize].holds;
         assert_eq!(torso(search.pack.kit()), 12);
-        search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
+        search
+            .begin((1, 0), &npcs[1], &holds(0, 0), chance)
+            .unwrap();
         assert!(search.pack.unknown.is_empty(), "all of it was found before");
         // Hit once more, with something open.
         search.wear_down(&holds(0, 7));
@@ -1247,7 +1302,7 @@ mod tests {
         for id in ["raider_a", "raider_b"] {
             let npc = Npc::load(id).unwrap().with_everything();
             let mut search = search();
-            search.begin(0, &npc, &holds(9, 9), 0).unwrap();
+            search.begin((0, 0), &npc, &holds(9, 9), 0).unwrap();
             assert!(find_all(&mut search).contains(&"SMG9"), "{id}");
             let mut things = search.pack.stash.things();
             let is = |kind: &str| kind == "placeholder:smg9";
@@ -1282,7 +1337,7 @@ mod tests {
             .or_else(|| (0..10_000_000).find(|&seed| most(seed)))
             .unwrap();
         let mut search = search();
-        search.begin(0, &npcs[0], &holds(9, 9), seed).unwrap();
+        search.begin((0, 0), &npcs[0], &holds(9, 9), seed).unwrap();
         let found = find_all(&mut search);
         assert!(found.contains(&"Saba") && found.contains(&"Saba magazine, 00 buck"));
         put(&mut search, "saba", Place::Worn(Slot::SecondWeapon));
@@ -1298,7 +1353,7 @@ mod tests {
         let npcs = [Npc::load("raider_a").unwrap()];
         let chance = chance(&npcs);
         let mut search = search();
-        let begin = |search: &mut Search| search.begin(0, &npcs[0], &holds(9, 9), chance);
+        let begin = |search: &mut Search| search.begin((0, 0), &npcs[0], &holds(9, 9), chance);
         begin(&mut search).unwrap();
         find_all(&mut search);
         let second = Place::Worn(Slot::SecondWeapon);
@@ -1706,7 +1761,9 @@ mod tests {
         let npcs = [Npc::load("bandit_a").unwrap()];
         let chance = chance(&npcs);
         let mut search = search();
-        search.begin(0, &npcs[0], &holds(0, 45), chance).unwrap();
+        search
+            .begin((0, 0), &npcs[0], &holds(0, 45), chance)
+            .unwrap();
         assert!(!find_all(&mut search).contains(&"Helmet"));
     }
 
@@ -1719,7 +1776,9 @@ mod tests {
         let npcs = [Npc::load("bandit_b").unwrap()];
         let chance = chance(&npcs);
         let mut search = search();
-        search.begin(0, &npcs[0], &holds(0, 0), chance).unwrap();
+        search
+            .begin((0, 0), &npcs[0], &holds(0, 0), chance)
+            .unwrap();
         find_all(&mut search);
         put(&mut search, "backpack", Place::Worn(Slot::Backpack));
         let place = Place::Tiles {
