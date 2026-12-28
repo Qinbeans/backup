@@ -23,7 +23,7 @@ friends or against rivals.
 | 2b | Voxel editor, by its own agent | An agent makes a rigged creature over MCP, looks at it, and the game loads it |
 | 3 | Main menu, settings, stash screen | Play, Workshop, Terminal, Settings, Exit, in that order. Play leads to the two modes, and each opens its lounge. Every screen can be reached and left, unfinished ones show "WIP" and Back; settings survive a restart |
 | 4 | Mechanics | A raid can be lost or extracted from, and the stash and insurance remember it |
-| 5 | Workshop | To be planned |
+| 5 | Workshop | The workbench makes the stash larger. The rest is to be planned |
 | 6a | Going online, basic Orgs, and The Tunnels together | Two machines finish a raid together |
 | 6b | The Arena, and Orgs against each other | Two Orgs and a lone player finish a raid |
 | 7 | Launcher and public releases | An installed game updates itself to a new release, and survives a broken download |

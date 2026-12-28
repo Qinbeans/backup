@@ -17,7 +17,7 @@
   "handling": {"held": [0.115, -0.205, -0.340], "eye": 0.19, "raise_ms": 270, "draw_ms": 590, "stow_ms": 430},
   "places": {
     "sight": [
-      "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:mk4_irons",
+      "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:maelstrom_hit_eagle", "core:mk4_irons",
       "core:mk16_handle", "core:novacain_irons", "core:giselle_irons"
     ],
     "barrel": [

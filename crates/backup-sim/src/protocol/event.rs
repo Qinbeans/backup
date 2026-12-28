@@ -77,6 +77,10 @@ pub enum Event {
         at: Vec3,
         wound: Wound,
     },
+    /// The sight of the weapon that is out is set in this way now, from 0.
+    SightSet {
+        setting: u8,
+    },
     /// The player was hit, by somebody at this place.
     Hurt {
         from: Vec3,
@@ -137,6 +141,8 @@ pub enum Why {
     /// There is no other magazine that is not empty.
     NoSpare,
     NoShells,
+    /// There is nothing about its sight that can be changed.
+    NothingToSet,
 }
 
 /// How far a shot throws the view, in the steps of a [`Turn`](crate::utils::angle::Turn).

@@ -13,6 +13,7 @@ mod stash;
 pub mod terminal;
 mod title;
 mod wip;
+mod workbench;
 mod workshop;
 
 use backup_sim::character::Stat;
@@ -48,6 +49,8 @@ pub enum Screen {
     /// Getting ready to go to one of the maps, by its number.
     Lounge(Mode, usize),
     Workshop,
+    /// What can be made.
+    Workbench,
     Stash,
     /// The booth's computer.
     Terminal(Tab),
@@ -85,6 +88,8 @@ pub enum Act {
     Abandon,
     /// Put a point into this.
     Spend(Stat),
+    /// Make something at the workbench, by its number.
+    Make(usize),
     /// Close the game.
     Exit,
 }
@@ -158,6 +163,7 @@ impl Screen {
             Self::Maps(mode) => maps::page(mode),
             Self::Lounge(mode, map) => lounge::page(mode, map),
             Self::Workshop => workshop::page(),
+            Self::Workbench => workbench::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
             Self::Records => terminal::records(),
@@ -184,6 +190,7 @@ impl Screen {
             Self::Lounge(Mode::Tunnels, _) => "lounge_tunnels",
             Self::Lounge(Mode::Arena, _) => "lounge_arena",
             Self::Workshop => "workshop",
+            Self::Workbench => "workbench",
             Self::Stash => "stash",
             Self::Terminal(Tab::Traders) => "terminal_traders",
             Self::Terminal(Tab::Market) => "terminal_market",

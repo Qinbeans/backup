@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::Result;
 use backup_sim::stash::Id;
-use beam::{Camera3D, Manager, Mesh, Mesh3D, Scene, Vector3};
+use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
@@ -10,7 +10,7 @@ use crate::content::kit::Gun;
 use crate::content::models;
 use crate::content::placeholders::{self, Loads};
 use crate::render::shaders::{PictureLook, PictureShader};
-use crate::render::voxel::{Fit, Model, boxes};
+use crate::render::voxel::{Fit, MeshArrays, Model, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -27,8 +27,8 @@ const LOOK: PictureLook = PictureLook {
     lean: 0.0,
 };
 
-/// Pictures that can be added later, as nodes cannot.
-const SPARE: usize = 60;
+/// Pictures that can be added later, as nodes cannot, where no more than a body's things come.
+pub const SPARE: usize = 60;
 
 /// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
 struct Picture {
@@ -112,7 +112,7 @@ impl Shown {
 /// A layer of models over the tiles, seen from the side.
 pub struct Pictures {
     camera: Camera3D,
-    _shader: PictureShader,
+    shader: PictureShader,
     /// Each with what it shows.
     shown: HashMap<Id, (Picture, Shown)>,
     spare: Vec<Picture>,
@@ -121,8 +121,15 @@ pub struct Pictures {
 }
 
 impl Pictures {
-    /// Of everything in the stash that has been modelled. `name` is the layer's own.
-    pub fn new(name: &str, scene: &Scene, stage: &Stage, locker: &Locker) -> Result<Self> {
+    /// Of everything in the stash that has been modelled, and of so many `more` that may come
+    /// later, as nodes cannot be added then. `name` is the layer's own.
+    pub fn new(
+        name: &str,
+        scene: &Scene,
+        stage: &Stage,
+        locker: &Locker,
+        more: usize,
+    ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new(name, Vector3::default(), ahead);
         camera.set_fovy(FIELD_OF_VIEW);
@@ -138,7 +145,7 @@ impl Pictures {
             .things()
             .filter(|(id, _)| Shown::of(*id, locker).is_some());
         let mut spare = Vec::new();
-        for i in 0..things.count() + SPARE {
+        for i in 0..things.count() + more {
             let key = format!("{name} {i}, from the side");
             let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()?;
             let node = Mesh3D::new(&stage.manager, &key, &key, nothing, Vector3::default());
@@ -150,13 +157,19 @@ impl Pictures {
         scene.add(&camera);
         let mut pictures = Self {
             camera,
-            _shader: shader,
+            shader,
             shown: HashMap::new(),
             spare,
             pixel,
         };
         pictures.refresh(locker, &stage.manager)?;
         Ok(pictures)
+    }
+
+    /// Between the left and the right of this area, only show what is in it.
+    pub fn keep_in(&self, area: Area) {
+        let (from, to) = ((area.x, area.y), (area.x + area.wide, area.y + area.high));
+        self.shader.keep_in(from, to);
     }
 
     /// Make new pictures of what is new, or has something else on it than before.
@@ -171,6 +184,8 @@ impl Pictures {
             picture.node.set_active(false);
             self.spare.push(picture);
         }
+        // Things that look the same are worked out once.
+        let mut made: Vec<(Shown, &str, MeshArrays)> = Vec::new();
         for (id, packed) in locker.stash.things() {
             if self.shown.contains_key(&id) {
                 continue;
@@ -182,7 +197,17 @@ impl Pictures {
             let Some(picture) = self.spare.pop() else {
                 break;
             };
-            let mesh = side(&thing, &packed.item.kind, self.pixel)?;
+            let kind = &*packed.item.kind;
+            let same = |(other, of, _): &(Shown, &str, _)| *other == thing && *of == kind;
+            let at = match made.iter().position(same) {
+                Some(at) => at,
+                None => {
+                    let side = side(&thing, kind, self.pixel)?;
+                    made.push((thing.clone(), kind, side));
+                    made.len() - 1
+                }
+            };
+            let mesh = made[at].2.upload()?;
             picture.node.set_mesh(manager, &picture.key, mesh)?;
             self.shown.insert(id, (picture, thing));
         }
@@ -214,12 +239,12 @@ impl Pictures {
 }
 
 /// A thing with what is on it, as large as fits on its tiles.
-fn side(thing: &Shown, kind: &str, pixel: f32) -> Result<Mesh> {
+fn side(thing: &Shown, kind: &str, pixel: f32) -> Result<MeshArrays> {
     let size = placeholders::size(kind);
     let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
     let room = [half(size.wide), half(size.high)];
     let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
-    side.facing_sideways().upload()
+    Ok(side.facing_sideways())
 }
 
 #[cfg(test)]

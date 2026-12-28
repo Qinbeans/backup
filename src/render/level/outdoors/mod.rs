@@ -6,6 +6,8 @@ mod beyond;
 mod faces;
 mod fences;
 mod ground;
+#[cfg(test)]
+mod holes;
 mod sky;
 mod trees;
 

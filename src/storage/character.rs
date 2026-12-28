@@ -21,7 +21,14 @@ struct SavedStats {
     strength: u8,
     dexterity: u8,
     agility: u8,
+    /// Those from before there was any begin with it like everybody.
+    #[serde(default = "first")]
+    stamina: u8,
     intelligence: u8,
+}
+
+fn first() -> u8 {
+    Stats::FIRST
 }
 
 /// Something that was not counted yet when it was saved begins at 0.
@@ -55,6 +62,7 @@ impl Saved {
                 strength: of(Stat::Strength),
                 dexterity: of(Stat::Dexterity),
                 agility: of(Stat::Agility),
+                stamina: of(Stat::Stamina),
                 intelligence: of(Stat::Intelligence),
             },
             record: SavedRecord {
@@ -75,6 +83,7 @@ impl Saved {
             strength,
             dexterity,
             agility,
+            stamina,
             intelligence,
         } = self.stats;
         let SavedRecord {
@@ -96,7 +105,7 @@ impl Saved {
             seconds,
         };
         // In the order of `Stat::ALL`.
-        let stats = Stats::new([strength, dexterity, agility, intelligence])?;
+        let stats = Stats::new([strength, dexterity, agility, stamina, intelligence])?;
         Character::restore(stats, self.experience, record)
     }
 }
@@ -177,6 +186,14 @@ mod tests {
         };
         sheet.save();
         assert_eq!(Sheet::at(path.clone()).character, sheet.character);
+
+        // From before there was stamina.
+        let old = fs::read_to_string(&path).unwrap();
+        let old = old.replace("    \"stamina\": 3,\n", "");
+        assert!(!old.contains("stamina"));
+        fs::write(&path, old).unwrap();
+        assert_eq!(Sheet::at(path.clone()).character, sheet.character);
+        sheet.save();
 
         // More stats than experience pays for.
         let text = fs::read_to_string(&path).unwrap();

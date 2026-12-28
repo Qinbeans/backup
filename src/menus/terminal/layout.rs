@@ -1,6 +1,7 @@
 //! Where everything on the glass is, for a picture 320 pixels wide.
 
 pub use crate::menus::boxes::Area;
+use crate::menus::pages::LINE;
 use crate::menus::screens::Tab;
 
 /// The narrowest picture there is, and what these places are for.
@@ -33,7 +34,7 @@ pub const TYPES: f32 = 67.0;
 /// What happened last, at the foot of a list.
 pub const SAID: f32 = 177.0;
 /// How wide a name of the list is lit.
-pub const NAMES: f32 = 124.0;
+pub const NAMES: f32 = 117.0;
 /// Of the chosen trader.
 pub const FACE: Area = Area {
     x: LEFT,
@@ -43,6 +44,27 @@ pub const FACE: Area = Area {
 };
 /// How wide the rows of a trader's page are.
 pub const LIST: f32 = 68.0;
+
+/// The bar beside a list with more rows than are seen at once, and the part of it that tells
+/// which those are.
+pub fn bar(rows: usize, seen: usize, first: usize, top: f32) -> Option<[Area; 2]> {
+    let last = rows.checked_sub(seen).filter(|last| *last > 0)?;
+    let groove = Area {
+        x: 194.0,
+        y: top,
+        wide: 4.0,
+        high: seen as f32 * LINE - 1.0,
+    };
+    // Long lists would leave too little of it to take hold of.
+    let high = (groove.high * seen as f32 / rows as f32).round().max(8.0);
+    let along = first.min(last) as f32 / last as f32;
+    let knob = Area {
+        y: groove.y + ((groove.high - high) * along).round(),
+        high,
+        ..groove
+    };
+    Some([groove, knob])
+}
 
 /// The small picture in a row of a list.
 pub fn small(row_top: f32) -> Area {

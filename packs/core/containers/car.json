@@ -6,6 +6,9 @@
   "things": [
     {"item": "core:scrap", "loot": 45},
     {"item": "core:wiring", "loot": 40},
+    {"item": "core:nuts_and_bolts", "loot": 35},
+    {"item": "core:welding_rods", "loot": 3},
+    {"item": "core:cordless_drill", "loot": 2},
     {"item": "core:bandage", "loot": 40},
     {"item": "core:bandage", "loot": 12},
     {"item": "core:medkit", "loot": 14},

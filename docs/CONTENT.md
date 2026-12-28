@@ -25,8 +25,9 @@ flowchart LR
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `container` | What can be in a car or something else that stands around in a level, and how likely |
+| `recipe` | What can be made at the workbench: what it uses up, the level it needs, what comes before, and what it gives |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, mist, moon and sky |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, mist, dust, moon and sky |
 
 ## Layout
 
@@ -47,6 +48,7 @@ packs/core/
   containers/car.json  what can be in a car; van.json and lorry.json beside it
   cars/saloon.vox      what one looks like, in three colours. art/models/cars/make.py makes them
   traders/foreman.json
+  recipes/extra_shelf.json
 ```
 
 ```json
@@ -178,7 +180,9 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
     "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
     "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
     "sky": {"top": [18, 26, 50], "stars": 260},
-    "wind": 0.3
+    "wind": 0.3,
+    "thick": 0.55,
+    "places": [{"from": [34, 0, 0], "to": [44, 2.8, 40], "thick": 0.95}]
   }
 }
 ```
@@ -191,6 +195,12 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
   colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
   in the factory.
+- `thick`, also in `air`, is how much dust or mist hangs there, from 0 to 1. It is what the beams of
+  lasers and torches are seen in, and does nothing else: at 0 a laser is hardly more than its dot, at 0.25 one has
+  to look for its beam, and at 0.6 beams are plain. Without it, it is 0.25. `places` are up to 8 boxes
+  where it is different, such as a dusty hall or the mist over a stream, `from` their lowest corner `to` their
+  highest in metres: x, up and z. Around them it changes over a metre, and where they overlap the
+  later one counts.
 - `mist`, also in `air`, lies low, as over water: `{"up_to": 23.9, "fades": 1.6, "hides": 0.6}` is up to that
   height, fades over so many metres there, and hides so much of what is far away. It has the colour of the fog.
 - `inside` is what `light` and `fog` are where no daylight gets to:
@@ -277,7 +287,7 @@ A part can make its gun fire something else, with a `muzzle` like the gun's own:
 
 Every weapon, item, magazine and kind of round has a `price`, what a new one costs: of rounds a
 full tile of them, `stack`, and of a magazine one without rounds. A thing without one is an error.
-Loot that has no model yet, such as `items/scrap`, has a file without `model`.
+A file without `model` is allowed, for loot that has none yet. It cannot be looked at closely.
 
 A file in `traders` for each trader, with as many as a pack likes:
 
@@ -304,6 +314,54 @@ The types to choose from on a trader's list follow from the same `tags`: `gun`, 
 `armour`, `medicine`, and `backpack` or `clothes` as GEAR. An `attachment` is listed by the place on a
 gun that takes it, such as `sight` or `muzzle`, and one for a place that the game does not know is under
 PARTS. Anything else is under OTHER.
+
+### Optics
+
+An attachment with a `dot` is a sight that one looks through:
+
+```json
+"dot": {
+  "glass": [14, 19], "light": [255, 48, 28],
+  "sets": [{"moa": 1, "ring": 68, "mark": "lines"}, {"moa": 1}]
+}
+```
+
+- `glass` is how wide and high its glass is around the point `aim`, in voxels, and `light` a colour.
+- `sets` are what the key for sights goes through. `moa` is how wide the dot is and `ring` how wide the
+  ring around it, both in minutes of angle, `mark` is `lines`, `triangle` or `cross`, and `bright` goes
+  from 0 to 1.
+- `zoom`, such as `[1, 3, 6]`, makes it a scope: the key goes through the zooms, `sets` has one entry,
+  and `moa` counts at the last zoom.
+
+### Recipes
+
+A file in `recipes` for each thing that can be made at the workbench:
+
+```json
+{
+  "id": "second_locker",
+  "name": "Second locker",
+  "says": "Somebody else's. Cut loose, and welded on to yours.",
+  "place": 1,
+  "after": "core:extra_shelf",
+  "level": 5,
+  "needs": [
+    {"item": "core:scrap", "count": 8},
+    {"item": "core:welding_rods", "count": 2}
+  ],
+  "gives": {"stash_rows": 20}
+}
+```
+
+- **`needs`** are from one to five kinds of thing, each once, from 1 to 99 of it. Only what can be used up will do:
+  not guns, magazines, rounds, armour, or things that hold others.
+- **`level`** is the level of crafting, which is Intelligence, from 3 to 10.
+- **`after`** is the recipe that has to be made before. Without it there is none.
+- **`gives`** is one thing. So far there is only `stash_rows`, how many rows of tiles the stash has then, in all: more
+  than the 13 of the start and more than the recipe before, and at most 40. Another kind of thing to
+  make, such as an item, would be another name here.
+- **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
+- **An id is kept in the save** once it is made, so it should not change.
 
 ### Gloves
 

@@ -105,6 +105,7 @@ fn loadout(damage: u16) -> Loadout {
         barrel: 0,
         is_whole: true,
         check: 60,
+        settings: 1,
     };
     Loadout {
         weapons: [Some(gun), None],

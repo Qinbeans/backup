@@ -19,7 +19,13 @@ const RADAR: Radar = Radar {
     radius: 28.0,
 };
 /// The names of the axes, and where each starts from the middle of its place.
-const NAMES: [(&str, f32); 4] = [("STR", -9.0), ("DEX", -4.0), ("AGI", -8.0), ("INT", -12.0)];
+const NAMES: [(&str, f32); 5] = [
+    ("STR", -9.0),
+    ("DEX", -4.0),
+    ("AGI", -4.0),
+    ("STA", -12.0),
+    ("INT", -12.0),
+];
 /// What is said about the chosen stat.
 const ABOUT: f32 = 146.0;
 

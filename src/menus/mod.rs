@@ -11,6 +11,7 @@ pub mod screens;
 pub mod shop;
 pub mod stash;
 mod terminal;
+mod workbench;
 mod writing;
 
 pub use boxes::{Area, Boxes};

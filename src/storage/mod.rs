@@ -1,6 +1,6 @@
 //! What is kept on disk between two starts.
 
 pub mod character;
-mod file;
+pub mod file;
 pub mod settings;
 pub mod stash;

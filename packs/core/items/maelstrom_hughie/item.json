@@ -1,0 +1,13 @@
+{
+  "id": "maelstrom_hughie",
+  "name": "Maelstrom hughie",
+  "description": "A holo with a fine dot, a wide ring, and a triangle for whoever is already in the room.",
+  "price": 820,
+  "tags": ["attachment"],
+  "model": "maelstrom_hughie.vox",
+  "dot": {
+    "glass": [15, 15], "light": [255, 42, 26],
+    "sets": [{"moa": 1, "ring": 65, "mark": "triangle"}, {"moa": 1}]
+  },
+  "changes": {"raise_ms": 0.93}
+}

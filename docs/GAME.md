@@ -54,7 +54,7 @@ to 10.
 ## Feel
 
 - **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud,
-  lowers the gun and lasts six seconds; a click or R brings the gun up again first. A jump gets you
+  lowers the gun and lasts nine seconds, longer with Stamina; a click or R brings the gun up again first. A jump gets you
   onto a crate a metre high, and shots from the air go wide. Steps half a metre high are simply walked up and down. Control crouches and Z lies down: lower is slower, quieter,
   steadier to shoot from, and harder to see and to hit. Hold Q or E to lean: shots come from the leaned eye, and walls stop you. No double jump, no sliding.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
@@ -70,7 +70,9 @@ to 10.
   right one. Aiming or firing breaks off either one
   smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
   gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
-  gun has the ones that the real one has, safe included, and begins in the first that fires.
+  gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
+  Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
+  begins ready to fire.
 - **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
   up, just as far as it has to, so that it never goes through anything. A long one needs more
   room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser
@@ -178,6 +180,9 @@ part of the game. The sizes and the rest are a proposal.
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
 - **A gun you find can be used at once**, with whatever its owner left in it, and so can its
   magazines. What is fitted to a gun can be changed in a raid too.
+- **The stash is 10 tiles wide and 13 high, and can be made higher** at the workbench. The screen
+  shows 13 rows. The wheel, W and S or the arrows, Page Up and Page Down, and the bar beside it go through
+  the rest, and so does holding a dragged thing over the upper or lower edge. Everything keeps its place.
 - **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
   little, a medkit much more and mends broken limbs. The gun is down meanwhile.
 - **Throw away** is in the list of the right click, at home only. It asks once more, because nothing
@@ -312,7 +317,9 @@ the others go further aside; a third of their blows miss, and the rest do half t
   again below. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
 - **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
-  points at. A laser puts a dot there, which meets the shots at 8 metres. While one is on, enemies
+  points at. A laser puts a dot there, which meets the shots at 8 metres. In dust and fog one sees the beam of
+  a laser and the funnel of a torch, from the gun to whatever they hit: plainly in the hall of the factory and in the
+  mist over the stream in the Forest, and hardly at all in clear air. While one is on, enemies
   see you from further off: by half with the torch, and by a fifth with the laser. Those of enemies
   do not shine yet.
 - **Palette:** rust, wet concrete, oily black and hospital green. Blood red and hazard
@@ -366,9 +373,9 @@ For these, and any later song:
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
-| Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
+| Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
-| Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
+| Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
 
 ### The factory
 
@@ -502,6 +509,25 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
+
+#### Optics
+
+Dots have their true size, in minutes of angle (MOA): 1 MOA covers 3 cm at 100 metres. A small dot hides
+less of what one aims at, a large one is found faster. The size is in the details of each optic, in the
+stash and at the trader's. V sets the optic, also while aiming, with the left hand; a shot breaks it off.
+
+| Optic | Dot | V |
+| --- | --- | --- |
+| Maelstrom sparq | 2 MOA | bright, dim |
+| Red dot | 3.25 MOA | bright, dim |
+| Maelstrom venim | 6 MOA | bright, dim |
+| Eyeotek holo | 1 MOA in a ring of 68 | ring and dot, dot only |
+| Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
+| Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
+
+- **The scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
+  it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
+- Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
@@ -646,6 +672,35 @@ stateDiagram-v2
 - **Clips carry markers**, such as `magazine_out`, for sounds and effects.
 - **Bob and shake have sliders**, beside those for wobble and swim.
 
+## The workbench
+
+Decided: the workshop can make the stash larger. It is hard, but not too hard, and each upgrade
+needs a level of crafting. The numbers are a proposal, to be balanced by playing.
+
+| Upgrade | Crafting | Takes | Tiles |
+| --- | --- | --- | --- |
+| At the start | | | 130 |
+| Extra shelf | 4 | 5 scrap, 3 nuts and bolts, 1 wrench | 160 |
+| Second locker | 5 | 8 scrap, 6 nuts and bolts, 2 welding rods | 200 |
+| Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
+| Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
+
+- **One after another.** Each needs the one before.
+- **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
+  experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
+  waits longer.
+- **Materials come from bodies.** Bandits have scrap, wiring, wrenches, and nuts and bolts. Only raiders
+  have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
+- **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
+  leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
+  third raid makes it half as many again.
+- **What counts** is what lies in the stash, the backpack and the pockets, and it is taken in that
+  order. What is worn or fitted to something is never used up.
+- **The page says why not:** the level needed and one's own, how many of each there are, and what
+  has to be made before. Making uses things up, so it is chosen twice.
+- **It is saved at once**, what was used up and what was made together, so that a crash cannot
+  take one without the other.
+
 ## Menus
 
 The menu is a place, not a list over a picture: a cramped control booth above the pump
@@ -670,7 +725,8 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
+| Workshop | The workbench | Stash, Workbench, Back |
+| Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
@@ -763,14 +819,15 @@ a hold-to-check for the magazine; the lift's countdown on the lift itself.
 
 ### Character
 
-Decided: a tab in the terminal, "think RPG", with a radar diagram of four stats.
+Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 
 | Stat | Each point |
 | --- | --- |
 | **Strength** | 2 kg more without being slowed. The first three give 13 kg |
 | **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
 | **Agility** | Walks and runs 3% faster |
-| **Intelligence** | Allows a higher level of crafting. Shown, but there is no crafting yet |
+| **Stamina** | Sprints a second longer. The first three give 9 seconds. All breath comes back in about 10, however much it is |
+| **Intelligence** | Allows a higher level of crafting: see The workbench |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
   it back. The first level needs 100 experience, and each one after it 100 more than the last.
@@ -832,12 +889,12 @@ tools/                   scripts for development, such as drawing textures and p
 
 ## Not in the first version
 
-Traders with quests, insurance, attachments other than the red dot, and the workshop.
+Traders with quests, insurance, attachments other than the red dot, and changing guns in the workshop.
 
 ## Decided
 
 - Death takes everything outside the secured container; insurance may return some of it.
-- No crosshair, and no setting for one. A dot comes only from a fitted red dot sight.
+- No crosshair, and no setting for one. A dot comes only from a fitted optic.
 - The picture fits the screen, in a borderless fullscreen window by default.
 - Guns are roughly based on real ones, and they, creatures and players are animated.
 - The title is **Backup**; the crate and folder stay `backup`.

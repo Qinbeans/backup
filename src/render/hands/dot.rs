@@ -1,99 +1,205 @@
-//! The light in a red dot sight. It is drawn here and not modelled, because it is no thing:
-//! it hangs in front of the gun, very far away, and is only seen through the glass.
+//! The light in a red dot sight. It is not modelled, because it is no thing: it is very far away,
+//! and only seen through the glass. It is finer than the small picture, so the screen draws it.
 
-use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Color, Manager, Mesh3D};
 
+use super::carry::eased;
 use super::plan::VOXEL;
+use super::scope;
 use crate::content::pack;
-use crate::render::shaders::WorldShader;
-use crate::render::view::vector;
-use crate::render::voxel::boxes::{self, Part};
+use crate::render::shaders::{Reticle, minute};
 use crate::render::voxel::{Model, Shade};
 
 /// What the glass is painted with in the model. One cannot see through voxels.
 const GLASS: Shade = [200, 134, 58];
-/// How large it looks: its width for each metre away.
-const SIZE: f32 = 0.011;
-/// The same for one of the pieces that a ring is made of, and how many of them there are from
-/// its middle to its inside and to its outside.
-const PIECE: f32 = 0.0045;
-const RING: (f32, f32) = (5.4, 6.6);
-/// Marks at its top, bottom and sides reach out this far.
-const MARKS: i32 = 9;
+/// How far a gun is up when its light begins to be seen, and when it is all there. Before that,
+/// hands and the gun could be in front of it.
+const SEEN: (f32, f32) = (0.4, 0.8);
+/// How far it is up when the eye begins to look into a scope.
+const SCOPED_FROM: f32 = 0.6;
 
 pub struct Dot {
-    light: Mesh3D,
+    dot: pack::Dot,
     away: f32,
     /// Half of the glass, in metres.
     half: [f32; 2],
 }
 
-/// A dot, and a ring with four marks around it, in pieces.
-fn ring(light: Shade) -> Vec<Part> {
-    let mut parts = vec![([-1, -1, 0], [1, 1, 1], light)];
-    for (x, y) in (-MARKS..MARKS).flat_map(|x| (-MARKS..MARKS).map(move |y| (x, y))) {
-        let out = (x as f32 + 0.5).hypot(y as f32 + 0.5);
-        let is_mark = out > RING.0 && ((-1..1).contains(&x) || (-1..1).contains(&y));
-        if (RING.0..RING.1).contains(&out) || is_mark {
-            parts.push(([x, y, 0], [x + 1, y + 1, 1], light));
-        }
-    }
-    parts
-}
-
 impl Dot {
     /// `away` is how far the glass is from the eye, in metres.
-    pub fn new(
-        gun: &str,
-        dot: pack::Dot,
-        away: f32,
-        camera: &Camera3D,
-        shader: &WorldShader,
-        manager: &Manager,
-    ) -> Result<Self> {
-        let mesh = if dot.ring {
-            boxes::around(&ring(dot.light), PIECE * away, [0.0; 3])
-        } else {
-            let cube = [([0, 0, 0], [1, 1, 1], dot.light)];
-            boxes::around(&cube, SIZE * away, [0.5; 3])
-        };
-        let name = format!("dot on {gun}");
-        let light = crate::render::voxel::node(&name, mesh.upload()?, manager)?;
-        light.set_shader(&shader.shader);
-        light.set_tint(Color::rgb(255, 255, 255));
-        light.set_active(false);
-        camera.add(&light);
+    pub fn new(dot: pack::Dot, away: f32) -> Self {
         let half = dot.glass.map(|size| size / 2.0 * VOXEL);
-        Ok(Self { light, away, half })
-    }
-
-    pub fn node(&self) -> &Mesh3D {
-        &self.light
+        Self { dot, away, half }
     }
 
     pub fn away(&self) -> f32 {
         self.away
     }
 
-    /// `glass` is where it is, and `ahead` where the gun points, both seen from the eye. The
-    /// light is there too, but only if one sees that through the glass.
-    pub fn show(&self, glass: Vec3, ahead: Vec3) {
-        let away = (-glass.z).max(0.05);
-        let light = ahead * (away / (-ahead.z).max(0.01));
-        let seen = ahead.z < -0.5
-            && (light.x - glass.x).abs() < self.half[0]
-            && (light.y - glass.y).abs() < self.half[1];
-        self.light.set_active(seen);
-        self.light.set_position(vector(light));
+    /// How it is looked through when it is set in this way and the gun is so far up.
+    pub fn through(&self, setting: u8, aimed: f32) -> Through {
+        if !self.dot.is_scope() {
+            return Through::default();
+        }
+        Through {
+            scoped: eased((aimed - SCOPED_FROM) / (1.0 - SCOPED_FROM)),
+            zoom: self.dot.zoom(setting),
+        }
     }
 
-    pub fn hide(&self) {
-        self.light.set_active(false);
+    /// `glass` is where it is, and `ahead` where the gun points, both seen from the eye. The
+    /// light is there too, but only if one sees that through the glass.
+    pub fn seen(&self, glass: Vec3, ahead: Vec3, eye: &Eye) -> Option<Reticle> {
+        let strength = ((eye.aimed - SEEN.0) / (SEEN.1 - SEEN.0)).clamp(0.0, 1.0);
+        let set = self.dot.set(eye.setting)?;
+        if ahead.z > -0.5 || strength <= 0.0 {
+            return None;
+        }
+        let light = self.dot.light;
+        if self.dot.is_scope() {
+            // The gun is not seen any more then, so the light is where that points in the world.
+            let zoom = 1.0 / (eye.field.to_radians() / 2.0).tan();
+            let most = self.dot.zoom.iter().copied().fold(1.0, f32::max);
+            let now = eye.through.zoomed();
+            return (eye.through.scoped > 0.5).then(|| Reticle {
+                at: [ahead.x, ahead.y].map(|side| side / -ahead.z * zoom),
+                glass: ([0.0; 2], [scope::RADIUS; 2]),
+                strength: eye.through.scoped,
+                light,
+                set,
+                // It looks the same at every zoom, so it only says the truth at the highest.
+                minute: minute(eye.field) / now * most,
+            });
+        }
+        let away = (-glass.z).max(0.05);
+        let on_screen = |at: Vec3, away: f32| [at.x, at.y].map(|side| side / away * eye.near);
+        let (at, middle) = (on_screen(ahead, -ahead.z), on_screen(glass, away));
+        let half = self.half.map(|half| half / away * eye.near);
+        let inside = (0..2).all(|i| (at[i] - middle[i]).abs() < half[i]);
+        inside.then_some(Reticle {
+            at,
+            glass: (middle, half),
+            strength,
+            light,
+            set,
+            minute: minute(eye.field),
+        })
+    }
+}
+
+/// How the player looks at a sight.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Eye {
+    /// How far the gun is up, from 0 to 1.
+    pub aimed: f32,
+    /// How the sight is set.
+    pub setting: u8,
+    pub through: Through,
+    /// The field of view of the world, in degrees, with everything counted in.
+    pub field: f32,
+    /// How many halves of the picture's height something at the gun is up that is as far up as
+    /// away.
+    pub near: f32,
+}
+
+/// Looking through a scope.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Through {
+    /// How much of the view is what is in it, from 0 to 1.
+    pub scoped: f32,
+    /// How many times nearer everything in it seems.
+    pub zoom: f32,
+}
+
+impl Default for Through {
+    fn default() -> Self {
+        Self {
+            scoped: 0.0,
+            zoom: 1.0,
+        }
+    }
+}
+
+impl Through {
+    /// How many times nearer everything is now.
+    pub fn zoomed(&self) -> f32 {
+        1.0 + (self.zoom - 1.0) * self.scoped
+    }
+
+    /// Whether the gun itself is out of sight.
+    pub fn hides(&self) -> bool {
+        self.scoped > 0.5
     }
 }
 
 pub fn without_glass(model: &Model) -> Model {
     model.without(GLASS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::content::pack::Item;
+
+    const GLASS: Vec3 = Vec3::new(0.0, 0.0, -0.3);
+    const AHEAD: Vec3 = Vec3::new(0.0, 0.0, -1.0);
+    const EYE: Eye = Eye {
+        aimed: 1.0,
+        setting: 0,
+        through: Through {
+            scoped: 0.0,
+            zoom: 1.0,
+        },
+        field: 45.0,
+        near: 2.0,
+    };
+
+    fn dot(item: &str) -> Dot {
+        let item = Item::load(&format!("items/{item}")).unwrap();
+        Dot::new(item.dot.unwrap(), 0.3)
+    }
+
+    #[test]
+    fn the_light_is_only_seen_through_the_glass() {
+        let dot = dot("red_dot");
+        let seen = dot.seen(GLASS, AHEAD, &EYE).unwrap();
+        assert_eq!((seen.at, seen.strength), ([0.0, 0.0], 1.0));
+        // Not from the hip, not beside the glass, and not when the gun points elsewhere.
+        let hip = Eye { aimed: 0.2, ..EYE };
+        assert_eq!(dot.seen(GLASS, AHEAD, &hip), None);
+        let beside = Vec3::new(0.02, 0.0, -0.3);
+        assert_eq!(dot.seen(beside, AHEAD, &EYE), None);
+        assert_eq!(dot.seen(GLASS, Vec3::new(0.9, 0.0, -0.4), &EYE), None);
+    }
+
+    #[test]
+    fn it_stays_where_the_gun_points_and_not_on_the_glass() {
+        let dot = dot("red_dot");
+        let ahead = Vec3::new(0.01, 0.0, -1.0);
+        let at = |x| {
+            let seen = dot.seen(Vec3::new(x, 0.0, -0.3), ahead, &EYE);
+            seen.map(|seen| seen.at)
+        };
+        assert_eq!(at(0.0), Some([0.02, 0.0]));
+        assert_eq!(at(0.005), at(0.0));
+    }
+
+    #[test]
+    fn a_scope_looks_the_same_at_every_zoom() {
+        let dot = dot("maelstrom_hit_eagle");
+        let minutes = [0, 1, 2].map(|setting| {
+            let through = dot.through(setting, 1.0);
+            let half = (EYE.field.to_radians() / 2.0).tan() / through.zoomed();
+            let eye = Eye {
+                setting,
+                through,
+                field: (half.atan() * 2.0).to_degrees(),
+                ..EYE
+            };
+            dot.seen(GLASS, AHEAD, &eye).unwrap().minute
+        });
+        assert!((minutes[0] - minutes[1]).abs() < 1e-5 && (minutes[1] - minutes[2]).abs() < 1e-5);
+        // From the hip it is like any other gun.
+        assert_eq!(dot.through(2, 0.0).zoomed(), 1.0);
+    }
 }

@@ -83,7 +83,7 @@ fn cracks(
     shots: Vec<Shot>,
     fill: impl FnOnce(&App, &Camera3D, &WorldShader) -> Result<()>,
 ) -> Vec<usize> {
-    let app = window::open(&Settings::default().look(&Air::default()), false).unwrap();
+    let (app, _screen) = window::open(&Settings::default().look(&Air::default()), false).unwrap();
     app.get_manager().set_background_color(BEHIND);
     let shader = WorldShader::new().unwrap();
     let camera = Camera3D::new("camera", Vector3::default(), Vector3::default());

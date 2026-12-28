@@ -106,6 +106,8 @@ enum Opening {
     Tunnels,
     Arena,
     Workshop,
+    /// What can be made there
+    Workbench,
     Stash,
     Terminal,
     /// One of the traders in it
@@ -153,6 +155,7 @@ impl Opening {
             Self::Arena => path.extend(lounge(Mode::Arena)),
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
             Self::Workshop => path.push(Screen::Workshop),
+            Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Trader | Self::Buy | Self::Sell => {
                 path.extend([Screen::Terminal(Tab::Traders), Screen::Trader(1)]);
@@ -170,7 +173,7 @@ impl Opening {
             Self::Settings => path.push(Screen::Settings),
             Self::Interface => path.extend([Screen::Settings, Screen::Interface]),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
-            Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
+            Self::Wip => path.push(Screen::Wip("Keys")),
         }
         path
     }
@@ -267,7 +270,8 @@ impl Cli {
             music = settings.music,
             sfx = settings.sfx,
         );
-        let app = render::window::open(&settings.look(&Air::default()), settings.borderless)?;
+        let (app, screen) =
+            render::window::open(&settings.look(&Air::default()), settings.borderless)?;
         let manager = app.get_manager();
         let card = manager.get_graphics_card_name();
         tracing::info!(
@@ -282,7 +286,7 @@ impl Cli {
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
         };
         let stage = Stage::new(
-            &app,
+            (&app, screen),
             store,
             sheet,
             Frames::new(self.frames, self.shot.clone()),

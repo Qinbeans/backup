@@ -1,0 +1,15 @@
+{
+  "_": "See extra_shelf.json for what everything means.",
+  "id": "second_locker",
+  "name": "Second locker",
+  "says": "Somebody else's. Cut loose, and welded on to yours.",
+  "place": 1,
+  "after": "core:extra_shelf",
+  "level": 5,
+  "needs": [
+    {"item": "core:scrap", "count": 8},
+    {"item": "core:nuts_and_bolts", "count": 6},
+    {"item": "core:welding_rods", "count": 2}
+  ],
+  "gives": {"stash_rows": 20}
+}

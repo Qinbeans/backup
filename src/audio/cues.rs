@@ -115,6 +115,7 @@ fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, 
             ("magazine_in", BeforeEnd(200)),
         ],
         Stage::LookOver => &[("look_over", AfterStart(50))],
+        Stage::Adjust => &[("optic", AfterStart(210))],
     }
 }
 
@@ -318,7 +319,7 @@ impl Cues {
                     self.waiting.push((due, Cue::here(Source::Cases, name)));
                 }
                 // Heard while it happens, below, and not once it is done.
-                Event::Handled { .. } => {}
+                Event::Handled { .. } | Event::SightSet { .. } => {}
                 // Above.
                 Event::Enemy { .. }
                 | Event::Wounded { .. }
@@ -445,6 +446,7 @@ mod tests {
         look_over: false,
         count: false,
         chamber: false,
+        adjust: false,
         weapon: 0,
     };
     const FIRE: Command = Command {

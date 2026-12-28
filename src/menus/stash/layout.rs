@@ -5,11 +5,72 @@ use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Slot, Stash};
 
 use super::letters;
 use crate::content::pack::SIDES;
+use crate::content::placeholders::STASH_SIZE;
 pub use crate::menus::boxes::Area;
 
 pub const TILE: f32 = 13.0;
 
 pub const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
+
+/// So many rows of the stash are on the screen at once.
+pub const ROWS: u8 = STASH_SIZE.high;
+
+/// What is seen of all that there is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    /// The thing whose places are shown.
+    pub selected: Option<Id>,
+    /// The first row of the stash that is on the screen.
+    pub top: u8,
+}
+
+/// Where the tiles of the stash are seen.
+pub fn window() -> Area {
+    let (x, y) = grid(Grid::Stash);
+    Area {
+        x,
+        y,
+        wide: f32::from(STASH_SIZE.wide) * TILE,
+        high: f32::from(ROWS) * TILE,
+    }
+}
+
+/// The last row that can be the first on the screen, of a stash with so many.
+pub fn last_top(rows: u8) -> u8 {
+    rows.saturating_sub(ROWS)
+}
+
+/// The bar beside a stash that is higher than the screen, and the part of it that tells which
+/// rows are seen.
+pub fn bar(rows: u8, top: u8) -> Option<[Area; 2]> {
+    let last = last_top(rows);
+    if last == 0 {
+        return None;
+    }
+    let window = window();
+    let groove = Area {
+        x: window.x + window.wide + 3.0,
+        wide: 4.0,
+        ..window
+    };
+    let high = (groove.high * f32::from(ROWS) / f32::from(rows)).round();
+    let along = f32::from(top.min(last)) / f32::from(last);
+    let knob = Area {
+        y: groove.y + ((groove.high - high) * along).round(),
+        high,
+        ..groove
+    };
+    Some([groove, knob])
+}
+
+/// The first row on the screen if the middle of the bar is moved to this height.
+pub fn top_at(y: f32, rows: u8) -> u8 {
+    let Some([groove, knob]) = bar(rows, 0) else {
+        return 0;
+    };
+    let along = (y - groove.y - knob.high / 2.0) / (groove.high - knob.high);
+    (along.clamp(0.0, 1.0) * f32::from(last_top(rows))).round() as u8
+}
 
 /// The top left corner of a grid.
 pub fn grid(grid: Grid) -> (f32, f32) {
@@ -87,19 +148,30 @@ pub fn name_over(area: Area) -> (f32, f32) {
     (area.x, area.y - letters::HIGH - 2.0)
 }
 
-/// What a thing covers on the screen. What is fitted to another is only seen by itself if
-/// that one is `selected`.
-pub fn area(
-    item: &Item,
-    place: Place,
-    selected: Option<Id>,
-    catalogue: &Catalogue,
-) -> Option<Area> {
+/// What a thing covers on the screen, as far as it is seen. What is fitted to another is only seen
+/// by itself if that one is selected.
+pub fn area(item: &Item, place: Place, seen: Seen, catalogue: &Catalogue) -> Option<Area> {
+    let whole = whole(item, place, seen, catalogue)?;
+    if !matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
+        return Some(whole);
+    }
+    let window = window();
+    let top = whole.y.max(window.y);
+    let bottom = (whole.y + whole.high).min(window.y + window.high);
+    (top < bottom).then_some(Area {
+        y: top,
+        high: bottom - top,
+        ..whole
+    })
+}
+
+/// The same with what is above or below the rows of the stash that are on the screen.
+pub fn whole(item: &Item, place: Place, seen: Seen, catalogue: &Catalogue) -> Option<Area> {
     let size = catalogue.size(item)?;
     Some(match place {
         Place::Worn(place) => slot(place).0,
         // What can be worn down and is on something is a plate.
-        Place::Fitted { to, at } if selected == Some(to) => match catalogue.lasts(item) {
+        Place::Fitted { to, at } if seen.selected == Some(to) => match catalogue.lasts(item) {
             Some(_) => plate(at),
             None => mount(at),
         },
@@ -111,10 +183,11 @@ pub fn area(
             turned,
         } => {
             let (left, top) = grid(name);
+            let above = if name == Grid::Stash { seen.top } else { 0 };
             let size = size.turned(turned);
             Area {
                 x: left + f32::from(x) * TILE,
-                y: top + f32::from(y) * TILE,
+                y: top + (f32::from(y) - f32::from(above)) * TILE,
                 wide: f32::from(size.wide) * TILE,
                 high: f32::from(size.high) * TILE,
             }
@@ -122,8 +195,9 @@ pub fn area(
     })
 }
 
-/// The tile of a grid at a point, if there is one.
-fn tile(name: Grid, room: Size, (x, y): (f32, f32)) -> Option<(u8, u8)> {
+/// The tile of a grid at a point, if there is one. `top_row` is the first row of the stash on the
+/// screen.
+fn tile(name: Grid, room: Size, top_row: u8, (x, y): (f32, f32)) -> Option<(u8, u8)> {
     let (left, top) = grid(name);
     let tile = |at: f32, count: u8| {
         let tile = (at / TILE).floor();
@@ -131,7 +205,12 @@ fn tile(name: Grid, room: Size, (x, y): (f32, f32)) -> Option<(u8, u8)> {
             .contains(&tile)
             .then_some(tile as u8)
     };
-    Some((tile(x - left, room.wide)?, tile(y - top, room.high)?))
+    let (above, most) = match name {
+        Grid::Stash => (top_row, ROWS),
+        _ => (0, u8::MAX),
+    };
+    let high = room.high.saturating_sub(above).min(most);
+    Some((tile(x - left, room.wide)?, above + tile(y - top, high)?))
 }
 
 /// Where a thing would go if it were let go of at a point. `held_by` is the tile of the
@@ -140,6 +219,7 @@ pub fn place(
     point: (f32, f32),
     held_by: (u8, u8),
     turned: bool,
+    top: u8,
     stash: &Stash,
     catalogue: &Catalogue,
 ) -> Option<Place> {
@@ -147,7 +227,7 @@ pub fn place(
         return Some(Place::Worn(slot));
     }
     GRIDS.into_iter().find_map(|grid| {
-        let (x, y) = tile(grid, stash.room(grid, catalogue), point)?;
+        let (x, y) = tile(grid, stash.room(grid, catalogue), top, point)?;
         // Held near its end at the edge of the grid, it goes as far as there are tiles.
         Some(Place::Tiles {
             grid,

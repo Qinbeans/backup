@@ -78,7 +78,7 @@ impl Player {
             eyes: EYE_HEIGHT,
             lifted: 0.0,
             leaning: Leaning::default(),
-            running: Running::default(),
+            running: Running::new(loadout.stats),
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour).with_plates(loadout.plates),
             injuries: Injuries::default(),

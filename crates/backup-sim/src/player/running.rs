@@ -2,25 +2,28 @@
 
 use super::Player;
 use super::movement::WALK_SPEED;
+use crate::STEP_RATE;
+use crate::character::Stats;
 use crate::health::Limb;
 use crate::protocol::Command;
 
-/// All the breath there is. Sprinting takes some at every step, which is enough for six seconds,
-/// and a jump takes some at once.
-const FULL: u16 = 1800;
-const SPRINTING: u16 = 5;
-const JUMPING: u16 = 200;
-/// What comes back at every step, and the steps for which nothing does.
-const RETURNS: u16 = 3;
+/// What sprinting takes at every step, and a jump at once. How much there is depends on how long
+/// somebody can sprint for.
+const SPRINTING: u16 = 10;
+const JUMPING: u16 = 400;
+/// The steps in which all of it comes back, and those before, for which nothing does.
+const RETURNS: u16 = 600;
 const RESTS: u8 = 40;
-/// Out of breath, one cannot sprint again before there is this much.
-const ENOUGH: u16 = FULL / 4;
+/// Out of breath, one cannot sprint again before there is this part of it.
+const ENOUGH: u16 = 4;
 
 /// How somebody moves beside walking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Running {
     /// Whether they sprint right now.
     pub sprints: bool,
+    /// All the breath they can have, and what is left.
+    full: u16,
     breath: u16,
     /// Steps until breath begins to come back.
     rests: u8,
@@ -31,20 +34,27 @@ pub struct Running {
 
 impl Default for Running {
     fn default() -> Self {
+        Self::new(Stats::default())
+    }
+}
+
+impl Running {
+    /// Of somebody with these stats, who is rested.
+    pub fn new(stats: Stats) -> Self {
+        let full = stats.sprints() as u16 * STEP_RATE as u16 * SPRINTING;
         Self {
             sprints: false,
-            breath: FULL,
+            full,
+            breath: full,
             rests: 0,
             is_out: false,
             held: false,
         }
     }
-}
 
-impl Running {
     /// What is left, from 0 to 1.
     pub fn breath(&self) -> f32 {
-        f32::from(self.breath) / f32::from(FULL)
+        f32::from(self.breath) / f32::from(self.full)
     }
 
     fn uses(&mut self, breath: u16) {
@@ -53,9 +63,10 @@ impl Running {
         self.is_out |= self.breath == 0;
     }
 
-    pub(crate) fn numbers(&self) -> [u32; 5] {
+    pub(crate) fn numbers(&self) -> [u32; 6] {
         let Self {
             sprints,
+            full,
             breath,
             rests,
             is_out,
@@ -63,6 +74,7 @@ impl Running {
         } = *self;
         [
             sprints.into(),
+            full.into(),
             breath.into(),
             rests.into(),
             is_out.into(),
@@ -104,9 +116,9 @@ impl Player {
         if running.rests > 0 {
             running.rests -= 1;
         } else {
-            running.breath = (running.breath + RETURNS).min(FULL);
+            running.breath = (running.breath + running.full / RETURNS).min(running.full);
         }
-        running.is_out &= running.breath < ENOUGH;
+        running.is_out &= running.breath < running.full / ENOUGH;
         self.hands.lower(self.running.sprints);
         jumps
     }
@@ -115,7 +127,7 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::STEP_RATE;
+    use crate::character::Stat;
     use crate::level::{Block, Level};
     use crate::player::Loadout;
     use crate::player::hands::range::PISTOL;
@@ -144,6 +156,7 @@ mod tests {
         look_over: false,
         count: false,
         chamber: false,
+        adjust: false,
         weapon: 0,
     };
 
@@ -173,6 +186,32 @@ mod tests {
         act(level, player, command).0
     }
 
+    /// It all comes back in the same time, so more of it comes back sooner.
+    #[test]
+    fn stamina_makes_sprints_longer() {
+        let mut fit = Stats::default();
+        while let Some(more) = fit.with_more(Stat::Stamina) {
+            fit = more;
+        }
+        let lasts = |stats| {
+            let (level, mut player) = player();
+            player.running = Running::new(stats);
+            let mut steps = 0;
+            while steps == 0 || player.running.sprints {
+                step(&level, &mut player, SPRINT);
+                steps += 1;
+            }
+            let mut rests = 0;
+            while player.running.breath() < 1.0 {
+                step(&level, &mut player, NOTHING);
+                rests += 1;
+            }
+            (steps / STEP_RATE, rests / STEP_RATE)
+        };
+        assert_eq!(lasts(Stats::default()), (9, 10));
+        assert_eq!(lasts(fit), (16, 10));
+    }
+
     #[test]
     fn one_sprints_for_some_seconds_and_then_has_to_rest() {
         let (level, mut player) = player();
@@ -184,7 +223,7 @@ mod tests {
                 assert!(player.velocity.length() > WALK_SPEED * 1.4);
             }
         }
-        assert!((0..20).contains(&(steps - STEP_RATE * 6)), "{steps}");
+        assert!((0..20).contains(&(steps - STEP_RATE * 9)), "{steps}");
         // Held on, it does not begin again before there is enough breath.
         let mut rests = 0;
         while !player.running.sprints {

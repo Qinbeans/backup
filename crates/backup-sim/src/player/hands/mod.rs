@@ -42,6 +42,8 @@ pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// What is in them.
     pub begins: [Begins; 2],
+    /// How many positions the selector and the sight of each were turned on before.
+    pub dials: [[u8; 2]; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
     /// Loose shells of each kind.
@@ -77,6 +79,8 @@ pub struct Loaded {
     pub(super) under: [u8; TUBE],
     /// How many positions its selector was turned on from where it begins.
     turned: u8,
+    /// The same for how its sight is set.
+    set: u8,
 }
 
 /// Everything is counted in steps, so that nothing is ever rounded.
@@ -126,6 +130,7 @@ struct Pressed {
     look_over: bool,
     count: bool,
     chamber: bool,
+    adjust: bool,
 }
 
 /// A shot that has just been fired: what the raid needs to work out where it went.
@@ -160,6 +165,7 @@ impl Hands {
         let Loadout {
             weapons,
             begins,
+            dials,
             magazines,
             shells,
             armour: _,
@@ -171,10 +177,15 @@ impl Hands {
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         let weapons =
             weapons.map(|weapon| weapon.map(|weapon| loaded_first(weapon, &magazines, &shells)));
-        let inside = |place: usize| match (weapons[place], begins[place]) {
-            (None, _) => Loaded::default(),
-            (Some(weapon), Begins::Full) => Loaded::with(weapon.magazine),
-            (Some(weapon), Begins::With(magazine)) => Loaded::of(&weapon, magazine),
+        let inside = |place: usize| {
+            let Some(weapon) = weapons[place] else {
+                return Loaded::default();
+            };
+            let loaded = match begins[place] {
+                Begins::Full => Loaded::with(weapon.magazine),
+                Begins::With(magazine) => Loaded::of(&weapon, magazine),
+            };
+            loaded.dialled(dials[place], &weapon)
         };
         Self {
             weapons,
@@ -261,6 +272,12 @@ impl Hands {
         let weapon = self.weapon(self.out);
         let turned = self.loaded[usize::from(self.out)].turned;
         weapon.map_or(0, |weapon| weapon.position(turned))
+    }
+
+    /// How the sight of the weapon that is out is set, from 0.
+    pub fn setting(&self) -> u8 {
+        let settings = self.weapon(self.out).map_or(1, |weapon| weapon.settings);
+        self.loaded[usize::from(self.out)].set % settings.max(1)
     }
 
     /// How that one fires there.
@@ -387,7 +404,8 @@ impl Hands {
     /// Whether the gun is held aside: it takes both hands, and the eyes, to load it or to
     /// look at it.
     pub fn is_aside(&self) -> bool {
-        self.doing.is_some_and(|doing| doing.stage != Stage::Pump)
+        let stage = self.doing.map(|doing| doing.stage);
+        stage.is_some_and(|stage| !matches!(stage, Stage::Pump | Stage::Adjust))
     }
 
     /// Everything about them as numbers, to compare them by.
@@ -422,6 +440,7 @@ impl Hands {
             look_over,
             count,
             chamber,
+            adjust,
         } = before;
         let weapons = weapons
             .iter()
@@ -434,6 +453,7 @@ impl Hands {
                 is[0],
                 is[1],
                 u32::from(loaded.turned),
+                u32::from(loaded.set),
                 magazine,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
@@ -442,7 +462,7 @@ impl Hands {
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        let looks = [look_over, count, chamber];
+        let looks = [look_over, count, chamber, adjust];
         let looks = looks
             .into_iter()
             .zip(0..)
@@ -531,7 +551,7 @@ mod tests {
     #[test]
     fn handy_people_are_quicker_and_steadier() {
         let hands = |points| {
-            let stats = Stats::new([3, points, 3, 3]).unwrap();
+            let stats = Stats::new([3, points, 3, 3, 3]).unwrap();
             let weapons = [HEAVY, None];
             Hands::new(&Loadout {
                 weapons,

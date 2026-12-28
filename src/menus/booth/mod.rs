@@ -54,7 +54,7 @@ fn place(screen: Screen) -> Place {
         | Screen::Trader(_)
         | Screen::Buy(_)
         | Screen::Sell(_) => (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0),
-        Screen::Workshop | Screen::Wip(_) => (5.2, 4.6, 10.4, 68.0, -12.0),
+        Screen::Workshop | Screen::Workbench | Screen::Wip(_) => (5.2, 4.6, 10.4, 68.0, -12.0),
     };
     Place {
         eye: Vec3::new(x, y, z),
