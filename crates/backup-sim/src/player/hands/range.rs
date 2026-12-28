@@ -14,7 +14,7 @@ const MAGAZINE: Magazine = Magazine {
 pub const BALL: Round = Round {
     kind: 0,
     pellets: 1,
-    pattern: 0,
+    pattern: [0; 2],
     damage: 40,
     penetration: 20,
     kick: 100,
@@ -66,7 +66,7 @@ pub const PUMP: Weapon = Weapon {
     rounds: [
         Some(Round {
             pellets: 9,
-            pattern: 100,
+            pattern: [100; 2],
             ..BALL
         }),
         // A slug, which kicks more.

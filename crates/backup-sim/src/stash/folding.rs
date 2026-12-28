@@ -18,6 +18,7 @@ impl Stash {
         };
         let mut other = packed.item.clone();
         other.flip(!packed.item.is_flipped());
+        // What else is on it makes both as much longer.
         let [now, other] = [&packed.item, &other].map(|item| catalogue.size(item));
         now.zip(other).is_some_and(|(a, b)| a.wide > b.wide)
     }
@@ -58,18 +59,7 @@ impl Stash {
         item.flip(flipped);
         let after = catalogue.size(&item).ok_or(Refusal::Unknown)?;
         let more = after.wide.saturating_sub(before.wide);
-        let back = |by: u8| match packed.place {
-            Place::Tiles { grid, x, y, turned } => {
-                let (x, y) = match turned {
-                    true => (x, y.checked_sub(by)?),
-                    false => (x.checked_sub(by)?, y),
-                };
-                Some(Place::Tiles { grid, x, y, turned })
-            }
-            place => (by == 0).then_some(place),
-        };
-        let mut places = (0..=more).filter_map(back);
-        let place = places.find(|place| self.fits(&item, Some(id), *place, catalogue).is_ok());
+        let place = self.near(&item, id, more, catalogue);
         let place = place.ok_or(Refusal::NoRoom)?;
         if let Some(packed) = self.things.get_mut(&id) {
             (packed.item, packed.place) = (item, place);
@@ -90,6 +80,7 @@ mod tests {
             takes: vec!["folding".into(), "fixed".into()],
             is_needed: false,
             on: None,
+            only_on: Vec::new(),
         };
         let gun = Kind {
             flipped: Some(Size::new(3, 2)),

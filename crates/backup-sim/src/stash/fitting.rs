@@ -31,8 +31,8 @@ impl Stash {
     ) -> Result<(), Refusal> {
         if let Place::Fitted { to, at } = place
             && let mounts = self.mounts(to, catalogue)
-            && let Some(on) = mounts.get(usize::from(at)).and_then(|m| m.on.as_ref())
-            && !self.has(to, on, id, catalogue)
+            && let Some(mount) = mounts.get(usize::from(at))
+            && !self.holds_up(to, mount, Some(id), catalogue)
         {
             return Err(Refusal::NothingToBeOn);
         }
@@ -48,9 +48,12 @@ impl Stash {
         let Some(own) = mounts.get(usize::from(at)) else {
             return Ok(());
         };
-        let has = |name: &str| self.has(to, name, id, catalogue);
         let mut on_it = mounts.iter().filter(|m| m.on.as_ref() == Some(&own.name));
-        if on_it.any(|mount| has(&mount.name)) && !has(&own.name) {
+        let is_lost = |mount: &Mount| {
+            let is_used = self.at(to, &mount.name, Some(id), catalogue).is_some();
+            is_used && !self.holds_up(to, mount, Some(id), catalogue)
+        };
+        if on_it.any(is_lost) {
             return Err(Refusal::HoldsOther);
         }
         self.suits_without(id, to, catalogue)
@@ -61,14 +64,32 @@ impl Stash {
         kind.map_or(&[], |kind| &kind.mounts)
     }
 
-    /// Whether anything but `beside` is at the place of that name.
-    fn has(&self, to: Id, name: &str, beside: Id, catalogue: &Catalogue) -> bool {
+    /// What is at the place of that name, but for `beside`.
+    fn at(&self, to: Id, name: &str, beside: Option<Id>, catalogue: &Catalogue) -> Option<&Packed> {
         let mounts = self.mounts(to, catalogue);
-        let mut others = self.fitted(to).filter(|&(_, other, _)| other != beside);
-        others.any(|(at, ..)| {
-            let mount = mounts.get(usize::from(at));
+        let mut others = self
+            .fitted(to)
+            .filter(|&(_, other, _)| Some(other) != beside);
+        let other = others.find(|(at, ..)| {
+            let mount = mounts.get(usize::from(*at));
             mount.is_some_and(|mount| mount.name == name)
+        });
+        other.map(|(_, _, packed)| packed)
+    }
+
+    /// Whether a place on a thing is there: what it is on has to be there, and to have it.
+    fn holds_up(&self, to: Id, mount: &Mount, beside: Option<Id>, catalogue: &Catalogue) -> bool {
+        let Some(on) = &mount.on else { return true };
+        let below = self.at(to, on, beside, catalogue);
+        below.is_some_and(|packed| {
+            mount.only_on.is_empty() || mount.only_on.contains(&packed.item.kind)
         })
+    }
+
+    /// The same for the place with this number.
+    pub fn has_place(&self, on: Id, at: u8, catalogue: &Catalogue) -> bool {
+        let mount = self.mounts(on, catalogue).get(usize::from(at));
+        mount.is_some_and(|mount| self.holds_up(on, mount, None, catalogue))
     }
 
     /// The mount of a thing that another goes on: a free one, if there is any.
@@ -106,9 +127,13 @@ impl Stash {
         let mut after = self.clone();
         // For a moment both are there.
         after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
+        after.keeps_together(old, catalogue)?;
         after.without_stock(old, place, catalogue)?;
         let room = after.room_for(old, from, catalogue);
         after.put(old, room.ok_or(Refusal::NoRoom)?, catalogue)?;
+        if let Place::Fitted { to, .. } = place {
+            after.settle(to, catalogue)?;
+        }
         *self = after;
         Ok(())
     }
@@ -184,6 +209,7 @@ mod tests {
             takes: takes.iter().map(|&kind| kind.into()).collect(),
             is_needed,
             on: on.map(Into::into),
+            only_on: Vec::new(),
         };
         let small = || of(Size::new(1, 1), Vec::new());
         let places = vec![
@@ -214,6 +240,56 @@ mod tests {
         stash.put(long, at(3, 3), &all).unwrap();
         assert!(stash.lacks(gun, &all).eq(["barrel"]));
         assert_eq!(stash.fit(can, gun, &all), Err(Refusal::NothingToBeOn));
+    }
+
+    /// Of two barrels only one has threads for a can.
+    #[test]
+    fn a_place_can_come_with_one_part_and_not_with_another() {
+        use super::super::packing::tests::of;
+        let place = |name: &str, takes: &[&str], on: Option<&str>, only_on: &[&str]| Mount {
+            name: name.into(),
+            takes: takes.iter().map(|&kind| kind.into()).collect(),
+            is_needed: false,
+            on: on.map(Into::into),
+            only_on: only_on.iter().map(|&kind| kind.into()).collect(),
+        };
+        let small = || of(Size::new(1, 1), Vec::new());
+        let places = vec![
+            place("barrel", &["plain", "threaded", "other"], None, &[]),
+            place("muzzle", &["can"], Some("barrel"), &["threaded", "other"]),
+        ];
+        let all = Catalogue::new([
+            ("gun".into(), of(Size::new(4, 1), places)),
+            ("plain".into(), small()),
+            ("threaded".into(), small()),
+            ("other".into(), small()),
+            ("can".into(), small()),
+        ]);
+        let mut stash = Stash::new(Size::new(4, 4));
+        let mut add = |kind: &str, place| stash.add(all.new_item(kind), place, &all).unwrap();
+        let gun = add("gun", at(0, 0));
+        let plain = add("plain", Place::Fitted { to: gun, at: 0 });
+        let threaded = add("threaded", at(0, 1));
+        let other = add("other", at(1, 1));
+        let can = add("can", at(2, 1));
+        let has = |stash: &Stash| [0, 1].map(|at| stash.has_place(gun, at, &all));
+        assert_eq!(has(&stash), [true, false]);
+        assert_eq!(stash.fit(can, gun, &all), Err(Refusal::NothingToBeOn));
+        stash.fit(threaded, gun, &all).unwrap();
+        assert_eq!(has(&stash), [true, true]);
+        stash.fit(can, gun, &all).unwrap();
+        // One that holds it as well can take its place, and one that does not cannot.
+        let before = stash.clone();
+        assert_eq!(stash.fit(plain, gun, &all), Err(Refusal::HoldsOther));
+        assert_eq!(
+            stash.put(threaded, at(3, 3), &all),
+            Err(Refusal::HoldsOther)
+        );
+        assert_eq!(stash, before);
+        assert_eq!(stash.fit(other, gun, &all), Ok(()));
+        stash.put(can, at(2, 2), &all).unwrap();
+        assert_eq!(stash.fit(plain, gun, &all), Ok(()));
+        assert_eq!(has(&stash), [true, false]);
     }
 
     #[test]

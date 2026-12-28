@@ -1,0 +1,9 @@
+{
+  "id": "choke_artist",
+  "name": "Choke artist",
+  "description": "A tight one. Keeps the shot together for a room or two more.",
+  "price": 110,
+  "tags": ["attachment"],
+  "model": "choke_artist.vox",
+  "changes": {"pattern": 0.65}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "bee_square_rail",
+  "name": "Bee square rail",
+  "description": "Sold for one short year. Holds a sight over the receiver.",
+  "price": 140,
+  "tags": ["attachment"],
+  "model": "bee_square_rail.vox"
+}

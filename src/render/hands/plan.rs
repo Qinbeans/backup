@@ -237,7 +237,9 @@ fn minus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::content::pack::{Item, Npc};
+    use backup_sim::stash::Mount;
+
+    use crate::content::pack::Npc;
     use crate::content::placeholders;
 
     /// The corners of a gun whose grip is here.
@@ -251,26 +253,28 @@ pub mod tests {
     }
 
     /// Every weapon there is as it comes, and with everything that can be fitted to it, one at
-    /// a time.
+    /// a time but for what that goes on. The shotguns with a lot on them too.
     pub fn guns() -> Vec<kit::Gun> {
         let (mut guns, mut tried) = (Vec::new(), std::collections::BTreeSet::new());
+        let catalogue = placeholders::catalogue().unwrap();
         for kind in placeholders::weapons() {
             let folder = placeholders::looks(kind).model.expect("a model");
             let weapon = Weapon::load(folder).unwrap();
-            let leaked = |id: &str| -> &'static str { Item::folder(id).unwrap().leak() };
             let new = kit::Gun::new(folder);
             let is_rifle = weapon.tags.iter().any(|tag| tag == "rifle");
-            let all: Vec<_> = weapon.places.keys().cloned().collect();
+            let mounts = &catalogue.kind(&catalogue.new_item(kind)).unwrap().mounts;
+            let all: Vec<_> = mounts.iter().map(|mount| mount.name.clone()).collect();
             guns.push(new.clone());
-            for (place, items) in &weapon.places {
-                for item in items {
+            for mount in mounts {
+                for item in &mount.takes {
                     // A place is where it is on all rifles that have the same ones, so one of
                     // them is enough for each part.
-                    let tried_here = (all.clone(), place.clone(), item.clone());
-                    if is_rifle && !tried.insert(tried_here) {
+                    let tried_here = (all.clone(), mount.name.clone(), item.clone());
+                    let is_magazine = mount.name == placeholders::MAGAZINE;
+                    if is_magazine || is_rifle && !tried.insert(tried_here) {
                         continue;
                     }
-                    guns.push(new.clone().with(place, leaked(item)));
+                    guns.extend(ways(&new, &mount.name, item, mounts));
                 }
             }
         }
@@ -280,7 +284,79 @@ pub mod tests {
             let npc = Npc::load(npc).unwrap();
             guns.push(npc.gun().unwrap().expect("a gun"));
         }
+        guns.extend(loaded_with_parts());
         guns
+    }
+
+    /// With that at this place, and with whatever there is that brings the place.
+    fn ways(gun: &kit::Gun, place: &str, item: &str, mounts: &[Mount]) -> Vec<kit::Gun> {
+        let mount = mounts.iter().find(|mount| mount.name == place).unwrap();
+        let below = mount.on.iter().flat_map(|on| {
+            let items = mount.only_on.iter();
+            items.flat_map(move |item| ways(gun, on, item, mounts))
+        });
+        let mut below: Vec<_> = below.collect();
+        if mount.only_on.is_empty() {
+            below.push(gun.clone());
+        }
+        let item = placeholders::looks(item).model.unwrap();
+        below.into_iter().map(|gun| gun.with(place, item)).collect()
+    }
+
+    /// Shotguns with many things on them at once.
+    pub fn loaded_with_parts() -> [kit::Gun; 4] {
+        let with = |gun: &'static str, parts: &[(&str, &'static str)]| {
+            let gun = kit::Gun::new(gun);
+            parts.iter().fold(gun, |gun, (at, on)| gun.with(at, on))
+        };
+        let bernard = |more: &[(&str, &'static str)]| {
+            let parts = [
+                ("barrel", "items/bernard_choke_barrel"),
+                ("choke", "items/silentco_salvage"),
+                ("tube", "items/tony_tube"),
+                ("pump", "items/tony_slots"),
+                ("left", "items/shurfire_torch"),
+                ("right", "items/lazer_box"),
+                ("under", "items/slanted_foregrip"),
+                ("side", "items/shell_holder"),
+            ];
+            with("weapons/bernard", &[&parts, more].concat())
+        };
+        let add = |more: &[(&str, &'static str)]| {
+            let parts = [
+                ("muzzle", "items/add_choke_adapter"),
+                ("choke", "items/silentco_salvage"),
+                ("tube", "items/add_long_tube"),
+                ("pump", "items/swiss_pump"),
+                ("left", "items/shurfire_torch"),
+                ("right", "items/lazer_box"),
+                ("side", "items/shell_holder"),
+            ];
+            with("weapons/add", &[&parts, more].concat())
+        };
+        let mut folded = bernard(&[
+            ("stock", "items/hula_hoop_stock"),
+            ("sight", "items/maelstrom_sparq"),
+        ]);
+        folded.flipped = true;
+        let mut open = add(&[
+            ("rail", "items/bee_square_rail"),
+            ("sight", "items/eyeotek_holo"),
+            ("under", "items/slanted_foregrip"),
+        ]);
+        open.flipped = true;
+        [
+            bernard(&[("stock", "items/slide_whistle_stock")]),
+            folded,
+            add(&[
+                ("stock", "items/lumberjack_stock"),
+                ("rail", "items/tall_order_rail"),
+                ("sight", "items/scalawag_leap"),
+                ("scope", "items/maelstrom_rasor"),
+                ("under", "items/finger_stop"),
+            ]),
+            open,
+        ]
     }
 
     /// Several at once: they are many, and what is done with each takes a while.
@@ -371,7 +447,9 @@ pub mod tests {
                     assert!(!hidden, "{gun:?} is in the way at {cell:?}");
                 }
             }
-            if plan.dot.is_some() {
+            // Through the rings of a mount without a scope there is nothing to see.
+            let holds = |item: &&str| Shape::load(item).unwrap().point("scope").is_some();
+            if plan.dot.is_some() || gun.fitted.get("sight").is_some_and(holds) {
                 return;
             }
             // The furthest thing near the middle of the view is the front sight.

@@ -63,7 +63,7 @@ fn loadout() -> Loadout {
     let round = Round {
         kind: 0,
         pellets: 1,
-        pattern: 0,
+        pattern: [0; 2],
         damage: 0,
         penetration: 0,
         kick: 0,

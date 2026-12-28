@@ -1,0 +1,9 @@
+{
+  "id": "loose_cannon",
+  "name": "Loose cannon",
+  "description": "A wide one, for whoever would rather not aim.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "loose_cannon.vox",
+  "changes": {"pattern": 1.45, "recoil": 0.96}
+}

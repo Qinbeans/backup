@@ -1,0 +1,9 @@
+{
+  "id": "nosebleed_mount",
+  "name": "Nosebleed mount",
+  "description": "Holds a scope high up, for a raised head. Do not look down.",
+  "price": 270,
+  "tags": ["attachment"],
+  "model": "nosebleed_mount.vox",
+  "changes": {"raise_ms": 0.93, "hip": 1.03}
+}

@@ -1,0 +1,15 @@
+{
+  "model": "add_fixed_stock.vox",
+  "size": [
+    14,
+    64,
+    46
+  ],
+  "points": {
+    "stock": [
+      7.0,
+      64.0,
+      41.0
+    ]
+  }
+}

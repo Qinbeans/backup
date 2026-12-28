@@ -1,0 +1,15 @@
+{
+  "model": "hula_hoop_stock.vox",
+  "size": [
+    20,
+    64,
+    42
+  ],
+  "points": {
+    "stock": [
+      10.0,
+      56.0,
+      29.0
+    ]
+  }
+}

@@ -36,6 +36,8 @@ pub enum Refusal {
     LoadedWithOther,
     /// It has no stock that folds.
     DoesNotFold,
+    /// The gun would be longer with it than there is room for.
+    TooLong,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +101,15 @@ impl Stash {
     /// Put something new somewhere.
     pub fn add(&mut self, item: Item, place: Place, catalogue: &Catalogue) -> Result<Id, Refusal> {
         self.fits(&item, None, place, catalogue)?;
-        Ok(self.insert(item, place))
+        let id = self.insert(item, place);
+        if let Place::Fitted { to, .. } = place
+            && let Err(why) = self.settle(to, catalogue)
+        {
+            self.things.remove(&id);
+            self.next = id;
+            return Err(why);
+        }
+        Ok(id)
     }
 
     /// The same without asking whether it fits.
@@ -146,6 +156,13 @@ impl Stash {
                 moved.insert(id, added);
             }
         }
+        // What is on them can have made them longer.
+        for &id in moved.values() {
+            let Packed { item, place } = self.get(id).ok_or(Refusal::Unknown)?;
+            if matches!(place, Place::Tiles { .. }) {
+                self.fits(item, Some(id), *place, catalogue)?;
+            }
+        }
         Ok(moved)
     }
 
@@ -166,7 +183,17 @@ impl Stash {
         if place != packed.place {
             self.fits_together(id, place, catalogue)?;
         }
-        self.fits(&packed.item, Some(id), place, catalogue)
+        self.fits(&packed.item, Some(id), place, catalogue)?;
+        let makes_longer = catalogue.kind(&packed.item).is_some_and(|k| k.longer > 0);
+        if let Place::Fitted { to, .. } = place
+            && place != packed.place
+            && makes_longer
+        {
+            let mut after = self.clone();
+            after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
+            after.settle(to, catalogue)?;
+        }
+        Ok(())
     }
 
     /// Move something there. If it is refused, it stays where it was.
@@ -181,6 +208,10 @@ impl Stash {
                 packed.place = before;
             }
             return Err(why);
+        }
+        if let Place::Fitted { to, .. } = place {
+            // There is room for it, as was asked before.
+            self.settle(to, catalogue)?;
         }
         Ok(())
     }
@@ -269,20 +300,24 @@ impl Stash {
             }
             self.suits_with(item, itself, place, catalogue)?;
         }
-        let area = Area::of(item, place, catalogue).ok_or(Refusal::Unknown)?;
+        let size = self.size_as(item, itself, catalogue);
+        let area = Area::of(size.ok_or(Refusal::Unknown)?, place);
         if let (Some(area), Place::Tiles { grid, .. }) = (area, place) {
             let room = self.room(grid, catalogue);
             if area.right > u16::from(room.wide) || area.bottom > u16::from(room.high) {
                 return Err(Refusal::Outside);
             }
         }
-        for (_, other) in self.things().filter(|(id, _)| Some(*id) != itself) {
+        for (id, other) in self.things().filter(|(id, _)| Some(*id) != itself) {
             let taken = match (place, other.place) {
                 (Place::Worn(here), Place::Worn(there)) => here == there,
                 (Place::Fitted { .. }, there) => place == there,
                 (Place::Tiles { grid: here, .. }, Place::Tiles { grid: there, .. }) => {
-                    let theirs = Area::of(&other.item, other.place, catalogue).flatten();
-                    here == there && area.zip(theirs).is_some_and(|(a, b)| a.overlaps(b))
+                    let theirs = || {
+                        let size = self.size_beside(id, itself, catalogue)?;
+                        Area::of(size, other.place)
+                    };
+                    here == there && area.zip(theirs()).is_some_and(|(a, b)| a.overlaps(b))
                 }
                 _ => false,
             };
@@ -304,20 +339,19 @@ struct Area {
 }
 
 impl Area {
-    /// None if the kind is unknown, and none within if it does not lie on tiles.
-    fn of(item: &Item, place: Place, catalogue: &Catalogue) -> Option<Option<Self>> {
-        let size = catalogue.size(item)?;
+    /// None if it does not lie on tiles.
+    fn of(size: Size, place: Place) -> Option<Self> {
         let Place::Tiles { x, y, turned, .. } = place else {
-            return Some(None);
+            return None;
         };
         let size = size.turned(turned);
         let (left, top) = (u16::from(x), u16::from(y));
-        Some(Some(Self {
+        Some(Self {
             left,
             top,
             right: left + u16::from(size.wide),
             bottom: top + u16::from(size.high),
-        }))
+        })
     }
 
     fn overlaps(self, other: Self) -> bool {
@@ -340,6 +374,7 @@ pub(super) mod tests {
             size,
             flipped: None,
             folds: false,
+            longer: 0,
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
             price: 100 * u32::from(size.wide) * u32::from(size.high),
             rounds: None,
@@ -357,6 +392,7 @@ pub(super) mod tests {
                 takes: sights.iter().map(|&kind| kind.into()).collect(),
                 is_needed: false,
                 on: None,
+                only_on: Vec::new(),
             }],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
@@ -393,6 +429,7 @@ pub(super) mod tests {
                         takes: vec!["magazine".into(), "magazine of slugs".into()],
                         is_needed: false,
                         on: None,
+                        only_on: Vec::new(),
                     }],
                     ..taking(&[])
                 },
@@ -421,6 +458,7 @@ pub(super) mod tests {
             size,
             flipped: None,
             folds: false,
+            longer: 0,
             grams: 100,
             price: 100,
             rounds: None,
@@ -453,6 +491,7 @@ pub(super) mod tests {
             takes: vec![kind.into()],
             is_needed: false,
             on: None,
+            only_on: Vec::new(),
         };
         let vest = Kind {
             worn: Some(Worn::Vest),

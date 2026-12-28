@@ -1,7 +1,7 @@
 //! Where everything on the stash screen is, in pixels of the small picture. It fits in 320
 //! by 240, which is the narrowest there is.
 
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Size, Slot, Stash};
 
 use super::letters;
 use crate::content::pack::SIDES;
@@ -101,23 +101,26 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     (area, name)
 }
 
-/// Where the name of the selected gun is, and under it its places in two columns, of so many
-/// each. Only the first of them fits on the narrowest screen.
+/// Where the name of the selected gun is, and under it its places in three columns, of so
+/// many each. Only the first of them fits on the narrowest screen.
 pub const SELECTED: (f32, f32) = (252.0, 129.0);
 const MOUNTS: u8 = 6;
-pub const MOST_MOUNTS: usize = 2 * MOUNTS as usize;
+pub const MOST_MOUNTS: usize = 3 * MOUNTS as usize;
 /// What there is room for on the screen.
 pub const LARGEST_PACK: Size = Size::new(5, 6);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
-const MOUNT: (f32, f32) = (62.0, 15.0);
+const MOUNT: (f32, f32) = (61.0, 15.0);
+/// How far the places may go on a screen of 16 by 9.
+const LAST: f32 = 424.0;
 
 /// One of the places on the selected gun.
 pub fn mount(at: u8) -> Area {
+    let x = SELECTED.0 + f32::from(at / MOUNTS) * MOUNT.0;
     Area {
-        x: SELECTED.0 + f32::from(at / MOUNTS) * MOUNT.0,
+        x,
         y: SELECTED.1 + 13.0 + f32::from(at % MOUNTS) * MOUNT.1,
-        // As wide as the longest name, which is "Handguard".
-        wide: MOUNT.0 - 4.0,
+        // As wide as the longest name, which is "Handguard". The third column has short ones.
+        wide: (MOUNT.0 - 3.0).min(LAST - x),
         high: TILE,
     }
 }
@@ -148,10 +151,16 @@ pub fn name_over(area: Area) -> (f32, f32) {
     (area.x, area.y - letters::HIGH - 2.0)
 }
 
-/// What a thing covers on the screen, as far as it is seen. What is fitted to another is only seen
+/// What a thing would cover on the screen at a place, as far as it is seen. What is fitted to another is only seen
 /// by itself if that one is selected.
-pub fn area(item: &Item, place: Place, seen: Seen, catalogue: &Catalogue) -> Option<Area> {
-    let whole = whole(item, place, seen, catalogue)?;
+pub fn area(
+    id: Id,
+    place: Place,
+    seen: Seen,
+    stash: &Stash,
+    catalogue: &Catalogue,
+) -> Option<Area> {
+    let whole = whole(id, place, seen, stash, catalogue)?;
     if !matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
         return Some(whole);
     }
@@ -166,15 +175,23 @@ pub fn area(item: &Item, place: Place, seen: Seen, catalogue: &Catalogue) -> Opt
 }
 
 /// The same with what is above or below the rows of the stash that are on the screen.
-pub fn whole(item: &Item, place: Place, seen: Seen, catalogue: &Catalogue) -> Option<Area> {
-    let size = catalogue.size(item)?;
+pub fn whole(
+    id: Id,
+    place: Place,
+    seen: Seen,
+    stash: &Stash,
+    catalogue: &Catalogue,
+) -> Option<Area> {
+    let size = stash.size(id, catalogue)?;
     Some(match place {
         Place::Worn(place) => slot(place).0,
         // What can be worn down and is on something is a plate.
-        Place::Fitted { to, at } if seen.selected == Some(to) => match catalogue.lasts(item) {
-            Some(_) => plate(at),
-            None => mount(at),
-        },
+        Place::Fitted { to, at } if seen.selected == Some(to) => {
+            match catalogue.lasts(&stash.get(id)?.item) {
+                Some(_) => plate(at),
+                None => mount(at),
+            }
+        }
         Place::Fitted { .. } => return None,
         Place::Tiles {
             grid: name,
@@ -236,4 +253,21 @@ pub fn place(
             turned,
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::constants::PICTURE_HEIGHT;
+
+    #[test]
+    fn all_places_of_a_gun_are_on_the_screen() {
+        for at in 0..MOST_MOUNTS as u8 {
+            let area = mount(at);
+            // On one of 16 by 9.
+            assert!(area.x + area.wide < PICTURE_HEIGHT as f32 * 16.0 / 9.0);
+            assert!(area.y + area.high < PICTURE_HEIGHT as f32);
+            assert!(area.wide > 40.0);
+        }
+    }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "tony_slots",
+  "name": "Tony slots",
+  "description": "Slots on both sides and a rail below, for a light or a grip.",
+  "price": 240,
+  "tags": ["attachment"],
+  "model": "tony_slots.vox",
+  "changes": {"raise_ms": 1.01}
+}

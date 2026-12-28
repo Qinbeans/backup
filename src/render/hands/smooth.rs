@@ -371,7 +371,7 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
 #[test]
 fn no_part_jumps_from_one_frame_to_the_next() {
     each_gun(|gun| {
-        let plan = Plan::new(&gun).unwrap();
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
         for (name, played) in PLAYED {
             let frames = play(&gun, &plan, played);
             for (step, pair) in frames.windows(2).enumerate() {
@@ -379,7 +379,7 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                 if before.out == now.out {
                     let shot = now.since.is_some_and(|since| since < 8);
                     let what = format!("{gun:?} {name}, step {}", step + 1);
-                    compare(&plan, &before.carried, &now.carried, shot, &what);
+                    compare(&plan, middle, &before.carried, &now.carried, shot, &what);
                 }
             }
         }
@@ -390,7 +390,7 @@ fn no_part_jumps_from_one_frame_to_the_next() {
 #[test]
 fn a_gun_in_hurt_hands_does_not_jump_either() {
     each_gun(|gun| {
-        let plan = Plan::new(&gun).unwrap();
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
         let hurt = || {
             let raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
             let raid = raid.with_hurt(Limb::Torso, 10);
@@ -406,7 +406,7 @@ fn a_gun_in_hurt_hands_does_not_jump_either() {
                 let [before, now] = pair else { unreachable!() };
                 let shot = now.since.is_some_and(|since| since < 8);
                 let what = format!("{gun:?} in hurt hands, step {}", step + 1);
-                compare(&plan, &before.carried, &now.carried, shot, &what);
+                compare(&plan, middle, &before.carried, &now.carried, shot, &what);
             }
             // Only at the hip does the gun move beside the view.
             let off = |frame: &Frame| frame.now.off[0].abs() + frame.now.off[1].abs();
@@ -571,12 +571,18 @@ fn nothing_is_fired_from_a_gun_that_is_turned_aside() {
     });
 }
 
-fn compare(plan: &Plan, before: &Carried, now: &Carried, shot: bool, what: &str) {
+/// The middle of a gun as it comes, from its grip. A long can on it is swung no faster, though its
+/// end goes further.
+fn middle(gun: &kit::Gun) -> Vec3 {
+    Plan::new(&kit::Gun::new(gun.folder)).unwrap().middle
+}
+
+fn compare(plan: &Plan, middle: Vec3, before: &Carried, now: &Carried, shot: bool, what: &str) {
     // Of its own middle: turned around the grip, that goes further.
     let check = |name: &str, from: Placed, to: Placed| {
         let turned = from.turn.back().then(to.turn).as_one().length();
         assert!(turned < TURNS, "{what}: {name} turned {turned}");
-        let moved = (to.put(plan.middle) - from.put(plan.middle)).length();
+        let moved = (to.put(middle) - from.put(middle)).length();
         assert!(moved < MOVES, "{what}: {name} moved {moved}");
     };
     check("all of it", before.held, now.held);

@@ -227,8 +227,8 @@ numbers are a proposal. Armour decides which one wants.
 - **Bullets travel.** They take a few steps to cross a room, and do not drop.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
-  with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
-  know where you are anyway.
+  with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. Whoever is
+  hit knows of it all the same, and raiders know where you are anyway.
 - **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
@@ -561,8 +561,10 @@ stash and at the trader's. V sets the optic, also while aiming, with the left ha
 | Eyeotek holo | 1 MOA in a ring of 68 | ring and dot, dot only |
 | Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
+| Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
 
-- **The scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
+- **A scope needs a mount,** a part of its own. There is a quick one, a steady one and a high one.
+- **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 

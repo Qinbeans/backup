@@ -26,7 +26,7 @@ pub struct Volley {
     /// Draws where each pellet goes, the same every time.
     rng: Rng,
     pellets: u8,
-    pattern: u16,
+    pattern: [u16; 2],
     damage: u16,
     penetration: u8,
     /// Metres a second.
@@ -50,7 +50,7 @@ impl Volley {
             pitch,
             rng,
             pellets,
-            pattern,
+            pattern: [aside, high],
             damage,
             penetration,
             speed,
@@ -64,8 +64,8 @@ impl Volley {
             state as u32,
             (state >> 32) as u32,
             u32::from(pellets) << 8 | u32::from(penetration),
-            u32::from(pattern) << 16 | u32::from(damage),
-            speed.into(),
+            u32::from(aside) << 16 | u32::from(high),
+            u32::from(speed) << 16 | u32::from(damage),
             landed,
         ])
     }
@@ -133,8 +133,9 @@ pub fn fly(
         let reach = volley.flown + f32::from(volley.speed) * STEP;
         let mut rng = volley.rng;
         for pellet in 0..volley.pellets {
-            let yaw = volley.yaw.turned(off(&mut rng, volley.pattern));
-            let pitch = volley.pitch.turned(off(&mut rng, volley.pattern));
+            let [aside, high] = volley.pattern;
+            let yaw = volley.yaw.turned(off(&mut rng, aside));
+            let pitch = volley.pitch.turned(off(&mut rng, high));
             if volley.landed & 1 << pellet != 0 {
                 continue;
             }

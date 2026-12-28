@@ -87,11 +87,10 @@ pub struct Drag {
 impl Drag {
     /// What lies under a point.
     pub fn under(&self, point: (f32, f32), stash: &Stash, catalogue: &Catalogue) -> Option<Id> {
-        let covers = |place, item| layout::area(item, place, self.seen(), catalogue);
+        let covers = |place, id| layout::area(id, place, self.seen(), stash, catalogue);
         let mut things = stash.things();
-        let found = things.find(|(_, packed)| {
-            covers(packed.place, &packed.item).is_some_and(|area| area.holds(point))
-        });
+        let found = things
+            .find(|(id, packed)| covers(packed.place, *id).is_some_and(|area| area.holds(point)));
         found.map(|(id, _)| id)
     }
 
@@ -163,7 +162,7 @@ impl Drag {
                 grid, y, turned, ..
             },
             Some(size),
-        ) = (packed.place, catalogue.size(&packed.item))
+        ) = (packed.place, stash.size(id, catalogue))
         else {
             return;
         };
@@ -469,7 +468,7 @@ impl Drag {
         let (turned, by) = match packed.place {
             Place::Worn(_) | Place::Fitted { .. } => (false, (0, 0)),
             Place::Tiles { turned, .. } => {
-                let area = layout::whole(&packed.item, packed.place, self.seen(), catalogue)?;
+                let area = layout::whole(id, packed.place, self.seen(), stash, catalogue)?;
                 let tile = |at: f32, from: f32| ((at - from) / TILE) as u8;
                 (turned, (tile(point.0, area.x), tile(point.1, area.y)))
             }
@@ -649,9 +648,10 @@ mod tests {
             let packed = locker.stash.get(medkit).unwrap();
             let selected = None;
             layout::area(
-                &packed.item,
+                medkit,
                 packed.place,
                 Seen { selected, top },
+                &locker.stash,
                 &locker.catalogue,
             )
         };
@@ -688,10 +688,10 @@ mod tests {
             .stash
             .things()
             .find(|(_, p)| p.item.kind == "placeholder:g9");
-        let (_, gun) = gun.unwrap();
+        let (id, gun) = gun.unwrap();
         assert!(matches!(gun.place, Place::Tiles { y: 13.., .. }), "{gun:?}");
         assert!(drag.top > 0);
-        assert!(layout::area(&gun.item, gun.place, drag.seen(), &all).is_some());
+        assert!(layout::area(id, gun.place, drag.seen(), &locker.stash, &all).is_some());
     }
 
     fn place_of(locker: &Locker, kind: &str) -> Place {
@@ -884,8 +884,8 @@ mod tests {
         let (moved, ..) = go(&mut locker, holder, stash(2, 3));
         assert!(moved);
         assert_eq!(locker.fitted(bernard).len(), 7);
-        // From the fourth place of the selected gun it goes back to the tiles, if they are free.
-        let area = layout::mount(3);
+        // From the seventh place of the selected gun it goes back to the tiles, if they are free.
+        let area = layout::mount(6);
         let mount = (area.x + 3.0, area.y + 3.0);
         let taken = Some(Refusal::Taken);
         assert_eq!(
@@ -903,18 +903,21 @@ mod tests {
         assert_eq!(go(&mut locker, bare.1, bare.0), (true, None, Some(bernard)));
         // A click on another gun shows its places, and there it can be let go of too.
         assert_eq!(go(&mut locker, gun, gun), (false, None, Some(smg9)));
-        let irons = locker.stash.get(id(&locker, "smg9_irons")).unwrap();
-        let irons =
-            layout::area(&irons.item, irons.place, Seen::default(), &locker.catalogue).unwrap();
+        let area = |locker: &Locker, id: Id| {
+            let place = locker.stash.get(id).unwrap().place;
+            let (stash, all) = (&locker.stash, &locker.catalogue);
+            layout::area(id, place, Seen::default(), stash, all).unwrap()
+        };
+        let irons = area(&locker, id(&locker, "smg9_irons"));
         let irons = (irons.x + 3.0, irons.y + 3.0);
-        // Its sight is the eighth of its places.
-        let area = layout::mount(7);
-        let sight = (area.x + 3.0, area.y + 3.0);
+        // Its sight is the ninth of its places.
+        let place = layout::mount(8);
+        let sight = (place.x + 3.0, place.y + 3.0);
         assert_eq!(go(&mut locker, irons, sight), (true, None, Some(smg9)));
         assert_eq!(place_of(&locker, "smg9_irons"), on);
         // Its magazine is the first. Taken out, the gun has none, and another goes in there.
-        let area = layout::mount(0);
-        let first = (area.x + 3.0, area.y + 3.0);
+        let place = layout::mount(0);
+        let first = (place.x + 3.0, place.y + 3.0);
         let inside = |locker: &Locker| {
             let magazine = locker.stash.magazine_in(smg9, &locker.catalogue);
             magazine.map(|(_, item)| item.kind.replace("placeholder:smg9_magazine", ""))
@@ -925,21 +928,14 @@ mod tests {
         after
             .lay_down(magazine, Grid::Stash, &locker.catalogue)
             .unwrap();
-        let free = after.get(magazine).unwrap();
-        let free =
-            layout::area(&free.item, free.place, Seen::default(), &locker.catalogue).unwrap();
+        let place = after.get(magazine).unwrap().place;
+        let (seen, all) = (Seen::default(), &locker.catalogue);
+        let free = layout::area(magazine, place, seen, &after, all).unwrap();
         let free = (free.x + 3.0, free.y + 3.0);
         assert_eq!(go(&mut locker, first, free), (true, None, Some(smg9)));
         assert_eq!(inside(&locker), None);
         let piercing = id(&locker, "smg9_magazine_armour_piercing");
-        let piercing = locker.stash.get(piercing).unwrap();
-        let area = layout::area(
-            &piercing.item,
-            piercing.place,
-            Seen::default(),
-            &locker.catalogue,
-        );
-        let area = area.unwrap();
+        let area = area(&locker, piercing);
         let piercing = (area.x + 3.0, area.y + 3.0);
         assert_eq!(go(&mut locker, piercing, first), (true, None, Some(smg9)));
         assert_eq!(inside(&locker).as_deref(), Some("_armour_piercing"));

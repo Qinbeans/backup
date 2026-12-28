@@ -25,7 +25,7 @@ const MAGAZINE: Magazine = Magazine {
 const BALL: Round = Round {
     kind: 0,
     pellets: 1,
-    pattern: 0,
+    pattern: [0; 2],
     damage: 40,
     penetration: 20,
     kick: 100,
@@ -84,7 +84,7 @@ fn loadout() -> Loadout {
         rounds: [
             Some(Round {
                 pellets: 9,
-                pattern: 300,
+                pattern: [300; 2],
                 ..BALL
             }),
             None,
@@ -235,7 +235,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&4_665_107_675_231_992_092), 9_223_495_979_428_760_244)
+        (Some(&16_477_283_710_745_976_375), 9_223_495_979_428_760_244)
     );
 }
 

@@ -279,7 +279,9 @@ impl Weapon {
         Ok(player::Round {
             kind: super::number("ammo", &format!("core:{}", ammo.id))?,
             pellets: ammo.pellets,
-            pattern: angle(self.spread.pellets * ammo.pattern),
+            // The same area, whatever its shape.
+            pattern: [changes.flat.sqrt(), 1.0 / changes.flat.sqrt()]
+                .map(|by| angle(self.spread.pellets * ammo.pattern * changes.pattern * by)),
             damage: ammo.damage,
             penetration: (f32::from(ammo.penetration) * by).round().min(255.0) as u8,
             kick: (ammo.recoil * 100.0).round() as u16,
@@ -427,10 +429,17 @@ impl Weapon {
         let usual = super::number("ammo", &muzzle.round)?;
         let (magazine, loading) = match &self.tube {
             Some(tube) => {
+                let more = fitted.values().map(|item| item.more_shells);
+                let holds = more.fold(tube.holds, u8::saturating_add);
+                ensure!(
+                    usize::from(holds) <= TUBE,
+                    "{} holds {holds} shells, and no tube more than {TUBE}",
+                    self.id
+                );
                 let magazine = player::Magazine {
                     kind: usual,
-                    holds: tube.holds,
-                    rounds: tube.holds,
+                    holds,
+                    rounds: holds,
                     round: usual,
                     id: None,
                 };
@@ -599,6 +608,55 @@ mod tests {
         };
         let quicker = rules("bernard", &["shell_holder"]);
         assert!(each(quicker) < each(bernard));
+    }
+
+    #[test]
+    fn a_longer_tube_holds_more_and_no_tube_more_than_there_is_room_for() {
+        let holds = |gun: &str, fitted: &[&str]| rules(gun, fitted).magazine.holds;
+        assert_eq!(holds("bernard", &["bernard_long_tube"]), 7);
+        assert_eq!(holds("bernard", &["tony_tube"]), 8);
+        assert_eq!(holds("add", &["carbon_copy_tube"]), 7);
+        assert_eq!(holds("add", &["add_long_tube"]), 8);
+        for gun in ["bernard", "add"] {
+            let weapon = Weapon::load(&format!("weapons/{gun}")).unwrap();
+            for tube in &weapon.places["tube"] {
+                let rules = rules(gun, &[&tube.replace("core:", "")]);
+                assert_eq!(rules.magazine.rounds, rules.magazine.holds);
+                let own = self::rules(gun, &[]);
+                assert!(rules.magazine.holds > own.magazine.holds, "{tube}");
+                assert!(rules.aim_steps >= own.aim_steps, "{tube} is no lighter");
+            }
+        }
+        // More than the rules know is an error, and not fewer shells.
+        let weapon = Weapon::load("weapons/bernard").unwrap();
+        let mut fitted = with(&weapon, &["tony_tube"]);
+        fitted.get_mut("tube").unwrap().more_shells = 4;
+        let error = weapon.rules(&fitted).unwrap_err().to_string();
+        assert!(error.contains("holds 9"), "{error}");
+    }
+
+    #[test]
+    fn chokes_shape_the_shot_and_a_can_hushes_some_of_it() {
+        let round = |fitted: &[&str]| round("bernard", "00_buck", fitted);
+        let plain = round(&["bernard_choke_barrel"]);
+        let tight = round(&["bernard_choke_barrel", "choke_artist"]);
+        let wide = round(&["bernard_choke_barrel", "loose_cannon"]);
+        assert_eq!(plain.pattern[0], plain.pattern[1]);
+        assert!(tight.pattern[0] < plain.pattern[0] && plain.pattern[0] < wide.pattern[0]);
+        // As many as before, and each does as much.
+        for other in [tight, wide] {
+            assert_eq!((other.pellets, other.damage), (plain.pellets, plain.damage));
+        }
+        let hushed = round(&["bernard_choke_barrel", "silentco_salvage"]);
+        assert!(hushed.noise < plain.noise * 2 / 3, "{}", hushed.noise);
+        let quiet = self::round("smg9", "9mm", &["hush_can"]);
+        assert!(hushed.noise > quiet.noise, "it is still a shotgun");
+        // Far wider than high, and slugs stay as they are.
+        let own = self::round("add", "00_buck", &[]);
+        let flat = self::round("add", "00_buck", &["add_duck_bill"]);
+        assert!(flat.pattern[0] > 2 * own.pattern[0] && flat.pattern[1] < own.pattern[1]);
+        let slug = self::round("add", "slug", &["add_duck_bill"]);
+        assert_eq!(slug.pattern, self::round("add", "slug", &[]).pattern);
     }
 
     /// Of each kind of round, with these things on the gun.

@@ -1,0 +1,10 @@
+{
+  "id": "tony_tube",
+  "name": "Tony tube",
+  "description": "Three more in thin aluminium. It ends ahead of the barrel.",
+  "price": 210,
+  "tags": ["attachment"],
+  "model": "tony_tube.vox",
+  "more_shells": 3,
+  "changes": {"raise_ms": 1.08, "draw_ms": 1.08}
+}
