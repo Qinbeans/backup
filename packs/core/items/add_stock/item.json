@@ -1,0 +1,8 @@
+{
+  "id": "add_stock",
+  "name": "ADD stock",
+  "description": "The folding stock that the ADD comes with, folded.",
+  "price": 130,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:add", "piece": "stock"}
+}

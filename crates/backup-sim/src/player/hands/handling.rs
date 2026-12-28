@@ -12,6 +12,8 @@ const TAKEN: u16 = CHECK_AFTER + 1;
 pub const SETTLES: u16 = 7;
 /// Looking a gun over from both sides.
 const LOOKING_OVER: u16 = 150;
+/// Opening it a little to see what is in the chamber.
+const PEEKING: u16 = 72;
 
 /// What hands do with a gun beside firing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +28,10 @@ pub enum Stage {
     /// Looking how much is loaded.
     Check,
     LookOver,
+    /// The same, but counting them.
+    Count,
+    /// Looking what is in the chamber.
+    Chamber,
 }
 
 impl Stage {
@@ -33,12 +39,12 @@ impl Stage {
     pub(super) fn loads(self) -> bool {
         match self {
             Self::MagazineOut | Self::MagazineIn | Self::SlideForward | Self::Shell => true,
-            Self::Pump | Self::Check | Self::LookOver => false,
+            Self::Pump | Self::Check | Self::LookOver | Self::Count | Self::Chamber => false,
         }
     }
 
     fn only_looks(self) -> bool {
-        matches!(self, Self::Check | Self::LookOver)
+        !self.loads() && self != Self::Pump
     }
 }
 
@@ -138,12 +144,16 @@ impl Hands {
             aiming,
             mode,
             look_over,
+            count,
+            chamber,
         } = self.before;
         self.before = Pressed {
             fire: command.fire,
             aiming: command.aiming,
             mode: command.mode,
             look_over: command.look_over,
+            count: command.count,
+            chamber: command.chamber,
         };
         self.waiting |= command.fire && !fire;
         self.cooling = self.cooling.saturating_sub(1);
@@ -167,13 +177,24 @@ impl Hands {
         if command.mode && !mode {
             self.change_mode(&weapon, events);
         }
-        let looks = self.doing.is_some_and(|doing| doing.stage.only_looks());
-        if looks && command.aiming && !aiming {
-            self.break_off();
+        // The last one that was pressed.
+        let look = [
+            (command.look_over && !look_over, Stage::LookOver),
+            (command.count && !count, Stage::Count),
+            (command.chamber && !chamber, Stage::Chamber),
+        ];
+        let look = look.into_iter().rev().find(|(is, _)| *is);
+        let look = look.map(|(_, stage)| stage);
+        let looks = self.doing.map(|doing| doing.stage);
+        if let Some(looks) = looks.filter(|stage| stage.only_looks()) {
+            // One look follows another at once, but the same one is not begun again.
+            if (command.aiming && !aiming) || look.is_some_and(|look| look != looks) {
+                self.break_off();
+            }
         }
         let shot = self.fire(command, &weapon, above, events);
         self.go_on(&weapon, events);
-        self.begin(command.look_over && !look_over, &weapon, events);
+        self.begin(look, &weapon, events);
         shot
     }
 
@@ -372,7 +393,7 @@ impl Hands {
                 self.inside().chamber();
                 None
             }
-            Stage::Check | Stage::LookOver => None,
+            Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber => None,
         };
         match next {
             Some(stage) => self.doing = Some(Doing::new(stage, weapon)),
@@ -397,6 +418,16 @@ impl Hands {
                 events.push(Event::Checked {
                     magazine: seen.map(Magazine::fullness),
                 });
+            }
+            Stage::Count => {
+                let magazine = self.inside().magazine;
+                events.push(Event::Counted { magazine });
+            }
+            Stage::Chamber => {
+                let inside = *self.inside();
+                let round = inside.chambered.then_some(inside.round);
+                let spent = inside.spent;
+                events.push(Event::ChamberSeen { round, spent });
             }
             Stage::Pump if self.inside().spent => {
                 self.inside().spent = false;
@@ -429,7 +460,7 @@ impl Hands {
     }
 
     /// Begin the next thing to do, if there is one.
-    fn begin(&mut self, look_over: bool, weapon: &Weapon, events: &mut Vec<Event>) {
+    fn begin(&mut self, look: Option<Stage>, weapon: &Weapon, events: &mut Vec<Event>) {
         if self.doing.is_some() {
             return;
         }
@@ -450,7 +481,7 @@ impl Hands {
             }
             next.ok()
         } else {
-            look_over.then_some(Stage::LookOver)
+            look
         };
         self.doing = stage.map(|stage| Doing::new(stage, weapon));
     }
@@ -490,6 +521,9 @@ impl Doing {
     fn new(stage: Stage, weapon: &Weapon) -> Self {
         let takes = match (stage, weapon.loading) {
             (Stage::Check, _) => weapon.check,
+            // It takes a closer look.
+            (Stage::Count, _) => weapon.check + weapon.check / 2,
+            (Stage::Chamber, _) => PEEKING,
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
             (Stage::MagazineIn, Loading::Magazines { back_in, .. }) => back_in,
@@ -823,6 +857,91 @@ mod tests {
             [Event::Checked { magazine }, Event::Handled { stage }]
         );
         assert_eq!(range.inside(), (true, Some(2)));
+    }
+
+    const COUNT: Command = Command {
+        count: true,
+        ..NOTHING
+    };
+    const CHAMBER: Command = Command {
+        chamber: true,
+        ..NOTHING
+    };
+
+    #[test]
+    fn rounds_can_be_counted() {
+        let mut range = Range::new(&[5]);
+        let inside = range.hands.magazine();
+        range.go(COUNT, 300);
+        range.go(NOTHING, 10);
+        let (magazine, stage) = (inside, Stage::Count);
+        assert_eq!(
+            range.events,
+            [Event::Counted { magazine }, Event::Handled { stage }]
+        );
+        assert_eq!(range.hands.magazine(), inside);
+        // Only what is in the tube, for the chamber is looked into with the other key.
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        range.go(COUNT, 60);
+        let tube = range.hands.magazine();
+        assert_eq!(range.events[0], Event::Counted { magazine: tube });
+    }
+
+    #[test]
+    fn the_chamber_tells_what_is_fired_next() {
+        let seen = |range: &mut Range| {
+            range.events.clear();
+            range.go(CHAMBER, 5);
+            range.go(NOTHING, 100);
+            range.events[0]
+        };
+        let spent = false;
+        let mut range = Range::new(&[]);
+        let round = Some(0);
+        assert_eq!(seen(&mut range), Event::ChamberSeen { round, spent });
+        while range.inside().0 {
+            range.click();
+            range.go(NOTHING, 30);
+        }
+        let round = None;
+        assert_eq!(seen(&mut range), Event::ChamberSeen { round, spent });
+        // The last case stays in a pump until it is worked.
+        let mut range = Range::with([PUMP, PISTOL], &[]);
+        for _ in 0..12 {
+            range.click();
+            range.go(NOTHING, 40);
+        }
+        let spent = true;
+        assert_eq!(seen(&mut range), Event::ChamberSeen { round, spent });
+    }
+
+    #[test]
+    fn one_look_follows_another() {
+        let mut range = Range::new(&[5]);
+        let stage = |range: &Range| range.hands.doing().map(|doing| doing.stage);
+        range.go(CHAMBER, 20);
+        range.go(COUNT, 2);
+        assert_eq!(stage(&range), Some(Stage::Count));
+        let done = range.hands.doing().unwrap().done;
+        range.go(NOTHING, 1);
+        range.go(COUNT, 1);
+        // Pressed again, it goes on.
+        assert_eq!(range.hands.doing().unwrap().done, done + 2);
+        range.click();
+        range.go(NOTHING, 20);
+        assert_eq!((stage(&range), range.shots.len()), (None, 1));
+    }
+
+    #[test]
+    fn a_look_does_not_break_off_a_reload() {
+        let mut range = Range::new(&[5]);
+        range.click();
+        range.tap();
+        range.go(NOTHING, 3);
+        let before = range.hands.doing().map(|doing| doing.stage);
+        assert_eq!(before, Some(Stage::MagazineOut));
+        range.go(CHAMBER, 2);
+        assert_eq!(range.hands.doing().map(|doing| doing.stage), before);
     }
 
     /// Begin to check, or to look it over, and stop halfway.

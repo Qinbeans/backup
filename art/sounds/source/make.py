@@ -7,6 +7,8 @@ import soundfile as sf
 
 from dna import SOUNDS as DNA
 from guns import SOUNDS, case
+from injuries import MASKED
+from injuries import SOUNDS as INJURIES
 from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
@@ -39,6 +41,10 @@ def main(out):
     for name, (make, count, loud) in BANDIT.items():
         for k, n in enumerate(names(name, count)):
             save(out / "npcs/bandit/sounds", n, make(seed("bandit", name, k)), loud)
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/bandit/sounds", MASKED, True)):
+        for name, (make, count, loud) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)
     save(out / "sounds/portal", "open", portal_open(seed("portal", "open")), 0.80)
     save(out / "sounds/portal", "hum", portal_hum(seed("portal", "hum")), 0.45, 11025)
     save(out / "sounds/portal", "through", portal_through(seed("portal", "through")), 0.85)

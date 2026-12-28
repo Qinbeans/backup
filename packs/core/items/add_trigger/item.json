@@ -1,0 +1,8 @@
+{
+  "id": "add_trigger",
+  "name": "ADD trigger",
+  "description": "The trigger that the ADD comes with.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:add", "piece": "trigger"}
+}

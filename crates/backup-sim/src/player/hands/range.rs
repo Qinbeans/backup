@@ -94,6 +94,8 @@ pub const NOTHING: Command = Command {
     mode: false,
     reload: false,
     look_over: false,
+    count: false,
+    chamber: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

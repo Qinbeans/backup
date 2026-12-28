@@ -66,6 +66,8 @@ pub struct Sounds {
     steps: Bank,
     portal: Bank,
     search: Bank,
+    /// The voice of whoever is badly hurt and has none of their own for that.
+    injuries: Bank,
     /// What blows all the time, and how loud.
     wind: (Bank, f32),
     /// The voices of the npcs, what they shoot with, and how loud that is.
@@ -112,6 +114,7 @@ impl Sounds {
             cast: cast.cloned(),
             portal: Bank::load(&pack.join("sounds/portal"), manager)?,
             search: Bank::load(&pack.join("sounds/search"), manager)?,
+            injuries: Bank::load(&pack.join("sounds/injuries"), manager)?,
             guns,
             cases: Bank::load(&pack.join("sounds/cases"), manager)?,
             steps: Bank::load(&pack.join("sounds/steps"), manager)?,
@@ -180,6 +183,7 @@ impl Sounds {
                 Source::Cases => &self.cases,
                 Source::Steps => &self.steps,
                 Source::Portal => &self.portal,
+                Source::Own => &self.injuries,
                 Source::Enemy(who) => match voices(who) {
                     Some((voice, ..)) => voice,
                     None => continue,
@@ -203,7 +207,10 @@ impl Sounds {
             };
             let volume = volume * cue.loud;
             let from = cue.at.map(|at| from_here(ears, yaw, at));
-            if bank.play_from(cue.name, volume, from) {
+            let is_voice = matches!(cue.source, Source::Enemy(_));
+            let played = bank.play_from(cue.name, volume, from)
+                || (is_voice && self.injuries.play_from(cue.name, volume, from));
+            if played {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = cue.name);
             }
         }

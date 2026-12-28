@@ -76,7 +76,8 @@ packs/core/
 `pump`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
 is let go. A rig can have a piece named `selector`, and a clip of that name that is at each position
-after as many seconds as its number, from 0: the lever turns there under the thumb. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
+after as many seconds as its number, from 0: the lever turns there under the thumb. With a point `ring`,
+the left hand turns it there. The clip can move other pieces too, such as a `safety`. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
 
 Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
 in percent, that a thing can be taken from them. `part` is what shows it on the model: it is
@@ -175,7 +176,7 @@ A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pell
   "extends": "core:shotgun_base",
   "id": "bernard",
   "name": "Bernard",
-  "model": "bernard.vox",
+  "model": "bernard.rig.json",
   "tube": {"holds": 5, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
   "muzzle": {"round": "core:00_buck", "speed": 400},
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500}
@@ -327,6 +328,12 @@ end, and closes the gun from above at `slide`, `charging_handle` or `bolt`, whic
 A charging handle of which most is hidden has a point `pull`, where the hand takes it.
 Shells go in under the `port`.
 
+**A gun that is pumped** has a piece `pump` with the point `support` on it, so that the left hand goes
+with it. Its rig has the clips `pump`, played while it is worked, `fire_pump`, a shot on `pump` that moves only
+the trigger, and `close`, in which the bolt of an empty gun on `semi` goes home while the pump
+stays still. `fire` and `fire_last` are shots on `semi`. It also needs the sounds `slide_back` and
+`slide_forward` for that bolt.
+
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 
 ## Rules
@@ -355,7 +362,9 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   `shell_in`, `pump`, `selector`. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
   One that is left out is silent. One that comes from somewhere is mixed to mono. Steps and cases
   are in the pack's own `sounds`, and every `.ogg`
-  in `music` is played in the menus. The core pack's are made by `art/sounds/source/make.py`.
+  in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
+  `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
+  ones in `sounds/injuries`, which are the player's. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

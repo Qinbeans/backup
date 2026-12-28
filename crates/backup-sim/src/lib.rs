@@ -10,6 +10,7 @@
 pub mod character;
 pub mod enemies;
 pub mod health;
+pub mod injuries;
 pub mod level;
 pub mod player;
 pub mod protocol;
