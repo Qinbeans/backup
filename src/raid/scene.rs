@@ -1085,6 +1085,13 @@ fn between(before: f32, now: f32, part: f32) -> f32 {
     before + (now - before) * part
 }
 
+impl Drop for Playing {
+    fn drop(&mut self) {
+        // The window can be closed in the middle of it.
+        self.report(None);
+    }
+}
+
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.

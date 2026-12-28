@@ -8,7 +8,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use backup_recording::Ending;
 use backup_sim::character::Character;
 use backup_sim::stash::Place as At;
@@ -97,6 +97,9 @@ impl Keeper {
         name("online").spawn(move || sender.run(&words))?;
         let (say, said) = channel();
         let thread = name("raids").spawn(move || {
+            // It takes a moment, so it is known before a raid asks for it. If it fails, that
+            // is said there.
+            let _ = pack();
             let mut began: Option<(Uuid, Start)> = None;
             for said in said {
                 let word = match said {
@@ -156,12 +159,9 @@ fn data(locker: &Locker, character: &Character) -> Data {
 
 /// The hash of the pack, worked out once.
 pub fn pack() -> Result<u64> {
-    static PACK: OnceLock<u64> = OnceLock::new();
-    if let Some(pack) = PACK.get() {
-        return Ok(*pack);
-    }
-    let pack = book::numbers()?;
-    Ok(*PACK.get_or_init(|| pack))
+    static PACK: OnceLock<Result<u64, String>> = OnceLock::new();
+    let pack = PACK.get_or_init(|| book::numbers().map_err(|error| format!("{error:#}")));
+    pack.clone().map_err(|error| anyhow!(error))
 }
 
 /// Tells of one raid.

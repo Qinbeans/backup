@@ -93,8 +93,8 @@ impl Sender {
                 self.has = Some(start.data.clone());
                 self.began = Some((raid, start));
             }
-            // Its file says how it began, too.
-            Word::Kept => self.began = None,
+            // Its file says how it began, too. What the player has after it is still to come.
+            Word::Kept => (self.began, self.has) = (None, None),
         }
     }
 
