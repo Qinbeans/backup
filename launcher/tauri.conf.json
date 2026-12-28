@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Backup Launcher",
   "identifier": "io.github.qinbeans.backup.launcher",
-  "build": { "frontendDist": "ui" },
+  "build": { "frontendDist": "ui", "windows": { "staticVCRuntime": true } },
   "app": {
     "withGlobalTauri": true,
     "windows": [

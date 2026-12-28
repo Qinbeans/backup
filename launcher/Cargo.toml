@@ -30,6 +30,9 @@ tracing = "0.1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 base64 = "0.22"
 # Signs as the release does.

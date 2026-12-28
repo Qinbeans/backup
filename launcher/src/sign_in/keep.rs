@@ -59,3 +59,31 @@ impl Keep {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg_attr(
+        not(windows),
+        ignore = "writes to the passwords of whoever runs it, and may ask them to unlock those"
+    )]
+    fn the_system_keeps_what_it_is_told() {
+        let new = || Keep::System {
+            server: format!("https://test-{}.invalid", std::process::id()),
+        };
+        let keep = new();
+        assert!(keep.read().unwrap().is_none());
+        keep.forget().unwrap();
+        for pass in ["the pass", "another"] {
+            let (name, pass) = ("Jörg 🦌".into(), pass.into());
+            keep.write(&Kept { name, pass }).unwrap();
+        }
+        // The next launcher finds it.
+        let kept = new().read().unwrap().unwrap();
+        assert_eq!((&*kept.name, &*kept.pass), ("Jörg 🦌", "another"));
+        keep.forget().unwrap();
+        assert!(new().read().unwrap().is_none());
+    }
+}

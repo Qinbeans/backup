@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use crate::release::{Far, Latest, Manifest};
 use crate::server::News;
 
+pub const BEYOND: &str = "The newest release needs a newer launcher.";
+
 /// What a press of the button does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -88,6 +90,8 @@ pub struct View {
     pub opens: bool,
     /// To play all the same, without a server.
     pub offline: Option<String>,
+    /// Where a newer launcher is there.
+    pub launcher: Option<String>,
     pub name: Option<String>,
     pub version: Option<String>,
 }
@@ -106,6 +110,19 @@ impl Known {
                 let is_newer = self.installed.is_none_or(|here| here < manifest.version);
                 is_newer.then_some(manifest)
             }
+            _ => None,
+        }
+    }
+
+    /// About a newer launcher than this one, if there is one.
+    fn launcher(&self) -> Option<String> {
+        match &self.looked {
+            Looked::Found(Latest::Release(manifest)) => {
+                let here = env!("CARGO_PKG_VERSION").parse::<Version>().ok();
+                let there = manifest.launcher.filter(|there| Some(*there) > here)?;
+                Some(format!("Get launcher {there}"))
+            }
+            Looked::Found(Latest::Beyond) => Some("Get the newest launcher".into()),
             _ => None,
         }
     }
@@ -166,6 +183,7 @@ impl Known {
                 let build = self.newer()?.build()?;
                 Some(format!("{} MB to download.", mega(build.size)))
             }
+            (_, Looked::Found(Latest::Beyond)) => Some(BEYOND.into()),
             (Does::Play, Looked::Failed(_)) => {
                 Some("Could not look for a newer version. You can play all the same.".into())
             }
@@ -236,6 +254,7 @@ impl Known {
             }),
             opens: does == Does::Play,
             offline: offline.map(|version| format!("Play {version} offline")),
+            launcher: self.launcher().filter(|_| is_idle),
             name: self.name.clone(),
             version,
         }
@@ -335,6 +354,34 @@ mod tests {
         );
         now.looked = Looked::Failed("nobody there".into());
         assert_eq!(says(&now), ("TRY AGAIN", Some("nobody there".into())));
+    }
+
+    #[test]
+    fn a_newer_launcher_can_be_had() {
+        let with = |launcher: &str| {
+            let mut now = known();
+            let Looked::Found(Latest::Release(manifest)) = &mut now.looked else {
+                unreachable!()
+            };
+            manifest.launcher = launcher.parse().ok();
+            now
+        };
+        for old in ["", "0.0.1", env!("CARGO_PKG_VERSION")] {
+            assert_eq!(with(old).view().launcher, None, "{old}");
+        }
+        let mut now = with("99.0.0");
+        assert_eq!(now.view().launcher.as_deref(), Some("Get launcher 99.0.0"));
+        assert_eq!(says(&now), ("PLAY", None));
+        now.busy = Some(Busy::Playing);
+        assert_eq!(now.view().launcher, None);
+
+        // One that this launcher cannot even read.
+        let mut now = known();
+        now.looked = Looked::Found(Latest::Beyond);
+        assert_eq!(says(&now), ("PLAY", Some(BEYOND.into())));
+        assert!(now.view().launcher.is_some());
+        now.installed = None;
+        assert_eq!(says(&now), ("TRY AGAIN", Some(BEYOND.into())));
     }
 
     #[test]

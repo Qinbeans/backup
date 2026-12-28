@@ -19,7 +19,7 @@ use crate::game;
 use crate::release::{self, Far, Installed, Latest, Stopped};
 use crate::server::{Failed, News, Server};
 use crate::sign_in::{Keep, Kept, PORTS, Provider};
-use crate::view::{Busy, Does, Known, Looked, View};
+use crate::view::{BEYOND, Busy, Does, Known, Looked, View};
 
 /// How often friends are counted, and how often that is until a newer version is looked for.
 const COUNTS: Duration = Duration::from_secs(60);
@@ -172,7 +172,7 @@ impl Desk {
             Ok(latest) => {
                 let version = match &latest {
                     Latest::Release(manifest) => Some(manifest.version.to_string()),
-                    Latest::Silent => None,
+                    Latest::Beyond | Latest::Silent => None,
                 };
                 tracing::info!(event = "release_found", version);
                 Looked::Found(latest)
@@ -392,8 +392,10 @@ impl Desk {
         // It may have been a while since it was looked for, and this may be a second try.
         self.look();
         let looked = self.state().known.looked.clone();
-        let Looked::Found(Latest::Release(manifest)) = looked else {
-            return Err(anyhow::anyhow!("The releases could not be reached").into());
+        let manifest = match looked {
+            Looked::Found(Latest::Release(manifest)) => manifest,
+            Looked::Found(Latest::Beyond) => return Err(anyhow::anyhow!(BEYOND).into()),
+            _ => return Err(anyhow::anyhow!("The releases could not be reached").into()),
         };
         let mut installed = Installed::open(&self.folder.path);
         let mut shown = 0;
@@ -425,6 +427,20 @@ impl Desk {
     pub fn messages(self: &Arc<Self>) {
         if self.view().opens {
             self.play(true, true);
+        }
+    }
+
+    /// Open the page with the newest launcher. Whoever plays has put this one there by hand or with
+    /// their system, and can do the same with that one.
+    pub fn newer_launcher(&self) {
+        if self.view().launcher.is_none() {
+            return;
+        }
+        let page = format!("{}/latest", self.config.releases);
+        if let Err(error) = (self.doors.browser)(&page) {
+            let reason = format!("{error:#}");
+            tracing::warn!(event = "browser_failed", reason);
+            self.change(|state| state.known.said = Some(format!("It is at {page}")));
         }
     }
 

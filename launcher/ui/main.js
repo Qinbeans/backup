@@ -23,6 +23,7 @@ function show(view) {
   put(at("news"), view.news);
   at("news").disabled = !view.opens;
   put(at("offline"), view.offline);
+  put(at("launcher"), view.launcher);
   at("note").textContent = view.note ?? "";
   at("note").classList.toggle("bad", view.is_bad);
 
@@ -48,6 +49,7 @@ function show(view) {
 at("press").addEventListener("click", () => core.invoke("press", { said: does }));
 at("news").addEventListener("click", () => core.invoke("messages"));
 at("offline").addEventListener("click", () => core.invoke("play_offline"));
+at("launcher").addEventListener("click", () => core.invoke("newer_launcher"));
 at("out").addEventListener("click", () => core.invoke("sign_out"));
 
 // First listen and then ask, so that nothing in between is missed.

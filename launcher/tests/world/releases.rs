@@ -10,6 +10,7 @@ use ruzstd::encoding::{CompressionLevel, compress_to_vec};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use super::PROGRAM;
 use super::web::{Reply, serve};
 
 /// Makes what is sent of a file.
@@ -26,14 +27,15 @@ pub struct Releases {
 }
 
 /// An archive with these files, as releases have one.
-pub fn tar(version: &str, files: &[(&str, &str)]) -> Vec<u8> {
+pub fn tar(version: &str, files: &[(&str, impl AsRef<[u8]>)]) -> Vec<u8> {
     let mut tar = tar::Builder::new(Vec::new());
     for (name, text) in files {
+        let text = text.as_ref();
         let mut head = tar::Header::new_gnu();
         head.set_size(text.len() as u64);
-        head.set_mode(if *name == "backup" { 0o755 } else { 0o644 });
+        head.set_mode(if *name == PROGRAM { 0o755 } else { 0o644 });
         let path = format!("backup-{version}-linux-x86_64/{name}");
-        tar.append_data(&mut head, path, text.as_bytes()).unwrap();
+        tar.append_data(&mut head, path, text).unwrap();
     }
     pressed(&tar.into_inner().unwrap())
 }

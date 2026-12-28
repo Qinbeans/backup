@@ -32,6 +32,8 @@ pub struct Manifest {
     pub notes: String,
     /// What is new, a line each.
     pub changes: Vec<String>,
+    /// The launcher that is on the same page, if there is one.
+    pub launcher: Option<Version>,
     build: Option<Build>,
 }
 
@@ -62,6 +64,8 @@ struct Written {
     notes: String,
     #[serde(default)]
     changes: Vec<String>,
+    #[serde(default)]
+    launcher: Option<String>,
     builds: BTreeMap<String, Build>,
 }
 
@@ -80,12 +84,15 @@ impl Manifest {
             name: None,
             notes: String::new(),
             changes: Vec::new(),
+            launcher: None,
             build: Some(Build { url, size, sha256 }),
         }
     }
+}
 
-    /// Believes nothing in it before the signature is good. `releases` is where all of it has to
-    /// come from.
+impl Latest {
+    /// Believes nothing in a manifest before the signature is good. `releases` is where all of it
+    /// has to come from.
     pub fn read(text: &str, signature: &str, key: &str, releases: &str) -> Result<Self> {
         let key = PublicKey::from_base64(key).context("This launcher was built without a key")?;
         let signature = Signature::decode(signature)?;
@@ -93,10 +100,9 @@ impl Manifest {
             .context("The newest release is not signed by us")?;
 
         let Schema { schema } = serde_json::from_str(text)?;
-        ensure!(
-            schema == SCHEMA,
-            "The newest release needs a newer launcher"
-        );
+        if schema != SCHEMA {
+            return Ok(Self::Beyond);
+        }
         let mut all: Written = serde_json::from_str(text)?;
         let version = all.version.parse();
         let version = version.map_err(|_| anyhow::anyhow!("{:?} is no version", all.version))?;
@@ -109,13 +115,16 @@ impl Manifest {
             let is_hash = sha256.len() == 64 && sha256.bytes().all(|b| b.is_ascii_hexdigit());
             ensure!(is_hash, "its hash is none");
         }
-        Ok(Self {
+        // Nobody is kept from playing by one that cannot be read.
+        let launcher = all.launcher.and_then(|version| version.parse().ok());
+        Ok(Self::Release(Manifest {
             version,
             name: all.name,
             notes: all.notes,
             changes: all.changes,
+            launcher,
             build,
-        })
+        }))
     }
 }
 
@@ -123,6 +132,8 @@ impl Manifest {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Latest {
     Release(Manifest),
+    /// Only a newer launcher can read what the newest release says.
+    Beyond,
     /// The newest release says nothing of itself, as those before 0.6.0, or there is none at all.
     Silent,
 }
@@ -149,5 +160,5 @@ pub fn look(releases: &str, key: &str) -> Result<Latest> {
     };
     let signature = get("manifest.json.minisig")?;
     let signature = signature.context("The newest release is not signed")?;
-    Manifest::read(&text, &signature, key, releases).map(Latest::Release)
+    Latest::read(&text, &signature, key, releases)
 }
