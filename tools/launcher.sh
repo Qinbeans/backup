@@ -16,4 +16,12 @@ done
 # These two are only for trying things.
 [[ $BACKUP_ISSUER == https://* ]] || { echo "BACKUP_ISSUER has to begin with https://" >&2; exit 1; }
 unset BACKUP_RELEASES
-exec cargo build --release --locked "$@"
+# Or everybody could read where it was built, and by whom.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~"
+cargo build --release --locked
+program=target/release/backup-launcher
+[ -f "$program" ] || program+=.exe
+if strings "$program" | grep -F "$HOME"; then
+    echo "the launcher has the path of somebody's home in it" >&2
+    exit 1
+fi
