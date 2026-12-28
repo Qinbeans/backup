@@ -364,7 +364,8 @@ proposal, to settle when the workshop is planned.
 
 - **A gun is a body with named places for parts, and a part can have places of its own.** A
   handguard holds rails, a rail holds a light. A part says which places it fits, so not everything
-  fits everything. Taking off a handguard takes what is on it too.
+  fits everything. What is on a handguard has to
+  come off before it, but another handguard can take its place with everything on it.
 - **As deep as Tarkov's**, decided: down to the trigger, bolt and charging handle, with at least two
   parts for every place. Inner parts are felt and heard rather than seen. The submachine gun is the example:
 
