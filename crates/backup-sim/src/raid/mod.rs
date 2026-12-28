@@ -4,7 +4,7 @@ mod portal;
 mod shooting;
 mod waves;
 
-use crate::enemies::{Around, Blow, Enemy, Kind};
+use crate::enemies::{Around, Blow, Enemy, Friends, Kind};
 use crate::health::{Armour, Health, Limb, Medicine, Side};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
@@ -13,8 +13,7 @@ use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
-pub use shooting::ahead;
-pub use shooting::{FLYING, Volley};
+pub use shooting::{FLYING, Volley, ZERO, above_line, ahead};
 pub use waves::{Flood, MOST_OF_FLOOD, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
@@ -128,6 +127,13 @@ impl Raid {
             enemy.health.left[limb as usize] = left.min(whole);
         }
         self
+    }
+
+    /// Put an enemy somewhere else. To try things out with.
+    pub fn put_enemy(&mut self, number: usize, at: Vec3) {
+        if let Some(enemy) = &mut self.state.enemies[number] {
+            enemy.position = at;
+        }
     }
 
     /// How many enemies there are in all waves. Whoever has a number after theirs is of the
@@ -253,18 +259,33 @@ impl Raid {
         }
         // What has been fired flies on, whatever becomes of whoever fired it.
         shooting::fly(&self.level, flying, enemies, &mut events);
-        for enemy in enemies.iter_mut().flatten() {
-            let mut ways = self.paths.iter_mut();
-            let Some((_, paths)) = ways.find(|(body, _)| *body == enemy.kind().body) else {
+        for i in 0..enemies.len() {
+            // Out of the way while it acts, as it may hit any of the others.
+            let Some(mut enemy) = enemies[i].take() else {
                 continue;
             };
-            let mut around = Around {
-                level: &self.level,
-                paths,
-                seed: self.seed,
-                step: *step,
-            };
-            if let Some(blow) = enemy.step(&mut around, player, &mut events) {
+            let mut ways = self.paths.iter_mut();
+            let ways = ways.find(|(body, _)| *body == enemy.kind().body);
+            let (mut blow, mut struck) = (None, Vec::new());
+            if let Some((_, paths)) = ways {
+                let mut around = Around {
+                    level: &self.level,
+                    paths,
+                    friends: Friends {
+                        all: &enemies[..],
+                        struck,
+                    },
+                    seed: self.seed,
+                    step: *step,
+                };
+                blow = enemy.step(&mut around, player, &mut events);
+                struck = around.friends.struck;
+            }
+            for one in struck {
+                one.land(enemy.number(), enemies, &mut events);
+            }
+            enemies[i] = Some(enemy);
+            if let Some(blow) = blow {
                 let Blow {
                     limb,
                     damage,

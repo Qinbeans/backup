@@ -1,13 +1,15 @@
 //! The panel with the details of one thing, over everything else.
 
-use backup_sim::stash::{Id, Item};
+use backup_sim::stash::Item;
 use beam::{Color, Scene};
 
 use super::details::{Details, Other, Tone};
+use super::drag::Subject;
 use super::layout::Area;
 use super::view::{LETTER, Words};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::menus::boxes::Boxes;
+use crate::menus::fits::{self, Line};
 use crate::menus::radar::{Colors, Radar};
 use crate::storage::stash::Locker;
 
@@ -39,8 +41,9 @@ const TOP: f32 = 46.0;
 /// Letters are narrower than the widest of them.
 const USUAL_LETTER: f32 = 5.7;
 
-/// What it shows, to work it out only when that changes.
-type Key = (Id, Vec<Item>, Option<(Id, Vec<Item>)>);
+/// What it shows, to work it out only when that changes: also with everything that there is, since
+/// that is what something fits or not.
+type Key = (Subject, Vec<Item>);
 
 struct Seen {
     key: Key,
@@ -69,17 +72,18 @@ impl Card {
         self.boxes.clear();
     }
 
-    /// Show this thing, beside where it lies.
+    /// Show this thing or place, beside where it is.
     pub fn show(
         &mut self,
         locker: &Locker,
-        id: Id,
+        subject: Subject,
+        in_raid: bool,
         beside: Area,
         width: f32,
         words: &mut Vec<Words>,
     ) {
         self.clear();
-        if let Err(error) = self.look_up(locker, id) {
+        if let Err(error) = self.look_up(locker, subject, in_raid) {
             tracing::warn!(
                 event = crate::logging::events::DETAILS_MISSING,
                 error = format!("{error:#}")
@@ -88,7 +92,7 @@ impl Card {
         let Some(Seen { details, other, .. }) = &self.seen else {
             return;
         };
-        let (area, about) = place(details, other.is_some(), beside, width);
+        let (area, fits, about) = place(details, other.is_some(), beside, width);
         let grown = Area {
             x: area.x - 1.0,
             y: area.y - 1.0,
@@ -141,27 +145,42 @@ impl Card {
             write(&number.value, list + VALUES, y, color);
             y += LINE;
         }
-        let first = area.y + area.high - 4.0 - about.len() as f32 * LINE;
-        for (i, line) in about.iter().enumerate() {
-            write(line, x, first + i as f32 * LINE, PLAIN);
+        let lines = fits.len() + about.len();
+        let mut y = area.y + area.high - 4.0 - lines as f32 * LINE;
+        let about = about.into_iter().map(|line| (line, PLAIN));
+        let fits = fits.into_iter().map(|(line, tone)| match tone {
+            Tone::Plain => (line, NAME),
+            Tone::Better => (line, BETTER),
+            Tone::Worse => (line, WORSE),
+        });
+        for (line, color) in fits.chain(about) {
+            write(&line, x, y, color);
+            y += LINE;
         }
     }
 
-    fn look_up(&mut self, locker: &Locker, id: Id) -> anyhow::Result<()> {
-        let rival = Details::rival(locker, id);
-        let key = (
-            id,
-            with_fitted(locker, id),
-            rival.map(|id| (id, with_fitted(locker, id))),
-        );
+    fn look_up(&mut self, locker: &Locker, subject: Subject, in_raid: bool) -> anyhow::Result<()> {
+        let things = locker.stash.things().map(|(_, packed)| packed.item.clone());
+        let key = (subject, things.collect());
         if self.seen.as_ref().is_some_and(|seen| seen.key == key) {
             return Ok(());
         }
         self.seen = None;
-        let Some(details) = Details::of(locker, id)? else {
-            return Ok(());
+        let (details, other) = match subject {
+            Subject::Thing(id) => {
+                let Some(details) = Details::of(locker, id)? else {
+                    return Ok(());
+                };
+                let other = details.beside(locker, Details::rival(locker, id))?;
+                (details, other)
+            }
+            Subject::Place(gun, at) => {
+                let Some((name, fits)) = fits::for_place(locker, gun, at, in_raid) else {
+                    return Ok(());
+                };
+                (Details::of_place(name, fits), None)
+            }
         };
-        let other = details.beside(locker, rival)?;
         self.seen = Some(Seen {
             key,
             details,
@@ -171,31 +190,46 @@ impl Card {
     }
 }
 
-/// A thing and all that is on it.
-fn with_fitted(locker: &Locker, id: Id) -> Vec<Item> {
-    let own = locker.stash.get(id).map(|packed| packed.item.clone());
-    let fitted = locker.stash.fitted(id).map(|(_, _, on)| on.item.clone());
-    own.into_iter().chain(fitted).collect()
-}
-
 fn covers(area: Area, words: &Words) -> bool {
     let ((x, y), wide) = (words.at, words.words.len() as f32 * LETTER);
     x < area.x + area.wide && x + wide > area.x && y < area.y + area.high && y + LINE > area.y
 }
 
-/// Where the panel goes, and the lines of its description. It is beside the thing if there is
-/// room, and always whole on the screen.
-fn place(details: &Details, compared: bool, beside: Area, width: f32) -> (Area, Vec<String>) {
+/// Lines that belong together, in the colour that they have.
+fn broken(fits: &[Line], wide: f32) -> Vec<Line> {
+    let each = fits.iter().flat_map(|(words, tone)| {
+        let lines = lines(words, wide).into_iter();
+        lines.map(|line| (line, *tone))
+    });
+    each.collect()
+}
+
+/// Where the panel goes, and the lines about what it fits and those of its description. It is
+/// beside the thing if there is room, and always whole on the screen.
+fn place(
+    details: &Details,
+    compared: bool,
+    beside: Area,
+    width: f32,
+) -> (Area, Vec<Line>, Vec<String>) {
     let diagram = details.shape.is_some();
     let wide = LIST + 2.0 * EDGES + if diagram { DIAGRAM.0 } else { 0.0 };
-    let about = lines(&details.about, wide - 2.0 * EDGES);
+    let mut about = lines(&details.about, wide - 2.0 * EDGES);
+    let fits = broken(&details.fits, wide - 2.0 * EDGES);
     let list = details.numbers.len() as f32 * LINE;
     let shape = match (diagram, compared) {
         (false, _) => 0.0,
         (true, false) => DIAGRAM.1,
         (true, true) => DIAGRAM.1 + 4.0 + LINE,
     };
-    let high = 4.0 + LINE + 3.0 + list.max(shape) + 5.0 + about.len() as f32 * LINE + 4.0;
+    let high = |lines: usize| {
+        4.0 + LINE + 3.0 + list.max(shape) + 5.0 + (fits.len() + lines) as f32 * LINE + 4.0
+    };
+    // If there is no room for everything, what it is matters least.
+    if high(about.len()) > PICTURE_HEIGHT as f32 - 3.0 - TOP {
+        about.clear();
+    }
+    let high = high(about.len());
     let (right, left) = (beside.x + beside.wide + 4.0, beside.x - wide - 4.0);
     let x = if right + wide + 2.0 <= width {
         right
@@ -207,7 +241,7 @@ fn place(details: &Details, compared: bool, beside: Area, width: f32) -> (Area, 
     let lowest = PICTURE_HEIGHT as f32 - high - 3.0;
     let y = beside.y.min(lowest).max(TOP.min(lowest));
     let (x, y) = (x.round(), y.round());
-    (Area { x, y, wide, high }, about)
+    (Area { x, y, wide, high }, fits, about)
 }
 
 /// Words in lines that are at most about so wide.
@@ -247,7 +281,7 @@ mod tests {
                 (tile(170.0, 160.0), 320.0),
                 (tile(300.0, 200.0), 427.0),
             ] {
-                let (area, about) = place(&details, true, beside, width);
+                let (area, _, about) = place(&details, true, beside, width);
                 let kind = &packed.item.kind;
                 assert!(area.x >= 1.0 && area.x + area.wide < width, "{kind}");
                 assert!(area.y >= TOP, "{kind} is {} high", area.high);

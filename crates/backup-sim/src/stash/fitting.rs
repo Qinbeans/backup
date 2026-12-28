@@ -78,7 +78,13 @@ impl Stash {
     }
 
     /// Whether a place on a thing is there: what it is on has to be there, and to have it.
-    fn holds_up(&self, to: Id, mount: &Mount, beside: Option<Id>, catalogue: &Catalogue) -> bool {
+    pub(super) fn holds_up(
+        &self,
+        to: Id,
+        mount: &Mount,
+        beside: Option<Id>,
+        catalogue: &Catalogue,
+    ) -> bool {
         let Some(on) = &mount.on else { return true };
         let below = self.at(to, on, beside, catalogue);
         below.is_some_and(|packed| {

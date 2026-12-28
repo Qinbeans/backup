@@ -58,7 +58,8 @@ unless you put things on other keys:
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
 | Wheel, Page Up and Page Down | on the computer: scroll a long list. The bar beside it can be dragged, too |
-| Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour |
+| Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour, and for parts which guns they fit |
+| Rest the pointer, or click | on an empty place on a gun: what you have for it, and what the traders sell |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
 | Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
@@ -103,7 +104,7 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen, `--map forest` to say where, `--start X,Z,YAW,PITCH`
+`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

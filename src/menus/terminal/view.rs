@@ -223,7 +223,10 @@ impl View {
                 // Back, beside the prompt.
                 wide = 36.0;
             }
-            let mut color = GREEN;
+            // What fits nothing that the player has is there, but does not call out.
+            let buys = matches!(dealing, Some((_, "BUY")));
+            let is_of_use = offer.is_none_or(|offer| offer.fits != Some(false));
+            let mut color = if buys && !is_of_use { FAINT } else { GREEN };
             if chosen {
                 // Dark on light, as such computers did it.
                 let high = LINE - 1.0;
@@ -269,9 +272,13 @@ impl View {
             if offer.picture.is_none() {
                 self.tiles(&offer.kind, layout::LARGE, shift);
             }
-            for (i, line) in offer.about.iter().enumerate() {
-                let y = layout::ABOUT + i as f32 * LINE;
-                writing.plain(line, layout::LARGE.x + shift, y, GREEN);
+            let about = offer.about.iter().enumerate();
+            let about = about.filter(|(_, line)| !line.is_empty());
+            for (row, (i, line)) in about.enumerate() {
+                let y = layout::ABOUT + row as f32 * LINE;
+                let warns = i == 3 && offer.fits == Some(false);
+                let color = if warns { AMBER } else { GREEN };
+                writing.plain(line, layout::LARGE.x + shift, y, color);
             }
         }
         writing.plain(">", left, PROMPT, GREEN);

@@ -1,5 +1,6 @@
 //! What is on each screen. One file for each; nothing here draws.
 
+mod apart;
 mod died;
 mod earned;
 mod escaped;
@@ -22,6 +23,7 @@ use backup_sim::character::Stat;
 
 use crate::config::bindings::Action;
 use crate::config::settings::Settings;
+use crate::online::version::Version;
 pub use earned::Earned;
 pub use keys::Group;
 pub use settings::Setting;
@@ -83,6 +85,8 @@ pub enum Screen {
     Escaped,
     /// Something of this name that does not exist yet.
     Wip(&'static str),
+    /// The server is of this version, which does not go with the game.
+    Apart(Version),
 }
 
 /// What choosing a row does.
@@ -193,6 +197,7 @@ impl Screen {
             Self::Died => died::page(),
             Self::Escaped => escaped::page(),
             Self::Wip(name) => wip::page(name),
+            Self::Apart(server) => apart::page(server),
         }
     }
 
@@ -228,6 +233,7 @@ impl Screen {
             Self::Died => "died",
             Self::Escaped => "escaped",
             Self::Wip(_) => "wip",
+            Self::Apart(_) => "apart",
         }
     }
 }

@@ -13,6 +13,7 @@ use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::online::Keeper;
 use crate::raid::{self, Appears, Hurt, Loading, Script, Setup, Start};
+use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
@@ -40,7 +41,7 @@ pub struct Cli {
     #[arg(long, value_name = "N")]
     seed: Option<u64>,
     /// Open this screen at once
-    #[arg(long, value_enum, default_value_t = Opening::Title)]
+    #[arg(long, value_enum, default_value_t = Opening::Splash)]
     screen: Opening,
     /// Start in the room, at this place in metres and degrees; more pitch is up. Y is how high up
     /// the feet are, for the upper floor of the factory
@@ -102,6 +103,8 @@ pub struct Cli {
 /// What can be opened from the command line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum Opening {
+    /// Who made it, and then the title
+    Splash,
     Title,
     Main,
     Play,
@@ -152,7 +155,7 @@ impl Opening {
         let lounge = |mode| maps(mode).into_iter().chain([Screen::Lounge(mode, map)]);
         let mut path = vec![Screen::Title, Screen::Main];
         match self {
-            Self::Title => drop(path.pop()),
+            Self::Splash | Self::Title => drop(path.pop()),
             Self::Main | Self::Room | Self::Paused => {}
             Self::Play => path.push(Screen::Play),
             Self::Maps => path.extend(maps(Mode::Tunnels)),
@@ -339,6 +342,9 @@ impl Cli {
                 script: self.act.clone(),
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
+        } else if self.screen == Opening::Splash {
+            stage.add(&menu);
+            stage.show_new(&splash::new(&stage, menus::scene::NAME)?);
         } else {
             stage.show_new(&menu);
         }

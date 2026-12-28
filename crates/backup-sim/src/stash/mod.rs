@@ -7,6 +7,7 @@ mod catalogue;
 mod crafting;
 mod fitting;
 mod folding;
+mod hosts;
 mod lengths;
 mod packing;
 mod place;

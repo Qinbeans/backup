@@ -2,10 +2,11 @@
 //! is chosen, and what is said then. Nothing here draws or plays anything.
 
 use anyhow::Result;
-use backup_sim::stash::{Catalogue, Denied, Id, Item, Rounds, asked, paid};
+use backup_sim::stash::{Denied, Id, Item, Rounds, paid};
 
 mod types;
 
+use super::fits::{self, Fits};
 use super::input::Input;
 use super::screens::Screen;
 use super::stash::{Details, Other, Shown};
@@ -33,7 +34,9 @@ pub struct Offer {
     pub label: String,
     pub price: u32,
     /// What is said below the large picture.
-    pub about: [String; 3],
+    pub about: [String; 4],
+    /// Whether it goes on anything that the player has, if it belongs on something.
+    pub fits: Option<bool>,
     /// If it has been modelled.
     pub picture: Option<Shown>,
     /// Guns, and what has something on it, are not sold by mistake.
@@ -153,7 +156,8 @@ fn dot(kind: &str) -> Option<String> {
 }
 
 /// An offer of a thing, with so many parts on it.
-fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer {
+fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
+    let catalogue = &locker.catalogue;
     let kind = catalogue.kind(item);
     let rounds = kind.and_then(|kind| kind.rounds.as_ref());
     let most = rounds.map_or(0, Rounds::most);
@@ -183,6 +187,7 @@ fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer 
     };
     let size = placeholders::size(&item.kind);
     let is_gun = kind.is_some_and(|kind| !kind.fed_by.is_empty());
+    let fits = Fits::of(locker, item);
     Offer {
         kind: item.kind.clone(),
         type_: types::of(&item.kind, catalogue),
@@ -194,7 +199,9 @@ fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer 
             format!("{} x {} tiles", size.wide, size.high),
             format!("{price} {MONEY}"),
             holds,
+            fits.as_ref().map(Fits::short).unwrap_or_default(),
         ],
+        fits: fits.as_ref().map(Fits::goes_on_yours),
         picture: None,
         asks_twice: is_gun || parts > 0,
     }
@@ -205,11 +212,10 @@ fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
     let catalogue = &locker.catalogue;
     let offers = trader.sells.iter().map(|&kind| {
         let with = placeholders::comes_with(kind).unwrap_or_default();
-        let value = catalogue.value_new(kind, with.values().copied());
         let item = catalogue.new_item(kind);
-        let price = asked(value, trader.asks);
+        let price = fits::price(locker, kind, trader);
         let magazine = with.get(placeholders::MAGAZINE).copied();
-        let mut offer = offer(&item, 0, price, catalogue);
+        let mut offer = offer(&item, 0, price, locker);
         if let Some(magazine) = magazine {
             offer.about[2] = loaded(catalogue.new_item(magazine).count, 0);
         }
@@ -240,7 +246,7 @@ fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
             parts.map(|(_, _, on)| on.item.kind.as_str()),
         );
         let magazine = stash.magazine_in(id, catalogue);
-        let mut new = offer(&packed.item, parts, price, catalogue);
+        let mut new = offer(&packed.item, parts, price, locker);
         if let Some((_, inside)) = magazine {
             new.about[2] = loaded(inside.count, parts);
         }
@@ -617,7 +623,7 @@ mod tests {
             let most = item.count;
             for count in [most, most.saturating_sub(1), 0] {
                 item.count = count;
-                let offer = offer(&item, 11, 99_999, catalogue);
+                let offer = offer(&item, 11, 99_999, &locker);
                 // Only on some is there room for others.
                 let kind = catalogue.kind(&item).unwrap();
                 let longest = if kind.mounts.is_empty() {

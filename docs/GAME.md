@@ -224,7 +224,12 @@ numbers are a proposal. Armour decides which one wants.
 - **Plates only cover the side they are on**, front or back, and what is behind them, such as soft
   armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
   worth less.
-- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
+  do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
+  a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
+  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
+  round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
+  matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
   with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. Whoever is
@@ -469,6 +474,13 @@ All of them are people, or were. Each is told apart by its outline and by what o
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
 - **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
 
+**Friendly fire** (decided): shots and flames hurt whoever is in the way.
+
+- **Nobody begins to shoot with a friend in front of them.** They come closer first. But who walks into a burst
+  is hit, and so is who stands where a shot goes that misses you. Get them into each other's way.
+- **It is nobody's kill:** no experience, but what they had can be taken.
+- **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
+
 ### The Forest
 
 A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
@@ -632,6 +644,11 @@ flowchart LR
 - **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
+- **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
+  it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
+  light up. An empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
+  guns is dim. What is refused says why, such as another calibre.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **How it works:** a longer barrel reaches further and is slower to raise, a stock tames recoil, a
   shell holder makes reloading quicker. Every part gives something and costs something.
@@ -759,6 +776,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 
 | Screen | In the booth | What it does |
 | --- | --- | --- |
+| Splash | Not there yet | The crying bun of Qinbeans, for three seconds or until any key or click. Only when the game starts |
 | Title | A flickering monitor | Press any key |
 | Main | The desk | Play, Workshop, Terminal, Settings, Exit |
 | Play | The desk, closer | The Tunnels, The Arena, Back |

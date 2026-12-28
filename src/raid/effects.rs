@@ -129,6 +129,7 @@ impl Effects {
             Event::Treated => self.say("That helped"),
             Event::Enemy { .. }
             | Event::Wounded { .. }
+            | Event::FriendlyFire { .. }
             | Event::Hurt { .. }
             | Event::Escaped
             | Event::Footstep { .. }

@@ -4,6 +4,7 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
+use backup_sim::raid::above_line;
 use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
@@ -12,6 +13,7 @@ use crate::content::pack::{
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
+use crate::menus::fits::{Fits, Line};
 use crate::storage::stash::Locker;
 
 /// The axes for each kind of thing. Further out is always better.
@@ -72,6 +74,8 @@ pub struct Details {
     pub shape: Option<Shape>,
     pub numbers: Vec<Number>,
     pub about: String,
+    /// What it goes on, and whether the player has any of that.
+    pub fits: Vec<Line>,
 }
 
 /// What something is compared with: its name, and how far along each axis it is.
@@ -134,6 +138,7 @@ impl Details {
                         numbers,
                         name: ammo.name,
                         about: ammo.description,
+                        fits: Vec::new(),
                     }
                 }
                 None => {
@@ -155,7 +160,19 @@ impl Details {
             }
         };
         details.numbers.push(weight(grams));
+        details.fits = fits(locker, &packed.item);
         Ok(Some(details))
+    }
+
+    /// Of a place on a gun, and what there is for it.
+    pub fn of_place(name: String, fits: Vec<Line>) -> Self {
+        Self {
+            name,
+            fits,
+            shape: None,
+            numbers: Vec::new(),
+            about: String::new(),
+        }
     }
 
     /// What the player wears in the place where this one would go, to compare it with.
@@ -192,9 +209,11 @@ impl Details {
         for (name, on) in placeholders::comes_with(kind)? {
             placeholders::fit(&mut with.stash, id, &name, on, &with.catalogue)?;
         }
-        let Some(details) = Self::of(&with, id)? else {
+        let Some(mut details) = Self::of(&with, id)? else {
             return Ok(None);
         };
+        // Among what the player has, and not where it was laid down.
+        details.fits = fits(locker, &item);
         let rival = Self::worn_like(locker, kind);
         let other = details.beside(locker, rival)?;
         Ok(Some((details, other)))
@@ -211,6 +230,10 @@ impl Details {
             Some((other.name, shape.shares))
         }))
     }
+}
+
+fn fits(locker: &Locker, item: &backup_sim::stash::Item) -> Vec<Line> {
+    Fits::of(locker, item).map_or_else(Vec::new, |fits| fits.lines())
 }
 
 /// The positions of a selector that fire.
@@ -302,15 +325,21 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
             Some(lacks) => format!("It {lacks}. {}", weapon.description),
             None => weapon.description,
         },
+        fits: Vec::new(),
     })
 }
 
-fn of_round(ammo: &Ammo) -> [Number; 4] {
+fn of_round(ammo: &Ammo) -> [Number; 5] {
     let kick = (ammo.recoil - 1.0) * 100.0;
     [
         number("Damage", damage(ammo.pellets, ammo.damage)),
         number("Penetration", ammo.penetration.to_string()),
         number("Speed", format!("{} m/s", ammo.speed)),
+        // From where the sights point, which is where it goes at 50 metres.
+        number(
+            "Drop 100 m",
+            format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
+        ),
         number(
             "Kick",
             if kick.abs() < 0.5 {
@@ -352,6 +381,7 @@ fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> 
         shape: is_loaded.then(|| shape_of_round(&ammo)),
         numbers,
         about: magazine.description.clone(),
+        fits: Vec::new(),
     })
 }
 
@@ -523,6 +553,7 @@ fn plain(item: Item) -> Result<Details> {
         shape: None,
         numbers,
         about: item.description,
+        fits: Vec::new(),
     })
 }
 

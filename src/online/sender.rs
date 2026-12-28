@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::messages::{Data, Start, State, Ticket};
 use super::server::{Failed, Server};
 use super::things::Contents;
+use super::version::Version;
 use super::waiting::{Raid, Waiting};
 use crate::logging::events;
 
@@ -19,6 +20,8 @@ const LATE: Duration = Duration::from_secs(300);
 /// Until it is asked again what became of a raid, and how often.
 const ASKS: Duration = Duration::from_millis(500);
 const TIMES: u32 = 60;
+/// Until it is asked again whether it has been updated.
+const UPDATED: Duration = Duration::from_secs(30);
 
 /// What it is told.
 pub enum Word {
@@ -33,6 +36,8 @@ pub struct Sender {
     pub server: Server,
     pub waiting: Waiting,
     pub ticket: Arc<Mutex<Option<Ticket>>>,
+    /// The server's version, while it does not go with this one.
+    pub apart: Arc<Mutex<Option<Version>>>,
     /// What the player has, as far as is known here.
     pub has: Option<Data>,
     pub began: Option<(Uuid, Start)>,
@@ -77,6 +82,12 @@ impl Sender {
                     let longer = wait.checked_mul(2).unwrap_or(SOON);
                     (wait, answered) = (longer.clamp(SOON, LATE), Some(false));
                 }
+                Err(Failed::Apart(version)) => {
+                    if self.is_apart(Some(version)) {
+                        tracing::warn!(event = events::SERVER_APART, server = %version);
+                    }
+                    (wait, answered) = (UPDATED, Some(false));
+                }
                 Err(Failed::No(code)) => {
                     tracing::warn!(event = events::SERVER_LOST, why = "it says no", code);
                     // Somebody has to do something about it first.
@@ -84,6 +95,12 @@ impl Sender {
                 }
             }
         }
+    }
+
+    /// Note it for the menus. Returns whether it is news.
+    fn is_apart(&self, version: Option<Version>) -> bool {
+        let mut known = self.apart.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *known, version) != version
     }
 
     fn hear(&mut self, word: Word) {
@@ -100,6 +117,9 @@ impl Sender {
 
     /// Everything that there is to say, in the order in which it happened.
     fn round(&mut self) -> Result<(), Failed> {
+        self.server.fits()?;
+        // Whatever else it says to this game, it goes with it.
+        self.is_apart(None);
         self.server.sign_in()?;
         let files = self.waiting.all();
         for path in files.map_err(|error| Failed::Later(format!("{error:#}")))? {

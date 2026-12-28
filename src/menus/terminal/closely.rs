@@ -21,12 +21,12 @@ use crate::storage::stash::Locker;
 /// The numbers, one below the other.
 const NUMBERS: f32 = 66.0;
 const NUMBER: f32 = 8.0;
-const LINE: f32 = 10.0;
+const LINE: f32 = 9.0;
 /// Where their values start.
 const VALUES: f32 = LEFT + 66.0;
 const RADAR: Radar = Radar {
-    middle: (216.0, 103.0),
-    radius: 28.0,
+    middle: (216.0, 101.0),
+    radius: 26.0,
 };
 /// What is worn, below the diagram.
 const OTHER: (f32, f32) = (170.0, 146.0);
@@ -199,10 +199,10 @@ impl Closely {
             writing.plain(number.what, left, y, FAINT);
             writing.plain(&number.value, VALUES + shift, y, color);
         }
-        let about = lines(&details.about, WIDE);
+        let about = below(details);
         let first = FOOT - about.len() as f32 * LINE;
-        for (i, line) in about.iter().enumerate() {
-            writing.plain(line, left, first + i as f32 * LINE, FAINT);
+        for (i, (line, color)) in about.iter().enumerate() {
+            writing.plain(line, left, first + i as f32 * LINE, *color);
         }
         let Some(shape) = &details.shape else { return };
         let (x, y) = RADAR.middle;
@@ -232,6 +232,24 @@ impl Closely {
             writing.plain(name, x.round(), middle - 5.0, FAINT);
         }
     }
+}
+
+/// What stands under the numbers: what it fits, and its description.
+fn below(details: &Details) -> Vec<(String, Color)> {
+    // There is no room for lines of their own.
+    let words: Vec<_> = details
+        .fits
+        .iter()
+        .map(|(words, _)| words.as_str())
+        .collect();
+    let is_worse = details.fits.iter().any(|(_, tone)| *tone == Tone::Worse);
+    let fits = (words.join(". "), if is_worse { AMBER } else { GREEN });
+    let all = [fits, (details.about.clone(), FAINT)].into_iter();
+    let broken = all.flat_map(|(words, color)| {
+        let lines = lines(&words, WIDE).into_iter();
+        lines.map(move |line| (line, color))
+    });
+    broken.collect()
 }
 
 /// How wide one is, at most.
@@ -356,12 +374,17 @@ mod tests {
         let locker = Locker::unsaved().unwrap();
         for (kind, _) in placeholders::tagged().unwrap() {
             let (details, other) = Details::of_new(&locker, kind).unwrap().unwrap();
-            let about = lines(&details.about, WIDE).len() as f32;
+            let about = below(&details).len() as f32;
             let numbers = NUMBERS + details.numbers.len() as f32 * NUMBER;
             let first = FOOT - about * LINE;
             assert!(numbers <= first, "{kind}: {numbers} {first}");
             if details.shape.is_some() {
-                assert!(OTHER.1 + LINE <= first, "{kind}: {first}");
+                // What is worn stands under the diagram, if there is anything like it.
+                let end = match &other {
+                    Some(_) => OTHER.1 + LINE,
+                    None => RADAR.middle.1 + RADAR.radius + 14.0,
+                };
+                assert!(end <= first, "{kind}: {end} {first}");
                 for number in &details.numbers {
                     let end = VALUES + number.value.len() as f32 * 5.0;
                     assert!(end < RADAR.middle.0 - RADAR.radius, "{number:?}");
