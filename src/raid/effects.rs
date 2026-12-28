@@ -1,9 +1,12 @@
 //! What is seen of handling a weapon beside the weapon itself, worked out from events.
 
-use crate::content::words;
+use std::borrow::Cow;
+
 use backup_sim::STEP;
-use backup_sim::player::{Fullness, Stage};
+use backup_sim::player::{Fullness, Magazine, Stage};
 use backup_sim::protocol::{Event, Why};
+
+use crate::content::words;
 
 /// Steps for which the muzzle flashes.
 const FLASHES: u64 = 3;
@@ -32,7 +35,7 @@ pub struct Effects {
     nudged: (f32, f32),
     /// The same for coming down from a jump.
     landed: (f32, f32),
-    said: Option<(&'static str, f32)>,
+    said: Option<(Cow<'static, str>, f32)>,
 }
 
 impl Effects {
@@ -56,7 +59,12 @@ impl Effects {
                 Stage::MagazineIn => self.nudged = (NUDGING, 1.0),
                 Stage::SlideForward => self.nudged = (NUDGING, -1.0),
                 Stage::Shell => self.nudged = (NUDGING, 0.7),
-                Stage::MagazineOut | Stage::Pump | Stage::Check | Stage::LookOver => {}
+                Stage::MagazineOut
+                | Stage::Pump
+                | Stage::Check
+                | Stage::LookOver
+                | Stage::Count
+                | Stage::Chamber => {}
             },
             Event::Checked { magazine } => self.say(match magazine {
                 None => "No magazine",
@@ -66,6 +74,15 @@ impl Effects {
                 Some(Fullness::NearlyFull) => "Nearly full",
                 Some(Fullness::Full) => "Full",
             }),
+            Event::Counted { magazine } => match magazine {
+                None => self.say("No magazine"),
+                Some(Magazine { rounds, holds, .. }) => self.say(format!("{rounds} of {holds}")),
+            },
+            Event::ChamberSeen { round, spent } => match round {
+                Some(kind) => self.say(format!("Chamber: {}", words::round(kind))),
+                None if spent => self.say("Chamber: empty case"),
+                None => self.say("Chamber: empty"),
+            },
             Event::ModeChanged { mode } => self.say(words::mode(mode)),
             // Nothing at all would look like a fault.
             Event::Refused { why } => {
@@ -110,16 +127,16 @@ impl Effects {
     }
 
     /// Tell the player something for a moment.
-    pub fn say(&mut self, words: &'static str) {
-        self.said = Some((words, SAID_FOR));
+    pub fn say(&mut self, words: impl Into<Cow<'static, str>>) {
+        self.said = Some((words.into(), SAID_FOR));
     }
 
     /// Let `delta` seconds pass.
     pub fn update(&mut self, delta: f32) {
         self.nudged.0 = (self.nudged.0 - delta).max(0.0);
         self.landed.0 = (self.landed.0 - delta).max(0.0);
-        self.said = self.said.map(|(words, left)| (words, left - delta));
-        self.said = self.said.filter(|(_, left)| *left > 0.0);
+        let said = self.said.take().map(|(words, left)| (words, left - delta));
+        self.said = said.filter(|(_, left)| *left > 0.0);
     }
 
     /// The number of the last shot.
@@ -159,8 +176,8 @@ impl Effects {
         (left / LANDING * std::f32::consts::PI).sin().max(0.0) * much
     }
 
-    pub fn said(&self) -> Option<&'static str> {
-        self.said.map(|(words, _)| words)
+    pub fn said(&self) -> Option<&str> {
+        self.said.as_ref().map(|(words, _)| words.as_ref())
     }
 }
 

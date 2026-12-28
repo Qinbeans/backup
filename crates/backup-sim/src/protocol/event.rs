@@ -1,6 +1,6 @@
 use crate::health::Wound;
 use crate::level::{Hit, Surface};
-use crate::player::{Fullness, Mode, Stage};
+use crate::player::{Fullness, Magazine, Mode, Stage};
 use crate::utils::vec3::Vec3;
 
 /// Something that happened during a step, for the game to show, play or log.
@@ -46,6 +46,16 @@ pub enum Event {
     /// How much is loaded, as far as one can see, or none if there is no magazine in it.
     Checked {
         magazine: Option<Fullness>,
+    },
+    /// The magazine, or the tube, after a close look, or none if there is none in it.
+    Counted {
+        magazine: Option<Magazine>,
+    },
+    /// The kind of round that is ready to be fired, if there is one, and whether there is an
+    /// empty case instead.
+    ChamberSeen {
+        round: Option<u8>,
+        spent: bool,
     },
     /// The weapon fires in this way now.
     ModeChanged {

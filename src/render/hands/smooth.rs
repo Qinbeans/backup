@@ -30,7 +30,7 @@ const DRAWN: u16 = 60;
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 18] = [
+const PLAYED: [(&str, &[Then]); 22] = [
     (
         "ran up to a wall, reloaded there, aimed and turned around",
         &[
@@ -135,6 +135,31 @@ const PLAYED: [(&str, &[Then]); 18] = [
         &[(20, look), (22, nothing), (60, other), (170, nothing)],
     ),
     ("checked", &[(20, reload), (50, nothing), (190, nothing)]),
+    ("counted", &[(20, count), (22, nothing), (220, nothing)]),
+    ("chamber", &[(20, chamber), (22, nothing), (150, nothing)]),
+    (
+        "chamber, then counted, then aimed",
+        &[
+            (20, chamber),
+            (22, nothing),
+            (60, count),
+            (62, nothing),
+            (100, chamber),
+            (102, nothing),
+            (140, aim),
+            (190, nothing),
+        ],
+    ),
+    (
+        "chamber, then fired",
+        &[
+            (20, chamber),
+            (22, nothing),
+            (55, fire),
+            (57, nothing),
+            (130, nothing),
+        ],
+    ),
     (
         "checked, then aimed",
         &[
@@ -209,6 +234,12 @@ fn mode(command: &mut Command) {
 }
 fn look(command: &mut Command) {
     command.look_over = true;
+}
+fn count(command: &mut Command) {
+    command.count = true;
+}
+fn chamber(command: &mut Command) {
+    command.chamber = true;
 }
 fn aim(command: &mut Command) {
     command.aiming = true;

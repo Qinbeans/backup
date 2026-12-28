@@ -32,6 +32,10 @@ pub struct Command {
     pub reload: bool,
     /// The key to look the weapon over is held.
     pub look_over: bool,
+    /// The key to count what is in the magazine is held.
+    pub count: bool,
+    /// The key to look into the chamber is held.
+    pub chamber: bool,
     /// Whatever shines on the gun is switched on.
     pub light: bool,
     /// The weapon to have out: 0 or 1.

@@ -124,6 +124,8 @@ struct Pressed {
     aiming: bool,
     mode: bool,
     look_over: bool,
+    count: bool,
+    chamber: bool,
 }
 
 /// A shot that has just been fired: what the raid needs to work out where it went.
@@ -412,6 +414,8 @@ impl Hands {
             aiming,
             mode,
             look_over,
+            count,
+            chamber,
         } = before;
         let weapons = weapons
             .iter()
@@ -432,9 +436,15 @@ impl Hands {
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        [fire, aiming, mode, look_over, waiting, tapped, lit]
+        let looks = [look_over, count, chamber];
+        let looks = looks
+            .into_iter()
+            .zip(0..)
+            .map(|(is, n)| u32::from(*is) << n);
+        [fire, aiming, mode, waiting, tapped, lit]
             .map(|is| u32::from(*is))
             .into_iter()
+            .chain([looks.sum()])
             .chain([u32::from(*out), u32::from(*burst), *shots])
             .chain([*raised, *lowered, *crowded, *returning, *aimed, *held].map(u32::from))
             .chain([*settling, *cooling, *recovering].map(u32::from))

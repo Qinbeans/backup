@@ -812,6 +812,12 @@ impl Playing {
                 Event::Checked { magazine } => {
                     tracing::debug!(event = events::MAGAZINE_CHECKED, magazine = ?magazine);
                 }
+                Event::Counted { magazine } => {
+                    tracing::debug!(event = events::MAGAZINE_COUNTED, magazine = ?magazine);
+                }
+                Event::ChamberSeen { round, spent } => {
+                    tracing::debug!(event = events::CHAMBER_SEEN, round, spent);
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }

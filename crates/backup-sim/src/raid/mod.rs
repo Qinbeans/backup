@@ -192,6 +192,8 @@ impl Raid {
                     mode: false,
                     reload: false,
                     look_over: false,
+                    count: false,
+                    chamber: false,
                     weapon: player.hands.out(),
                     ..command
                 };

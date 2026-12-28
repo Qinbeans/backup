@@ -60,7 +60,11 @@ to 10.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
-  pocket half empty. Hold R to check it: the answer is "about half", not "14".
+  pocket half empty. Hold R to check it: the answer is "about half", not "14". Control and R
+  counts them, "14 of 15", and takes half as long again. Control and T turns the port up, draws
+  the slide or the bolt back halfway and names the round in the chamber, which matters once
+  magazines are mixed. Control does not make one crouch then. Any of these looks follows
+  another at once, and is broken off like the next one.
   T looks the gun over, one side and then the other. A long one changes hands on the way, so
   that the hand at the grip is always on its own side, and back again; a pistol stays in the
   right one. Aiming or firing breaks off either one

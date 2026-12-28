@@ -76,6 +76,8 @@ const REACHES: f32 = 0.2;
 const REACHES_A_METRE_IN: f32 = 0.42;
 /// The part of closing a slide in which the hand is on it.
 const RACKS_UNTIL: f32 = 0.72;
+/// The same for looking into the chamber.
+const PEEKS_UNTIL: f32 = 0.80;
 /// Where the left hand waits while a short gun is looked over: below the view.
 const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
 /// A long gun is looked over in the other hands first, for its right side is seen when it
@@ -227,7 +229,7 @@ fn seen_from(parent: Placed, placed: Placed) -> Placed {
 
 fn at(plan: &Plan, doing: Option<(Stage, f32)>) -> At {
     match doing {
-        Some((Stage::MagazineOut | Stage::MagazineIn | Stage::Check, _))
+        Some((Stage::MagazineOut | Stage::MagazineIn | Stage::Check | Stage::Count, _))
             if plan.magazine.is_some() =>
         {
             At::Magazine
@@ -235,6 +237,7 @@ fn at(plan: &Plan, doing: Option<(Stage, f32)>) -> At {
         Some((Stage::SlideForward, part)) if plan.slide.is_some() && part < RACKS_UNTIL => {
             At::Slide
         }
+        Some((Stage::Chamber, part)) if plan.slide.is_some() && part < PEEKS_UNTIL => At::Slide,
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
         // Nobody holds a long gun out with one arm.
         Some((Stage::LookOver, _)) if plan.is_short() => At::Nothing,

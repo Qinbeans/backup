@@ -5,6 +5,7 @@ use anyhow::Result;
 use backup_sim::STEP;
 use backup_sim::player::{Hands, Magazine, Stage};
 
+use super::carry::eased;
 use crate::content::models::{Clip, Piece, Placed, Shape};
 
 /// Steps of the rules for which the poses of a shot are held: about 12 in a second.
@@ -19,6 +20,12 @@ const SLIDE_FORWARD: &str = "slide_forward";
 /// also when the gun is up at the eye.
 const SINKS: f32 = 72.0;
 const SINKS_FOR: f32 = 0.3;
+
+/// Parts of looking into a chamber: when the hand begins to pull, when it holds, when it lets it
+/// go forward and when it is shut. It has to get there first.
+const PEEKS: [f32; 4] = [0.28, 0.42, 0.66, 0.78];
+/// The part of the way back that shows enough.
+const AJAR: f32 = 0.5;
 
 /// What moves on a gun at a moment.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -46,6 +53,8 @@ enum Kind {
     Fire,
     Reload,
     Check,
+    Count,
+    Chamber,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,6 +63,8 @@ enum When {
     Fired(u16),
     /// Part of the way from one marker to another, or from the start or to the end.
     Between(Option<&'static str>, Option<&'static str>, f32),
+    /// What closes the gun is this part of the way back, however the clip goes.
+    Ajar(f32),
 }
 
 impl Motion {
@@ -98,7 +109,10 @@ impl Motion {
         let fired = gun.clip("fire_last").ok().filter(|_| self.open);
         let sunk = now.map_or(0.0, |(clip, at)| sunk(clip, at));
         let place = |piece: &Piece| {
-            let moved = now.and_then(|(clip, at)| clip.moved(&piece.name, at));
+            let moved = match self.clip.map(|moment| moment.when) {
+                Some(When::Ajar(part)) => ajar(gun, &piece.name, part),
+                _ => now.and_then(|(clip, at)| clip.moved(&piece.name, at)),
+            };
             let open = || fired.and_then(|clip| clip.moved(&piece.name, clip.seconds()));
             let mut placed = moved.or_else(open).unwrap_or(Placed::AT_REST);
             if Belongs::of(piece) == Belongs::ToMagazine {
@@ -152,18 +166,53 @@ fn handling(stage: Stage, part: f32, open: bool) -> Option<Moment> {
         Stage::MagazineOut => (reload, None, Some(MAGAZINE_OUT)),
         Stage::MagazineIn => (reload, Some(MAGAZINE_OUT), Some(MAGAZINE_IN)),
         Stage::SlideForward => ("reload_empty", Some(MAGAZINE_IN), Some(SLIDE_FORWARD)),
-        Stage::Check => ("check_magazine", None, None),
+        Stage::Check | Stage::Count => ("check_magazine", None, None),
+        // There is nothing to open any more.
+        Stage::Chamber if open => return None,
+        Stage::Chamber => {
+            return Some(Moment {
+                clip: "reload_empty",
+                kind: Kind::Chamber,
+                when: When::Ajar(peeking(part)),
+            });
+        }
         // The whole gun moves.
         Stage::Shell | Stage::Pump | Stage::LookOver => return None,
     };
     Some(Moment {
         clip,
-        kind: if stage == Stage::Check {
-            Kind::Check
-        } else {
-            Kind::Reload
+        kind: match stage {
+            Stage::Check => Kind::Check,
+            Stage::Count => Kind::Count,
+            _ => Kind::Reload,
         },
         when: When::Between(from, to, part),
+    })
+}
+
+/// How far a gun is open at a part of looking into its chamber, from 0 to 1.
+fn peeking(part: f32) -> f32 {
+    let [from, open, closes, shut] = PEEKS;
+    eased((part - from) / (open - from)) * (1.0 - eased((part - closes) / (shut - closes)))
+}
+
+/// Where a piece is that closes a gun, when that is held open a little.
+fn ajar(gun: &Shape, piece: &str, part: f32) -> Option<Placed> {
+    const LOOKS: u8 = 16;
+    if !["slide", "bolt", "charging_handle"].contains(&piece) {
+        return None;
+    }
+    let clip = gun.clip("reload_empty").ok()?;
+    let (from, to) = (
+        clip.marker(MAGAZINE_IN).ok()?,
+        clip.marker(SLIDE_FORWARD).ok()?,
+    );
+    let at = |n| from + (to - from) * f32::from(n) / f32::from(LOOKS);
+    let all = (0..=LOOKS).filter_map(|n| clip.moved(piece, at(n)));
+    let back = all.max_by(|a, b| a.by.length().total_cmp(&b.by.length()))?;
+    Some(Placed {
+        by: back.by * (part * AJAR),
+        ..Placed::AT_REST
     })
 }
 
@@ -182,6 +231,7 @@ fn seconds(gun: &Shape, Moment { clip, when, .. }: Moment) -> Result<f32> {
             let to = to.map_or(Ok(clip.seconds()), |name| clip.marker(name))?;
             from + (to - from) * part
         }
+        When::Ajar(_) => 0.0,
     })
 }
 
@@ -306,6 +356,31 @@ mod tests {
         near(bolt(1), 20.0);
         near(bolt(2), 0.0);
         near(bolt(3), 0.0);
+    }
+
+    #[test]
+    fn a_gun_is_opened_a_little_to_look_into_it() {
+        let at = |gun, piece, part, open| {
+            let motion = Motion {
+                open,
+                clip: handling(Stage::Chamber, part, open),
+                ..Motion::default()
+            };
+            back(gun, piece, motion)
+        };
+        for (gun, piece, far) in [
+            ("weapons/g9", "slide", 16.0),
+            ("weapons/smg9", "bolt", 20.0),
+            ("weapons/smg9", "charging_handle", 34.0),
+            ("weapons/mk4", "bolt", 34.0),
+            ("weapons/saba", "bolt", 34.0),
+        ] {
+            assert_eq!(at(gun, piece, 0.0, false), 0.0);
+            assert!((at(gun, piece, 0.5, false) - far * AJAR).abs() < 1.0);
+            assert_eq!(at(gun, piece, 1.0, false), 0.0);
+        }
+        // It is open already.
+        assert_eq!(at("weapons/g9", "slide", 0.5, true), 16.0);
     }
 
     #[test]

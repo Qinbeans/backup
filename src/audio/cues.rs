@@ -96,8 +96,13 @@ fn during(stage: Stage, by_hand: bool) -> &'static [(&'static str, At)] {
         ],
         Stage::Shell => &[("shell_in", BeforeEnd(128))],
         Stage::Pump => &[("pump", AfterStart(100))],
-        Stage::Check if by_hand => &[("look_over", AfterStart(50))],
-        Stage::Check => &[
+        Stage::Check | Stage::Count | Stage::Chamber if by_hand => &[("look_over", AfterStart(50))],
+        // Drawn back, and let go of gently.
+        Stage::Chamber => &[
+            ("slide_back", AfterStart(330)),
+            ("slide_forward", BeforeEnd(290)),
+        ],
+        Stage::Check | Stage::Count => &[
             ("magazine_out", AfterStart(80)),
             ("magazine_in", BeforeEnd(200)),
         ],
@@ -298,6 +303,8 @@ impl Cues {
                 | Event::Bumped { .. }
                 | Event::Struck { .. }
                 | Event::Checked { .. }
+                | Event::Counted { .. }
+                | Event::ChamberSeen { .. }
                 | Event::Refused { .. } => {}
             }
         }
@@ -398,6 +405,8 @@ mod tests {
         mode: false,
         reload: false,
         look_over: false,
+        count: false,
+        chamber: false,
         weapon: 0,
     };
     const FIRE: Command = Command {
@@ -481,6 +490,16 @@ mod tests {
             (NOTHING, 100),
             held(Command {
                 look_over: true,
+                ..NOTHING
+            }),
+            (NOTHING, 160),
+            held(Command {
+                chamber: true,
+                ..NOTHING
+            }),
+            (NOTHING, 90),
+            held(Command {
+                count: true,
                 ..NOTHING
             }),
             (NOTHING, 160),

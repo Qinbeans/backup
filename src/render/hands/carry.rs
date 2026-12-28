@@ -27,6 +27,13 @@ const WORKING_BEHIND: Vec3 = Vec3::new(-0.3, 0.9, -1.9);
 /// would only be its stock to see.
 const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
 const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
+/// To look into the chamber: the muzzle to the right and rolled over, so that the port is up and
+/// the hand comes to it from the side, not across the view. More so for a short gun, which would
+/// be hidden between the hands.
+const PEEKING: Vec3 = Vec3::new(-0.060, 0.080, -0.080);
+const PEEKING_TURN: [f32; 3] = [20.0, -26.0, 52.0];
+const PEEKING_SHORT: Vec3 = Vec3::new(-0.095, 0.095, -0.090);
+const PEEKING_SHORT_TURN: [f32; 3] = [28.0, -44.0, 32.0];
 /// Looking it over, its right side first and then its left one: how far its muzzle goes up and
 /// to the left and its top to the left, in degrees. The hand at the grip is always the one on
 /// its own side, so that no wrist bends too far: a long gun changes hands in between. A short
@@ -132,6 +139,8 @@ enum Stance {
     Working,
     Tipped,
     Shown,
+    /// To look into the chamber.
+    Peeking,
 }
 
 /// Where everything of a gun is.
@@ -296,6 +305,7 @@ fn stance(stage: Option<Stage>, animated: bool) -> Stance {
     match stage {
         None | Some(Stage::Pump) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
+        Some(Stage::Chamber) => Stance::Peeking,
         Some(_) if animated => Stance::Working,
         Some(_) => Stance::Tipped,
     }
@@ -329,6 +339,8 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
             aside(WORKING + WORKING_BEHIND * behind, WORKING_TURN)
         }
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
+        Stance::Peeking if plan.is_short() => aside(PEEKING_SHORT, PEEKING_SHORT_TURN),
+        Stance::Peeking => aside(PEEKING, PEEKING_TURN),
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
     }
 }

@@ -108,6 +108,8 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.reload = rng.below(4) == 0;
                 command.mode = rng.below(6) == 0;
                 command.look_over = rng.below(6) == 0;
+                command.count = rng.below(3) == 0;
+                command.chamber = rng.below(8) == 0;
                 command.lean = rng.below(3) as i8 - 1;
                 command.posture = match rng.below(6) {
                     0 => Posture::Prone,
@@ -151,6 +153,8 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
 
 #[test]
 fn same_seed_and_commands_give_the_same_raid() {
+    // It takes so long that something mostly breaks it off.
+    let mut counted = false;
     for seed in 0..5 {
         let commands = commands(seed);
         let (sums, events) = play(seed, &commands);
@@ -174,11 +178,19 @@ fn same_seed_and_commands_give_the_same_raid() {
         );
         assert!(count(|e| matches!(e, Event::Fired { .. })) > 30);
         assert!(count(|e| matches!(e, Event::Struck { .. })) > 60);
-        for wanted in [Stage::MagazineIn, Stage::Shell, Stage::Pump, Stage::Check] {
+        for wanted in [
+            Stage::MagazineIn,
+            Stage::Shell,
+            Stage::Pump,
+            Stage::Check,
+            Stage::Chamber,
+        ] {
             let done = |e: &&Event| matches!(e, Event::Handled { stage } if *stage == wanted);
             assert!(events.iter().any(|e| done(&e)), "seed {seed}: {wanted:?}");
         }
+        counted |= events.iter().any(|e| matches!(e, Event::Counted { .. }));
     }
+    assert!(counted);
 }
 
 #[test]
@@ -208,7 +220,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&13_065_319_144_341_429_420), 5_315_162_669_945_342_723)
+        (Some(&15_478_216_639_860_585_032), 6_793_332_843_332_238_614)
     );
 }
 

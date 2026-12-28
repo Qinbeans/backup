@@ -18,6 +18,9 @@ enum Act {
     Light,
     LeanLeft,
     LeanRight,
+    /// Count what is in the magazine, and look into the chamber.
+    Count,
+    Chamber,
     /// The other weapon comes out.
     Change,
     /// Ahead.
@@ -37,13 +40,15 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 19] = [
+const ACTS: [(&str, Act, u64); 21] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
     ("check", Act::Reload, LONG),
     ("aim", Act::Aim, LONG),
     ("look", Act::LookOver, SHORT),
+    ("count", Act::Count, SHORT),
+    ("chamber", Act::Chamber, SHORT),
     ("light", Act::Light, SHORT),
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
@@ -84,6 +89,8 @@ impl Script {
                 Act::Reload => command.reload |= on,
                 Act::Aim => command.aiming |= on,
                 Act::LookOver => command.look_over |= on,
+                Act::Count => command.count |= on,
+                Act::Chamber => command.chamber |= on,
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
