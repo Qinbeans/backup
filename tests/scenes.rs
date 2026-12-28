@@ -32,7 +32,7 @@ const WORN: [[Option<&str>; 2]; 6] = [
 ];
 
 /// Goes somewhere else every thirty frames, and notes whether that is in a raid. In each a
-/// shot is fired, and what the player carries is looked at.
+/// shot is fired, and what the player carries is looked at and thrown on the floor.
 struct Walk {
     stage: Stage,
     frame: u32,
@@ -83,7 +83,7 @@ impl SceneBehavior for Ready {
                 armour: Default::default(),
             },
             enemies: vec![Appears::Somewhere; 2],
-            script: Some("10:inventory,12:inventory,14:fire".parse().unwrap()),
+            script: Some("4:fire,8:inventory,10:drop*3,14:inventory".parse().unwrap()),
             ..Setup::default()
         };
         self.raids += 1;

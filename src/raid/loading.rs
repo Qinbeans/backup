@@ -14,6 +14,7 @@ use crate::content::cast::Cast;
 use crate::logging::events;
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Flames, Splashes};
+use crate::render::floor::Floor;
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gate;
@@ -55,7 +56,7 @@ struct Adding {
 }
 
 /// What is there beside the level.
-type Around = (Option<Sky>, Marks, Splashes, Flames, Gate);
+type Around = (Option<Sky>, Marks, Splashes, Flames, Gate, Floor);
 
 impl Loading {
     pub fn new(stage: &Stage, mut setup: Setup) -> Result<Self> {
@@ -185,6 +186,7 @@ impl Adding {
                 Splashes::new(camera, shader, manager)?,
                 Flames::new(camera, shader, manager)?,
                 Gate::new(camera, shader, manager)?,
+                Floor::new(camera, shader, manager)?,
             ));
             return Ok(());
         }
@@ -214,7 +216,8 @@ impl Adding {
             .sounds
             .map(|sounds| sounds.done(&kit.weapons, cast.as_ref(), air.wind));
         let sounds = sounds.transpose()?.unwrap_or_default();
-        let (sky, marks, splashes, flames, gate) = self.around.context("nothing is around it")?;
+        let (sky, marks, splashes, flames, gate, floor) =
+            self.around.context("nothing is around it")?;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -224,6 +227,7 @@ impl Adding {
             splashes,
             flames,
             gate,
+            floor,
             creatures: self.creatures,
             hands,
             beams,

@@ -22,6 +22,7 @@ use uuid::Uuid;
 use super::clock::Clock;
 use super::effects::Effects;
 use super::figure::Figure;
+use super::floor::Giver;
 use super::hurt::Hurt;
 use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
@@ -46,6 +47,7 @@ use crate::menus::{self, Boxes, Writing};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Flames, Splashes};
+use crate::render::floor::Floor;
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
@@ -103,6 +105,8 @@ enum Near {
     Body(u8),
     /// By its number in the level.
     Container(usize),
+    /// Where the player put something down, by its number.
+    Floor(usize),
 }
 
 /// Where an enemy is at first.
@@ -198,6 +202,7 @@ pub struct Added {
     pub splashes: Splashes,
     pub flames: Flames,
     pub gate: Gate,
+    pub floor: Floor,
     /// By their numbers in the rules.
     pub creatures: Vec<Creature>,
     pub hands: Hands,
@@ -247,6 +252,7 @@ pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)>
         book::begin(online::pack()?, which, pack, stats)
     });
     let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
+    let search = search.map(|search| search.by_chance(setup.chance));
     let mut loadout = Loadout {
         stats,
         grams: search.as_ref().map_or(0, Search::grams),
@@ -406,6 +412,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         splashes,
         flames,
         gate,
+        floor,
         creatures,
         hands,
         beams,
@@ -436,6 +443,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             splashes,
             flames,
             gate,
+            floor,
             beams,
             glow: [0.0; 3],
             can_shine: false,
@@ -525,6 +533,7 @@ struct Playing {
     splashes: Splashes,
     flames: Flames,
     gate: Gate,
+    floor: Floor,
     beams: Beams,
     /// How brightly the portal lights the hands.
     glow: [f32; 3],
@@ -569,14 +578,21 @@ struct Playing {
 }
 
 impl Playing {
-    /// What can be searched here, with whether that has been done before. A container that
-    /// nobody has opened comes first, then whatever is nearest.
+    /// What can be searched here, with whether that has been done before. What the player put
+    /// down and looks at comes first, then a container that nobody has opened or a body, and then
+    /// whatever is nearest.
     fn near(&self) -> Option<(Near, bool)> {
         let search = self.search.as_ref()?;
         if self.pain.is_dead() || self.gone.is_some() {
             return None;
         }
-        let feet = self.raid.state().player.position;
+        let player = &self.raid.state().player;
+        let feet = player.position;
+        let floor = search.floor_near(feet, player.eye(), self.looking().ahead());
+        if let Some((number, _, true)) = floor {
+            return Some((Near::Floor(number), false));
+        }
+        let floor = floor.map(|(number, away, _)| (true, away, Near::Floor(number)));
         let containers = self.raid.level().containers.iter().enumerate();
         let containers = containers.filter_map(|(number, one)| {
             let away = one.away(feet).filter(|away| *away < OPENED_FROM)?;
@@ -585,7 +601,7 @@ impl Playing {
         let body = self
             .body()
             .map(|(who, away)| (false, away, Near::Body(who)));
-        let near = containers.chain(body);
+        let near = containers.chain(body).chain(floor);
         let first = near.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         first.map(|(is_known, _, near)| (near, is_known))
     }
@@ -637,6 +653,7 @@ impl Playing {
                 tracing::info!(event = events::CONTAINER_OPENED, number, kind = one.kind);
                 search.open_container(number, says, self.chance, manager)
             }
+            Near::Floor(number) => search.open_floor(number, manager),
         };
         if let Err(error) = opened {
             return self.stage.fail(error);
@@ -644,6 +661,7 @@ impl Playing {
         match near {
             Near::Body(who) => self.raid.search(Some(who)),
             Near::Container(number) => self.raid.open(number as u16),
+            Near::Floor(_) => self.raid.search(None),
         }
         self.weapons.let_go();
         manager.set_mouse_captured(false);
@@ -798,8 +816,23 @@ impl Playing {
         {
             search.take_all();
         }
+        let drops = |script: &Script| script.drops(step);
+        if self.script.as_ref().is_some_and(drops)
+            && let Some(search) = &mut self.search
+        {
+            search.drop_one();
+        }
         self.treat();
         self.restock();
+        let giver = Giver {
+            feet: self.raid.state().player.position,
+            facing: Turn::from_degrees(self.aim.yaw),
+        };
+        let level = self.raid.level();
+        let laid = self.search.as_mut().map(|one| one.lay(level, giver));
+        if let Some(Err(error)) = laid {
+            return self.stage.fail(error);
+        }
         let kept_up = self.search.as_mut().map(|search| search.keep_up(manager));
         if let Some(Err(error)) = kept_up {
             return self.stage.fail(error);
@@ -1220,7 +1253,24 @@ impl Playing {
         if !now.health.is_dead() && self.gone.is_none() {
             self.count(before.position, now.position);
         }
-        context::set_step(self.raid.state().step);
+        let step = self.raid.state().step;
+        let left = self
+            .search
+            .as_mut()
+            .map(|one| one.leave(step, now.position));
+        if let Some(count @ 1..) = left {
+            tracing::info!(event = events::THINGS_LEFT_BEHIND, count);
+        }
+        context::set_step(step);
+    }
+
+    /// Draw what lies on the floor, as far as it can be seen.
+    fn show_floor(&mut self, sight: &Sight) -> Result<()> {
+        let manager = &self.stage.manager;
+        if let Some(things) = self.search.as_mut().and_then(Search::on_the_floor) {
+            self.floor.set(things, &self.lights, manager)?;
+        }
+        self.floor.show(sight, self.script.is_some(), manager)
     }
 
     /// The fire of those that have any: a small one at the lance, or what they spray.
@@ -1306,6 +1356,9 @@ impl Playing {
             look.fog_range[1],
         );
         self.shown.see(&sight);
+        if let Err(error) = self.show_floor(&sight) {
+            self.stage.fail(error);
+        }
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
@@ -1456,6 +1509,9 @@ impl Playing {
                         let words = sight_hint::words(sets.unwrap_or_default(), has_key);
                         writing.say(&settings.keys.fill(&words));
                     }
+                    None if matches!(near, Some((Near::Floor(_), _))) => {
+                        writing.say(&settings.keys.fill("[Search]  Pick up"));
+                    }
                     None if near.is_some_and(|(_, is_known)| is_known) => {
                         writing.say(&settings.keys.fill("[Search]  Search again"));
                     }
@@ -1558,6 +1614,9 @@ impl SceneBehavior for Playing {
 
     fn on_exit(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(false);
+        if let Err(error) = self.floor.free_all(manager) {
+            self.stage.fail(error);
+        }
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);

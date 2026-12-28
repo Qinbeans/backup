@@ -380,9 +380,13 @@ impl Shape {
         Model::together(self.size, self.pieces.iter().map(|p| (&p.model, p.at)))
     }
 
-    /// The same, as large, but without the piece of this name.
+    /// The same, as large, but without the piece of this name and what is on that.
     fn without(&self, name: &str) -> Model {
-        let left = self.pieces.iter().filter(|piece| piece.name != name);
+        let goes = |piece: &Piece| {
+            let on = std::iter::successors(Some(piece), |one| self.pieces.get(one.parent?));
+            on.into_iter().any(|one| one.name == name)
+        };
+        let left = self.pieces.iter().filter(|piece| !goes(piece));
         Model::together(self.size, left.map(|p| (&p.model, p.at)))
     }
 }
@@ -454,6 +458,21 @@ mod tests {
         assert_eq!(smg9.point("muzzle").unwrap()[2], 0.0);
         assert!(smg9.is_animated());
         assert!(smg9.point("handle").is_none());
+    }
+
+    #[test]
+    fn no_rounds_hang_in_the_air_without_a_magazine() {
+        for folder in ["weapons/smg9", "weapons/g9"] {
+            let gun = Shape::load(folder).unwrap();
+            let belongs = |piece: &&Piece| {
+                let name = piece.name.as_str();
+                name == "magazine" || name == "round" || name.starts_with("fill_")
+            };
+            assert!(gun.pieces.iter().filter(belongs).count() > 5, "{folder}");
+            let left = gun.pieces.iter().filter(|piece| !belongs(piece));
+            let left = Model::together(gun.size, left.map(|p| (&p.model, p.at)));
+            assert_eq!(gun.without("magazine"), left, "{folder}");
+        }
     }
 
     /// The G9 was approved in one piece, with these measures.
