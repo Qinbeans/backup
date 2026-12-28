@@ -15,6 +15,9 @@ const LISTED: usize = 6;
 /// As long as a line under the stash can be on the narrowest screen.
 const LONGEST: usize = 52;
 
+/// Below everything that something goes on.
+pub const NONE_YOURS: &str = "None is yours";
+
 pub type Line = (String, Tone);
 
 /// Where something goes.
@@ -176,7 +179,7 @@ impl Fits {
             let words = format!("Your {gun} is {calibre} now");
             lines.push((words, Tone::Worse));
         } else {
-            lines.push(("None is yours".into(), Tone::Worse));
+            lines.push((NONE_YOURS.into(), Tone::Worse));
         }
         lines
     }

@@ -94,6 +94,10 @@ impl Compared {
             }
             _ if taker.is_some() => words(format!("Your {on} has nothing there"), Tone::Plain),
             _ => match details.fits.last() {
+                // What it goes on is further down here.
+                Some((why, tone)) if why == fits::NONE_YOURS => {
+                    words("You have nothing that takes it".into(), *tone)
+                }
                 Some((why, tone)) => words(why.clone(), *tone),
                 None => (None, Beside::Nothing),
             },
