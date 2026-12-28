@@ -336,7 +336,7 @@ fn of_round(ammo: &Ammo) -> [Number; 5] {
         number("Speed", format!("{} m/s", ammo.speed)),
         // From where the sights point, which is where it goes at 50 metres.
         number(
-            "Drop at 100 m",
+            "Drop 100 m",
             format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
         ),
         number(
