@@ -270,11 +270,12 @@ impl Server {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{BufRead, BufReader, Read, Write, pipe};
+    use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
 
     use super::*;
     use crate::online::launcher::Tells;
+    use crate::online::launcher::tests::pipe;
 
     /// Answers the first who asks with this, and returns the token they had.
     fn answer(server: &TcpListener, code: &str, body: &str) -> String {
@@ -299,8 +300,8 @@ mod tests {
     fn when_a_session_is_over_the_launcher_is_asked_for_another() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
-        let (from, mut tell) = pipe().unwrap();
-        let (mut asked, to) = pipe().unwrap();
+        let (from, mut tell) = pipe();
+        let (mut asked, to) = pipe();
         let launcher = Launcher::between(BufReader::new(from), to).unwrap();
         let mut server = Server::new(&address, Who::signed_in(launcher));
 

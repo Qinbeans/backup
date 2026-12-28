@@ -114,15 +114,22 @@ impl Launcher {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::io::pipe;
+pub(super) mod tests {
+    use std::net::{TcpListener, TcpStream};
 
     use super::*;
 
+    /// What is written to the second can be read from the first. Rust has its own only from 1.87 on.
+    pub fn pipe() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let to = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        (listener.accept().unwrap().0, to)
+    }
+
     #[test]
     fn the_launcher_answers_every_question() {
-        let (from, mut tell) = pipe().unwrap();
-        let (asked, to) = pipe().unwrap();
+        let (from, mut tell) = pipe();
+        let (asked, to) = pipe();
         let mut game = Launcher::between(BufReader::new(from), to).unwrap();
         let launcher = std::thread::spawn(move || {
             let mut lines = BufReader::new(asked).lines().map(Result::unwrap);
