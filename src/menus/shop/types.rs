@@ -79,7 +79,7 @@ impl Type {
             "sight" => Self::Sights,
             "muzzle" => Self::Muzzles,
             "barrel" => Self::Barrels,
-            "handguard" => Self::Handguards,
+            "handguard" | "pump" | "shield" => Self::Handguards,
             "stock" | "cheek" => Self::Stocks,
             "grip" => Self::Grips,
             "left" | "right" | "under" | "side" => Self::Rails,

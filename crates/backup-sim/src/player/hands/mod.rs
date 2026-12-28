@@ -258,6 +258,12 @@ impl Hands {
         weapon.map_or(0, |weapon| weapon.position(turned))
     }
 
+    /// How that one fires there.
+    pub fn mode(&self) -> Option<Mode> {
+        let turned = self.loaded[usize::from(self.out)].turned;
+        Some(self.weapon(self.out)?.mode(turned))
+    }
+
     pub fn magazines(&self) -> &Magazines {
         &self.magazines
     }

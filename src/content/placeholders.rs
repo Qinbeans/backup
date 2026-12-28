@@ -238,7 +238,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:bernard",
         name: "Bernard",
         short: "Bern",
-        grams: 3_300,
+        grams: 1_480,
         color: [116, 78, 46],
         model: Some("weapons/bernard"),
         size: Size::new(5, 2),
@@ -251,7 +251,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:add",
         name: "ADD",
         short: "ADD",
-        grams: 4_200,
+        grams: 1_740,
         color: [116, 78, 46],
         model: Some("weapons/add"),
         size: Size::new(5, 2),
@@ -452,6 +452,126 @@ const THINGS: &[Thing] = &[
         grams: 80,
         color: [58, 60, 62],
         model: Some("items/saba_trigger"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_barrel",
+        name: "Bernard barrel",
+        short: "Brl",
+        grams: 900,
+        color: [58, 60, 62],
+        model: Some("items/bernard_barrel"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_pump",
+        name: "Bernard pump",
+        short: "Pump",
+        grams: 220,
+        color: [58, 60, 62],
+        model: Some("items/bernard_pump"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_grip",
+        name: "Bernard grip",
+        short: "Grip",
+        grams: 130,
+        color: [58, 60, 62],
+        model: Some("items/bernard_grip"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_stock",
+        name: "Bernard stock",
+        short: "Stck",
+        grams: 480,
+        color: [58, 60, 62],
+        model: Some("items/bernard_stock"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_sight",
+        name: "Bernard sight",
+        short: "Sght",
+        grams: 30,
+        color: [58, 60, 62],
+        model: Some("items/bernard_sight"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:bernard_trigger",
+        name: "Bernard trigger",
+        short: "Trg",
+        grams: 60,
+        color: [58, 60, 62],
+        model: Some("items/bernard_trigger"),
+        size: Size::new(1, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_barrel",
+        name: "ADD barrel",
+        short: "Brl",
+        grams: 950,
+        color: [58, 60, 62],
+        model: Some("items/add_barrel"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_shield",
+        name: "ADD shield",
+        short: "Shld",
+        grams: 180,
+        color: [58, 60, 62],
+        model: Some("items/add_shield"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_pump",
+        name: "ADD pump",
+        short: "Pump",
+        grams: 350,
+        color: [58, 60, 62],
+        model: Some("items/add_pump"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_grip",
+        name: "ADD grip",
+        short: "Grip",
+        grams: 400,
+        color: [58, 60, 62],
+        model: Some("items/add_grip"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_stock",
+        name: "ADD stock",
+        short: "Stck",
+        grams: 520,
+        color: [58, 60, 62],
+        model: Some("items/add_stock"),
+        size: Size::new(3, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:add_trigger",
+        name: "ADD trigger",
+        short: "Trg",
+        grams: 60,
+        color: [58, 60, 62],
+        model: Some("items/add_trigger"),
         size: Size::new(1, 1),
         ..PLAIN
     },
@@ -1396,12 +1516,13 @@ mod tests {
                 "placeholder:mk4" | "placeholder:mk16" => 12,
                 "placeholder:hyna" | "placeholder:canis" => 12,
                 "placeholder:saba" => 8,
+                "placeholder:bernard" | "placeholder:add" => 7,
                 "placeholder:g9" => 5,
-                _ => 1,
+                _ => 0,
             };
             assert_eq!(mounts.len(), places, "{kind}");
         }
         assert_eq!(comes_with("placeholder:smg9").unwrap().len(), 7);
-        assert!(comes_with("placeholder:add").unwrap().is_empty());
+        assert_eq!(comes_with("placeholder:add").unwrap().len(), 6);
     }
 }

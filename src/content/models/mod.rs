@@ -73,7 +73,7 @@ impl Shape {
             && let Some(part) = pack::Item::load(folder)?.part_of
         {
             let gun = pack::name(&part.gun)?;
-            return Self::load(&format!("weapons/{gun}"))?.only(&part.piece);
+            return Self::load(&format!("weapons/{gun}"))?.alone(&part.piece);
         }
         let shown = path.display();
         let mut models = Model::read(&file::bytes(&path)?);
@@ -135,6 +135,15 @@ impl Shape {
         Ok(self)
     }
 
+    /// The same without what is on it. That moves by itself, or has a place of its own.
+    fn alone(mut self, name: &str) -> Result<Self> {
+        let it = self.pieces.iter().position(|piece| piece.name == name);
+        for piece in &mut self.pieces {
+            piece.parent = piece.parent.filter(|on| Some(*on) != it);
+        }
+        self.only(name)
+    }
+
     pub fn point(&self, name: &str) -> Option<[f32; 3]> {
         self.points.get(name).map(|(_, at)| *at)
     }
@@ -181,11 +190,15 @@ impl Shape {
         let weapon = is_weapon.then(|| pack::Weapon::load(gun.folder));
         let places = weapon.transpose()?.map(|weapon| weapon.places);
         let places = places.iter().flat_map(|places| places.keys());
-        for place in places.filter(|place| !gun.fitted.contains_key(*place)) {
-            let mut pieces = shape.pieces.iter_mut();
-            if let Some(piece) = pieces.find(|piece| piece.name == *place) {
+        let empty: Vec<_> = places.filter(|p| !gun.fitted.contains_key(*p)).collect();
+        // What is on a piece that is gone is gone too, and comes after it.
+        let mut gone = vec![false; shape.pieces.len()];
+        for (number, piece) in shape.pieces.iter_mut().enumerate() {
+            let on = piece.parent.is_some_and(|parent| gone[parent]);
+            if on || empty.contains(&&piece.name) {
                 // It stays without a voxel, for the clips that move it.
                 piece.model = Model::empty([0; 3]);
+                gone[number] = true;
             }
         }
         let mut fronts = Vec::new();
@@ -462,6 +475,8 @@ mod tests {
             ("weapons/g9", 3),
             ("weapons/smg9", 5),
             ("weapons/saba", 5),
+            ("weapons/bernard", 6),
+            ("weapons/add", 6),
             ("weapons/novacain", 7),
             ("weapons/giselle", 7),
             ("weapons/mk4", 7),

@@ -1,0 +1,8 @@
+{
+  "id": "bernard_pump",
+  "name": "Bernard pump",
+  "description": "The pump that the Bernard comes with. Pull it back and push it home.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:bernard", "piece": "pump"}
+}

@@ -103,6 +103,7 @@ mod tests {
             ("plate_carrier", Slot::Vest),
             ("smg9", Slot::FirstWeapon),
             ("add", Slot::SecondWeapon),
+            ("backpack", Slot::Backpack),
         ];
         for (kind, slot) in heavy {
             let item = locker.catalogue.new_item(&format!("placeholder:{kind}"));

@@ -1,0 +1,8 @@
+{
+  "id": "add_pump",
+  "name": "ADD pump",
+  "description": "The pump that the ADD comes with. It takes a strong arm.",
+  "price": 100,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:add", "piece": "pump"}
+}

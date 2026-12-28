@@ -634,9 +634,9 @@ mod tests {
         let bernard = id(&locker, "bernard");
         let (moved, ..) = go(&mut locker, holder, stash(2, 3));
         assert!(moved);
-        assert_eq!(locker.fitted(bernard).len(), 1);
-        // From the places of the selected gun it goes back to the tiles, if they are free.
-        let area = layout::mount(0);
+        assert_eq!(locker.fitted(bernard).len(), 7);
+        // From the fourth place of the selected gun it goes back to the tiles, if they are free.
+        let area = layout::mount(3);
         let mount = (area.x + 3.0, area.y + 3.0);
         let taken = Some(Refusal::Taken);
         assert_eq!(

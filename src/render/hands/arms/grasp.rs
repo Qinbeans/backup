@@ -5,7 +5,7 @@ use backup_sim::player::Stage;
 use backup_sim::utils::vec3::Vec3;
 
 use super::super::blend::Blend;
-use super::super::carry::{Carried, Moment, eased, in_hand};
+use super::super::carry::{Carried, Moment, RING, SELECTOR, eased, in_hand};
 use super::super::plan::Plan;
 use super::reach::Side;
 use crate::content::models::Placed;
@@ -82,8 +82,9 @@ const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
 /// points to the right. Parts of looking it over: when each hand goes to the other's place,
 /// and when each goes back. The gun is never without a hand.
 const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
-/// The part of turning a selector in which the thumb is up at it.
+/// The part of turning a selector in which the thumb is up at it, or the other hand around it.
 const THUMB_UP: [f32; 2] = [0.12, 0.72];
+const TWISTS_UNTIL: f32 = 0.72;
 /// Where the next shell comes from, seen from where it goes in, and when it is there, let go
 /// of, and the hand on its way back, as parts of loading one.
 const FETCHED: Vec3 = Vec3::new(-0.05, -0.15, 0.09);
@@ -105,6 +106,8 @@ enum At {
     Magazine,
     Slide,
     Shells,
+    /// The selector, if that is around its barrel.
+    Ring,
     /// Where the other hand is at rest.
     Other,
     Nothing,
@@ -161,7 +164,11 @@ impl Grasp {
         let right = followed(&mut self.right, wanted, changes, carried.held, delta);
         self.swapped = swapped;
 
-        let at = at(plan, now.doing);
+        let twists = carried.twisting.is_some_and(|part| part < TWISTS_UNTIL);
+        let at = match at(plan, now) {
+            At::Gun if twists => At::Ring,
+            at => at,
+        };
         let part = now.doing.map_or(1.0, |(_, part)| part);
         let wanted = match (at, plan.magazine, plan.slide) {
             (At::Magazine, Some((piece, under)), _) => hand(Pose::Hold, piece, under),
@@ -171,6 +178,12 @@ impl Grasp {
                 let near = eased(part / there) * (1.0 - eased((part - leaves) / (1.0 - leaves)));
                 let gate = plan.gate.unwrap_or_default();
                 hand(Pose::Hold, 0, gate + FETCHED * (1.0 - near))
+            }
+            (At::Ring, ..) => {
+                let mut pieces = plan.shape.pieces.iter();
+                let ring = pieces.position(|piece| piece.name == SELECTOR);
+                let at = plan.point(RING).unwrap_or(support);
+                hand(Pose::Guard, ring.unwrap_or(0), at)
             }
             (At::Other, ..) => hand(Pose::LeftGrip, piece("grip"), Vec3::ZERO),
             (At::Nothing, ..) => Hand {
@@ -225,14 +238,19 @@ fn seen_from(parent: Placed, placed: Placed) -> Placed {
     }
 }
 
-fn at(plan: &Plan, doing: Option<(Stage, f32)>) -> At {
-    match doing {
+fn at(plan: &Plan, now: &Moment) -> At {
+    // The bolt of a gun with a pump is pulled by its handle only when that stays still.
+    let closes = now.motion.closes_bolt();
+    match now.doing {
         Some((Stage::MagazineOut | Stage::MagazineIn | Stage::Check, _))
             if plan.magazine.is_some() =>
         {
             At::Magazine
         }
         Some((Stage::SlideForward, part)) if plan.slide.is_some() && part < RACKS_UNTIL => {
+            At::Slide
+        }
+        Some((Stage::Pump, part)) if closes && plan.slide.is_some() && part < RACKS_UNTIL => {
             At::Slide
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
