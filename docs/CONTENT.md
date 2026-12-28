@@ -26,7 +26,7 @@ flowchart LR
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, moon and sky |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, dust, moon and sky |
 
 ## Layout
 
@@ -150,7 +150,9 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
     "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
     "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
     "sky": {"top": [18, 26, 50], "stars": 260},
-    "wind": 0.3
+    "wind": 0.3,
+    "thick": 0.55,
+    "places": [{"from": [34, 0, 0], "to": [44, 2.8, 40], "thick": 0.95}]
   }
 }
 ```
@@ -163,6 +165,12 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
   colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
   in the factory.
+- `thick`, also in `air`, is how much dust or mist hangs there, from 0 to 1. It is what the beams of
+  lasers and torches are seen in, and does nothing else: at 0 a laser is hardly more than its dot, at 0.25 one has
+  to look for its beam, and at 0.6 beams are plain. Without it, it is 0.25. `places` are up to 8 boxes
+  where it is different, such as a dusty hall or the mist over a stream, `from` their lowest corner `to` their
+  highest in metres: x, up and z. Around them it changes over a metre, and where they overlap the
+  later one counts.
 - A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, water and rock,
   which are drawn with slopes, and its trees are planted with `Level::plant`
   (`crates/backup-sim/src/level/tree/`). `rooms/woods` is an example.

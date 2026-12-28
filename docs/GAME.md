@@ -296,7 +296,9 @@ orange to red with what it has left, is dark when that is nothing, and lights up
   off, with the moon and stars above it. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
 - **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
-  points at. A laser puts a dot there, which meets the shots at 8 metres. While one is on, enemies
+  points at. A laser puts a dot there, which meets the shots at 8 metres. In dust and fog one sees the beam of
+  a laser and the funnel of a torch, from the gun to whatever they hit: plainly in the hall of the factory and in the
+  mist over the stream in the Woods, and hardly at all in clear air. While one is on, enemies
   see you from further off: by half with the torch, and by a fifth with the laser. Those of enemies
   do not shine yet.
 - **Palette:** rust, wet concrete, oily black and hospital green. Blood red and hazard

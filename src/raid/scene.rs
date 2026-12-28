@@ -218,7 +218,6 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;
-    let beams = Beams::new(&camera, manager)?;
     // All that can ever come, as nothing can be added later.
     let creatures = cast.iter().flat_map(|cast| {
         let new = |who| Creature::new(who, cast.npc(who), &camera, shader, manager);
@@ -226,6 +225,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     });
     let creatures = creatures.collect::<Result<Vec<_>>>()?;
     let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
+    // One sees all of the others through them.
+    let beams = Beams::new(&air, &camera, hands.camera(), manager)?;
     let sounds = Sounds::new(&kit.weapons, cast.as_ref(), air.wind, stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
@@ -1089,6 +1090,7 @@ impl SceneBehavior for Playing {
         self.effects.update(delta);
         self.marks.update(delta);
         self.splashes.update(delta);
+        self.beams.update(delta);
         self.pain.update(delta);
         self.figure.update(delta);
         self.gone = self.gone.map(|gone| gone + delta);

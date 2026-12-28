@@ -23,7 +23,7 @@ pub use item::{
     Armour, Changes, Dot, Item, Level, Limb, Medicine, POINT, Protection, SIDES, Shine, Shines,
 };
 pub use magazine::Magazine;
-pub use map::{Air, Fog, Map, Moon, Sky};
+pub use map::{Air, Fog, Map, Moon, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};

@@ -1,5 +1,5 @@
 {
-  "_": "place: where its dot is on region.png, from the left and from the top, as a share of it. roads: which others the dotted lines go to; one end is enough. level: the code that builds it, see src/content/maps.rs. raid: who comes, from raids. A map without a level is there with a lock. air: light is what comes from everywhere, 1.0 is as bright as things are painted; fog begins at `from` and hides everything at `to`, in metres.",
+  "_": "place: where its dot is on region.png, from the left and from the top, as a share of it. roads: which others the dotted lines go to; one end is enough. level: the code that builds it, see src/content/maps.rs. raid: who comes, from raids. A map without a level is there with a lock. air: light is what comes from everywhere, 1.0 is as bright as things are painted; fog begins at `from` and hides everything at `to`, in metres. thick: how much dust or mist there is for torches and lasers to be seen in, from 0 to 1. places: where that is different, from one corner to the other in metres: x, up and z. Here those are the hall, the store and the control room.",
   "id": "factory",
   "name": "Factory",
   "says": "Tight and dark. You hear them first",
@@ -9,6 +9,12 @@
   "raid": "core:factory",
   "air": {
     "light": [0.12, 0.155, 0.135],
-    "fog": {"color": [9, 15, 11], "from": 3, "to": 22}
+    "fog": {"color": [9, 15, 11], "from": 3, "to": 22},
+    "thick": 0.45,
+    "places": [
+      {"from": [9, 0, 6], "to": [49, 11, 38], "thick": 0.6},
+      {"from": [1, 1, 6], "to": [8, 5, 16], "thick": 0.75},
+      {"from": [50, 5, 6], "to": [57, 9, 19], "thick": 0.25}
+    ]
   }
 }
