@@ -227,6 +227,9 @@ numbers are a proposal. Armour decides which one wants.
 
 Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 
+In a raid an outline of your body at the top left shows it: every limb goes from green over yellow and
+orange to red with what it has left, is dark when that is nothing, and lights up when it is hit.
+
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
 | Head | Kills quickly | A helmet, once |
