@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Backup Launcher",
+  "identifier": "io.github.qinbeans.backup.launcher",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Backup",
+        "width": 854,
+        "height": 456,
+        "resizable": false,
+        "maximizable": false,
+        "center": true,
+        "backgroundColor": "#0e1310"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "icon": ["icons/icon.png", "icons/icon.ico"] }
+}

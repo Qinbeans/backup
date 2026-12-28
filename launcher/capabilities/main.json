@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The page hears what to show. Everything else it does through the launcher's own commands",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

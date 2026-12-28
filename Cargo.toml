@@ -2,6 +2,8 @@
 members = ["crates/backup-recording", "crates/backup-sim"]
 # So that a plain `cargo test` also tests the rules.
 default-members = [".", "crates/backup-recording", "crates/backup-sim"]
+# It has a workspace of its own, so that building the game does not build it.
+exclude = ["launcher"]
 resolver = "3"
 
 [workspace.package]

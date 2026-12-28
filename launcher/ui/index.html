@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Backup</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>BACKUP</h1>
+    <p id="version"></p>
+  </header>
+  <p id="who" hidden><span id="name"></span> <button id="out" class="quiet">Sign out</button></p>
+  <section id="changes" hidden>
+    <h2></h2>
+    <ul></ul>
+  </section>
+  <main>
+    <div class="row">
+      <button id="press" disabled>ONE MOMENT</button>
+      <button id="news" class="quiet" hidden></button>
+    </div>
+    <div id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><div></div></div>
+    <p id="note" role="status"></p>
+    <button id="offline" class="quiet" hidden></button>
+  </main>
+</body>
+</html>

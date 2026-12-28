@@ -1,0 +1,45 @@
+# A workspace of its own: what a window of the web needs is no business of the game's, neither
+# when it is built nor in its Cargo.lock.
+[workspace]
+
+[package]
+name = "backup-launcher"
+description = "Installs Backup, keeps it up to date, signs in and starts it"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow = "1"
+# What the two say to each other and to the server, and where the player's files are.
+backup = { path = "..", default-features = false }
+keyring = "4.2"
+minisign-verify = "0.3"
+open = "5"
+# The provider is asked with ureq, like everybody else.
+openidconnect = { version = "4.1", default-features = false }
+ruzstd = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tar = "0.4"
+tauri = { version = "2.13", default-features = false, features = ["wry", "x11", "common-controls-v6"] }
+tracing = "0.1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+base64 = "0.22"
+# Signs as the release does.
+minisign = "0.11"
+uuid = { version = "1", features = ["v4"] }
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[features]
+# Without it, tauri looks for the page on a server for developers.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

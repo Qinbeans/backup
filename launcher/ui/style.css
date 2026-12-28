@@ -1,0 +1,200 @@
+/* The game's letters are 10 pixels high, so everything is twice or more of that, and sharp. Its
+   colours are those of src/menus/writing.rs and src/menus/terminal/pen.rs. */
+@font-face {
+  font-family: Letters;
+  src: url("letters.woff2");
+}
+
+:root {
+  --plain: rgb(208 214 188);
+  --chosen: rgb(255 176 72);
+  --dim: rgb(168 184 152);
+  --dark: rgb(6 20 12);
+  --green: rgb(128 240 144);
+  --bad: rgb(255 112 80);
+  --back: rgb(14 19 16);
+  --groove: rgb(52 60 48);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  height: 100vh;
+  overflow: hidden;
+  color: var(--plain);
+  background: var(--back) url("behind.png") center / cover;
+  image-rendering: pixelated;
+  font: 20px/28px Letters;
+  text-shadow: 2px 2px rgb(4 6 5);
+  user-select: none;
+  cursor: default;
+}
+
+header {
+  position: absolute;
+  top: 32px;
+  left: 44px;
+}
+
+h1 {
+  font: 80px/72px Letters;
+  text-shadow: 8px 8px rgb(4 6 5);
+}
+
+#version {
+  margin-top: 8px;
+  color: var(--dim);
+}
+
+#who {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  color: var(--dim);
+}
+
+/* What is new is on a screen like the terminal's. */
+#changes {
+  position: absolute;
+  top: 60px;
+  right: 32px;
+  width: 372px;
+  max-height: 268px;
+  overflow: hidden auto;
+  padding: 16px 18px;
+  color: var(--green);
+  background: rgb(6 20 12 / 94%);
+  border: 4px solid var(--groove);
+  text-shadow: none;
+  line-height: 24px;
+}
+
+#changes h2 {
+  margin-bottom: 10px;
+  color: var(--chosen);
+  font: inherit;
+}
+
+#changes li {
+  margin-bottom: 6px;
+  padding-left: 14px;
+  list-style: none;
+  background: linear-gradient(var(--green), var(--green)) 0 10px / 6px 4px no-repeat;
+}
+
+#changes::-webkit-scrollbar {
+  width: 8px;
+}
+
+#changes::-webkit-scrollbar-thumb {
+  background: var(--groove);
+}
+
+main {
+  position: absolute;
+  right: 44px;
+  bottom: 28px;
+  left: 44px;
+  min-height: 132px;
+}
+
+.row {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+#press {
+  min-width: 260px;
+  height: 64px;
+  padding: 0 24px;
+  color: var(--back);
+  font-size: 40px;
+  text-shadow: none;
+  background: var(--chosen);
+  border: 4px solid;
+  border-color: rgb(255 214 150) rgb(150 92 24) rgb(150 92 24) rgb(255 214 150);
+}
+
+#press:hover:enabled {
+  background: rgb(255 200 116);
+}
+
+#press:active:enabled {
+  border-color: rgb(150 92 24) rgb(255 214 150) rgb(255 214 150) rgb(150 92 24);
+}
+
+#press:disabled,
+#press.stops {
+  color: var(--plain);
+  background: var(--back);
+  border-color: var(--groove);
+}
+
+#press:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--plain);
+  outline-offset: 2px;
+}
+
+.quiet {
+  color: var(--dim);
+}
+
+.quiet:enabled:hover {
+  color: var(--chosen);
+}
+
+#news {
+  color: var(--green);
+}
+
+#news:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+#progress {
+  width: 100%;
+  height: 16px;
+  margin-top: 12px;
+  background: var(--back);
+  border: 4px solid var(--groove);
+}
+
+#progress div {
+  width: 0;
+  height: 100%;
+  background: var(--chosen);
+}
+
+#note {
+  min-height: 28px;
+  margin-top: 8px;
+}
+
+#note.bad {
+  color: var(--bad);
+}
