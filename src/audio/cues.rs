@@ -10,6 +10,8 @@ use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
 const FALLS: u32 = 550;
+/// Milliseconds from a shot until it has pushed a trigger forward again that does so.
+const PUSHED: u32 = 35;
 /// Steps from one breath of an enemy to the next, at rest and while it is after somebody.
 const BREATHES: [u64; 2] = [210, 150];
 /// Steps from one hum of the portal to the next. Each fades out while the next fades in.
@@ -333,7 +335,12 @@ impl Cues {
                     noise,
                     ..
                 } => {
-                    self.pulled = true;
+                    // A trigger that is pushed forward again clicks by itself, with each shot.
+                    self.pulled = !hands.is_pushed();
+                    if !self.pulled {
+                        let due = now.step + u64::from(steps(PUSHED));
+                        self.waiting.push((due, gun("trigger")));
+                    }
                     // The slide stays back only where there is a magazine.
                     let by_hand = guns.get(usize::from(weapon)).is_some_and(|gun| gun.by_hand);
                     let name = if last && !by_hand {
@@ -432,9 +439,14 @@ mod tests {
 
     /// What is heard, and at which step, when these commands are held for so many steps.
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
+        hear_with(guns.map(Gun::new), held)
+    }
+
+    fn hear_with(guns: [Gun; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
+        let folders = guns.each_ref().map(|gun| gun.folder);
         let kit = Kit {
             gloves: None,
-            weapons: guns.map(|gun| Some(Gun::new(gun))),
+            weapons: guns.map(Some),
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),
                 ("core:smg9_magazine", "core:9mm"),
@@ -445,7 +457,7 @@ mod tests {
             armour: Default::default(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
-        let sounding = guns.map(|gun| {
+        let sounding = folders.map(|gun| {
             let by_hand = gun.ends_with("bernard") || gun.ends_with("add");
             let shells = by_hand || gun.ends_with("saba");
             Sounding { by_hand, shells }
@@ -505,6 +517,18 @@ mod tests {
         assert_eq!(names(&heard), ["fire", "trigger", "brass"]);
         assert_eq!((heard[0].0, heard[1].0), (61, 71));
         assert_eq!(heard[2].0 - heard[0].0, 33);
+    }
+
+    /// It goes back and forth with every shot, though the finger stays where it is.
+    #[test]
+    fn a_dtt_clicks_with_every_shot() {
+        let held = [(NOTHING, 60), (FIRE, 11), (NOTHING, 3)];
+        let gun = Gun::new("weapons/smg9").with("trigger", "items/dtt");
+        let heard = hear_with([gun, Gun::new("weapons/g9")], &held);
+        let one = ["fire", "trigger"];
+        assert_eq!(names(&heard), [one, one, one].concat());
+        let at: Vec<_> = heard.iter().map(|(step, _)| *step).collect();
+        assert_eq!(at, [61, 63, 66, 68, 71, 73]);
     }
 
     #[test]

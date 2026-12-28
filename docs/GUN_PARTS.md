@@ -288,6 +288,7 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Mk16 trigger | aimed spread +12% | 80 g | Burst trigger, with its uneven pull (disputed) |
 | | NovaCain trigger | aimed spread -5% | 60 g | Single-stage, 5 lb |
 | | Giselle trigger | aimed spread -18% | 60 g | Geissele SSA-E X, two-stage, 3.5 lb |
+| | DTT | held on semi it goes on firing, at 80% of the rate, with kick +30%, aimed spread +80%, hip spread +30% | 80 g | Forced reset triggers. Also on the G9, the SMG9 and the HYNA |
 | Bolt | Gate bolt | | 330 g | Standard carrier |
 | | NovaCain bolt | time to close the bolt -7% | 330 g | Noveske. Its effect is a guess |
 | | Giselle bolt | kick -3% | 330 g | Geissele. Its effect is a guess |
@@ -302,7 +303,7 @@ the torch on the left; the slanted foregrip and the finger stop below.
 
 - **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
   quicker, and the Giselle's large bolt catch closes it quicker.
-- **No part changes how a rifle fires.** The Mk16's trigger on a Mk4 is only a worse trigger.
+- **Only the DTT changes how a rifle fires.** The Mk16's trigger on a Mk4 is only a worse trigger.
 - **Changed on purpose:** every receiver has the same buffer tube, handguards are a little shorter than the real ones so that
   none hides a muzzle, and the front sight tower is cut down to the rail, with the rest of it a part of the sights.
 - **Not possible yet:** the laser box, which is made for the right side, and there is no thirteenth place for it. The stocks
@@ -347,7 +348,7 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
   separate handguard, and a carrier of their own.
 - **Another barrel is another calibre.** With .300 Blackout, muzzle parts made for 5.56 do not fit, and 5.56 magazines
   have to be taken out first.
-- **Only single shots,** because the real ones are only sold so.
+- **Only single shots,** because the real ones are only sold so. The HYNA takes a DTT, and nothing was found for the Canis.
 - **Without a stock** the HYNA kicks much more. The Canis cannot lose its own, only the rest for the cheek.
 - **Changed on purpose:** barrels are swapped by hand, which owners of the first JAKL are not meant to do. Else there would be
   no second calibre.

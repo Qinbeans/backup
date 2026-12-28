@@ -444,6 +444,9 @@ an item has no model of its own but says which piece of the gun's it is:
   `front_on_handguard`. Parts bring those points, as they do `left` or `muzzle`.
 - **A gun with a `selector`** can have a piece and a clip of that name: at second N the lever is where it
   belongs in the Nth position, counted from 0.
+- **A trigger that each shot pushes forward again** has `"again": {"rate": 0.8, "recoil": 1.3, "hip": 1.3, "aimed": 1.8}`.
+  Held on `semi`, it goes on firing, at this part of the gun's rate, which is never more than 1. The others are what
+  it multiplies from the second shot of a pull on. Other modes stay as they are.
 - **A stock that folds** has `"folds": {"ms": 1100, "longer": -1, "changes": {"recoil": 1.6}}`: how long it takes,
   how many tiles longer the gun gets with the stock set the other way than it comes, and what that changes on
   top of the part's own `changes`. Guns come with the SMG9's stock open and the ADD's folded, so for the

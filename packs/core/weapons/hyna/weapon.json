@@ -35,7 +35,7 @@
     ],
     "trigger": [
       "core:hyna_trigger", "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger",
-      "core:giselle_trigger", "core:timmy_trigger"
+      "core:giselle_trigger", "core:timmy_trigger", "core:dtt"
     ],
     "bolt": ["core:hyna_bolt", "core:canis_bolt", "core:second_cut_bolt"],
     "charging_handle": ["core:hyna_handle", "core:canis_handle", "core:klaw_handle", "core:folding_handle"],

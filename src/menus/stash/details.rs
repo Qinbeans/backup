@@ -9,7 +9,7 @@ use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{
-    Ammo, Changes, Dot, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
+    Again, Ammo, Changes, Dot, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -306,13 +306,18 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Penetration", round.penetration.to_string()),
         number("Range", format!("{range:.0} m")),
         number("Rate", format!("{rate:.0} a min")),
-        number("Fires", fires(positions.copied())),
+        number("Fires", fires(positions.clone().copied())),
         number("Ready in", format!("{ready:.2} s")),
         number("Kick", format!("{kick:.1} deg")),
         number("Holds", format!("{holding}, {calibre}")),
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    let semi = positions.clone().any(|mode| *mode == Mode::Semi);
+    if let Some(again) = rules.again.filter(|_| semi) {
+        let rate = 60.0 / seconds(again.between_shots.max(1));
+        numbers.push(number("Held on semi", format!("{rate:.0} a min")));
+    }
     if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
         numbers.push(number("Dot", dot.size()));
     }
@@ -493,6 +498,31 @@ fn sees(dot: &Dot) -> Vec<Number> {
     numbers
 }
 
+/// What a trigger that is pushed forward again does while it is held on semi.
+fn held(again: Again) -> impl Iterator<Item = Number> {
+    let all = [
+        ("Held on semi", again.rate, " rate"),
+        ("Kick, held", again.recoil, ""),
+        ("Aimed, held", again.aimed, " spread"),
+        ("Hip, held", again.hip, " spread"),
+    ];
+    let shown = all.into_iter().enumerate();
+    shown.map(|(i, (what, by, of))| {
+        let percent = ((by - 1.0) * 100.0).round();
+        let tone = match i {
+            // Without it, there would be no more shots at all.
+            0 => Tone::Better,
+            _ if percent > 0.0 => Tone::Worse,
+            _ => Tone::Plain,
+        };
+        let value = match i {
+            0 => format!("{:.0}%{of}", by * 100.0),
+            _ => format!("{percent:+.0}%{of}"),
+        };
+        Number { what, value, tone }
+    })
+}
+
 /// Medicine, parts of guns, and whatever only has a description.
 fn plain(item: Item) -> Result<Details> {
     let mut numbers = Vec::new();
@@ -510,6 +540,9 @@ fn plain(item: Item) -> Result<Details> {
     }
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
+    }
+    if let Some(again) = item.again {
+        numbers.extend(held(again));
     }
     if let Some(shines) = item.shines {
         let seen = format!("{:+.0}% further", (shines.seen - 1.0) * 100.0);
@@ -720,6 +753,38 @@ pub mod tests {
         assert_eq!(value(&pipe, "To aim"), "+10%");
         assert_eq!(tone("To aim"), Tone::Worse);
         assert_eq!(tone("Aimed spread"), Tone::Better);
+    }
+
+    #[test]
+    fn a_trigger_that_is_held_says_what_it_does() {
+        let mut locker = one_of_each();
+        let dtt = details(&locker, "placeholder:dtt");
+        assert_eq!(value(&dtt, "Held on semi"), "80% rate");
+        assert_eq!(value(&dtt, "Kick, held"), "+30%");
+        assert!(dtt.about.to_lowercase().contains("double tap trigger"));
+        let fits = &dtt.fits[0].0;
+        assert!(fits.contains("Mk4") && fits.contains("G9"), "{fits}");
+        assert!(!fits.contains("Canis") && !fits.contains("Saba"), "{fits}");
+
+        let gun = find(&locker, "placeholder:mk4");
+        let shows = |locker: &Locker| {
+            let details = Details::of(locker, gun).unwrap().unwrap();
+            let held = details.numbers.iter().find(|n| n.what == "Held on semi");
+            held.map(|number| number.value.clone())
+        };
+        assert_eq!(shows(&locker), None);
+        let dtt = find(&locker, "placeholder:dtt");
+        let name = "trigger";
+        let mounts = &locker.catalogue.kind(&locker.stash.get(gun).unwrap().item);
+        assert!(
+            mounts
+                .unwrap()
+                .mounts
+                .iter()
+                .any(|mount| mount.name == name)
+        );
+        locker.stash.fit(dtt, gun, &locker.catalogue).unwrap();
+        assert_eq!(shows(&locker).as_deref(), Some("720 a min"));
     }
 
     #[test]

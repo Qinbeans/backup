@@ -35,6 +35,8 @@ pub struct Item {
     pub dot: Option<Dot>,
     /// If it can be switched on.
     pub shines: Option<Shines>,
+    /// If it is a trigger that each shot pushes forward again.
+    pub again: Option<Again>,
     #[serde(default)]
     pub changes: Changes,
     /// If its gun fires something else with it on: a barrel of another calibre.
@@ -95,6 +97,40 @@ impl Folds {
             recoil: percent(recoil),
             spread: [hip, aimed].map(percent),
         }
+    }
+}
+
+/// What holding a trigger that is pushed forward again on semi does, from the second shot on. Each
+/// is a part of what the gun does otherwise.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Again {
+    /// How fast it fires, compared with how fast the gun can. It is never faster.
+    pub rate: f32,
+    /// How much each shot kicks, and how far it strays from the hip and at the eye.
+    pub recoil: f32,
+    pub hip: f32,
+    pub aimed: f32,
+}
+
+impl Again {
+    fn check(self) -> Result<()> {
+        let rate = self.rate;
+        ensure!(
+            (0.1..=1.0).contains(&rate),
+            "rate is {rate}, and has to be from 0.1 to 1"
+        );
+        for (field, by) in [
+            ("recoil", self.recoil),
+            ("hip", self.hip),
+            ("aimed", self.aimed),
+        ] {
+            ensure!(
+                (0.1..=10.0).contains(&by),
+                "{field} is {by}, and has to be from 0.1 to 10"
+            );
+        }
+        Ok(())
     }
 }
 
@@ -513,6 +549,8 @@ impl Item {
         ensure!(is_named, "{shown}: id is not the folder's name");
         let changes = item.changes.check();
         changes.with_context(|| format!("{shown}: changes"))?;
+        let again = item.again.map_or(Ok(()), Again::check);
+        again.with_context(|| format!("{shown}: again"))?;
         ensure!(
             item.model.is_none() || item.part_of.is_none(),
             "{shown}: it is part_of a gun, and has a model too"

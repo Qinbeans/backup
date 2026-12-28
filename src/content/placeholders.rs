@@ -706,6 +706,15 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:dtt",
+        name: "DTT",
+        short: "DTT",
+        grams: 80,
+        color: [180, 140, 55],
+        model: Some("items/dtt"),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:big_mouth_funnel",
         name: "Big mouth funnel",
         short: "Funl",

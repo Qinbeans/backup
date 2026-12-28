@@ -27,7 +27,7 @@
     "handguard": ["core:smg9_handguard", "core:long_shroud", "core:short_shroud"],
     "stock": ["core:smg9_stock", "core:cheeky_stock", "core:trombone_stock"],
     "grip": ["core:smg9_grip", "core:hoagie_grip", "core:skinny_grip"],
-    "trigger": ["core:smg9_trigger", "core:timmy_trigger"],
+    "trigger": ["core:smg9_trigger", "core:timmy_trigger", "core:dtt"],
     "well": ["core:big_mouth_funnel"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],

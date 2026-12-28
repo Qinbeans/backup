@@ -36,6 +36,19 @@ pub struct Weapon {
     pub is_whole: bool,
     /// If its stock folds.
     pub fold: Option<Fold>,
+    /// If each shot pushes its trigger forward again.
+    pub again: Option<Again>,
+}
+
+/// A trigger that is pushed forward again by each shot, so that whoever keeps pulling it on semi
+/// fires again at once. This is what differs for the shots after the first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Again {
+    /// From one shot to the next.
+    pub between_shots: u16,
+    /// How much they kick, and how far they stray from the hip and at the eye, in percent.
+    pub recoil: u16,
+    pub spread: [u16; 2],
 }
 
 /// What a stock that folds does to its gun when it is set the other way: folded, or open if the
@@ -135,7 +148,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 31 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 35 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -165,10 +178,15 @@ impl Weapon {
             barrel,
             is_whole,
             fold,
+            again,
         } = self;
         let fold = fold.map_or([0; 6], |fold| {
             let [hip, aimed] = fold.spread;
             [fold.takes, fold.aim, fold.draw, fold.recoil, hip, aimed].map(u32::from)
+        });
+        let again = again.map_or([0; 4], |again| {
+            let [hip, aimed] = again.spread;
+            [again.between_shots, again.recoil, hip, aimed].map(u32::from)
         });
         let loading = match loading {
             Loading::Magazines {
@@ -208,9 +226,11 @@ impl Weapon {
             is_whole.into(),
         ];
         let mut all = [0; Self::NUMBERS];
-        let own = first.len() + fold.len();
+        let folds = first.len() + fold.len();
+        let own = folds + again.len();
         all[..first.len()].copy_from_slice(&first);
-        all[first.len()..own].copy_from_slice(&fold);
+        all[first.len()..folds].copy_from_slice(&fold);
+        all[folds..own].copy_from_slice(&again);
         let each = all[own..].chunks_exact_mut(Round::NUMBERS);
         for (place, round) in each.zip(rounds) {
             place.copy_from_slice(&round.map_or([0; Round::NUMBERS], Round::numbers));

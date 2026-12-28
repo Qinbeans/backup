@@ -73,6 +73,12 @@ to 10.
   gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
   Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
   begins ready to fire.
+- **A double tap trigger, the DTT, turns semi into something in between.** Each shot kicks the trigger forward
+  again, so whoever keeps pulling fires on, a fifth slower than the gun can, with 30% more kick and shots that
+  stray 80% further at the eye. The first shot of a pull is as good as ever, and letting go stops it at once. Turning
+  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. It goes on the G9, the
+  SMG9, the HYNA and the four rifles that share their parts. Raiders carry one now and then. Which real guns take one is in
+  [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
 - **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
   up, just as far as it has to, so that it never goes through anything. A long one needs more
   room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser

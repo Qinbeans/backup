@@ -101,6 +101,7 @@ fn loadout() -> Loadout {
         barrel: 0,
         is_whole: true,
         fold: None,
+        again: None,
         check: 60,
         settings: 1,
     };

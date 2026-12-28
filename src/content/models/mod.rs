@@ -473,6 +473,29 @@ mod tests {
         assert!(back.length() < 1e-3, "{back:?}");
     }
 
+    /// What takes the place of the trigger moves as that one does with each shot.
+    #[test]
+    fn a_dtt_goes_back_and_forth_on_every_gun_that_takes_one() {
+        for name in ["g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna"] {
+            let folder: &str = &format!("weapons/{name}");
+            let gun = Gun::new(folder.to_owned().leak()).with("trigger", "items/dtt");
+            let shape = Shape::of_gun(&gun).unwrap();
+            let trigger = shape.pieces.iter().find(|piece| piece.name == "trigger");
+            let own = Shape::load("items/dtt").unwrap();
+            assert_eq!(trigger.unwrap().model.size(), own.whole().size(), "{name}");
+            let clip = shape.clip("fire").unwrap();
+            let end = |seconds: f32| {
+                let moved = clip.moved("trigger", seconds).unwrap_or(Placed::AT_REST);
+                moved.put(Vec3::new(0.0, -5.0, 0.0)).z
+            };
+            assert!(end(clip.seconds() / 2.0) > 1.0, "{name}: pulled back");
+            assert!(
+                end(clip.seconds()).abs() < 1e-3,
+                "{name}: and forward again"
+            );
+        }
+    }
+
     #[test]
     fn a_magazine_looks_like_the_one_in_its_gun() {
         for name in ["g9", "smg9"] {

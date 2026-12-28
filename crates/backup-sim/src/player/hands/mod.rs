@@ -16,7 +16,7 @@ use crate::utils::angle::Turn;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
-pub use weapon::{Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
+pub use weapon::{Again, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
@@ -113,6 +113,8 @@ pub struct Hands {
     tapped: bool,
     /// Shots of a burst that are still to come from the last pull.
     burst: u8,
+    /// The last shot pushed the trigger forward again, and it is still being pulled.
+    pushed: bool,
     /// Steps for which that key has been held.
     held: u16,
     /// Steps until the gun, held aside to look at it or to load it, is back in line.
@@ -208,6 +210,7 @@ impl Hands {
             before: Pressed::default(),
             waiting: false,
             burst: 0,
+            pushed: false,
             tapped: false,
             held: 0,
             settling: 0,
@@ -320,6 +323,11 @@ impl Hands {
             return self.magazines.next(|m| weapon.takes(m), last);
         }
         self.loaded[usize::from(self.out)].magazine
+    }
+
+    /// Whether the last shot pushed the trigger forward again, against the finger on it.
+    pub fn is_pushed(&self) -> bool {
+        self.pushed
     }
 
     pub fn doing(&self) -> Option<Doing> {
@@ -442,6 +450,7 @@ impl Hands {
             before,
             waiting,
             burst,
+            pushed,
             tapped,
             held,
             settling,
@@ -484,7 +493,7 @@ impl Hands {
             .into_iter()
             .zip(0..)
             .map(|(is, n)| u32::from(*is) << n);
-        [fire, aiming, mode, waiting, tapped, lit]
+        [fire, aiming, mode, waiting, tapped, lit, pushed]
             .map(|is| u32::from(*is))
             .into_iter()
             .chain([looks.sum()])
@@ -774,6 +783,26 @@ mod tests {
         hands.carry(0, Some((changed, wrong)));
         let now = hands.loaded(0).unwrap();
         assert_eq!((now.chambered, now.magazine), (false, None));
+    }
+
+    #[test]
+    fn a_trigger_that_is_held_counts_for_the_checksum() {
+        let numbers = |hands: &Hands| hands.numbers().collect::<Vec<_>>();
+        let mut held = hands([Some(range::DOUBLE), None]);
+        steps(&mut held, DRAW, 0, false);
+        held.step(&range::FIRE, &mut Vec::new());
+        assert!(held.is_pushed());
+        let let_go = Hands {
+            pushed: false,
+            ..held
+        };
+        assert_ne!(numbers(&held), numbers(&let_go));
+        let plain = Weapon {
+            again: None,
+            ..range::DOUBLE
+        };
+        let [with, without] = [range::DOUBLE, plain].map(|gun| numbers(&hands([Some(gun), None])));
+        assert_ne!(with, without);
     }
 
     #[test]

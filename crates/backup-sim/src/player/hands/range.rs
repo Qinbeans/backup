@@ -1,6 +1,8 @@
 //! Guns and somebody to try them out, for tests.
 
-use super::{Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Shot, Weapon};
+use super::{
+    Again, Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Shot, Weapon,
+};
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
 
@@ -47,11 +49,27 @@ pub const PISTOL: Weapon = Weapon {
     barrel: 0,
     is_whole: true,
     fold: None,
+    again: None,
 };
 pub const AUTOMATIC: Weapon = Weapon {
     selector: [Some(Mode::Auto), Some(Mode::Semi), None, None],
     between_shots: 4,
     ..PISTOL
+};
+/// Whoever keeps pulling its trigger on semi fires again, not as fast as on auto.
+pub const DOUBLE: Weapon = Weapon {
+    selector: [
+        Some(Mode::Semi),
+        Some(Mode::Auto),
+        Some(Mode::Burst(2)),
+        Some(Mode::Safe),
+    ],
+    again: Some(Again {
+        between_shots: 6,
+        recoil: 150,
+        spread: [120, 200],
+    }),
+    ..AUTOMATIC
 };
 pub const PUMP: Weapon = Weapon {
     magazine: Magazine {
