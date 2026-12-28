@@ -29,6 +29,12 @@ friends or against rivals.
 | 7 | Launcher and public releases | An installed game updates itself to a new release, and survives a broken download |
 | v1 | | Phases 1 to 7 are done |
 
+## The next release
+
+**0.5.0, "Fury Over The Hills"**, is the first one that others can install: a demo that is played alone. Its number is
+the newest minor version when it comes out. It brings the Moor, a long map where snipers and
+hunters are after the player, and the rifles for it. The launcher is not needed for it.
+
 2a and 2b don't depend on each other and can run at the same time. Phase 3 needs 2a.
 Phase 4 can start on plain boxes, and takes real models as 2b produces them. Until phase 6
 goes online, the stash is a local file, for development only. Phases 6 and
