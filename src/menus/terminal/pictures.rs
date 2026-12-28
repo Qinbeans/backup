@@ -266,6 +266,7 @@ impl Pictures {
             session,
             counter,
             closely,
+            ..
         } = seen;
         let ready = session.here() && session.starting().is_none();
         let details = closely.pictures().filter(|_| ready);

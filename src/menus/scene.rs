@@ -8,7 +8,7 @@ use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
 use super::region::Region;
-use super::screens::{Screen, Tab, lounge, maps as places, terminal as computer};
+use super::screens::{Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Pictures, Points, Session};
@@ -205,6 +205,7 @@ impl Menu {
             session: &self.session,
             counter: &self.counter,
             closely: &self.closely,
+            points: &self.points,
         }
     }
 
@@ -274,7 +275,8 @@ impl Menu {
     fn kit(&mut self, input: &Input, width: f32, delta: f32) -> Vec<Words> {
         let is_character = self.pages.screen() == Screen::Terminal(Tab::Character);
         let stat = Stat::ALL.get(self.pages.selected()).copied();
-        self.points.at(stat.filter(|_| is_character));
+        let character = self.stage.character();
+        self.points.at(stat.filter(|_| is_character), &character);
         let Locker {
             stash, catalogue, ..
         } = &mut self.locker;
@@ -329,11 +331,6 @@ impl Menu {
                 return words;
             }
             Screen::Maps(_) => self.pages.say(places::lines(self.pages.selected())),
-            Screen::Terminal(Tab::Character) => {
-                let said = self.points.said();
-                self.pages
-                    .say(computer::level(&self.stage.character(), said));
-            }
             _ => {}
         }
         // Not on the stash screen: nothing can be held, and there are no tiles.
@@ -480,6 +477,7 @@ impl SceneBehavior for Menu {
                     session: &self.session,
                     counter: &self.counter,
                     closely: &self.closely,
+                    points: &self.points,
                 };
                 let about = (&character, self.locker.money, &*help);
                 terminal.show(seen, about, writing, width, self.time);
@@ -496,6 +494,7 @@ impl SceneBehavior for Menu {
             session: &self.session,
             counter: &self.counter,
             closely: &self.closely,
+            points: &self.points,
         };
         if let Err(error) = self.pictures.update(seen, self.time, manager) {
             self.stage.fail(error);

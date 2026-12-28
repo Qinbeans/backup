@@ -4,6 +4,7 @@ use beam::{Color, Scene};
 use super::closely::Closely;
 use super::layout::{self, FOOT, TABS_TOP};
 use super::pen::{AMBER, DARK, FAINT, GREEN, Pen};
+use super::points::Points;
 use super::session::{START_UP, Session};
 use super::{character, desk, foot, people, pictures};
 use crate::content::traders::MONEY;
@@ -25,6 +26,7 @@ pub struct Seen<'a> {
     pub session: &'a Session,
     pub counter: &'a Counter,
     pub closely: &'a Closely,
+    pub points: &'a Points,
 }
 
 /// The picture on the glass. Some of it is below the words and some above, so that has to
@@ -37,17 +39,23 @@ pub struct View {
 /// A click on words that stand for a key is as good as that key. Returns the type on a trader's list
 /// that was clicked.
 pub fn clicks(seen: Seen, input: &mut Input) -> Option<usize> {
-    let Seen { pages, counter, .. } = seen;
+    let Seen {
+        pages,
+        counter,
+        points,
+        ..
+    } = seen;
     if !input.click || !pages.screen().in_terminal() {
         return None;
     }
     let (x, y) = input.pointer;
     let at = (x - layout::shift(input.width), y);
     let in_details = seen.closely.is_open();
-    foot::click(&foot::hints(pages, counter, in_details), at, input);
+    foot::click(&foot::hints(pages, counter, points, in_details), at, input);
     if in_details {
         return None;
     }
+    character::click(pages, points, at, input);
     desk::click(pages, counter, at, input)
 }
 
@@ -89,6 +97,7 @@ impl View {
             session,
             counter,
             closely,
+            points,
         } = seen;
         if !session.here() {
             return;
@@ -125,11 +134,12 @@ impl View {
                 Screen::Buy(_) | Screen::Sell(_) => {
                     desk::show(&mut pen, pages, counter, closely.known(), money);
                 }
-                Screen::Terminal(Tab::Character) => character::stats(&mut pen, pages, character),
-                Screen::Records => character::records(&mut pen, pages, character),
+                Screen::Terminal(Tab::Character) => {
+                    character::show(&mut pen, pages, character, points);
+                }
                 _ => lines(&mut pen, pages),
             }
-            let hints = foot::hints(pages, counter, closely.is_open());
+            let hints = foot::hints(pages, counter, points, closely.is_open());
             (foot::show(&mut pen, &hints) + 3.0, FOOT)
         };
         if time.fract() < 0.6 {

@@ -926,12 +926,14 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
-  it back, so it is asked about once more. The first level needs 100 experience, and each one after it
+  it back, so Enter, or the button below the stats, asks once more. A click on a stat only chooses it.
+  Beside each is a box for every point that it can have, and below what it does now and with one more. The first level needs 100 experience, and each one after it
   100 more than the last.
 - **Experience comes from kills.** How much is in the enemy's own file.
 - **Every kilogram too many costs 3% of one's speed,** down to half. The lounge and the stash show
   what one carries. The numbers are a first try, to be balanced by playing.
-- **Records** are one step further: raids, escapes, deaths, kills, things looted, distance, time.
+- **Records** are at the foot of the same page: raids and escapes, deaths, kills, distance, things
+  looted, time.
 - Dying takes neither experience nor points.
 
 ## How it is built

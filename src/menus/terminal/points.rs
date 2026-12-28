@@ -7,22 +7,35 @@ use backup_sim::character::{Character, Stat, Stats};
 #[derive(Debug, Default)]
 pub struct Points {
     asked: Option<Stat>,
+    /// Whether a point can go into the chosen one.
+    can: bool,
+}
+
+/// Whether there is a point, and room for it.
+fn can(stat: Stat, character: &Character) -> bool {
+    character.points() > 0 && character.stats().get(stat) < Stats::MOST
 }
 
 impl Points {
     /// Which stat is chosen now, if they are shown. Going elsewhere takes back the first of two
     /// choices.
-    pub fn at(&mut self, stat: Option<Stat>) {
+    pub fn at(&mut self, stat: Option<Stat>, character: &Character) {
+        self.can = stat.is_some_and(|stat| can(stat, character));
         self.asked = self.asked.filter(|asked| Some(*asked) == stat);
     }
 
     /// Whether a point goes into this now: the second time that it is chosen, if there is a point
     /// and room for it.
     pub fn choose(&mut self, stat: Stat, character: &Character) -> bool {
-        let can = character.points() > 0 && character.stats().get(stat) < Stats::MOST;
+        let can = can(stat, character);
         let again = self.asked == Some(stat);
         self.asked = (can && !again).then_some(stat);
         can && again
+    }
+
+    /// Whether a point can go into the chosen stat.
+    pub fn can(&self) -> bool {
+        self.can
     }
 
     /// Said while it waits.
@@ -46,14 +59,15 @@ mod tests {
         assert_eq!(points.said(), Some("AGAIN TO SPEND IT"));
         // Another one, or looking elsewhere, begins anew.
         assert!(!points.choose(Stat::Stamina, &character));
-        points.at(Some(Stat::Agility));
+        points.at(Some(Stat::Agility), &character);
+        assert!(points.can());
         assert_eq!(points.said(), None);
         assert!(!points.choose(Stat::Stamina, &character));
-        points.at(Some(Stat::Stamina));
+        points.at(Some(Stat::Stamina), &character);
         assert!(points.choose(Stat::Stamina, &character));
         assert_eq!(points.said(), None);
         points.choose(Stat::Stamina, &character);
-        points.at(None);
+        points.at(None, &character);
         assert_eq!(points.said(), None, "the tab was left");
     }
 

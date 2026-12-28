@@ -2,10 +2,11 @@
 
 use super::layout::{self, Area};
 use super::pen::{FAINT, GREEN, Pen};
+use super::points::Points;
 use crate::menus::input::Input;
 use crate::menus::letters::width;
 use crate::menus::pages::Pages;
-use crate::menus::screens::{Row, Screen, Tab};
+use crate::menus::screens::{Screen, Tab};
 use crate::menus::shop::Counter;
 
 /// Between a key and what it does, and between that and the next one.
@@ -31,7 +32,7 @@ pub struct Hint {
 }
 
 /// What can be done now.
-pub fn hints(pages: &Pages, counter: &Counter, in_details: bool) -> Vec<Hint> {
+pub fn hints(pages: &Pages, counter: &Counter, points: &Points, in_details: bool) -> Vec<Hint> {
     let hint = |key, words, does| Hint { key, words, does };
     let mut hints = vec![hint("ESC", "back", Does::Back)];
     let more = match in_details {
@@ -41,12 +42,8 @@ pub fn hints(pages: &Pages, counter: &Counter, in_details: bool) -> Vec<Hint> {
     let chosen = counter.offers().get(pages.selected());
     match (pages.screen(), chosen) {
         (Screen::Terminal(Tab::Traders), _) => hints.push(hint("ENTER", "open", Does::Choose)),
-        (Screen::Terminal(Tab::Character), _) => {
-            let words = match pages.page().rows.get(pages.selected()) {
-                Some(Row::Choice(_, crate::menus::screens::Act::Spend(_))) => "spend",
-                _ => "choose",
-            };
-            hints.push(hint("ENTER", words, Does::Choose));
+        (Screen::Terminal(Tab::Character), _) if points.can() => {
+            hints.push(hint("ENTER", "spend", Does::Choose));
         }
         (Screen::Buy(_), Some(_)) => {
             hints.push(hint("ENTER", "buy", Does::Choose));

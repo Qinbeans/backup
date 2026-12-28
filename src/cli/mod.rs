@@ -123,8 +123,6 @@ enum Opening {
     Sell,
     Market,
     Character,
-    /// What the player has done so far
-    Records,
     Settings,
     Interface,
     Sound,
@@ -167,9 +165,6 @@ impl Opening {
             Self::Sell => path.extend([Screen::Terminal(Tab::Traders), Screen::Sell(1)]),
             Self::Market => path.push(Screen::Terminal(Tab::Market)),
             Self::Character => path.push(Screen::Terminal(Tab::Character)),
-            Self::Records => {
-                path.extend([Screen::Terminal(Tab::Character), Screen::Records]);
-            }
             Self::Settings => path.push(Screen::Settings),
             Self::Interface => path.extend([Screen::Settings, Screen::Interface]),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),

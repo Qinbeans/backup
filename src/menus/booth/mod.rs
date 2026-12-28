@@ -51,7 +51,7 @@ fn place(screen: Screen) -> Place {
         Screen::Settings | Screen::Interface | Screen::Sound | Screen::Keys | Screen::Binds(_) => {
             (4.6, 4.55, 9.9, -108.0, -3.0)
         }
-        Screen::Terminal(_) | Screen::Records | Screen::Buy(_) | Screen::Sell(_) => {
+        Screen::Terminal(_) | Screen::Buy(_) | Screen::Sell(_) => {
             (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0)
         }
         Screen::Workshop | Screen::Workbench | Screen::Wip(_) | Screen::Apart(_) => {

@@ -259,7 +259,7 @@ fn beside(pen: &mut Pen, known: &Known, is_buying: bool, money: u32) {
 mod tests {
     use super::*;
     use crate::menus::screens::Tab;
-    use crate::menus::terminal::foot;
+    use crate::menus::terminal::{Points, foot};
     use crate::storage::stash::Locker;
 
     /// What a click there does, and the type that it chooses.
@@ -269,7 +269,11 @@ mod tests {
             ..Input::default()
         };
         let point = (area.x + 3.0, area.y + 3.0);
-        foot::click(&foot::hints(pages, counter, false), point, &mut input);
+        foot::click(
+            &foot::hints(pages, counter, &Points::default(), false),
+            point,
+            &mut input,
+        );
         let type_ = click(pages, counter, point, &mut input);
         (input, type_)
     }

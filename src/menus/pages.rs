@@ -48,7 +48,7 @@ pub struct Pages {
     open: Vec<(Screen, usize)>,
     /// The first row that is seen of a list that is too long for the glass.
     scroll: usize,
-    /// The row of a trader's list that was chosen with a click. Another one there is meant.
+    /// The row that was chosen with a click, where only another one there is meant.
     clicked: Option<usize>,
     /// Where each of those lists was left: the chosen row, and the first that was seen.
     left: Vec<(Screen, usize, usize)>,
@@ -363,14 +363,14 @@ impl Pages {
         self.clicked = self.clicked.filter(|clicked| *clicked == row);
     }
 
-    /// Choose a row with a click. Returns whether that is meant: on a trader's list, only if it was
-    /// chosen with a click before.
+    /// Choose a row with a click. Returns whether that is meant: where money or a point goes, only if
+    /// it was chosen with a click before.
     fn click(&mut self, row: usize) -> bool {
-        let is_deal = matches!(self.page.rows.get(row), Some(Row::Deal(_)));
+        let is_first = self.page.rows.get(row).is_some_and(Row::is_chosen_first);
         let again = self.clicked == Some(row);
         self.select(row);
         self.clicked = Some(row);
-        !is_deal || again
+        !is_first || again
     }
 
     /// The pointer is there now, and chooses nothing until it moves on.
@@ -419,7 +419,7 @@ impl Pages {
         if let Some(row) = under {
             if input.click {
                 clicked = self.click(row);
-            } else if moved && !matches!(self.page.rows[row], Row::Deal(_)) {
+            } else if moved && !self.page.rows[row].is_chosen_first() {
                 self.select(row);
             }
         }
@@ -932,12 +932,26 @@ mod tests {
             pages.update(&key(false));
             let spend = Some(Outcome::Spend(Stat::Agility));
             assert_eq!(choose(&mut pages, "AGILITY"), spend);
-            let records = Some(Outcome::Opened(Screen::Records));
-            assert_eq!(choose(&mut pages, "RECORDS"), records);
-            assert_eq!(pages.update(&back), Some(Outcome::Opened(character)));
             let main = Some(Outcome::Opened(Screen::Main));
             assert_eq!(pages.update(&back), main, "in one step");
         }
+    }
+
+    /// The button that spends a point is below all of them.
+    #[test]
+    fn a_pointer_on_its_way_chooses_no_stat() {
+        let mut pages = Pages::new(&[Screen::Main, Screen::Terminal(Tab::Character)]);
+        let at = |pages: &Pages, row: usize| (pages.left() + 20.0, pages.row_top(row) + 6.0);
+        let there = at(&pages, 3);
+        assert_eq!(pages.update(&press(|input| input.pointer = there)), None);
+        assert_eq!(pages.selected(), 0);
+        let click = press(|input| (input.pointer, input.click) = (there, true));
+        assert_eq!(pages.update(&click), None, "it only chooses");
+        assert_eq!(pages.selected(), 3);
+        let below = at(&pages, 4);
+        assert_eq!(pages.update(&press(|input| input.pointer = below)), None);
+        assert_eq!(pages.selected(), 3);
+        assert_eq!(pages.update(&click), Some(Outcome::Spend(Stat::Stamina)));
     }
 
     /// The list of what one trader sells, this long.

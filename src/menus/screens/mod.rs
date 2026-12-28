@@ -64,8 +64,6 @@ pub enum Screen {
     Stash,
     /// The booth's computer.
     Terminal(Tab),
-    /// In it, what the player has done so far.
-    Records,
     /// What a trader in it sells, by their place in the list.
     Buy(usize),
     /// What that one takes of what lies in the stash.
@@ -166,7 +164,6 @@ impl Screen {
         match self {
             Self::Terminal(tab) => Some(tab),
             Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
-            Self::Records => Some(Tab::Character),
             _ => None,
         }
     }
@@ -198,7 +195,6 @@ impl Screen {
             Self::Workbench => workbench::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
-            Self::Records => terminal::records(),
             Self::Buy(_) | Self::Sell(_) => terminal::deals(),
             Self::Settings => settings::page(),
             Self::Interface => settings::interface_page(),
@@ -230,7 +226,6 @@ impl Screen {
             Self::Terminal(Tab::Traders) => "terminal_traders",
             Self::Terminal(Tab::Market) => "terminal_market",
             Self::Terminal(Tab::Character) => "terminal_character",
-            Self::Records => "terminal_records",
             Self::Buy(_) => "terminal_buy",
             Self::Sell(_) => "terminal_sell",
             Self::Settings => "settings",
@@ -257,6 +252,12 @@ impl Row {
             Self::Bind(action) => action.label(),
             Self::Deal(_) => "",
         }
+    }
+
+    /// Whether a click only chooses it, because money or a point goes with it. The pointer does not
+    /// even do that, on its way to a button.
+    pub fn is_chosen_first(&self) -> bool {
+        matches!(self, Self::Deal(_) | Self::Choice(_, Act::Spend(_)))
     }
 
     pub fn value(self, settings: &Settings) -> Option<String> {
