@@ -83,7 +83,9 @@ def in_files(folder):
 
 def native(target):
     """What the engine fetches and builds: name and texts."""
-    found = sorted(target.glob("release/build/beam-engine-*/out/build/_deps"))
+    # Newer versions of Cargo have a folder for each package, with one for each build in it.
+    folders = "beam-engine-*", "beam-engine/*"
+    found = [p for f in folders for p in target.glob(f"release/build/{f}/out/build/_deps")]
     if not found:
         sys.exit("the engine is not built in " + str(target))
     deps = max(found, key=lambda path: path.stat().st_mtime)
