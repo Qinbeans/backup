@@ -160,26 +160,8 @@ parts = [
 ]
 
 
-def with_hands(parts):
-    """The gloves become parts of their own, which turn at the wrist."""
-    out = []
-    for part in parts:
-        out.append(part)
-        if not part.name.startswith("forearm"):
-            continue
-        side = part.name.split("_")[1]
-        x = int(part.joint[0])
-        own = Part(f"hand_{side}", part.low, (part.high[0], part.high[1], WRIST), (x, 0, WRIST), part.name, part.points)
-        own.cells[:] = part.cells[:, :, :WRIST - part.low[2]]
-        part.cells = part.cells[:, :, WRIST - part.low[2]:]
-        part.low = np.array([*part.low[:2], WRIST])
-        part.points = {}
-        out.append(own)
-    return out
-
-
-WRIST, HAND = 27, 24
-parts = with_hands(parts)
+WRIST, HAND = b.WRIST, 24
+parts = b.with_hands(parts, "support")
 
 # Both hands on the gun, which the right one holds by its grip and the left one from below. Where
 # the gun is says where the arms are: the grip, beside the right shoulder and ahead of it, in voxels

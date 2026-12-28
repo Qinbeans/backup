@@ -1,0 +1,9 @@
+{
+  "id": "dark_gloves",
+  "name": "Dark gloves",
+  "description": "Thin, black and quiet. Whoever wore them did not want to leave a mark.",
+  "price": 90,
+  "tags": ["clothes"],
+  "model": "dark_gloves.vox",
+  "hands": "dark_gloves"
+}

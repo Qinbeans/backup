@@ -61,7 +61,9 @@ to 10.
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
-  T looks the gun over, one side and then the other. Aiming or firing breaks off either one
+  T looks the gun over, one side and then the other. A long one changes hands on the way, so
+  that the hand at the grip is always on its own side, and back again; a pistol stays in the
+  right one. Aiming or firing breaks off either one
   smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
   gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
   gun has the ones that the real one has, safe included, and begins in the first that fires.
@@ -446,7 +448,8 @@ smoothly: only firing and characters step.
 | World | Lift, shutters, vents, fans, lamps | Clips |
 
 - **Your arms look like everybody's:** as blocky as the bandits, in the same overalls. Hands are bare
-  until one puts gloves on (to come).
+  until one puts gloves on, which are bought or taken from others, and then one sees those. The
+  hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
 - **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
   the warning. A limp shows which leg to finish.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and

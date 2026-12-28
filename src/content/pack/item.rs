@@ -35,6 +35,8 @@ pub struct Item {
     pub changes: Changes,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
+    /// If it is worn on the hands: the folder in `arms` with how they look in it.
+    pub hands: Option<String>,
     /// If it helps whoever is hurt. It is used up then.
     pub medicine: Option<Medicine>,
 }
@@ -263,6 +265,14 @@ impl Item {
         ensure!(stops <= 100, "{shown}: armour.stops is over 100");
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);
         ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
+        if let Some(hands) = &item.hands {
+            let looks = paths::core_pack()?.join("arms").join(hands);
+            let is_name = !hands.contains(['/', '\\', '.']);
+            ensure!(
+                is_name && looks.is_dir(),
+                "{shown}: hands: there is no arms/{hands}"
+            );
+        }
         if let Some(model) = &item.model {
             file::beside(&path, model).with_context(|| format!("{shown}: model"))?;
         }

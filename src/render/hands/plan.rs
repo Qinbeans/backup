@@ -124,6 +124,13 @@ impl Plan {
         })
     }
 
+    /// Whether the other hand has no place of its own on it: it goes around the first one.
+    pub fn is_short(&self) -> bool {
+        /// So near to the grip, in metres, there is no room for it.
+        const NEAR: f32 = 0.09;
+        self.point("support").unwrap_or_default().length() < NEAR
+    }
+
     /// From its muzzle to its other end, in metres.
     pub fn length(&self) -> f32 {
         self.shape.size[2] as f32 * VOXEL

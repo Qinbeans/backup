@@ -277,6 +277,9 @@ impl Locker {
                 .filter_map(|slot| self.worn(slot).filter(|id| !known.contains(id)))
                 .filter_map(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model)
                 .collect(),
+            gloves: self
+                .worn(Slot::Gloves)
+                .and_then(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model),
             ..Kit::default()
         }
     }

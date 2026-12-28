@@ -676,6 +676,28 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:work_gloves",
+        name: "Work gloves",
+        short: "Glov",
+        grams: 180,
+        color: [104, 84, 54],
+        model: Some("items/work_gloves"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Gloves),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:dark_gloves",
+        name: "Dark gloves",
+        short: "Glov",
+        grams: 140,
+        color: [56, 58, 62],
+        model: Some("items/dark_gloves"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Gloves),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:heavy_helmet",
         name: "Heavy helmet",
         short: "Helm",

@@ -209,7 +209,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         (0..MOST_ENEMIES).map(new)
     });
     let creatures = creatures.collect::<Result<Vec<_>>>()?;
-    let hands = Hands::new(&kit.weapons, manager)?;
+    let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
     let sounds = Sounds::new(&kit.weapons, cast.as_ref(), stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
@@ -420,6 +420,7 @@ impl Playing {
             let Stock { magazines, shells } = stock?;
             self.raid.restock(magazines, shells, inside?);
             self.raid.wear(found.kit.rules()?.armour);
+            self.hands.wear(found.kit.gloves, manager)?;
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
         });

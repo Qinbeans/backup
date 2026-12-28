@@ -6,7 +6,8 @@
   "says": ["Shiny, rusty, I take it all.", "Do not say where it was."],
   "sells": [
     "core:hard_hat", "core:helmet", "core:combat_helmet", "core:padded_jacket",
-    "core:soft_vest", "core:vest", "core:plate_carrier", "core:backpack"
+    "core:soft_vest", "core:vest", "core:plate_carrier", "core:backpack",
+    "core:work_gloves", "core:dark_gloves"
   ],
   "buys": "*",
   "asks": 110,

@@ -9,7 +9,8 @@
   "tint": [0.75, 0.82, 0.95],
   "wears": [
     {"item": "core:hard_hat", "part": "hard_hat", "loot": 70},
-    {"item": "core:padded_jacket", "part": "padded_jacket", "loot": 75}
+    {"item": "core:padded_jacket", "part": "padded_jacket", "loot": 75},
+    {"item": "core:work_gloves", "part": "gloves", "loot": 35}
   ],
   "equipped": {
     "item": "core:wrench",
@@ -32,7 +33,7 @@
   "limbs": {
     "head": ["head"],
     "torso": ["torso"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right", "hand_left", "hand_right"],
     "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
   },
   "moves": {
