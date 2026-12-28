@@ -4,7 +4,7 @@ and darker than they look, because the light in the menu is strong. The magazine
 the hands are pieces of the guns.
 
 `round` is one round by itself, to be turned around when it is looked at closely. It lies along +y,
-nose ahead, and its voxels are 0.5 mm for 9 mm and 5.56, and 0.7 mm for shells."""
+nose ahead, and its voxels are 0.7 mm for shells and 0.5 mm for all others."""
 import json
 import math
 import struct
@@ -17,6 +17,7 @@ STEEL, EDGE, LIP = (20, 23, 28), (36, 41, 48), (78, 84, 90)
 CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
 ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
 RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14)}
+SHORT_RIFLE = {"300_blk": (150, 78, 40), "300_blk_copper": (198, 74, 52), "300_blk_subsonic": (112, 60, 190)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
@@ -96,7 +97,12 @@ RIFLE_BULLETS = {
     "5_56_green_tip": (25, 0.7, COPPER, (52, 138, 56), 9),
     "5_56_armour_piercing": (25, 0.6, (70, 74, 82), (196, 34, 28), 9),
     "5_56_open_tip": (26, 1.6, COPPER, (226, 120, 30), 6),
+    "300_blk": (40, 0.8, COPPER, COPPER, 0),
+    "300_blk_copper": (43, 1.3, (202, 96, 58), (38, 92, 168), 8),
+    "300_blk_subsonic": (45, 2.4, (122, 78, 176), (122, 78, 176), 0),
 }
+# How long the brass is, where its shoulder begins and ends, how wide its neck is, and how wide the bullet.
+RIFLE_CASES = {"5_56": (90, 70, 77, 6.4, 5.4), "300_blk": (70, 56, 60, 8.5, 7.7)}
 
 
 def grain(color, *at):
@@ -136,23 +142,24 @@ def nine(name):
 
 
 def rifle(name):
-    """45 mm of brass with a shoulder and a neck, and a long pointed bullet."""
+    """Brass with a shoulder and a neck, 45 or 35 mm of it, and a long pointed bullet."""
     out, end, jacket, tip, tipped = RIFLE_BULLETS[name]
-    case, rim, body, neck = 90, 9.6, 9.4, 6.4
+    case, shoulder, narrow, neck, wide = RIFLE_CASES["300_blk" if name in SHORT_RIFLE else "5_56"]
+    rim, body = 9.6, 9.4
 
     def radius(y):
         if y < 3:
             return 0, rim
         if y < 6:
             return 0, rim - 1.8  # the groove for the extractor
-        if y < 70:
-            return 0, body - 0.4 * y / 70
-        if y < 77:
-            return 0, body - 0.4 - (body - 0.4 - neck) * (y - 70) / 7
+        if y < shoulder:
+            return 0, body - 0.4 * y / shoulder
+        if y < narrow:
+            return 0, body - 0.4 - (body - 0.4 - neck) * (y - shoulder) / (narrow - shoulder)
         if y < case:
             return 0, neck
         along = (y - case + 0.5) / out
-        return (0.8 if name.endswith("open_tip") and along > 0.8 else 0), end + (5.4 - end) * (1 - along**1.7)
+        return (0.8 if name.endswith("open_tip") and along > 0.8 else 0), end + (wide - end) * (1 - along**(2.6 if name.endswith("subsonic") else 1.7))
 
     def color(y, share, angle):
         if y == 0:
@@ -160,7 +167,7 @@ def rifle(name):
                 return bright(NICKEL, 0.6) if share > 0.38 else NICKEL
             return CASE if share < 0.93 else bright(CASE, 0.8)
         if y < case:
-            by = 0.72 if y in (3, 4, 5) else 0.86 if 68 <= y < 78 else 0.8 if y == case - 1 else 1.0
+            by = 0.72 if y in (3, 4, 5) else 0.86 if shoulder - 2 <= y <= narrow else 0.8 if y == case - 1 else 1.0
             return grain(bright(CASE, by), y // 4, round(angle * 2))
         return grain(tip if y >= case + out - tipped else jacket, y // 2, round(angle * 2))
 
@@ -208,10 +215,10 @@ def main(pack):
         middle = 5.5 if bend else 4.5
         save(pack / "magazines" / name / "tile", magazine(high, bend), steel, {"round": [1, middle, high - 2]})
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
-    for name, tip in (ROUNDS | RIFLE).items():
+    for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         # Rifle rounds stand higher in their box, and the one on a magazine is longer and thinner.
-        is_long = name in RIFLE
+        is_long = name in RIFLE | SHORT_RIFLE
         rows = ["T.T.T.T.T", *(["t.t.t.t.t"] * (1 + is_long)), "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * (4 - is_long), "CCCCCCCCC"]
         save(pack / "ammo" / name / "tile", rows, colors)
         save(pack / "ammo" / name / "tile_round", ["BBBB....", "bbbbbttt"] if is_long else ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 4 if is_long else 3.5, 0]})

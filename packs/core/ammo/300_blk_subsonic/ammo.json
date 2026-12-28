@@ -1,0 +1,19 @@
+{
+  "_": "220 grains, slower than sound.",
+  "id": "300_blk_subsonic",
+  "name": "300 BLK subsonic",
+  "description": "Twice as heavy and half as fast. No crack: with a silencer hardly anything is heard.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 240,
+  "calibre": "core:300_blk",
+  "pellets": 1,
+  "damage": 50,
+  "penetration": 18,
+  "speed": 308,
+  "pattern": 1.0,
+  "recoil": 1.05,
+  "loud": 0.95,
+  "stack": 40
+}

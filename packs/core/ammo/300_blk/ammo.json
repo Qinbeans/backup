@@ -1,0 +1,19 @@
+{
+  "_": "The usual .300 Blackout, 125 grains. Speeds are those from a 14.5 inch barrel.",
+  "id": "300_blk",
+  "name": "300 BLK ball",
+  "description": "Wide and heavy, from the same magazine as 5.56. Hits harder, kicks harder, drops sooner.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 170,
+  "calibre": "core:300_blk",
+  "pellets": 1,
+  "damage": 60,
+  "penetration": 26,
+  "speed": 665,
+  "pattern": 1.0,
+  "recoil": 1.25,
+  "loud": 1.2,
+  "stack": 40
+}
