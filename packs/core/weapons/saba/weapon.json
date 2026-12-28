@@ -19,7 +19,8 @@
   "check_ms": 1700,
   "handling": {"held": [0.116, -0.170, -0.360], "eye": 0.31, "raise_ms": 390, "draw_ms": 800, "stow_ms": 550},
   "places": {
-    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:maelstrom_hit_eagle"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "barrel": ["core:saba_barrel", "core:saba_pipe"],
     "muzzle": ["core:saba_brake"],
     "handguard": ["core:saba_handguard", "core:saba_rail_guard"],

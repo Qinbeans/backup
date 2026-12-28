@@ -234,11 +234,16 @@ numbers are a proposal. Armour decides which one wants.
 - **Plates only cover the side they are on**, front or back, and what is behind them, such as soft
   armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
   worth less.
-- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
+  do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
+  a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
+  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
+  round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
+  matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
-  with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
-  know where you are anyway.
+  with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. Whoever is
+  hit knows of it all the same, and raiders know where you are anyway.
 - **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
@@ -479,6 +484,13 @@ All of them are people, or were. Each is told apart by its outline and by what o
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
 - **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
 
+**Friendly fire** (decided): shots and flames hurt whoever is in the way.
+
+- **Nobody begins to shoot with a friend in front of them.** They come closer first. But who walks into a burst
+  is hit, and so is who stands where a shot goes that misses you. Get them into each other's way.
+- **It is nobody's kill:** no experience, but what they had can be taken.
+- **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
+
 ### The Forest
 
 A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
@@ -574,8 +586,10 @@ corner says so.
 | Eyeotek holo | 1 MOA in a ring of 68 | ring and dot, dot only |
 | Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
+| Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
 
-- **The scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
+- **A scope needs a mount,** a part of its own. There is a quick one, a steady one and a high one.
+- **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 

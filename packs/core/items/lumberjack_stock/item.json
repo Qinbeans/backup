@@ -1,0 +1,10 @@
+{
+  "id": "lumberjack_stock",
+  "name": "Lumberjack stock",
+  "description": "Wood, from when guns had some. It does not fold, and it does not have to.",
+  "price": 190,
+  "tags": ["attachment"],
+  "model": "lumberjack_stock.vox",
+  "longer": 1,
+  "changes": {"recoil": 0.74, "hip": 0.95, "aimed": 0.72, "raise_ms": 1.12, "draw_ms": 1.14}
+}

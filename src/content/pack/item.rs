@@ -31,6 +31,12 @@ pub struct Item {
     pub part_of: Option<PartOf>,
     /// If it is a stock that folds.
     pub folds: Option<Folds>,
+    /// How many tiles longer its gun is with it.
+    #[serde(default)]
+    pub longer: u8,
+    /// If it goes on a tube under a barrel: how many more shells there is room for.
+    #[serde(default)]
+    pub more_shells: u8,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
     /// If it can be switched on.
@@ -456,6 +462,9 @@ pub struct Changes {
     pub flash: f32,
     /// How fast what is fired leaves it.
     pub speed: f32,
+    /// How far the pellets of a shell spread, and how many times wider than high.
+    pub pattern: f32,
+    pub flat: f32,
 }
 
 impl Default for Changes {
@@ -472,6 +481,8 @@ impl Default for Changes {
             loud: 1.0,
             flash: 1.0,
             speed: 1.0,
+            pattern: 1.0,
+            flat: 1.0,
         }
     }
 }
@@ -493,7 +504,7 @@ impl Changes {
         Ok(())
     }
 
-    fn all(&self) -> [(&'static str, f32); 11] {
+    fn all(&self) -> [(&'static str, f32); 13] {
         [
             ("shell_ms", self.shell_ms),
             ("magazine_ms", self.magazine_ms),
@@ -506,6 +517,8 @@ impl Changes {
             ("loud", self.loud),
             ("flash", self.flash),
             ("speed", self.speed),
+            ("pattern", self.pattern),
+            ("flat", self.flat),
         ]
     }
 
@@ -523,6 +536,8 @@ impl Changes {
             loud: all.loud * more.loud,
             flash: all.flash * more.flash,
             speed: all.speed * more.speed,
+            pattern: all.pattern * more.pattern,
+            flat: all.flat * more.flat,
         })
     }
 }

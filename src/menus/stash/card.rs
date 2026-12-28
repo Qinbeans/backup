@@ -214,7 +214,7 @@ fn place(
 ) -> (Area, Vec<Line>, Vec<String>) {
     let diagram = details.shape.is_some();
     let wide = LIST + 2.0 * EDGES + if diagram { DIAGRAM.0 } else { 0.0 };
-    let about = lines(&details.about, wide - 2.0 * EDGES);
+    let mut about = lines(&details.about, wide - 2.0 * EDGES);
     let fits = broken(&details.fits, wide - 2.0 * EDGES);
     let list = details.numbers.len() as f32 * LINE;
     let shape = match (diagram, compared) {
@@ -222,8 +222,14 @@ fn place(
         (true, false) => DIAGRAM.1,
         (true, true) => DIAGRAM.1 + 4.0 + LINE,
     };
-    let high =
-        4.0 + LINE + 3.0 + list.max(shape) + 5.0 + (fits.len() + about.len()) as f32 * LINE + 4.0;
+    let high = |lines: usize| {
+        4.0 + LINE + 3.0 + list.max(shape) + 5.0 + (fits.len() + lines) as f32 * LINE + 4.0
+    };
+    // If there is no room for everything, what it is matters least.
+    if high(about.len()) > PICTURE_HEIGHT as f32 - 3.0 - TOP {
+        about.clear();
+    }
+    let high = high(about.len());
     let (right, left) = (beside.x + beside.wide + 4.0, beside.x - wide - 4.0);
     let x = if right + wide + 2.0 <= width {
         right

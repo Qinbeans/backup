@@ -18,6 +18,7 @@ use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
 use crate::online::messages::Ticket;
+use crate::online::version::Version;
 use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
@@ -62,6 +63,7 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             closely: Closely::default(),
             writing: None,
             region: None,
+            told: None,
             loading: None,
             time: 0.0,
         },
@@ -88,6 +90,8 @@ struct Menu {
     closely: Closely,
     writing: Option<Writing>,
     region: Option<Region>,
+    /// The server's version, once the player has been told that it does not go with the game.
+    told: Option<Version>,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
     /// Seconds since the menu was first shown.
@@ -123,6 +127,10 @@ impl Menu {
             }
             Outcome::UsualKeys => self.stage.usual_keys(),
             Outcome::Start(mode, map) => {
+                if let Some(server) = self.stage.online().apart() {
+                    let opened = self.pages.open(Screen::Apart(server));
+                    return self.follow(opened);
+                }
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
                 let pack = self.locker.taken_along(raid::ROOM);
@@ -185,6 +193,26 @@ impl Menu {
 }
 
 impl Menu {
+    /// Say on the main menu that the server does not go with the game, once, and no longer than
+    /// that is so.
+    fn check_version(&mut self) {
+        let apart = self.stage.online().apart();
+        if apart.is_none() {
+            self.told = None;
+        }
+        let outcome = match (self.pages.screen(), apart) {
+            (Screen::Main, Some(server)) if self.told != apart => {
+                self.told = apart;
+                Some(self.pages.open(Screen::Apart(server)))
+            }
+            (Screen::Apart(server), _) if apart != Some(server) => self.pages.back(),
+            _ => None,
+        };
+        if let Some(outcome) = outcome {
+            self.follow(outcome);
+        }
+    }
+
     /// A deal, or something that was made: things have come or gone.
     fn hear(&mut self, heard: Option<Heard>) {
         let Some(heard) = heard else { return };
@@ -412,6 +440,7 @@ impl SceneBehavior for Menu {
         if let Some(outcome) = outcome {
             self.follow(outcome);
         }
+        self.check_version();
         self.deal();
         self.closely.look(&self.pages, &self.counter, &self.locker);
         let mut words = self.kit(&input, width, delta);

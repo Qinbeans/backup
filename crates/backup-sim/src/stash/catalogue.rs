@@ -32,6 +32,8 @@ pub struct Kind {
     pub flipped: Option<Size>,
     /// Whether it is a stock that folds.
     pub folds: bool,
+    /// How many tiles longer a gun is with this on it.
+    pub longer: u8,
     /// What it weighs, without anything that is on it, and with all the rounds that it can be
     /// or hold.
     pub grams: u32,
@@ -92,6 +94,8 @@ pub struct Mount {
     /// The name of the place that it is on, if it is there only with what is on that: a
     /// muzzle is on a barrel.
     pub on: Option<String>,
+    /// The only kinds on that other place which have it, if not all do: a barrel with threads.
+    pub only_on: Vec<String>,
 }
 
 /// One thing somebody owns.
@@ -182,8 +186,8 @@ impl Catalogue {
         mounts.any(|mount| mount.takes.contains(&item.kind))
     }
 
-    /// How much room a thing takes. Always ask here and not its kind: a folded stock
-    /// changes it.
+    /// How much room a thing takes with nothing on it that makes it longer. A folded stock
+    /// changes it. For something in a stash, ask [`Stash::size`](super::Stash::size).
     pub fn size(&self, item: &Item) -> Option<Size> {
         let kind = self.kind(item)?;
         Some(match kind.flipped {

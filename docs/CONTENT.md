@@ -364,6 +364,8 @@ An attachment with a `dot` is a sight that one looks through:
   from 0 to 1.
 - `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
   one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
+- A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
+  point `scope`.
 
 ### Recipes
 
@@ -439,6 +441,14 @@ an item has no model of its own but says which piece of the gun's it is:
 - An empty place shows nothing, even if the gun's model has a piece of that name.
 - A place whose point is on another place's piece, as the muzzle is on the barrel, is only there
   with something on that one. What is on it has to come off first, or the other be replaced.
+- **A place can come with a part.** The gun lists it in `places`, but has no point of that name. It is there while
+  a part that has the point is on, and only then: `choke` with a barrel that has threads, `sight` with a rail,
+  `left` and `under` with a slotted pump. In the stash, places that are not there yet are faint.
+- `"more_shells": 2` makes a tube hold two more. No tube holds more than 8. Shells that a shorter tube has no room for
+  are given back.
+- `"longer": 1` makes the gun take one more tile while the part is on it. There has to be room for that.
+- In `changes`, `pattern` is how wide shot spreads, and `flat` how much wider than high: at 4 it is twice as wide and half
+  as high. Neither does anything to a single bullet.
 - **A sight can be two pieces:** a rig with `rear`, which has the points `sight` and `aim`, and `front`. The front
   goes to the point furthest ahead whose name begins with `front_on_`, such as `front_on_barrel` or
   `front_on_handguard`. Parts bring those points, as they do `left` or `muzzle`.

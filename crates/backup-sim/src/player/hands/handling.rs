@@ -139,7 +139,26 @@ impl Loaded {
         }
     }
 
-    /// Without whatever it cannot fire or be loaded with, now that it has another barrel.
+    /// The same with the tube of this weapon, which may hold more or fewer now. The kinds of
+    /// the shells that have no room in it any more are returned, the last that went in first.
+    pub fn in_tube_of(mut self, weapon: &Weapon) -> (Self, Vec<u8>) {
+        let mut out = Vec::new();
+        let Loading::Shells { .. } = weapon.loading else {
+            return (self, out);
+        };
+        if let Some(tube) = &mut self.magazine {
+            tube.holds = weapon.magazine.holds;
+            while tube.rounds > tube.holds {
+                tube.rounds -= 1;
+                let under = self.under.get_mut(usize::from(tube.rounds));
+                let other = under.map_or(0, std::mem::take);
+                out.push(other.checked_sub(1).unwrap_or(tube.round));
+            }
+        }
+        (self, out)
+    }
+
+    /// Without whatever it cannot fire or be loaded with, now that it has other parts.
     pub(super) fn for_a(self, weapon: &Weapon) -> Self {
         let takes = |magazine: &Magazine| match weapon.loading {
             Loading::Magazines { .. } => weapon.takes(*magazine),
@@ -151,6 +170,8 @@ impl Loaded {
             flipped: self.flipped && weapon.fold.is_some(),
             ..self
         }
+        .in_tube_of(weapon)
+        .0
     }
 
     fn chamber(&mut self) {
@@ -1398,6 +1419,49 @@ mod tests {
         assert_eq!(kinds, [0, 0, 1, 0]);
         assert!(range.shots[2].recoil.up > range.shots[1].recoil.up);
         assert_eq!(range.hands.shells(1), 2);
+    }
+
+    /// The same gun with another tube under it.
+    fn holding(holds: u8) -> Weapon {
+        Weapon {
+            magazine: Magazine {
+                holds,
+                ..PUMP.magazine
+            },
+            ..PUMP
+        }
+    }
+
+    #[test]
+    fn a_shorter_tube_gives_back_what_has_no_room_in_it() {
+        let long = holding(8);
+        let mut range = Range::with([long, PISTOL], &[]);
+        range.hands.shells = std::array::from_fn(|kind| if kind == 1 { 9 } else { 0 });
+        // Three usual ones are left in it, and four slugs go in on top.
+        range.hands.loaded[0].magazine = Some(PUMP.magazine);
+        range.tap();
+        range.go(NOTHING, 60);
+        range.go(OTHER, 1);
+        let loaded = range.hands.loaded(0).unwrap();
+        assert_eq!(loaded.magazine.unwrap().rounds, 7);
+        let (short, out) = loaded.in_tube_of(&holding(5));
+        assert_eq!(out, [1, 1]);
+        let tube = short.magazine.unwrap();
+        assert_eq!((tube.holds, tube.rounds), (5, 5));
+        let (shorter, out) = loaded.in_tube_of(&holding(2));
+        assert_eq!(out, [1, 1, 1, 1, 0]);
+        assert_eq!(shorter.under, [0; TUBE], "nothing is left of those");
+        // A longer one has room for more, and nothing in it yet.
+        let (longer, out) = short.in_tube_of(&long);
+        assert!(out.is_empty());
+        let tube = longer.magazine.unwrap();
+        assert_eq!((tube.holds, tube.rounds), (8, 5));
+        // Whatever the hands are given, there is never more in it than it holds.
+        range.hands.carry(0, Some((holding(5), loaded)));
+        assert_eq!(range.hands.loaded(0), Some(short));
+        // Guns with magazines are none of its business.
+        let pistol = Loaded::with(PISTOL.magazine);
+        assert_eq!(pistol.in_tube_of(&PISTOL), (pistol, Vec::new()));
     }
 
     #[test]

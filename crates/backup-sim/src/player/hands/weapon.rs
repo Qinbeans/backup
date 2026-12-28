@@ -237,9 +237,10 @@ pub const HEARD: u8 = 36;
 pub struct Round {
     /// Tells it from the other kinds.
     pub kind: u8,
-    /// How many fly out of one, and how far each can be off from the others.
+    /// How many fly out of one, and how far each can be off from the others: to either side,
+    /// and up or down.
     pub pellets: u8,
-    pub pattern: u16,
+    pub pattern: [u16; 2],
     /// What each of them does to whoever it hits, and what it gets through armour with.
     pub damage: u16,
     pub penetration: u8,
@@ -252,13 +253,13 @@ pub struct Round {
 }
 
 impl Round {
-    const NUMBERS: usize = 5;
+    const NUMBERS: usize = 6;
 
     fn numbers(self) -> [u32; Self::NUMBERS] {
         let Self {
             kind,
             pellets,
-            pattern,
+            pattern: [aside, up],
             damage,
             penetration,
             kick,
@@ -267,7 +268,8 @@ impl Round {
         } = self;
         [
             u32::from_le_bytes([1, kind, pellets, penetration]),
-            u32::from(pattern) << 16 | u32::from(damage),
+            u32::from(aside) << 16 | u32::from(up),
+            damage.into(),
             kick.into(),
             speed.into(),
             noise.into(),

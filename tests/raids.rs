@@ -7,7 +7,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::health::Armour;
 use backup_sim::level::Paths;
 use backup_sim::player::BODY;
-use backup_sim::protocol::{Command, Event, Snapshot};
+use backup_sim::protocol::{Command, Did, Event, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -210,5 +210,33 @@ fn how_long_every_wave_lasts() {
                 println!("{map} {chance}, wave {number}: {wave:?}");
             }
         }
+    }
+}
+
+#[test]
+#[ignore = "only prints numbers"]
+fn how_often_friends_are_hit() {
+    let raids = ["factory", "forest", "dam"]
+        .into_iter()
+        .flat_map(|map| [(map, 3), (map, 8)]);
+    let raids = raids.map(|(map, chance)| {
+        std::thread::spawn(move || {
+            let mut player = Player::new(map, chance);
+            let mut events = Vec::new();
+            for _ in 0..STEP_RATE * 60 * 12 {
+                events.extend(player.step(false));
+            }
+            let count = |is: fn(&Event) -> bool| events.iter().filter(|e| is(e)).count();
+            println!(
+                "{map} {chance}: {} shots and bursts of fire, {} hit the player, {} a friend, {} killed one",
+                count(|e| matches!(e, Event::Enemy { did: Did::Fired | Did::Sprayed, .. })),
+                count(|e| matches!(e, Event::Hurt { .. })),
+                count(|e| matches!(e, Event::FriendlyFire { .. })),
+                count(|e| matches!(e, Event::FriendlyFire { wound, .. } if wound.killed)),
+            );
+        })
+    });
+    for raid in raids.collect::<Vec<_>>() {
+        raid.join().unwrap();
     }
 }

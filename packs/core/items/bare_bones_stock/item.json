@@ -1,0 +1,10 @@
+{
+  "id": "bare_bones_stock",
+  "name": "Bare bones stock",
+  "description": "Two tubes and a pad. Everything that a stock needs, and nothing to hold on to.",
+  "price": 280,
+  "tags": ["attachment"],
+  "model": "bare_bones_stock.vox",
+  "longer": 1,
+  "changes": {"recoil": 0.86, "hip": 0.97, "aimed": 0.8, "raise_ms": 1.03, "draw_ms": 1.04}
+}

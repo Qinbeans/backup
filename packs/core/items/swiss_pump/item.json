@@ -1,0 +1,9 @@
+{
+  "id": "swiss_pump",
+  "name": "Swiss pump",
+  "description": "Somebody took a mill to an ADD pump. Now things hang on it.",
+  "price": 230,
+  "tags": ["attachment"],
+  "model": "swiss_pump.vox",
+  "changes": {"hip": 0.97}
+}

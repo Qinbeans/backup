@@ -247,6 +247,18 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                     add(source, "hurt", mouth(who));
                 }
             }
+            Event::FriendlyFire { who, wound, .. } => {
+                let source = Source::Enemy(who);
+                if wound.stopped > 0 {
+                    add(source, "clank", mouth(who));
+                }
+                if wound.damage > 0 {
+                    add(source, "flesh", mouth(who));
+                    if !wound.killed {
+                        add(source, "hurt", mouth(who));
+                    }
+                }
+            }
             Event::Hurt { who, how, .. } => {
                 let name = match how {
                     Harm::Blow => "hit",
@@ -362,6 +374,7 @@ impl Cues {
                 // Above.
                 Event::Enemy { .. }
                 | Event::Wounded { .. }
+                | Event::FriendlyFire { .. }
                 | Event::Hurt { .. }
                 | Event::Swung
                 | Event::Knocked { .. }

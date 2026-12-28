@@ -3,6 +3,7 @@
 mod arriving;
 mod behaviour;
 mod charge;
+mod friends;
 mod hit_boxes;
 mod kind;
 mod senses;
@@ -11,6 +12,7 @@ mod spray;
 pub use behaviour::Mood;
 pub(crate) use behaviour::{Around, Blow};
 pub use charge::Charge;
+pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 pub use spray::Spray;

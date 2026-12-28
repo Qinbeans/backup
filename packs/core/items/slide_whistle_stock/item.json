@@ -1,0 +1,9 @@
+{
+  "id": "slide_whistle_stock",
+  "name": "Slide whistle stock",
+  "description": "Slides on its tube, and rattles. Up sooner, and kicks harder.",
+  "price": 260,
+  "tags": ["attachment"],
+  "model": "slide_whistle_stock.vox",
+  "changes": {"recoil": 1.08, "raise_ms": 0.9, "draw_ms": 0.88}
+}

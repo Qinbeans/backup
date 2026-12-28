@@ -1,0 +1,9 @@
+{
+  "id": "scalawag_leap",
+  "name": "Scalawag leap",
+  "description": "Holds a scope. Two rings, a lever and very little else.",
+  "price": 250,
+  "tags": ["attachment"],
+  "model": "scalawag_leap.vox",
+  "changes": {"raise_ms": 0.98}
+}

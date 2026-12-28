@@ -54,6 +54,8 @@ pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
 /// What an enemy does: `did`.
 pub const ENEMY_ACTED: &str = "enemy_acted";
 pub const ENEMY_WOUNDED: &str = "enemy_wounded";
+/// An enemy hit another one: `who` was hit, and `by` whom.
+pub const FRIENDLY_FIRE: &str = "friendly_fire";
 pub const PLAYER_HURT: &str = "player_hurt";
 pub const PLAYER_DIED: &str = "player_died";
 pub const PORTAL_OPENED: &str = "portal_opened";
@@ -90,6 +92,8 @@ pub const GUN_REFUSED: &str = "gun_refused";
 /// The server answers, or no longer does.
 pub const SERVER_REACHED: &str = "server_reached";
 pub const SERVER_LOST: &str = "server_lost";
+/// It is of another minor version, `server`, so there are no raids.
+pub const SERVER_APART: &str = "server_apart";
 /// A raid that is over was written to a file, to be sent.
 pub const RAID_KEPT: &str = "raid_kept";
 /// What became of it: `state`.

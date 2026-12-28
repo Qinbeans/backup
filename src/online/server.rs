@@ -14,6 +14,7 @@ use ureq::http::{Method, Request};
 use uuid::Uuid;
 
 use super::messages::{self, Account, Data, End, MOST_BYTES, Stands, Start, State, Ticket};
+use super::version::Version;
 
 /// How long anything may take.
 const CONNECTS: Duration = Duration::from_secs(5);
@@ -26,6 +27,8 @@ pub enum Failed {
     Later(String),
     /// It says no, and will do so again.
     No(u16),
+    /// It is of a version that this game does not go with.
+    Apart(Version),
 }
 
 type Answer<T> = std::result::Result<T, Failed>;
@@ -72,7 +75,7 @@ impl Server {
     }
 
     fn ask<T: DeserializeOwned>(&self, how: Method, path: &str, body: Vec<u8>) -> Answer<T> {
-        let address = format!("{}/{}/{path}", self.address, messages::VERSION);
+        let address = format!("{}/{path}", self.address);
         let mut request = Request::builder().method(how).uri(address);
         if let Some(Known { token, .. }) = &self.known {
             request = request.header("authorization", format!("Bearer {token}"));
@@ -83,7 +86,10 @@ impl Server {
         match answer.status().as_u16() {
             200..=299 => {}
             // It is busy, or broken.
-            code @ (408 | 429 | 500..=599) => return Err(Failed::Later(format!("it says {code}"))),
+            // Or it was updated a moment ago, which is found out the next time.
+            code @ (408 | 426 | 429 | 500..=599) => {
+                return Err(Failed::Later(format!("it says {code}")));
+            }
             code => return Err(Failed::No(code)),
         }
         let body = answer.body_mut().with_config().limit(MOST_BYTES as u64);
@@ -92,11 +98,28 @@ impl Server {
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str) -> Answer<T> {
-        self.ask(Method::GET, path, Vec::new())
+        let path = format!("{}/{path}", messages::VERSION);
+        self.ask(Method::GET, &path, Vec::new())
     }
 
     fn post<T: DeserializeOwned>(&self, path: &str, body: Vec<u8>) -> Answer<T> {
-        self.ask(Method::POST, path, body)
+        let path = format!("{}/{path}", messages::VERSION);
+        self.ask(Method::POST, &path, body)
+    }
+
+    /// Whether it goes with this game, which comes before everything else.
+    pub fn fits(&self) -> Answer<()> {
+        let version = match self.ask::<String>(Method::GET, "version", Vec::new()) {
+            Ok(text) => text
+                .parse()
+                .map_err(|_| Failed::Later("it speaks nonsense".into()))?,
+            Err(Failed::No(404)) => Version::SILENT,
+            Err(failed) => return Err(failed),
+        };
+        match Version::own().goes_with(version) {
+            true => Ok(()),
+            false => Err(Failed::Apart(version)),
+        }
     }
 
     /// Become somebody there, unless the player is already.

@@ -1,0 +1,9 @@
+{
+  "id": "bodger_mount",
+  "name": "Bodger mount",
+  "description": "Holds a scope. One block, and more screws than it needs.",
+  "price": 290,
+  "tags": ["attachment"],
+  "model": "bodger_mount.vox",
+  "changes": {"aimed": 0.88, "raise_ms": 1.03}
+}

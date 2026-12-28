@@ -87,6 +87,13 @@ pub enum Event {
         /// With a shot, or with a blow.
         how: Harm,
     },
+    /// An enemy hit another one, who was in the way.
+    FriendlyFire {
+        who: u8,
+        by: u8,
+        at: Vec3,
+        wound: Wound,
+    },
     /// The sight of the weapon that is out is set in this way now, from 0.
     SightSet {
         setting: u8,

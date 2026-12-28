@@ -19,6 +19,7 @@ use super::messages::{Data, End, Start, Ticket};
 use super::sender::{self, Word};
 use super::server::Server;
 use super::things::{Person, things};
+use super::version::Version;
 use super::waiting::{Raid, Waiting};
 use super::{address, book};
 use crate::logging::events;
@@ -45,6 +46,7 @@ pub struct Online(Option<Inside>);
 struct Inside {
     say: Sender<Said>,
     ticket: Arc<Mutex<Option<Ticket>>>,
+    apart: Arc<Mutex<Option<Version>>>,
 }
 
 /// Keeps what is said, for as long as the game runs. When dropped, everything is in files.
@@ -82,11 +84,12 @@ impl Keeper {
 
     fn start(address: &str, folder: &Path) -> Result<Self> {
         let waiting = Waiting::new(folder.join("raids"));
-        let ticket = Arc::default();
+        let (ticket, apart) = (Arc::default(), Arc::default());
         let sender = sender::Sender {
             server: Server::new(address, folder.join("account.json")),
             waiting: waiting.clone(),
             ticket: Arc::clone(&ticket),
+            apart: Arc::clone(&apart),
             has: None,
             began: None,
             differs: None,
@@ -131,7 +134,7 @@ impl Keeper {
             }
         })?;
         Ok(Self {
-            online: Online(Some(Inside { say, ticket })),
+            online: Online(Some(Inside { say, ticket, apart })),
             thread: Some(thread),
         })
     }
@@ -221,6 +224,12 @@ impl Online {
     pub fn ticket(&self) -> Option<Ticket> {
         // The other thread holds it no longer than it takes to put one there.
         self.0.as_ref()?.ticket.lock().ok()?.take()
+    }
+
+    /// The server's version, if it does not go with this game. No raid is to begin then: what
+    /// comes of it could never be counted there.
+    pub fn apart(&self) -> Option<Version> {
+        *self.0.as_ref()?.apart.lock().ok()?
     }
 
     fn say(&self, said: impl FnOnce() -> Said) {

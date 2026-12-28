@@ -45,7 +45,8 @@ grip.put(sides(4, (39, 41), (22, 24)), None)
 
 PIECES = {
     "body": (body, (0, 0, 40), dict(
-        grip=(0, -2, 12), aim=(0, 4, 69), stock=(0, 0, 52), barrel=(0, 82, 52), pump=(0, 126, 34), port=(7, 54, 52), side=(-7, 28, 40))),
+        grip=(0, -2, 12), aim=(0, 4, 69), stock=(0, 0, 52), barrel=(0, 82, 52), pump=(0, 126, 34), port=(7, 54, 52), side=(-7, 28, 40),
+        tube=(0, 189, 41), rail=(0, 40, 60))),
     "barrel": (barrel, (0, 82, 52), dict(muzzle=(0, 224, 52), shield=(0, 82, 56))),
     "shield": (shield, (0, 82, 56), {}),
     "pump": (pump, (0, 126, 34), dict(support=(0, 126, 32))),
