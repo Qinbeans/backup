@@ -67,60 +67,42 @@ Each step is playable. Guns come before enemies because the game stands on how t
 6. Loot, a backpack, weight, the stash, insurance
 7. The other weapons, enemies and the rest of the arena
 
-## Boards
+## The board
 
-Tasks live in dotpm (Obsidian), in the project **Backup** with a subproject for each part.
-These documents say what to build and why; the boards say what is being done.
+Tickets are issues of this repository, on the GitHub project
+[Backup](https://github.com/users/Qinbeans/projects/5). These documents say what to build and
+why; the board says what is being done. beam and VoxEd have their tickets here too, not in
+their own repositories.
 
-| Board | Owner, as named in "assignees" | dotpm project id |
-| --- | --- | --- |
-| Backup (milestones, reviews) | Ryan Fong | `qccco1fomy5g1h3z` |
-| Engine (beam) | Engine agent | `w15g7z3dmy5g1ob5` |
-| VoxEd | VoxEd agent | `ryljz60fmy5g1obd` |
-| Game | Game agent | `d72u9925my5g1obk` |
-| Art and sound | Art agent | `249gtlp1my5g1obr` |
-| Server | Server agent | `tcf4zedkmy5g1obz` |
-| Launcher and releases | Launcher agent | `1crvpad3my5g1oc4` |
-
-Every ticket has a priority and a kind, both as tags. dotpm's own priority is set to match.
-
-| Tag | dotpm priority | Meaning |
-| --- | --- | --- |
-| `p0` | critical | Needed before the game can be played alone, from menu to raid and back |
-| `p1` | high | Needed for v1 |
-| `p2` | medium | Can wait until after v1 |
-
-| Tag | Meaning |
+| Field | Values |
 | --- | --- |
-| `epic` | A large piece of work. It owns stories, tasks, spikes and bugs, and is done when they are |
-| `story` | Something a player, or a user of VoxEd, can do or see |
-| `task` | Work that has to be done but nobody sees directly |
-| `spike` | A question to answer. It ends in a decision, not in finished code |
-| `bug` | Something finished that does not work as it should |
+| Status | Todo, In Progress, Blocked, Review, Done |
+| Area | Game, Art and sound, Engine (beam), VoxEd, Launcher |
+| Priority | P0: needed to play alone, from menu to raid and back. P1: needed for v1. P2: can wait until after v1. P3: small, or rarely seen |
+| Kind | See below |
+| Agent | Who works on it, such as "Game agent". Agents have no accounts of their own |
 
-Every story, task, spike and bug sits under an epic on the same board, directly or as a step
-of another ticket. Milestones only carry a priority: they mark a point in the plan, and own nothing. A ticket
-also waits for whatever its epic waits for, except a spike, which can be answered early.
-Reviews are the exception: they stay at the top level of the Backup board, so that they are easy to see.
+| Kind | Meaning |
+| --- | --- |
+| Epic | A large piece of work. The others are its sub-issues, and it is done when they are |
+| Story | Something a player, or a user of VoxEd, can do or see |
+| Task | Work that has to be done but nobody sees directly |
+| Spike | A question to answer. It ends in a decision, not in finished code |
+| Bug | Something finished that does not work as it should |
 
-An agent working on a part, through dotpm's MCP server:
+The milestones are **Playable alone**, for P0, and **v1**, for P1. What is about Windows has the
+label `windows`, which fills the view of that name.
 
-- **Reads its board first**, and takes the first task that waits for nothing unfinished.
-- **Keeps the status true:** `in-progress` when starting, `blocked` with the reason,
-  `review` when Ryan has to look or try something, `done` only when "Done when" is met.
-- **Adds subtasks** for steps, and a short note of what was done and measured at the end.
-- **Tags every new ticket** with one priority and one kind, and puts it under an
-  epic. Setting tags replaces the whole
-  list, so send the existing ones too.
-- **Asks for a review on the Backup board**, where Ryan looks: a ticket "Review: ..." at the
-  top level, never under another ticket, and first in the list. Status `review`, assigned to `Ryan Fong`,
-  tagged `review`. It says what waits for it, how to run it, shows each picture, links each
-  picture, sound or model, and has a short checklist of what to decide. The two tickets link
-  to each other. Files go in `art/review/<thing>/`, which git ignores, named with the date, and are linked as
-  `file:///` with the whole path. A clip is shown as a strip of frames or a GIF.
-- **Assigns Ryan as `Ryan Fong`**, the name dotpm knows.
-- **Otherwise changes only its own board.** For something another part must do, it adds a task there
-  and says who asked. Tasks assigned to Ryan are Ryan's to close.
+An agent working on a ticket:
+
+- **Takes one that nobody has:** Todo, with an empty Agent. Sets both fields before starting.
+- **Keeps the status true:** Blocked with the reason in a comment, Review when Qinbeans has to
+  look or try something, Done only when "Done when" is met. Closing an issue sets it to Done.
+- **Asks for a review on the ticket itself:** Status Review, assigned to `Qinbeans`, with a part
+  "To review" on top that says how to run it, what to try and what to decide. Pictures and
+  sounds go in `art/review/<thing>/`, which git ignores, named with the date.
+- **Gives every new ticket** an area, a priority, a kind and an epic.
+- **Works on a branch of its own**, and names the ticket in the pull request or commit.
 
 ## Ways of working
 
