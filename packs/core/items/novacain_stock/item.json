@@ -1,0 +1,9 @@
+{
+  "id": "novacain_stock",
+  "name": "NovaCain stock",
+  "description": "Sliding stock with a wide, sloped cheek.",
+  "price": 150,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "stock"},
+  "changes": {"recoil": 0.96, "raise_ms": 1.02}
+}

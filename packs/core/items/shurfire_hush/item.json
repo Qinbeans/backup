@@ -1,0 +1,9 @@
+{
+  "id": "shurfire_hush",
+  "name": "Shurfire hush",
+  "description": "A rifle silencer. Still loud, but nobody knows from where.",
+  "price": 1150,
+  "tags": ["attachment"],
+  "model": "shurfire_hush.vox",
+  "changes": {"loud": 0.42, "flash": 0.0, "recoil": 0.88, "raise_ms": 1.12, "draw_ms": 1.1}
+}

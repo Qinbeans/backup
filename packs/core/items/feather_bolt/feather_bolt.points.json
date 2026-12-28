@@ -1,0 +1,15 @@
+{
+  "model": "feather_bolt.vox",
+  "size": [
+    2,
+    25,
+    8
+  ],
+  "points": {
+    "bolt": [
+      1.0,
+      12.0,
+      4.0
+    ]
+  }
+}

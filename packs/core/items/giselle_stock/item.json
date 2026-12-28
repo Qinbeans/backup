@@ -1,0 +1,9 @@
+{
+  "id": "giselle_stock",
+  "name": "Giselle stock",
+  "description": "The cheek finds the same spot every time.",
+  "price": 150,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "stock"},
+  "changes": {"aimed": 0.95, "raise_ms": 1.02}
+}

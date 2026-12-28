@@ -1,0 +1,9 @@
+{
+  "id": "giselle_grip",
+  "name": "Giselle grip",
+  "description": "Steep and ribbed. Sits still in the hand.",
+  "price": 60,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "grip"},
+  "changes": {"hip": 0.94}
+}

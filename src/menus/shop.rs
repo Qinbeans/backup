@@ -94,9 +94,14 @@ fn short(name: &str) -> String {
             "00 buck" => "00",
             "No. 4 buck" => "#4",
             "flechette" => "flch",
+            "green tip" => "green",
+            "open tip" => "open",
             round => round,
         };
-        return format!("{magazine} mag, {round}");
+        // How full it is comes after that, and tells what it is too.
+        let is_long = magazine.len() > 5;
+        let mag = if is_long { "" } else { " mag" };
+        return format!("{magazine}{mag}, {round}");
     }
     let name = name.replace("armour piercing", "AP");
     let name = name.replace("hollow point", "HP");
@@ -431,11 +436,12 @@ mod tests {
             for count in [most, most.saturating_sub(1), 0] {
                 item.count = count;
                 let offer = offer(&item, 11, 99_999, catalogue);
-                let label = format!("{} +11 x99", offer.name);
-                let longest = if catalogue.most(&item).is_some() {
+                // Only on some is there room for others.
+                let kind = catalogue.kind(&item).unwrap();
+                let longest = if kind.mounts.is_empty() {
                     format!("{} x99", offer.name)
                 } else {
-                    label
+                    format!("{} +11 x99", offer.name)
                 };
                 assert!(longest.len() <= LIST_LONGEST, "{longest}");
                 for said in [format!("BOUGHT: {}", offer.name), offer.label.clone()] {

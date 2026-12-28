@@ -151,15 +151,20 @@ pub mod tests {
     /// Every weapon there is as it comes, and with everything that can be fitted to it, one at
     /// a time.
     pub fn guns() -> Vec<kit::Gun> {
-        let mut guns = Vec::new();
+        let (mut guns, mut tried) = (Vec::new(), std::collections::BTreeSet::new());
         for kind in placeholders::weapons() {
             let folder = placeholders::looks(kind).model.expect("a model");
             let weapon = Weapon::load(folder).unwrap();
             let leaked = |id: &str| -> &'static str { Item::folder(id).unwrap().leak() };
             let new = kit::Gun::new(folder);
+            let is_rifle = weapon.tags.iter().any(|tag| tag == "rifle");
             guns.push(new.clone());
             for (place, items) in &weapon.places {
                 for item in items {
+                    // A place is where it is on all rifles, so one of them is enough for each part.
+                    if is_rifle && !tried.insert((place.clone(), item.clone())) {
+                        continue;
+                    }
                     guns.push(new.clone().with(place, leaked(item)));
                 }
             }
@@ -178,7 +183,8 @@ pub mod tests {
         for gun in guns() {
             let plan = Plan::new(&gun).unwrap();
             for (place, item) in &gun.fitted {
-                let own = Shape::load(item).unwrap().whole().size();
+                let own = Shape::load(item).unwrap().pieces[0].model.size();
+                // Its first piece: a front sight stands somewhere else.
                 // It is called as what it replaces, or else as itself.
                 let mut parts = plan.parts.iter();
                 let part = parts.find(|part| part.name == *item || part.name == *place);

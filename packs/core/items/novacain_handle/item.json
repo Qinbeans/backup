@@ -1,0 +1,9 @@
+{
+  "id": "novacain_handle",
+  "name": "NovaCain handle",
+  "description": "Charging handle with a latch for either hand.",
+  "price": 130,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "charging_handle"},
+  "changes": {"slide_ms": 0.88}
+}

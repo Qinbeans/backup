@@ -1,0 +1,9 @@
+{
+  "id": "mk16_stock",
+  "name": "Mk16 stock",
+  "description": "Fixed, long and solid. No wobble, no choice.",
+  "price": 110,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk16", "piece": "stock"},
+  "changes": {"recoil": 0.92, "raise_ms": 1.06, "draw_ms": 1.05}
+}
