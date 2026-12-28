@@ -12,7 +12,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Scene};
 
 use crate::content::kit::{Gun, Kit};
-use crate::content::pack::{self, Medicine, Npc};
+use crate::content::pack::{self, Medicine, Npc, SIDES};
 use crate::content::placeholders::{self, Loads};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -30,10 +30,10 @@ const SAID_FOR: f32 = 2.5;
 const REACH: f32 = 2.0;
 /// Where the limbs are written, with what is left of each.
 const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
-    (Limb::Head, "Head", (205.0, 198.0)),
-    (Limb::Torso, "Body", (205.0, 208.0)),
-    (Limb::Arms, "Arms", (205.0, 218.0)),
-    (Limb::Legs, "Legs", (205.0, 228.0)),
+    (Limb::Head, "Head", (14.0, 176.0)),
+    (Limb::Torso, "Body", (80.0, 176.0)),
+    (Limb::Arms, "Arms", (14.0, 188.0)),
+    (Limb::Legs, "Legs", (80.0, 188.0)),
 ];
 const WELL: Color = Color::rgb(168, 184, 152);
 const HURT: Color = Color::rgb(232, 176, 72);
@@ -85,7 +85,7 @@ pub struct Armed {
 /// What is different after a search.
 #[derive(Debug, Default)]
 pub struct Found {
-    /// What helps at once, beside weapons.
+    /// What is worn now.
     pub kit: Kit,
     /// The places of weapons that have changed, with what is there now.
     pub weapons: Vec<(u8, Option<Armed>)>,
@@ -129,8 +129,6 @@ pub struct Search {
     floors: Vec<Vec3>,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
-    /// The armour that the rules know of. It stays where it is.
-    kit: BTreeSet<Id>,
     /// What each magazine is called with a kind of round in it, and each kind of loose ones, by
     /// their numbers in the rules.
     kinds: Kinds,
@@ -152,15 +150,6 @@ pub struct Search {
     /// The player's, on which it depends how quickly a magazine is changed.
     stats: Stats,
     view: Option<View>,
-}
-
-/// The armour, which the rules know of.
-fn kit(pack: &Locker) -> BTreeSet<Id> {
-    let things = pack.stash.things().filter(|(_, packed)| {
-        matches!(packed.place, Place::Worn(slot)
-            if slot != Slot::Backpack && !WEAPONS.contains(&slot))
-    });
-    things.map(|(id, _)| id).collect()
 }
 
 /// The kinds of things that the rules only know by numbers.
@@ -219,7 +208,6 @@ impl Search {
             clicked: false,
             has_changed: false,
             open: None,
-            kit: kit(&pack),
             weapons: weapons(&pack),
             inside: BTreeMap::new(),
             pack,
@@ -230,7 +218,7 @@ impl Search {
         })
     }
 
-    /// What guns can be loaded with, from the backpack.
+    /// What guns can be loaded with, from the backpack and pockets.
     pub fn stock(&self) -> Result<Stock> {
         self.pack.stock()
     }
@@ -273,6 +261,14 @@ impl Search {
         std::mem::take(&mut self.clicked)
     }
 
+    /// Write down what the armour has taken since. Whoever changes what is worn asks for this
+    /// first, as it goes by what is worn now.
+    pub fn wear_down(&mut self, health: &Health) {
+        if !self.is_open() {
+            self.pack.wear_down(health);
+        }
+    }
+
     /// Write down what the player has fired and loaded since.
     pub fn keep_count(&mut self, hands: &Hands) {
         for (weapon, worn) in (0u8..).zip(&self.weapons) {
@@ -288,7 +284,7 @@ impl Search {
         let stash = &mut self.pack.stash;
         let known: BTreeMap<u32, Magazine> =
             (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
-        let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Backpack);
+        let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid != Grid::Stash);
         let there: Vec<(Id, Option<Loads>)> = stash
             .things()
             .filter(|(_, packed)| in_pack(packed.place))
@@ -316,7 +312,7 @@ impl Search {
             let loose = loose.filter(|(_, p)| p.item.kind == *kind);
             let count: u16 = loose.map(|(_, p)| p.item.count).sum();
             let gone = count.saturating_sub(hands.shells(*number as u8));
-            stash.use_rounds(kind, Grid::Backpack, gone);
+            stash.use_rounds(kind, &Grid::CARRIED, gone);
         }
         // What came out of a gun when none went in lies in the hands until there is room for it.
         if hands.doing().is_some() {
@@ -326,7 +322,7 @@ impl Search {
             let Some(item) = self.kinds.item(magazine) else {
                 continue;
             };
-            let added = stash.add_anywhere(&item, Grid::Backpack, &self.pack.catalogue);
+            let added = stash.add_along(&item, &self.pack.catalogue);
             self.has_restocked |= added.is_ok();
         }
     }
@@ -423,7 +419,7 @@ impl Search {
             .add_from(&body.things, |_| true, &self.pack.catalogue)
             .map_err(|why| anyhow!("there is no room for what is there: {why:?}"))?;
         self.pack.unknown = body.unknown.iter().map(|id| there[id]).collect();
-        self.drag.fixed = self.kit.union(&self.pack.unknown).copied().collect();
+        self.drag.fixed.clone_from(&self.pack.unknown);
         self.drag.unknown.clone_from(&self.pack.unknown);
         self.drag.in_raid = true;
         let inside = body.inside.into_iter();
@@ -489,12 +485,16 @@ impl Search {
         });
         for (kind, thing) in loot {
             let part = thing.part.as_deref();
+            let is_worn = npc.wears(thing);
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
-            if covered.is_some_and(|(limb, _)| health.armour(*limb).holds == 0) {
+            let covered = covered.map(|(limb, _)| health.armour(*limb).holds);
+            if covered == Some(0) {
                 continue;
             }
             let mut item = self.pack.catalogue.new_item(kind);
-            if item.count > 0 {
+            if self.pack.catalogue.lasts(&item).is_some() {
+                item.count = covered.unwrap_or(thing.left(item.count));
+            } else if item.count > 0 {
                 let chance = chance ^ u64::from(body.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
             }
@@ -508,7 +508,18 @@ impl Search {
                 parts.insert(place.clone(), placeholders::kind(on)?);
             }
             for (place, on) in &parts {
-                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
+                let mut on = self.pack.catalogue.new_item(on);
+                if self.pack.catalogue.lasts(&on).is_some() {
+                    let side = SIDES.iter().position(|side| side == place);
+                    let worn = side
+                        .filter(|_| is_worn)
+                        .map(|side| health.plates[side].holds);
+                    on.count = worn.unwrap_or(thing.left(on.count));
+                    if on.count == 0 {
+                        continue;
+                    }
+                }
+                placeholders::fit_item(&mut body.things, id, place, on, &self.pack.catalogue)?;
             }
             // What suits it with these parts on it.
             let fed_by = body.things.fed_by(id, &self.pack.catalogue);
@@ -669,7 +680,6 @@ impl Search {
             });
         }
         if let Some(view) = &mut self.view {
-            view.armour = Some(*health);
             view.show_details(&self.pack, &self.drag, width, &mut words);
         }
         words
@@ -740,7 +750,7 @@ impl Search {
         };
         let found = Found {
             weapons: self.changed(held)?,
-            kit: self.pack.kit_beside(&self.kit),
+            kit: self.pack.kit(),
         };
         let unknown = std::mem::take(&mut self.pack.unknown);
         let (things, [there, here]) = self.pack.leave_behind(ROOM)?;
@@ -763,7 +773,6 @@ impl Search {
             inside,
         };
         self.bodies.insert(who, body);
-        self.kit = kit(&self.pack);
         self.weapons = weapons(&self.pack);
         Ok(found)
     }
@@ -782,11 +791,7 @@ mod tests {
     }
 
     fn holds(head: u16, torso: u16) -> Health {
-        let armour = |holds| Armour {
-            stops: 50,
-            holds,
-            rating: 22,
-        };
+        let armour = |holds| Armour { holds, rating: 22 };
         let none = Armour::default();
         Health::new(Health::PERSON, [armour(head), armour(torso), none, none])
     }
@@ -896,7 +901,11 @@ mod tests {
         assert_eq!(search.pack.unknown.len(), 7);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
         let found = search.close([None; 2]).unwrap().kit;
-        assert_eq!(found.armour, ["items/vest"]);
+        assert_eq!(
+            found.armour.armour[Limb::Torso as usize].holds,
+            45,
+            "as it was on them"
+        );
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
         assert_eq!(search.pack.unknown.len(), 7);
@@ -917,9 +926,14 @@ mod tests {
             Kit {
                 weapons: search.pack.kit().weapons,
                 gloves: Some("items/work_gloves"),
+                armour: found.armour,
                 ..Kit::default()
             }
         );
+        // The vest is hit, and then changed for nothing.
+        search.wear_down(&holds(0, 12));
+        let torso = |kit: Kit| kit.armour.armour[Limb::Torso as usize].holds;
+        assert_eq!(torso(search.pack.kit()), 12);
         search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
         assert!(search.pack.unknown.is_empty(), "all of it was found before");
         search.close([None; 2]).unwrap();

@@ -1,9 +1,13 @@
 {
   "id": "plate_carrier",
   "name": "Plate carrier",
-  "description": "Hard plates front and back. Heavy, and worth it.",
-  "price": 2200,
+  "description": "Holds a hard plate front and back, with two pouches. It stops nothing without them.",
+  "price": 1000,
   "tags": ["armour"],
   "model": "plate_carrier.vox",
-  "armour": {"limb": "torso", "stops": 70, "holds": 110, "rating": 32}
+  "places": {
+    "front": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"],
+    "back": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"]
+  },
+  "comes_with": {"front": "core:level_iii_plate", "back": "core:level_iii_plate"}
 }

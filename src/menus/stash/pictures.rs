@@ -63,9 +63,10 @@ impl Shown {
         Self::stills(kind, 1).or_else(|| {
             let folder = placeholders::looks(kind).model?;
             let with = placeholders::comes_with(kind).unwrap_or_default();
+            let is_gun = placeholders::is_gun(kind);
             let fitted = with
                 .into_iter()
-                .filter(|(place, _)| place != placeholders::MAGAZINE)
+                .filter(|(place, _)| place != placeholders::MAGAZINE && is_gun)
                 .filter_map(|(place, part)| Some((place, placeholders::looks(part).model?)));
             let gun = Gun {
                 folder,

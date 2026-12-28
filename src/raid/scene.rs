@@ -411,7 +411,9 @@ impl Playing {
     fn begin_search(&mut self, who: u8, manager: &Manager) {
         let enemy = self.raid.snapshot().enemies[usize::from(who)];
         if let (Some(search), Some(cast), Some(enemy)) = (&mut self.search, &self.cast, enemy) {
-            search.keep_count(&self.raid.snapshot().player.hands);
+            let player = self.raid.snapshot().player;
+            search.keep_count(&player.hands);
+            search.wear_down(&player.health);
             let npc = cast.npc(who.into());
             if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
                 return self.stage.fail(error);
@@ -429,6 +431,7 @@ impl Playing {
         };
         let at = player.position;
         search.keep_count(&player.hands);
+        search.wear_down(&player.health);
         if let Err(error) = search.look(at, manager) {
             return self.stage.fail(error);
         }
@@ -476,7 +479,8 @@ impl Playing {
         let taken = taken.and_then(|found| {
             let Stock { magazines, shells } = stock?;
             self.raid.restock(magazines, shells, inside?);
-            self.raid.wear(found.kit.rules()?.armour);
+            let Loadout { armour, plates, .. } = found.kit.rules()?;
+            self.raid.wear(armour, plates);
             self.hands.wear(found.kit.gloves, manager)?;
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
@@ -608,7 +612,8 @@ impl Playing {
             under_way.outcome = "escaped";
         }
         let mut looted = 0;
-        if let Some(search) = self.search.take() {
+        if let Some(mut search) = self.search.take() {
+            search.wear_down(&self.raid.snapshot().player.health);
             let pack = search.into_pack(&self.raid.snapshot().player.hands);
             let new = |(kind, now): (String, usize)| {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))

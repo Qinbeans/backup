@@ -75,13 +75,18 @@ impl Stash {
 
     /// The tiles there are in a grid.
     pub fn room(&self, grid: Grid, catalogue: &Catalogue) -> Size {
-        match grid {
-            Grid::Stash => self.size,
-            Grid::Backpack => self
-                .worn(Slot::Backpack)
-                .and_then(|worn| catalogue.kind(&worn.item)?.holds)
-                .unwrap_or_default(),
-        }
+        let Some(slot) = grid.given_by() else {
+            return self.size;
+        };
+        let worn = self.worn(slot);
+        let holds = worn.and_then(|worn| catalogue.kind(&worn.item)?.holds);
+        holds.unwrap_or_default()
+    }
+
+    /// The grid that has its room from what is there.
+    fn gives(place: Place) -> Option<Grid> {
+        let mut grids = Grid::CARRIED.into_iter();
+        grids.find(|grid| grid.given_by().map(Place::Worn) == Some(place))
     }
 
     /// Put something new somewhere.
@@ -140,15 +145,16 @@ impl Stash {
     /// Whether something could go there, or why not.
     pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        // Taken off, the backpack would leave what is in it nowhere.
-        let taken_off = packed.place == Place::Worn(Slot::Backpack) && place != packed.place;
-        if taken_off && self.in_grid(Grid::Backpack).next().is_some() {
-            return Err(Refusal::NotEmpty);
-        }
-        // Its own room goes with it, so it cannot go in there.
-        let grid = Grid::Backpack;
-        if taken_off && matches!(place, Place::Tiles { grid: to, .. } if to == grid) {
-            return Err(Refusal::Outside);
+        let own = Self::gives(packed.place).filter(|_| place != packed.place);
+        if let Some(own) = own {
+            // Taken off, a backpack would leave what is in it nowhere.
+            if self.in_grid(own).next().is_some() {
+                return Err(Refusal::NotEmpty);
+            }
+            // Its own room goes with it, so it cannot go in there.
+            if matches!(place, Place::Tiles { grid, .. } if grid == own) {
+                return Err(Refusal::Outside);
+            }
         }
         if place != packed.place {
             self.fits_together(id, place, catalogue)?;
@@ -175,11 +181,11 @@ impl Stash {
         Ok(())
     }
 
-    /// Get rid of it for good, with everything that is on it. A backpack has to be empty.
+    /// Get rid of it for good, with everything that is on it. What gives room has to be empty.
     pub fn throw_away(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let is_backpack = packed.place == Place::Worn(Slot::Backpack);
-        if is_backpack && self.in_grid(Grid::Backpack).next().is_some() {
+        let own = Self::gives(packed.place);
+        if own.is_some_and(|own| self.in_grid(own).next().is_some()) {
             return Err(Refusal::NotEmpty);
         }
         self.keeps_together(id, catalogue)?;
@@ -196,7 +202,7 @@ impl Stash {
         self.things.remove(&id);
     }
 
-    /// The kinds that worn weapons need and that are not in the backpack.
+    /// The kinds that worn weapons need and that their owner does not have with them.
     pub fn missing(&self, catalogue: &Catalogue) -> Vec<String> {
         let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]
             .into_iter()
@@ -204,9 +210,11 @@ impl Stash {
                 let mut things = self.things();
                 let (gun, _) = things.find(|(_, p)| p.place == Place::Worn(slot))?;
                 let fed_by = self.fed_by(gun, catalogue);
-                let is_fed = self
-                    .in_grid(Grid::Backpack)
-                    .any(|p| p.item.count > 0 && fed_by.contains(&p.item.kind.as_str()));
+                let mut along = Grid::CARRIED
+                    .into_iter()
+                    .flat_map(|grid| self.in_grid(grid));
+                let is_fed =
+                    along.any(|p| p.item.count > 0 && fed_by.contains(&p.item.kind.as_str()));
                 let usual = fed_by.first().filter(|_| !is_fed);
                 usual.map(|&kind| kind.to_owned())
             })
@@ -316,6 +324,7 @@ pub(super) mod tests {
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
             price: 100 * u32::from(size.wide) * u32::from(size.high),
             rounds: None,
+            lasts: None,
             worn,
             holds,
             fed_by: fed_by.into_iter().map(Into::into).collect(),
@@ -394,6 +403,7 @@ pub(super) mod tests {
             grams: 100,
             price: 100,
             rounds: None,
+            lasts: None,
             worn: None,
             holds: None,
             fed_by: Vec::new(),
@@ -413,6 +423,70 @@ pub(super) mod tests {
 
     pub fn at(x: u8, y: u8) -> Place {
         tiles(Grid::Stash, x, y, false)
+    }
+
+    /// The catalogue with a vest that has two pockets and a place for a plate, and the plate.
+    fn with_vest() -> Catalogue {
+        let takes = |kind: &str| Mount {
+            name: "front".into(),
+            takes: vec![kind.into()],
+            is_needed: false,
+            on: None,
+        };
+        let vest = Kind {
+            worn: Some(Worn::Vest),
+            holds: Some(Size::new(2, 1)),
+            ..of(Size::new(2, 3), vec![takes("plate")])
+        };
+        let plate = Kind {
+            lasts: Some(200),
+            ..of(Size::new(2, 2), Vec::new())
+        };
+        let mut all = catalogue();
+        all.0.insert("vest".into(), vest);
+        all.0.insert("plate".into(), plate);
+        all
+    }
+
+    #[test]
+    fn pockets_are_there_while_the_vest_is_worn() {
+        let all = with_vest();
+        let mut stash = Stash::new(Size::new(6, 6));
+        assert_eq!(stash.room(Grid::Vest, &all), Size::default());
+        let vest = stash.add(all.new_item("vest"), at(0, 0), &all).unwrap();
+        let ball = stash.add(all.new_item("ball"), at(4, 4), &all).unwrap();
+        stash.quick_move(vest, &all).unwrap();
+        assert_eq!(stash.get(vest).unwrap().place, Place::Worn(Slot::Vest));
+        // Rounds go into a pocket, and are with their owner there.
+        stash.quick_move(ball, &all).unwrap();
+        let pocket = tiles(Grid::Vest, 0, 0, false);
+        assert_eq!(stash.get(ball).unwrap().place, pocket);
+        assert_eq!(stash.carried().count(), 2);
+        // It stays on, as long as there is something in it.
+        assert_eq!(stash.put(vest, at(2, 0), &all), Err(Refusal::NotEmpty));
+        assert_eq!(stash.throw_away(vest, &all), Err(Refusal::NotEmpty));
+        stash.quick_move(ball, &all).unwrap();
+        assert_eq!(stash.put(vest, pocket, &all), Err(Refusal::Outside));
+        stash.put(vest, at(2, 0), &all).unwrap();
+    }
+
+    #[test]
+    fn a_plate_goes_with_its_vest_and_is_worth_what_is_left_of_it() {
+        let all = with_vest();
+        let mut stash = Stash::new(Size::new(6, 6));
+        let vest = all.new_item("vest");
+        let vest = stash.add(vest, Place::Worn(Slot::Vest), &all).unwrap();
+        let plate = all.new_item("plate");
+        assert_eq!((plate.count, all.lasts(&plate)), (200, Some(200)));
+        assert_eq!(all.most(&plate), None, "it has nothing to do with rounds");
+        let plate = stash.add(plate, at(0, 0), &all).unwrap();
+        stash.fit(plate, vest, &all).unwrap();
+        assert_eq!(stash.carried().count(), 2);
+        assert_eq!(stash.value(plate, &all), 100);
+        stash.set_left(plate, 50);
+        assert_eq!(stash.value(plate, &all), 25);
+        stash.put(plate, at(0, 0), &all).unwrap();
+        assert_eq!(stash.get(plate).unwrap().item.count, 50);
     }
 
     #[test]

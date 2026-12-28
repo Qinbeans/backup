@@ -40,7 +40,7 @@ const TOP: f32 = 46.0;
 const USUAL_LETTER: f32 = 5.7;
 
 /// What it shows, to work it out only when that changes.
-type Key = (Id, Vec<Item>, Option<u16>, Option<(Id, Vec<Item>)>);
+type Key = (Id, Vec<Item>, Option<(Id, Vec<Item>)>);
 
 struct Seen {
     key: Key,
@@ -69,19 +69,17 @@ impl Card {
         self.boxes.clear();
     }
 
-    /// Show this thing, beside where it lies. `left` is what is left of armour, where that is
-    /// known.
+    /// Show this thing, beside where it lies.
     pub fn show(
         &mut self,
         locker: &Locker,
         id: Id,
         beside: Area,
         width: f32,
-        left: Option<u16>,
         words: &mut Vec<Words>,
     ) {
         self.clear();
-        if let Err(error) = self.look_up(locker, id, left) {
+        if let Err(error) = self.look_up(locker, id) {
             tracing::warn!(
                 event = crate::logging::events::DETAILS_MISSING,
                 error = format!("{error:#}")
@@ -149,19 +147,18 @@ impl Card {
         }
     }
 
-    fn look_up(&mut self, locker: &Locker, id: Id, left: Option<u16>) -> anyhow::Result<()> {
+    fn look_up(&mut self, locker: &Locker, id: Id) -> anyhow::Result<()> {
         let rival = Details::rival(locker, id);
         let key = (
             id,
             with_fitted(locker, id),
-            left,
             rival.map(|id| (id, with_fitted(locker, id))),
         );
         if self.seen.as_ref().is_some_and(|seen| seen.key == key) {
             return Ok(());
         }
         self.seen = None;
-        let Some(details) = Details::of(locker, id, left)? else {
+        let Some(details) = Details::of(locker, id)? else {
             return Ok(());
         };
         let other = details.beside(locker, rival)?;
@@ -244,7 +241,7 @@ mod tests {
             high: 13.0,
         };
         for (id, packed) in locker.stash.things() {
-            let details = Details::of(&locker, id, None).unwrap().unwrap();
+            let details = Details::of(&locker, id).unwrap().unwrap();
             for (beside, width) in [
                 (tile(14.0, 48.0), 320.0),
                 (tile(170.0, 160.0), 320.0),

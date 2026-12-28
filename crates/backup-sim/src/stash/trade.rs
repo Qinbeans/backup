@@ -39,7 +39,11 @@ impl Catalogue {
             u32::try_from(all).unwrap_or(u32::MAX)
         };
         match &kind.rounds {
-            None => kind.price,
+            None => match kind.lasts {
+                // What is used up is worth nothing.
+                Some(lasts) => share(kind.price, item.count, lasts),
+                None => kind.price,
+            },
             Some(Rounds::Loose { most }) => share(kind.price, item.count, *most),
             Some(Rounds::Magazine { of, .. }) => {
                 let loose = self.kind(&self.new_item(of));
@@ -241,7 +245,7 @@ mod tests {
         let refused = stash.buy(&mut money, "ball", &[], 100, &all);
         assert_eq!(refused, Err(Denied::NoRoom));
         assert_eq!((money, &stash), (920, &before));
-        stash.use_rounds("ball", Grid::Stash, 8);
+        stash.use_rounds("ball", &[Grid::Stash], 8);
         assert!(stash.get(first).is_some());
     }
 

@@ -10,7 +10,7 @@
   "calibre": "core:300_blk",
   "pellets": 1,
   "damage": 60,
-  "penetration": 26,
+  "penetration": 28,
   "speed": 665,
   "pattern": 1.0,
   "recoil": 1.25,

@@ -1,0 +1,8 @@
+{
+  "id": "hiking_pack",
+  "name": "Hiking pack",
+  "description": "Made for the hills, with a roll on top. A long gun fits in it.",
+  "price": 650,
+  "tags": ["backpack"],
+  "model": "hiking_pack.vox"
+}

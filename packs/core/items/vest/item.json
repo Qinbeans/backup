@@ -5,5 +5,5 @@
   "price": 750,
   "tags": ["armour"],
   "model": "vest.vox",
-  "armour": {"limb": "torso", "stops": 50, "holds": 45, "rating": 22}
+  "armour": {"limb": "torso", "level": "II", "lasts": 12}
 }

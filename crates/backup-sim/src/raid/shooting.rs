@@ -3,6 +3,7 @@
 
 use crate::STEP;
 use crate::enemies::Enemy;
+use crate::health::Side;
 use crate::level::Level;
 use crate::player::Shot;
 use crate::protocol::{Command, Did, Event, Kick};
@@ -158,7 +159,9 @@ pub fn fly(
             }
             events.push(match hurt {
                 Some((who, limb, enemy)) => {
-                    let wound = enemy.health.hurt(limb, volley.damage, volley.penetration);
+                    let side = Side::hit(direction, enemy.facing);
+                    let (damage, penetration) = (volley.damage, volley.penetration);
+                    let wound = enemy.health.hurt(limb, side, damage, penetration);
                     wounds[who].push(wound);
                     let (who, at) = (who as u8, volley.from + direction * near);
                     Event::Wounded { who, at, wound }

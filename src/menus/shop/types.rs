@@ -86,6 +86,7 @@ impl Type {
             "trigger" => Self::Triggers,
             "bolt" => Self::Bolts,
             "charging_handle" => Self::Handles,
+            "front" | "back" => Self::Armour,
             _ => Self::Parts,
         }
     }

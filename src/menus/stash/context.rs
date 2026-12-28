@@ -24,7 +24,7 @@ pub enum Choice {
     Use,
     /// To the other side.
     Across,
-    /// Into the backpack, though it could be worn.
+    /// Into the backpack or a pocket, though it could be worn.
     Pack,
     /// Onto this gun.
     Fit(Id),
@@ -83,10 +83,7 @@ impl Context {
         if work::is_magazine(id, stash, catalogue) && packed.item.count > 0 {
             add(Choice::Unload, "Unload");
         }
-        let packs = stash
-            .clone()
-            .lay_down(id, Grid::Backpack, catalogue)
-            .is_ok();
+        let packs = stash.clone().stow(id, catalogue).is_ok();
         match packed.place {
             Place::Tiles {
                 grid: Grid::Stash, ..
@@ -97,11 +94,7 @@ impl Context {
                 if wears {
                     add(Choice::Across, "Put on");
                 }
-                let words = if in_raid {
-                    "Take"
-                } else {
-                    "Put in the backpack"
-                };
+                let words = if in_raid { "Take" } else { "Pack it" };
                 if packs {
                     add(Choice::Pack, words);
                 } else if !wears {
@@ -211,7 +204,7 @@ pub fn choose(
         | Choice::Discard => Ok(()),
         Choice::DiscardForGood => stash.throw_away(id, catalogue),
         Choice::Across => stash.quick_move(id, catalogue),
-        Choice::Pack => stash.lay_down(id, Grid::Backpack, catalogue),
+        Choice::Pack => stash.stow(id, catalogue),
         Choice::Fit(gun) => stash.fit(id, *gun, catalogue),
     }
 }

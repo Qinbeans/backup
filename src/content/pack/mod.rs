@@ -19,7 +19,9 @@ use anyhow::{Context, Result, ensure};
 use crate::config::paths;
 
 pub use ammo::{Ammo, calibre_name};
-pub use item::{Armour, Changes, Dot, Item, Limb, Medicine, Shine, Shines, armour};
+pub use item::{
+    Armour, Changes, Dot, Item, Level, Limb, Medicine, POINT, Protection, SIDES, Shine, Shines,
+};
 pub use magazine::Magazine;
 pub use map::{Air, Fog, Map, Moon, Sky};
 pub use npc::{Carried, HELD, Npc};

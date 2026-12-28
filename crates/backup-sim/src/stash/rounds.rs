@@ -68,13 +68,16 @@ impl Stash {
             return Err(Refusal::DoesNotFit);
         };
         let beside = match packed.place {
-            Place::Tiles { grid, .. } => grid,
-            _ => Grid::Backpack,
+            Place::Tiles { grid, .. } => Some(grid),
+            _ => None,
         };
         let mut left = most.min(packed.item.count);
         let mut moved = 0;
         while left > 0 {
-            let many = self.lay_out(of, left, beside, catalogue);
+            let many = match beside {
+                Some(grid) => self.lay_out(of, left, grid, catalogue),
+                None => self.lay_out_along(of, left, catalogue),
+            };
             if many == 0 {
                 break;
             }
@@ -132,7 +135,7 @@ impl Stash {
     }
 
     /// Take the round that is ready to fire out of a gun: back into its magazine, or else to
-    /// the loose ones in the backpack. Without room for it, it is lost.
+    /// the loose ones that its owner has. Without room for it, it is lost.
     pub fn unchamber(&mut self, gun: Id, round: &str, catalogue: &Catalogue) {
         let magazine = self.magazine_in(gun, catalogue).filter(|(_, item)| {
             let kind = catalogue.kind(item).and_then(|kind| kind.rounds.as_ref());
@@ -143,9 +146,19 @@ impl Stash {
         match id.and_then(|id| self.things.get_mut(&id)) {
             Some(magazine) => magazine.item.count += 1,
             None => {
-                self.lay_out(round, 1, Grid::Backpack, catalogue);
+                self.lay_out_along(round, 1, catalogue);
             }
         }
+    }
+
+    /// The same in a pocket, or else in the backpack.
+    fn lay_out_along(&mut self, kind: &str, many: u16, catalogue: &Catalogue) -> u16 {
+        let mut grids = Grid::CARRIED.into_iter().rev();
+        let laid = grids.find_map(|grid| match self.lay_out(kind, many, grid, catalogue) {
+            0 => None,
+            many => Some(many),
+        });
+        laid.unwrap_or(0)
     }
 
     /// Put loose rounds onto one tile of a grid, where others are first. Returns how many had
@@ -187,6 +200,12 @@ impl Stash {
             }
         }
         Err(Refusal::NoRoom)
+    }
+
+    /// Put something new where one has it with them: in a pocket, or else in the backpack.
+    pub fn add_along(&mut self, item: &Item, catalogue: &Catalogue) -> Result<Id, Refusal> {
+        let in_pocket = self.add_anywhere(item, Grid::Vest, catalogue);
+        in_pocket.or_else(|_| self.add_anywhere(item, Grid::Backpack, catalogue))
     }
 
     /// The kinds of loose rounds that could go into a magazine now, and how many there are of
@@ -236,12 +255,19 @@ impl Stash {
         }
     }
 
-    /// Loose rounds of a kind are used up, the fewest on a tile first.
-    pub fn use_rounds(&mut self, kind: &str, grid: Grid, mut many: u16) {
+    /// Armour can still take so much from now on.
+    pub fn set_left(&mut self, id: Id, left: u16) {
+        if let Some(packed) = self.things.get_mut(&id) {
+            packed.item.count = left;
+        }
+    }
+
+    /// Loose rounds of a kind that lie in these grids are used up, the fewest on a tile first.
+    pub fn use_rounds(&mut self, kind: &str, grids: &[Grid], mut many: u16) {
         while many > 0 {
             let there = self.things.iter_mut().filter(|(_, packed)| {
                 packed.item.kind == kind
-                    && matches!(packed.place, Place::Tiles { grid: at, .. } if at == grid)
+                    && matches!(packed.place, Place::Tiles { grid: at, .. } if grids.contains(&at))
             });
             let Some((&id, fewest)) = there.min_by_key(|(_, packed)| packed.item.count) else {
                 return;
@@ -305,7 +331,7 @@ mod tests {
         let more = stash.add(some("ball", 6), at(1, 0), &all).unwrap();
         assert_eq!(stash.fill(few, more, 99, &all), Ok(2), "a tile is full");
         assert_eq!(stash.fill(few, few, 99, &all), Err(Refusal::DoesNotFit));
-        stash.use_rounds("ball", Grid::Stash, 4);
+        stash.use_rounds("ball", &[Grid::Stash], 4);
         assert!(stash.get(few).is_none(), "the fewest first");
         assert_eq!(stash.get(more).unwrap().item.count, 5);
         let weight = |count| all.grams(&some("magazine", count));
