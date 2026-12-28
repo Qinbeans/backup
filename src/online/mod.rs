@@ -11,6 +11,7 @@ mod sender;
 #[cfg(feature = "window")]
 mod server;
 pub mod things;
+pub mod version;
 #[cfg(feature = "window")]
 mod waiting;
 

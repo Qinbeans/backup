@@ -87,6 +87,8 @@ pub const GUN_REFUSED: &str = "gun_refused";
 /// The server answers, or no longer does.
 pub const SERVER_REACHED: &str = "server_reached";
 pub const SERVER_LOST: &str = "server_lost";
+/// It is of another minor version, `server`, so there are no raids.
+pub const SERVER_APART: &str = "server_apart";
 /// A raid that is over was written to a file, to be sent.
 pub const RAID_KEPT: &str = "raid_kept";
 /// What became of it: `state`.

@@ -526,7 +526,7 @@ impl Pages {
         })
     }
 
-    fn open(&mut self, screen: Screen) -> Outcome {
+    pub fn open(&mut self, screen: Screen) -> Outcome {
         self.open.push((screen, 0));
         self.page = screen.page();
         self.scroll = 0;
@@ -535,7 +535,7 @@ impl Pages {
         Outcome::Opened(screen)
     }
 
-    fn back(&mut self) -> Option<Outcome> {
+    pub fn back(&mut self) -> Option<Outcome> {
         if self.screen() == Screen::Paused {
             return Some(Outcome::Resume);
         }

@@ -135,7 +135,7 @@ impl Writing {
         for (i, line) in page.lines.iter().enumerate().filter(|_| !blink) {
             let color = match pages.screen() {
                 Screen::Title => PLAIN,
-                Screen::Wip(_) if i == 0 => CHOSEN,
+                Screen::Wip(_) | Screen::Apart(_) if i == 0 => CHOSEN,
                 _ => DIM,
             };
             let line = match &about_keys {
