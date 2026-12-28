@@ -4,7 +4,7 @@ use super::Raid;
 use crate::health::{Armour, Medicine};
 use crate::party::Out;
 use crate::player::{KINDS, Loaded, Magazine, Weapon};
-use crate::protocol::Change;
+use crate::protocol::{Change, Snapshot};
 
 impl Raid {
     /// A player does something with their things. Returns whether they could: the dead and those who
@@ -15,6 +15,12 @@ impl Raid {
         };
         let is_there = member.is_there();
         (is_there || !matches!(change, Change::Treat(_))) && member.player.change(change)
+    }
+
+    /// Take this for how it is now. For whoever only looks at a raid that goes on somewhere else, with
+    /// what they have heard of it: nothing else about it is true any more.
+    pub fn show(&mut self, state: &Snapshot) {
+        *self.state = *state;
     }
 
     /// A player gives up, or does not come back: they are gone from now on, with everything they had,

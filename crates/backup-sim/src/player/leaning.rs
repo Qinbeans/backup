@@ -36,6 +36,14 @@ impl Leaning {
         eased(self.share.abs()) * self.share.signum()
     }
 
+    /// How it was at this part of the way to a later one.
+    pub(crate) fn between(self, after: Self, part: f32) -> Self {
+        Self {
+            share: self.share + (after.share - self.share) * part,
+            moved: self.moved.lerp(after.moved, part),
+        }
+    }
+
     /// Everything about it, to compare it by.
     pub(crate) fn numbers(self) -> [f32; 4] {
         let Self { share, moved } = self;

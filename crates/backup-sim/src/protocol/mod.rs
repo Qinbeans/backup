@@ -1,5 +1,6 @@
 //! What crosses the border of the rules: commands and changes in, snapshots and events out.
 
+mod between;
 mod change;
 mod command;
 mod event;

@@ -16,7 +16,8 @@ const MOST: usize = crate::STEP_RATE as usize * 4;
 #[derive(Clone, Debug, PartialEq)]
 enum Deed {
     Command(Command),
-    Change(Change),
+    /// With its number, from 1.
+    Change(u32, Change),
 }
 
 /// It only ever says what will happen to the player themselves: how they move, what their hands do
@@ -29,6 +30,8 @@ pub struct Ahead {
     /// What the raid has not answered yet, with the number of the step it belongs to.
     waiting: VecDeque<(u32, Deed)>,
     step: u32,
+    /// How many changes there have been.
+    changes: u32,
 }
 
 impl Ahead {
@@ -41,7 +44,18 @@ impl Ahead {
             player: view.players.get(who)?.player,
             waiting: VecDeque::new(),
             step: 0,
+            changes: 0,
         })
+    }
+
+    /// The same, but it goes on after this step and with as many changes made before, for whoever
+    /// gives commands the numbers of the raid's own steps.
+    pub fn after(self, step: u32, changes: u32) -> Self {
+        Self {
+            step,
+            changes,
+            ..self
+        }
     }
 
     /// As they are after all that they have done.
@@ -52,6 +66,11 @@ impl Ahead {
     /// How many steps they have made. The next command has the number after that.
     pub fn steps(&self) -> u32 {
         self.step
+    }
+
+    /// How many changes they have made. The last one has this number.
+    pub fn changes(&self) -> u32 {
+        self.changes
     }
 
     /// Do one step with this command, among all who are in the last view. Returns what happened to
@@ -66,9 +85,10 @@ impl Ahead {
     pub fn change(&mut self, change: &Change) -> bool {
         let is_done = self.player.change(change);
         if is_done {
+            self.changes += 1;
             // It belongs to the step that comes.
-            self.waiting
-                .push_back((self.step + 1, Deed::Change(change.clone())));
+            let deed = Deed::Change(self.changes, change.clone());
+            self.waiting.push_back((self.step + 1, deed));
         }
         is_done
     }
@@ -76,17 +96,43 @@ impl Ahead {
     /// Hear from the raid how things are after it has done the first `done` steps of theirs, and do
     /// everything since then once more from there. Returns how far they were wrong, in metres.
     pub fn correct(&mut self, level: &Level, view: &Snapshot, done: u32) -> f32 {
+        self.put_right(level, view, |step, _| step <= done)
+    }
+
+    /// The same where changes can arrive later than the step they were made for. The raid has done the
+    /// first `changed` of those.
+    pub fn correct_both(
+        &mut self,
+        level: &Level,
+        view: &Snapshot,
+        [done, changed]: [u32; 2],
+    ) -> f32 {
+        self.put_right(level, view, |step, change| match change {
+            Some(number) => number <= changed,
+            None => step <= done,
+        })
+    }
+
+    fn put_right(
+        &mut self,
+        level: &Level,
+        view: &Snapshot,
+        is_done: impl Fn(u32, Option<u32>) -> bool,
+    ) -> f32 {
         let Some(member) = view.players.get(self.who) else {
             return 0.0;
         };
         let before = self.player.position;
         self.player = member.player;
-        self.waiting.retain(|(step, _)| *step > done);
+        self.waiting.retain(|(step, deed)| match deed {
+            Deed::Command(_) => !is_done(*step, None),
+            Deed::Change(number, _) => !is_done(*step, Some(*number)),
+        });
         let waiting = std::mem::take(&mut self.waiting);
         for (_, deed) in &waiting {
             match deed {
                 Deed::Command(command) => drop(self.act(level, view, command)),
-                Deed::Change(change) => drop(self.player.change(change)),
+                Deed::Change(_, change) => drop(self.player.change(change)),
             }
         }
         self.waiting = waiting;

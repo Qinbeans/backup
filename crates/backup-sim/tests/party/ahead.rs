@@ -123,3 +123,28 @@ fn a_change_is_done_once_more_as_well() {
     assert_eq!(ahead.correct(&level, &now, 60), 0.0);
     assert_eq!(ahead.player(), &raid.state().players[1]);
 }
+
+#[test]
+fn a_change_that_comes_late_is_not_forgotten() {
+    let mut raid = party(2);
+    let level = raid.level().clone();
+    // Numbers as those of the raid's own steps.
+    for _ in 0..100 {
+        raid.step_all(&only(1, Command::default()));
+    }
+    let mut ahead = Ahead::new(&raid.view(1), 1, 1).unwrap().after(100, 7);
+    let heavy = Change::Burden(35_000);
+    assert!(ahead.change(&heavy));
+    assert_eq!(ahead.changes(), 8);
+    ahead.step(&level, &raid.view(1), &Command::default());
+    assert_eq!(ahead.steps(), 101);
+    let own = *ahead.player();
+    raid.step_all(&only(1, Command::default()));
+    ahead.correct_both(&level, &raid.view(1), [101, 7]);
+    assert_eq!(*ahead.player(), own, "the raid has not heard of it yet");
+    assert!(raid.change(1, &heavy));
+    raid.step_all(&only(1, Command::default()));
+    ahead.step(&level, &raid.view(1), &Command::default());
+    ahead.correct_both(&level, &raid.view(1), [102, 8]);
+    assert_eq!(ahead.player(), &raid.state().players[1]);
+}
