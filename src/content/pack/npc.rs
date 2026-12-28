@@ -413,6 +413,12 @@ impl Npc {
         seen.chain(&self.inventory)
     }
 
+    /// The seed for what is on the body of the enemy with this number, in a raid with this chance.
+    /// Another one who had the number before has something else.
+    pub fn chance((who, before): (u8, u16), chance: u64) -> u64 {
+        chance ^ u64::from(who) << 32 ^ u64::from(before) << 48
+    }
+
     /// What is on the body of one of them. The same seed always gives the same.
     pub fn loot(&self, seed: u64) -> impl Iterator<Item = &Carried> {
         let mut rng = Rng::new(seed);

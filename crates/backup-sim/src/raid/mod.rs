@@ -21,7 +21,7 @@ pub use portal::{
 };
 pub use roamers::{Roamer, Roamers};
 pub use shooting::{FLYING, Flight, Volley, ZERO, ahead};
-pub use waves::{Flood, MOST_OF_FLOOD, Wave};
+pub use waves::{Flood, Hunt, MOST_OF_FLOOD, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
 const IN_THE_AIR: u16 = 546;
@@ -44,6 +44,8 @@ pub struct Raid {
     roamers: Roamers,
     /// Steps before the first wave.
     quiet: u32,
+    /// How many have had each number so far.
+    came: [u16; MOST_ENEMIES],
 }
 
 impl Raid {
@@ -59,6 +61,7 @@ impl Raid {
                 enemies: [None; MOST_ENEMIES],
                 wave: 0,
                 wave_since: 0,
+                kills_left: None,
                 portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
                 trail: Trail::default(),
@@ -69,6 +72,7 @@ impl Raid {
             ways_out: WaysOut::default(),
             roamers: Roamers::default(),
             quiet: 0,
+            came: [0; MOST_ENEMIES],
         }
     }
 
@@ -79,7 +83,8 @@ impl Raid {
     pub fn with_enemy(mut self, kind: Kind) -> Self {
         self.know_ways([kind.body]);
         let number = self.in_waves();
-        self.state.enemies[number] = self.somewhere(kind, number, self.level.spawn);
+        let one = self.somewhere(kind, number, self.level.spawn);
+        self.put(number, one);
         match &mut self.waves[..] {
             [] => self.waves.push(Wave::at_once(vec![kind])),
             [first] => {
@@ -212,6 +217,13 @@ impl Raid {
             first = first.or(Some(one));
         }
         first.map(|one| one.numbered(number as u8))
+    }
+
+    /// Somebody new has this number from now on.
+    fn put(&mut self, number: usize, enemy: Option<Enemy>) {
+        let came = &mut self.came[number];
+        self.state.enemies[number] = enemy.map(|one| one.after(*came));
+        *came = came.saturating_add(u16::from(enemy.is_some()));
     }
 
     pub fn level(&self) -> &Level {
@@ -471,13 +483,20 @@ impl Raid {
             let number = self.state.wave + 1;
             events.push(Event::WaveComes { number });
         }
+        if wave.hunt.is_some() {
+            if self.hunt_on(number, since, events) {
+                self.open_ways(events);
+            }
+            return;
+        }
         let first: usize = self.waves[..number].iter().map(|w| w.who.len()).sum();
         let (all, come) = (wave.who.len(), wave.come(since));
         let is_late = since >= wave.lasts;
         let new: Vec<_> = (first..).zip(wave.who[..come].iter().copied()).collect();
         for (i, kind) in new {
             if self.state.enemies[i].is_none() {
-                self.state.enemies[i] = self.somewhere(kind, i, player);
+                let one = self.somewhere(kind, i, player);
+                self.put(i, one);
             }
         }
         // Also of the waves before it, if somebody is left of them.
@@ -487,13 +506,25 @@ impl Raid {
         let enemies = enemies.filter(|(number, _)| !self.roamers.has(*number));
         let mut enemies = enemies.filter_map(|(_, one)| one.as_ref());
         let is_over = is_late || (come == all && enemies.all(done));
-        if is_over && !self.flood.who.is_empty() {
-            let seed = self.seed ^ u64::from(self.state.wave) << 48;
-            // Where one body can go that is not small, there is room for another.
-            let stands = |(body, _): &&mut (Body, Paths)| body.height >= BODY.height;
-            if let Some((_, paths)) = self.paths.iter_mut().find(stands) {
-                self.state.portals = Portal::open(&self.level, paths, player, self.ways_out, seed);
-                events.extend(self.state.portals[0].map(|_| Event::PortalOpened));
+        if is_over {
+            self.open_ways(events);
+        }
+    }
+
+    /// The wave is over: the player can leave.
+    fn open_ways(&mut self, events: &mut Vec<Event>) {
+        if self.flood.who.is_empty() {
+            return;
+        }
+        let player = self.state.player.position;
+        let seed = self.seed ^ u64::from(self.state.wave) << 48;
+        // Where one body can go that is not small, there is room for another.
+        let stands = |(body, _): &&mut (Body, Paths)| body.height >= BODY.height;
+        if let Some((_, paths)) = self.paths.iter_mut().find(stands) {
+            self.state.portals = Portal::open(&self.level, paths, player, self.ways_out, seed);
+            if self.state.portals[0].is_some() {
+                self.state.kills_left = None;
+                events.push(Event::PortalOpened);
             }
         }
     }
@@ -516,7 +547,7 @@ impl Raid {
         if let Some(i) = free {
             let kind = self.flood.who[(i - first) % self.flood.who.len()];
             let one = self.somewhere(kind, i, self.state.player.position);
-            self.state.enemies[i] = one.map(Enemy::of_flood);
+            self.put(i, one.map(Enemy::of_flood));
         }
     }
 }

@@ -27,16 +27,14 @@ const PROOF: [Armour; 4] = [Armour {
 struct Player {
     raid: Raid,
     ways: Paths,
+    kit: Kit,
+    /// Where they are going while nobody is in sight.
+    goal: Option<Vec3>,
 }
 
-fn raid(map: &str, chance: u64, skipped: usize) -> Raid {
+fn raid(map: &str, chance: u64, skipped: usize, kit: &Kit) -> Raid {
     let maps = maps::open().unwrap();
     let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
-    let kit = Kit {
-        weapons: [Some(placeholders::new_gun("weapons/smg9").unwrap()), None],
-        magazines: vec![("core:smg9_magazine", "core:9mm"); 6],
-        ..Kit::default()
-    };
     let told = map.raid().unwrap();
     let cast = Cast::of_raid(&told, skipped, chance).unwrap();
     let kinds = cast.kinds().unwrap();
@@ -46,14 +44,83 @@ fn raid(map: &str, chance: u64, skipped: usize) -> Raid {
 
 impl Player {
     fn new(map: &str, chance: u64, skipped: usize) -> Self {
-        let raid = raid(map, chance, skipped);
+        let kit = Kit {
+            weapons: [Some(placeholders::new_gun("weapons/smg9").unwrap()), None],
+            magazines: vec![("core:smg9_magazine", "core:9mm"); 6],
+            ..Kit::default()
+        };
+        let raid = raid(map, chance, skipped, &kit);
         let ways = Paths::new(raid.level(), BODY);
-        Self { raid, ways }
+        Self {
+            raid,
+            ways,
+            kit,
+            goal: None,
+        }
+    }
+
+    /// The nearest enemy who can be seen and hit from here.
+    fn target(&self, within: f32) -> Option<Vec3> {
+        let now = self.raid.state();
+        let eye = now.player.eye();
+        let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+        let near = alive.map(|one| one.middle());
+        let near = near.filter(|at| (*at - eye).length() < within);
+        let seen = near.filter(|at| self.raid.level().is_seen(eye, *at));
+        seen.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()))
+    }
+
+    /// Shoot at whoever is in sight and as near as this, three times a second, and otherwise go
+    /// from one place to the next, if they do.
+    fn fight(&mut self, within: f32, goes: bool) -> Vec<Event> {
+        if self.raid.state().step % 600 == 1 {
+            let new = self.kit.rules().unwrap();
+            let now = self.raid.state().player.hands.loaded(0);
+            let inside = [now.and_then(|loaded| loaded.magazine), None];
+            self.raid.restock(new.magazines.iter(), new.shells, inside);
+        }
+        let (step, eye) = (self.raid.state().step, self.raid.state().player.eye());
+        let loaded = self.raid.state().player.hands.loaded(0);
+        let magazine = loaded.and_then(|loaded| loaded.magazine);
+        if magazine.is_none_or(|magazine| magazine.rounds == 0) {
+            self.raid.wear(PROOF, [Armour::default(); 2]);
+            let reload = step % 20 == 10;
+            return self.raid.step(&Command {
+                reload,
+                ..Command::default()
+            });
+        }
+        if let Some(at) = self.target(within) {
+            self.raid.wear(PROOF, [Armour::default(); 2]);
+            let to = at - eye;
+            let flat = Vec3::new(to.x, 0.0, to.z).length();
+            return self.raid.step(&Command {
+                yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
+                pitch: Turn::towards(to.y, -flat).unwrap_or_default(),
+                aiming: true,
+                fire: step % 20 == 0,
+                ..Command::default()
+            });
+        }
+        if goes && self.goal.is_none_or(|goal| self.away(goal) < 3.0) {
+            let places = &self.raid.level().arrivals.places;
+            self.goal = Some(places[(step as usize * 13 + 7) % places.len()]);
+        }
+        let goal = self.goal.filter(|_| goes);
+        self.step(goal, Posture::Standing, step % 900 < 400)
     }
 
     /// One step on the way to somewhere, or of standing there.
     fn step(&mut self, to: Option<Vec3>, posture: Posture, runs: bool) -> Vec<Event> {
         self.raid.wear(PROOF, [Armour::default(); 2]);
+        self.go(to, posture, runs)
+    }
+
+    fn walk_bare(&mut self, to: Vec3) -> Vec<Event> {
+        self.go(Some(to), Posture::Standing, false)
+    }
+
+    fn go(&mut self, to: Option<Vec3>, posture: Posture, runs: bool) -> Vec<Event> {
         let from = self.raid.state().player.position;
         let mut command = Command {
             posture,
@@ -78,7 +145,7 @@ fn opened(map: &str, chance: u64) -> Player {
     let mut player = Player::new(map, chance, 0);
     for _ in 0..STEP_RATE * 60 * 8 {
         if player
-            .step(None, Posture::Standing, false)
+            .fight(60.0, map == "moor")
             .contains(&Event::PortalOpened)
         {
             return player;
@@ -185,6 +252,135 @@ fn the_same_seed_gives_the_same_hunt() {
         player.raid.state().checksum()
     };
     assert_eq!(play(), play());
+}
+
+/// Whoever lies there can be searched, but not those of the flood.
+#[test]
+fn every_body_but_those_of_the_flood_can_be_searched() {
+    let maps = maps::open().unwrap();
+    let map = maps.get(maps::Id::of("moor").unwrap().number()).unwrap();
+    let told = map.raid().unwrap();
+    let cast = Cast::of_raid(&told, 0, 4).unwrap();
+    // Nobody has nothing on them, whichever number they have.
+    for who in 0..cast.most() {
+        let npc = cast.npc(who);
+        assert!(
+            (0..9).any(|seed| npc.loot(seed).next().is_some()),
+            "{}",
+            npc.id
+        );
+    }
+    let mut player = Player::new("moor", 4, 0);
+    let mut searched = [0; 3];
+    for _ in 0..STEP_RATE * 60 * 8 {
+        player.fight(200.0, true);
+        let now = player.raid.state();
+        for enemy in now.enemies.iter().flatten().filter(|one| one.is_dead()) {
+            assert_eq!(enemy.is_searchable(), enemy.since > 66);
+        }
+        let lie = now
+            .enemies
+            .iter()
+            .flatten()
+            .filter(|one| one.is_searchable());
+        searched = lie.fold([0; 3], |mut all, one| {
+            all[one
+                .kind()
+                .stalks
+                .map_or(0, |stalks| 1 + usize::from(stalks.role == Role::Hunter))] += 1;
+            all
+        });
+        if searched.iter().all(|count| *count > 0) {
+            break;
+        }
+    }
+    assert!(searched.iter().all(|count| *count > 0), "{searched:?}");
+    let now = player.raid.snapshot();
+    let lie = (0u8..).zip(&now.enemies);
+    let lie = lie.filter(|(_, one)| one.is_some_and(|one| one.is_searchable()));
+    for (who, _) in lie {
+        let mut near = player.raid.clone();
+        near.put_enemy(who.into(), now.player.position);
+        assert_eq!(near.state().body_near(2.0).map(|(who, _)| who), Some(who));
+    }
+    // After the last wave only the flood comes.
+    let mut late = Player::new("moor", 4, 99);
+    let mut dead = 0;
+    for _ in 0..STEP_RATE * 60 * 8 {
+        late.fight(60.0, false);
+        let now = late.raid.state();
+        let flood = now.enemies.iter().flatten();
+        let flood = flood.filter(|one| one.kind().stalks.is_none() && one.is_dead());
+        for one in flood {
+            assert!(!one.is_searchable());
+            dead += 1;
+        }
+        let near = now.body_near(1000.0);
+        let near = near.and_then(|(who, _)| now.enemies[usize::from(who)]);
+        if let Some(one) = near {
+            assert!(one.kind().stalks.is_some());
+        }
+        if dead > 200 {
+            break;
+        }
+    }
+    assert!(dead > 200);
+}
+
+/// Without any armour, in the open, from whoever is up there.
+#[test]
+fn nobody_dies_of_the_first_shot_that_hits() {
+    let mut hits = 0;
+    for chance in 0..6 {
+        let mut player = Player::new("moor", chance, 0);
+        let places = player.raid.level().lookouts.clone();
+        let goal = places[(chance as usize * 41 + 5) % places.len()];
+        for _ in 0..STEP_RATE * 240 {
+            let events = player.walk_bare(goal);
+            let hurt = events.iter().find_map(|event| match event {
+                Event::Hurt { wound, .. } => Some(*wound),
+                _ => None,
+            });
+            if let Some(wound) = hurt {
+                hits += 1;
+                assert!(!wound.killed, "{chance}: {wound:?}");
+                assert!(!player.raid.state().player.health.is_dead());
+                break;
+            }
+        }
+    }
+    assert!(hits >= 4, "{hits}");
+}
+
+#[test]
+#[ignore = "only prints numbers"]
+fn how_long_the_waves_take() {
+    for (name, within, goes) in [
+        ("stands, 40 m", 40.0, false),
+        ("walks, 40 m", 40.0, true),
+        ("walks, 120 m", 120.0, true),
+    ] {
+        for chance in 0..3 {
+            let mut player = Player::new("moor", chance, 0);
+            let (mut began, mut took, mut most) = (0, Vec::new(), 0);
+            let mut again = 0;
+            while took.len() < 10 && !player.raid.is_over() {
+                let events = player.fight(within, goes);
+                let now = player.raid.state();
+                let first = now.enemies[..player.raid.in_waves()].iter().flatten();
+                again = again.max(first.clone().map(|one| one.before()).max().unwrap_or(0));
+                most = most.max(first.filter(|one| !one.is_dead()).count());
+                for event in events {
+                    match event {
+                        Event::WaveComes { .. } => began = now.step,
+                        Event::PortalOpened => took.push((now.step - began) / 60),
+                        _ => {}
+                    }
+                }
+            }
+            println!("{name}, {chance}: {took:?} s, {most} at once, again {again}");
+        }
+    }
 }
 
 #[test]

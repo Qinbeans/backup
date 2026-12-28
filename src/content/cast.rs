@@ -4,7 +4,7 @@ use anyhow::{Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::raid::{Flood, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
+use backup_sim::raid::{Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::rng::Rng;
 
 use super::pack::{self, Npc};
@@ -106,7 +106,8 @@ impl Cast {
                     who: Vec::new(),
                     together: wave.together,
                     every: wave.every_s * STEP_RATE,
-                    lasts: wave.lasts_s * STEP_RATE,
+                    lasts: wave.lasts_s.map_or(u32::MAX, |lasts| lasts * STEP_RATE),
+                    hunt: (wave.kills.zip(wave.most)).map(|(kills, most)| Hunt { kills, most }),
                 },
             ));
             slots.extend(who);

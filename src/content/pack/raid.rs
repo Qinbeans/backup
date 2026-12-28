@@ -61,7 +61,11 @@ pub struct Wave {
     pub together: usize,
     pub every_s: u32,
     /// It is over then, whoever is still alive.
-    pub lasts_s: u32,
+    pub lasts_s: Option<u32>,
+    /// Or it is over once the player has killed so many, and they keep coming until then, with so
+    /// many alive at once at most.
+    pub kills: Option<u16>,
+    pub most: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -106,7 +110,17 @@ impl Raid {
             );
             ensure!(groups().all(|group| group.count > 0), "count is 0");
             let waves = raid.waves.iter();
-            let times = waves.flat_map(|wave| [wave.every_s, wave.lasts_s]);
+            let ends = |wave: &Wave| match (wave.lasts_s, wave.kills, wave.most) {
+                (Some(_), None, None) => true,
+                (None, Some(kills), Some(most)) => kills > 0 && most >= wave.together.max(1),
+                _ => false,
+            };
+            ensure!(
+                raid.waves.iter().all(ends),
+                "a wave has either lasts_s, or kills and most, which is not less than together"
+            );
+            let times = waves.flat_map(|wave| [Some(wave.every_s), wave.lasts_s]);
+            let times = times.flatten();
             let mut times = times.chain([raid.way_out_s, raid.flood.every_s]);
             ensure!(
                 times.all(|seconds| (1..=3600).contains(&seconds)),

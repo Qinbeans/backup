@@ -9,8 +9,8 @@ use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::protocol::{Command, Did, Event, Harm};
-use backup_sim::raid::{Flight, Flood, Raid, Wave};
+use backup_sim::protocol::{Command, Did, Event, Harm, Snapshot};
+use backup_sim::raid::{Flight, Flood, Hunt, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -502,6 +502,10 @@ fn portals_open_in_different_places() {
 
 /// Look at whoever is alive and nearest, and fire once they are close.
 fn shoot_all(raid: &Raid) -> Command {
+    shoot_within(raid, 2.5)
+}
+
+fn shoot_within(raid: &Raid, metres: f32) -> Command {
     let now = raid.snapshot();
     let alive = now
         .enemies
@@ -516,7 +520,7 @@ fn shoot_all(raid: &Raid) -> Command {
     Command {
         yaw: Turn::towards(to.x, to.z).unwrap(),
         pitch: Turn::towards(to.y, -Vec3::new(to.x, 0.0, to.z).length()).unwrap(),
-        fire: to.length() < 2.5 && now.step % 10 == 5,
+        fire: to.length() < metres && now.step % 10 == 5,
         ..Command::default()
     }
 }
@@ -542,6 +546,7 @@ fn waves_follow_each_other_with_a_way_out_between_them() {
         together: 2,
         every: 60 * 3,
         lasts: 60 * 300,
+        hunt: None,
     };
     let mut loadout = loadout(200);
     if let Some(gun) = &mut loadout.weapons[0] {
@@ -599,6 +604,7 @@ fn a_wave_does_not_last_for_ever() {
         together: 1,
         every: 1,
         lasts: 60 * 20,
+        hunt: None,
     };
     let mut raid = Raid::new(test_room(1), 5, &loadout(200)).with_waves(vec![hidden]);
     raid = raid.with_flood(flood(&[bandit()]), 60 * 60);
@@ -608,6 +614,121 @@ fn a_wave_does_not_last_for_ever() {
     });
     assert_eq!(opened, Some(60 * 20));
     assert!(!raid.snapshot().enemies[0].unwrap().is_dead());
+}
+
+/// Waves that are over after so many kills, with fewer who come than have to be killed.
+fn hunts(kinds: &[Kind], hunts: &[Hunt]) -> Raid {
+    let mut loadout = loadout(200);
+    if let Some(gun) = &mut loadout.weapons[0] {
+        gun.magazine.rounds = 250;
+        gun.magazine.holds = 250;
+    }
+    let wave = |hunt: &Hunt| Wave {
+        who: kinds.to_vec(),
+        together: 2,
+        every: 60 * 2,
+        lasts: u32::MAX,
+        hunt: Some(*hunt),
+    };
+    let raid = Raid::new(test_room(1), 5, &loadout);
+    let raid = raid.with_waves(hunts.iter().map(wave).collect());
+    raid.with_flood(flood(&[bandit()]), 60 * 20)
+}
+
+#[test]
+fn a_wave_can_be_over_after_so_many_kills() {
+    let kills = [6, 5];
+    let all = kills.map(|kills| Hunt { kills, most: 3 });
+    let mut raid = hunts(&[visitor(); 4], &all);
+    let (mut told, mut killed) = (Vec::new(), 0);
+    for _ in 0..60 * 60 * 6 {
+        let before = raid.snapshot();
+        let events = raid.step(&shoot_within(&raid, 6.0));
+        let now = raid.snapshot();
+        let new = |i: usize| {
+            let of = |one: &Snapshot| one.enemies[i].map(|one| (one.before(), one.number()));
+            of(&now).is_some_and(|new| of(&before) != Some(new))
+        };
+        if now.wave < 2 {
+            let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+            assert!(alive.count() <= 3);
+            assert!(!before.is_open() || !(0..8).any(new), "nobody comes then");
+        }
+        for event in events {
+            match event {
+                Event::Wounded { wound, .. } if wound.killed && !before.is_open() => killed += 1,
+                Event::PortalOpened => {
+                    assert_eq!(
+                        (now.kills_left, killed),
+                        (None, kills[usize::from(now.wave)])
+                    );
+                    told.push(event);
+                }
+                Event::PortalClosed => killed = 0,
+                Event::WaveComes { .. } | Event::FloodComes => told.push(event),
+                _ => {}
+            }
+        }
+        if told.last() == Some(&Event::FloodComes) {
+            break;
+        }
+        if let Some(left) = now.kills_left {
+            assert_eq!(left + killed, kills[usize::from(now.wave)]);
+        }
+    }
+    use Event::{FloodComes, PortalOpened, WaveComes};
+    let waves = [1, 2].map(|number| [WaveComes { number }, PortalOpened]);
+    let expected: Vec<_> = waves.into_iter().flatten().chain([FloodComes]).collect();
+    assert_eq!(told, expected);
+    // Six were killed of a wave of four, so some had the same number.
+    let first = raid.snapshot().enemies;
+    let came: u16 = first[..4]
+        .iter()
+        .flatten()
+        .map(|one| one.before() + 1)
+        .sum();
+    assert!(came >= 6, "{came}");
+}
+
+#[test]
+fn whoever_has_lost_the_player_makes_room_for_another() {
+    let long = 260;
+    let mut level = Level::filled([20, 12, long], Block::Air);
+    level.fill([0, 0, 0], [20, 1, long], Block::Concrete);
+    // Nobody sees through that, and one can go around it.
+    level.fill([0, 1, 60], [16, 12, 61], Block::Concrete);
+    level.spawn = Vec3::new(3.0, 0.5, 3.0);
+    let hidden = Kind {
+        sees: 0.0,
+        hears: 0.0,
+        ..bandit()
+    };
+    let wave = Wave {
+        who: vec![hidden; 3],
+        together: 1,
+        every: 60,
+        lasts: u32::MAX,
+        hunt: Some(Hunt { kills: 5, most: 1 }),
+    };
+    let mut raid = Raid::new(level, 5, &loadout(200)).with_waves(vec![wave]);
+    raid = raid.with_flood(flood(&[bandit()]), 60 * 60);
+    let go = |raid: &mut Raid, steps: u32| {
+        (0..steps).for_each(|_| drop(raid.step(&Command::default())));
+        let now = raid.snapshot();
+        let all = now.enemies.iter().flatten().copied();
+        all.collect::<Vec<_>>()
+    };
+    // It goes to where the player was, and stays the only one.
+    let there = go(&mut raid, 60 * 90);
+    assert_eq!((there.len(), there[0].before()), (1, 0));
+    // In plain sight it stays, however far that is.
+    raid.put_enemy(0, Vec3::new(9.0, 0.5, 28.0));
+    assert_eq!(go(&mut raid, 60 * 3)[0].before(), 0);
+    let far = Vec3::new(3.0, 0.5, 125.0);
+    raid.put_enemy(0, far);
+    let there = go(&mut raid, 60 * 2);
+    assert_eq!((there.len(), there[0].before()), (1, 1), "somebody else");
+    assert!((there[0].position - far).length() > 5.0);
 }
 
 #[test]
@@ -756,6 +877,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
     for seed in 0..6 {
         let wave = Wave {
             lasts: 60 * 60,
+            hunt: None,
             ..Wave::at_once(vec![harmless(false); 3])
         };
         let flood = Flood {
@@ -861,6 +983,7 @@ fn one_can_walk_out_of_every_map_in_time() {
         for seed in 0..5 {
             let wave = Wave {
                 lasts: 30,
+                hunt: None,
                 ..Wave::at_once(vec![harmless])
             };
             let flood = Flood {

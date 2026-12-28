@@ -16,6 +16,8 @@ pub struct Snapshot {
     /// How many waves are over, and how many steps ago this one began.
     pub wave: u8,
     pub wave_since: u32,
+    /// How many the player still has to kill in this wave, if it is over by that.
+    pub kills_left: Option<u16>,
     /// The ways out, while they are open: one, or several that open and close together.
     pub portals: [Option<Portal>; MOST_PORTALS],
     /// Shots that have not arrived yet.
@@ -28,6 +30,17 @@ impl Snapshot {
     /// Whether there is a way out at the moment.
     pub fn is_open(&self) -> bool {
         self.portals.iter().any(Option::is_some)
+    }
+
+    /// The number of the nearest body that the player can search from where they are, and how far
+    /// away it is.
+    pub fn body_near(&self, within: f32) -> Option<(u8, f32)> {
+        let bodies = (0u8..).zip(&self.enemies);
+        let bodies = bodies.filter_map(|(who, one)| Some((who, one.as_ref()?)));
+        let bodies = bodies.filter(|(_, one)| one.is_searchable());
+        let away = bodies.map(|(who, one)| (who, (one.position - self.player.position).length()));
+        let near = away.filter(|(_, away)| *away < within);
+        near.min_by(|(_, a), (_, b)| a.total_cmp(b))
     }
 
     /// The way out that is the nearest to a place, as the crow flies.
@@ -46,6 +59,7 @@ impl Snapshot {
             enemies,
             wave,
             wave_since,
+            kills_left,
             portals,
             flying,
             trail,
@@ -82,6 +96,7 @@ impl Snapshot {
             .chain(floats.flat_map(|f| f.to_bits().to_le_bytes()))
             .chain([u8::from(*touching), u8::from(*stands), *wave])
             .chain(wave_since.to_le_bytes())
+            .chain(kills_left.iter().flat_map(|left| left.to_le_bytes()))
             .chain(stats.all())
             .chain(grams.to_le_bytes())
             .chain(running.numbers().into_iter().flat_map(u32::to_le_bytes))

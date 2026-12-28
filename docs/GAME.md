@@ -612,36 +612,45 @@ looked at from another.
 - **Always the same:** the land and all that was built. The seed chooses at which of the four ends of the roads one begins, what grows, and
   which 28 of 42 crates are there. The better ones are where one is seen.
 - **It is quiet at first:** for 90 seconds there is nobody but those who hunt. Then the first wave comes, and between
-  the waves they are still there. They count for no wave, so none of them has to be found for the way out to open. Whoever dies
-  is replaced after 200 seconds, somewhere far off.
+  the waves they are still there. Whoever of them dies is replaced after 200 seconds, somewhere far off.
+- **A wave is over after so many kills,** decided by Ryan on 2026-12-28, as nobody finds all of a wave on so large a map. Every kill
+  of the player counts, a hunter's or a sniper's too, but not what enemies do to each other. There is no time limit.
+  The screen says how many are left, at the top right.
+- **They keep coming until then,** and more often in every wave: from one every 15 seconds in the first to one every
+  4 in the last. They come from 45 to 150 metres away, and go to where the player was when they came. Whoever
+  has moved on since has to be found.
+- **Not more than so many at once,** 6 in the first wave and 14 in the last. If it is full, whoever knows nothing of the player, is
+  further than 90 metres away and out of sight makes room for somebody nearer. While the ways out are open, nobody new comes.
 - **Three ways out open at once**, for four minutes, at least 220 metres from each other, and at least one of them is near enough to
   walk to. Each stands under the open sky and has a light above it that is seen over the ridges.
-- **Waves are larger** than elsewhere, 150 enemies in ten of them against 108 on the Dam, and come from 45 to
-  150 metres away, from several sides.
-- **Snipers** (7 of them) stand on the heights with a scope. They need a while to notice somebody: longer from far away, much longer if
+- **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
-  glass glints, for as long as they aim. The first shot from a place mostly misses, and one sees
+  glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
+  has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one sees
   its streak and hears where it came from. A bullet takes a while: whoever changes direction is not where it goes. After
   about three shots, or as soon as they are hit, they go to another height.
 - **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
   than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly
   leaves hardly any prints, and nobody leaves any in the stream. Where the trail ends they look around for a while and
   then give up.
-- **Three ways to live:** stay low and slow, and nobody comes. Shoot and move, as everybody hears it. Or wait on
+- **All of them can be searched,** hunters and snipers too, but not the flood after the last wave.
+- **Three ways to live:** stay low and slow, and those who hunt do not find you. Shoot and move, as everybody hears it. Or wait on
   a height for the glint of somebody else.
 
-| Wave | Who | At once, and one more every |
-| --- | --- | --- |
-| 1 | 6 bandits, 2 raiders | 3, 12 s |
-| 2 | 3 bandits, 5 raiders | 3, 12 s |
-| 3 | 7 bandits, 5 raiders | 4, 10 s |
-| 4 | 10 workers, 3 raiders | 5, 10 s |
-| 5 | 6 crawlers, 4 raiders, 3 bandits | 5, 9 s |
-| 6 | The breaker, 6 bandits, 4 crawlers, 5 raiders | 7, 9 s |
-| 7 | 1 welder, 8 workers, 5 raiders, 2 hunters | 7, 8 s |
-| 8 | 8 crawlers, 5 bandits, 1 welder, 4 raiders | 8, 7 s |
-| 9 | 2 welders, 6 raiders, 8 workers, 4 crawlers, 2 hunters | 10, 7 s |
-| 10 | The gunner and the breaker, 9 raiders, 6 crawlers, 6 workers, 1 welder | 11, 6 s |
+| Wave | Kills | Who comes | At first, and at most | One more every |
+| --- | --- | --- | --- | --- |
+| 1 | 6 | 6 bandits, 2 raiders | 3, 6 | 15 s |
+| 2 | 8 | 5 bandits, 5 raiders | 3, 7 | 13 s |
+| 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
+| 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
+| 5 | 14 | 7 crawlers, 5 raiders, 4 bandits | 5, 9 | 10 s |
+| 6 | 16 | The breaker, 7 bandits, 4 crawlers, 6 raiders | 6, 10 | 9 s |
+| 7 | 18 | 1 welder, 10 workers, 7 raiders, 2 hunters | 7, 11 | 8 s |
+| 8 | 20 | 9 crawlers, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
+| 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 crawlers, 2 hunters | 9, 13 | 5 s |
+| 10 | 25 | The gunner and the breaker, 10 raiders, 7 crawlers, 7 workers, 1 welder | 10, 14 | 4 s |
+
+If all of them have come and there are still kills to make, they come once more.
 
 All of this is data, in `packs/core/raids/moor.json`: with other numbers there it is all hunt, or all waves.
 

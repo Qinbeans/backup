@@ -285,6 +285,11 @@ impl Health {
         (0..self.left.len()).filter(helps).min_by_key(share)
     }
 
+    /// Whether a person has not been hurt at all.
+    pub fn is_whole(&self) -> bool {
+        self.left == Self::PERSON
+    }
+
     /// Whether it would do anything for a person.
     pub fn is_helped(&self, medicine: &Medicine) -> bool {
         !self.is_dead() && medicine.heals > 0 && self.worst(medicine).is_some()
