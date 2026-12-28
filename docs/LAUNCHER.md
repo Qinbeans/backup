@@ -133,5 +133,6 @@ prints when you build the launcher. `cargo test` there goes the whole way withou
 ## Not yet
 
 - It does not update itself. An RPM or a package for Debian could not do that anyway, without the password of the system.
-- Nobody has used it on Windows. **Actions, Windows** runs its tests there and opens its window.
+- Nobody has used it on Windows. `tools/check-windows.ps1` runs its tests there and opens its window
+  ([RELEASES.md](RELEASES.md)).
 - It is not signed for Windows, which warns of that.

@@ -20,6 +20,23 @@ It is built in AlmaLinux 9, so that the program needs no newer C library than 2.
 from 2022 on. The build stops if that is ever no longer so, if somebody's home folder is named in the
 program, or if something in it has no licence.
 
+## Try it on Windows
+
+No workflow tests anything on Windows. Somebody does it on a real computer before a release, with one command in the
+folder of the game:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\check-windows.ps1
+```
+
+It tests, builds and packs the game and the launcher, opens both from their archives, and says at the end what has passed
+and what has failed. The first time takes about an hour. Windows open and close by themselves meanwhile, so leave the mouse
+alone. It needs Rust, Git, Visual Studio or its Build Tools with "Desktop development with C++", and Python for the
+licences. If something is missing, it says what, and does nothing else. Your stash and settings are left alone.
+
+The archives are then in `target\packages` and `target\packages-launcher`. They have no addresses in them, so they are for
+trying things and not for a release.
+
 ## What GitHub has to know
 
 All of this is set once, under Settings, Secrets and variables, Actions, or with `gh`. The addresses are nowhere in this
@@ -60,21 +77,20 @@ no other key.
 
 ## Make one
 
-1. Raise the version in `Cargo.toml`, and that in `launcher/Cargo.toml` if anything in `launcher` has changed since the last
+1. Run `tools/check-windows.ps1` on a Windows computer, as above. Raise the version in `Cargo.toml`, and that in `launcher/Cargo.toml` if anything in `launcher` has changed since the last
    release. Set the name, and write `docs/releases/VERSION.md`. The notes go into both
    packages and onto the page of the release. Take out everything marked `TO BE CHECKED`.
 2. Merge it, then on GitHub: **Actions, Release, Run workflow**, or `gh workflow run release.yml`. It only runs when it is
    started by hand. It refuses a version that has a tag, a draft or no notes.
-3. It leaves a **draft**, which only we see. If only the part for Windows fails, the run is red, but the draft is
-   there with the packages for Linux, and says that Windows is missing. The same goes for the launcher. To try again, delete the draft
-   and run the failed jobs once more.
+3. The game and the launcher are built for Linux and Windows side by side, and leave a **draft**, which only we see. If a
+   test or the game for Linux fails, there is none. If anything else fails, the run is red, but the draft is there with
+   the rest, and says what is missing. To try again, delete the draft and run the failed jobs once more.
 4. **Try it:** download the packages from the draft, and play a raid on a computer that has never had the game.
 5. **Publish** the draft. That makes the tag. To do it again instead, delete the draft first.
 
-The archive for Windows is made by `tools/package-windows.ps1`, which also runs on any Windows computer. Its job
-builds and starts the program, but it has no graphics card to open a window with, and to save minutes it runs no
-tests. **Actions, Windows** runs them, and those of the launcher. `tools/release/launcher/package.ps1` makes the archive of
-the launcher, and `try.ps1` beside it looks whether that opens its window.
+The archives for Windows are made by `tools/package-windows.ps1` and `tools/release/launcher/package.ps1`. The jobs for
+Windows run no tests, but start each program once from its archive, with `tools/try-windows.ps1` and
+`tools/release/launcher/try.ps1`. They have no graphics card, so there the game opens no window.
 
 The licences ask that whoever gets the packages can also get the source, so the tag has to stay, and whoever
 passes the packages on has to pass on the source too.

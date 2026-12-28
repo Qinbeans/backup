@@ -5,8 +5,10 @@ $ErrorActionPreference = 'Stop'
 
 $zip = Get-ChildItem "$PSScriptRoot/../../../target/packages-launcher/*-windows-x86_64.zip" | Select-Object -Last 1
 $place = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-# As awkward as the names of some people's homes.
-$try = Join-Path $place "Jörg Müller $([guid]::NewGuid())"
+# As awkward as the names of some people's homes, with two umlauts. This file has to stay ASCII for the
+# PowerShell that comes with Windows.
+$awkward = "J$([char]0xF6)rg M$([char]0xFC)ller " + [guid]::NewGuid().ToString().Substring(0, 8)
+$try = Join-Path $place $awkward
 Expand-Archive $zip $try
 $program = (Get-ChildItem $try -Recurse -Filter backup-launcher.exe).FullName
 $usual = $env:LOCALAPPDATA
@@ -14,6 +16,8 @@ $env:LOCALAPPDATA = Join-Path $try 'files'
 New-Item $env:LOCALAPPDATA -ItemType Directory | Out-Null
 
 $launcher = Start-Process $program -PassThru
+# Or it forgets how it has ended.
+$null = $launcher.Handle
 try {
     foreach ($i in 1..90) {
         Start-Sleep 1

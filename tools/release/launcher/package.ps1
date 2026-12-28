@@ -12,7 +12,7 @@ $zip = Join-Path $root "target/packages-launcher/$name.zip"
 $program = "$root/launcher/target/release/backup-launcher.exe"
 
 # Not every computer has the Visual C++ runtime, so it has to be a part of the program.
-$bytes = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($program))
+$bytes = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($program))
 if ($bytes -match '(?i)(vcruntime|msvcp)140\w*\.dll') { throw "the launcher needs $($Matches[0])" }
 
 Remove-Item $folder, $zip -Recurse -Force -ErrorAction Ignore
