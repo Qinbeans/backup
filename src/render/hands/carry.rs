@@ -20,6 +20,9 @@ const PUSHED_AIMED: f32 = 0.6;
 /// goes up and to the left and its top to the left, in degrees. The magazine comes out towards the other hand.
 const WORKING: Vec3 = Vec3::new(-0.055, 0.105, -0.050);
 const WORKING_TURN: [f32; 3] = [28.0, 0.0, -22.0];
+/// How much further up and away it goes for each metre that its magazine is behind the grip: that
+/// of a bullpup would be out of view.
+const WORKING_BEHIND: Vec3 = Vec3::new(-0.3, 0.9, -1.9);
 /// The same for guns that nothing moves on yet: the muzzle also goes to the left, or there
 /// would only be its stock to see.
 const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
@@ -235,7 +238,10 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     };
     match stance {
         Stance::Ready => ready,
-        Stance::Working => aside(WORKING, WORKING_TURN),
+        Stance::Working => {
+            let behind = plan.point("magazine").map_or(0.0, |at| at.z.max(0.0));
+            aside(WORKING + WORKING_BEHIND * behind, WORKING_TURN)
+        }
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
     }

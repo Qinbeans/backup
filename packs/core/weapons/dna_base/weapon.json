@@ -6,5 +6,5 @@
   "magazines": ["core:stanag_magazine"],
   "muzzle": {"round": "core:5_56", "speed": 900},
   "selector": ["safe", "semi"],
-  "fire": {"rounds_per_minute": 650}
+  "fire": {"rounds_per_minute": 600}
 }
