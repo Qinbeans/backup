@@ -110,6 +110,8 @@ pub const CONNECTION_LOST: &str = "connection_lost";
 pub const CONNECTION_NONSENSE: &str = "connection_nonsense";
 /// Something about other people was asked in vain.
 pub const PEOPLE_UNANSWERED: &str = "people_unanswered";
+/// The server does not let the player into the raid that their party was called to.
+pub const RAID_NOT_JOINED: &str = "raid_not_joined";
 /// Messages were opened over the menu.
 pub const MESSAGES_OPENED: &str = "messages_opened";
 /// A raid that is over was written to a file, to be sent.

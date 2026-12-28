@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::account::Known;
 use super::connection::WebSocket;
 use super::launcher::Launcher;
+use super::live::Join;
 use super::messages::{
     self, Account, Data, End, MOST_BYTES, Session, Stands, Start, State, Ticket,
 };
@@ -247,6 +248,17 @@ impl Server {
     pub fn wish(&self, wish: &Wish) -> Answer<Told> {
         let body = serde_json::to_vec(wish).map_err(|error| here(error.into()))?;
         self.post("people", body)
+    }
+
+    /// Go into the raid that the party was called to. May be said again.
+    pub fn join(&self, raid: Uuid, join: &Join) -> Answer<Told> {
+        let body = serde_json::to_vec(join).map_err(|error| here(error.into()))?;
+        self.post(&format!("live/{raid}/join"), body)
+    }
+
+    /// Give that raid up.
+    pub fn leave(&self, raid: Uuid) -> Answer<Told> {
+        self.post(&format!("live/{raid}/leave"), Vec::new())
     }
 
     /// Those who are online and have this in their names.

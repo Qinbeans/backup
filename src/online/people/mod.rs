@@ -9,8 +9,10 @@ mod known;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::live::Begins;
+
 #[cfg(feature = "online")]
-pub use known::{Known, People, Reply};
+pub use known::{Known, People, Raids, Reply, Went};
 
 /// How long a name can be, in letters.
 pub const SHORTEST: usize = 3;
@@ -214,10 +216,13 @@ pub struct Counts {
 }
 
 /// What the server says over the connection.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Told {
     State(State),
+    /// The raid that this player is in, or none. It is told after each connection, and when one
+    /// begins or is over.
+    Raid(Option<Box<Begins>>),
 }
 
 /// And what the game says.

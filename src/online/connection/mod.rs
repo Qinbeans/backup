@@ -2,7 +2,8 @@
 //! is something to say. What that means is not known here.
 //!
 //! Two things go over it: words, which are few and all of them count, and what belongs to a raid
-//! as it goes on, which is bytes, comes many times a second and is soon out of date.
+//! as it goes on, which is bytes and comes many times a second. Nothing is ever left out of either: if
+//! too much waits, the connection is cut, and both sides begin anew.
 //!
 //! Nobody waits for it: a thread of its own carries everything. It can be cut at any time and
 //! then opens itself again. Whatever was on its way is lost, so [`Hears::up`] says anew what the
@@ -38,8 +39,8 @@ const CALM: Duration = Duration::from_millis(50);
 const BUSY: Duration = Duration::from_millis(2);
 /// A raid goes on while something of it came or went within this time.
 const RAID: Duration = Duration::from_secs(1);
-/// So much of a raid can wait on either side. The oldest makes room.
-const MOST_WAITING: usize = 64;
+/// So much of a raid can wait on either side, which is several seconds of it.
+const MOST_WAITING: usize = 256;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Frame {
@@ -86,11 +87,13 @@ fn lock(waiting: &Mutex<Waiting>) -> MutexGuard<'_, Waiting> {
     waiting.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn put(queue: &mut VecDeque<Vec<u8>>, bytes: Vec<u8>) {
-    if queue.len() == MOST_WAITING {
-        queue.pop_front();
+/// Returns whether there was still room for it.
+fn put(queue: &mut VecDeque<Vec<u8>>, bytes: Vec<u8>) -> bool {
+    let has_room = queue.len() < MOST_WAITING;
+    if has_room {
+        queue.push_back(bytes);
     }
-    queue.push_back(bytes);
+    has_room
 }
 
 impl Connection {
@@ -148,12 +151,11 @@ impl Connection {
         }
     }
 
-    /// Send something of the raid that goes on. If it cannot be sent soon, newer ones take its
-    /// place.
+    /// Send something of the raid that goes on.
     pub fn send(&self, bytes: Vec<u8>) {
         let mut waiting = lock(&self.0);
-        if waiting.is_up {
-            put(&mut waiting.out, bytes);
+        if waiting.is_up && !put(&mut waiting.out, bytes) {
+            waiting.renew = true;
         }
     }
 
@@ -244,7 +246,10 @@ fn go_on(
                     Frame::Word(word) => hears.word(&word),
                     Frame::Raid(bytes) => {
                         raid = Some(heard);
-                        put(&mut lock(&waiting).came, bytes);
+                        ensure!(
+                            put(&mut lock(&waiting).came, bytes),
+                            "nobody takes what comes"
+                        );
                     }
                     Frame::Alive => {}
                 }
@@ -319,7 +324,7 @@ mod tests {
         let connection = Connection::new(open, Heard(hears)).unwrap();
         connection.say("nobody hears this".into());
         assert!(!connection.is_up());
-        for time in 1..=2 {
+        for time in 1..=3 {
             let ((out, there), (say, come)) = (channel(), channel());
             offer.send(Pipe { out, come }).unwrap();
             let first = there.recv_timeout(LONG).unwrap();
@@ -335,20 +340,24 @@ mod tests {
             assert_eq!(there.recv_timeout(LONG).unwrap(), Frame::Raid(vec![1, 2]));
             say.send(Frame::Word("hello yourself".into())).unwrap();
             assert_eq!(heard.recv_timeout(LONG).unwrap(), "hello yourself");
-            // Only the newest are kept for whoever does not look.
+            // They are kept for whoever does not look for a while.
             for number in 0..200 {
                 say.send(Frame::Raid(vec![number])).unwrap();
             }
             say.send(Frame::Word("done".into())).unwrap();
             assert_eq!(heard.recv_timeout(LONG).unwrap(), "done");
             let came = connection.take();
-            assert_eq!(came.len(), MOST_WAITING);
-            assert_eq!(came.last(), Some(&vec![199]));
+            assert_eq!(came, (0..200).map(|n| vec![n]).collect::<Vec<_>>());
             assert!(connection.take().is_empty());
-            // It is cut, once by them and once by us.
+            // It is cut: by them, by us, and as nobody looks for too long.
             match time {
                 1 => drop(say),
-                _ => connection.renew(),
+                2 => connection.renew(),
+                _ => {
+                    for _ in 0..=MOST_WAITING {
+                        let _ = say.send(Frame::Raid(vec![0]));
+                    }
+                }
             }
             assert_eq!(heard.recv_timeout(LONG).unwrap(), "down");
             until(|| !connection.is_up());

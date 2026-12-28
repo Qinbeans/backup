@@ -6,10 +6,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::Builder;
 
 use anyhow::{Result, anyhow};
+use uuid::Uuid;
 
 use super::{Answer, At, Found, Said, State, Told, Wish};
 use crate::logging::events;
 use crate::online::connection::{Connection, Hears};
+use crate::online::live::{Begins, Join};
+use crate::online::messages::Data;
 use crate::online::server::{Answer as Asked, Failed, Server, SignedIn};
 
 /// What came of a wish.
@@ -17,6 +20,29 @@ use crate::online::server::{Answer as Asked, Failed, Server, SignedIn};
 pub enum Reply {
     Is(Answer),
     /// It was too often, or nobody answers.
+    Later,
+}
+
+/// What the server says of a raid that this player is in.
+#[derive(Clone, Debug, Default)]
+pub enum Raids {
+    /// Nothing yet.
+    #[default]
+    Unknown,
+    Nowhere,
+    In(Arc<Begins>),
+}
+
+/// What came of joining a raid that was called.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Went {
+    /// It begins once everybody has.
+    In,
+    /// It is not called any more.
+    Over,
+    /// What this game has is not what the server knows.
+    Refused,
+    /// It can be tried again.
     Later,
 }
 
@@ -31,6 +57,11 @@ pub struct Known {
     pub found: Option<(Arc<str>, Arc<[Found]>)>,
     /// What came of the last wish, and how many there have been.
     pub reply: Option<(u32, Reply)>,
+    pub raid: Raids,
+    /// The last raid that was to be joined.
+    pub went: Option<(Uuid, Went)>,
+    /// What the player has, as it was asked for last, and how often it was told.
+    pub home: Option<(u32, Arc<Data>)>,
 }
 
 #[derive(Default)]
@@ -49,6 +80,9 @@ fn lock(inside: &Shared) -> MutexGuard<'_, Inside> {
 enum Ask {
     Wish(Wish),
     Find(String),
+    Join(Uuid, Box<Join>),
+    Leave(Uuid),
+    Home,
 }
 
 /// For whoever shows other people, or wants something of them. Clones are the same one.
@@ -77,6 +111,12 @@ impl Hears for Ear {
                 inside.known.state = Some(Arc::new(state));
                 inside.known.is_up = true;
             }
+            Ok(Told::Raid(raid)) => {
+                lock(&self.0).known.raid = match raid {
+                    Some(begins) => Raids::In(Arc::new(*begins)),
+                    None => Raids::Nowhere,
+                };
+            }
             Err(error) => {
                 tracing::warn!(event = events::CONNECTION_NONSENSE, error = %error);
             }
@@ -84,7 +124,9 @@ impl Hears for Ear {
     }
 
     fn down(&mut self) {
-        lock(&self.0).known.is_up = false;
+        let known = &mut lock(&self.0).known;
+        known.is_up = false;
+        known.raid = Raids::Unknown;
     }
 }
 
@@ -127,6 +169,21 @@ impl People {
         let _ = self.ask.send(Ask::Find(name.into()));
     }
 
+    /// Go into the raid that the party was called to, see [`Known::went`].
+    pub fn join(&self, raid: Uuid, join: Join) {
+        let _ = self.ask.send(Ask::Join(raid, Box::new(join)));
+    }
+
+    /// Give a raid up that goes on at the server.
+    pub fn leave(&self, raid: Uuid) {
+        let _ = self.ask.send(Ask::Leave(raid));
+    }
+
+    /// Ask for everything that the player has, see [`Known::home`].
+    pub fn ask_home(&self) {
+        let _ = self.ask.send(Ask::Home);
+    }
+
     /// The player is there now.
     pub fn go(&self, to: At) {
         let before = std::mem::replace(&mut lock(&self.inside).at, to);
@@ -159,6 +216,37 @@ fn answer(inside: &Shared, server: &SignedIn, asks: &Receiver<Ask>) {
                     count += 1;
                     lock(inside).known.reply = Some((count, reply));
                 }
+                Ask::Join(raid, join) => {
+                    let went = match signed_in(server, |server| server.join(raid, &join)) {
+                        Some(Ok(Answer::Done)) => Went::In,
+                        Some(Ok(_)) => Went::Over,
+                        Some(Err(Failed::No(code))) => {
+                            tracing::warn!(event = events::RAID_NOT_JOINED, %raid, code);
+                            Went::Refused
+                        }
+                        Some(Err(failed)) => {
+                            later(&failed);
+                            Went::Later
+                        }
+                        None => Went::Later,
+                    };
+                    lock(inside).known.went = Some((raid, went));
+                }
+                Ask::Leave(raid) => {
+                    if let Some(Err(failed)) = signed_in(server, |server| server.leave(raid)) {
+                        // It is over for them once nobody is left there.
+                        later(&failed);
+                    }
+                }
+                Ask::Home => match signed_in(server, Server::data) {
+                    Some(Ok(data)) => {
+                        let home = &mut lock(inside).known.home;
+                        let before = home.as_ref().map_or(0, |(times, _)| *times);
+                        *home = Some((before + 1, Arc::new(data)));
+                    }
+                    Some(Err(failed)) => drop(later(&failed)),
+                    None => {}
+                },
             }
         }
         let Some(name) = find else { continue };

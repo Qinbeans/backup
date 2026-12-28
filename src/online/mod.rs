@@ -7,6 +7,7 @@ pub mod book;
 #[cfg(feature = "online")]
 pub mod connection;
 pub mod launcher;
+pub mod live;
 pub mod messages;
 pub mod people;
 #[cfg(feature = "online")]
