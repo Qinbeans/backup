@@ -49,6 +49,10 @@ pub struct Pages {
     pointer: Option<(f32, f32)>,
     /// The slider that is being dragged, however far the pointer strays from it.
     dragged: Option<Setting>,
+    /// Whether the bar beside a long list is held.
+    pulls_bar: bool,
+    /// What the wheel was turned that is not a whole row yet.
+    turned: f32,
     /// How wide the small picture is.
     width: f32,
 }
@@ -66,6 +70,8 @@ impl Pages {
             scroll: 0,
             pointer: None,
             dragged: None,
+            pulls_bar: false,
+            turned: 0.0,
             width: layout::NARROWEST,
         }
     }
@@ -130,11 +136,82 @@ impl Pages {
             || (self.scroll..self.scroll + window).contains(&row)
     }
 
-    /// Whether there are more rows above those that are seen, and below them.
-    pub fn more(&self) -> [bool; 2] {
+    /// How many more rows there are above those that are seen, and below them.
+    pub fn more(&self) -> [usize; 2] {
         let count = self.page.rows.len() - 1;
-        let window = self.page.window;
-        [self.scroll > 0, window > 0 && self.scroll + window < count]
+        match self.page.window {
+            0 => [0, 0],
+            window => [self.scroll, count.saturating_sub(self.scroll + window)],
+        }
+    }
+
+    /// The bar beside a long list, and the part of it that tells which rows are seen.
+    pub fn bar(&self) -> Option<[Area; 2]> {
+        if !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_)) {
+            return None;
+        }
+        let (count, window) = (self.page.rows.len() - 1, self.page.window);
+        let bar = layout::bar(count, window, self.scroll, self.page.body.1)?;
+        let shift = layout::shift(self.width);
+        Some(bar.map(|area| Area {
+            x: area.x + shift,
+            ..area
+        }))
+    }
+
+    /// Show the rows from this one on, or as far down as there are any. What is chosen stays
+    /// among those that are seen.
+    fn scroll_to(&mut self, first: usize) {
+        let (window, count) = (self.page.window, self.page.rows.len() - 1);
+        self.scroll = first.min(count.saturating_sub(window));
+        let last = (self.scroll + window).min(count) - 1;
+        self.select(self.selected().clamp(self.scroll, last));
+    }
+
+    /// Follow the bar while it is held, wherever the pointer strays.
+    ///
+    /// Returns whether it is.
+    fn pull_bar(&mut self, input: &Input) -> bool {
+        self.pulls_bar &= input.holding;
+        let Some([groove, knob]) = self.bar() else {
+            self.pulls_bar = false;
+            return false;
+        };
+        let wide = Area {
+            x: groove.x - 2.0,
+            wide: groove.wide + 5.0,
+            ..groove
+        };
+        self.pulls_bar |= input.click && wide.holds(input.pointer);
+        if self.pulls_bar {
+            let [above, below] = self.more();
+            let along = (input.pointer.1 - groove.y - knob.high / 2.0) / (groove.high - knob.high);
+            self.scroll_to((along.clamp(0.0, 1.0) * (above + below) as f32).round() as usize);
+        }
+        self.pulls_bar
+    }
+
+    /// A long list goes up and down with the wheel. On other pages of the computer, the next
+    /// row is chosen.
+    fn wheel(&mut self, input: &Input) {
+        if input.wheel == 0.0 || !self.screen().in_terminal() {
+            return;
+        }
+        if self.turned * input.wheel < 0.0 {
+            self.turned = 0.0;
+        }
+        self.turned += input.wheel;
+        let rows = self.turned.trunc();
+        self.turned -= rows;
+        let moved = |from: usize| from.saturating_add_signed(-(rows as isize));
+        if self.more() == [0, 0] {
+            self.select(moved(self.selected()).min(self.page.rows.len() - 1));
+            return;
+        }
+        self.scroll_to(moved(self.scroll));
+        if let Some(row) = self.offer_at(input.pointer) {
+            self.select(row);
+        }
     }
 
     /// The edge of a long list, above it or below, that says there is more, and shows it
@@ -265,15 +342,29 @@ impl Pages {
             return moved.then(|| Outcome::Slide(setting, percent(input.pointer)));
         }
         self.dragged = None;
+        if !input.back && self.pull_bar(input) {
+            return None;
+        }
         let under = self.row_at(input.pointer);
         if let Some(row) = under.filter(|_| moved || input.click) {
             self.select(row);
         }
-        if input.up {
+        self.wheel(input);
+        let is_long = self.page.window > 0;
+        let (first, last) = (self.selected() == 0, self.selected() + 1 == count);
+        // A long list ends there: one would not notice being back at its start.
+        if input.up && !(is_long && first) {
             self.select((self.selected() + count - 1) % count);
         }
-        if input.down {
+        if input.down && !(is_long && last) {
             self.select((self.selected() + 1) % count);
+        }
+        if input.page_up || input.page_down {
+            let [above, below] = self.more();
+            let on = if input.page_down { below } else { above };
+            if on > 0 {
+                self.turn_the_page(input.page_down);
+            }
         }
         if let Some(row) = self.beside(input) {
             self.select(row);
@@ -292,7 +383,7 @@ impl Pages {
         let edge = [false, true]
             .into_iter()
             .zip(self.more())
-            .find(|&(below, more)| more && self.edge(below).holds(input.pointer));
+            .find(|&(below, more)| more > 0 && self.edge(below).holds(input.pointer));
         if let Some((below, _)) = edge.filter(|_| input.click) {
             self.turn_the_page(below);
             return None;
@@ -381,6 +472,7 @@ impl Pages {
         self.open.push((screen, 0));
         self.page = screen.page();
         self.scroll = 0;
+        self.turned = 0.0;
         Outcome::Opened(screen)
     }
 
@@ -692,6 +784,83 @@ mod tests {
     }
 
     #[test]
+    fn a_long_list_goes_up_and_down_with_wheel_bar_and_pages() {
+        for width in [320.0, 427.0] {
+            let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
+            pages.fit(width);
+            pages.list(20);
+            let away = Input::default();
+            let wheel = |wheel| Input { wheel, ..away };
+            pages.update(&wheel(-1.0));
+            assert_eq!((pages.scroll(), pages.selected()), (1, 1));
+            // Touchpads turn it bit by bit.
+            for _ in 0..4 {
+                pages.update(&wheel(-0.25));
+            }
+            assert_eq!((pages.scroll(), pages.selected()), (2, 2));
+            // What is under the pointer is chosen, though that lies still.
+            let pointer = (pages.left() + 20.0, pages.row_top(4) + 3.0);
+            pages.update(&Input { pointer, ..away });
+            assert_eq!(pages.selected(), 4);
+            pages.update(&Input {
+                pointer,
+                ..wheel(-3.0)
+            });
+            assert_eq!((pages.scroll(), pages.selected()), (5, 7));
+            pages.update(&wheel(-90.0));
+            assert_eq!((pages.scroll(), pages.more()), (15, [15, 0]));
+            pages.update(&wheel(90.0));
+            assert_eq!(pages.scroll(), 0);
+
+            let key = |page_down: bool| Input {
+                page_up: !page_down,
+                page_down,
+                ..away
+            };
+            pages.update(&key(true));
+            assert_eq!((pages.scroll(), pages.selected()), (5, 5));
+            pages.update(&key(false));
+            assert_eq!((pages.scroll(), pages.selected()), (0, 0));
+
+            // The bar, however far the pointer strays from it, until it is let go.
+            let [groove, knob] = pages.bar().unwrap();
+            assert!(knob.high < groove.high);
+            let hold = |x, y, click| Input {
+                pointer: (x, y),
+                click,
+                holding: true,
+                ..away
+            };
+            let foot = groove.y + groove.high;
+            assert_eq!(pages.update(&hold(groove.x, foot - 1.0, true)), None);
+            assert_eq!(pages.scroll(), 15);
+            assert_eq!(pages.update(&hold(3.0, groove.y - 40.0, false)), None);
+            assert_eq!((pages.scroll(), pages.selected()), (0, 4));
+            pages.update(&away);
+            pages.update(&hold(groove.x, foot, false));
+            assert_eq!(pages.scroll(), 0);
+        }
+        // All of a short one is seen, and the wheel goes from row to row.
+        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
+        pages.list(3);
+        assert!(pages.bar().is_none());
+        for (wheel, row) in [(-1.0, 1), (-9.0, 3), (1.0, 2), (9.0, 0)] {
+            pages.update(&Input {
+                wheel,
+                ..Input::default()
+            });
+            assert_eq!(pages.selected(), row);
+        }
+        // An empty one does not mind.
+        pages.list(0);
+        pages.update(&Input {
+            wheel: -1.0,
+            ..Input::default()
+        });
+        assert_eq!(pages.selected(), 0);
+    }
+
+    #[test]
     fn a_list_longer_than_the_glass_can_be_walked_to_its_end() {
         let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
         pages.list(20);
@@ -705,21 +874,27 @@ mod tests {
             assert_eq!(pages.selected(), row);
             assert!(pages.shows(row), "{row}");
         }
-        assert_eq!((pages.scroll(), pages.more()), (15, [true, false]));
+        assert_eq!((pages.scroll(), pages.more()), (15, [15, 0]));
         assert!(!pages.shows(14) && pages.shows(20), "Back stays");
         let choose = Input {
             choose: true,
             ..Input::default()
         };
         assert_eq!(pages.update(&choose), Some(Outcome::Deal(19)));
-        // On to Back, around to the first, and to the end the other way.
-        pages.update(&key(true));
-        assert_eq!(pages.selected(), 20);
-        pages.update(&key(true));
-        assert_eq!((pages.selected(), pages.scroll()), (0, 0));
+        // On to Back, where it ends, and the same way back up to the first.
+        for _ in 0..2 {
+            pages.update(&key(true));
+            assert_eq!((pages.selected(), pages.scroll()), (20, 15));
+        }
+        for row in (0..20).rev() {
+            pages.update(&key(false));
+            assert_eq!(pages.selected(), row);
+        }
         pages.update(&key(false));
-        pages.update(&key(false));
-        assert_eq!((pages.selected(), pages.more()), (19, [true, false]));
+        assert_eq!((pages.selected(), pages.more()), (0, [0, 15]));
+        for _ in 0..19 {
+            pages.update(&key(true));
+        }
         // Selling the last one leaves the new last one chosen.
         pages.list(19);
         assert_eq!((pages.selected(), pages.scroll()), (18, 14));

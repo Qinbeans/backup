@@ -185,11 +185,15 @@ impl View {
         }
         // That a long list goes on.
         for (below, more) in [false, true].into_iter().zip(pages.more()) {
-            if more {
+            if more > 0 {
                 let edge = pages.edge(below);
-                let words = if below { "v  more  v" } else { "^  more  ^" };
-                writing.plain(words, edge.x + 46.0, edge.y + 1.0, FAINT);
+                let arrow = if below { "v" } else { "^" };
+                let words = format!("{arrow}  {more} more  {arrow}");
+                writing.plain(&words, edge.x + 46.0, edge.y + 1.0, FAINT);
             }
+        }
+        for (area, color) in pages.bar().into_iter().flatten().zip([SHADE, GREEN]) {
+            self.below.fill(area, color);
         }
         let rows = pages.page().rows.len();
         for (i, row) in pages.page().rows.iter().enumerate() {

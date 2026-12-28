@@ -54,6 +54,7 @@ cannot be played yet. The place you went to last is chosen already. In a raid:
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
+| Wheel, Page Up and Page Down | on the computer: scroll a long list. The bar beside it can be dragged, too |
 | Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
