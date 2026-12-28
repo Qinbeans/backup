@@ -17,6 +17,8 @@ pub mod online;
 pub mod raid;
 pub mod render;
 #[cfg(feature = "window")]
+pub mod splash;
+#[cfg(feature = "window")]
 pub mod stage;
 pub mod storage;
 pub mod utils;

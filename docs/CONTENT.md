@@ -49,6 +49,7 @@ packs/core/
   cars/saloon.vox      what one looks like, in three colours. art/models/cars/make.py makes them
   traders/foreman.json
   recipes/extra_shelf.json
+  splash/sad_bun_480.png  who made the game, once for each height; art/splash/make.py draws them
 ```
 
 ```json

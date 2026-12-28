@@ -762,6 +762,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 
 | Screen | In the booth | What it does |
 | --- | --- | --- |
+| Splash | Not there yet | The crying bun of Qinbeans, for three seconds or until any key or click. Only when the game starts |
 | Title | A flickering monitor | Press any key |
 | Main | The desk | Play, Workshop, Terminal, Settings, Exit |
 | Play | The desk, closer | The Tunnels, The Arena, Back |
