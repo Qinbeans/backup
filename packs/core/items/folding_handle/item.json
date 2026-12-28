@@ -1,0 +1,9 @@
+{
+  "id": "folding_handle",
+  "name": "Folding handle",
+  "description": "Lies flat until it is needed, so nothing snags when you draw.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "folding_handle.vox",
+  "changes": {"draw_ms": 0.92}
+}

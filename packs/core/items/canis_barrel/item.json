@@ -1,0 +1,9 @@
+{
+  "id": "canis_barrel",
+  "name": "Canis barrel",
+  "description": "A little longer than that of the HYNA. In a Canis nobody notices.",
+  "price": 330,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:canis", "piece": "barrel"},
+  "changes": {"speed": 1.01, "aimed": 0.97, "raise_ms": 1.03}
+}

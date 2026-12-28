@@ -1,0 +1,8 @@
+{
+  "id": "hyna_handle",
+  "name": "HYNA handle",
+  "description": "A small knob on the left. It does not move with the shots.",
+  "price": 40,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:hyna", "piece": "charging_handle"}
+}

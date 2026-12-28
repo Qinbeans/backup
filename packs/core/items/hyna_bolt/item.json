@@ -1,0 +1,8 @@
+{
+  "id": "hyna_bolt",
+  "name": "HYNA bolt",
+  "description": "Seven lugs and a long piston. Much of the rifle is this, and all of it moves.",
+  "price": 240,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:hyna", "piece": "bolt"}
+}

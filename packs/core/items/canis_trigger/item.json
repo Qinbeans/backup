@@ -1,0 +1,8 @@
+{
+  "id": "canis_trigger",
+  "name": "Canis trigger",
+  "description": "Pulls a long bar, which pulls the trigger. It feels like both.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:canis", "piece": "trigger"}
+}

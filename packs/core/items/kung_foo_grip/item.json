@@ -1,0 +1,9 @@
+{
+  "id": "kung_foo_grip",
+  "name": "Kung foo grip",
+  "description": "Steep, slim and scaly. Keeps the wrist straight when the gun is close.",
+  "price": 70,
+  "tags": ["attachment"],
+  "model": "kung_foo_grip.vox",
+  "changes": {"raise_ms": 0.97, "recoil": 0.97}
+}

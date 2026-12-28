@@ -1,0 +1,54 @@
+{
+  "_": "After a PSA Olcan with a 14.5 inch barrel: the HYNA's upper half in a bullpup. Only sold as semi-automatic. Heavy, but its weight is at the shoulder, so it comes up quickly. No trigger of an AR-15 goes in it, and its magazine is hard to reach.",
+  "extends": "core:dna_base",
+  "id": "canis",
+  "name": "Canis",
+  "description": "The magazine is behind your hand: a full barrel in a short gun. Reload it in the dark once.",
+  "price": 1500,
+  "model": "canis.rig.json",
+  "recoil": {"up": 1.65, "side": 0.4, "recover_ms": 150, "jump": 5.5, "push": 0.020},
+  "spread": {"hip": 2.4, "aimed": 0.24},
+  "reload": [
+    {"stage": "magazine_out", "ms": 760},
+    {"stage": "magazine_in", "ms": 1180},
+    {"stage": "slide_forward", "ms": 700}
+  ],
+  "check_ms": 1800,
+  "handling": {"held": [0.115, -0.205, -0.340], "eye": 0.19, "raise_ms": 270, "draw_ms": 590, "stow_ms": 430},
+  "places": {
+    "sight": [
+      "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:mk4_irons",
+      "core:mk16_handle", "core:novacain_irons", "core:giselle_irons"
+    ],
+    "barrel": [
+      "core:hyna_barrel", "core:canis_barrel", "core:dna_stub", "core:dna_long_barrel", "core:dna_300_barrel"
+    ],
+    "muzzle": [
+      "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can", "core:gate_birdcage", "core:novacain_pig",
+      "core:shurfire_prong", "core:titanic_brake", "core:shurfire_hush"
+    ],
+    "cheek": ["core:canis_cheek", "core:mutton_chop"],
+    "grip": [
+      "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip", "core:hoagie_grip",
+      "core:skinny_grip"
+    ],
+    "trigger": ["core:canis_trigger", "core:tight_link"],
+    "bolt": ["core:hyna_bolt", "core:canis_bolt", "core:second_cut_bolt"],
+    "charging_handle": ["core:hyna_handle", "core:canis_handle", "core:klaw_handle", "core:folding_handle"],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box"],
+    "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
+  "comes_with": {
+    "sight": "core:dna_irons",
+    "barrel": "core:canis_barrel",
+    "muzzle": "core:jaymack_brake",
+    "cheek": "core:canis_cheek",
+    "grip": "core:kung_foo_grip",
+    "trigger": "core:canis_trigger",
+    "bolt": "core:canis_bolt",
+    "charging_handle": "core:canis_handle"
+  },
+  "needs": ["barrel", "grip", "trigger", "bolt", "charging_handle"],
+  "without": {"cheek": {"recoil": 1.1, "aimed": 1.2, "raise_ms": 0.95}}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "dna_irons",
+  "name": "DNA irons",
+  "description": "They fold. Sold for rifles that come without any.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "dna_irons.rig.json"
+}

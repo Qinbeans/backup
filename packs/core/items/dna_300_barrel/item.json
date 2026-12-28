@@ -1,0 +1,10 @@
+{
+  "id": "dna_300_barrel",
+  "name": "DNA 300 barrel",
+  "description": "Another barrel, another rifle: fires 300 BLK from the same magazines. Two copper rings.",
+  "price": 420,
+  "tags": ["attachment"],
+  "model": "dna_300_barrel.vox",
+  "muzzle": {"round": "core:300_blk", "speed": 665},
+  "changes": {"flash": 0.8}
+}

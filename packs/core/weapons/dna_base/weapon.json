@@ -1,0 +1,10 @@
+{
+  "_": "What the HYNA and the Canis share: the upper half with its barrels, bolts and handles, which go from one to the other. The numbers are those of a 13.7 inch barrel and a long, heavy piston.",
+  "abstract": true,
+  "tags": ["rifle", "gun"],
+  "calibre": "core:5_56",
+  "magazines": ["core:stanag_magazine"],
+  "muzzle": {"round": "core:5_56", "speed": 900},
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 650}
+}

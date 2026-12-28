@@ -1,0 +1,9 @@
+{
+  "id": "mutton_chop",
+  "name": "Mutton chop",
+  "description": "Laced leather around something soft. You settle in, and stay there.",
+  "price": 110,
+  "tags": ["attachment"],
+  "model": "mutton_chop.vox",
+  "changes": {"aimed": 0.9, "recoil": 0.95, "raise_ms": 1.05}
+}

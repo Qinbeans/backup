@@ -1,0 +1,8 @@
+{
+  "id": "hyna_trigger",
+  "name": "HYNA trigger",
+  "description": "The trigger that the HYNA comes with. Some are crisp.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:hyna", "piece": "trigger"}
+}

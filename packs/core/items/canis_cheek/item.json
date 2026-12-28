@@ -1,0 +1,8 @@
+{
+  "id": "canis_cheek",
+  "name": "Canis cheek rest",
+  "description": "Plastic on the rail, to keep your face off the bolt.",
+  "price": 40,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:canis", "piece": "cheek"}
+}

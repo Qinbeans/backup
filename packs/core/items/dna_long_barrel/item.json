@@ -1,0 +1,9 @@
+{
+  "id": "dna_long_barrel",
+  "name": "DNA long barrel",
+  "description": "Sixteen inches, thick all the way. Steady, and in every doorway first.",
+  "price": 360,
+  "tags": ["attachment"],
+  "model": "dna_long_barrel.vox",
+  "changes": {"speed": 1.02, "recoil": 0.92, "aimed": 0.86, "raise_ms": 1.12, "draw_ms": 1.08}
+}
