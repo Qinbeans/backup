@@ -1,8 +1,8 @@
 //! What an enemy sees and hears.
 
-use super::{Enemy, Whom};
+use super::{Enemy, Foe, Whom};
 use crate::level::Level;
-use crate::protocol::{Event, Harm, Pace};
+use crate::protocol::{Event, Events, Harm, Pace};
 use crate::utils::vec3::Vec3;
 
 /// The cosine of how far to the side it sees: 70 degrees.
@@ -44,15 +44,15 @@ impl Enemy {
 
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from
     /// where that came.
-    pub(super) fn hears_shot(&self, whom: &Whom, events: &[Event]) -> Option<(f32, bool)> {
+    pub(super) fn hears_shot(&self, whom: &Whom, events: &Events) -> Option<(f32, bool)> {
         let stalks = self.kind.stalks.map(|stalks| stalks.hears_shots);
         let more = stalks.or(self.kind.flees.map(|flees| flees.hears_shots));
         let more = more.unwrap_or(100);
         let away = (whom.position - self.position).length();
         let is_heard = |noise: u8| away <= f32::from(noise) * f32::from(more) / 100.0;
         let mut fired = whom.fired;
-        if whom.is_player() {
-            fired = events.iter().find_map(|event| match event {
+        if let Foe::Player(who) = whom.foe {
+            fired = events.of(who).find_map(|event| match event {
                 Event::Fired { noise, muffled, .. } => Some((*noise, *muffled)),
                 _ => None,
             });
@@ -63,17 +63,17 @@ impl Enemy {
     }
 
     /// Whether it hears any of what somebody did in this step.
-    pub(super) fn hears(&self, whom: &Whom, events: &[Event]) -> bool {
+    pub(super) fn hears(&self, whom: &Whom, events: &Events) -> bool {
         let away = (whom.position - self.position).length();
-        if !whom.is_player() {
+        let Foe::Player(who) = whom.foe else {
             let further = match whom.velocity.length() {
                 speed if speed < 0.3 => 0.0,
                 speed if speed > 2.5 => RUNNING,
                 _ => 1.0,
             };
             return self.hears_shot(whom, events).is_some() || away <= self.kind.hears * further;
-        }
-        events.iter().any(|event| match event {
+        };
+        events.of(who).any(|event| match event {
             Event::Fired { noise, .. } => away <= f32::from(*noise),
             Event::Footstep { pace, .. } => {
                 let further = match pace {

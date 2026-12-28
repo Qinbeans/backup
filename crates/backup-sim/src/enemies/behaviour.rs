@@ -1,11 +1,11 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Trail, Whom};
+use super::{Attack, Enemy, Foe, Friends, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
-use crate::player::Player;
-use crate::protocol::{Did, Event, Harm};
+use crate::party::MOST_PLAYERS;
+use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -48,7 +48,7 @@ const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 const LUNGES: f32 = 0.35;
-/// It goes to the nearest to the player of so many places to look for them.
+/// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
 /// What tells its choices from its other chances.
 const CHOICES: u64 = 0x0046_4f45;
@@ -87,13 +87,23 @@ pub(crate) struct Around<'a> {
     pub level: &'a Level,
     pub paths: &'a mut Paths,
     pub friends: Friends<'a>,
-    pub trail: &'a Trail,
+    /// The players as they are now, by their numbers. All about them is in `friends.party`.
+    pub players: &'a [Option<Whom>; MOST_PLAYERS],
     pub seed: u64,
     pub step: u64,
 }
 
 /// Where it aims, as a part of the height of the eyes.
 pub(super) const CHEST: f32 = 2.0 / 3.0;
+
+/// A shot that does not hit whom it was meant for.
+pub(super) struct Stray {
+    pub from: Vec3,
+    /// The way to them, one long.
+    pub ahead: Vec3,
+    /// How much of the way aside it takes, from 0 to 1.
+    pub near: f32,
+}
 
 /// A hit on whomever it is after.
 #[derive(Clone, Copy, Debug)]
@@ -113,14 +123,9 @@ impl Enemy {
         self.fired = 0;
     }
 
-    /// Let one step pass. `events` has what the player did in it, and gets what the enemy
-    /// does. Returns whom it hits, and how.
-    pub(crate) fn step(
-        &mut self,
-        around: &mut Around,
-        player: &Player,
-        events: &mut Vec<Event>,
-    ) -> Option<(Foe, Blow)> {
+    /// Let one step pass. `events` has what the players did in it, and gets what the enemy
+    /// does. Returns whom it hits, and how. Whoever else is hit is in `around.friends`.
+    pub(crate) fn step(&mut self, around: &mut Around, events: &mut Events) -> Option<(Foe, Blow)> {
         self.since = self.since.saturating_add(1);
         self.since_shot = self.since_shot.saturating_add(1);
         self.reeled = self.reeled.saturating_add(1);
@@ -136,11 +141,11 @@ impl Enemy {
         let mut rng = Rng::new(self.chances(around).next_u64() ^ CHOICES);
         if let Some(flees) = self.kind.flees {
             let before = self.position;
-            self.graze(&flees, around, player, &mut rng, events);
+            self.graze(&flees, around, &mut rng, events);
             self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
         }
-        let whom = self.choose(around, player, &mut rng, events);
+        let whom = self.choose(around, &mut rng, events);
         let before = self.position;
         let blow = match self.kind.stalks {
             Some(stalks) => self.stalk_on(&stalks, around, &whom, events),
@@ -151,7 +156,7 @@ impl Enemy {
     }
 
     /// One step of whoever does not hunt.
-    fn act(&mut self, around: &mut Around, whom: &Whom, events: &mut Vec<Event>) -> Option<Blow> {
+    fn act(&mut self, around: &mut Around, whom: &Whom, events: &mut Events) -> Option<Blow> {
         let at = self.position;
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
@@ -265,11 +270,20 @@ impl Enemy {
                     self.become_(Mood::Recovering);
                 } else if self.since % spray.every.max(1) == 0 {
                     self.burns_friends(around, &spray);
-                    // Anybody but the player is one of those.
-                    let burns = whom.is_player()
-                        && !whom.is_dead
-                        && self.burns(around.level, &whom.into(), &spray);
-                    return burns.then(|| self.blow(Harm::Fire, &mut rng));
+                    // Anybody but a player is one of those.
+                    if !whom.is_player() {
+                        return None;
+                    }
+                    let burns = !whom.is_dead && self.burns(around.level, &whom.into(), &spray);
+                    let blow = burns.then(|| self.blow(Harm::Fire, &mut rng));
+                    for other in around.players.iter().flatten() {
+                        let is_other = other.foe != whom.foe && !other.is_dead;
+                        if is_other && self.burns(around.level, &other.into(), &spray) {
+                            let blow = self.blow(Harm::Fire, &mut rng);
+                            around.friends.burnt.push((other.foe, blow));
+                        }
+                    }
+                    return blow;
                 }
             }
             Mood::Bracing | Mood::Charging | Mood::Dazed => {
@@ -343,7 +357,7 @@ impl Enemy {
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) -> Option<Blow> {
         let from = self.muzzle();
         let to = whom.chest - from;
@@ -359,7 +373,13 @@ impl Enemy {
             }
             return Some(self.wound(rng));
         }
-        self.miss(around, from, to.normalized(), 1.0, rng, events);
+        let ahead = to.normalized();
+        let stray = Stray {
+            from,
+            ahead,
+            near: 1.0,
+        };
+        self.miss(around, whom, stray, rng, events);
         None
     }
 
@@ -395,17 +415,16 @@ impl Enemy {
         }
     }
 
-    /// A shot goes past the shoulder, or over the head. `near` is how much of the way aside it
-    /// takes, from 0 to 1.
+    /// A shot goes past the shoulder, or over the head.
     pub(super) fn miss(
         &self,
         around: &mut Around,
-        from: Vec3,
-        ahead: Vec3,
-        near: f32,
+        whom: &Whom,
+        stray: Stray,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
+        let Stray { from, ahead, near } = stray;
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
         let wilder = if self.is_shaken() {
@@ -418,7 +437,7 @@ impl Enemy {
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * (aside * near) + Vec3::new(0.0, up * near, 0.0)).normalized();
         let hit = around.level.first_hit(from, past);
-        let is_caught = (around.friends).hit(self, from, past, (hit.at - from).length());
+        let is_caught = (around.friends).hit(self, whom, from, past, (hit.at - from).length());
         if !is_caught && hit.block.is_solid() {
             events.push(Event::Struck { hit });
         }
@@ -508,7 +527,7 @@ impl Enemy {
     }
 
     /// Walk towards the goal. Returns whether it is there, or cannot get any nearer.
-    pub(super) fn go(&mut self, around: &mut Around, speed: f32, events: &mut Vec<Event>) -> bool {
+    pub(super) fn go(&mut self, around: &mut Around, speed: f32, events: &mut Events) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
         let left = self.goal - self.position;
         if flat(left).length() < THERE && left.y.abs() < BLOCK_SIZE {
@@ -537,13 +556,7 @@ impl Enemy {
     }
 
     /// Take a part of a step on foot, and be heard if that is the end of one.
-    pub(super) fn walk(
-        &mut self,
-        around: &Around,
-        step: Vec3,
-        stride: f32,
-        events: &mut Vec<Event>,
-    ) {
+    pub(super) fn walk(&mut self, around: &Around, step: Vec3, stride: f32, events: &mut Events) {
         let before = self.position;
         let body = self.kind.body;
         for axis in [0, 2] {
@@ -569,27 +582,31 @@ impl Enemy {
     }
 
     /// Take in what a step does to it with both legs broken.
-    fn hobble(&mut self, events: &mut Vec<Event>) {
+    fn hobble(&mut self, events: &mut Events) {
         if self.health.broken(Limb::LEGS) < Limb::LEGS.len() {
             return;
         }
         let wound = self.health.hobble(HOBBLES);
         let (who, at) = (self.number, self.position);
-        events.push(match self.is_players {
-            true => Event::Wounded {
-                who,
-                at,
-                wound,
-                weak: false,
-                how: Harm::Walking,
-            },
-            false => Event::Crossfire {
+        match self.players {
+            Some(player) => {
+                let (weak, how) = (false, Harm::Walking);
+                let event = Event::Wounded {
+                    who,
+                    at,
+                    wound,
+                    weak,
+                    how,
+                };
+                events.tell(player, event);
+            }
+            None => events.push(Event::Crossfire {
                 who,
                 by: who,
                 at,
                 wound,
-            },
-        });
+            }),
+        }
         if wound.killed {
             events.push(self.did(Did::Died));
             self.become_(Mood::Dead);

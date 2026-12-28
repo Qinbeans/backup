@@ -71,7 +71,7 @@ fn alive(raid: &Raid) -> Vec<Enemy> {
 
 /// Whether one of them sees the player, or the other way round.
 fn is_met(raid: &Raid, enemy: &Enemy) -> bool {
-    let player = raid.snapshot().player.position;
+    let player = raid.snapshot().players[0].position;
     let eye = player + Vec3::new(0.0, EYE_HEIGHT, 0.0);
     let away = (enemy.position - player).length();
     away < 14.0
@@ -122,7 +122,7 @@ fn one_runs_from_the_lift_to_everywhere_and_back() {
         let mut raid = Raid::new(lift.clone(), 1, &Loadout::default());
         for goal in [end, lift.spawn] {
             let there = (0..STEP_RATE * 60).find(|_| {
-                let at = raid.snapshot().player.position;
+                let at = raid.snapshot().players[0].position;
                 let ahead = paths.next(&lift, at, goal).unwrap_or(goal) - at;
                 raid.step(&Command {
                     forward: 1,
@@ -153,7 +153,7 @@ fn nobody_appears_before_ones_eyes() {
             let now = raid.snapshot();
             for (was, enemy) in before.iter_mut().zip(&now.enemies) {
                 if let Some(enemy) = enemy.as_ref().filter(|_| !*was) {
-                    let away = (enemy.position - now.player.position).length();
+                    let away = (enemy.position - now.players[0].position).length();
                     assert!(away > 12.0, "{at:?}: {away} m, {:?}", enemy.position);
                     assert!(!is_met(&raid, enemy), "{at:?}: {:?}", enemy.position);
                     came += 1;
@@ -263,7 +263,7 @@ fn how_long_a_step_takes() {
             at(990),
             at(999),
             all[all.len() - 1],
-            raid.snapshot().player.health.is_dead()
+            raid.snapshot().players[0].health.is_dead()
         );
     }
 }

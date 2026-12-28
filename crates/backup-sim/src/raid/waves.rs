@@ -4,10 +4,10 @@
 
 use super::{Raid, portal};
 use crate::STEP_RATE;
-use crate::enemies::{Enemy, Foe, Kind};
+use crate::enemies::{Enemy, Kind, nearest};
 use crate::level::Level;
 use crate::player::EYE_HEIGHT;
-use crate::protocol::{Event, Snapshot};
+use crate::protocol::{Event, Events};
 use crate::utils::vec3::Vec3;
 
 /// Enemies that belong together.
@@ -26,7 +26,7 @@ pub struct Wave {
 /// A wave of which not everybody has to be found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hunt {
-    /// How many the player has to kill. Whoever is not of the wave counts too.
+    /// How many the players have to kill together. Whoever is not of the wave counts too.
     pub kills: u16,
     /// So many are alive at once at most, with those that are left of the waves before.
     pub most: usize,
@@ -42,7 +42,7 @@ pub struct Flood {
     pub every: u32,
 }
 
-/// Whoever knows nothing of the player and is further than this, in metres, makes room for
+/// Whoever knows nothing of any player and is further than this from all, in metres, makes room for
 /// somebody nearer.
 const LOST: f32 = 90.0;
 /// A body makes room for somebody else after so many steps, from so far away, in metres. Out of
@@ -76,16 +76,17 @@ impl Wave {
     }
 }
 
-/// Whether the player could see somebody of this kind who stands or lies there.
-fn is_seen(level: &Level, player: Vec3, enemy: &Enemy) -> bool {
-    let eye = player + Vec3::new(0.0, EYE_HEIGHT, 0.0);
-    let mut parts = [enemy.kind().eyes, 0.3].into_iter();
-    parts.any(|up| level.is_seen(eye, enemy.position + Vec3::new(0.0, up, 0.0)))
+/// Whether any of the players could see somebody of this kind who stands or lies there.
+fn is_seen(level: &Level, players: &[Vec3], enemy: &Enemy) -> bool {
+    let up = |up| Vec3::new(0.0, up, 0.0);
+    let parts = [enemy.kind().eyes, 0.3].map(|high| enemy.position + up(high));
+    let mut eyes = players.iter().map(|player| *player + up(EYE_HEIGHT));
+    eyes.any(|eye| parts.iter().any(|part| level.is_seen(eye, *part)))
 }
 
 impl Raid {
     /// One step of a wave that is over after so many kills. Returns whether it is.
-    pub(super) fn hunt_on(&mut self, number: usize, since: u32, events: &[Event]) -> bool {
+    pub(super) fn hunt_on(&mut self, number: usize, since: u32, events: &Events) -> bool {
         let Some(wave) = self.waves.get(number) else {
             return false;
         };
@@ -95,11 +96,17 @@ impl Raid {
             let one = self.state.enemies[usize::from(who)].as_ref();
             one.is_some_and(Enemy::is_game)
         };
+        // It does not matter whose it is.
         let is_kill = |event: &&Event| match event {
             Event::Wounded { who, wound, .. } => wound.killed && !is_game(*who),
             _ => false,
         };
-        let killed = events.iter().filter(is_kill).count() as u16;
+        let killed = events
+            .all
+            .iter()
+            .map(|told| &told.event)
+            .filter(is_kill)
+            .count() as u16;
         let left = match self.state.kills_left {
             Some(left) => left.saturating_sub(killed),
             None => hunt.kills,
@@ -117,24 +124,23 @@ impl Raid {
         false
     }
 
-    /// One more of this wave comes for the player, if there is room.
+    /// One more of this wave comes for one of the players, if there is room.
     fn send_one(&mut self, number: usize, most: usize) {
         let first: usize = self.waves[..number].iter().map(|w| w.who.len()).sum();
         let last = first + self.waves[number].who.len();
-        let Snapshot {
-            enemies, player, ..
-        } = &mut *self.state;
-        let player = player.position;
-        let away = |enemy: &Enemy| (enemy.position - player).length();
+        let players = self.whom_for(first).into_iter().map(|(_, at)| at);
+        let players: Vec<Vec3> = players.collect();
+        let enemies = &mut self.state.enemies;
+        let away = |enemy: &Enemy| nearest(&players, enemy.position);
         let alive = |enemy: &&Enemy| !enemy.is_dead();
         let mut there = enemies[..last].iter().flatten().filter(alive).count();
         if there >= most {
             let is_lost = |enemy: &Enemy| {
                 !enemy.is_dead()
                     && !enemy.knows_of_somebody()
-                    && enemy.foe() == Foe::Player
+                    && enemy.foe().is_player()
                     && away(enemy) > LOST
-                    && !is_seen(&self.level, player, enemy)
+                    && !is_seen(&self.level, &players, enemy)
             };
             let all = enemies[..last].iter().enumerate();
             let lost =
@@ -148,7 +154,7 @@ impl Raid {
         // First those who have not been there, and then the places of the dead.
         let has_room = |enemy: &Enemy| {
             let (far, since) = (away(enemy), enemy.since);
-            let is_hidden = far > ASIDE && !is_seen(&self.level, player, enemy);
+            let is_hidden = far > ASIDE && !is_seen(&self.level, &players, enemy);
             enemy.is_dead()
                 && (far > LEFT_ALONE && since >= LIES
                     || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
@@ -163,8 +169,10 @@ impl Raid {
         };
         if let Some(i) = new.or_else(oldest) {
             let kind = self.waves[number].who[i - first];
-            let one = self.somewhere(kind, i, player);
-            self.put(i, one.map(|one| one.sent_to(player)));
+            let whom = self.whom_for(i);
+            let one = self.somewhere(kind, i, &whom);
+            let goal = whom.first().map(|(_, at)| *at);
+            self.put(i, one.zip(goal).map(|(one, goal)| one.sent_to(goal)));
         }
     }
 }

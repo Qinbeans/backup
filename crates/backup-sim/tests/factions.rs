@@ -136,7 +136,7 @@ fn whoever_is_of_another_faction_is_fought_until_somebody_is_dead() {
     assert_eq!(dead(&raid), 1);
     let mut alive = raid.state().enemies.iter().flatten();
     let winner = alive.find(|one| !one.is_dead()).unwrap();
-    assert_eq!(winner.foe(), Foe::Player, "he has nobody else left");
+    assert_eq!(winner.foe(), Foe::Player(0), "he has nobody else left");
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn noticed_after(mut raid: Raid) -> Option<u32> {
     // First they have to find each other. The player may be the first whom they see.
     let is_fight = |raid: &Raid| {
         let mut all = raid.state().enemies.iter().flatten();
-        all.all(|one| one.foe() != Foe::Player)
+        all.all(|one| one.foe() != Foe::Player(0))
     };
     let begun = (0..600).find(|_| {
         watch(&mut raid, 1);

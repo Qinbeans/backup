@@ -131,8 +131,7 @@ impl<'a, B: Book> Replay<'a, B> {
     }
 
     fn is_going_on(&self) -> Result<(), Wrong> {
-        let is_over = self.raid.is_over() || self.raid.snapshot().player.health.is_dead();
-        match is_over {
+        match self.raid.is_over() {
             true => Err(Wrong::Differs("it was over before")),
             false => Ok(()),
         }

@@ -5,7 +5,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
 use backup_sim::player::{HEARD, Mode, Stage};
-use backup_sim::protocol::{Did, Event, Harm, Pace, Snapshot, Why};
+use backup_sim::protocol::{By, Did, Event, Harm, Pace, Snapshot, Why};
 use backup_sim::raid::Portal;
 use backup_sim::utils::vec3::Vec3;
 
@@ -85,6 +85,8 @@ enum At {
 
 #[derive(Debug, Default)]
 pub struct Cues {
+    /// The number of whoever plays, whose ears these are.
+    pub me: u8,
     /// Each with the step it is due at.
     waiting: Vec<(u64, Cue)>,
     /// The trigger is still back since the last shot, and clicks when it is let go.
@@ -201,7 +203,7 @@ fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
 }
 
 /// What enemies and the portal sound like.
-fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
+fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
     let mut cues = Vec::new();
     let mut add = |source, name, at| {
         let cue = Cue {
@@ -217,7 +219,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
         let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
         enemy.map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0))
     };
-    let ears = now.player.eye();
+    let ears = now.players[me].eye();
     // Those far away are not heard from there, but one hears where they are.
     let from = |portal: &Portal| carried(ears, portal.position + PORTAL, PORTAL_FAR);
     for event in events {
@@ -246,7 +248,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                     }
                     Did::Swung => (Source::Enemy(who), "swing"),
                     Did::Fired => {
-                        let at = carried(now.player.eye(), at, GUN_FAR);
+                        let at = carried(now.players[me].eye(), at, GUN_FAR);
                         add(Source::EnemyGun(who), "fire", Some(at));
                         continue;
                     }
@@ -301,13 +303,17 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                     }
                 }
             }
-            Event::Hurt { who, how, .. } => {
+            Event::Hurt { by, how, .. } => {
+                let source = match by {
+                    By::Enemy(who) => Source::Enemy(who),
+                    By::Player(_) => Source::Own,
+                };
                 let name = match how {
                     Harm::Blow => "hit",
                     Harm::Shot | Harm::Walking => "flesh",
                     Harm::Fire => "burn",
                 };
-                add(Source::Enemy(who), name, None);
+                add(source, name, None);
             }
             Event::Swung => add(Source::Strike, "swing", None),
             Event::Knocked { hit } => add(Source::Strike, "wall", Some(hit.at)),
@@ -349,7 +355,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
 }
 
 impl Cues {
-    /// What begins to sound at a step. `fire` is whether the trigger is held, and `guns`
+    /// What begins to sound at a step for whoever plays. `fire` is whether the trigger is held, and `guns`
     /// what the two that are carried are like.
     pub fn step(
         &mut self,
@@ -359,20 +365,21 @@ impl Cues {
         fire: bool,
         guns: [Sounding; 2],
     ) -> Vec<Cue> {
-        let hands = &now.player.hands;
+        let me = self.me;
+        let hands = &now.players[me].hands;
         let out = hands.out();
         let Sounding { by_hand, shells } = guns.get(usize::from(out)).copied().unwrap_or_default();
         let gun = |name| Cue::here(Source::Gun(out), name);
-        let mut cues = others(before, now, events);
+        let mut cues = others(me, before, now, events);
         for event in events {
             match *event {
                 Event::Footstep { surface, pace } => {
                     let step = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
                     let loud = if pace == Pace::Sneaks { SNEAKS } else { 1.0 };
                     cues.push(Cue { loud, ..step });
-                    if now.player.grunts() {
+                    if now.players[me].grunts() {
                         // With one good leg every other step is no worse than the lesser of two.
-                        let is_worse = now.player.hobbles() && !self.other_foot;
+                        let is_worse = now.players[me].hobbles() && !self.other_foot;
                         let foot = GRUNTS[usize::from(!is_worse)];
                         self.other_foot = !self.other_foot;
                         let less = if pace == Pace::Sneaks {
@@ -447,12 +454,12 @@ impl Cues {
             }
         }
         // After the end nothing changes any more.
-        let heaving = now.player.injuries.heaving;
-        let breathes = heaving != before.player.injuries.heaving && heaving.begins();
-        if breathes && now.player.heaves() {
+        let heaving = now.players[me].injuries.heaving;
+        let breathes = heaving != before.players[me].injuries.heaving && heaving.begins();
+        if breathes && now.players[me].heaves() {
             cues.push(Cue::here(Source::Own, "heave"));
         }
-        if before.player.hands.out() != out && hands.loaded(out).is_some() {
+        if before.players[me].hands.out() != out && hands.loaded(out).is_some() {
             self.pulled = false;
             cues.push(gun("draw"));
         }

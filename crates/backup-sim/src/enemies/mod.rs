@@ -8,12 +8,14 @@ mod foes;
 mod friends;
 mod hit_boxes;
 mod kind;
+mod players;
 mod senses;
 mod spray;
 mod stalking;
 
+pub(crate) use arriving::nearest;
+pub(crate) use behaviour::Around;
 pub use behaviour::Mood;
-pub(crate) use behaviour::{Around, Blow};
 pub use charge::Charge;
 pub use fleeing::Flees;
 pub(crate) use foes::Whom;
@@ -77,8 +79,8 @@ pub struct Enemy {
     foe: Foe,
     held: u16,
     struck_by: Option<Foe>,
-    /// The player was the last to hurt it.
-    is_players: bool,
+    /// The player who was the last to hurt it, if it was one.
+    players: Option<u8>,
     /// How it moves, in metres a second.
     velocity: Vec3,
     /// Only for whoever hunts.
@@ -108,10 +110,10 @@ impl Enemy {
             since_shot: u16::MAX,
             rests: 0,
             reeled: u16::MAX,
-            foe: Foe::Player,
+            foe: Foe::default(),
             held: u16::MAX,
             struck_by: None,
-            is_players: true,
+            players: Some(0),
             velocity: Vec3::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
@@ -164,7 +166,7 @@ impl Enemy {
         self.is_dead() && self.since > LIES && !self.is_flood
     }
 
-    /// Whether it has noticed the player and not forgotten yet, or is on its way.
+    /// Whether it has noticed somebody and not forgotten yet, or is on its way.
     pub(crate) fn knows_of_somebody(&self) -> bool {
         let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming);
         self.knows > 0 || !is_calm
@@ -255,7 +257,11 @@ impl Enemy {
         if self.is_dead() || wounds.is_empty() {
             return;
         }
-        (self.struck_by, self.is_players) = (Some(by), by == Foe::Player);
+        self.struck_by = Some(by);
+        self.players = match by {
+            Foe::Player(who) => Some(who),
+            Foe::Enemy { .. } => None,
+        };
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
@@ -266,13 +272,13 @@ impl Enemy {
         }
     }
 
-    /// Take in a blow of the player's that pushes this hard. It throws whoever is not too big for that off
+    /// Take in a blow of a player's that pushes this hard. It throws whoever is not too big for that off
     /// balance, but not again at once: then they are ready for it.
-    pub(crate) fn reel(&mut self, pushes: u16) {
+    pub(crate) fn reel(&mut self, pushes: u16, by: u8) {
         if self.is_dead() {
             return;
         }
-        (self.struck_by, self.is_players) = (Some(Foe::Player), true);
+        (self.struck_by, self.players) = (Some(Foe::Player(by)), Some(by));
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
@@ -315,7 +321,7 @@ impl Enemy {
             foe,
             held,
             struck_by,
-            is_players,
+            players,
             velocity,
             stalk,
         } = self;
@@ -327,7 +333,7 @@ impl Enemy {
         let small = small
             .into_iter()
             .chain([u16::from(*fired), *since_shot, *rests, *reeled])
-            .chain([*held, u16::from(*is_players)]);
+            .chain([*held, players.map_or(0, |who| u16::from(who) + 1)]);
         floats
             .map(f32::to_bits)
             .chain([foe.number(), struck_by.map_or(0, |by| by.number() + 1)])

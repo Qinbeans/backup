@@ -1,0 +1,9 @@
+//! Raids with several players.
+
+mod ahead;
+mod chosen;
+mod late;
+mod people;
+mod same;
+mod together;
+mod view;

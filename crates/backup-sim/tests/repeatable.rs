@@ -164,7 +164,7 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
         .iter()
         .map(|command| {
             events.extend(raid.step(command));
-            let player = raid.snapshot().player;
+            let player = raid.snapshot().players[0];
             assert!(
                 !player.body().is_stuck(raid.level(), player.position),
                 "stuck: {player:?}"

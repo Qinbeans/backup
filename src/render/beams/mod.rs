@@ -31,6 +31,8 @@ const USUAL: f32 = 0.577;
 const FREE: f32 = 0.25;
 
 pub struct Beams {
+    /// The number of whoever plays, whose beams these are.
+    pub me: u8,
     dot: Mesh3D,
     /// Of its own, as no torch and no fog changes the dot.
     shader: WorldShader,
@@ -65,6 +67,7 @@ impl Beams {
         dot.set_active(false);
         world.add(&dot);
         Ok(Self {
+            me: 0,
             dot,
             shader,
             laser: Laser::new(air, world, manager)?,
@@ -135,7 +138,7 @@ impl Beams {
         };
         self.shader.apply(&clear, manager);
         let (from, way) = aimed(laser, head);
-        let met = raid.first_met(from, way);
+        let met = raid.first_met(self.me, from, way);
         let light = laser.shines.light;
         self.laser.show([starts(laser), met], light, &picture);
         let away = (met - head.eye).length();
@@ -236,7 +239,7 @@ mod tests {
         let eye = room.level().spawn + Vec3::new(0.0, 1.6, 0.0);
         let ends = |raid: &Raid, eye, yaw| {
             let (from, way) = aimed(&laser(AT_THE_HIP), head(eye, yaw));
-            raid.first_met(from, way)
+            raid.first_met(0, from, way)
         };
         // The wall behind the spawn is half a metre thick.
         let wall = ends(&room, eye, -90.0);

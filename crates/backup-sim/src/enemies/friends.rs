@@ -1,24 +1,34 @@
 //! One enemy hits another: a friend in the way, as whoever shoots does not ask who is hit, or somebody
-//! of another faction.
+//! of another faction. Of several players it is the same with whoever is in the way to one of them.
 
 use super::behaviour::Blow;
 use super::{Enemy, Foe, HitBox, Whom};
-use crate::health::{Side, Wound};
-use crate::protocol::{Did, Event};
+use crate::health::{Limb, Side, Wound};
+use crate::party::Party;
+use crate::protocol::{By, Did, Event, Events, Harm};
 use crate::utils::vec3::Vec3;
 
-/// Everybody else, and which of them were hit in this step.
+/// Everybody else, the players too, and which of them were hit in this step.
 pub(crate) struct Friends<'a> {
     /// In place of whoever acts there is nobody.
     pub all: &'a [Option<Enemy>],
+    pub party: &'a Party,
     pub struck: Vec<Struck>,
+    /// Players who stood in fire that was meant for another one.
+    pub burnt: Vec<(Foe, Blow)>,
 }
 
-/// One of them was hit.
+/// Who was hit, and where.
+#[derive(Clone, Copy, Debug)]
+enum Part {
+    Enemy(usize, HitBox),
+    Player(u8, Limb),
+}
+
+/// One of them was hit, or a player who was in the way to another one.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Struck {
-    who: usize,
-    part: HitBox,
+    part: Part,
     direction: Vec3,
     at: Vec3,
     damage: u16,
@@ -36,14 +46,26 @@ impl Friends<'_> {
         met.min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    /// Hit whoever is first on the way. Returns whether there was anybody.
-    pub fn hit(&mut self, shooter: &Enemy, from: Vec3, direction: Vec3, within: f32) -> bool {
-        let Some((who, near, part)) = self.first(from, direction, within) else {
+    /// Hit whoever is first on the way of a shot at `whom`. Returns whether there was anybody.
+    ///
+    /// Only a shot at a player hits other players: whoever watches others fight is left out of it.
+    pub fn hit(
+        &mut self,
+        shooter: &Enemy,
+        whom: &Whom,
+        from: Vec3,
+        direction: Vec3,
+        within: f32,
+    ) -> bool {
+        let friend = self.first(from, direction, within);
+        let friend = friend.map(|(who, near, part)| (near, Part::Enemy(who, *part)));
+        let within = friend.as_ref().map_or(within, |(near, _)| *near);
+        let player = self.first_player(whom, from, direction, within);
+        let Some((near, part)) = player.or(friend) else {
             return false;
         };
         let struck = Struck {
-            who,
-            part: *part,
+            part,
             direction,
             at: from + direction * near,
             damage: shooter.kind.attack.damage,
@@ -55,6 +77,24 @@ impl Friends<'_> {
 }
 
 impl Friends<'_> {
+    /// The first player on the way to another one, how far off that is, and where they are hit.
+    fn first_player(
+        &self,
+        whom: &Whom,
+        from: Vec3,
+        direction: Vec3,
+        within: f32,
+    ) -> Option<(f32, Part)> {
+        let others = self.party.living().filter(|_| whom.is_player());
+        let others = others.filter(|(who, _)| whom.foe != Foe::Player(*who));
+        let met = others.filter_map(|(who, other)| {
+            let yaw = other.wants.yaw;
+            let (near, limb) = other.player.first_hit(yaw, from, direction)?;
+            (near < within).then_some((near, Part::Player(who, limb)))
+        });
+        met.min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     /// Whether that one is of another faction.
     pub fn is_against(&self, one: &Enemy, who: usize) -> bool {
         let other = self.all.get(who).and_then(Option::as_ref);
@@ -65,8 +105,9 @@ impl Friends<'_> {
     pub fn is_in_the_way(&mut self, shooter: &Enemy, whom: &Whom, from: Vec3, way: Vec3) -> bool {
         let (direction, within) = (way.normalized(), way.length());
         let met = self.first(from, direction, within);
-        met.is_some_and(|(who, ..)| !whom.is_number(who))
-            && self.hit(shooter, from, direction, within)
+        let is_caught = met.is_some_and(|(who, ..)| !whom.is_number(who))
+            || self.first_player(whom, from, direction, within).is_some();
+        is_caught && self.hit(shooter, whom, from, direction, within)
     }
 }
 
@@ -83,8 +124,7 @@ impl Enemy {
         let direction = (friend.middle() - self.nozzle()).normalized();
         let (near, part) = friend.first_hit(self.nozzle(), direction)?;
         Some(Struck {
-            who,
-            part: *part,
+            part: Part::Enemy(who, *part),
             direction,
             at: self.nozzle() + direction * near,
             damage: self.kind.attack.damage,
@@ -95,12 +135,34 @@ impl Enemy {
 
 impl Struck {
     /// What comes of it. `by` is whoever did it.
-    pub fn land(self, by: &Enemy, enemies: &mut [Option<Enemy>], events: &mut Vec<Event>) {
-        let Some(enemy) = enemies[self.who].as_mut().filter(|one| !one.is_dead()) else {
+    pub fn land(
+        self,
+        by: &Enemy,
+        enemies: &mut [Option<Enemy>],
+        party: &mut Party,
+        events: &mut Events,
+    ) {
+        let (who, part) = match self.part {
+            Part::Enemy(who, part) => (who, part),
+            Part::Player(who, limb) => {
+                let Some(player) = party.get_mut(who) else {
+                    return;
+                };
+                let side = Side::hit(self.direction, player.wants.yaw);
+                let health = &mut player.player.health;
+                let event = Event::Hurt {
+                    by: By::Enemy(by.number),
+                    from: by.position,
+                    how: Harm::Shot,
+                    wound: health.hurt(limb, side, self.damage, self.penetration),
+                };
+                return events.tell(who, event);
+            }
+        };
+        let Some(enemy) = enemies[who].as_mut().filter(|one| !one.is_dead()) else {
             return;
         };
         let side = Side::hit(self.direction, enemy.facing);
-        let part = self.part;
         let wound: Wound = part.hurt(&mut enemy.health, side, self.damage, self.penetration);
         enemy.is_hit_by(by, self.at, wound, events);
     }
@@ -108,7 +170,7 @@ impl Struck {
 
 impl Blow {
     /// Hit another enemy with it, who is the one it was meant for.
-    pub fn land(self, by: &Enemy, enemy: &mut Enemy, events: &mut Vec<Event>) {
+    pub fn land(self, by: &Enemy, enemy: &mut Enemy, events: &mut Events) {
         if enemy.is_dead() {
             return;
         }
@@ -120,9 +182,30 @@ impl Blow {
     }
 }
 
+impl Blow {
+    /// Hit a player with it.
+    pub fn land_on_player(self, by: &Enemy, who: u8, party: &mut Party, events: &mut Events) {
+        let Some(member) = party.get_mut(who) else {
+            return;
+        };
+        let (from, yaw) = (by.position, member.wants.yaw);
+        let direction = member.player.position - from;
+        let side = Side::hit(direction, yaw);
+        let limb = self.region.hit(direction, yaw, self.chance);
+        let health = &mut member.player.health;
+        let event = Event::Hurt {
+            by: By::Enemy(by.number),
+            from,
+            how: self.how,
+            wound: health.hurt(limb, side, self.damage, self.penetration),
+        };
+        events.tell(who, event);
+    }
+}
+
 impl Enemy {
     /// Take in a wound that another one has made.
-    fn is_hit_by(&mut self, by: &Self, at: Vec3, wound: Wound, events: &mut Vec<Event>) {
+    fn is_hit_by(&mut self, by: &Self, at: Vec3, wound: Wound, events: &mut Events) {
         let who = self.number;
         let by_number = by.number;
         events.push(Event::Crossfire {

@@ -377,7 +377,7 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
         raid.step(&Command::default());
     }
     let mut fired = None;
-    let mut before = raid.snapshot().player.hands;
+    let mut before = raid.snapshot().players[0].hands;
     let mut frames = Vec::new();
     for step in 0..played.last().unwrap().0 {
         let mut command = Command::default();
@@ -393,7 +393,7 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
                 fired = Some((step, last));
             }
         }
-        let player = raid.snapshot().player;
+        let player = raid.snapshot().players[0];
         let (hands, heaving) = (player.hands, player.injuries.heaving);
         let doing = hands.doing();
         let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
@@ -725,7 +725,7 @@ fn no_muzzle_goes_into_a_wall() {
                 ..Command::default()
             };
             raid.step(&command);
-            let player = raid.snapshot().player;
+            let player = raid.snapshot().players[0];
             let hands = player.hands;
             let doing = hands.doing();
             let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
