@@ -16,6 +16,6 @@ mod work;
 
 pub use card::lines;
 pub use details::{Details, Other, Tone};
-pub use drag::{Drag, RESTS};
+pub use drag::Drag;
 pub use pictures::{Pictures, SPARE, Shown};
 pub use view::{SAID, View, Words};

@@ -435,7 +435,7 @@ impl SceneBehavior for Menu {
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
         let offers = self.counter.offers();
-        let input = self.closely.update(&mut self.pages, offers, &input, delta);
+        let input = self.closely.update(&mut self.pages, offers, &input);
         if self.counter.turn(&input, &self.locker) {
             self.pages.restart();
             self.pages.list(self.counter.offers().len());

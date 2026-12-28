@@ -659,7 +659,7 @@ flowchart LR
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
   it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
-  light up. An empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  light up. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
   guns is dim. What is refused says why, such as another calibre.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
@@ -680,7 +680,8 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-rest the pointer on a thing for a second, or right-click it and choose "Details".
+right-click a thing and choose "Details". Decided: nothing opens by itself while the pointer lies somewhere,
+as that is in the way while thinking.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -855,7 +856,7 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
   of each thing, and the chosen one is shown large beside it, turning slowly, with its size in tiles
   and its price; magazines and rounds are their still pictures. The details that the stash shows are
-  here too, on the whole glass: rest the pointer on a row, right-click it, or press F.
+  here too, on the whole glass: right-click a row, or press F.
 - **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
   from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
   line by line, quickly. Things keep enough of their own colour to be told apart.

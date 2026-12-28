@@ -13,9 +13,6 @@ use crate::menus::input::Input;
 /// Seconds for which it says why something was refused.
 const SAID_FOR: f32 = 2.5;
 
-/// Seconds for which the pointer rests on something until its details are shown.
-pub const RESTS: f32 = 1.0;
-
 /// How many rows of the stash a notch of the wheel and an arrow go on, and with Page Up and Page
 /// Down one row of those that were seen stays.
 const NOTCH: f32 = 2.0;
@@ -74,8 +71,6 @@ pub struct Drag {
     pub unknown: BTreeSet<Id>,
     /// What can be done with something, while that is asked.
     pub context: Option<Context>,
-    /// What the pointer rests on, and for how many seconds.
-    rests: Option<(Subject, f32)>,
     /// What the player asked for the details of. They stay until the next click.
     asked: Option<Subject>,
     /// What the player looks at closely, and nothing else goes on meanwhile.
@@ -233,8 +228,7 @@ impl Drag {
         if self.held.is_some() || self.context.is_some() || self.inspected.is_some() {
             return None;
         }
-        let rests = self.rests.filter(|(_, time)| *time >= RESTS);
-        self.asked.or(rests.map(|(subject, _)| subject))
+        self.asked
     }
 
     /// Whether a list or a panel is open that has to be closed first.
@@ -247,15 +241,6 @@ impl Drag {
         let was_open = self.asks();
         (self.context, self.asked, self.inspected) = (None, None, None);
         was_open
-    }
-
-    fn rest(&mut self, input: &Input, stash: &Stash, catalogue: &Catalogue, delta: f32) {
-        let under = self.subject(input.pointer, stash, catalogue);
-        let is_busy = input.click || input.context || self.held.is_some() || self.context.is_some();
-        self.rests = match (under, self.rests) {
-            (Some(on), Some((same, time))) if on == same && !is_busy => Some((on, time + delta)),
-            (under, _) => under.map(|on| (on, 0.0)),
-        };
     }
 
     /// Returns whether something was moved. `delta` is the time since the last frame.
@@ -273,14 +258,11 @@ impl Drag {
             if !goes_on {
                 self.inspected = None;
             }
-            self.rests = None;
             return false;
         }
         if self.scroll(input, stash.room(Grid::Stash, catalogue).high, delta) {
-            self.rests = None;
             return false;
         }
-        self.rest(input, stash, catalogue, delta);
         let had_asked = (input.click || input.context) && self.asked.take().is_some();
         if had_asked && input.click {
             return false;
@@ -317,6 +299,11 @@ impl Drag {
             self.refused = None;
             let under = self.under(input.pointer, stash, catalogue);
             let id = under.filter(|id| !self.unknown.contains(id));
+            if let Some(place @ Subject::Place(..)) = self.subject(input.pointer, stash, catalogue)
+            {
+                // Nothing else can be done with one.
+                self.asked = Some(place);
+            }
             let (at, width, in_raid) = (input.pointer, input.width, self.in_raid);
             self.context = id
                 .and_then(|id| Context::new(id, at, width, stash, catalogue, &self.fixed, in_raid));
@@ -1238,58 +1225,46 @@ mod tests {
     }
 
     #[test]
-    fn details_come_after_a_second_and_go_with_the_pointer() {
+    fn a_pointer_that_only_lies_there_opens_nothing() {
         let mut locker = with_worn_gun();
         let mut drag = Drag::default();
-        let mut wait = |drag: &mut Drag, pointer, seconds| {
+        let mut go = |drag: &mut Drag, context| {
             let input = Input {
-                pointer,
-                width: 427.0,
-                ..Input::default()
-            };
-            let (stash, catalogue) = (&mut locker.stash, &locker.catalogue);
-            drag.update(&input, stash, catalogue, seconds);
-            drag.details()
-        };
-        let gun = worn(Slot::FirstWeapon);
-        assert_eq!(wait(&mut drag, gun, 0.6), None, "it has just come there");
-        assert_eq!(wait(&mut drag, gun, 0.6), None);
-        let near = (gun.0 + 2.0, gun.1);
-        assert!(
-            wait(&mut drag, near, 0.6).is_some(),
-            "still on the same thing"
-        );
-        assert_eq!(wait(&mut drag, (2.0, 2.0), 5.0), None);
-        assert_eq!(wait(&mut drag, gun, 5.0), None, "a new second starts");
-
-        let id = drag.under(gun, &locker.stash, &locker.catalogue).unwrap();
-        drag.unknown.insert(id);
-        for _ in 0..3 {
-            let input = Input {
-                pointer: gun,
+                pointer: worn(Slot::FirstWeapon),
+                context,
                 width: 427.0,
                 ..Input::default()
             };
             drag.update(&input, &mut locker.stash, &locker.catalogue, 5.0);
+            (drag.details(), drag.context.is_some())
+        };
+        for _ in 0..3 {
+            assert_eq!(go(&mut drag, false), (None, false));
         }
-        assert_eq!(drag.details(), None, "it has not been found yet");
+        assert_eq!(go(&mut drag, true), (None, true));
+        drag.close();
+        let gun = drag.selected.unwrap();
+        drag.unknown.insert(gun);
+        assert_eq!(go(&mut drag, true), (None, false), "it is not found yet");
     }
 
     #[test]
     fn an_empty_place_on_a_gun_tells_what_goes_there() {
         let mut locker = with_worn_gun();
         let mut drag = Drag::default();
-        let mut go = |drag: &mut Drag, pointer, click| {
+        let mut go = |drag: &mut Drag, pointer, click, context| {
             let input = Input {
                 pointer,
                 click,
+                context,
                 holding: click,
                 width: 427.0,
                 ..Input::default()
             };
-            drag.update(&input, &mut locker.stash, &locker.catalogue, 0.6)
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 5.0)
         };
-        go(&mut drag, (2.0, 2.0), false);
+        let away = (2.0, 2.0);
+        go(&mut drag, away, false, false);
         let gun = drag.selected.unwrap();
         let locker = with_worn_gun();
         let mounts = &locker
@@ -1303,6 +1278,10 @@ mod tests {
             let point = (area.x + area.wide / 2.0, area.y + area.high / 2.0);
             (point, Subject::Place(gun, at))
         };
+        let at = |subject| match subject {
+            Subject::Place(_, at) => at,
+            Subject::Thing(_) => panic!("a place"),
+        };
         // One with something on it tells of that.
         let (point, _) = middle("magazine");
         assert_eq!(
@@ -1310,19 +1289,20 @@ mod tests {
             None
         );
         let (point, sight) = middle("sight");
-        for _ in 0..3 {
+        go(&mut drag, point, false, false);
+        assert_eq!(drag.details(), None, "it is only pointed at");
+        let marks = |drag: &Drag, at| drag.looks_for(at, &locker.stash, &locker.catalogue);
+        assert_eq!(marks(&drag, point).map(|(_, at)| at), Some(at(sight)));
+        // Either button asks, and it stays until the next click.
+        for (click, context) in [(true, false), (false, true)] {
+            go(&mut drag, point, click, context);
+            assert!(drag.context.is_none());
+            go(&mut drag, away, false, false);
+            assert_eq!(drag.details(), Some(sight));
+            assert_eq!(marks(&drag, away).map(|(_, at)| at), Some(at(sight)));
+            go(&mut drag, away, true, false);
             assert_eq!(drag.details(), None);
-            go(&mut drag, point, false);
         }
-        assert_eq!(drag.details(), Some(sight), "after a second");
-        go(&mut drag, (2.0, 2.0), false);
-        assert_eq!(drag.details(), None);
-        // A click asks at once, and it stays until the next one.
-        go(&mut drag, point, true);
-        go(&mut drag, (2.0, 2.0), false);
-        assert_eq!(drag.details(), Some(sight));
-        go(&mut drag, (2.0, 2.0), true);
-        assert_eq!(drag.details(), None);
     }
 
     #[test]

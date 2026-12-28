@@ -14,7 +14,7 @@ use crate::menus::pages::Pages;
 use crate::menus::radar::{Colors, Radar};
 use crate::menus::screens::Screen;
 use crate::menus::shop::{Counter, Offer};
-use crate::menus::stash::{Details, Other, RESTS, Tone, lines};
+use crate::menus::stash::{Details, Other, Tone, lines};
 use crate::menus::writing::Writing;
 use crate::storage::stash::Locker;
 
@@ -42,112 +42,54 @@ struct Seen {
     known: Option<(Details, Option<Other>)>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Open {
-    #[default]
-    Not,
-    /// For as long as the pointer rests on this row.
-    Rests(usize),
-    /// Until something is pressed.
-    Asked,
-}
-
 #[derive(Default)]
 pub struct Closely {
-    open: Open,
+    /// Until something is pressed.
+    is_open: bool,
     screen: Option<Screen>,
-    pointer: (f32, f32),
-    /// Whether a key went along the rows since the pointer moved. It means nothing then where
-    /// that lies.
-    by_keys: bool,
-    /// The row that the pointer rests on, and for how many seconds. Without those it has to
-    /// go elsewhere first.
-    rests: Option<(usize, Option<f32>)>,
     seen: Option<Seen>,
 }
 
 impl Closely {
     /// Call every frame, before moving along the rows. Returns what is left to do for those.
-    pub fn update(
-        &mut self,
-        pages: &mut Pages,
-        offers: &[Offer],
-        input: &Input,
-        delta: f32,
-    ) -> Input {
+    pub fn update(&mut self, pages: &mut Pages, offers: &[Offer], input: &Input) -> Input {
         let screen = pages.screen();
         if !matches!(screen, Screen::Buy(_) | Screen::Sell(_)) {
             *self = Self::default();
             return *input;
         }
-        let under = pages.offer_at(input.pointer);
-        let moved = std::mem::replace(&mut self.pointer, input.pointer) != input.pointer;
-        self.by_keys = input.walks() || (self.by_keys && !moved && input.wheel == 0.0);
         if self.screen.replace(screen) != Some(screen) {
-            // It is there by chance, from what was clicked last.
-            self.open = Open::Not;
-            self.rests = under.map(|row| (row, None));
+            self.is_open = false;
         }
-        if self.open != Open::Asked {
-            self.rests = match (under, self.rests) {
-                (Some(row), Some((same, time))) if row == same => {
-                    let since = |time| if self.by_keys { 0.0 } else { time + delta };
-                    Some((row, time.map(since)))
-                }
-                (under, _) => under.map(|row| (row, Some(0.0))),
-            };
+        if self.is_open {
+            let ends = input.click || input.choose || input.back || input.context || input.details;
+            let turns = input.left || input.right || input.tab_left || input.tab_right;
+            self.is_open = !(ends || turns);
+            // Nothing else comes of it.
+            return only(pages, input, self.is_open);
         }
-
-        let ends = input.click || input.choose || input.back || input.context || input.details;
-        let turns = input.left || input.right || input.tab_left || input.tab_right;
-        match self.open {
-            Open::Asked | Open::Rests(_) if ends || turns => {
-                self.open = Open::Not;
-                self.rests = under.map(|row| (row, None));
-                // Nothing else comes of it.
-                return only(pages, input, false);
-            }
-            Open::Asked => return only(pages, input, true),
-            Open::Rests(row) if under != Some(row) || input.walks() => {
-                self.open = Open::Not;
-                self.rests = under.map(|row| (row, None));
-            }
-            Open::Rests(_) => {}
-            Open::Not => {
-                let asked = if input.context {
-                    under
-                } else {
-                    let row = pages.selected();
-                    (input.details && row < offers.len()).then_some(row)
-                };
-                if let Some(row) = asked {
-                    pages.select(row);
-                    self.open = Open::Asked;
-                    return only(pages, input, false);
-                }
-                if input.click || input.choose {
-                    // Who buys several does not want this in between.
-                    self.rests = under.map(|row| (row, None));
-                }
-                if let Some((row, Some(time))) = self.rests
-                    && time >= RESTS
-                {
-                    pages.select(row);
-                    self.open = Open::Rests(row);
-                }
-            }
-        }
-        *input
+        let asked = if input.context {
+            pages.offer_at(input.pointer)
+        } else {
+            let row = pages.selected();
+            (input.details && row < offers.len()).then_some(row)
+        };
+        let Some(row) = asked else {
+            return *input;
+        };
+        pages.select(row);
+        self.is_open = true;
+        only(pages, input, false)
     }
 
     /// Look up what is chosen now, if it is to be shown.
     pub fn look(&mut self, pages: &Pages, counter: &Counter, locker: &Locker) {
-        if self.open == Open::Not {
+        if !self.is_open {
             return;
         }
         let Some(offer) = pictures::chosen(pages, counter) else {
             // The way back is not for sale.
-            self.open = Open::Not;
+            self.is_open = false;
             return;
         };
         if self.seen.as_ref().is_some_and(|seen| seen.offer == *offer) {
@@ -165,7 +107,7 @@ impl Closely {
     }
 
     pub fn is_open(&self) -> bool {
-        self.open != Open::Not
+        self.is_open
     }
 
     /// Everything moves to the right by `shift`.
@@ -293,14 +235,14 @@ mod tests {
         }
 
         /// A frame as in the menu. Returns whether something was bought.
-        fn step(&mut self, change: impl Fn(&mut Input), delta: f32) -> bool {
+        fn step(&mut self, change: impl Fn(&mut Input)) -> bool {
             let mut input = self.input;
             change(&mut input);
             self.input.pointer = input.pointer;
             self.counter.look(self.pages.screen(), &self.locker);
             self.pages.list(self.counter.offers().len());
             let offers = self.counter.offers();
-            let input = self.closely.update(&mut self.pages, offers, &input, delta);
+            let input = self.closely.update(&mut self.pages, offers, &input);
             let outcome = self.pages.update(&input);
             self.closely.look(&self.pages, &self.counter, &self.locker);
             matches!(outcome, Some(crate::menus::pages::Outcome::Deal(_)))
@@ -308,7 +250,7 @@ mod tests {
 
         fn point_at(&mut self, row: usize) {
             let at = (100.0, self.pages.row_top(row) + 4.0);
-            assert!(!self.step(|input| input.pointer = at, 0.1));
+            assert!(!self.step(|input| input.pointer = at));
         }
 
         fn name(&self) -> Option<&str> {
@@ -324,85 +266,57 @@ mod tests {
     }
 
     #[test]
-    fn it_opens_when_the_pointer_rests_and_a_click_only_closes_it() {
+    fn it_opens_only_when_asked_for_and_a_click_only_closes_it() {
         let mut shop = Shop::open(Screen::Buy(foreman()));
-        shop.step(|_| {}, 0.1);
         shop.point_at(1);
-        assert_eq!(shop.name(), None);
-        shop.step(|_| {}, 0.8);
-        assert_eq!(shop.name(), None);
-        shop.step(|_| {}, 0.3);
+        for _ in 0..100 {
+            shop.step(|_| {});
+        }
+        assert_eq!(shop.name(), None, "wherever the pointer lies");
+        shop.step(|input| input.context = true);
         assert_eq!(shop.name(), Some("SMG9"));
-        assert!(
-            !shop.step(|input| input.click = true, 0.1),
-            "nothing is bought"
-        );
+        assert!(!shop.step(|input| input.click = true), "nothing is bought");
         assert_eq!(shop.name(), None);
-        // It does not come back by itself, and the next click buys.
-        shop.step(|_| {}, 5.0);
-        assert_eq!(shop.name(), None);
-        assert!(shop.step(|input| input.click = true, 0.1));
-        shop.step(|_| {}, 5.0);
-        assert_eq!(shop.name(), None);
-        // Elsewhere it does, and it goes with the pointer.
-        shop.point_at(0);
-        shop.step(|_| {}, 1.1);
-        assert_eq!(shop.name(), Some("G9"));
-        shop.point_at(2);
+        assert!(shop.step(|input| input.click = true));
         assert_eq!(shop.name(), None);
     }
 
     #[test]
     fn who_asks_can_go_along_the_list_with_the_keys() {
         let mut shop = Shop::open(Screen::Buy(foreman()));
-        shop.step(|_| {}, 0.1);
+        shop.step(|_| {});
         shop.point_at(1);
-        shop.step(|input| input.context = true, 0.1);
+        shop.step(|input| input.context = true);
         assert_eq!(shop.name(), Some("SMG9"));
-        shop.step(|input| input.pointer = (100.0, 150.0), 3.0);
+        shop.step(|input| input.pointer = (100.0, 150.0));
         assert_eq!(shop.name(), Some("SMG9"), "it stays");
-        shop.step(|input| input.up = true, 0.1);
+        shop.step(|input| input.up = true);
         assert_eq!(shop.name(), Some("G9"));
-        shop.step(|input| input.back = true, 0.1);
+        shop.step(|input| input.back = true);
         assert_eq!(shop.name(), None);
         assert_eq!(shop.pages.screen(), Screen::Buy(foreman()), "still there");
-        shop.step(|input| input.details = true, 0.1);
+        shop.step(|input| input.details = true);
         assert!(shop.name().is_some());
         // Below the last row is the way back, about which there is nothing to say.
         let back = shop.pages.page().rows.len() - 1;
         while shop.pages.selected() < back {
             assert!(shop.name().is_some());
-            shop.step(|input| input.down = true, 0.1);
+            shop.step(|input| input.down = true);
         }
         assert_eq!(shop.name(), None);
     }
 
     #[test]
-    fn a_pointer_that_lies_still_leaves_the_keys_alone() {
+    fn a_pointer_behind_the_details_chooses_nothing() {
         let mut shop = Shop::open(Screen::Buy(foreman()));
-        shop.step(|_| {}, 0.1);
-        shop.point_at(0);
-        for row in 1..=3 {
-            shop.step(|input| input.down = true, 0.1);
-            assert_eq!(shop.pages.selected(), row);
-        }
-        shop.step(|_| {}, 5.0);
-        assert_eq!((shop.name(), shop.pages.selected()), (None, 3));
-        // Once it moves, it chooses, and may rest there.
-        shop.step(|input| input.pointer.0 += 1.0, 0.1);
-        assert_eq!(shop.pages.selected(), 0);
-        shop.step(|_| {}, 1.1);
-        assert_eq!(shop.name(), Some("G9"));
-
-        // Behind the details it chooses nothing.
-        shop.step(|input| input.back = true, 0.1);
-        shop.step(|input| input.details = true, 0.1);
-        shop.step(|input| input.end = true, 0.1);
+        shop.step(|_| {});
+        shop.step(|input| input.details = true);
+        shop.step(|input| input.end = true);
         let last = shop.counter.offers().len() - 1;
         let at = (100.0, shop.pages.row_top(last - 2) + 4.0);
-        shop.step(|input| input.pointer = at, 0.1);
-        shop.step(|input| input.click = true, 0.1);
-        shop.step(|_| {}, 0.1);
+        shop.step(|input| input.pointer = at);
+        shop.step(|input| input.click = true);
+        shop.step(|_| {});
         assert_eq!((shop.name(), shop.pages.selected()), (None, last));
     }
 
@@ -438,7 +352,7 @@ mod tests {
     fn labels_end_before_the_diagram() {
         for trader in 0..traders::all().len() {
             let mut shop = Shop::open(Screen::Buy(trader));
-            shop.step(|_| {}, 0.1);
+            shop.step(|_| {});
             for Offer { label, .. } in shop.counter.offers() {
                 let end = LEFT + label.len() as f32 * LETTER;
                 assert!(end < RADAR.middle.0 - 10.0, "{label}: {end}");
