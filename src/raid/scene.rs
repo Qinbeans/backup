@@ -46,6 +46,7 @@ use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
+use crate::storage::file;
 use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
@@ -475,8 +476,10 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        let hands = self.raid.snapshot().player.hands;
+        let player = self.raid.snapshot().player;
+        let hands = player.hands;
         search.keep_count(&hands);
+        search.wear_down(&player.health);
         let taken = search.close([0, 1].map(|weapon| hands.loaded(weapon)));
         // Everything has a new number in there now.
         let stock = search.stock();
@@ -625,6 +628,9 @@ impl Playing {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
             };
             looted = pack.carried().into_iter().map(new).sum();
+            if let Err(error) = pack.send_home() {
+                file::failed(&error);
+            }
             self.stage.bring_home(pack);
         }
         self.stage.change_character(|one| {

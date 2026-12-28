@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use backup_sim::health::Health;
+use backup_sim::health::{Health, Limb};
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
@@ -139,6 +139,14 @@ pub struct Stock {
     pub shells: [u16; KINDS],
 }
 
+/// What a piece of armour is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Guard {
+    Limb(Limb),
+    /// By its number in [`SIDES`].
+    Plate(usize),
+}
+
 /// Where the stash is kept, and what is in it.
 #[derive(Clone, Debug)]
 pub struct Locker {
@@ -151,6 +159,8 @@ pub struct Locker {
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
+    /// Where the stash is kept that this was taken along from.
+    home: Option<PathBuf>,
 }
 
 impl Locker {
@@ -176,6 +186,7 @@ impl Locker {
             made: BTreeSet::new(),
             unknown: BTreeSet::new(),
             path: None,
+            home: None,
         })
     }
 
@@ -312,19 +323,24 @@ impl Locker {
         all
     }
 
-    /// What is worn has been hit since: this is what is left of it.
-    pub fn wear_down(&mut self, health: &Health) {
-        let now = self.protects().map(|(id, armour, place)| {
-            let left = match SIDES.iter().position(|side| Some(*side) == place) {
-                Some(side) => health.plates[side],
-                None => armour
-                    .limb
-                    .map_or(Default::default(), |limb| health.armour(limb.rules())),
-            };
-            (id, left.holds)
+    /// The armour that is worn now, and what each protects.
+    pub fn guards(&self) -> Vec<(Id, Guard)> {
+        let guards = self.protects().filter_map(|(id, armour, place)| {
+            let side = SIDES.iter().position(|side| Some(*side) == place);
+            let limb = || armour.limb.map(|limb| Guard::Limb(limb.rules()));
+            Some((id, side.map(Guard::Plate).or_else(limb)?))
         });
-        for (id, left) in now.collect::<Vec<_>>() {
-            self.stash.set_left(id, left);
+        guards.collect()
+    }
+
+    /// These have been hit since, wherever they are now: this is what is left of them.
+    pub fn wear_down(&mut self, guards: &[(Id, Guard)], health: &Health) {
+        for (id, guard) in guards {
+            let left = match *guard {
+                Guard::Limb(limb) => health.armour(limb),
+                Guard::Plate(side) => health.plates[side],
+            };
+            self.stash.set_left(*id, left.holds);
         }
     }
 
@@ -382,6 +398,7 @@ impl Locker {
             made: BTreeSet::new(),
             unknown: BTreeSet::new(),
             path: None,
+            home: self.path.clone(),
         })
     }
 
@@ -410,6 +427,15 @@ impl Locker {
             *count.entry(packed.item.kind.clone()).or_default() += 1;
         }
         count
+    }
+
+    /// Save this at home at once. The menu puts it into the stash as well, but the game may be
+    /// closed before there is a menu.
+    pub fn send_home(&self) -> Result<()> {
+        match &self.home {
+            Some(path) => Self::at(path.clone())?.bring_home(self),
+            None => Ok(()),
+        }
     }
 
     /// Come home with this in place of what was taken along.
@@ -1012,6 +1038,30 @@ mod tests {
         fs::remove_dir_all(folder).unwrap();
     }
 
+    /// The window may be closed while one still reads that one has escaped.
+    #[test]
+    fn what_came_out_is_safe_before_the_menu_is_back() {
+        let folder = std::env::temp_dir().join(format!("backup-home-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        let mut locker = Locker::at(path.clone()).unwrap();
+        locker.money = 77;
+        locker.save();
+        let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
+        let bag = pack.catalogue.new_item("placeholder:backpack");
+        let back = Place::Worn(Slot::Backpack);
+        pack.stash.add(bag, back, &pack.catalogue).unwrap();
+        pack.leave_behind(Size::new(5, 4)).unwrap();
+        pack.send_home().unwrap();
+
+        let has = |locker: &Locker| (locker.worn(Slot::Backpack).is_some(), locker.money);
+        assert_eq!(has(&Locker::at(path.clone()).unwrap()), (true, 77));
+        // The menu does the same again, and nothing is there twice.
+        locker.bring_home(&pack).unwrap();
+        let count = |locker: &Locker| locker.stash.things().count();
+        assert_eq!(count(&Locker::at(path).unwrap()), count(&locker));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
     #[test]
     fn money_stays_at_home() {
         let mut locker = Locker::unsaved().unwrap();
@@ -1075,7 +1125,7 @@ mod tests {
         let mut health = Health::new(Health::PERSON, kit.armour).with_plates(kit.plates);
         let torso = backup_sim::health::Limb::Torso;
         health.hurt(torso, backup_sim::health::Side::Back, 60, 20);
-        locker.wear_down(&health);
+        locker.wear_down(&locker.guards(), &health);
         assert_eq!(locker.left(vest), Some((340, 400)), "6 points");
         let pockets = Place::Tiles {
             grid: Grid::Vest,

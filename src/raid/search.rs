@@ -18,7 +18,7 @@ use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::stash::{Drag, SAID, SPARE, View, Words};
 use crate::stage::Stage;
-use crate::storage::stash::{Locker, Stock};
+use crate::storage::stash::{Guard, Locker, Stock};
 
 /// The tiles of a body.
 pub const ROOM: Size = Size::new(7, 9);
@@ -127,6 +127,8 @@ pub struct Search {
     bodies: BTreeMap<Where, Body>,
     /// Where things were put down.
     floors: Vec<Vec3>,
+    /// What armour the rules know of.
+    guards: Vec<(Id, Guard)>,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
     /// What each magazine is called with a kind of round in it, and each kind of loose ones, by
@@ -207,6 +209,7 @@ impl Search {
             said: None,
             clicked: false,
             has_changed: false,
+            guards: Vec::new(),
             open: None,
             weapons: weapons(&pack),
             inside: BTreeMap::new(),
@@ -262,11 +265,12 @@ impl Search {
     }
 
     /// Write down what the armour has taken since. Whoever changes what is worn asks for this
-    /// first, as it goes by what is worn now.
+    /// first. While something is open, what was worn before still protects, and is hit.
     pub fn wear_down(&mut self, health: &Health) {
         if !self.is_open() {
-            self.pack.wear_down(health);
+            self.guards = self.pack.guards();
         }
+        self.pack.wear_down(&self.guards, health);
     }
 
     /// Write down what the player has fired and loaded since.
@@ -937,6 +941,9 @@ mod tests {
         assert_eq!(torso(search.pack.kit()), 12);
         search.begin(1, &npcs[1], &holds(0, 0), chance).unwrap();
         assert!(search.pack.unknown.is_empty(), "all of it was found before");
+        // Hit once more, with something open.
+        search.wear_down(&holds(0, 7));
+        assert_eq!(torso(search.pack.kit()), 7);
         search.close([None; 2]).unwrap();
         let stock = search.stock().unwrap();
         let loadout = Loadout {
