@@ -1,0 +1,11 @@
+{
+  "_": "longer: its gun takes so many more tiles.",
+  "id": "silentco_salvage",
+  "name": "Silentco salvage",
+  "description": "A square can for twelve gauge. Weighs like a brick, and looks it.",
+  "price": 1350,
+  "tags": ["attachment"],
+  "model": "silentco_salvage.vox",
+  "longer": 1,
+  "changes": {"loud": 0.5, "flash": 0.1, "recoil": 0.84, "raise_ms": 1.25, "draw_ms": 1.2}
+}

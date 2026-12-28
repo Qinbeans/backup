@@ -63,7 +63,7 @@ fn loadout() -> Loadout {
     let round = Round {
         kind: 0,
         pellets: 1,
-        pattern: 0,
+        pattern: [0; 2],
         damage: 0,
         penetration: 0,
         kick: 0,
@@ -101,6 +101,7 @@ fn loadout() -> Loadout {
         barrel: 0,
         is_whole: true,
         fold: None,
+        grams: 900,
         check: 60,
         settings: 1,
     };
@@ -144,7 +145,9 @@ const STILL: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    turn: 0,
     fold: false,
+    strike: false,
     light: false,
     weapon: 0,
 };

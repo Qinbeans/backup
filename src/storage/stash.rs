@@ -11,7 +11,7 @@ use backup_sim::stash::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::file;
+use super::{file, scopes};
 use crate::config::paths;
 use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{self, Protection, SIDES};
@@ -38,8 +38,9 @@ fn present_name(kind: String) -> String {
 const FIRST_MONEY: u32 = 500;
 
 /// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
-/// a gun comes with can be taken off, so that it is only missing if it is not in the file.
-const VERSION: u32 = 2;
+/// a gun comes with can be taken off, so that it is only missing if it is not in the file. Since
+/// [`scopes::IN_TWO_PARTS`], a scope needs a mount.
+const VERSION: u32 = scopes::IN_TWO_PARTS;
 
 /// The first version in which what this gun comes with could be taken off.
 fn in_parts_since(kind: &str) -> u32 {
@@ -214,7 +215,7 @@ impl Locker {
         Ok(locker)
     }
 
-    fn at(path: PathBuf) -> Result<Self> {
+    pub(super) fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
             Ok(Some((stash, money, made))) => {
@@ -581,7 +582,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     };
     let Saved {
         version,
-        money,
+        mut money,
         made,
         rows,
         mut things,
@@ -625,6 +626,9 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
                         fitted.entry(place).or_insert_with(|| part.into());
                     }
                 }
+                if version < scopes::IN_TWO_PARTS {
+                    scopes::put_on_a_mount(&mut fitted);
+                }
                 fitted
             }
             None => {
@@ -650,11 +654,14 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
             placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
         }
     }
+    if version < scopes::IN_TWO_PARTS {
+        money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
+    }
     Ok(Some((stash, money, made)))
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::fs;
 
     use super::*;
@@ -872,7 +879,7 @@ mod tests {
     }
 
     /// A folder of its own for a test, and the stash file in it.
-    fn new_file() -> (PathBuf, PathBuf) {
+    pub fn new_file() -> (PathBuf, PathBuf) {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&folder).unwrap();
         let path = folder.join("stash.json");

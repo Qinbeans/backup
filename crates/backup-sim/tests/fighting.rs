@@ -1,10 +1,12 @@
 //! One enemy and one player in a room: finding each other, and fighting.
 
+mod striking;
+
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
-use backup_sim::level::{Block, Level, Paths};
+use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event, Harm};
@@ -95,7 +97,7 @@ fn loadout(damage: u16) -> Loadout {
             Some(Round {
                 kind: 0,
                 pellets: 1,
-                pattern: 0,
+                pattern: [0; 2],
                 damage,
                 penetration: 20,
                 kick: 100,
@@ -111,6 +113,7 @@ fn loadout(damage: u16) -> Loadout {
         barrel: 0,
         is_whole: true,
         fold: None,
+        grams: 900,
         check: 60,
         settings: 1,
     };
@@ -1069,4 +1072,68 @@ fn fire_burns_everybody_who_stands_in_it() {
         )
     };
     assert!(events.iter().any(hurts), "and the player too");
+}
+
+/// How far above or below the middle of the sights a level shot at this speed hits a wall, and
+/// after how many steps.
+fn hits_wall(distance: f32, speed: u16) -> (f32, usize) {
+    let long = (distance / BLOCK_SIZE) as i32;
+    let mut level = Level::filled([20, 12, long + 4], Block::Air);
+    level.fill([0, 0, 0], [20, 12, 2], Block::Concrete);
+    level.spawn = Vec3::new(5.0, 0.0, distance + 2.0 * BLOCK_SIZE);
+    let mut loadout = loadout(10);
+    let gun = loadout.weapons[0].as_mut().unwrap();
+    gun.rounds[0].as_mut().unwrap().speed = speed;
+    let mut raid = Raid::new(level, 1, &loadout);
+    for _ in 0..5 {
+        raid.step(&Command::default());
+    }
+    let eye = raid.snapshot().player.eye().y;
+    for step in 0..120 {
+        let events = raid.step(&Command {
+            fire: step == 0,
+            ..Command::default()
+        });
+        for event in events {
+            if let Event::Struck { hit } = event {
+                return (hit.at.y - eye, step);
+            }
+        }
+    }
+    panic!("it never got there");
+}
+
+#[test]
+fn bullets_fall_and_the_slow_ones_more() {
+    // By 9.81 / 2 * t^2, and the sights make up for that at 50 metres.
+    for speed in [308, 665] {
+        let (at_zero, _) = hits_wall(50.0, speed);
+        assert!(at_zero.abs() < 0.005, "{speed}: {at_zero}");
+        let (before, _) = hits_wall(25.0, speed);
+        assert!((0.005..0.05).contains(&before), "{speed}: {before}");
+    }
+    let ((quick, soon), (slow, late)) = (hits_wall(100.0, 665), hits_wall(100.0, 308));
+    assert!((quick + 0.055).abs() < 0.01, "{quick}");
+    assert!((slow + 0.259).abs() < 0.01, "{slow}");
+    // Ten steps are a sixth of a second.
+    assert_eq!((soon, late), (9, 19));
+}
+
+#[test]
+fn nobody_slips_through_between_two_steps() {
+    // At every distance somebody can stand, by a centimetre each.
+    for i in 0..120 {
+        let distance = 9.0 + i as f32 * 0.01;
+        let is_hit = |event: &Event| matches!(event, Event::Wounded { .. });
+        let mut raid = room(distance, 36);
+        let command = look_at(&raid, 1.2);
+        let mut events = raid.step(&Command {
+            fire: true,
+            ..command
+        });
+        for _ in 0..6 {
+            events.extend(raid.step(&command));
+        }
+        assert_eq!(events.iter().filter(|e| is_hit(e)).count(), 1, "{distance}");
+    }
 }

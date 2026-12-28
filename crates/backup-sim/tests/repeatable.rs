@@ -25,7 +25,7 @@ const MAGAZINE: Magazine = Magazine {
 const BALL: Round = Round {
     kind: 0,
     pellets: 1,
-    pattern: 0,
+    pattern: [0; 2],
     damage: 40,
     penetration: 20,
     kick: 100,
@@ -67,6 +67,7 @@ fn loadout() -> Loadout {
             recoil: 160,
             spread: [110, 190],
         }),
+        grams: 2_400,
     };
     let pump = Weapon {
         aim_steps: 24,
@@ -84,7 +85,7 @@ fn loadout() -> Loadout {
         rounds: [
             Some(Round {
                 pellets: 9,
-                pattern: 300,
+                pattern: [300; 2],
                 ..BALL
             }),
             None,
@@ -106,6 +107,7 @@ fn commands(seed: u64) -> Vec<Command> {
     let mut rng = Rng::new(seed);
     // Its own, so that a new key leaves the rest of what they do as it was.
     let mut sight = Rng::new(seed + 1000);
+    let mut blows = Rng::new(seed + 4000);
     let mut command = Command::default();
     let mut turning = 0;
     (0..STEPS)
@@ -122,6 +124,12 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.chamber = rng.below(8) == 0;
                 command.adjust = sight.below(8) == 0;
                 command.fold = sight.below(12) == 0;
+                command.strike = blows.below(20) == 0 && !command.chamber;
+                command.turn = match blows.below(30) {
+                    0 => 1,
+                    1 => -1,
+                    _ => 0,
+                };
                 command.lean = rng.below(3) as i8 - 1;
                 command.posture = match rng.below(6) {
                     0 => Posture::Prone,
@@ -166,7 +174,7 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
 #[test]
 fn same_seed_and_commands_give_the_same_raid() {
     // It takes so long that something mostly breaks it off.
-    let (mut counted, mut folded) = (false, false);
+    let (mut counted, mut folded, mut struck) = (false, false, false);
     for seed in 0..5 {
         let commands = commands(seed);
         let (sums, events) = play(seed, &commands);
@@ -204,8 +212,9 @@ fn same_seed_and_commands_give_the_same_raid() {
         counted |= events.iter().any(|e| matches!(e, Event::Counted { .. }));
         let folds = |e: &Event| matches!(e, Event::Handled { stage } if *stage == Stage::Fold);
         folded |= events.iter().any(folds);
+        struck |= events.contains(&Event::Swung);
     }
-    assert!(counted && folded);
+    assert!(counted && folded && struck);
 }
 
 #[test]
@@ -235,7 +244,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&4_665_107_675_231_992_092), 9_223_495_979_428_760_244)
+        (Some(&15_787_278_471_080_404_650), 8_897_591_134_695_769_871)
     );
 }
 

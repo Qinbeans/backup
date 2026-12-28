@@ -1,7 +1,7 @@
 //! What fits what, in words: on which guns a part goes, whether the player has one of those, and
 //! what there is for a place on a gun.
 
-use backup_sim::stash::{Catalogue, Id, Item, Kind, Packed, Place, Refusal, asked};
+use backup_sim::stash::{Catalogue, Id, Item, Kind, Mount, Packed, Place, Refusal, asked};
 
 use crate::content::pack::calibre_name;
 use crate::content::placeholders::{self, looks};
@@ -26,6 +26,8 @@ pub struct Fits {
     yours: Vec<&'static str>,
     /// Those that would take it if they had another calibre, and the one that they have.
     others: Vec<(&'static str, String)>,
+    /// What has to go on those that the player has first, if none has a place for it yet.
+    first: Vec<&'static str>,
 }
 
 /// What a place is called. Those on a rail are all alike.
@@ -43,6 +45,11 @@ pub fn has_place(answer: Result<u8, Refusal>) -> bool {
         answer,
         Err(Refusal::DoesNotFit | Refusal::OtherCalibre | Refusal::Unknown)
     )
+}
+
+/// The parts one of which has to be there for a place to be there.
+fn needs(mount: &Mount) -> impl Iterator<Item = &'static str> {
+    mount.only_on.iter().map(|kind| looks(kind).name)
 }
 
 fn is_loose(kind: &str, catalogue: &Catalogue) -> bool {
@@ -71,6 +78,7 @@ impl Fits {
         if fits.places.is_empty() {
             return None;
         }
+        let mut is_ready = false;
         for (id, packed) in locker.stash.things() {
             if locker.unknown.contains(&id) {
                 continue;
@@ -83,11 +91,21 @@ impl Fits {
             let name = looks(&packed.item.kind).name;
             if has_place(answer) {
                 fits.yours.push(name);
+                is_ready |= answer != Err(Refusal::NothingToBeOn);
+                let mounts = catalogue.kind(&packed.item).map(|kind| &kind.mounts);
+                let mounts = mounts.into_iter().flatten();
+                let takes = mounts.filter(|mount| mount.takes.contains(&item.kind));
+                fits.first.extend(takes.flat_map(needs));
             } else if answer == Err(Refusal::OtherCalibre) {
                 let calibre = locker.stash.calibre(id, catalogue).unwrap_or_default();
                 fits.others.push((name, calibre_name(calibre).into()));
             }
         }
+        if is_ready {
+            fits.first.clear();
+        }
+        fits.first.sort_unstable();
+        fits.first.dedup();
         fits.yours.sort_unstable();
         fits.yours.dedup();
         fits.others.sort_unstable();
@@ -131,6 +149,15 @@ impl Fits {
         if self.goes_on_yours() {
             let yours = self.yours.join(", ");
             lines.push((format!("You have: {yours}"), Tone::Better));
+            if let Some(first) = self.first.first() {
+                // One that will do, since there is little room.
+                let words = match self.first.len() - 1 {
+                    0 => format!("Needs first: {first}"),
+                    1 => format!("Needs first: {first} or another"),
+                    more => format!("Needs first: {first} or {more} others"),
+                };
+                lines.push((words, Tone::Worse));
+            }
         } else if let Some((gun, calibre)) = self.others.first() {
             let words = format!("Your {gun} is {calibre} now");
             lines.push((words, Tone::Worse));
@@ -254,6 +281,10 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
     } else {
         (format!("You have: {}", named(fits)), Tone::Better)
     }];
+    if !locker.stash.has_place(gun, at, catalogue) && !mount.only_on.is_empty() {
+        let first = needs(mount).collect::<Vec<_>>().join(" or ");
+        lines.push((format!("Needs first: {first}"), Tone::Worse));
+    }
     if !others.is_empty() {
         let words = format!("Other calibre: {}", named(others));
         lines.push((words, Tone::Worse));
@@ -394,6 +425,43 @@ mod tests {
             .add_anywhere(&magazine, Grid::Stash, &all)
             .unwrap();
         assert_eq!(owned(&locker, gun, 0).0.len(), before + 1);
+    }
+
+    /// A scope goes on a mount, and a gun without one still takes it once that is there.
+    #[test]
+    fn a_part_says_what_has_to_go_on_first() {
+        let mut locker = Locker::unsaved().unwrap();
+        let all = locker.catalogue.clone();
+        let mk4 = all.new_item(placeholders::kind("core:mk4").unwrap());
+        let mk4 = locker.stash.add_anywhere(&mk4, Grid::Stash, &all).unwrap();
+        let mounts = &all
+            .kind(&locker.stash.get(mk4).unwrap().item)
+            .unwrap()
+            .mounts;
+        let place = |name: &str| mounts.iter().position(|mount| mount.name == name);
+        let at = place("scope").unwrap() as u8;
+        let says = |locker: &Locker| {
+            let lines = fits(locker, "core:maelstrom_hit_eagle").unwrap().lines();
+            let place = for_place(locker, mk4, at, true).unwrap().1;
+            let is_said = |lines: &[Line]| {
+                let mut lines = lines.iter();
+                lines.any(|(words, _)| words.starts_with("Needs first: "))
+            };
+            (is_said(&lines), is_said(&place))
+        };
+        assert!(
+            fits(&locker, "core:maelstrom_hit_eagle")
+                .unwrap()
+                .goes_on_yours()
+        );
+        assert_eq!(says(&locker), (true, true));
+        let mount = all.new_item(placeholders::kind("core:scalawag_leap").unwrap());
+        let mount = locker
+            .stash
+            .add_anywhere(&mount, Grid::Stash, &all)
+            .unwrap();
+        locker.stash.fit(mount, mk4, &all).unwrap();
+        assert_eq!(says(&locker), (false, false));
     }
 
     #[test]

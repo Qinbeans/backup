@@ -88,12 +88,8 @@ impl Stash {
         if !mount.takes.contains(&item.kind) {
             return Err(Refusal::DoesNotFit);
         }
-        if let Some(on) = &mount.on {
-            let is_on = |at: u8| mounts.get(usize::from(at)).is_some_and(|m| m.name == *on);
-            let mut others = self.fitted(to).filter(|(_, id, _)| Some(*id) != itself);
-            if !others.any(|(at, ..)| is_on(at)) {
-                return Err(Refusal::NothingToBeOn);
-            }
+        if !self.holds_up(to, mount, itself, catalogue) {
+            return Err(Refusal::NothingToBeOn);
         }
         self.suits_with(item, itself, Place::Fitted { to, at }, catalogue)
     }

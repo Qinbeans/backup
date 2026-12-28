@@ -1,0 +1,10 @@
+{
+  "id": "add_long_tube",
+  "name": "ADD long tube",
+  "description": "The factory's long one. Hard to find, and harder to fill.",
+  "price": 260,
+  "tags": ["attachment"],
+  "model": "add_long_tube.vox",
+  "more_shells": 2,
+  "changes": {"raise_ms": 1.06, "draw_ms": 1.05, "recoil": 0.97}
+}

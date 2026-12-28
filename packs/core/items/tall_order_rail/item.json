@@ -1,0 +1,9 @@
+{
+  "id": "tall_order_rail",
+  "name": "Tall order rail",
+  "description": "Holds a sight higher up, over everything, for a raised head.",
+  "price": 170,
+  "tags": ["attachment"],
+  "model": "tall_order_rail.vox",
+  "changes": {"raise_ms": 0.95, "recoil": 1.03}
+}

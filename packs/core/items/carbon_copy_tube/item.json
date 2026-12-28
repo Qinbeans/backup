@@ -1,0 +1,10 @@
+{
+  "id": "carbon_copy_tube",
+  "name": "Carbon copy tube",
+  "description": "Room for one more shell. Woven, and weighs next to nothing.",
+  "price": 180,
+  "tags": ["attachment"],
+  "model": "carbon_copy_tube.vox",
+  "more_shells": 1,
+  "changes": {"raise_ms": 1.01}
+}

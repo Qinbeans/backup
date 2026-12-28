@@ -73,6 +73,16 @@ to 10.
   gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
   Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
   begins ready to fire.
+- **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
+  for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
+  seconds for a light gun and 0.6 for a heavy one. It does 25 to 31 by weight, a tenth more to a head, and
+  so it takes two on a bare head, three or four on a bare chest and four or five on a plated one. Armour stops 40 percent of a
+  blow and wears by a fifth of it. Whoever is hit staggers for half a second, shoots
+  badly for 1.7 in all, and does not stagger again before that is over; bosses take no notice. Each costs a sixth of
+  one's breath, a heavy gun more, and without breath it takes half as long again and does half as much.
+  It breaks off aiming, looks and reloads, and waits for a shotgun to be pumped. It works
+  on stairs, in a crouch and in a jump, but not while lying down ("Not while lying down"). A swing is heard
+  as far as a step in a crouch, and a hit as far as somebody running, which is little beside a shot.
 - **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
   up, just as far as it has to, so that it never goes through anything. A long one needs more
   room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser
@@ -231,11 +241,16 @@ numbers are a proposal. Armour decides which one wants.
 - **Plates only cover the side they are on**, front or back, and what is behind them, such as soft
   armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
   worth less.
-- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
+  do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
+  a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
+  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
+  round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
+  matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
-  with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders
-  know where you are anyway.
+  with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. Whoever is
+  hit knows of it all the same, and raiders know where you are anyway.
 - **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
@@ -565,9 +580,12 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 
 Dots have their true size, in minutes of angle (MOA): 1 MOA covers 3 cm at 100 metres. A small dot hides
 less of what one aims at, a large one is found faster. The size is in the details of each optic, in the
-stash and at the trader's. V sets the optic, also while aiming, with the left hand; a shot breaks it off.
+stash and at the trader's, and so is whether it zooms and how far. X sets the optic, also while aiming, with
+the left hand; a shot breaks it off. The wheel does the same while aiming, up for closer or brighter, and
+stops at both ends, while X goes round. The first three times that one aims with such an optic, a line in the
+corner says so.
 
-| Optic | Dot | V |
+| Optic | Dot | X or the wheel |
 | --- | --- | --- |
 | Maelstrom sparq | 2 MOA | bright, dim |
 | Red dot | 3.25 MOA | bright, dim |
@@ -575,8 +593,10 @@ stash and at the trader's. V sets the optic, also while aiming, with the left ha
 | Eyeotek holo | 1 MOA in a ring of 68 | ring and dot, dot only |
 | Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
+| Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
 
-- **The scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
+- **A scope needs a mount,** a part of its own. There is a quick one, a steady one and a high one.
+- **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 

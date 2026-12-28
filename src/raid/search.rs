@@ -151,6 +151,9 @@ pub struct Search {
     wait: f32,
     /// Why something was not used, and the seconds for which that is still said.
     said: Option<(&'static str, f32)>,
+    /// Shells that came out of a tube which is shorter now, by their kinds. They lie in the hands
+    /// until there is room for them.
+    shells: Vec<u8>,
     /// A round has just gone into a magazine or come out of one.
     clicked: bool,
     /// The pictures are of something else.
@@ -209,8 +212,9 @@ fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
 
 impl Search {
     pub fn new(pack: Locker, stats: Stats) -> Result<Self> {
-        Ok(Self {
+        let mut search = Self {
             kinds: Kinds::load()?,
+            shells: Vec::new(),
             has_restocked: false,
             bodies: BTreeMap::new(),
             floors: Floors::default(),
@@ -228,7 +232,70 @@ impl Search {
             drag: Drag::default(),
             stats,
             view: None,
-        })
+        };
+        search.fill_tubes()?;
+        Ok(search)
+    }
+
+    /// Settle what is in the tubes of guns that nobody holds: so many shells, and not so much of
+    /// whatever has room in them. Another tube would make some of nothing otherwise.
+    fn fill_tubes(&mut self) -> Result<()> {
+        let held = |id| self.weapons.iter().flatten().any(|(gun, _)| *gun == id);
+        let things = self.pack.stash.things();
+        let guns = things.filter(|(id, packed)| {
+            placeholders::is_gun(&packed.item.kind)
+                && placeholders::usual_magazine(&packed.item.kind).is_none()
+                && !held(*id)
+                && !matches!(self.inside.get(id), Some(Inside::Left(_)))
+        });
+        let guns: Vec<_> = guns.map(|(id, packed)| (id, packed.item.dials)).collect();
+        for (id, dials) in guns {
+            let gun = self.pack.gun(id).context("this is not a gun")?;
+            let weapon = gun.rules()?;
+            let inside = self.inside.get(&id).copied();
+            let loaded = inside.unwrap_or(Inside::Percent(100)).loaded(&weapon, None);
+            let loaded = loaded.dialled(dials, &weapon);
+            self.inside.insert(id, Inside::Left(loaded));
+        }
+        Ok(())
+    }
+
+    /// Shells that have no room any more in a tube that is another now come out of it.
+    fn change_tubes(&mut self) -> Result<()> {
+        let inside: Vec<_> = self
+            .inside
+            .iter()
+            .map(|(id, inside)| (*id, *inside))
+            .collect();
+        for (id, inside) in inside {
+            let Inside::Left(loaded) = inside else {
+                continue;
+            };
+            let Some(gun) = self.pack.gun(id) else {
+                continue;
+            };
+            let (loaded, out) = loaded.in_tube_of(&gun.rules()?);
+            self.inside.insert(id, Inside::Left(loaded));
+            self.shells.extend(out);
+        }
+        // Whoever changes something has tiles in front of them.
+        self.lay_down_shells(true);
+        Ok(())
+    }
+
+    /// Put the shells that came out of a tube into a pocket, the backpack or onto the tiles that
+    /// are open.
+    fn lay_down_shells(&mut self, is_open: bool) {
+        let Locker {
+            stash, catalogue, ..
+        } = &mut self.pack;
+        let before = self.shells.len();
+        self.shells.retain(|kind| {
+            let kind = self.kinds.rounds.get(&usize::from(*kind));
+            kind.is_some_and(|kind| !stash.add_round(kind, is_open, catalogue))
+        });
+        self.has_restocked |= self.shells.len() != before;
+        self.has_changed |= self.shells.len() != before;
     }
 
     /// Where exactly things lie that are put down goes by this.
@@ -360,6 +427,8 @@ impl Search {
         if hands.doing().is_some() {
             return;
         }
+        self.lay_down_shells(self.is_open());
+        let stash = &mut self.pack.stash;
         for magazine in hands.magazines().iter().filter(|m| m.id.is_none()) {
             let Some(item) = self.kinds.item(magazine) else {
                 continue;
@@ -564,6 +633,7 @@ impl Search {
         let inside = body.inside.into_iter();
         self.inside
             .extend(inside.map(|(id, inside)| (there[&id], inside)));
+        self.fill_tubes()?;
         let seen = body.seen.into_iter().map(|(id, part)| (there[&id], part));
         self.open = Some((place, seen.collect()));
         self.wait = FINDS;
@@ -864,6 +934,7 @@ impl Search {
                 self.inside.insert(*id, Inside::Left(loaded));
             }
         }
+        self.change_tubes()?;
         let now = weapons(&self.pack);
         let (mut changed, mut no_use) = (Vec::new(), Vec::new());
         for (place, (before, now)) in (0u8..).zip(self.weapons.iter().zip(&now)) {
@@ -1362,6 +1433,138 @@ mod tests {
                 .weapon
                 .fires(pack::number("ammo", "core:300_blk").unwrap())
         );
+    }
+
+    /// A Bernard with a tube for eight, which is worn, and the numbers of both.
+    fn with_long_tube(search: &mut Search) -> [Id; 2] {
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        let item = catalogue.new_item("placeholder:bernard");
+        let gun = stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap();
+        for (place, part) in placeholders::comes_with("placeholder:bernard").unwrap() {
+            placeholders::fit(stash, gun, &place, part, catalogue).unwrap();
+        }
+        placeholders::fit(stash, gun, "tube", "placeholder:tony_tube", catalogue).unwrap();
+        let second = Place::Worn(Slot::SecondWeapon);
+        stash.put(gun, second, catalogue).unwrap();
+        let mut on = stash.fitted(gun);
+        let tube = on.find(|(.., p)| p.item.kind == "placeholder:tony_tube");
+        [gun, tube.unwrap().1]
+    }
+
+    /// The loose shells that are there, by their kinds.
+    fn loose(stash: &Stash) -> BTreeMap<String, u16> {
+        let mut all = BTreeMap::new();
+        for (_, packed) in stash.things() {
+            if let Some(Loads::Rounds(_)) = placeholders::loads(&packed.item.kind) {
+                let name = packed.item.kind.replace("placeholder:", "");
+                *all.entry(name).or_default() += packed.item.count;
+            }
+        }
+        all
+    }
+
+    /// Eight shells are in it, two slugs on top of the usual ones, and one is ready to fire.
+    fn mixed(weapon: &Weapon) -> Loaded {
+        let slug = pack::number("ammo", "core:slug").unwrap();
+        let mut bytes = Loaded::with(weapon.magazine).to_bytes();
+        // The last two places, as they are written in a recording.
+        let [.., seventh, eighth] = &mut bytes;
+        (*seventh, *eighth) = (slug + 1, slug + 1);
+        Loaded::from_bytes(bytes, Some(weapon.magazine)).unwrap()
+    }
+
+    #[test]
+    fn a_full_tube_that_comes_off_gives_its_shells_back() {
+        let here = Vec3::new(1.0, 0.0, 1.0);
+        let mut search = search();
+        search.begin_at(here).unwrap();
+        with_long_tube(&mut search);
+        let mut found = search.close([None; 2]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        assert_eq!(armed.weapon.magazine.holds, 8);
+        let full = mixed(&armed.weapon);
+        let before = loose(&search.pack.stash);
+        assert!(before.is_empty(), "{before:?}");
+
+        search.begin_at(here).unwrap();
+        let tube = |search: &Search| {
+            let mut things = search.pack.stash.things();
+            let found = things.find(|(_, p)| p.item.kind == "placeholder:tony_tube");
+            found.unwrap().0
+        };
+        let off = tube(&search);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.lay_down(off, Grid::Stash, catalogue).unwrap();
+        let mut found = search.close([None, Some(full)]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        let left = armed.loaded.magazine.unwrap();
+        assert_eq!((left.holds, left.rounds), (5, 5));
+        assert!(armed.loaded.chambered);
+        // There is no pocket and no backpack, so they lie on the floor: the last ones first.
+        assert!(loose(&search.pack.stash).is_empty());
+        search.begin_at(here).unwrap();
+        let there = loose(&search.pack.stash);
+        assert_eq!((there["slug"], there["00_buck"]), (2, 1), "{there:?}");
+
+        // On again there is room in it, and nothing new.
+        let (gun, on) = (search.pack.worn(Slot::SecondWeapon).unwrap(), tube(&search));
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.fit(on, gun, catalogue).unwrap();
+        let mut found = search.close([None, Some(armed.loaded)]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        let left = armed.loaded.magazine.unwrap();
+        assert_eq!((left.holds, left.rounds), (8, 5));
+    }
+
+    /// What nobody holds is settled when it is seen, before anybody can put a tube on it.
+    #[test]
+    fn a_longer_tube_on_a_gun_that_was_found_fills_nothing() {
+        let here = Vec3::new(1.0, 0.0, 1.0);
+        let mut search = search();
+        search.begin_at(here).unwrap();
+        let [gun, tube] = with_long_tube(&mut search);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.lay_down(tube, Grid::Stash, catalogue).unwrap();
+        stash.lay_down(gun, Grid::Stash, catalogue).unwrap();
+        search.inside.insert(gun, Inside::Percent(80));
+        search.fill_tubes().unwrap();
+        let shells = |search: &Search, gun| match search.inside[&gun] {
+            Inside::Left(loaded) => loaded.magazine.unwrap().rounds + u8::from(loaded.chambered),
+            Inside::Percent(_) => panic!("it is not settled"),
+        };
+        assert_eq!(shells(&search, gun), 4);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.fit(tube, gun, catalogue).unwrap();
+        let second = Place::Worn(Slot::SecondWeapon);
+        stash.put(gun, second, catalogue).unwrap();
+        let mut found = search.close([None; 2]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        let left = armed.loaded.magazine.unwrap();
+        assert_eq!((left.holds, left.rounds), (8, 3));
+        assert!(loose(&search.pack.stash).is_empty());
+    }
+
+    #[test]
+    fn shells_wait_in_the_hands_until_there_is_room() {
+        let mut search = search();
+        search.begin_at(Vec3::new(1.0, 0.0, 1.0)).unwrap();
+        let slug = pack::number("ammo", "core:slug").unwrap();
+        search.shells = vec![slug, slug];
+        search.lay_down_shells(false);
+        assert_eq!(search.shells.len(), 2, "no pocket, no backpack");
+        search.lay_down_shells(true);
+        assert!(search.shells.is_empty() && search.has_restocked);
+        assert_eq!(loose(&search.pack.stash)["slug"], 2);
     }
 
     #[test]

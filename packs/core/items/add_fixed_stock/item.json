@@ -1,0 +1,10 @@
+{
+  "id": "add_fixed_stock",
+  "name": "ADD fixed stock",
+  "description": "Hollow polymer. The factory gave up on hinges, and shoulders were grateful.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "add_fixed_stock.vox",
+  "longer": 1,
+  "changes": {"recoil": 0.8, "hip": 0.95, "aimed": 0.75, "raise_ms": 1.08, "draw_ms": 1.09}
+}

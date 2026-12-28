@@ -116,6 +116,7 @@ mod tests {
             takes: takes.iter().map(|&kind| kind.into()).collect(),
             is_needed: name == "barrel",
             on: on.map(Into::into),
+            only_on: Vec::new(),
         };
         let fed_by = ["thin magazine", "wide magazine"];
         let places = vec![

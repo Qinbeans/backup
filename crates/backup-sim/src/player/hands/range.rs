@@ -14,7 +14,7 @@ const MAGAZINE: Magazine = Magazine {
 pub const BALL: Round = Round {
     kind: 0,
     pellets: 1,
-    pattern: 0,
+    pattern: [0; 2],
     damage: 40,
     penetration: 20,
     kick: 100,
@@ -47,6 +47,7 @@ pub const PISTOL: Weapon = Weapon {
     barrel: 0,
     is_whole: true,
     fold: None,
+    grams: 900,
 };
 pub const AUTOMATIC: Weapon = Weapon {
     selector: [Some(Mode::Auto), Some(Mode::Semi), None, None],
@@ -66,7 +67,7 @@ pub const PUMP: Weapon = Weapon {
     rounds: [
         Some(Round {
             pellets: 9,
-            pattern: 100,
+            pattern: [100; 2],
             ..BALL
         }),
         // A slug, which kicks more.
@@ -99,7 +100,9 @@ pub const NOTHING: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    turn: 0,
     fold: false,
+    strike: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

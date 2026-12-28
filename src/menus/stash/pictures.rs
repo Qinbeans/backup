@@ -199,7 +199,7 @@ impl Pictures {
                 break;
             };
             let kind = &*packed.item.kind;
-            let size = locker.catalogue.size(&packed.item);
+            let size = locker.stash.size(id, &locker.catalogue);
             let size = size.unwrap_or(Size::new(1, 1));
             let same = |(other, of, _): &(Shown, &str, _)| *other == thing && *of == kind;
             let at = match made.iter().position(same) {
@@ -232,9 +232,12 @@ impl Pictures {
         };
         let on = size.turned(turned);
         let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * EDGE);
-        let scale = scale
-            .min(fits(area.wide, on.wide))
-            .min(fits(area.high, on.high));
+        // One that is made smaller keeps off the sides too, or it would seem cut off there.
+        let mut wide = fits(area.wide, on.wide);
+        if wide < 1.0 {
+            wide = fits(area.wide - 2.0 * EDGE, on.wide);
+        }
+        let scale = scale.min(wide).min(fits(area.high, on.high));
         let x = area.x + area.wide / 2.0 - width / 2.0;
         let y = area.y + area.high / 2.0 - PICTURE_HEIGHT as f32 / 2.0;
         node.set_position(Vector3::new(x * self.pixel, -y * self.pixel, -AWAY));

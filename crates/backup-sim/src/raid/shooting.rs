@@ -6,7 +6,7 @@ use crate::enemies::Enemy;
 use crate::health::Side;
 use crate::level::Level;
 use crate::player::Shot;
-use crate::protocol::{Command, Did, Event, Kick};
+use crate::protocol::{Command, Did, Event, Harm, Kick};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -16,6 +16,12 @@ pub const FLYING: usize = 8;
 
 /// How far behind the front of a shot somebody who walks into it is still hit, in metres.
 const BEHIND: f32 = 0.3;
+/// How fast everything falls, in metres a second, faster by this much every second.
+const FALLS: f32 = 9.81;
+/// The sights are set for this far, in metres: there a shot goes where they point.
+pub const ZERO: f32 = 50.0;
+/// Where one step ends the next begins, so nothing in between may be missed.
+const NO_GAP: f32 = 0.01;
 
 /// What one shot threw, while some of it is still on its way.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,7 +32,7 @@ pub struct Volley {
     /// Draws where each pellet goes, the same every time.
     rng: Rng,
     pellets: u8,
-    pattern: u16,
+    pattern: [u16; 2],
     damage: u16,
     penetration: u8,
     /// Metres a second.
@@ -37,7 +43,20 @@ pub struct Volley {
     landed: u32,
 }
 
+/// How far above a straight line from the eye through the sights a shot of this speed is after
+/// so many metres. Beyond [`ZERO`] that is less than nothing.
+pub fn above_line(speed: u16, metres: f32) -> f32 {
+    let speed = f32::from(speed).max(1.0);
+    FALLS / (2.0 * speed * speed) * metres * (ZERO - metres)
+}
+
 impl Volley {
+    /// Where something of it is that left in this direction, after so many metres.
+    fn at(&self, direction: Vec3, metres: f32) -> Vec3 {
+        let above = above_line(self.speed, metres);
+        self.from + direction * metres + Vec3::new(0.0, above, 0.0)
+    }
+
     fn is_done(&self) -> bool {
         self.landed.count_ones() >= u32::from(self.pellets)
     }
@@ -50,7 +69,7 @@ impl Volley {
             pitch,
             rng,
             pellets,
-            pattern,
+            pattern: [aside, high],
             damage,
             penetration,
             speed,
@@ -64,8 +83,8 @@ impl Volley {
             state as u32,
             (state >> 32) as u32,
             u32::from(pellets) << 8 | u32::from(penetration),
-            u32::from(pattern) << 16 | u32::from(damage),
-            speed.into(),
+            u32::from(aside) << 16 | u32::from(high),
+            u32::from(speed) << 16 | u32::from(damage),
             landed,
         ])
     }
@@ -133,24 +152,31 @@ pub fn fly(
         let reach = volley.flown + f32::from(volley.speed) * STEP;
         let mut rng = volley.rng;
         for pellet in 0..volley.pellets {
-            let yaw = volley.yaw.turned(off(&mut rng, volley.pattern));
-            let pitch = volley.pitch.turned(off(&mut rng, volley.pattern));
+            let [aside, high] = volley.pattern;
+            let yaw = volley.yaw.turned(off(&mut rng, aside));
+            let pitch = volley.pitch.turned(off(&mut rng, high));
             if volley.landed & 1 << pellet != 0 {
                 continue;
             }
+            // Over so short a way it is as good as straight.
             let direction = ahead(yaw, pitch);
-            let hit = level.first_hit(volley.from, direction);
-            let mut nearest = ((hit.at - volley.from).length(), None);
+            let from = volley.at(direction, volley.flown);
+            let way = volley.at(direction, reach) - from;
+            let direction = way.normalized();
+            let hit = level.first_hit(from, direction);
+            let mut nearest = ((hit.at - from).length(), None);
+            let behind = BEHIND.min(volley.flown);
             for (who, enemy) in enemies.iter().enumerate() {
-                let hit = enemy.as_ref();
-                let hit = hit.and_then(|enemy| enemy.first_hit(volley.from, direction));
-                let ahead = hit.filter(|(near, _)| *near >= volley.flown - BEHIND);
-                if let Some((near, part)) = ahead.filter(|(near, _)| *near < nearest.0) {
+                let met = enemy
+                    .as_ref()
+                    .and_then(|enemy| enemy.first_hit(from - direction * behind, direction));
+                let met = met.map(|(near, part)| (near - behind, part));
+                if let Some((near, part)) = met.filter(|(near, _)| *near < nearest.0) {
                     nearest = (near, Some((who, *part)));
                 }
             }
             let (near, whom) = nearest;
-            if near > reach {
+            if near > way.length() + NO_GAP {
                 continue;
             }
             volley.landed |= 1 << pellet;
@@ -164,12 +190,13 @@ pub fn fly(
                     let (damage, penetration) = (volley.damage, volley.penetration);
                     let wound = part.hurt(&mut enemy.health, side, damage, penetration);
                     wounds[who].push(wound);
-                    let (who, at) = (who as u8, volley.from + direction * near);
+                    let (who, at) = (who as u8, from + direction * near);
                     Event::Wounded {
                         who,
                         at,
                         wound,
                         weak: part.is_weak(),
+                        how: Harm::Shot,
                     }
                 }
                 None => Event::Struck { hit },

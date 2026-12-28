@@ -37,6 +37,12 @@ pub enum Event {
     },
     /// An empty case or shell flew out of the weapon.
     Ejected,
+    /// The gun comes down in a strike.
+    Swung,
+    /// It met something here that is not alive.
+    Knocked {
+        hit: Hit,
+    },
     /// The trigger was pulled with nothing to fire.
     DryFired,
     /// Something that hands do with a weapon is finished.
@@ -71,13 +77,15 @@ pub enum Event {
         at: Vec3,
         did: Did,
     },
-    /// A bullet or a pellet hit an enemy here.
+    /// The player hit an enemy here.
     Wounded {
         who: u8,
         at: Vec3,
         wound: Wound,
         /// It was somewhere that hurts it more than anywhere else.
         weak: bool,
+        /// With a shot, or with a blow.
+        how: Harm,
     },
     /// An enemy hit another one, who was in the way.
     FriendlyFire {
@@ -135,7 +143,7 @@ pub enum Did {
     Died,
 }
 
-/// How an enemy hurts somebody.
+/// How somebody is hurt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Harm {
     Blow,
@@ -170,6 +178,8 @@ pub enum Why {
     NothingToSet,
     /// Its stock does not fold, or there is none.
     NothingToFold,
+    /// There is no room to swing it, lying on the floor.
+    Lying,
 }
 
 /// How far a shot throws the view, in the steps of a [`Turn`](crate::utils::angle::Turn).

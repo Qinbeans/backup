@@ -36,6 +36,9 @@ pub const SHOT_FIRED: &str = "shot_fired";
 /// Where a bullet or a pellet ended up.
 pub const SHOT_STRUCK: &str = "shot_struck";
 pub const DRY_FIRED: &str = "dry_fired";
+/// The gun comes down in a strike, and meets a wall.
+pub const STRIKE_SWUNG: &str = "strike_swung";
+pub const STRIKE_KNOCKED: &str = "strike_knocked";
 /// Something that hands do with a gun is finished, such as a stage of a reload.
 pub const GUN_HANDLED: &str = "gun_handled";
 /// A torch or a laser goes on or off.

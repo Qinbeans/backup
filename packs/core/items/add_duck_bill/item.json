@@ -1,0 +1,10 @@
+{
+  "_": "pattern: how far pellets spread. flat: how many times wider than high.",
+  "id": "add_duck_bill",
+  "name": "ADD duck bill",
+  "description": "Lays the shot down flat, as wide as a doorway. No use for slugs.",
+  "price": 160,
+  "tags": ["attachment"],
+  "model": "add_duck_bill.vox",
+  "changes": {"pattern": 1.3, "flat": 4.0, "raise_ms": 1.03}
+}

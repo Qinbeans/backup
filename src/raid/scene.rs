@@ -5,13 +5,13 @@ use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
 use backup_sim::enemies::{Enemy, Mood};
-use backup_sim::health::{Armour, Health};
+use backup_sim::health::{Armour, Health, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Magazines, WALK_SPEED};
-use backup_sim::protocol::{Did, Event, Snapshot};
+use backup_sim::protocol::{Did, Event, Harm, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -29,6 +29,7 @@ use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
 use super::search::{Armed, Search};
+use super::sight_hint::{self, SightHint};
 use crate::audio::Sounds;
 use crate::config::bindings::Action;
 use crate::config::keys;
@@ -435,6 +436,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             script,
             recoil: Recoil::default(),
             effects: Effects::default(),
+            sight_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
@@ -523,6 +525,7 @@ struct Playing {
     script: Option<Script>,
     recoil: Recoil,
     effects: Effects,
+    sight_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     sky: Option<Sky>,
@@ -1107,6 +1110,7 @@ impl Playing {
         if let Some(script) = &self.script {
             script.press(step, &mut command);
         }
+        command.turn *= self.hands.up(command.weapon.into());
         command.aiming |= fights;
         command.fire |= target.is_some() && step % FIGHTS == 0;
         self.weapons.seen();
@@ -1152,6 +1156,10 @@ impl Playing {
                 }
                 Event::Ejected => self.casing = true,
                 Event::DryFired => tracing::debug!(event = events::DRY_FIRED),
+                Event::Swung => tracing::debug!(event = events::STRIKE_SWUNG),
+                Event::Knocked { hit } => {
+                    tracing::debug!(event = events::STRIKE_KNOCKED, block = ?hit.block);
+                }
                 Event::Handled { stage } => {
                     tracing::debug!(event = events::GUN_HANDLED, stage = ?stage);
                 }
@@ -1189,13 +1197,18 @@ impl Playing {
                     at,
                     wound,
                     weak,
+                    how,
                 } => {
                     let eye = self.raid.state().player.eye();
-                    self.splashes.add(at, eye, &wound, &self.lights);
+                    // Only a bullet strikes sparks from armour.
+                    let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
+                    let seen = Wound { stopped, ..wound };
+                    self.splashes.add(at, eye, &seen, &self.lights);
                     if weak {
                         self.flames.burst(at, if wound.killed { 60 } else { 14 });
                     }
-                    tracing::debug!(event = events::ENEMY_WOUNDED, who, wound = ?wound, weak);
+                    let how = tracing::field::debug(how);
+                    tracing::debug!(event = events::ENEMY_WOUNDED, who, how, wound = ?wound, weak);
                     if wound.killed {
                         self.learn(who);
                     }
@@ -1454,6 +1467,17 @@ impl Playing {
         }
         let near = self.near();
         let is_searching = self.is_searching();
+        let sets = self
+            .hands
+            .switches(out)
+            .filter(|_| aimed == 1.0 && !is_open);
+        let times = settings.sight_hints;
+        if self.sight_hint.update(sets.is_some(), times, delta) {
+            self.stage
+                .store()
+                .change(|settings| settings.sight_hints = times + 1);
+        }
+        let sets = sets.filter(|_| self.sight_hint.is_shown(times));
         if let Some(boxes) = &mut self.body_boxes {
             // A search says it in words, in the same corner.
             let is_covered = is_searching || self.menu.is_some() || self.gone.is_some();
@@ -1480,6 +1504,11 @@ impl Playing {
                 }
                 None => match self.effects.said() {
                     Some(words) => writing.say(words),
+                    None if sets.is_some() => {
+                        let has_key = settings.keys.get(Action::Sight).is_some();
+                        let words = sight_hint::words(sets.unwrap_or_default(), has_key);
+                        writing.say(&settings.keys.fill(&words));
+                    }
                     None if matches!(near, Some((Near::Floor(_), _))) => {
                         writing.say(&settings.keys.fill("[Search]  Pick up"));
                     }

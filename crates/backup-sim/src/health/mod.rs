@@ -60,7 +60,19 @@ impl Armour {
             damage - met
         }
     }
+
+    /// Take a blow with something blunt, and return what of it goes on. It goes through what it
+    /// does not break.
+    fn pads(&mut self, damage: u16) -> u16 {
+        self.holds = self.holds.saturating_sub(damage.div_ceil(DENTS));
+        damage - (u32::from(damage) * PADS / 100) as u16
+    }
 }
+
+/// Of a blow with something blunt armour stops only so much, in percent, and it wears by a
+/// smaller part of it.
+const PADS: u32 = 40;
+const DENTS: u16 = 5;
 
 /// What goes through armour loses only this part of what it does.
 const PIERCED: u16 = 5;
@@ -145,7 +157,6 @@ impl Health {
 
     /// Hit on this side. Plates are only on the torso.
     pub fn hurt(&mut self, limb: Limb, side: Side, damage: u16, penetration: u8) -> Wound {
-        let was_dead = self.is_dead();
         let mut plate = Armour::default();
         let plate = match limb {
             Limb::Torso => &mut self.plates[side as usize],
@@ -157,6 +168,29 @@ impl Health {
             through = armour.takes(through, penetration);
             broke |= was_whole && armour.holds == 0;
         }
+        self.wound(limb, damage, through, broke)
+    }
+
+    /// Hit on this side by something blunt. Only the outermost armour there takes a part of it,
+    /// and that wears less than by a shot.
+    pub fn club(&mut self, limb: Limb, side: Side, damage: u16) -> Wound {
+        let plate = &mut self.plates[side as usize];
+        let is_plated = limb == Limb::Torso && plate.holds > 0;
+        let outermost = match is_plated {
+            true => plate,
+            false => &mut self.armour[limb as usize],
+        };
+        if outermost.holds == 0 {
+            return self.wound(limb, damage, damage, false);
+        }
+        let through = outermost.pads(damage);
+        let broke = outermost.holds == 0;
+        self.wound(limb, damage, through, broke)
+    }
+
+    /// So much of the damage got through what is worn there.
+    fn wound(&mut self, limb: Limb, damage: u16, through: u16, broke: bool) -> Wound {
+        let was_dead = self.is_dead();
         // What a limb can no longer take goes to the body it is on, behind the armour.
         let taken = through.min(self.left[limb as usize]);
         self.left[limb as usize] -= taken;
@@ -281,6 +315,26 @@ mod tests {
         // And it does not cover arms.
         let mut health = Health::default().with_plates([plate; 2]);
         assert_eq!(health.hurt(Limb::Arms, FRONT, 40, 0).damage, 40);
+    }
+
+    #[test]
+    fn a_blow_goes_through_armour_and_wears_it_less() {
+        let plate = Armour {
+            holds: 100,
+            rating: 60,
+        };
+        let mut health = with(Limb::Torso, 50, 22).with_plates([plate, Armour::default()]);
+        let front = health.club(Limb::Torso, FRONT, 30);
+        assert_eq!((front.damage, front.stopped, front.broke), (18, 12, false));
+        assert_eq!((health.plates[0].holds, health.armour[1].holds), (94, 50));
+        let back = health.club(Limb::Torso, Side::Back, 30);
+        assert_eq!((back.damage, health.armour[1].holds), (18, 44));
+        // With nothing there, all of it is felt.
+        let bare = health.club(Limb::Head, FRONT, 40);
+        assert_eq!((bare.damage, bare.stopped, bare.killed), (40, 0, true));
+        let mut worn = with(Limb::Arms, 3, 50);
+        assert!(worn.club(Limb::Arms, FRONT, 30).broke);
+        assert_eq!(worn.club(Limb::Arms, FRONT, 30).damage, 30);
     }
 
     #[test]

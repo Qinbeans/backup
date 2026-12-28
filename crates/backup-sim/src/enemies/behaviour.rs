@@ -31,6 +31,12 @@ const LIMPS: f32 = 0.4;
 const SHAKES: f32 = 0.35;
 const HEAVES: f32 = 0.75;
 const WILDER: f32 = 2.5;
+/// Steps for which it staggers from a blow, and in which its shots go wide. Until then another
+/// blow does not make it stagger again.
+const REELS: u16 = 30;
+pub(super) const SHAKEN: u16 = 100;
+/// The share of its shots that still hit then.
+const DAZES: f32 = 0.5;
 /// How many of a hundred blows of broken arms miss. Those that land do half as much.
 const FUMBLES: u32 = 35;
 /// How much further a blow lands than where it begins, in metres: stepping back in time
@@ -105,6 +111,7 @@ impl Enemy {
     ) -> Option<Blow> {
         self.since = self.since.saturating_add(1);
         self.since_shot = self.since_shot.saturating_add(1);
+        self.reeled = self.reeled.saturating_add(1);
         self.settle(around.level);
         let much = |is_so| if is_so { 100 } else { 0 };
         self.injuries.step(much(self.heaves()), much(self.shakes()));
@@ -255,7 +262,12 @@ impl Enemy {
                 }
             }
             Mood::Recovering => {
-                if self.since >= self.kind.attack.recover {
+                // Off balance it is only for a moment.
+                let recover = match self.reeled == self.since {
+                    true => REELS,
+                    false => self.kind.attack.recover,
+                };
+                if self.since >= recover {
                     self.become_(Mood::Hunting);
                 }
             }
@@ -304,6 +316,9 @@ impl Enemy {
         if self.heaves() {
             chance *= HEAVES;
         }
+        if self.is_shaken() {
+            chance *= DAZES;
+        }
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             if around.friends.hit(self, from, to.normalized(), to.length()) {
@@ -325,7 +340,8 @@ impl Enemy {
         let ahead = to.normalized();
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
-        let aside = if self.shakes() { aside * WILDER } else { aside };
+        let is_off = self.shakes() || self.is_shaken();
+        let aside = if is_off { aside * WILDER } else { aside };
         let aside = if rng.below(2) == 0 { aside } else { -aside };
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();

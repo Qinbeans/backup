@@ -42,6 +42,8 @@ pub enum Source {
     /// What an enemy shoots with.
     EnemyGun(u8),
     Portal,
+    /// A strike with a gun, and what it meets.
+    Strike,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,6 +126,8 @@ fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, 
         Stage::Adjust => &[("optic", AfterStart(210))],
         // The latch gives way, and holds again.
         Stage::Fold => &[("look_over", AfterStart(50)), ("selector", BeforeEnd(250))],
+        // The rules say when it is swung.
+        Stage::Strike => &[],
     }
 }
 
@@ -219,14 +223,22 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                 add(source, name, Some(at));
             }
             Event::Wounded {
-                who, wound, weak, ..
+                who,
+                wound,
+                weak,
+                how,
+                ..
             } => {
                 let source = Source::Enemy(who);
+                let (hit, clank, flesh) = match how {
+                    Harm::Blow => (Source::Strike, "armour", "body"),
+                    _ => (source, "clank", "flesh"),
+                };
                 if wound.stopped > 0 {
-                    add(source, "clank", mouth(who));
+                    add(hit, clank, mouth(who));
                 }
                 if wound.damage > 0 {
-                    add(source, "flesh", mouth(who));
+                    add(hit, flesh, mouth(who));
                 }
                 if weak {
                     add(source, "weak", mouth(who));
@@ -255,6 +267,8 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                 };
                 add(Source::Enemy(who), name, None);
             }
+            Event::Swung => add(Source::Strike, "swing", None),
+            Event::Knocked { hit } => add(Source::Strike, "wall", Some(hit.at)),
             Event::PortalOpened => add(Source::Portal, "open", portal),
             Event::Escaped => add(Source::Portal, "through", None),
             Event::FloodComes => add(Source::Portal, "swarm", None),
@@ -362,6 +376,8 @@ impl Cues {
                 | Event::Wounded { .. }
                 | Event::FriendlyFire { .. }
                 | Event::Hurt { .. }
+                | Event::Swung
+                | Event::Knocked { .. }
                 | Event::PortalOpened
                 | Event::FloodComes
                 | Event::WaveComes { .. }
@@ -486,6 +502,8 @@ mod tests {
         chamber: false,
         adjust: false,
         fold: false,
+        strike: false,
+        turn: 0,
         weapon: 0,
     };
     const FIRE: Command = Command {
@@ -692,6 +710,59 @@ mod tests {
         };
         assert!(heard(Why::OnSafe));
         assert!(!heard(Why::NoSpare));
+    }
+
+    #[test]
+    fn a_strike_is_heard_by_what_it_meets() {
+        use backup_sim::health::{Armour, Wound};
+        use backup_sim::level::{Block, Hit};
+
+        let cast = Cast::new(1, &[]).unwrap();
+        let mut raid = Raid::new(test_room(1), 1, &Kit::default().rules().unwrap());
+        raid = raid.with_enemy(cast.kinds().unwrap()[0]);
+        let now = raid.snapshot();
+        let mut heard = Vec::new();
+        let mut meets = |event| {
+            let events = [event];
+            let guns = [Sounding::default(); 2];
+            let all = Cues::default().step(&now, &now, &events, false, guns);
+            let own = all.into_iter().filter(|cue| cue.source == Source::Strike);
+            let own: Vec<_> = own.map(|cue| cue.name).collect();
+            heard.extend(own.clone());
+            own
+        };
+        assert_eq!(meets(Event::Swung), ["swing"]);
+        let at = Vec3::ZERO;
+        let (normal, block) = (at, Block::Concrete);
+        let hit = Hit { at, normal, block };
+        assert_eq!(meets(Event::Knocked { hit }), ["wall"]);
+        let mut health = backup_sim::health::Health::default();
+        health.armour[Limb::Head as usize] = Armour {
+            holds: 50,
+            rating: 1,
+        };
+        let front = backup_sim::health::Side::Front;
+        let mut wounded = |limb, how| {
+            let wound: Wound = health.club(limb, front, 10);
+            let (who, weak) = (0, false);
+            meets(Event::Wounded {
+                who,
+                at,
+                wound,
+                weak,
+                how,
+            })
+        };
+        assert_eq!(wounded(Limb::Torso, Harm::Blow), ["body"]);
+        assert_eq!(wounded(Limb::Head, Harm::Blow), ["armour", "body"]);
+        assert!(
+            wounded(Limb::Head, Harm::Shot).is_empty(),
+            "that is another"
+        );
+        let pack = paths::core_pack().unwrap();
+        let there = files(&pack.join("sounds/strike")).unwrap();
+        assert!(heard.iter().all(|name| there.contains_key(*name)));
+        assert_eq!(there.len(), 4);
     }
 
     /// What the player and an enemy who are hurt like this are heard to do in ten seconds.

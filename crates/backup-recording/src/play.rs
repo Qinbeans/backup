@@ -85,7 +85,7 @@ fn read_ways(ways: u8, command: &mut Command) -> Result<(), Wrong> {
     Ok(())
 }
 
-/// Every key that is held, as one bit each.
+/// Every key that is held, as one bit each, and which way the sight is turned.
 fn keys(command: &Command) -> u16 {
     let Command {
         forward: _,
@@ -106,16 +106,33 @@ fn keys(command: &Command) -> u16 {
         chamber,
         adjust,
         fold,
+        strike,
+        turn,
         weapon: _,
     } = *command;
     let all = [
-        sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber, adjust, fold,
+        sprint,
+        jump,
+        aiming,
+        fire,
+        mode,
+        reload,
+        look_over,
+        light,
+        count,
+        chamber,
+        adjust,
+        fold,
+        strike,
+        turn > 0,
+        turn < 0,
     ];
     (0..).zip(all).map(|(bit, on)| u16::from(on) << bit).sum()
 }
 
 fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
-    if keys >= 1 << 12 {
+    let both = 3 << 13;
+    if keys >= 1 << 15 || keys & both == both {
         return Err(Wrong::Broken("there is no such key"));
     }
     let on = |bit: u8| keys & 1 << bit != 0;
@@ -131,6 +148,8 @@ fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
     command.chamber = on(9);
     command.adjust = on(10);
     command.fold = on(11);
+    command.strike = on(12);
+    command.turn = i8::from(on(13)) - i8::from(on(14));
     Ok(())
 }
 
@@ -139,6 +158,7 @@ pub fn plain(command: &Command) -> Command {
     let mut plain = *command;
     // Whatever `ways` writes can be read.
     let _ = read_ways(ways(command), &mut plain);
+    plain.turn = command.turn.signum();
     plain
 }
 
@@ -346,10 +366,13 @@ mod tests {
         let mut before = Command::default();
         let mut bytes = Vec::new();
         for ways in 0..162 {
-            for keys in [0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff] {
+            for keys in [
+                0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff, 0x1000, 0x2000, 0x4000,
+                0x3fff, 0x5fff,
+            ] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
-                    pitch: Turn(61_000 + keys),
+                    pitch: Turn(61_000u16.wrapping_add(keys)),
                     ..Command::default()
                 };
                 read_ways(ways, &mut now).unwrap();
@@ -366,7 +389,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [1 << 12, u64::from(u16::MAX)] {
+        for keys in [3 << 13, 1 << 15, u64::from(u16::MAX)] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());
@@ -378,10 +401,12 @@ mod tests {
         let wild = Command {
             forward: 100,
             lean: -7,
+            turn: 5,
             weapon: 9,
             ..Command::default()
         };
         let plain = plain(&wild);
-        assert_eq!((plain.forward, plain.lean, plain.weapon), (1, -1, 1));
+        let all = (plain.forward, plain.lean, plain.weapon, plain.turn);
+        assert_eq!(all, (1, -1, 1, 1));
     }
 }
