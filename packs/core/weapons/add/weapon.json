@@ -1,11 +1,11 @@
 {
-  "_": "Heavier: slower to raise and to pump, and it kicks less.",
+  "_": "Heavier: slower to raise and to pump, and it kicks less. Its stock is folded, so that less is lost without it than on others.",
   "extends": "core:shotgun_base",
   "id": "add",
   "name": "ADD",
   "description": "A heavy shotgun that soaks up its own kick. One more shell than the Bernard, and slower.",
-  "price": 1600,
-  "model": "add.vox",
+  "price": 840,
+  "model": "add.rig.json",
   "tube": {"holds": 6, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
   "muzzle": {"round": "core:00_buck", "speed": 385},
   "selector": ["safe", "pump", "semi"],
@@ -15,5 +15,22 @@
     {"stage": "pump", "ms": 620}
   ],
   "handling": {"held": [0.100, -0.143, -0.300], "eye": 0.18, "raise_ms": 400, "draw_ms": 780, "stow_ms": 560},
-  "places": {"side": ["core:shell_holder"]}
+  "places": {
+    "barrel": ["core:add_barrel"],
+    "shield": ["core:add_shield"],
+    "pump": ["core:add_pump"],
+    "stock": ["core:add_stock"],
+    "grip": ["core:add_grip"],
+    "trigger": ["core:add_trigger"],
+    "side": ["core:shell_holder"]
+  },
+  "comes_with": {
+    "barrel": "core:add_barrel", "shield": "core:add_shield", "pump": "core:add_pump",
+    "stock": "core:add_stock", "grip": "core:add_grip", "trigger": "core:add_trigger"
+  },
+  "needs": ["barrel", "pump", "grip", "trigger"],
+  "without": {
+    "stock": {"recoil": 1.25, "aimed": 1.3, "raise_ms": 0.9, "draw_ms": 0.9},
+    "shield": {"hip": 1.15, "raise_ms": 0.97}
+  }
 }

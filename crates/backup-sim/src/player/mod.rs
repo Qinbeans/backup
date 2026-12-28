@@ -1,6 +1,7 @@
 //! The player's body.
 
 mod hands;
+mod injured;
 mod leaning;
 mod movement;
 mod posture;
@@ -9,6 +10,7 @@ mod treating;
 
 use crate::character::Stats;
 use crate::health::Health;
+use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
@@ -55,7 +57,9 @@ pub struct Player {
     pub running: Running,
     pub hands: Hands,
     pub health: Health,
-    /// What they are doing about that.
+    /// What that does to them.
+    pub injuries: Injuries,
+    /// What they are doing about it.
     pub treating: Option<Treating>,
     pub stats: Stats,
     /// What everything they have with them weighs, in grams.
@@ -77,6 +81,7 @@ impl Player {
             running: Running::default(),
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour).with_plates(loadout.plates),
+            injuries: Injuries::default(),
             treating: None,
             stats: loadout.stats,
             grams: loadout.grams,

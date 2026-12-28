@@ -34,9 +34,17 @@ fn present_name(kind: String) -> String {
 /// What a new player has, and whoever saved before there was money.
 const FIRST_MONEY: u32 = 500;
 
-/// Raised when old files need more than their fields to be understood. Since 1, what guns come
-/// with can be taken off, so that it is only missing if it is not in the file.
-const VERSION: u32 = 1;
+/// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
+/// a gun comes with can be taken off, so that it is only missing if it is not in the file.
+const VERSION: u32 = 2;
+
+/// The first version in which what this gun comes with could be taken off.
+fn in_parts_since(kind: &str) -> u32 {
+    match kind {
+        "placeholder:bernard" | "placeholder:add" => 2,
+        _ => 1,
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 struct Saved {
@@ -514,7 +522,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
                     let place = placeholders::MAGAZINE.to_owned();
                     fitted.entry(place).or_insert_with(|| usual.into());
                 }
-                if version < 1 {
+                if version < in_parts_since(&kind) {
                     let own = placeholders::comes_with(&kind)?.into_iter();
                     for (place, part) in own.filter(|(_, part)| placeholders::is_own_part(part)) {
                         fitted.entry(place).or_insert_with(|| part.into());
@@ -931,6 +939,47 @@ mod tests {
             let kept = again.stash.magazine_in(gun, &catalogue);
             assert_eq!(kept.map(|(_, item)| item), magazine.as_ref());
         }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// They were still in one piece when other guns were not any more.
+    #[test]
+    fn old_shotguns_get_their_parts_once() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        let old = r#"{"version": 1, "money": 5, "things": [
+            {"kind": "placeholder:bernard", "in": "worn", "slot": 0,
+             "fitted": {"side": "placeholder:shell_holder"}},
+            {"kind": "placeholder:add", "in": "worn", "slot": 1, "fitted": {}},
+            {"kind": "placeholder:saba", "in": "stash", "x": 0, "y": 0, "turned": false,
+             "count": 0, "fitted": {}}]}"#;
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(&path, old).unwrap();
+        let mut locker = Locker::at(path.clone()).unwrap();
+        let [bernard, add] =
+            [Slot::FirstWeapon, Slot::SecondWeapon].map(|slot| locker.worn(slot).unwrap());
+        let with = |gun: &'static str| Gun::new(gun);
+        let holder = with("weapons/bernard").with("side", "items/shell_holder");
+        assert_eq!(locker.gun(bernard), Some(holder));
+        assert_eq!(locker.gun(add), Some(with("weapons/add")));
+        assert_eq!((locker.lacks(bernard), locker.lacks(add)), (None, None));
+        let mut things = locker.stash.things();
+        let saba = things.find(|(_, p)| p.item.kind == "placeholder:saba");
+        let saba = saba.unwrap().0;
+        drop(things);
+        assert!(locker.lacks(saba).is_some(), "it was taken apart before");
+        // From now on, what is taken off stays off.
+        let catalogue = locker.catalogue.clone();
+        let mut parts = locker.stash.fitted(bernard);
+        let pump = parts.find(|(.., p)| p.item.kind == "placeholder:bernard_pump");
+        let pump = pump.unwrap().1;
+        drop(parts);
+        locker.stash.throw_away(pump, &catalogue).unwrap();
+        locker.save();
+        let again = Locker::at(path).unwrap();
+        let bernard = again.worn(Slot::FirstWeapon).unwrap();
+        assert_eq!(again.lacks(bernard).as_deref(), Some("has no pump"));
+        assert_eq!(places(&again), places(&locker));
         fs::remove_dir_all(folder).unwrap();
     }
 

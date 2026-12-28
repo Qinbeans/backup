@@ -3,11 +3,25 @@
   "id": "bernard",
   "name": "Bernard",
   "description": "A shotgun without surprises, pump or semi. Quick to raise, loaded shell by shell.",
-  "price": 1400,
-  "model": "bernard.vox",
+  "price": 720,
+  "model": "bernard.rig.json",
   "tube": {"holds": 5, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
   "muzzle": {"round": "core:00_buck", "speed": 400},
   "selector": ["safe", "pump", "semi"],
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500},
-  "places": {"side": ["core:shell_holder"]}
+  "places": {
+    "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq"],
+    "barrel": ["core:bernard_barrel"],
+    "pump": ["core:bernard_pump"],
+    "stock": ["core:bernard_stock"],
+    "grip": ["core:bernard_grip", "core:hoagie_grip", "core:skinny_grip"],
+    "trigger": ["core:bernard_trigger"],
+    "side": ["core:shell_holder"]
+  },
+  "comes_with": {
+    "sight": "core:bernard_sight", "barrel": "core:bernard_barrel", "pump": "core:bernard_pump",
+    "stock": "core:bernard_stock", "grip": "core:bernard_grip", "trigger": "core:bernard_trigger"
+  },
+  "needs": ["barrel", "pump", "grip", "trigger"],
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }

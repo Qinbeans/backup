@@ -23,10 +23,17 @@ const WORKING_TURN: [f32; 3] = [28.0, 0.0, -22.0];
 /// How much further up and away it goes for each metre that its magazine is behind the grip: that
 /// of a bullpup would be out of view.
 const WORKING_BEHIND: Vec3 = Vec3::new(-0.3, 0.9, -1.9);
-/// The same for guns that nothing moves on yet: the muzzle also goes to the left, or there
-/// would only be its stock to see.
+/// The same for guns that are loaded from below, shell by shell: the muzzle also goes to the left,
+/// or there would only be its stock to see.
 const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
 const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
+/// To look into the chamber: the muzzle to the right and rolled over, so that the port is up and
+/// the hand comes to it from the side, not across the view. More so for a short gun, which would
+/// be hidden between the hands.
+const PEEKING: Vec3 = Vec3::new(-0.060, 0.080, -0.080);
+const PEEKING_TURN: [f32; 3] = [20.0, -26.0, 52.0];
+const PEEKING_SHORT: Vec3 = Vec3::new(-0.095, 0.095, -0.090);
+const PEEKING_SHORT_TURN: [f32; 3] = [28.0, -44.0, 32.0];
 /// Looking it over, its right side first and then its left one: how far its muzzle goes up and
 /// to the left and its top to the left, in degrees. The hand at the grip is always the one on
 /// its own side, so that no wrist bends too far: a long gun changes hands in between. A short
@@ -68,9 +75,9 @@ const CROWDED_OVER: f32 = 12.0;
 const STOWED_BELOW: f32 = 0.03;
 /// The part of taking it out in which it only comes up, before it starts to level.
 const LEVELS_AFTER: f32 = 0.22;
-/// How far the pump moves the whole gun back, in metres, and the part of it in which it is
+/// How far working the pump moves the whole gun back, in metres, and the part of it in which it is
 /// still jumping from the shot.
-const PUMPED: f32 = 0.05;
+const PUMPED: f32 = 0.014;
 const PUMPED_AFTER: f32 = 0.2;
 /// Degrees that the muzzle jerks up when something snaps into place.
 const NUDGED: f32 = 3.0;
@@ -81,9 +88,13 @@ const BACK: f32 = SETTLES as f32 * STEP;
 /// Seconds in which a magazine that is let go of is out of sight, or one that was taken out
 /// to change it is back in.
 const DROPS: f32 = 0.22;
-/// The piece that a selector turns, and the clip that says how: it is at each position after
-/// as many seconds as that has as its number.
+/// The piece that a selector turns, and the clip that says how that and others move with it:
+/// they are at each position after as many seconds as that has as its number.
 pub const SELECTOR: &str = "selector";
+/// Another piece of a selector, for the thumb, if safe is not a position of the first one.
+const SAFETY: &str = "safety";
+/// Where the other hand takes a selector that it turns.
+pub const RING: &str = "ring";
 /// Seconds in which the lever goes from any position to the next, how long the thumb takes
 /// in all, and when the lever begins to move.
 const TURNS_IN: f32 = 0.09;
@@ -105,8 +116,10 @@ pub struct Moment {
     pub aimed: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
-    /// How far from there it is by walking, in metres.
+    /// How far from there it is by walking and breathing, in metres.
     pub moved: Vec3,
+    /// How many degrees up and to the right injuries turn it.
+    pub off: [f32; 2],
     /// How far it has been taken out, from 0 to 1.
     pub raised: f32,
     /// How far it is lowered to sprint, from 0 to 1.
@@ -132,6 +145,8 @@ enum Stance {
     Working,
     Tipped,
     Shown,
+    /// To look into the chamber.
+    Peeking,
 }
 
 /// Where everything of a gun is.
@@ -145,6 +160,8 @@ pub struct Carried {
     pub magazine: Option<Magazine>,
     /// How much of turning the selector is done, from 0 to 1, if that is what the thumb does.
     pub switching: Option<f32>,
+    /// The same if that is what the other hand does.
+    pub twisting: Option<f32>,
 }
 
 /// Remembers what was shown last, to go on from there.
@@ -201,6 +218,15 @@ impl Lever {
         let done = self.since / SWITCHES_IN;
         (self.to.is_some() && done < 1.0).then_some(done)
     }
+
+    /// Whether this piece moves on the way.
+    fn moves(&self, shape: &Shape, piece: &str) -> bool {
+        let Ok(clip) = shape.clip(SELECTOR) else {
+            return false;
+        };
+        let to = self.to.unwrap_or(0) as f32;
+        clip.moved(piece, self.from) != clip.moved(piece, to)
+    }
 }
 
 impl Carry {
@@ -211,7 +237,7 @@ impl Carry {
 
     /// Where everything is, `delta` seconds after the last time.
     pub fn follow(&mut self, plan: &Plan, now: &Moment, delta: f32) -> Carried {
-        let stance = stance(now.doing.map(|(stage, _)| stage), plan.shape.is_animated());
+        let stance = stance(now.doing.map(|(stage, _)| stage), plan.magazine.is_some());
         let wanted = wanted(plan, now, stance);
         if stance != self.stance {
             let takes = match stance {
@@ -230,7 +256,11 @@ impl Carry {
         let gun = self.gun.follow(wanted, delta);
         self.lever.follow(now.motion.position, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
-        let switching = self.lever.done();
+        let done = self.lever.done();
+        let moves = |piece| self.lever.moves(&plan.shape, piece);
+        let has = |name| plan.shape.pieces.iter().any(|piece| piece.name == name);
+        let switching = done.filter(|_| !has(SAFETY) || moves(SAFETY));
+        let twisting = done.filter(|_| plan.point(RING).is_some() && moves(SELECTOR));
         let mut held = jolted(plan, now, gun);
         let much = eased(self.lever.up) * (1.0 + (SWITCHED_AIMED - 1.0) * now.aimed);
         held.turn = held.turn.then(turned(SWITCHED_TURN, much));
@@ -240,6 +270,7 @@ impl Carry {
             placed,
             magazine,
             switching,
+            twisting,
         }
     }
 
@@ -279,11 +310,14 @@ impl Carry {
             }
             *wanted = blend.follow(*wanted, delta);
         }
-        let turns = shape.clip(SELECTOR).ok();
-        let lever = turns.and_then(|clip| clip.moved(SELECTOR, self.lever.at()));
-        let piece = shape.pieces.iter().position(|piece| piece.name == SELECTOR);
-        if let (Some(piece), Some(lever)) = (piece, lever) {
-            wanted[piece] = lever;
+        if let Ok(clip) = shape.clip(SELECTOR) {
+            for (piece, wanted) in shape.pieces.iter().zip(&mut wanted) {
+                // Beside what else moves it: a pump can slide ahead to where it stays still.
+                if let Some(turned) = clip.moved(&piece.name, self.lever.at()) {
+                    wanted.turn = wanted.turn.then(turned.turn);
+                    wanted.by += turned.by;
+                }
+            }
         }
         let magazine = motion
             .magazine
@@ -292,11 +326,12 @@ impl Carry {
     }
 }
 
-fn stance(stage: Option<Stage>, animated: bool) -> Stance {
+fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     match stage {
         None | Some(Stage::Pump) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
-        Some(_) if animated => Stance::Working,
+        Some(Stage::Chamber) => Stance::Peeking,
+        Some(_) if has_magazine => Stance::Working,
         Some(_) => Stance::Tipped,
     }
 }
@@ -329,6 +364,8 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
             aside(WORKING + WORKING_BEHIND * behind, WORKING_TURN)
         }
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
+        Stance::Peeking if plan.is_short() => aside(PEEKING_SHORT, PEEKING_SHORT_TURN),
+        Stance::Peeking => aside(PEEKING, PEEKING_TURN),
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
     }
 }
@@ -353,7 +390,7 @@ fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
     }
 }
 
-/// What happens to a gun wherever it is held: shots, the pump, and walking.
+/// What happens to a gun wherever it is held: shots, the pump, walking and injuries.
 fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let Moment {
         aimed,
@@ -361,6 +398,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         above,
         nudged,
         moved,
+        off: [off_up, off_right],
         raised,
         lowered: runs,
         crowded,
@@ -389,7 +427,8 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
     Placed {
-        turn: Rotation::about(0, up + room::tipped(crowded))
+        turn: Rotation::about(0, up + off_up + room::tipped(crowded))
+            .then(Rotation::about(1, -off_right))
             .then(gun.turn)
             .then(across)
             .then(stowed)

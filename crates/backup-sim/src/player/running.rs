@@ -142,6 +142,8 @@ mod tests {
         mode: false,
         reload: false,
         look_over: false,
+        count: false,
+        chamber: false,
         weapon: 0,
     };
 

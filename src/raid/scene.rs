@@ -4,6 +4,7 @@ use std::str::FromStr;
 use anyhow::{Context, Result};
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
+use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
@@ -19,6 +20,7 @@ use uuid::Uuid;
 use super::clock::Clock;
 use super::effects::Effects;
 use super::figure::Figure;
+use super::hurt::Hurt;
 use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
@@ -72,6 +74,8 @@ const LIES: u16 = 66;
 const DIPS: f32 = 0.12;
 /// How far any part of somebody is from their middle, in metres.
 const CREATURE: f32 = 1.5;
+/// How far a chest that heaves lifts the eye, in metres.
+const HEAVES: f32 = 0.012;
 /// How brightly a dying lamp lights what is around it, while it is on.
 const DYING: f32 = 0.7;
 /// Seconds after the way out until there is a menu.
@@ -127,6 +131,9 @@ pub struct Setup {
     /// In place of those: the waves of the map, without the first so many.
     pub waves: Option<usize>,
     pub start: Option<Start>,
+    /// What is wrong with the player and with the enemies from the beginning.
+    pub hurt: Hurt,
+    pub hurt_enemies: Hurt,
     /// Open its menu at once.
     pub paused: bool,
     /// Keep aiming, to look at it.
@@ -148,6 +155,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         who,
         waves,
         start,
+        hurt,
+        hurt_enemies,
         paused,
         aiming,
         script,
@@ -208,6 +217,12 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             };
         }
         raid = raid.with_flood(cast.flood(&kinds), cast.stays);
+    }
+    for (limb, left) in hurt.limbs() {
+        raid = raid.with_hurt(limb, left);
+    }
+    for (limb, left) in hurt_enemies.limbs() {
+        raid = raid.with_hurt_enemies(limb, left);
     }
 
     let (shader, manager) = (&stage.shader, &stage.manager);
@@ -813,6 +828,12 @@ impl Playing {
                 Event::Checked { magazine } => {
                     tracing::debug!(event = events::MAGAZINE_CHECKED, magazine = ?magazine);
                 }
+                Event::Counted { magazine } => {
+                    tracing::debug!(event = events::MAGAZINE_COUNTED, magazine = ?magazine);
+                }
+                Event::ChamberSeen { round, spent } => {
+                    tracing::debug!(event = events::CHAMBER_SEEN, round, spent);
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }
@@ -879,7 +900,17 @@ impl Playing {
         let mut eye = before.eye().lerp(now.eye(), self.clock.part());
         eye.y -= self.effects.dipped() * DIPS;
         eye.y = between(eye.y, now.position.y + FALLEN, fallen);
-        let (part, aimed, looking) = (self.clock.part(), self.aimed(), self.looking());
+        let (part, aimed) = (self.clock.part(), self.aimed());
+        // The rules let shots go there, too.
+        let sway = swayed(before.sways(), now.sways(), part);
+        let looking = self.looking();
+        let looking = Aim::new(looking.yaw + sway.right, looking.pitch + sway.up);
+        let heaved = [before, now].map(|player| {
+            let heaving = player.injuries.heaving;
+            heaving.risen() * heaving.much()
+        });
+        let heaved = between(heaved[0], heaved[1], part);
+        eye.y += heaved * HEAVES * (1.0 - fallen);
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
         self.camera.set_fovy(settings.field_of_view * closer);
         // Straight from the mouse and not from the rules, so that aiming never lags.
@@ -967,6 +998,8 @@ impl Playing {
             } else {
                 0.0
             },
+            heaved,
+            trembles: swayed(before.trembles(), now.trembles(), part),
             thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
             above: between(before.hands.above(), now.hands.above(), part),
             doing,
@@ -1042,6 +1075,13 @@ impl Playing {
 
 fn between(before: f32, now: f32, part: f32) -> f32 {
     before + (now - before) * part
+}
+
+fn swayed(before: Sway, now: Sway, part: f32) -> Sway {
+    Sway {
+        up: between(before.up, now.up, part),
+        right: between(before.right, now.right, part),
+    }
 }
 
 impl SceneBehavior for Playing {

@@ -14,6 +14,8 @@ const FELT: f32 = 1.2;
 /// How much further off somebody is heard who runs, or lands, and who sneaks.
 const RUNNING: f32 = 1.7;
 const SNEAKING: f32 = 0.35;
+/// The same for whoever grunts at every step.
+const LIMPING: f32 = 1.5;
 
 impl Enemy {
     pub(super) fn eye(&self) -> Vec3 {
@@ -52,7 +54,8 @@ impl Enemy {
                     Pace::Walks => 1.0,
                     Pace::Runs => RUNNING,
                 };
-                away <= self.kind.hears * further
+                let grunts = if player.limps() { LIMPING } else { 1.0 };
+                away <= self.kind.hears * further * grunts
             }
             Event::Landed { .. } => away <= self.kind.hears * RUNNING,
             Event::Bumped { .. } => away <= self.kind.hears,

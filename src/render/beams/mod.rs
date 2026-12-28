@@ -165,13 +165,13 @@ fn seen(at: Vec3, wider: f32) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::enemies::Kind;
     use backup_sim::level::Level;
     use backup_sim::level::rooms::{test_room, woods};
     use backup_sim::player::Loadout;
     use backup_sim::utils::angle::Turn;
 
     use super::*;
+    use crate::content::cast::Cast;
     use crate::content::maps;
     use crate::content::pack::Shines;
 
@@ -241,7 +241,8 @@ mod tests {
 
         let at = room.level().spawn + Vec3::new(2.0, 0.0, 0.0);
         let far = ends(&room, eye, 90.0);
-        let room = room.with_enemy_at(Kind::BANDIT, at, Turn::default());
+        let bandit = Cast::new(1, &[]).unwrap().kinds().unwrap()[0];
+        let room = room.with_enemy_at(bandit, at, Turn::default());
         let near = ends(&room, eye, 90.0);
         assert!(
             (near.x - at.x).abs() < 0.6 && far.x > at.x + 1.0,

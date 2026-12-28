@@ -24,6 +24,13 @@ pub(super) const REMEMBERS: u16 = 50;
 const STANDS: [u16; 2] = [70, 220];
 /// What is left of its speed with a broken leg.
 const LIMPS: f32 = 0.4;
+/// The share of its shots that still hit with broken arms, and with every breath hard; and how
+/// much further aside those of shaking arms go that miss.
+const SHAKES: f32 = 0.35;
+const HEAVES: f32 = 0.75;
+const WILDER: f32 = 2.5;
+/// How many of a hundred blows of broken arms miss. Those that land do half as much.
+const FUMBLES: u32 = 35;
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 const LUNGES: f32 = 0.35;
@@ -83,6 +90,8 @@ impl Enemy {
         self.since = self.since.saturating_add(1);
         self.since_shot = self.since_shot.saturating_add(1);
         self.settle(around.level);
+        let much = |is_so| if is_so { 100 } else { 0 };
+        self.injuries.step(much(self.heaves()), much(self.shakes()));
         if self.is_dead() {
             return None;
         }
@@ -177,8 +186,9 @@ impl Enemy {
                     events.push(did(Did::Swung));
                     self.become_(Mood::Recovering);
                     let away = (player.position - self.position).length();
-                    let lands =
-                        away <= self.kind.attack.reach + LUNGES && self.sees(around.level, player);
+                    let lands = away <= self.kind.attack.reach + LUNGES
+                        && self.sees(around.level, player)
+                        && !(self.shakes() && rng.below(100) < FUMBLES);
                     return lands.then(|| self.blow(&mut rng));
                 }
             }
@@ -203,15 +213,17 @@ impl Enemy {
     ) -> Option<Blow> {
         let from = self.position + Vec3::new(0.0, self.kind.eyes - 0.2, 0.0);
         let to = player.position + Vec3::new(0.0, player.eyes * CHEST, 0.0) - from;
-        // Half as many from as far as it shoots, and of those half at somebody who runs, or
-        // with a broken arm.
+        // Half as many from as far as it shoots, and of those half at somebody who runs.
         let far = (to.length() / self.kind.attack.reach).min(1.0);
         let mut chance = f32::from(hits) * (1.0 - far * 0.5) * player.shows();
         if player.velocity.length() > 1.0 {
             chance *= 0.5;
         }
-        if self.health.is_broken(Limb::Arms) {
-            chance *= 0.5;
+        if self.shakes() {
+            chance *= SHAKES;
+        }
+        if self.heaves() {
+            chance *= HEAVES;
         }
         if (rng.below(100) as f32) < chance {
             return Some(Blow {
@@ -229,6 +241,7 @@ impl Enemy {
         let ahead = to.normalized();
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
+        let aside = if self.shakes() { aside * WILDER } else { aside };
         let aside = if rng.below(2) == 0 { aside } else { -aside };
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
@@ -240,7 +253,7 @@ impl Enemy {
     }
 
     fn blow(&self, rng: &mut Rng) -> Blow {
-        let weak = self.health.is_broken(Limb::Arms);
+        let weak = self.shakes();
         Blow {
             limb: match rng.below(4) {
                 0 => Limb::Head,
@@ -302,8 +315,7 @@ impl Enemy {
         if self.flinching > 0 || !self.is_facing(self.next) {
             return false;
         }
-        let limps = self.health.is_broken(Limb::Legs);
-        let speed = speed * if limps { LIMPS } else { 1.0 };
+        let speed = speed * if self.limps() { LIMPS } else { 1.0 };
         let step = way.normalized() * (speed * STEP).min(way.length());
         let before = self.position;
         let body = self.kind.body;

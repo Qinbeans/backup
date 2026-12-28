@@ -28,20 +28,32 @@ pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
 
-/// A number for each id of a kind, such as `ammo`: its place among all of them. It is the same
-/// for as long as the pack is, whatever anybody carries.
-pub fn number(kind: &str, id: &str) -> Result<u8> {
-    let name = name(id)?;
+/// The names of everything of a kind, such as `ammo`, in order.
+fn names(kind: &str) -> Result<Vec<String>> {
     let folder = paths::core_pack()?.join(kind);
     let shown = folder.display();
     let entries = fs::read_dir(&folder).with_context(|| format!("could not read {shown}"))?;
     let mut names = entries
-        .map(|entry| Ok(entry?.file_name()))
+        .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
         .collect::<Result<Vec<_>>>()?;
     names.sort();
-    let place = names.iter().position(|other| other == name);
-    let place = place.with_context(|| format!("there is no {id} in {shown}"))?;
-    u8::try_from(place).with_context(|| format!("there are too many in {shown}"))
+    Ok(names)
+}
+
+/// A number for each id of a kind: its place among all of them. It is the same for as long as
+/// the pack is, whatever anybody carries.
+pub fn number(kind: &str, id: &str) -> Result<u8> {
+    let name = name(id)?;
+    let place = names(kind)?.iter().position(|other| other == name);
+    let place = place.with_context(|| format!("there is no {id} among {kind}"))?;
+    u8::try_from(place).with_context(|| format!("there are too many of {kind}"))
+}
+
+/// The id with this number.
+pub fn numbered(kind: &str, number: u8) -> Result<String> {
+    let name = names(kind)?.into_iter().nth(number.into());
+    let name = name.with_context(|| format!("there is no number {number} of {kind}"))?;
+    Ok(format!("core:{name}"))
 }
 
 /// The name in an id such as `core:g9`, which is also that of its folder.

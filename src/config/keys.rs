@@ -44,6 +44,9 @@ pub const INVENTORY: i32 = 258; // Tab
 
 /// Reloads, or checks what is loaded when it is held.
 pub const RELOAD: i32 = 82; // R
+/// Held down while reloading or looking the gun over is pressed: counts what is in the magazine,
+/// or shows what is in the chamber.
+pub const CLOSELY: [i32; 2] = [341, 345]; // Control
 /// The next way to fire, for guns that have several.
 pub const FIRE_MODE: i32 = 66; // B
 /// Switches a torch or a laser on the gun on and off.
