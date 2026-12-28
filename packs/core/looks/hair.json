@@ -1,0 +1,83 @@
+{
+  "_": "shows: the parts of the player's body that are there. See docs/CONTENT.md, Looks.",
+  "looks": [
+    {
+      "id": "short_brown",
+      "name": "Short, brown",
+      "shows": [
+        "short_hair"
+      ]
+    },
+    {
+      "id": "short_black",
+      "name": "Short, black",
+      "shows": [
+        "short_hair"
+      ],
+      "colours": {
+        "4a3626": "201c1c",
+        "3e2c1e": "181515",
+        "56402e": "2a2626"
+      }
+    },
+    {
+      "id": "short_fair",
+      "name": "Short, fair",
+      "shows": [
+        "short_hair"
+      ],
+      "colours": {
+        "4a3626": "a8864c",
+        "3e2c1e": "967642",
+        "56402e": "ba985a"
+      }
+    },
+    {
+      "id": "short_grey",
+      "name": "Short, grey",
+      "shows": [
+        "short_hair"
+      ],
+      "colours": {
+        "4a3626": "8a8884",
+        "3e2c1e": "7a7874",
+        "56402e": "9a9894"
+      }
+    },
+    {
+      "id": "long_brown",
+      "name": "Long, brown",
+      "shows": [
+        "long_hair"
+      ]
+    },
+    {
+      "id": "long_black",
+      "name": "Long, black",
+      "shows": [
+        "long_hair"
+      ],
+      "colours": {
+        "4a3626": "201c1c",
+        "3e2c1e": "181515",
+        "56402e": "2a2626"
+      }
+    },
+    {
+      "id": "long_red",
+      "name": "Long, red",
+      "shows": [
+        "long_hair"
+      ],
+      "colours": {
+        "4a3626": "7c3c1e",
+        "3e2c1e": "6c3218",
+        "56402e": "8c4826"
+      }
+    },
+    {
+      "id": "bald",
+      "name": "Bald"
+    }
+  ]
+}

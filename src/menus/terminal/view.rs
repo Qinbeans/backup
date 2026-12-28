@@ -1,12 +1,14 @@
 use backup_sim::character::Character;
 use beam::{Color, Scene};
 
+use super::character::{self, Mirror};
 use super::closely::Closely;
 use super::layout::{self, FOOT, TABS_TOP};
 use super::pen::{AMBER, DARK, FAINT, GREEN, Pen};
 use super::points::Points;
 use super::session::{START_UP, Session};
-use super::{character, desk, foot, people, pictures};
+use super::{desk, foot, people, pictures};
+use crate::content::looks::Looks;
 use crate::content::traders::MONEY;
 use crate::menus::boxes::{Area, Boxes};
 use crate::menus::input::Input;
@@ -27,6 +29,9 @@ pub struct Seen<'a> {
     pub counter: &'a Counter,
     pub closely: &'a Closely,
     pub points: &'a Points,
+    pub mirror: &'a Mirror,
+    /// What the player looks like.
+    pub looks: Looks,
 }
 
 /// The picture on the glass. Some of it is below the words and some above, so that has to
@@ -42,20 +47,20 @@ pub fn clicks(seen: Seen, input: &mut Input) -> Option<usize> {
     let Seen {
         pages,
         counter,
-        points,
+        mirror,
         ..
     } = seen;
-    if !input.click || !pages.screen().in_terminal() {
+    if !input.click || !pages.screen().in_terminal() || mirror.is_close() {
         return None;
     }
     let (x, y) = input.pointer;
     let at = (x - layout::shift(input.width), y);
     let in_details = seen.closely.is_open();
-    foot::click(&foot::hints(pages, counter, points, in_details), at, input);
+    foot::click(&foot::hints(seen), at, input);
     if in_details {
         return None;
     }
-    character::click(pages, points, at, input);
+    character::click(seen, at, input);
     desk::click(pages, counter, at, input)
 }
 
@@ -97,7 +102,8 @@ impl View {
             session,
             counter,
             closely,
-            points,
+            mirror,
+            ..
         } = seen;
         if !session.here() {
             return;
@@ -118,6 +124,11 @@ impl View {
                 pen.fill(part, DARK);
             }
         }
+        // The panel with the figure is over all but the tabs.
+        if session.starting().is_none() && mirror.is_close() {
+            tabs(&mut pen, pages, money);
+            return self.glass(shift, time, layout::RULE);
+        }
         let end = if let Some(count) = session.starting() {
             for (i, line) in START_UP.iter().take(count).enumerate() {
                 let last = i + 1 == START_UP.len();
@@ -134,30 +145,31 @@ impl View {
                 Screen::Buy(_) | Screen::Sell(_) => {
                     desk::show(&mut pen, pages, counter, closely.known(), money);
                 }
-                Screen::Terminal(Tab::Character) => {
-                    character::show(&mut pen, pages, character, points);
-                }
-                _ => lines(&mut pen, pages),
+                screen => match screen.section() {
+                    Some(section) => character::show(&mut pen, section, seen, character),
+                    None => lines(&mut pen, pages),
+                },
             }
-            let hints = foot::hints(pages, counter, points, closely.is_open());
+            let hints = foot::hints(seen);
             (foot::show(&mut pen, &hints) + 3.0, FOOT)
         };
         if time.fract() < 0.6 {
             let ((x, y), wide, high) = (end, 6.0, 9.0);
             pen.fill(Area { x, y, wide, high }, GREEN);
         }
-        self.glass(shift, time);
+        self.glass(shift, time, f32::MAX);
     }
 
-    /// What lies over the words: scanlines, a slow band of light, and the lamp in the glass.
-    fn glass(&mut self, shift: f32, time: f32) {
+    /// What lies over the words: scanlines, a slow band of light, and the lamp in the glass. All of it
+    /// ends at `bottom`.
+    fn glass(&mut self, shift: f32, time: f32, bottom: f32) {
         let band = (time * 0.13).fract() * 260.0;
-        for strip in layout::strips(2.0) {
+        for strip in layout::strips(2.0).filter(|strip| strip.y < bottom) {
             let x = strip.x + shift;
             let high = 1.0;
             self.above.fill(Area { x, high, ..strip }, SCANLINE);
         }
-        for strip in layout::strips(14.0) {
+        for strip in layout::strips(14.0).filter(|strip| strip.y < bottom) {
             if (0.0..14.0).contains(&(band - strip.y)) {
                 let x = strip.x + shift;
                 self.above.fill(Area { x, ..strip }, ROLL);

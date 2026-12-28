@@ -6,6 +6,7 @@ mod fits;
 pub mod input;
 mod letters;
 pub mod pages;
+mod portrait;
 mod radar;
 mod region;
 pub mod scene;
@@ -13,6 +14,7 @@ pub mod screens;
 pub mod shop;
 pub mod stash;
 mod terminal;
+mod turning;
 mod workbench;
 mod writing;
 

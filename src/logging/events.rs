@@ -76,6 +76,8 @@ pub const PLAYER_ESCAPED: &str = "player_escaped";
 pub const EXPERIENCE_EARNED: &str = "experience_earned";
 /// A point was put into a stat.
 pub const POINT_SPENT: &str = "point_spent";
+/// The player looks different from now on.
+pub const LOOK_WORN: &str = "look_worn";
 /// On a body.
 pub const CONTAINER_OPENED: &str = "container_opened";
 pub const THING_FOUND: &str = "thing_found";

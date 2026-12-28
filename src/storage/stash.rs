@@ -14,6 +14,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use super::{file, scopes};
 use crate::config::paths;
 use crate::content::kit::{Gun, Kit};
+use crate::content::looks::Looks;
+use crate::content::outfit::Outfit;
 use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
 use crate::content::{recipes, traders};
@@ -242,6 +244,23 @@ impl Locker {
         Ok(locker)
     }
 
+    /// Somebody with a gun, a helmet, a vest and a backpack on.
+    #[cfg(test)]
+    pub fn dressed() -> Self {
+        let mut locker = Self::with_everything().unwrap();
+        for (kind, slot) in [
+            ("smg9", Slot::FirstWeapon),
+            ("helmet", Slot::Helmet),
+            ("vest", Slot::Vest),
+            ("backpack", Slot::Backpack),
+        ] {
+            let (catalogue, on) = (&locker.catalogue, Place::Worn(slot));
+            let item = catalogue.new_item(&format!("placeholder:{kind}"));
+            locker.stash.add(item, on, catalogue).unwrap();
+        }
+        locker
+    }
+
     pub(super) fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
@@ -430,6 +449,23 @@ impl Locker {
                 .worn(Slot::Gloves)
                 .and_then(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model),
             ..Kit::default()
+        }
+    }
+
+    /// What somebody with these looks has on, and in the hands.
+    pub fn outfit(&self, looks: Looks) -> Outfit {
+        let folder = |id| placeholders::looks(&self.stash.get(id)?.item.kind).model;
+        let gear = [Slot::Vest, Slot::Backpack];
+        let gun = [Slot::FirstWeapon, Slot::SecondWeapon];
+        Outfit {
+            looks,
+            helmet: self.worn(Slot::Helmet).and_then(folder),
+            gear: gear
+                .into_iter()
+                .filter_map(|slot| folder(self.worn(slot)?))
+                .collect(),
+            gloves: self.worn(Slot::Gloves).and_then(folder),
+            gun: gun.into_iter().find_map(|slot| self.gun(self.worn(slot)?)),
         }
     }
 

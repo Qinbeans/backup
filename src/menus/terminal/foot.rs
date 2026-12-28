@@ -1,13 +1,12 @@
 //! What the keys do, at the foot of the glass. Each can be clicked instead.
 
+use super::character;
 use super::layout::{self, Area};
 use super::pen::{FAINT, GREEN, Pen};
-use super::points::Points;
+use super::view::Seen;
 use crate::menus::input::Input;
 use crate::menus::letters::width;
-use crate::menus::pages::Pages;
 use crate::menus::screens::{Screen, Tab};
-use crate::menus::shop::Counter;
 
 /// Between a key and what it does, and between that and the next one.
 const GAP: f32 = 5.0;
@@ -23,6 +22,8 @@ pub enum Does {
     Details,
     /// To the next row.
     Next,
+    /// Take the gear off the figure, or put it on again.
+    Gear,
 }
 
 pub struct Hint {
@@ -32,18 +33,31 @@ pub struct Hint {
 }
 
 /// What can be done now.
-pub fn hints(pages: &Pages, counter: &Counter, points: &Points, in_details: bool) -> Vec<Hint> {
+pub fn hints(seen: Seen) -> Vec<Hint> {
+    let Seen { pages, counter, .. } = seen;
     let hint = |key, words, does| Hint { key, words, does };
     let mut hints = vec![hint("ESC", "back", Does::Back)];
-    let more = match in_details {
+    let more = match seen.closely.is_open() {
         true => hint("W S", "next one", Does::Next),
         false => hint("F", "details", Does::Details),
     };
     let chosen = counter.offers().get(pages.selected());
     match (pages.screen(), chosen) {
         (Screen::Terminal(Tab::Traders), _) => hints.push(hint("ENTER", "open", Does::Choose)),
-        (Screen::Terminal(Tab::Character), _) if points.can() => {
-            hints.push(hint("ENTER", "spend", Does::Choose));
+        (screen, _) if screen.section().is_some() => {
+            let does = match screen {
+                Screen::Looks(_) => "wear",
+                _ => "spend",
+            };
+            if character::can(seen) {
+                hints.push(hint("ENTER", does, Does::Choose));
+            }
+            hints.push(hint("F", "inspect", Does::Details));
+            let gear = match seen.mirror.is_bare() {
+                true => "gear on",
+                false => "gear off",
+            };
+            hints.push(hint("G", gear, Does::Gear));
         }
         (Screen::Buy(_), Some(_)) => {
             hints.push(hint("ENTER", "buy", Does::Choose));
@@ -101,6 +115,7 @@ pub fn click(hints: &[Hint], at: (f32, f32), input: &mut Input) {
         Does::ChooseAll => (input.choose, input.quick) = (true, true),
         Does::Details => input.details = true,
         Does::Next => input.down = true,
+        Does::Gear => input.own = true,
     }
 }
 

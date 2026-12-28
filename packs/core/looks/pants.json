@@ -1,0 +1,75 @@
+{
+  "_": "From the belt down to the boots. See docs/CONTENT.md, Looks.",
+  "looks": [
+    {
+      "id": "grey_pants",
+      "name": "Grey work pants"
+    },
+    {
+      "id": "blue_pants",
+      "name": "Blue jeans",
+      "colours": {
+        "3e4642": "34486a",
+        "363e3a": "2c3e5e",
+        "464c46": "405678",
+        "262824": "1c2638",
+        "2e2a22": "2a3040"
+      }
+    },
+    {
+      "id": "brown_pants",
+      "name": "Brown pants",
+      "colours": {
+        "3e4642": "5e4630",
+        "363e3a": "543e2a",
+        "464c46": "6a5038",
+        "262824": "32261a",
+        "2e2a22": "3c2e20"
+      }
+    },
+    {
+      "id": "black_pants",
+      "name": "Black pants",
+      "colours": {
+        "3e4642": "242629",
+        "363e3a": "1f2124",
+        "464c46": "2c2e31",
+        "262824": "141518",
+        "2e2a22": "1c1a18"
+      }
+    },
+    {
+      "id": "olive_pants",
+      "name": "Olive pants",
+      "colours": {
+        "3e4642": "4e5430",
+        "363e3a": "464a2a",
+        "464c46": "5a5f38",
+        "262824": "2a2e1c",
+        "2e2a22": "363020"
+      }
+    },
+    {
+      "id": "sand_pants",
+      "name": "Sand pants",
+      "colours": {
+        "3e4642": "8e7c58",
+        "363e3a": "82704e",
+        "464c46": "9a8862",
+        "262824": "56482f",
+        "2e2a22": "645238"
+      }
+    },
+    {
+      "id": "camouflage_pants",
+      "name": "Camouflage pants",
+      "colours": {
+        "3e4642": "4a5232",
+        "363e3a": "2c3024",
+        "464c46": "6e6244",
+        "262824": "22261c",
+        "2e2a22": "3a3426"
+      }
+    }
+  ]
+}

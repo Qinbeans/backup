@@ -1,8 +1,7 @@
 //! What the booth's old computer shows. Its places are for a picture 320 pixels wide, and
 //! move along with the middle of a wider one.
 
-use backup_sim::character::Stat;
-
+use super::character::Section;
 use super::{Act, Page, Row, Screen};
 use crate::content::traders::{self, Trader};
 use crate::menus::terminal::layout::{LIT, NAME, PITCH, TOP, WINDOW};
@@ -14,8 +13,6 @@ pub const LONGEST: usize = 32;
 const TRADERS_AT_ONCE: usize = 7;
 /// Where the names of the traders start.
 pub const WHO: f32 = 26.0;
-/// Where the stats start.
-const STATS: (f32, f32) = (22.0, 53.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -86,26 +83,7 @@ pub fn page(tab: Tab) -> Page {
                 ..Page::default()
             }
         }
-        Tab::Character => {
-            let spend = |stat| Row::Choice(stat_name(stat), Act::Spend(stat));
-            Page {
-                rows: Stat::ALL.into_iter().map(spend).collect(),
-                body: STATS,
-                // Beside the diagram.
-                reach: 164.0,
-                ..Page::default()
-            }
-        }
-    }
-}
-
-pub fn stat_name(stat: Stat) -> &'static str {
-    match stat {
-        Stat::Strength => "STRENGTH",
-        Stat::Dexterity => "DEXTERITY",
-        Stat::Agility => "AGILITY",
-        Stat::Stamina => "STAMINA",
-        Stat::Intelligence => "INTELLIGENCE",
+        Tab::Character => Section::Stats.page(),
     }
 }
 

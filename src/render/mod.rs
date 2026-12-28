@@ -3,6 +3,8 @@
 #[cfg(feature = "window")]
 pub mod beams;
 #[cfg(feature = "window")]
+pub mod body;
+#[cfg(feature = "window")]
 pub mod creature;
 #[cfg(feature = "window")]
 pub mod floor;

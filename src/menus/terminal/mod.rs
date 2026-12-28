@@ -15,6 +15,7 @@ mod points;
 mod session;
 mod view;
 
+pub use character::{Mirror, Panel};
 pub use closely::Closely;
 pub use held::Held;
 pub use pictures::Pictures;

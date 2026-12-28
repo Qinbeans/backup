@@ -25,7 +25,11 @@ impl PictureShader {
     pub fn new(look: PictureLook, field_of_view: f32) -> Result<Self> {
         let shader = beam::load_shader_from_memory(
             Some(include_str!("picture.vert")),
-            Some(include_str!("picture.frag")),
+            Some(concat!(
+                "#version 330\n",
+                include_str!("dither.glsl"),
+                include_str!("picture.frag")
+            )),
         )
         .context("the picture shader did not compile")?;
         shader.set_float(shader.get_location("height"), PICTURE_HEIGHT as f32);

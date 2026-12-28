@@ -11,6 +11,7 @@ use crate::audio::{self, Bank, Music};
 use crate::config::bindings::{Action, Bind, Bindings};
 use crate::config::paths;
 use crate::config::settings::Settings;
+use crate::content::looks::{Kind, Looks};
 use crate::content::pack::Air;
 use crate::menus::screens::Setting;
 use crate::online::Online;
@@ -123,6 +124,18 @@ impl Stage {
     /// Let something become of them. It is kept with the next [`Self::save_character`].
     pub fn change_character<T>(&self, change: impl FnOnce(&mut Character) -> T) -> T {
         change(&mut self.sheet.borrow_mut().character)
+    }
+
+    /// What they look like.
+    pub fn looks(&self) -> Looks {
+        self.sheet.borrow().looks
+    }
+
+    /// Have one of these from now on, by its number.
+    pub fn wear(&self, kind: Kind, number: usize) {
+        let mut sheet = self.sheet.borrow_mut();
+        sheet.looks = sheet.looks.with(kind, number);
+        sheet.save();
     }
 
     pub fn save_character(&self) {

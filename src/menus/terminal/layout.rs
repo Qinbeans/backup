@@ -9,7 +9,7 @@ pub const NARROWEST: f32 = 320.0;
 
 /// The tabs, between the letters of the keys that change them, and the money at the end.
 pub const TABS_TOP: f32 = 21.0;
-const TABS: f32 = 39.0;
+const TABS: f32 = 37.0;
 pub const BEFORE_TABS: f32 = 30.0;
 pub const MONEY: f32 = 290.0;
 /// Below them a line goes across, as far as there is glass.
@@ -81,6 +81,29 @@ pub const BUTTON: Area = Area {
 /// The same, when another one below it sells all that is alike.
 pub const FIRST_BUTTON: Area = Area { y: 168.0, ..BUTTON };
 
+/// On the pages about the player: from where to where there is room beside the names of the pages,
+/// the player's own figure, and how far those names are apart, with a line after the first ones.
+pub const PLACE: (f32, f32) = (77.0, 232.0);
+pub const FIGURE: Area = Area {
+    x: 240.0,
+    y: 50.0,
+    wide: 68.0,
+    high: 130.0,
+};
+const SECTION_PITCH: f32 = 11.0;
+const BEFORE_LOOKS: f32 = 7.0;
+
+/// The name of a page about the player, by its place among them. The line is above the first one
+/// that is about looks.
+pub fn section(at: usize, is_look: bool) -> Area {
+    Area {
+        x: RAIL,
+        y: TOP + at as f32 * SECTION_PITCH + if is_look { BEFORE_LOOKS } else { 0.0 },
+        wide: RAIL_WIDE,
+        high: SECTION_PITCH - 1.0,
+    }
+}
+
 /// The bar beside a list with more rows than are seen at once, and the part of it that tells
 /// which those are.
 pub fn bar(rows: usize, seen: usize, first: usize) -> Option<[Area; 2]> {
@@ -141,7 +164,7 @@ pub fn open_tab(tab: Tab) -> String {
 /// Where the letter of the key is that goes to the next tab.
 pub fn after_tabs() -> f32 {
     let last = tab(Tab::Character);
-    last.x + last.wide + 3.0
+    last.x + last.wide + 5.0
 }
 
 /// One line of the types beside a list.
@@ -243,6 +266,7 @@ mod tests {
         assert!(on_glass(line(BEFORE_TABS, MONEY, TABS_TOP)));
         assert!(on_glass(line(HEADER_LEFT, HEADER_END, HEADER)));
         assert!(on_glass(line(FOOT_LEFT, 285.0, FOOT)));
+        assert!(on_glass(FIGURE));
         assert!(on_glass(BUTTON) && on_glass(FACE) && on_glass(LARGE));
         let names = rail(16, 0).into_iter().map(|rung| rung.area);
         let mut names = names.map(|area| line(area.x + 2.0, area.x + area.wide, area.y));

@@ -2,7 +2,6 @@
 
 use anyhow::{Result, ensure};
 use backup_sim::stash::Id;
-use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D, Scene, Vector3};
 
 use super::card::lines;
@@ -10,47 +9,32 @@ use super::details::Details;
 use super::layout::Area;
 use super::pictures::Shown;
 use super::view::Words;
-use crate::config::constants::PICTURE_HEIGHT;
 use crate::logging::events;
 use crate::menus::boxes::Boxes;
 use crate::menus::input::Input;
+use crate::menus::turning::{ROOM, Turning};
 use crate::render::shaders::CloseShader;
-use crate::render::view::{self, Head};
 use crate::render::voxel::{MeshArrays, Model, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
-/// Of the eye, from top to bottom in degrees, before one gets any closer.
-const FIELD_OF_VIEW: f32 = 50.0;
-/// Half of what a model may be long, and high, in metres. The eye is 1 m from its middle.
-const ROOM: [f32; 2] = [0.46, 0.22];
 /// From the right and a little from ahead and above, as things lie on their tiles.
 const FIRST: (f32, f32) = (-112.0, -14.0);
-/// Degrees for each pixel that the mouse is dragged.
-const TURNS: f32 = 1.1;
-/// Degrees in a second, until it is taken hold of.
-const BY_ITSELF: f32 = 16.0;
-const STEEPEST: f32 = 89.0;
-/// How much closer a notch of the wheel gets, and how close one can be.
-const NOTCH: f32 = 1.2;
-const CLOSENESS: (f32, f32) = (0.7, 8.0);
-/// How quickly it follows the mouse. More is quicker.
-const FOLLOWS: f32 = 20.0;
 /// How many meshes a model may take.
 const MOST_PARTS: usize = 12;
 
-const BACK: Color = Color::rgb(14, 19, 16);
-const EDGE: Color = Color::rgb(168, 184, 152);
-const NAME: Color = Color::rgb(232, 232, 212);
-const PLAIN: Color = Color::rgb(168, 184, 152);
-const FAINT: Color = Color::rgb(104, 118, 98);
-const HOW: &str = "Drag turns   Right drag moves   Wheel: closer";
+pub const BACK: Color = Color::rgb(14, 19, 16);
+pub const EDGE: Color = Color::rgb(168, 184, 152);
+pub const NAME: Color = Color::rgb(232, 232, 212);
+pub const PLAIN: Color = Color::rgb(168, 184, 152);
+pub const FAINT: Color = Color::rgb(104, 118, 98);
+pub const HOW: &str = "Drag turns   Right drag moves   Wheel: closer";
 /// From the edge of the panel to its words.
-const EDGES: f32 = 6.0;
-const LINE: f32 = 10.0;
+pub const EDGES: f32 = 6.0;
+pub const LINE: f32 = 10.0;
 
 /// The panel. The way back is above it.
-fn panel(width: f32) -> Area {
+pub fn panel(width: f32) -> Area {
     Area {
         x: 14.0,
         y: 48.0,
@@ -59,99 +43,40 @@ fn panel(width: f32) -> Area {
     }
 }
 
-/// How one looks at it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Look {
-    /// As those of a head, in degrees.
-    yaw: f32,
-    pitch: f32,
-    closeness: f32,
-    /// How far the eye is beside its middle, and above it, in metres.
-    aside: (f32, f32),
-}
-
-impl Look {
-    /// What a pixel of the small picture covers where the thing is, in metres.
-    fn pixel(&self) -> f32 {
-        let half = (FIELD_OF_VIEW / 2.0).to_radians().tan();
-        half * 2.0 / PICTURE_HEIGHT as f32 / self.closeness
-    }
-
-    fn field_of_view(&self) -> f32 {
-        let half = (FIELD_OF_VIEW / 2.0).to_radians().tan() / self.closeness;
-        half.atan().to_degrees() * 2.0
-    }
+/// Draw the panel, with two boxes.
+pub fn frame(boxes: &mut Boxes, area: Area) {
+    let grown = Area {
+        x: area.x - 1.0,
+        y: area.y - 1.0,
+        wide: area.wide + 2.0,
+        high: area.high + 2.0,
+    };
+    boxes.fill(grown, EDGE);
+    boxes.fill(area, BACK);
 }
 
 /// What the player does with it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Inspect {
     pub id: Id,
-    /// Where it is, on its way to where it `goes`.
-    look: Look,
-    goes: Look,
-    /// Where the pointer took hold of it a frame ago.
-    held: Option<(f32, f32)>,
-    is_touched: bool,
+    turning: Turning,
 }
 
 impl Inspect {
     pub fn new(id: Id) -> Self {
-        let look = Look {
-            yaw: FIRST.0,
-            pitch: FIRST.1,
-            closeness: 1.0,
-            aside: (0.0, 0.0),
-        };
-        Self {
-            id,
-            look,
-            goes: look,
-            held: None,
-            is_touched: false,
-        }
+        let turning = Turning::new(FIRST, true);
+        Self { id, turning }
     }
 
     /// Returns whether the player goes on looking.
     pub fn update(&mut self, input: &Input, delta: f32) -> bool {
+        let area = panel(input.width);
         let begins = input.click || input.context;
-        if begins && !panel(input.width).holds(input.pointer) {
+        if begins && !area.holds(input.pointer) {
             return false;
         }
-        let goes = &mut self.goes;
-        let is_dragged = input.holding || input.shoving;
-        if let (true, Some(from)) = (is_dragged, self.held) {
-            let by = (input.pointer.0 - from.0, input.pointer.1 - from.1);
-            if input.shoving {
-                let pixel = goes.pixel();
-                let [aside, above] = ROOM;
-                goes.aside.0 = (goes.aside.0 - by.0 * pixel).clamp(-aside, aside);
-                goes.aside.1 = (goes.aside.1 + by.1 * pixel).clamp(-above, above);
-            } else {
-                // The eye goes round it, against the way that it is turned.
-                goes.yaw += by.0 * TURNS;
-                goes.pitch = (goes.pitch - by.1 * TURNS).clamp(-STEEPEST, STEEPEST);
-            }
-        }
-        self.held = is_dragged.then_some(input.pointer);
         let keys = f32::from(i8::from(input.up) - i8::from(input.down));
-        let closer = goes.closeness * NOTCH.powf(input.wheel + keys);
-        goes.closeness = closer.clamp(CLOSENESS.0, CLOSENESS.1);
-        self.is_touched |= is_dragged;
-        if !self.is_touched {
-            goes.yaw += BY_ITSELF * delta;
-        }
-        let part = 1.0 - (-FOLLOWS * delta).exp();
-        let near = |from: f32, to: f32| from + (to - from) * part;
-        self.look = Look {
-            yaw: near(self.look.yaw, goes.yaw),
-            pitch: near(self.look.pitch, goes.pitch),
-            closeness: near(self.look.closeness, goes.closeness),
-            aside: (
-                near(self.look.aside.0, goes.aside.0),
-                near(self.look.aside.1, goes.aside.1),
-            ),
-        };
+        self.turning.update(input, area, input.wheel + keys, delta);
         true
     }
 }
@@ -262,14 +187,7 @@ impl Closeup {
             );
         }
         let area = panel(width);
-        let grown = Area {
-            x: area.x - 1.0,
-            y: area.y - 1.0,
-            wide: area.wide + 2.0,
-            high: area.high + 2.0,
-        };
-        self.boxes.fill(grown, EDGE);
-        self.boxes.fill(area, BACK);
+        frame(&mut self.boxes, area);
         let mut words = Vec::new();
         let mut write = |text: &str, y: f32, color| {
             words.push(Words {
@@ -300,28 +218,7 @@ impl Closeup {
             high: above - 2.0 - top,
             ..area
         };
-        let look = inspect.look;
-        let mut head = Head {
-            eye: Vec3::ZERO,
-            yaw: look.yaw,
-            pitch: look.pitch,
-            roll: 0.0,
-        };
-        let middle = (
-            room.x + room.wide / 2.0 - width / 2.0,
-            room.y + room.high / 2.0 - PICTURE_HEIGHT as f32 / 2.0,
-        );
-        let pixel = look.pixel();
-        head.eye = head.turn(Vec3::new(
-            look.aside.0 - middle.0 * pixel,
-            look.aside.1 + middle.1 * pixel,
-            1.0,
-        ));
-        view::aim(&self.camera, head);
-        self.camera.set_fovy(look.field_of_view());
-        let (right, bottom) = (room.x + room.wide, room.y + room.high);
-        self.shader.within(room.x, room.y, right, bottom);
-        self.shader.light_from(head.turn(Vec3::new(-0.5, 0.7, 0.8)));
+        inspect.turning.aim(&self.camera, &self.shader, room, width);
         self.camera.set_active(*parts > 0);
         words
     }
@@ -350,62 +247,6 @@ mod tests {
         let locker = Locker::with_everything().unwrap();
         let (id, _) = locker.stash.things().next().unwrap();
         Inspect::new(id)
-    }
-
-    /// Long enough for it to get to where it goes.
-    fn settle(inspect: &mut Inspect, input: &Input) {
-        assert!(inspect.update(input, 2.0));
-    }
-
-    #[test]
-    fn it_turns_by_itself_until_it_is_taken_hold_of() {
-        let mut inspect = first();
-        settle(&mut inspect, &middle());
-        assert!(inspect.look.yaw > FIRST.0 + BY_ITSELF);
-        let mut input = middle();
-        (input.click, input.holding) = (true, true);
-        settle(&mut inspect, &input);
-        let before = inspect.goes;
-        input.click = false;
-        input.pointer = (170.0, 220.0);
-        settle(&mut inspect, &input);
-        assert!((inspect.goes.yaw - before.yaw - 10.0 * TURNS).abs() < 1e-3);
-        assert_eq!(inspect.goes.pitch, -STEEPEST, "no further than from above");
-        settle(&mut inspect, &middle());
-        let goes = inspect.goes;
-        settle(&mut inspect, &middle());
-        assert_eq!(inspect.goes, goes, "it stays as it was let go of");
-    }
-
-    #[test]
-    fn it_is_moved_as_far_as_the_pointer_and_never_out_of_sight() {
-        let mut inspect = first();
-        for _ in 0..3 {
-            let wheel = 1.0;
-            settle(&mut inspect, &Input { wheel, ..middle() });
-        }
-        assert!((inspect.goes.closeness - NOTCH.powi(3)).abs() < 1e-3);
-        let mut input = Input {
-            shoving: true,
-            context: true,
-            ..middle()
-        };
-        settle(&mut inspect, &input);
-        let yaw = inspect.goes.yaw;
-        input.context = false;
-        input.pointer = (150.0, 120.0);
-        settle(&mut inspect, &input);
-        let moved = inspect.goes.aside.0 / inspect.goes.pixel();
-        assert!((moved - 10.0).abs() < 1e-3, "{moved}");
-        assert_eq!(inspect.goes.yaw, yaw);
-        input.pointer = (-9000.0, 9000.0);
-        settle(&mut inspect, &input);
-        assert_eq!(inspect.goes.aside, (ROOM[0], ROOM[1]));
-        for wheel in [90.0, -90.0] {
-            settle(&mut inspect, &Input { wheel, ..middle() });
-            let goes = inspect.goes.closeness;
-            assert!(goes == CLOSENESS.0 || goes == CLOSENESS.1);
-        }
     }
 
     #[test]

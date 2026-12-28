@@ -362,6 +362,29 @@ impl Shape {
         }
     }
 
+    /// Only have the pieces that are wanted, by their names. The others stay without a voxel, for
+    /// what is on them and for the clips.
+    pub fn keep(&mut self, is_wanted: impl Fn(&str) -> bool) {
+        let unwanted = self.pieces.iter_mut().filter(|p| !is_wanted(&p.name));
+        unwanted.for_each(|piece| piece.model = Model::empty([0; 3]));
+    }
+
+    /// Leave out of some pieces, by their names, what another one fills when all are at rest.
+    pub fn cut_out(&mut self, name: &str, of: impl Fn(&str) -> bool) {
+        let Some(over) = self.pieces.iter().position(|piece| piece.name == name) else {
+            return;
+        };
+        let (model, at) = (self.pieces[over].model.clone(), self.pieces[over].at);
+        for piece in self.pieces.iter_mut().filter(|piece| of(&piece.name)) {
+            let low = std::array::from_fn(|i| at[i] - piece.at[i]);
+            piece.model = piece.model.outside(&model, low);
+        }
+    }
+
+    pub fn forget_point(&mut self, name: &str) {
+        self.points.remove(name);
+    }
+
     /// Left and right changed over, for something of one piece that does not move.
     pub fn mirrored(mut self) -> Self {
         let wide = self.size[0];

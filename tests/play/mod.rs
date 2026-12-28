@@ -11,7 +11,7 @@ use backup_sim::level::{Level, Paths};
 use backup_sim::player::{BODY, Loadout};
 use backup_sim::protocol::Command;
 use backup_sim::raid::Raid;
-use backup_sim::stash::{Grid, Item, Place as At, Slot};
+use backup_sim::stash::{Grid, Item, Place as At, Slot, Stash};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -30,11 +30,11 @@ pub fn armed() -> Locker {
     let mut locker = Locker::unsaved().unwrap();
     let catalogue = locker.catalogue.clone();
     let stash = &mut locker.stash;
-    let first = stash.things().next().unwrap().0;
-    let second = At::Worn(Slot::SecondWeapon);
-    stash.put(first, second, &catalogue).unwrap();
+    // Not what everybody begins with, as better things go to the same places.
+    *stash = Stash::new(placeholders::STASH_SIZE);
     for (kind, slot) in [
         ("smg9", Slot::FirstWeapon),
+        ("g9", Slot::SecondWeapon),
         ("backpack", Slot::Backpack),
         ("combat_helmet", Slot::Helmet),
         ("plate_carrier", Slot::Vest),

@@ -2,17 +2,14 @@
 //! `hand`, the piece with it is shown as a fist around what is held. Where it has one with the
 //! name of another pose, the piece with that is shown as a hand in that pose, with its wrist there.
 
-use std::collections::BTreeSet;
-
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Mesh3D};
 
-use super::GUN;
+use super::{Dress, GUN, place};
+use crate::content::looks::Colours;
 use crate::content::models::{Placed, Shape};
-use crate::content::pack::Npc;
 use crate::render::hands::arms::{hand, look};
-use crate::render::view::vector;
 use crate::render::voxel::MeshArrays;
 use crate::utils::rotation::Rotation;
 
@@ -46,34 +43,40 @@ impl Hand {
     }
 
     /// `add` makes a mesh, by its name.
-    pub fn new(
-        npc: &Npc,
+    pub(super) fn new(
+        dress: &Dress,
         pose: &'static str,
         piece: usize,
         at: Vec3,
         add: &impl Fn(String, &MeshArrays) -> Result<Mesh3D>,
     ) -> Result<Self> {
-        let meshes = |look: &str| -> Result<Vec<Mesh3D>> {
+        let nothing = Colours::new();
+        let meshes = |look: &str, colours: &Colours| -> Result<Vec<Mesh3D>> {
             let shape = hand(look, pose)?;
             let hold = shape.point("hold").context("a hand holds nothing")?;
             let model = &shape.pieces.first().context("a hand has no model")?.model;
-            let arrays = model.whole(VOXEL, hold);
+            let arrays = model.recoloured(colours).whole(VOXEL * dress.scale, hold);
             let arrays = arrays.iter().enumerate();
+            // Those of life size are the same for everybody.
+            let whose = if dress.scale == 1.0 {
+                ""
+            } else {
+                &dress.names[0]
+            };
             arrays
-                .map(|(i, arrays)| add(format!("{look} {pose} {i}"), arrays))
+                .map(|(i, arrays)| add(format!("{whose}{look} {pose} {i}"), arrays))
                 .collect()
         };
-        let gloves = npc.gloves()?;
-        let gloved = gloves.map(|(part, folder)| -> Result<_> {
-            Ok((part.to_owned(), meshes(&look(Some(&folder))?)?))
-        });
+        let gloved = dress.gloves.as_ref();
+        let gloved =
+            gloved.map(|(part, look)| -> Result<_> { Ok((part.clone(), meshes(look, &nothing)?)) });
         // What is held points down, as the arm does.
         let down = if pose == "grip" { -90.0 } else { 0.0 };
         Ok(Self {
             piece,
             at,
             rest: Rotation::about(0, down),
-            bare: meshes(&look(None)?)?,
+            bare: meshes(&look(None)?, &dress.skin)?,
             gloved: gloved.transpose()?,
         })
     }
@@ -83,16 +86,11 @@ impl Hand {
         self.bare.iter().chain(gloved)
     }
 
-    /// `taken` are the parts that somebody took off.
-    pub fn show(&self, at: &Placed, tint: Color, taken: &BTreeSet<String>) {
+    /// `is_there` says whether it still has something, by its name.
+    pub fn show(&self, at: &Placed, tint: Color, is_there: &impl Fn(&str) -> bool) {
         let gloved = self.gloved.as_ref();
-        let has_gloves = gloved.is_some_and(|(part, _)| !taken.contains(part));
-        let [x, y, z] = at.turn.euler();
-        for mesh in self.meshes() {
-            mesh.set_position(vector(at.by));
-            mesh.set_euler(x, y, z);
-            mesh.set_tint(tint);
-        }
+        let has_gloves = gloved.is_some_and(|(part, _)| is_there(part));
+        self.meshes().for_each(|mesh| place(mesh, at, tint));
         let show = |meshes: &[Mesh3D], on| meshes.iter().for_each(|mesh| mesh.set_active(on));
         show(&self.bare, !has_gloves);
         if let Some((_, meshes)) = gloved {

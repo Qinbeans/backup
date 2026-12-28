@@ -8,8 +8,8 @@ use backup_sim::health::Limb;
 use backup_sim::injuries::Sway;
 use backup_sim::utils::vec3::Vec3;
 
-use super::pose::POSES;
 use crate::content::models::{Placed, Shape};
+use crate::render::body::POSES;
 use crate::utils::rotation::Rotation;
 
 /// Steps from one pose to the next.

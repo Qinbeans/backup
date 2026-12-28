@@ -11,6 +11,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 use super::carry::{Carried, Moment};
 use super::casings::SHELL;
 use super::plan::{Plan, VOXEL};
+use crate::content::looks::{Colours, Kind, Looks};
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::Item;
 use crate::render::shaders::WorldShader;
@@ -35,6 +36,8 @@ struct Limb(Vec<Mesh3D>);
 pub struct Arms {
     /// The folder in `arms` of what they look like.
     look: String,
+    /// What the skin has instead of the colours of the model.
+    skin: Colours,
     /// Each pose is only ever taken by one of the two hands.
     hands: Vec<(Pose, Limb)>,
     /// From the wrist to the elbow, and on to the shoulder.
@@ -50,13 +53,15 @@ pub struct Arms {
 impl Arms {
     pub fn new(
         gloves: Option<&str>,
+        looks: Looks,
         camera: &Camera3D,
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
+        let shirt = looks.colours(Kind::Shirt);
         let limb = |shape: &Shape, joint: &str, name: &str| {
             let joint = point(shape, joint)?;
-            Limb::new(shape, joint, name, camera, shader, manager)
+            Limb::new(shape, joint, &shirt, name, camera, shader, manager)
         };
         let shell = boxes::closed(&SHELL, VOXEL).upload()?;
         let shell = crate::render::voxel::node("shell in hand", shell, manager)?;
@@ -74,6 +79,7 @@ impl Arms {
         let sleeves = [sleeves("right")?, sleeves("left")?];
         let mut arms = Self {
             look: String::new(),
+            skin: looks.colours(Kind::Face),
             hands: Vec::new(),
             sleeves,
             shell,
@@ -103,11 +109,13 @@ impl Arms {
                 camera.remove(mesh);
             }
         }
+        let nothing = Colours::new();
+        let colours = if look == BARE { &self.skin } else { &nothing };
         for pose in Pose::ALL {
             let shape = posed(&look, pose)?;
             let (joint, name) = (point(&shape, "wrist")?, format!("{pose:?}"));
             self.wrists[pose as usize] = wrist(&shape)?;
-            let limb = Limb::new(&shape, joint, &name, camera, shader, manager)?;
+            let limb = Limb::new(&shape, joint, colours, &name, camera, shader, manager)?;
             self.hands.push((pose, limb));
         }
         self.look = look;
@@ -164,13 +172,14 @@ impl Limb {
     fn new(
         shape: &Shape,
         origin: [f32; 3],
+        colours: &Colours,
         name: &str,
         camera: &Camera3D,
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
         let piece = shape.pieces.first().context("an arm has no model")?;
-        let arrays = piece.model.whole(COARSE, origin);
+        let arrays = piece.model.recoloured(colours).whole(COARSE, origin);
         let node = |(i, arrays): (usize, &MeshArrays)| {
             let mesh =
                 crate::render::voxel::node(&format!("arm {name} {i}"), arrays.upload()?, manager)?;

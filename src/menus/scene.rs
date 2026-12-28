@@ -7,12 +7,15 @@ use super::Writing;
 use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
+use super::portrait::Portrait;
 use super::region::Region;
 use super::screens::{Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
-use super::terminal::{self, Closely, Held, Pictures, Points, Session};
+use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
 use super::workbench::{self, Bench};
+use crate::content::kit::Kit;
+use crate::content::looks;
 use crate::content::maps;
 use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
 use crate::content::recipes;
@@ -31,12 +34,16 @@ const MONEY_AT: (f32, f32) = (152.0, 37.0);
 /// largest stash.
 const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
 
+/// How much of the glass's own green is on the player's figure there. Colours have to be told apart.
+const GLASS: f32 = 0.12;
+
 /// The menu with these screens open, the last on top.
 pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) -> Result<Scene> {
     // Said here if a file of theirs is broken.
     traders::open()?;
     maps::open()?;
     recipes::open()?;
+    looks::open()?;
     let booth = Booth::new(stage)?;
     let pictures = Pictures::new(booth.camera(), stage)?;
     let mut pages = Pages::new(path);
@@ -64,6 +71,9 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             closely: Closely::default(),
             held: Held::default(),
             points: Points::default(),
+            mirror: Mirror::default(),
+            glass: None,
+            panel: None,
             writing: None,
             region: None,
             told: None,
@@ -73,6 +83,12 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
     );
     scene.add(booth.camera());
     Ok(scene)
+}
+
+fn write(writing: &mut Writing, words: Vec<Words>) {
+    for Words { words, at, color } in words {
+        writing.plain(&words, at.0, at.1, color);
+    }
 }
 
 struct Menu {
@@ -93,6 +109,10 @@ struct Menu {
     closely: Closely,
     held: Held,
     points: Points,
+    mirror: Mirror,
+    /// The player's own figure: on the glass, and large.
+    glass: Option<Portrait>,
+    panel: Option<Panel>,
     writing: Option<Writing>,
     region: Option<Region>,
     /// The server's version, once the player has been told that it does not go with the game.
@@ -128,6 +148,7 @@ impl Menu {
                 match screen {
                     // Where one went last is chosen already.
                     Screen::Maps(_) => self.pages.select(self.stage.settings().map.number()),
+                    Screen::Looks(kind) => self.pages.restart(self.stage.looks().number(kind)),
                     Screen::Lounge(_, map) => {
                         self.remember(map);
                         self.help_out();
@@ -169,7 +190,10 @@ impl Menu {
                         seed: ticket.seed,
                         going,
                         map: Some(maps::Id::of_number(map)),
-                        kit: self.locker.kit(),
+                        kit: Kit {
+                            looks: self.stage.looks(),
+                            ..self.locker.kit()
+                        },
                         pack: Some(pack),
                         chance: ticket.chance,
                         waves: Some(0),
@@ -192,6 +216,13 @@ impl Menu {
                     let points = self.stage.character().stats().get(stat);
                     tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
                     self.stage.save_character();
+                }
+            }
+            Outcome::Wear(kind, number) => {
+                if self.stage.looks().number(kind) != number {
+                    self.stage.wear(kind, number);
+                    let ids = self.stage.looks().ids();
+                    tracing::info!(event = events::LOOK_WORN, look = ids[kind as usize]);
                 }
             }
             Outcome::Deal(row, all) => {
@@ -219,6 +250,8 @@ impl Menu {
             counter: &self.counter,
             closely: &self.closely,
             points: &self.points,
+            mirror: &self.mirror,
+            looks: self.stage.looks(),
         }
     }
 
@@ -268,6 +301,26 @@ impl Menu {
         self.pages.say(vec![format!("Crafting level {level}")]);
         let sheet = self.bench.sheet(self.pages.selected(), &self.locker, level);
         view.show(sheet.as_ref(), &self.pages, &self.locker, level, width)
+    }
+
+    /// The player's own figure beside the pages about them. Returns the words that go with it.
+    fn figure(&mut self, width: f32) -> Vec<Words> {
+        let (Some(glass), Some(panel)) = (&mut self.glass, &mut self.panel) else {
+            return Vec::new();
+        };
+        glass.clear();
+        panel.clear();
+        // The computer may only just be starting.
+        let ready = self.session.here() && self.session.starting().is_none();
+        if self.pages.screen().section().is_none() || !ready {
+            return Vec::new();
+        }
+        let looks = self.stage.looks();
+        let outfit = self.mirror.outfit(&self.pages, looks, &self.locker);
+        if let Some((area, turning)) = self.mirror.glass(width) {
+            glass.show(&outfit, turning, area, width, self.time);
+        }
+        panel.show(&self.mirror, &outfit, &self.locker, width, self.time)
     }
 
     /// What a trader's list shows, which changes with every deal.
@@ -373,6 +426,9 @@ impl Menu {
         if let Some(view) = &mut self.view {
             view.clear();
         }
+        if let Some(glass) = &self.glass {
+            glass.clear();
+        }
         match ready {
             Ok(None) => {}
             Ok(Some(raid)) => {
@@ -415,7 +471,16 @@ impl SceneBehavior for Menu {
             Ok(sheet) => self.sheet = Some(sheet),
             Err(error) => return self.stage.fail(error),
         }
+        // Behind the glass, which leaves room for it.
+        match Portrait::new("oneself", scene, &self.stage, GLASS) {
+            Ok(glass) => self.glass = Some(glass),
+            Err(error) => return self.stage.fail(error),
+        }
         let below = terminal::View::below(scene);
+        match Panel::new(scene, &self.stage) {
+            Ok(panel) => self.panel = Some(panel),
+            Err(error) => return self.stage.fail(error),
+        }
         self.region = Some(Region::new(scene));
         self.writing = Some(Writing::new(scene));
         self.terminal = Some(terminal::View::new(scene, below));
@@ -446,6 +511,7 @@ impl SceneBehavior for Menu {
         let clicked = terminal::clicks(self.seen(), &mut input);
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input);
+        let input = self.mirror.update(&self.pages, &input, delta);
         if let Some(row) = self.counter.turn(&input, clicked) {
             self.pages.list(self.counter.offers().len());
             self.pages.restart(row);
@@ -467,6 +533,7 @@ impl SceneBehavior for Menu {
         self.deal();
         self.closely.look(&self.pages, &self.counter, &self.locker);
         let mut words = self.kit(&input, width, delta);
+        let figure = self.figure(width);
         words.extend(self.recipes(width));
         if let Some(region) = &mut self.region {
             words.extend(region.show(&self.pages));
@@ -491,15 +558,16 @@ impl SceneBehavior for Menu {
                     counter: &self.counter,
                     closely: &self.closely,
                     points: &self.points,
+                    mirror: &self.mirror,
+                    looks: self.stage.looks(),
                 };
                 let about = (&character, self.locker.money, &*help);
                 terminal.show(seen, about, writing, width, self.time);
+                write(writing, figure);
             } else {
                 terminal.clear();
                 writing.show(&self.pages, &self.stage.settings(), self.time);
-                for Words { words, at, color } in words {
-                    writing.plain(&words, at.0, at.1, color);
-                }
+                write(writing, words);
             }
         }
         let seen = terminal::Seen {
@@ -508,6 +576,8 @@ impl SceneBehavior for Menu {
             counter: &self.counter,
             closely: &self.closely,
             points: &self.points,
+            mirror: &self.mirror,
+            looks: self.stage.looks(),
         };
         if let Err(error) = self.pictures.update(seen, self.time, manager) {
             self.stage.fail(error);

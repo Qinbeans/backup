@@ -337,6 +337,7 @@ fn other(command: &mut Command) {
 fn kit(gun: &kit::Gun) -> Kit {
     Kit {
         gloves: None,
+        looks: Default::default(),
         weapons: [Some(gun.clone()), Some(gun.clone())],
         magazines: vec![
             ("core:g9_magazine", "core:9mm"),
