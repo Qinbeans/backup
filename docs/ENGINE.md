@@ -1,7 +1,7 @@
 # The engine: beam
 
 beam is a small game engine by the same author: C++17 over raylib 6.0, with Python and
-Rust bindings. Checkout: `/home/ryan/Documents/projects/beam`, GitHub `Qinbeans/beam`,
+Rust bindings. Checkout: `../beam`, GitHub `Qinbeans/beam`,
 current release v1.6.0. The Rust crate, from a release:
 
 ```toml
@@ -46,7 +46,7 @@ Building it needs CMake, a C++17 compiler and the X11 or Wayland development pac
 
 ## Code to borrow
 
-`/home/ryan/Documents/projects/dungeon_and_friends/rust/src` is a finished Rust game on
+`../dungeon_and_friends/rust/src` is a finished Rust game on
 beam, and the best example of using it.
 
 | Need | Where |

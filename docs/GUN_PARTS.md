@@ -1,7 +1,7 @@
 # Gun parts
 
 A proof of concept: at least two parts for every place on every gun, down to the trigger and bolt.
-It is a proposal for Ryan to review, and the plan behind it is "Changing guns" in [GAME.md](GAME.md).
+It is a proposal, to be reviewed, and the plan behind it is "Changing guns" in [GAME.md](GAME.md).
 
 It starts from parts people really buy, and what they say about them. The sources and everything
 found are in [research/2026-12-26-real-gun-parts.md](research/2026-12-26-real-gun-parts.md).

@@ -222,7 +222,7 @@ The rules (what fits where) are in `backup-sim`.
 
 ### Rounds and armour
 
-Decided by Ryan: several kinds of round, as in Tarkov, with penetration and speed. The kinds and
+Decided: several kinds of round, as in Tarkov, with penetration and speed. The kinds and
 numbers are a proposal. Armour decides which one wants.
 
 | Round | Damage | Penetration | Speed, m/s | For |
@@ -392,12 +392,12 @@ tell which. What one does oneself is in the middle.
 gravel and water. The road and the stream are loud, the forest floor is not. A car sounds of metal, and sand
 like soil. **Wind** blows quietly in the Forest, and more on the Dam.
 
-**Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
+**Guns and steps are generated, not recorded**, decided: made in code, with the low sample
 rate and 4-bit compression of the PS1.
 
 ### Music
 
-Decided by Ryan. Two songs so far:
+Two songs so far:
 
 - **"Faraway"**, in Mongolian. Sung, slow and epic, with war drums.
 - **"Tunnel"**, a dark ritual of throat singing over single, slow, deep drum hits.
@@ -463,7 +463,7 @@ that one can learn it. `python3 tools/levels/plan.py` draws it from above.
 
 ### The demo
 
-Asked for by Ryan on 2026-12-27, to show a whole raid, and made longer the same day: **ten waves**, and
+Asked for on 2026-12-27, to show a whole raid, and made longer the same day: **ten waves**, and
 then the flood. You begin with only a G9 and the 15 rounds in it.
 
 Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time.
@@ -491,7 +491,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. The NovaCain, the Giselle and the HUNTX are only sold.
+  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -592,7 +592,7 @@ had run.
 
 ### The Moor
 
-Asked for by Ryan on 2026-12-27, as what the game is to be known for: **a long map where one is hunted.** A kilometre by
+Asked for on 2026-12-27, as what the game is to be known for: **a long map where one is hunted.** A kilometre by
 half a kilometre of open hills under a grey sky, with 45 metres between the lowest and the highest place. Snipers and hunters roam it from the
 first moment on, and every so often there is a small town. It is a battle of the snipers: whoever looks around from a height is
 looked at from another.
@@ -613,7 +613,7 @@ looked at from another.
   which 28 of 42 crates are there. The better ones are where one is seen.
 - **It is quiet at first:** for 90 seconds there is nobody but those who hunt. Then the first wave comes, and between
   the waves they are still there. Whoever of them dies is replaced after 200 seconds, somewhere far off.
-- **A wave is over after so many kills,** decided by Ryan on 2026-12-28, as nobody finds all of a wave on so large a map. Every kill
+- **A wave is over after so many kills,** decided on 2026-12-28, as nobody finds all of a wave on so large a map. Every kill
   of the player counts, a hunter's or a sniper's too, but not what enemies do to each other. There is no time limit.
   The screen says how many are left, at the top right.
 - **They keep coming until then,** and more often in every wave: from one every 15 seconds in the first to one every
@@ -707,7 +707,7 @@ corner says so.
   50 m.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 
-The names are Ryan's, and they are the only names, so nobody has to translate between two.
+These are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
 `novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
@@ -784,7 +784,7 @@ flowchart LR
   the part, as an outline.
 - **Parts are loot**, found in raids and lost with the gun when you die, unless insured.
 - **Simple swaps, such as the red dot, need no workshop.** They are done in the stash.
-- **Spare shells on a shotgun are an attachment**, decided by Ryan. A shotgun starts without
+- **Spare shells on a shotgun are an attachment**, decided. A shotgun starts without
   them. The holder goes on the `side` point, fits the Bernard and the ADD, and gives quicker reloads for
   a little more weight.
 - **Shotguns stay about equal in power.** Parts change their character, not the damage of a shell.
@@ -968,13 +968,13 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **It has a rhythm:** a short start-up of scrolling lines the first time, skipped by any key; text
   that types itself in quickly; a blinking cursor; clicks and a hum. It never makes you wait, but until
   the camera is there and something can be read, only Escape does anything.
-- **A desk** (decided by Ryan): what a trader sells is one page. Their types are on the left, twelve
+- **A desk** (decided): what a trader sells is one page. Their types are on the left, twelve
   things at once are in the middle, and the chosen one is beside them: large, turning slowly, with its
   size in tiles, what matters most about it, what it fits, how many of it you have, and a button with its
   price. No page comes before that. How much money you have is always at the top right.
 - **Pictures, not only text**, decided: you always see what you are buying. Everything on the list has a
   small picture; magazines and rounds are their still pictures.
-- **Details stand side by side** (decided by Ryan): right-click a row or press F, and the thing is shown
+- **Details stand side by side** (decided): right-click a row or press F, and the thing is shown
   beside what is in its place now: a sight beside the one on your gun, a magazine beside the one in it, a
   helmet beside the one that you wear. Every number is there for both. Guns, rounds and armour have their
   diagram in place of the second picture, with the outline of the other one. Below is every gun that a part
@@ -1004,7 +1004,7 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   clicked. There are no commands to type.
 - **Traders** are strangers: a call sign, what they deal in, and a line or two of talk. Each
   buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.
-- **Buying and selling** (decided by Ryan) is for money, called CR, which is kept with the stash. A
+- **Buying and selling** (decided) is for money, called CR, which is kept with the stash. A
   new player has 500. What is bought goes into the stash at once:
   magazines full of ball, guns with a full magazine and the parts they come with, and loose rounds onto tiles that have
   room first. The list stays open, to buy again. Sell lists only what lies on the tiles of the stash
@@ -1049,14 +1049,14 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
   what one carries. The numbers are a first try, to be balanced by playing.
 - **Records** are a page of their own: raids and escapes, deaths, kills, distance, things looted, time.
 - Dying takes neither experience nor points.
-- **One page, with your own figure always at the right** (decided by Ryan). On the left are its parts:
+- **One page, with your own figure always at the right** (decided). On the left are its parts:
   STATS and RECORDS, a line, then FACE, HAIR, SHIRT and PANTS. A and D, the arrow keys or a click choose
   one; Q and E still go to the other tabs.
 - **The figure works like inspecting a thing**, decided: it has on what you wear, with your real gun and
   its parts. Drag turns it, right drag moves it, the wheel gets closer. F shows it large, over the
   computer, with a list of what is on it; Escape, F or a click beside closes that. G takes the gear off
   it, only there, to see the clothes. It breathes, but does not turn by itself.
-- **Shirt and pants are chosen apart** (decided by Ryan), and any shirt goes with any pants: the
+- **Shirt and pants are chosen apart** (decided), and any shirt goes with any pants: the
   belt belongs to the pants. For FACE and HAIR the figure is seen from close by and without its helmet.
 - **A look is tried on first:** the chosen one is seen on the figure. A second click, Enter or WEAR puts it
   on, and whoever leaves before that has changed nothing.

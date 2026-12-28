@@ -64,7 +64,7 @@ sculpting, no texture painting, no scene editing.
 
 ## How it is built
 
-The same stack and habits as `/home/ryan/Documents/projects/anivox`, which already has a
+The same stack and habits as `../anivox`, which already has a
 Tauri app, a Tauri-free core and an MCP server working together:
 
 ```
@@ -114,5 +114,5 @@ crate, then a pistol, then the Crawler.
 
 ## Decided
 
-- The name is VoxEd. Its checkout is `/home/ryan/Documents/projects/voxed`.
+- The name is VoxEd. Its checkout is `../voxed`.
 - Linux is the only supported build. CI runs nothing for other systems, to save minutes.
