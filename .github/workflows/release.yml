@@ -65,15 +65,14 @@ jobs:
           [ -n "$BACKUP_SERVER" ] || echo "::warning::so this game can only be played alone"
           echo "ready=$ready" >>"$GITHUB_OUTPUT"
 
-  # Without this one there is no draft, and so none if a test fails.
+  # Without this one there is no draft. No job here runs any tests: they have passed before, see
+  # docs/RELEASES.md.
   linux:
     needs: look
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Run the fast tests
-        run: tools/release/build.sh test
       - name: Build and pack
         env:
           BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
@@ -89,7 +88,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # It runs no tests: tools/check-windows.ps1 does, on somebody's computer.
   windows:
     needs: look
     runs-on: windows-latest
@@ -131,7 +129,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Test, build and pack
+      - name: Build and pack
         env:
           BACKUP_SERVER: ${{ secrets.BACKUP_SERVER }}
           BACKUP_ISSUER: ${{ secrets.BACKUP_ISSUER }}
@@ -145,7 +143,6 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The same goes for its tests: tools/check-windows.ps1 runs them.
   launcher-windows:
     needs: look
     if: ${{ needs.look.outputs.launcher == 'yes' }}

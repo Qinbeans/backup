@@ -7,7 +7,7 @@ page and `backup --version` show both. `None` there shows only the number.
 ## Try it here
 
 ```sh
-CPUS=4 tools/release/build.sh test    # the fast tests, as the release runs them
+CPUS=4 tools/release/build.sh test    # the fast tests, in the same container
 CPUS=4 tools/release/build.sh         # both packages and SHA256SUMS, into target/packages
 CPUS=4 tools/release/build.sh launcher # the launcher, into target/packages-launcher
 ```
@@ -22,7 +22,7 @@ program, or if something in it has no licence.
 
 ## Try it on Windows
 
-No workflow tests anything on Windows. Somebody does it on a real computer before a release, with one command in the
+Somebody does it on a real computer before a release, with one command in the
 folder of the game:
 
 ```powershell
@@ -77,19 +77,22 @@ no other key.
 
 ## Make one
 
-1. Run `tools/check-windows.ps1` on a Windows computer, as above. Raise the version in `Cargo.toml`, and that in `launcher/Cargo.toml` if anything in `launcher` has changed since the last
-   release. Set the name, and write `docs/releases/VERSION.md`. The notes go into both
-   packages and onto the page of the release. Take out everything marked `TO BE CHECKED`.
-2. Merge it, then on GitHub: **Actions, Release, Run workflow**, or `gh workflow run release.yml`. It only runs when it is
+1. Raise the version in `Cargo.toml`, and that in `launcher/Cargo.toml` if anything in `launcher` has changed since the
+   last release. Set the name, and write `docs/releases/VERSION.md`. The notes go into both packages and onto the page of
+   the release. Take out everything marked `TO BE CHECKED`.
+2. **Run all tests** on exactly what is to be released, as **no workflow runs any**: `cargo test --workspace` and
+   `cargo test --test window --test scenes -- --ignored`, then `cargo test` in `launcher`, and
+   `tools/check-windows.ps1` on a Windows computer, as above. If one fails, there is no release.
+3. Merge it, then on GitHub: **Actions, Release, Run workflow**, or `gh workflow run release.yml`. It only runs when it is
    started by hand. It refuses a version that has a tag, a draft or no notes.
-3. The game and the launcher are built for Linux and Windows side by side, and leave a **draft**, which only we see. If a
-   test or the game for Linux fails, there is none. If anything else fails, the run is red, but the draft is there with
+4. The game and the launcher are built for Linux and Windows side by side, and leave a **draft**, which only we see. If
+   the game for Linux fails, there is none. If anything else fails, the run is red, but the draft is there with
    the rest, and says what is missing. To try again, delete the draft and run the failed jobs once more.
-4. **Try it:** download the packages from the draft, and play a raid on a computer that has never had the game.
-5. **Publish** the draft. That makes the tag. To do it again instead, delete the draft first.
+5. **Try it:** download the packages from the draft, and play a raid on a computer that has never had the game.
+6. **Publish** the draft. That makes the tag. To do it again instead, delete the draft first.
 
 The archives for Windows are made by `tools/package-windows.ps1` and `tools/release/launcher/package.ps1`. The jobs for
-Windows run no tests, but start each program once from its archive, with `tools/try-windows.ps1` and
+Windows start each program once from its archive, with `tools/try-windows.ps1` and
 `tools/release/launcher/try.ps1`. They have no graphics card, so there the game opens no window.
 
 The licences ask that whoever gets the packages can also get the source, so the tag has to stay, and whoever

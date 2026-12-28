@@ -1,12 +1,10 @@
 #!/bin/bash
-# What `build.sh launcher` does in its container: tests the launcher and makes its packages. What it is
+# What `build.sh launcher` does in its container: builds the launcher and makes its packages. What it is
 # built for comes in variables, see tools/launcher.sh.
 set -euo pipefail
 cd /build/backup
 export CARGO_TERM_COLOR=never
 
-# With the same flags, so that everything is built only once.
-tools/launcher.sh test
 tools/launcher.sh
 program=$CARGO_TARGET_DIR/release/backup-launcher
 version=$(tools/release/launcher/version.sh)

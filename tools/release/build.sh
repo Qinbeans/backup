@@ -3,8 +3,8 @@
 # old enough for them to run on other computers. Needs podman or docker, git and the internet.
 #
 #   tools/release/build.sh          the packages, into target/packages
-#   tools/release/build.sh test     the fast tests, with the same build
-#   tools/release/build.sh launcher the launcher, tested, into target/packages-launcher
+#   tools/release/build.sh test     the fast tests, in the same container
+#   tools/release/build.sh launcher the launcher, into target/packages-launcher
 #
 # BACKUP_SERVER is the address of the game's server. Without it, the game is played alone. What the launcher
 # needs besides is in tools/launcher.sh. They are only named here and never printed.
