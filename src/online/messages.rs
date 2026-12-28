@@ -23,6 +23,42 @@ pub struct Account {
     pub token: String,
 }
 
+/// Somebody has shown who they are to the provider, and tells us.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignIn {
+    /// What the provider has signed: who it is, for whom, and until when.
+    pub id_token: String,
+    /// The word that is in it, too, so that it was asked for by whoever sends it.
+    pub nonce: String,
+    /// The key of an account that was made without signing in, which becomes theirs. Only for
+    /// whoever has none yet.
+    #[serde(default)]
+    pub key: Option<String>,
+}
+
+/// They are in.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SignedIn {
+    pub account: Uuid,
+    /// What the provider calls them.
+    pub name: String,
+    /// Makes new sessions, and is good for a long time. It is told only once, and only to the
+    /// launcher.
+    pub pass: String,
+    pub session: Session,
+    /// Whether the account of the key has become theirs.
+    pub attached: bool,
+}
+
+/// What stands for a player, for a short time.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub token: String,
+    /// In seconds, from now on.
+    pub lasts: u32,
+}
+
 /// Everything about a player.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -37,6 +37,11 @@ pub const fn is_safe(address: &str) -> bool {
     false
 }
 
+/// Whether it is a server on this computer. Such a one lets anybody in, for trying things.
+pub fn is_here(address: &str) -> bool {
+    address.starts_with("http://") && is_safe(address)
+}
+
 /// Where the rest begins, if it starts like this.
 const fn after(text: &str, start: &str) -> Option<usize> {
     let (text, start) = (text.as_bytes(), start.as_bytes());
@@ -97,6 +102,7 @@ mod tests {
             "http://localhost",
         ] {
             assert!(is_safe(safe), "{safe}");
+            assert_eq!(is_here(safe), !safe.contains("example"), "{safe}");
         }
         for not in [
             "http://play.example.org",

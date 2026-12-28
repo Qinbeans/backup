@@ -1,24 +1,27 @@
 //! Asking the server.
 
-use std::collections::BTreeMap;
-use std::fs;
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use ureq::Agent;
 use ureq::http::{Method, Request};
 use uuid::Uuid;
 
-use super::messages::{self, Account, Data, End, MOST_BYTES, Stands, Start, State, Ticket};
+use super::account::Known;
+use super::launcher::Launcher;
+use super::messages::{
+    self, Account, Data, End, MOST_BYTES, Session, Stands, Start, State, Ticket,
+};
 use super::version::Version;
 
 /// How long anything may take.
 const CONNECTS: Duration = Duration::from_secs(5);
 const TAKES: Duration = Duration::from_secs(30);
+
+/// So long before a session runs out there is a new one.
+const EARLY: Duration = Duration::from_secs(300);
 
 /// Why there is no answer.
 #[derive(Debug)]
@@ -38,23 +41,64 @@ fn here(error: anyhow::Error) -> Failed {
     Failed::Later(format!("{error:#}"))
 }
 
-/// Who the player is there. It is told to nobody else, and never logged.
-#[derive(Clone, Serialize, Deserialize)]
-struct Known {
-    account: Uuid,
-    token: String,
+/// Who the player is there.
+pub enum Who {
+    /// Whoever has an account of this computer alone, in this file.
+    Here { path: PathBuf, known: Option<Known> },
+    /// Whoever has signed in with the launcher, for as long as the session lasts.
+    SignedIn {
+        launcher: Launcher,
+        session: RefCell<Option<(Session, Instant)>>,
+    },
+}
+
+impl Who {
+    pub fn here(path: PathBuf, address: &str) -> Self {
+        let known = Known::read(&path, address);
+        Self::Here { path, known }
+    }
+
+    pub fn signed_in(launcher: Launcher) -> Self {
+        let session = RefCell::default();
+        Self::SignedIn { launcher, session }
+    }
+
+    fn token(&self) -> Option<String> {
+        match self {
+            Self::Here { known, .. } => known.as_ref().map(|known| known.token.clone()),
+            Self::SignedIn { session, .. } => {
+                let session = session.borrow();
+                session.as_ref().map(|(session, _)| session.token.clone())
+            }
+        }
+    }
+
+    /// The server does not know them any more. Returns whether they can come in again.
+    fn is_out(&self) -> bool {
+        match self {
+            Self::Here { .. } => false,
+            Self::SignedIn { session, .. } => {
+                session.take();
+                true
+            }
+        }
+    }
+}
+
+/// Whether there is still enough of it for all that is said at once.
+fn lasts((session, since): &(Session, Instant)) -> bool {
+    let all = Duration::from_secs(session.lasts.into());
+    since.elapsed() + EARLY.min(all / 2) < all
 }
 
 pub struct Server {
     address: String,
     agent: Agent,
-    /// Accounts by the address of their server, so that none learns the token of another.
-    path: PathBuf,
-    known: Option<Known>,
+    who: Who,
 }
 
 impl Server {
-    pub fn new(address: &str, path: PathBuf) -> Self {
+    pub fn new(address: &str, who: Who) -> Self {
         let config = Agent::config_builder()
             .http_status_as_error(false)
             .https_only(!address.starts_with("http://"))
@@ -65,19 +109,17 @@ impl Server {
             .timeout_global(Some(TAKES))
             .user_agent(concat!("backup/", env!("CARGO_PKG_VERSION")))
             .build();
-        let known = accounts(&path).remove(address);
         Self {
             address: address.into(),
             agent: config.new_agent(),
-            path,
-            known,
+            who,
         }
     }
 
     fn ask<T: DeserializeOwned>(&self, how: Method, path: &str, body: Vec<u8>) -> Answer<T> {
         let address = format!("{}/{path}", self.address);
         let mut request = Request::builder().method(how).uri(address);
-        if let Some(Known { token, .. }) = &self.known {
+        if let Some(token) = self.who.token() {
             request = request.header("authorization", format!("Bearer {token}"));
         }
         let request = request.body(body).map_err(|error| here(error.into()))?;
@@ -89,6 +131,10 @@ impl Server {
             // Or it was updated a moment ago, which is found out the next time.
             code @ (408 | 426 | 429 | 500..=599) => {
                 return Err(Failed::Later(format!("it says {code}")));
+            }
+            // It ran out, or is not known any more. There is a new one the next time.
+            401 if self.who.is_out() => {
+                return Err(Failed::Later("the session is over".into()));
             }
             code => return Err(Failed::No(code)),
         }
@@ -124,16 +170,26 @@ impl Server {
 
     /// Become somebody there, unless the player is already.
     pub fn sign_in(&mut self) -> Answer<()> {
-        if self.known.is_some() {
-            return Ok(());
+        match &mut self.who {
+            Who::Here { known: Some(_), .. } => Ok(()),
+            Who::Here { .. } => {
+                let Account { account, token } = self.post("accounts", Vec::new())?;
+                let new = Known { account, token };
+                if let Who::Here { path, known } = &mut self.who {
+                    new.keep(path, &self.address).map_err(here)?;
+                    *known = Some(new);
+                }
+                Ok(())
+            }
+            Who::SignedIn { launcher, session } => {
+                let session = session.get_mut();
+                if !session.as_ref().is_some_and(lasts) {
+                    let new = launcher.session().map(|new| (new, Instant::now()));
+                    *session = Some(new.ok_or(Failed::Later("no session".into()))?);
+                }
+                Ok(())
+            }
         }
-        let Account { account, token } = self.post("accounts", Vec::new())?;
-        let known = Known { account, token };
-        let mut all = accounts(&self.path);
-        all.insert(self.address.clone(), known.clone());
-        write_secretly(&self.path, &all).map_err(here)?;
-        self.known = Some(known);
-        Ok(())
     }
 
     pub fn data(&self) -> Answer<Data> {
@@ -165,35 +221,67 @@ impl Server {
     }
 }
 
-/// A file that cannot be read is one with nobody in it. It is kept beside the new one.
-fn accounts(path: &Path) -> BTreeMap<String, Known> {
-    let Ok(text) = fs::read(path) else {
-        return BTreeMap::new();
-    };
-    serde_json::from_slice(&text).unwrap_or_else(|_| {
-        // Without its old name it is in nobody's way.
-        let _ = fs::rename(path, path.with_extension("json.broken"));
-        BTreeMap::new()
-    })
-}
+#[cfg(test)]
+mod tests {
+    use std::io::{BufRead, BufReader, Read, Write, pipe};
+    use std::net::TcpListener;
 
-/// Only the player can read it.
-fn write_secretly(path: &Path, all: &BTreeMap<String, Known>) -> Result<()> {
-    let new = path.with_extension("json.new");
-    let written = || -> Result<()> {
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        // One that was left there could be open to others.
-        let _ = fs::remove_file(&new);
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&new)?;
-        file.write_all(&serde_json::to_vec_pretty(all)?)?;
-        file.sync_all()?;
-        Ok(fs::rename(&new, path)?)
-    };
-    written().with_context(|| format!("writing {}", path.display()))
+    use super::*;
+    use crate::online::launcher::Tells;
+
+    /// Answers the first who asks with this, and returns the token they had.
+    fn answer(server: &TcpListener, code: &str, body: &str) -> String {
+        let (mut stream, _) = server.accept().unwrap();
+        let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+        let head: Vec<String> = (lines.by_ref().map(Result::unwrap))
+            .take_while(|line| !line.is_empty())
+            .collect();
+        let long = body.len();
+        write!(
+            stream,
+            "HTTP/1.1 {code} -\r\ncontent-length: {long}\r\nconnection: close\r\n\r\n{body}"
+        )
+        .unwrap();
+        let token = head
+            .iter()
+            .find_map(|line| line.strip_prefix("authorization: Bearer "));
+        token.unwrap_or_default().into()
+    }
+
+    #[test]
+    fn when_a_session_is_over_the_launcher_is_asked_for_another() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (from, mut tell) = pipe().unwrap();
+        let (mut asked, to) = pipe().unwrap();
+        let launcher = Launcher::between(BufReader::new(from), to).unwrap();
+        let mut server = Server::new(&address, Who::signed_in(launcher));
+
+        let launcher = std::thread::spawn(move || {
+            for (token, lasts) in [("one", 3600), ("two", 0), ("three", 3600)] {
+                let mut question = [0; "\n{\"backup\":\"session\"}\n".len()];
+                asked.read_exact(&mut question).unwrap();
+                let token = token.into();
+                let session = Session { token, lasts };
+                Tells::Session(session).write(&mut tell).unwrap();
+            }
+        });
+        let there = std::thread::spawn(move || {
+            [("401", "{}"), ("200", "[]"), ("200", "[]")].map(|(c, b)| answer(&listener, c, b))
+        });
+
+        server.sign_in().unwrap();
+        // It is still good, so nobody is asked again.
+        server.sign_in().unwrap();
+        // Not a no: whatever was to be said is said again.
+        let gone = server.get::<Vec<u8>>("me");
+        assert!(matches!(gone, Err(Failed::Later(_))), "{gone:?}");
+        server.sign_in().unwrap();
+        assert!(server.get::<Vec<u8>>("me").is_ok());
+        // This one ran out by itself.
+        server.sign_in().unwrap();
+        assert!(server.get::<Vec<u8>>("me").is_ok());
+        launcher.join().unwrap();
+        assert_eq!(there.join().unwrap(), ["one", "two", "three"]);
+    }
 }

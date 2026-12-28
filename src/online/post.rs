@@ -15,13 +15,14 @@ use backup_sim::stash::Place as At;
 use uuid::Uuid;
 
 use super::book::Place;
+use super::launcher::Launcher;
 use super::messages::{Data, End, Start, Ticket};
 use super::sender::{self, Word};
-use super::server::Server;
+use super::server::{Server, Who};
 use super::things::{Person, things};
 use super::version::Version;
 use super::waiting::{Raid, Waiting};
-use super::{address, book};
+use super::{account, address, book};
 use crate::logging::events;
 use crate::storage::file;
 use crate::storage::stash::Locker;
@@ -71,22 +72,29 @@ impl Drop for Keeper {
 
 impl Keeper {
     /// Talk to the server that the game was built for, if there is one. `folder` is where the
-    /// player's files are. This is not worth not playing for, so if it fails it is only logged.
-    pub fn open(folder: &Path) -> Self {
+    /// player's files are. Without the launcher nobody has signed in, and then only a server on
+    /// this computer is talked to. This is not worth not playing for, so if it fails it is only
+    /// logged.
+    pub fn open(folder: &Path, launcher: Option<Launcher>) -> Self {
         let Some(address) = address::ADDRESS else {
             return Self::default();
         };
-        Self::start(address, folder).unwrap_or_else(|error| {
+        let who = match launcher {
+            Some(launcher) => Who::signed_in(launcher),
+            None if address::is_here(address) => Who::here(folder.join(account::FILE), address),
+            None => return Self::default(),
+        };
+        Self::start(address, folder, who).unwrap_or_else(|error| {
             file::failed(&error);
             Self::default()
         })
     }
 
-    fn start(address: &str, folder: &Path) -> Result<Self> {
+    fn start(address: &str, folder: &Path, who: Who) -> Result<Self> {
         let waiting = Waiting::new(folder.join("raids"));
         let (ticket, apart) = (Arc::default(), Arc::default());
         let sender = sender::Sender {
-            server: Server::new(address, folder.join("account.json")),
+            server: Server::new(address, who),
             waiting: waiting.clone(),
             ticket: Arc::clone(&ticket),
             apart: Arc::clone(&apart),

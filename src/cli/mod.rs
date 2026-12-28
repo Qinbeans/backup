@@ -13,6 +13,7 @@ use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::online::Keeper;
+use crate::online::launcher::Launcher;
 use crate::raid::{self, Appears, Hurt, Loading, Script, Setup, Start};
 use crate::splash;
 use crate::stage::Stage;
@@ -88,6 +89,10 @@ pub struct Cli {
     /// everything, it is a beginner without this
     #[arg(long, value_name = "N")]
     experience: Option<u32>,
+    /// The launcher does this: signing in is up to it, and it is asked on the standard output and
+    /// answers on the standard input
+    #[arg(long, hide = true)]
+    from_launcher: bool,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -285,7 +290,8 @@ impl Cli {
         // Only what is kept here is worth telling anybody. Dropped last, when all is said.
         let is_kept = self.stash == Owned::Saved && self.experience.is_none();
         let folder = is_kept.then(paths::share).transpose().unwrap_or_default();
-        let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder));
+        let launcher = self.from_launcher.then(Launcher::open).transpose()?;
+        let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder, launcher));
         let stage = Stage::new(
             (&app, screen),
             store,
@@ -389,6 +395,12 @@ mod tests {
         assert!(start("1,2,3,4,5,6").is_err());
         assert!(start("1,2,3").is_err());
         assert!(start("1,2,3,nan").is_err());
+    }
+
+    #[test]
+    fn the_launcher_starts_it_with_a_flag_that_there_is() {
+        let read = Cli::parse_from(["backup", crate::online::launcher::FLAG]);
+        assert!(read.from_launcher);
     }
 
     #[test]
