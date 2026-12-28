@@ -4,8 +4,7 @@
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
-use backup_sim::player::HEARD;
-use backup_sim::player::Stage;
+use backup_sim::player::{HEARD, Mode, Stage};
 use backup_sim::protocol::{Did, Event, Pace, Snapshot, Why};
 use backup_sim::utils::vec3::Vec3;
 
@@ -91,19 +90,20 @@ pub struct Sounding {
     pub shells: bool,
 }
 
-/// What is heard while hands do something.
-fn during(stage: Stage, by_hand: bool) -> &'static [(&'static str, At)] {
+/// What is heard while hands do something. As semi-automatic, `stays`, a pump does not move, and the bolt
+/// is let go instead.
+fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, At)] {
     use At::{AfterStart, BeforeEnd};
     match stage {
         Stage::MagazineOut => &[("magazine_out", AfterStart(50))],
         Stage::MagazineIn => &[("magazine_in", BeforeEnd(132))],
         // Only those with a charging handle have the first of these.
-        Stage::SlideForward => &[
+        Stage::Pump if !stays => &[("pump", AfterStart(100))],
+        Stage::SlideForward | Stage::Pump => &[
             ("slide_back", BeforeEnd(204)),
             ("slide_forward", BeforeEnd(50)),
         ],
         Stage::Shell => &[("shell_in", BeforeEnd(128))],
-        Stage::Pump => &[("pump", AfterStart(100))],
         Stage::Check | Stage::Count | Stage::Chamber if by_hand => &[("look_over", AfterStart(50))],
         // Drawn back, and let go of gently.
         Stage::Chamber => &[
@@ -363,7 +363,7 @@ impl Cues {
                 };
                 doing.done == at.clamp(1.min(last), last)
             };
-            let due = during(doing.stage, by_hand).iter();
+            let due = during(doing.stage, by_hand, hands.mode() == Some(Mode::Semi)).iter();
             cues.extend(due.filter(|(_, at)| is_now(at)).map(|(name, _)| gun(name)));
         }
         self.waiting.retain(|&(due, cue)| {
@@ -493,6 +493,26 @@ mod tests {
             let count = heard.iter().filter(|heard| **heard == name).count();
             assert_eq!(count, expected, "{name} in {heard:?}");
         }
+    }
+
+    /// It throws its shells by itself then, and only its bolt is let go once it is loaded again.
+    #[test]
+    fn a_shotgun_on_semi_is_not_pumped() {
+        let semi = Command {
+            mode: true,
+            ..NOTHING
+        };
+        let shots = [[(FIRE, 5), (NOTHING, 40)]; 6].concat();
+        let held = [
+            vec![(NOTHING, 60), (semi, 1), (NOTHING, 40)],
+            shots,
+            vec![(RELOAD, 5), (NOTHING, 80), (RELOAD, 5), (NOTHING, 300)],
+        ];
+        let heard = names(&hear(["weapons/bernard", "weapons/add"], &held.concat()));
+        let count = |name| heard.iter().filter(|heard| **heard == name).count();
+        assert_eq!((count("fire"), count("pump")), (5, 0), "{heard:?}");
+        assert_eq!((count("slide_back"), count("slide_forward")), (1, 1));
+        assert_eq!(count("shell"), 5);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use backup_sim::STEP;
-use backup_sim::player::{Hands, Magazine, Stage};
+use backup_sim::player::{Hands, Loaded, Magazine, Mode, Stage};
 
 use super::carry::eased;
 use crate::content::models::{Clip, Piece, Placed, Shape};
@@ -14,6 +14,8 @@ const HELD: u16 = 5;
 const MAGAZINE_OUT: &str = "magazine_out";
 const MAGAZINE_IN: &str = "magazine_in";
 const SLIDE_FORWARD: &str = "slide_forward";
+/// The clip and the piece of a pump that is worked by hand. A gun without them has none.
+const PUMP: &str = "pump";
 
 /// Voxels that a magazine goes further down than in its clip, and the seconds of the clip
 /// before and after that. It has to be out of sight where one takes the place of another,
@@ -32,6 +34,8 @@ const AJAR: f32 = 0.5;
 pub struct Motion {
     /// The slide is locked back.
     open: bool,
+    /// How it fires.
+    mode: Option<Mode>,
     clip: Option<Moment>,
     /// The one that can be seen, if there is any.
     pub magazine: Option<Magazine>,
@@ -52,6 +56,7 @@ struct Moment {
 enum Kind {
     Fire,
     Reload,
+    Pump,
     Check,
     Count,
     Chamber,
@@ -71,12 +76,16 @@ impl Motion {
     /// `fired` is the number of steps since the last shot from this gun, and whether that
     /// left the slide back. `doing` is what hands do with it, and how much of that is done.
     pub fn of(hands: &Hands, fired: Option<(u64, bool)>, doing: Option<(Stage, f32)>) -> Self {
-        let open = hands.loaded(hands.out()).is_some_and(|l| !l.chambered);
+        // An empty shell stays in the barrel until the pump is worked.
+        let is_open = |loaded: Loaded| !loaded.chambered && !loaded.spent;
+        let open = hands.loaded(hands.out()).is_some_and(is_open);
+        let mode = hands.mode();
         Self {
             open,
+            mode,
             clip: doing
-                .and_then(|(stage, part)| handling(stage, part, open))
-                .or_else(|| firing(fired?)),
+                .and_then(|(stage, part)| handling(stage, part, open, mode))
+                .or_else(|| firing(fired?, mode)),
             magazine: hands.magazine(),
             position: hands.position(),
         }
@@ -90,9 +99,20 @@ impl Motion {
         self.kind() == Some(Kind::Reload)
     }
 
+    /// A shell goes into the barrel, and the pump stays still: the bolt is let go by its handle.
+    pub fn closes_bolt(&self) -> bool {
+        self.kind() == Some(Kind::Pump) && self.mode == Some(Mode::Semi)
+    }
+
+    pub fn is_semi(&self) -> bool {
+        self.mode == Some(Mode::Semi)
+    }
+
     /// Whether it is the same movement as before, only later.
     pub fn goes_on_from(&self, before: &Self) -> bool {
-        self.kind() == before.kind()
+        // At rest, a bolt that is back goes home when the pump is to be worked from then on.
+        let rests = || (self.open, self.mode) == (before.open, before.mode);
+        self.kind() == before.kind() && (self.kind().is_some() || rests())
     }
 
     fn kind(&self) -> Option<Kind> {
@@ -106,11 +126,14 @@ impl Motion {
             let clip = gun.clip(moment.clip).ok()?;
             Some((clip, seconds(gun, moment).ok()?))
         });
-        let fired = gun.clip("fire_last").ok().filter(|_| self.open);
+        // A pump and its bolt move together, so that is only back where the pump is not used.
+        let open = self.open && (self.mode == Some(Mode::Semi) || gun.clip(PUMP).is_err());
+        let fired = gun.clip("fire_last").ok().filter(|_| open);
         let sunk = now.map_or(0.0, |(clip, at)| sunk(clip, at));
         let place = |piece: &Piece| {
             let moved = match self.clip.map(|moment| moment.when) {
-                Some(When::Ajar(part)) => ajar(gun, &piece.name, part),
+                // If it is open already, it only has to be looked at.
+                Some(When::Ajar(part)) if !open => ajar(gun, &piece.name, part, self.mode),
                 _ => now.and_then(|(clip, at)| clip.moved(&piece.name, at)),
             };
             let open = || fired.and_then(|clip| clip.moved(&piece.name, clip.seconds()));
@@ -140,12 +163,16 @@ impl Motion {
 
 /// The clip runs at its own pace. It is so short that it would hardly be seen otherwise, so
 /// it begins in its middle: the slide is back at once.
-fn firing((steps, last): (u64, bool)) -> Option<Moment> {
+fn firing((steps, last): (u64, bool), mode: Option<Mode>) -> Option<Moment> {
     let steps = u16::try_from(steps)
         .ok()
         .filter(|steps| *steps < HELD * 2)?;
     Some(Moment {
-        clip: if last { "fire_last" } else { "fire" },
+        clip: match (mode, last) {
+            (Some(Mode::Pump), _) => "fire_pump",
+            (_, true) => "fire_last",
+            (_, false) => "fire",
+        },
         kind: Kind::Fire,
         when: When::Fired(steps),
     })
@@ -160,15 +187,13 @@ fn sunk(clip: &Clip, at: f32) -> f32 {
     SINKS * near * near * (3.0 - 2.0 * near)
 }
 
-fn handling(stage: Stage, part: f32, open: bool) -> Option<Moment> {
+fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<Moment> {
     let reload = if open { "reload_empty" } else { "reload" };
     let (clip, from, to) = match stage {
         Stage::MagazineOut => (reload, None, Some(MAGAZINE_OUT)),
         Stage::MagazineIn => (reload, Some(MAGAZINE_OUT), Some(MAGAZINE_IN)),
         Stage::SlideForward => ("reload_empty", Some(MAGAZINE_IN), Some(SLIDE_FORWARD)),
         Stage::Check | Stage::Count => ("check_magazine", None, None),
-        // There is nothing to open any more.
-        Stage::Chamber if open => return None,
         Stage::Chamber => {
             return Some(Moment {
                 clip: "reload_empty",
@@ -176,14 +201,17 @@ fn handling(stage: Stage, part: f32, open: bool) -> Option<Moment> {
                 when: When::Ajar(peeking(part)),
             });
         }
+        Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
+        Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
-        Stage::Shell | Stage::Pump | Stage::LookOver => return None,
+        Stage::Shell | Stage::LookOver => return None,
     };
     Some(Moment {
         clip,
         kind: match stage {
             Stage::Check => Kind::Check,
             Stage::Count => Kind::Count,
+            Stage::Pump => Kind::Pump,
             _ => Kind::Reload,
         },
         when: When::Between(from, to, part),
@@ -197,16 +225,20 @@ fn peeking(part: f32) -> f32 {
 }
 
 /// Where a piece is that closes a gun, when that is held open a little.
-fn ajar(gun: &Shape, piece: &str, part: f32) -> Option<Placed> {
+fn ajar(gun: &Shape, piece: &str, part: f32, mode: Option<Mode>) -> Option<Placed> {
     const LOOKS: u8 = 16;
-    if !["slide", "bolt", "charging_handle"].contains(&piece) {
+    if !["slide", "bolt", "charging_handle", PUMP].contains(&piece) {
         return None;
     }
-    let clip = gun.clip("reload_empty").ok()?;
-    let (from, to) = (
-        clip.marker(MAGAZINE_IN).ok()?,
-        clip.marker(SLIDE_FORWARD).ok()?,
-    );
+    let (clip, from, to) = if gun.clip(PUMP).is_err() {
+        let clip = gun.clip("reload_empty").ok()?;
+        let to = clip.marker(SLIDE_FORWARD).ok()?;
+        (clip, clip.marker(MAGAZINE_IN).ok()?, to)
+    } else {
+        let by_bolt = mode == Some(Mode::Semi);
+        let clip = gun.clip(if by_bolt { "close" } else { PUMP }).ok()?;
+        (clip, 0.0, clip.seconds())
+    };
     let at = |n| from + (to - from) * f32::from(n) / f32::from(LOOKS);
     let all = (0..=LOOKS).filter_map(|n| clip.moved(piece, at(n)));
     let back = all.max_by(|a, b| a.by.length().total_cmp(&b.by.length()))?;
@@ -237,13 +269,16 @@ fn seconds(gun: &Shape, Moment { clip, when, .. }: Moment) -> Result<f32> {
 
 /// Whether a gun that has clips has every one, with every marker, that it takes.
 pub fn check(gun: &Shape) -> Result<()> {
-    for (clip, markers) in [
-        ("fire", &[][..]),
-        ("fire_last", &[]),
-        ("check_magazine", &[]),
+    let fires = [("fire", &[][..]), ("fire_last", &[])];
+    let by_hand = [("fire_pump", &[][..]), (PUMP, &[]), ("close", &[])];
+    let by_magazine = [
+        ("check_magazine", &[][..]),
         ("reload", &[MAGAZINE_OUT, MAGAZINE_IN]),
         ("reload_empty", &[MAGAZINE_OUT, MAGAZINE_IN, SLIDE_FORWARD]),
-    ] {
+    ];
+    let has_pump = gun.pieces.iter().any(|piece| piece.name == PUMP);
+    let loads = if has_pump { by_hand } else { by_magazine };
+    for (clip, markers) in fires.into_iter().chain(loads) {
         let clip = gun.clip(clip)?;
         markers
             .iter()
@@ -334,7 +369,8 @@ mod tests {
         let after = |steps, last| {
             slide(Motion {
                 open: last,
-                clip: firing((steps, last)),
+                clip: firing((steps, last), None),
+                mode: None,
                 magazine: None,
                 position: 0,
             })
@@ -347,7 +383,7 @@ mod tests {
         // The next shot of the SMG9 comes after four steps.
         let bolt = |steps| {
             let motion = Motion {
-                clip: firing((steps, false)),
+                clip: firing((steps, false), None),
                 ..Motion::default()
             };
             back("weapons/smg9", "bolt", motion)
@@ -360,27 +396,33 @@ mod tests {
 
     #[test]
     fn a_gun_is_opened_a_little_to_look_into_it() {
-        let at = |gun, piece, part, open| {
+        let at = |gun, piece, part, open, mode| {
             let motion = Motion {
                 open,
-                clip: handling(Stage::Chamber, part, open),
+                clip: handling(Stage::Chamber, part, open, mode),
+                mode,
                 ..Motion::default()
             };
             back(gun, piece, motion)
         };
-        for (gun, piece, far) in [
-            ("weapons/g9", "slide", 16.0),
-            ("weapons/smg9", "bolt", 20.0),
-            ("weapons/smg9", "charging_handle", 34.0),
-            ("weapons/mk4", "bolt", 34.0),
-            ("weapons/saba", "bolt", 34.0),
+        let (semi, pump) = (Some(Mode::Semi), Some(Mode::Pump));
+        for (gun, piece, mode, far) in [
+            ("weapons/g9", "slide", semi, 16.0),
+            ("weapons/smg9", "bolt", semi, 20.0),
+            ("weapons/smg9", "charging_handle", semi, 34.0),
+            ("weapons/mk4", "bolt", semi, 34.0),
+            ("weapons/saba", "bolt", semi, 34.0),
+            ("weapons/bernard", "pump", pump, 28.0),
+            ("weapons/bernard", "pump", semi, 0.0),
+            ("weapons/add", "pump", pump, 24.0),
         ] {
-            assert_eq!(at(gun, piece, 0.0, false), 0.0);
-            assert!((at(gun, piece, 0.5, false) - far * AJAR).abs() < 1.0);
-            assert_eq!(at(gun, piece, 1.0, false), 0.0);
+            assert_eq!(at(gun, piece, 0.0, false, mode), 0.0);
+            let open = at(gun, piece, 0.5, false, mode);
+            assert!((open - far * AJAR).abs() < 1.0, "{gun} {piece}: {open}");
+            assert_eq!(at(gun, piece, 1.0, false, mode), 0.0);
         }
         // It is open already.
-        assert_eq!(at("weapons/g9", "slide", 0.5, true), 16.0);
+        assert_eq!(at("weapons/g9", "slide", 0.5, true, semi), 16.0);
     }
 
     #[test]
@@ -388,6 +430,7 @@ mod tests {
         let at = |to, part| {
             slide(Motion {
                 open: true,
+                mode: None,
                 clip: Some(Moment {
                     clip: "reload_empty",
                     kind: Kind::Reload,
@@ -399,5 +442,58 @@ mod tests {
         };
         assert_eq!((at(MAGAZINE_OUT, 1.0), at(MAGAZINE_IN, 1.0)), (16.0, 16.0));
         assert_eq!(at(SLIDE_FORWARD, 1.0), 0.0);
+    }
+
+    /// Worked by hand, all goes back and home again together. As semi-automatic, the pump stays
+    /// where it is, and the bolt stays back once nothing is left.
+    #[test]
+    fn a_pump_only_moves_when_it_is_worked() {
+        for (gun, far) in [("weapons/bernard", 28.0), ("weapons/add", 24.0)] {
+            let furthest = |piece: &str, mode, clip: &dyn Fn(f32) -> Option<Moment>| {
+                let at = |part: u8| {
+                    let clip = clip(f32::from(part) / 100.0);
+                    let motion = Motion {
+                        clip,
+                        mode: Some(mode),
+                        ..Motion::default()
+                    };
+                    back(gun, piece, motion)
+                };
+                assert!(at(0).abs() < 0.01 || mode == Mode::Semi, "{gun}");
+                assert!(at(100).abs() < 0.01, "{gun}");
+                (0..=100).map(at).fold(f32::MIN, f32::max)
+            };
+            let worked = |mode| move |part| handling(Stage::Pump, part, false, Some(mode));
+            let pumped = |piece| furthest(piece, Mode::Pump, &worked(Mode::Pump));
+            assert_eq!(pumped("pump"), far);
+            assert!(pumped("bolt") > 10.0);
+            let closed = |piece| furthest(piece, Mode::Semi, &worked(Mode::Semi));
+            assert_eq!(closed("pump"), 0.0);
+            assert!(closed("bolt") > 10.0);
+            let after = |piece, mode, last| {
+                let motion = Motion {
+                    open: last && mode == Mode::Semi,
+                    clip: firing((0, last), Some(mode)),
+                    mode: Some(mode),
+                    ..Motion::default()
+                };
+                back(gun, piece, motion)
+            };
+            for last in [false, true] {
+                assert!(after("bolt", Mode::Semi, last) > 10.0);
+                assert_eq!(after("bolt", Mode::Pump, last), 0.0);
+                assert_eq!(after("pump", Mode::Semi, last), 0.0);
+            }
+            let rests = |mode| {
+                let motion = Motion {
+                    open: true,
+                    mode: Some(mode),
+                    ..Motion::default()
+                };
+                back(gun, "bolt", motion)
+            };
+            assert!(rests(Mode::Semi) > 10.0);
+            assert_eq!(rests(Mode::Pump), 0.0);
+        }
     }
 }

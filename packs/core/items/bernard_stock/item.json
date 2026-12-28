@@ -1,0 +1,8 @@
+{
+  "id": "bernard_stock",
+  "name": "Bernard stock",
+  "description": "The stock that the Bernard comes with. Without one it kicks much harder.",
+  "price": 150,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:bernard", "piece": "stock"}
+}

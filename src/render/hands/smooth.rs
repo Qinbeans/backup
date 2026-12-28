@@ -2,6 +2,8 @@
 //! are played for every gun, a frame for every step, and what is shown is compared from
 //! frame to frame.
 
+use std::collections::BTreeSet;
+
 use backup_sim::STEP;
 use backup_sim::health::{Limb, Medicine};
 use backup_sim::injuries::Sway;
@@ -670,4 +672,60 @@ fn no_muzzle_goes_into_a_wall() {
         }
         assert!(nearest < 0.35, "{gun:?} came no nearer than {nearest} m");
     });
+}
+
+/// The pieces of a gun that a hand goes into.
+fn gone_into<'a>(plan: &'a Plan, carried: &Carried, hand: &Hand) -> BTreeSet<&'a str> {
+    let shape = arms::posed("bare_hands", hand.pose).unwrap();
+    let (wrist, fingers) = (shape.point("wrist").unwrap(), &shape.pieces[0].model);
+    let grip = plan.shape.point("grip").unwrap();
+    let [wide, high, long] = fingers.size();
+    let across = (0..wide).flat_map(|x| (0..high).map(move |y| (x, y)));
+    let cells = across.flat_map(|(x, y)| (0..long).map(move |z| [x, y, z]));
+    let solid: Vec<_> = cells
+        .filter(|cell| fingers.at(*cell).is_some())
+        .map(|cell| {
+            let [x, y, z] = std::array::from_fn(|i| (cell[i] as f32 + 0.5 - wrist[i]) * COARSE);
+            hand.wrist.put(Vec3::new(x, y, z))
+        })
+        .collect();
+    let pieces = plan.shape.pieces.iter().zip(&carried.placed);
+    let into = pieces.filter(|(piece, placed)| {
+        let at = in_hand(&plan.shape, carried.held, **placed);
+        Belongs::of(piece).is_seen(carried.magazine)
+            && solid.iter().any(|seen| {
+                let Vec3 { x, y, z } = at.turn.back().turn(*seen - at.by) * (1.0 / VOXEL);
+                let whole = [x + grip[0], y + grip[1], z + grip[2]];
+                let cell = std::array::from_fn(|i| whole[i].floor() as i32 - piece.at[i]);
+                piece.model.at(cell).is_some()
+            })
+    });
+    into.map(|(piece, _)| piece.name.as_str()).collect()
+}
+
+/// The left hand holds a pump as it does at rest while that goes back and forth, and does
+/// not go into the gun on the way.
+#[test]
+fn the_hand_at_a_pump_goes_with_it() {
+    let wrists = arms::wrists().unwrap();
+    for (gun, far) in [("weapons/bernard", 0.07), ("weapons/add", 0.06)] {
+        let gun = kit::Gun::new(gun);
+        let plan = Plan::new(&gun).unwrap();
+        let pump = plan.shape.piece_with("support").unwrap();
+        assert_eq!(plan.shape.pieces[pump].name, "pump");
+        let holds = plan.point("support").unwrap() + wrists[Pose::Guard as usize];
+        let mut grasp = Grasp::default();
+        let mut furthest: f32 = 0.0;
+        let frames = play(&gun, &plan, &[(5, fire), (7, nothing), (60, nothing)]);
+        for (step, Frame { carried, now, .. }) in frames.iter().enumerate() {
+            let [_, left] = grasp.follow(&plan, &wrists, carried, now, STEP).hands;
+            let on = in_hand(&plan.shape, carried.held, carried.placed[pump]);
+            let held = on.turn.back().turn(left.wrist.by - on.by);
+            assert!((held - holds).length() < 0.0001, "{gun:?}, step {step}");
+            let into = gone_into(&plan, carried, &left);
+            assert!(into.is_empty(), "{gun:?}, step {step}: {into:?}");
+            furthest = furthest.max(carried.placed[pump].by.z * VOXEL);
+        }
+        assert!((furthest - far).abs() < 0.001, "{gun:?}: {furthest}");
+    }
 }

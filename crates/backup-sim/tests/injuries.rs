@@ -133,6 +133,8 @@ const STILL: Command = Command {
     mode: false,
     reload: false,
     look_over: false,
+    count: false,
+    chamber: false,
     light: false,
     weapon: 0,
 };
