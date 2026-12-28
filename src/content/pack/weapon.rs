@@ -485,6 +485,7 @@ impl Weapon {
             seen: (seen * 100.0).round() as u16,
             grip: 0,
             barrel: 0,
+            grams: 0,
             is_whole: self.needs.iter().all(|place| fitted.contains_key(place)),
             fold: fitted.values().find_map(|item| Some(item.folds?.rules())),
         })

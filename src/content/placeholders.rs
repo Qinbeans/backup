@@ -1313,6 +1313,14 @@ fn things() -> impl Iterator<Item = &'static Thing> {
     packs.into_iter().flatten()
 }
 
+/// What a gun without anything on it weighs, or something that goes on one, by its folder in the
+/// core pack.
+pub fn grams(model: &str) -> u32 {
+    let mut things = things();
+    let found = things.find(|thing| thing.model == Some(model));
+    found.map_or(0, |thing| thing.grams)
+}
+
 fn thing(kind: &str) -> Option<&'static Thing> {
     things().find(|thing| thing.id == kind)
 }

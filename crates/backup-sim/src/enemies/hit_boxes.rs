@@ -25,6 +25,9 @@ pub struct Guard {
     pub rating: u8,
 }
 
+/// What a blow does to a head, in percent. Also the heaviest gun takes two for a bare one.
+const STUNS: u16 = 110;
+
 /// Of what pierces more than that, only this part of the share is stopped.
 const PIERCED: u32 = 5;
 
@@ -122,6 +125,21 @@ impl HitBox {
         }
     }
 
+    /// The same for a blow with something blunt.
+    pub(crate) fn club(&self, health: &mut Health, side: Side, damage: u16) -> Wound {
+        let damage = damage.saturating_mul(self.times.into());
+        let damage = match self.limb {
+            Limb::Head => (u32::from(damage) * u32::from(STUNS) / 100) as u16,
+            _ => damage,
+        };
+        let stopped = self.guard.map_or(0, |guard| guard.stopped(damage, 0));
+        let wound = health.club(self.limb, side, damage - stopped);
+        Wound {
+            stopped: wound.stopped + stopped,
+            ..wound
+        }
+    }
+
     /// How far it is to it.
     fn reached(&self, from: Vec3, direction: Vec3) -> Option<f32> {
         let (mut enters, mut leaves) = (0.0f32, f32::INFINITY);
@@ -210,5 +228,14 @@ mod tests {
         assert_eq!(hurt(plate, 20), (8, 32));
         assert_eq!(hurt(plate, 41), (34, 6));
         assert_eq!(hurt(HitBox { times: 3, ..part }, 0), (120, 0));
+        let club = |hit_box: HitBox| {
+            let wound = hit_box.club(&mut Health::default(), Side::Front, 30);
+            (wound.damage, wound.stopped)
+        };
+        let head = HitBox {
+            limb: Limb::Head,
+            ..part
+        };
+        assert_eq!([part, plate, head].map(club), [(30, 0), (6, 24), (33, 0)]);
     }
 }

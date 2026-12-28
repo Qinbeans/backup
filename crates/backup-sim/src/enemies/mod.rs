@@ -55,6 +55,8 @@ pub struct Enemy {
     pub since_shot: u16,
     /// Steps until it can charge again.
     rests: u16,
+    /// Steps since a blow made it stagger.
+    reeled: u16,
 }
 
 impl Enemy {
@@ -78,6 +80,7 @@ impl Enemy {
             fired: 0,
             since_shot: u16::MAX,
             rests: 0,
+            reeled: u16::MAX,
         }
     }
 
@@ -186,6 +189,28 @@ impl Enemy {
         }
     }
 
+    /// Take in a blow that pushes this hard. It throws whoever is not too big for that off
+    /// balance, but not again at once: then they are ready for it.
+    pub(crate) fn reel(&mut self, pushes: u16) {
+        if self.is_dead() {
+            return;
+        }
+        self.knows = behaviour::REMEMBERS;
+        if self.health.is_dead() {
+            self.become_(Mood::Dead);
+        } else if pushes >= self.kind.staggers && !self.is_shaken() {
+            self.become_(Mood::Recovering);
+            self.reeled = 0;
+        } else if pushes >= self.kind.flinches {
+            self.flinching = 8;
+        }
+    }
+
+    /// Whether a blow threw it off balance a moment ago.
+    pub(super) fn is_shaken(&self) -> bool {
+        self.reeled < behaviour::SHAKEN
+    }
+
     /// Everything about it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let Self {
@@ -207,6 +232,7 @@ impl Enemy {
             fired,
             since_shot,
             rests,
+            reeled,
         } = self;
         let floats = [position, goal, next].into_iter();
         let floats = floats
@@ -215,7 +241,7 @@ impl Enemy {
         let small = [facing.0, *mood as u16, *since, *knows, *flinching];
         let small = small
             .into_iter()
-            .chain([u16::from(*fired), *since_shot, *rests]);
+            .chain([u16::from(*fired), *since_shot, *rests, *reeled]);
         floats
             .map(f32::to_bits)
             .chain(small.map(u32::from))

@@ -6,7 +6,7 @@ use crate::enemies::Enemy;
 use crate::health::Side;
 use crate::level::Level;
 use crate::player::Shot;
-use crate::protocol::{Command, Did, Event, Kick};
+use crate::protocol::{Command, Did, Event, Harm, Kick};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -170,6 +170,7 @@ pub fn fly(
                         at,
                         wound,
                         weak: part.is_weak(),
+                        how: Harm::Shot,
                     }
                 }
                 None => Event::Struck { hit },

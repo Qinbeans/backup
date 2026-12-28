@@ -73,6 +73,16 @@ to 10.
   gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
   Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
   begins ready to fire.
+- **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
+  for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
+  seconds for a light gun and 0.6 for a heavy one. It does 25 to 31 by weight, a tenth more to a head, and
+  so it takes two on a bare head, three or four on a bare chest and four or five on a plated one. Armour stops 40 percent of a
+  blow and wears by a fifth of it. Whoever is hit staggers for half a second, shoots
+  badly for 1.7 in all, and does not stagger again before that is over; bosses take no notice. Each costs a sixth of
+  one's breath, a heavy gun more, and without breath it takes half as long again and does half as much.
+  It breaks off aiming, looks and reloads, and waits for a shotgun to be pumped. It works
+  on stairs, in a crouch and in a jump, but not while lying down ("Not while lying down"). A swing is heard
+  as far as a step in a crouch, and a hit as far as somebody running, which is little beside a shot.
 - **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
   up, just as far as it has to, so that it never goes through anything. A long one needs more
   room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser
@@ -551,9 +561,12 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 
 Dots have their true size, in minutes of angle (MOA): 1 MOA covers 3 cm at 100 metres. A small dot hides
 less of what one aims at, a large one is found faster. The size is in the details of each optic, in the
-stash and at the trader's. V sets the optic, also while aiming, with the left hand; a shot breaks it off.
+stash and at the trader's, and so is whether it zooms and how far. X sets the optic, also while aiming, with
+the left hand; a shot breaks it off. The wheel does the same while aiming, up for closer or brighter, and
+stops at both ends, while X goes round. The first three times that one aims with such an optic, a line in the
+corner says so.
 
-| Optic | Dot | V |
+| Optic | Dot | X or the wheel |
 | --- | --- | --- |
 | Maelstrom sparq | 2 MOA | bright, dim |
 | Red dot | 3.25 MOA | bright, dim |

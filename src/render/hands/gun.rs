@@ -10,7 +10,7 @@ use super::dot::{Dot, Eye, Through};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL};
-use crate::content::kit;
+use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
 use crate::render::view::vector;
 
@@ -147,6 +147,11 @@ impl Gun {
     pub fn through(&self, setting: u8, aimed: f32) -> Through {
         let dot = self.dot.as_ref();
         dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))
+    }
+
+    /// What is seen in the glass of its sight, if there is any.
+    pub fn dot(&self) -> Option<&pack::Dot> {
+        self.plan.dot.as_ref()
     }
 
     /// What there is to say when its sight was set in this way.

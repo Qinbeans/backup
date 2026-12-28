@@ -1,5 +1,6 @@
 //! Firing, loading, checking what is loaded and looking a gun over.
 
+use super::striking::Strength;
 use super::weapon::{Loading, Mode, Recoil, Weapon};
 use super::{Hands, Loaded, Magazine, Pressed, Shot, TUBE};
 use crate::protocol::{Command, Event, Why};
@@ -38,6 +39,8 @@ pub enum Stage {
     Adjust,
     /// The stock is folded, or opened again.
     Fold,
+    /// Somebody is struck with it.
+    Strike,
 }
 
 impl Stage {
@@ -51,12 +54,13 @@ impl Stage {
             | Self::Count
             | Self::Chamber
             | Self::Adjust
-            | Self::Fold => false,
+            | Self::Fold
+            | Self::Strike => false,
         }
     }
 
     fn only_looks(self) -> bool {
-        !self.loads() && self != Self::Pump
+        !self.loads() && !matches!(self, Self::Pump | Self::Strike)
     }
 }
 
@@ -169,7 +173,11 @@ impl Hands {
     /// Whether there is something to be done with the gun, for which it cannot be lowered.
     pub(crate) fn is_busy(&self) -> bool {
         let does = self.doing.is_some_and(|doing| !doing.stage.only_looks());
-        does || self.waiting || self.tapped || self.burst > 0 || self.held == CHECK_AFTER
+        does || self.waiting
+            || self.tapped
+            || self.wound_up
+            || self.burst > 0
+            || self.held == CHECK_AFTER
     }
 
     /// Do with the weapon what the command says. `ready` is whether it is out.
@@ -188,6 +196,7 @@ impl Hands {
             chamber,
             adjust,
             fold,
+            strike,
         } = self.before;
         self.before = Pressed {
             fire: command.fire,
@@ -198,8 +207,12 @@ impl Hands {
             chamber: command.chamber,
             adjust: command.adjust,
             fold: command.fold,
+            strike: command.strike,
         };
         self.waiting |= command.fire && !fire;
+        // One that comes near the end of another follows it.
+        let too_soon = self.is_striking() && self.doing.is_some_and(|d| d.done < d.lands());
+        self.wound_up |= command.strike && !strike && !too_soon;
         self.cooling = self.cooling.saturating_sub(1);
         self.settling = self.settling.saturating_sub(1);
         let above = self.recovering;
@@ -207,10 +220,10 @@ impl Hands {
         self.press(command);
 
         let Some(weapon) = self.weapon(self.out) else {
-            if self.waiting || self.tapped {
+            if self.waiting || self.tapped || self.wound_up {
                 events.push(Event::Refused { why: Why::NoWeapon });
             }
-            (self.waiting, self.tapped) = (false, false);
+            (self.waiting, self.tapped, self.wound_up) = (false, false, false);
             return None;
         };
         if !ready {
@@ -226,6 +239,15 @@ impl Hands {
             let why = Why::NothingToSet;
             events.push(Event::Refused { why });
         }
+        self.turn(command, &weapon);
+        if self.wound_up && self.strength == Strength::Lying {
+            self.wound_up = false;
+            events.push(Event::Refused { why: Why::Lying });
+        }
+        let stage = self.doing.map(|doing| doing.stage);
+        if self.wound_up && stage.is_some_and(|stage| stage.only_looks() || stage.loads()) {
+            self.break_off();
+        }
         let folds = command.fold && !fold;
         if folds && weapon.fold.is_none() {
             let why = Why::NothingToFold;
@@ -236,7 +258,10 @@ impl Hands {
             (command.look_over && !look_over, Stage::LookOver),
             (command.count && !count, Stage::Count),
             (command.chamber && !chamber, Stage::Chamber),
-            (adjusts && weapon.settings > 1, Stage::Adjust),
+            (
+                (adjusts && weapon.settings > 1) || self.turning != 0,
+                Stage::Adjust,
+            ),
             (folds && weapon.fold.is_some(), Stage::Fold),
         ];
         let look = look.into_iter().rev().find(|(is, _)| *is);
@@ -256,12 +281,26 @@ impl Hands {
         shot
     }
 
+    /// Take in how far the sight is turned beside the key for it, as long as there is another
+    /// setting that way.
+    fn turn(&mut self, command: &Command, weapon: &Weapon) {
+        if !command.aiming || self.is_striking() {
+            self.turning = 0;
+            return;
+        }
+        let set = self.inside().set;
+        let wanted = self.turning.saturating_add(command.turn.signum());
+        let wanted = turned(set, wanted, weapon.settings.max(1));
+        self.turning = (i16::from(wanted) - i16::from(set)) as i8;
+    }
+
     /// Take the other weapon, once this one is put away.
     pub(super) fn swap(&mut self, weapon: u8) {
         self.out = weapon;
         (self.aimed, self.recovering, self.settling) = (0, 0, 0);
         // What was pressed was meant for this one.
         (self.waiting, self.tapped, self.burst) = (false, false, 0);
+        (self.wound_up, self.turning) = (false, 0);
         self.held = if self.held > 0 { TAKEN } else { 0 };
     }
 
@@ -328,7 +367,8 @@ impl Hands {
         // With a pump, there is something to fire once that has been worked.
         let can = inside.chambered || (has_pump && inside.rounds() > 0);
         match self.doing.map(|doing| doing.stage) {
-            Some(Stage::Pump) => return None,
+            // It waits for these.
+            Some(Stage::Pump | Stage::Strike) => return None,
             Some(stage) if stage.only_looks() || can => self.break_off(),
             // It does not break off a reload: that is what is needed now.
             Some(_) => {
@@ -406,8 +446,11 @@ impl Hands {
         let Some(doing) = &mut self.doing else { return };
         doing.done += 1;
         let Doing { stage, done, takes } = *doing;
-        if done == takes.div_ceil(2) {
+        if done == doing.lands() {
             self.halfway(stage, weapon, events);
+        }
+        if self.swings() {
+            events.push(Event::Swung);
         }
         if done < takes {
             return;
@@ -456,7 +499,12 @@ impl Hands {
                 inside.flipped = !inside.flipped;
                 None
             }
-            Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber | Stage::Adjust => None,
+            Stage::Check
+            | Stage::LookOver
+            | Stage::Count
+            | Stage::Chamber
+            | Stage::Adjust
+            | Stage::Strike => None,
         };
         match next {
             Some(stage) => self.doing = Some(Doing::new(stage, weapon)),
@@ -494,8 +542,13 @@ impl Hands {
             }
             Stage::Adjust => {
                 let settings = weapon.settings.max(1);
+                let turning = std::mem::take(&mut self.turning);
                 let inside = self.inside();
-                inside.set = (inside.set + 1) % settings;
+                inside.set = match turning {
+                    // By the key, it goes round.
+                    0 => (inside.set + 1) % settings,
+                    by => turned(inside.set, by, settings),
+                };
                 let setting = inside.set;
                 events.push(Event::SightSet { setting });
             }
@@ -538,6 +591,8 @@ impl Hands {
         let has_pump = matches!(weapon.loading, Loading::Shells { .. });
         let stage = if has_pump && !inside.chambered && inside.rounds() > 0 {
             Some(Stage::Pump)
+        } else if std::mem::take(&mut self.wound_up) {
+            Some(Stage::Strike)
         } else if self.waiting {
             // The shot comes first.
             None
@@ -554,6 +609,10 @@ impl Hands {
             look
         };
         self.doing = stage.map(|stage| Doing::new(stage, weapon));
+        if let Some(doing) = self.doing.as_mut().filter(|d| d.stage == Stage::Strike) {
+            self.is_weak = self.strength != Strength::Full;
+            doing.takes = weapon.strikes_for(self.is_weak);
+        }
     }
 
     /// The kind of shell that goes in next, if one is carried that fits: the one that was put
@@ -587,7 +646,18 @@ impl Hands {
     }
 }
 
+/// So many settings on from this one, or back, but not past the ends.
+fn turned(set: u8, by: i8, settings: u8) -> u8 {
+    set.saturating_add_signed(by)
+        .min(settings.saturating_sub(1))
+}
+
 impl Doing {
+    /// The step in the middle, in which it does what it is there for.
+    pub fn lands(&self) -> u16 {
+        self.takes.div_ceil(2)
+    }
+
     fn new(stage: Stage, weapon: &Weapon) -> Self {
         let takes = match (stage, weapon.loading) {
             (Stage::Check, _) => weapon.check,
@@ -692,6 +762,72 @@ mod tests {
             60,
         );
         assert_eq!(range.events, [REFUSED(Why::NothingToSet)]);
+    }
+
+    #[test]
+    fn the_wheel_sets_a_sight_step_by_step_and_stops_at_both_ends() {
+        let scope = Weapon {
+            settings: 3,
+            ..PISTOL
+        };
+        let mut range = Range::with([scope, PISTOL], &[]);
+        let notch = |turn| Command { turn, ..AIM };
+        let sets = |range: &mut Range| {
+            let events = std::mem::take(&mut range.events).into_iter();
+            let sets = events.filter_map(|event| match event {
+                Event::SightSet { setting } => Some(setting),
+                _ => None,
+            });
+            sets.collect::<Vec<_>>()
+        };
+        range.go(AIM, 30);
+        for (turn, wanted) in [(1, 1), (1, 2)] {
+            range.go(notch(turn), 1);
+            range.go(AIM, 60);
+            assert_eq!(sets(&mut range), [wanted]);
+        }
+        range.go(notch(1), 1);
+        assert_eq!(range.hands.doing(), None, "there is nothing after that");
+        range.go(AIM, 60);
+        assert_eq!(sets(&mut range), []);
+        assert_eq!(range.hands.aimed(), 1.0, "the eye stays at it");
+        // Several at once are one movement of the hand, and too many do no harm.
+        range.go(notch(-1), 5);
+        range.go(AIM, 60);
+        assert_eq!((sets(&mut range), range.hands.setting()), (vec![0], 0));
+        // The key goes round, and at the hip the wheel does nothing.
+        for _ in 0..3 {
+            range.go(
+                Command {
+                    adjust: true,
+                    ..AIM
+                },
+                1,
+            );
+            range.go(AIM, 60);
+        }
+        assert_eq!(sets(&mut range), [1, 2, 0]);
+        range.go(Command { turn: 1, ..NOTHING }, 5);
+        range.go(NOTHING, 60);
+        assert_eq!(sets(&mut range), []);
+        // Nor does it say that there is nothing to set, as the key does.
+        range.go(OTHER, 60);
+        range.events.clear();
+        range.go(
+            Command {
+                turn: 1,
+                ..notch(1)
+            },
+            1,
+        );
+        range.go(
+            Command {
+                weapon: 1,
+                ..notch(1)
+            },
+            30,
+        );
+        assert_eq!(range.events, []);
     }
 
     #[test]

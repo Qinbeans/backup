@@ -120,6 +120,32 @@ mod tests {
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
+    /// As every file was before there was melee: with all keys in it.
+    #[test]
+    fn a_file_with_the_old_usual_keys_gets_the_new_ones() {
+        use crate::config::bindings::Action;
+
+        let path = file();
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let text = include_str!("settings/before_melee.json");
+        for (text, melee, sight) in [
+            (text.to_owned(), "V", "X"),
+            (text.replace(r#""C""#, r#""X""#), "V", "G"),
+        ] {
+            fs::write(&path, text).unwrap();
+            let mut store = Store::at(path.clone());
+            let keys = store.get().keys;
+            assert_eq!(keys.name(Action::Melee), melee);
+            assert_eq!(keys.name(Action::Sight), sight);
+            store.change(|settings| settings.sight_hints += 1);
+            drop(store);
+            let again = Store::at(path.clone()).get();
+            assert_eq!((again.keys, again.sight_hints), (keys, 1));
+            assert_eq!(Some(again.map), crate::content::maps::Id::of("dam"));
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn a_broken_file_is_put_aside_and_an_older_one_understood() {
         let path = file();

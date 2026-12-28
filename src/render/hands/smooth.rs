@@ -40,7 +40,61 @@ const MEDKIT: Medicine = Medicine {
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 22] = [
+const PLAYED: [(&str, &[Then]); 28] = [
+    ("struck", &[(20, strike), (22, nothing), (130, nothing)]),
+    (
+        "aimed, struck and aimed on",
+        &[(10, aim), (50, strike_aiming), (52, aim), (180, nothing)],
+    ),
+    (
+        "struck twice, then fired",
+        &[
+            (20, strike),
+            (22, nothing),
+            (65, strike),
+            (67, nothing),
+            (110, fire),
+            (112, nothing),
+            (220, nothing),
+        ],
+    ),
+    (
+        "reloaded, looked over and struck in the middle of both",
+        &[
+            (20, fire),
+            (22, nothing),
+            (40, reload),
+            (43, nothing),
+            (75, strike),
+            (77, nothing),
+            (170, look),
+            (172, nothing),
+            (240, strike),
+            (242, nothing),
+            (330, nothing),
+        ],
+    ),
+    (
+        "sprinted, struck, then changed in the middle of another",
+        &[
+            (10, sprint),
+            (60, strike),
+            (62, sprint),
+            (180, strike),
+            (200, other),
+            (300, nothing),
+        ],
+    ),
+    (
+        "folded, struck and aimed",
+        &[
+            (20, fold),
+            (22, nothing),
+            (90, strike),
+            (92, aim),
+            (200, nothing),
+        ],
+    ),
     (
         "ran up to a wall, reloaded there, aimed and turned around",
         &[
@@ -230,6 +284,15 @@ const PLAYED: [(&str, &[Then]); 22] = [
 fn nothing(_: &mut Command) {}
 fn sprint(command: &mut Command) {
     (command.forward, command.sprint) = (1, true);
+}
+fn strike(command: &mut Command) {
+    command.strike = true;
+}
+fn strike_aiming(command: &mut Command) {
+    (command.strike, command.aiming) = (true, true);
+}
+fn fold(command: &mut Command) {
+    command.fold = true;
 }
 fn turned_aiming(command: &mut Command) {
     aim(command);
@@ -637,15 +700,20 @@ fn no_muzzle_goes_into_a_wall() {
         let muzzle = plan.point("muzzle").unwrap();
         let mut raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
         let mut carry = Carry::default();
-        let mut nearest = f32::INFINITY;
-        for step in 0..400 {
+        let (mut nearest, mut struck) = (f32::INFINITY, false);
+        for step in 0..900 {
             let command = Command {
                 forward: i8::from(step > 60),
+                // From afar, on the way and right at the wall.
+                strike: step % 70 == 0,
                 ..Command::default()
             };
             raid.step(&command);
             let player = raid.snapshot().player;
             let hands = player.hands;
+            let doing = hands.doing();
+            let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
+            struck |= doing.is_some();
             let holding = Holding {
                 out: 0,
                 raised: hands.raised(),
@@ -662,9 +730,9 @@ fn no_muzzle_goes_into_a_wall() {
                 trembles: Sway::default(),
                 thrown: 0.0,
                 above: 0.0,
-                doing: None,
+                doing,
                 nudged: 0.0,
-                motion: Motion::of(&hands, None, None),
+                motion: Motion::of(&hands, None, doing),
                 flash: None,
                 ejects: None,
             };
@@ -676,6 +744,7 @@ fn no_muzzle_goes_into_a_wall() {
             nearest = nearest.min(room);
             assert!(reach < room, "{gun:?}, step {step}: {reach} of {room} m");
         }
+        assert!(struck);
         assert!(nearest < 0.35, "{gun:?} came no nearer than {nearest} m");
     });
 }

@@ -3,7 +3,7 @@
 use super::Enemy;
 use crate::level::Level;
 use crate::player::Player;
-use crate::protocol::{Event, Pace};
+use crate::protocol::{Event, Harm, Pace};
 use crate::utils::vec3::Vec3;
 
 /// The cosine of how far to the side it sees: 70 degrees.
@@ -59,6 +59,11 @@ impl Enemy {
             }
             Event::Landed { .. } => away <= self.kind.hears * RUNNING,
             Event::Bumped { .. } => away <= self.kind.hears,
+            Event::Swung => away <= self.kind.hears * SNEAKING,
+            Event::Knocked { .. }
+            | Event::Wounded {
+                how: Harm::Blow, ..
+            } => away <= self.kind.hears * RUNNING,
             _ => false,
         })
     }

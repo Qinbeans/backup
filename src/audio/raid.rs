@@ -124,6 +124,7 @@ pub struct Sounds {
     steps: Bank,
     portal: Bank,
     search: Bank,
+    strike: Bank,
     /// The voice of whoever is badly hurt and has none of their own for that.
     injuries: Bank,
     /// What blows all the time, and how loud.
@@ -172,6 +173,7 @@ impl Sounds {
             cast: cast.cloned(),
             portal: bank(&pack.join("sounds/portal"))?,
             search: bank(&pack.join("sounds/search"))?,
+            strike: bank(&pack.join("sounds/strike"))?,
             injuries: bank(&pack.join("sounds/injuries"))?,
             guns,
             cases: bank(&pack.join("sounds/cases"))?,
@@ -245,6 +247,7 @@ impl Sounds {
                     _ => &self.steps,
                 },
                 Source::Portal => &self.portal,
+                Source::Strike => &self.strike,
                 Source::Own => &self.injuries,
                 Source::Enemy(who) => match voices(who) {
                     Some((voice, ..)) => voice,

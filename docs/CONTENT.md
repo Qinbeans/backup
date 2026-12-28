@@ -359,11 +359,11 @@ An attachment with a `dot` is a sight that one looks through:
 ```
 
 - `glass` is how wide and high its glass is around the point `aim`, in voxels, and `light` a colour.
-- `sets` are what the key for sights goes through. `moa` is how wide the dot is and `ring` how wide the
+- `sets` are what the key for sights and the wheel go through, from the brightest to the dimmest. `moa` is how wide the dot is and `ring` how wide the
   ring around it, both in minutes of angle, `mark` is `lines`, `triangle` or `cross`, and `bright` goes
   from 0 to 1.
-- `zoom`, such as `[1, 3, 6]`, makes it a scope: the key goes through the zooms, `sets` has one entry,
-  and `moa` counts at the last zoom.
+- `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
+  one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
 
 ### Recipes
 

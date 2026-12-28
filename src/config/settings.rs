@@ -37,6 +37,8 @@ pub struct Settings {
     pub keys: Bindings,
     /// Where the player went last.
     pub map: maps::Id,
+    /// How often it was said how a sight is set.
+    pub sight_hints: u8,
 }
 
 impl Default for Settings {
@@ -57,6 +59,7 @@ impl Default for Settings {
             sfx: 1.0,
             keys: Bindings::default(),
             map: maps::Id::FIRST,
+            sight_hints: 0,
         }
     }
 }
@@ -83,6 +86,7 @@ impl Settings {
             sfx: self.sfx.clamp(0.0, 1.0),
             keys: self.keys,
             map: self.map,
+            sight_hints: self.sight_hints,
         }
     }
 

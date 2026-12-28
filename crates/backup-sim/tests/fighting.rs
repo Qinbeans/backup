@@ -1,5 +1,7 @@
 //! One enemy and one player in a room: finding each other, and fighting.
 
+mod striking;
+
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
@@ -111,6 +113,7 @@ fn loadout(damage: u16) -> Loadout {
         barrel: 0,
         is_whole: true,
         fold: None,
+        grams: 900,
         check: 60,
         settings: 1,
     };

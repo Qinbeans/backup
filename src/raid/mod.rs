@@ -11,6 +11,7 @@ mod recoil;
 mod scene;
 mod script;
 mod search;
+mod sight_hint;
 
 pub use hurt::Hurt;
 pub use loading::Loading;

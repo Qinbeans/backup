@@ -23,7 +23,7 @@ use beam::{Camera3D, Color, Manager, Vector3};
 use super::level::to_color;
 use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
-use crate::content::pack::Shines;
+use crate::content::pack::{Dot, Shines};
 pub use plan::VOXEL;
 
 use arms::Arms;
@@ -180,6 +180,20 @@ impl Hands {
     pub fn says(&self, out: usize, setting: u8) -> String {
         let gun = self.guns.get(out).and_then(Option::as_ref);
         gun.map_or_else(String::new, |gun| gun.says(setting))
+    }
+
+    /// What can be set about the sight of a gun, if there is anything.
+    pub fn switches(&self, out: usize) -> Option<&'static str> {
+        self.dot(out)?.switches()
+    }
+
+    /// Which way through its settings it gets closer or brighter: 1 on, or -1 back.
+    pub fn up(&self, out: usize) -> i8 {
+        self.dot(out).map_or(1, Dot::up)
+    }
+
+    fn dot(&self, out: usize) -> Option<&Dot> {
+        self.guns.get(out)?.as_ref()?.dot()
     }
 
     /// What was seen last in the sight of the gun that is out.

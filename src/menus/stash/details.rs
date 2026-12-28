@@ -313,7 +313,9 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
     if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+        let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
+        numbers.push(number(what, value));
     }
     Ok(Details {
         name: weapon.name,
@@ -477,14 +479,13 @@ fn protects(
 
 /// What there is to choose a sight by.
 fn sees(dot: &Dot) -> Vec<Number> {
-    let mut numbers = vec![number("Dot", dot.size())];
-    if dot.is_scope() {
-        let steps: Vec<_> = dot.zoom.iter().map(f32::to_string).collect();
-        numbers.push(number("Zoom", format!("{}x", steps.join(", "))));
-    } else if let Some(switches) = dot.switches() {
-        numbers.push(number("V changes", switches));
-    }
-    numbers
+    let (what, value) = dot.zooms();
+    let what = match dot.switches() {
+        Some("brightness") => "Does not zoom, but dims",
+        Some("ring") => "Does not zoom, ring on/off",
+        _ => what,
+    };
+    vec![number("Dot", dot.size()), number(what, value)]
 }
 
 /// Medicine, parts of guns, and whatever only has a description.

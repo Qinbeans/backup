@@ -36,6 +36,8 @@ pub struct Weapon {
     pub is_whole: bool,
     /// If its stock folds.
     pub fold: Option<Fold>,
+    /// What it weighs with everything on it, without a magazine.
+    pub grams: u16,
 }
 
 /// What a stock that folds does to its gun when it is set the other way: folded, or open if the
@@ -135,7 +137,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 31 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 32 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -165,6 +167,7 @@ impl Weapon {
             barrel,
             is_whole,
             fold,
+            grams,
         } = self;
         let fold = fold.map_or([0; 6], |fold| {
             let [hip, aimed] = fold.spread;
@@ -206,6 +209,7 @@ impl Weapon {
             grip.into(),
             barrel.into(),
             is_whole.into(),
+            grams.into(),
         ];
         let mut all = [0; Self::NUMBERS];
         let own = first.len() + fold.len();

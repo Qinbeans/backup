@@ -44,7 +44,9 @@ impl Group {
                 Action::Fold,
                 Action::Light,
             ],
+            // On the page of the guns there is no room for more.
             Self::Other => &[
+                Action::Melee,
                 Action::FirstGun,
                 Action::SecondGun,
                 Action::Inventory,

@@ -340,6 +340,20 @@ impl Dot {
         })
     }
 
+    /// Which way through the settings it gets closer, or brighter: 1 on, or -1 back.
+    pub fn up(&self) -> i8 {
+        if self.is_scope() { 1 } else { -1 }
+    }
+
+    /// Whether it zooms, and how far, as the two halves of a line.
+    pub fn zooms(&self) -> (&'static str, String) {
+        match (self.zoom.first(), self.zoom.last()) {
+            (Some(first), Some(last)) if first < last => ("Zooms", format!("{first}x to {last}x")),
+            (Some(only), _) if *only > 1.0 => ("Zooms", format!("{only}x, always")),
+            _ => ("Does not zoom", String::new()),
+        }
+    }
+
     /// What is said when it was set in this way.
     pub fn says(&self, setting: u8) -> String {
         let Some(set) = self.set(setting) else {
@@ -363,6 +377,16 @@ impl Dot {
         ensure!(
             self.zoom.iter().all(|zoom| (1.0..=12.0).contains(zoom)),
             "dot: zoom is from 1 to 12"
+        );
+        ensure!(
+            self.zoom.is_sorted(),
+            "dot: zoom goes from the furthest to the closest"
+        );
+        ensure!(
+            self.sets
+                .windows(2)
+                .all(|two| two[0].bright >= two[1].bright),
+            "dot: sets go from the brightest to the dimmest"
         );
         for set in &self.sets {
             ensure!(set.moa > 0.0 && set.moa <= 30.0, "dot: moa is up to 30");

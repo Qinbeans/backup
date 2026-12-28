@@ -22,7 +22,11 @@ enum Act {
     Count,
     Chamber,
     Sight,
+    /// A notch of the wheel for each step that it is held.
+    WheelUp,
+    WheelDown,
     Fold,
+    Strike,
     /// The other weapon comes out.
     Change,
     /// Ahead.
@@ -46,7 +50,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 25] = [
+const ACTS: [(&str, Act, u64); 28] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -56,7 +60,10 @@ const ACTS: [(&str, Act, u64); 25] = [
     ("count", Act::Count, SHORT),
     ("chamber", Act::Chamber, SHORT),
     ("sight", Act::Sight, SHORT),
+    ("wheel_up", Act::WheelUp, 1),
+    ("wheel_down", Act::WheelDown, 1),
     ("fold", Act::Fold, SHORT),
+    ("strike", Act::Strike, SHORT),
     ("light", Act::Light, SHORT),
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
@@ -88,7 +95,7 @@ struct Press {
 pub struct Script(Vec<Press>);
 
 impl Script {
-    /// Add what is pressed at `step` to a command.
+    /// Add what is pressed at `step` to a command. The wheel turns a sight up with 1.
     pub fn press(&self, step: u64, command: &mut Command) {
         let (mut changes, mut switched) = (0, 0);
         for press in self.0.iter().filter(|press| press.from <= step) {
@@ -102,7 +109,10 @@ impl Script {
                 Act::Count => command.count |= on,
                 Act::Chamber => command.chamber |= on,
                 Act::Sight => command.adjust |= on,
+                Act::WheelUp => command.turn += i8::from(on),
+                Act::WheelDown => command.turn -= i8::from(on),
                 Act::Fold => command.fold |= on,
+                Act::Strike => command.strike |= on,
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
