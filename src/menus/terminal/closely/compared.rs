@@ -127,7 +127,7 @@ impl Compared {
         }
         if placeholders::is_gun(&offer.kind) {
             // There is only room for what a gun does by itself.
-            let of_sight = ["Dot", "Zooms", "V changes"];
+            let of_sight = ["Dot", "Zooms", "Wheel sets"];
             compared.rows.retain(|row| !of_sight.contains(&row.what));
         }
         Ok(compared)
@@ -156,8 +156,8 @@ fn hosts(locker: &Locker, item: &backup_sim::stash::Item, on: &str) -> Vec<(&'st
 /// The same number of two things has to be called the same.
 fn plainly(number: &Number) -> (&'static str, String) {
     match number.what {
-        "Does not zoom, but dims" => ("V changes", "brightness".into()),
-        "Does not zoom, ring on/off" => ("V changes", "ring".into()),
+        "Does not zoom, but dims" => ("Wheel sets", "brightness".into()),
+        "Does not zoom, ring on/off" => ("Wheel sets", "ring".into()),
         "Does not zoom" => ("Zooms", "no".into()),
         // As beside the list.
         "Penetration" => ("Pierces", number.value.clone()),
@@ -223,7 +223,7 @@ mod tests {
             words,
             [
                 ("Dot", "2 MOA", "1 MOA"),
-                ("V changes", "brightness", "-"),
+                ("Wheel sets", "brightness", "-"),
                 ("Zooms", "-", "1x to 4x"),
                 ("Weight", "170 g", "300 g"),
             ]

@@ -125,7 +125,11 @@ impl Context {
         let on = |gun| matches!(packed.place, Place::Fitted { to, .. } if to == gun);
         for (gun, host) in guns.filter(|(gun, _)| !on(*gun)).take(GUNS) {
             let name = placeholders::looks(&host.item.kind).name;
-            add(Choice::Fit(gun), &format!("Fit to the {name}"));
+            let words = match host.place {
+                Place::Worn(_) => format!("Fit to {name}, worn"),
+                _ => format!("Fit to the {name}"),
+            };
+            add(Choice::Fit(gun), &words);
         }
         if stash.can_flip(id, catalogue) {
             let is_open = stash.is_open(id, catalogue);
@@ -154,15 +158,8 @@ impl Context {
                 )
             });
         }
-        let high = choices.len() as f32 * ROW;
-        Some(Self {
-            id,
-            at: (
-                point.0.min(width.max(NARROWEST) - WIDE - 2.0),
-                point.1.min(HIGH - high - 2.0),
-            ),
-            choices,
-        })
+        let at = beside(point, width.max(NARROWEST), choices.len() as f32 * ROW);
+        Some(Self { id, at, choices })
     }
 
     /// Ask once more before something is thrown away.
@@ -208,6 +205,20 @@ impl Context {
     }
 }
 
+/// Where a list this high goes that is opened at `point`, in a picture this wide. If there is no
+/// room below, it goes beside it, so that a second click does not choose whatever comes to lie
+/// there.
+fn beside(point: (f32, f32), width: f32, high: f32) -> (f32, f32) {
+    let (x, y) = point;
+    let (furthest, lowest) = (width - WIDE - 2.0, HIGH - high - 2.0);
+    if y <= lowest {
+        return (x.min(furthest), y);
+    }
+    let right = x + 2.0;
+    let left = (x - WIDE - 2.0).max(0.0);
+    (if right <= furthest { right } else { left }, lowest)
+}
+
 /// Do it, unless it is something that only the raid can do.
 pub fn choose(
     choice: &Choice,
@@ -229,5 +240,31 @@ pub fn choose(
         Choice::Pack => stash.stow(id, catalogue),
         Choice::Flip => stash.flip(id, catalogue),
         Choice::Fit(gun) => stash.fit(id, *gun, catalogue),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn low_down_nothing_comes_to_lie_under_the_pointer() {
+        let high = 9.0 * ROW;
+        for width in [320.0, 427.0, 560.0] {
+            for (x, y) in (0..width as i32).flat_map(|x| (0..240).map(move |y| (x, y))) {
+                let point = (x as f32, y as f32);
+                let (left, top) = beside(point, width, high);
+                assert!(left >= 0.0 && left + WIDE <= width, "{point:?}");
+                assert!(top >= 0.0 && top + high <= HIGH, "{point:?}");
+                let area = Area {
+                    x: left,
+                    y: top,
+                    wide: WIDE,
+                    high,
+                };
+                // Or else the first one, which only shows something.
+                assert!(!area.holds(point) || top == point.1, "{point:?}");
+            }
+        }
     }
 }
