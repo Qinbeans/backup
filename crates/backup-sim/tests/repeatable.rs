@@ -67,6 +67,11 @@ fn loadout() -> Loadout {
             recoil: 160,
             spread: [110, 190],
         }),
+        again: Some(backup_sim::player::Again {
+            between_shots: 5,
+            recoil: 130,
+            spread: [130, 180],
+        }),
         grams: 2_400,
     };
     let pump = Weapon {
@@ -217,6 +222,30 @@ fn same_seed_and_commands_give_the_same_raid() {
     assert!(counted && folded && struck);
 }
 
+/// With a trigger that is pushed forward again by each shot. The gun begins on semi.
+#[test]
+fn a_trigger_that_is_held_gives_the_same_raid() {
+    let commands: Vec<_> = commands(3)
+        .into_iter()
+        .take(600)
+        .enumerate()
+        .map(|(step, command)| Command {
+            forward: command.forward,
+            right: command.right,
+            yaw: command.yaw,
+            pitch: command.pitch,
+            aiming: command.aiming,
+            fire: step % 100 >= 40,
+            ..Command::default()
+        })
+        .collect();
+    let first = play(3, &commands);
+    assert_eq!(first, play(3, &commands));
+    let fired = first.1.iter().filter(|e| matches!(e, Event::Fired { .. }));
+    // All that is in it, from less than two pulls.
+    assert_eq!(fired.count(), 15);
+}
+
 #[test]
 fn another_seed_or_command_gives_another_raid() {
     let commands = commands(1);
@@ -244,7 +273,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&15_787_278_471_080_404_650), 8_897_591_134_695_769_871)
+        (Some(&15_806_266_220_867_852_802), 8_897_591_134_695_769_871)
     );
 }
 

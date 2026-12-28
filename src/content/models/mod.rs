@@ -380,9 +380,13 @@ impl Shape {
         Model::together(self.size, self.pieces.iter().map(|p| (&p.model, p.at)))
     }
 
-    /// The same, as large, but without the piece of this name.
+    /// The same, as large, but without the piece of this name and what is on that.
     fn without(&self, name: &str) -> Model {
-        let left = self.pieces.iter().filter(|piece| piece.name != name);
+        let goes = |piece: &Piece| {
+            let on = std::iter::successors(Some(piece), |one| self.pieces.get(one.parent?));
+            on.into_iter().any(|one| one.name == name)
+        };
+        let left = self.pieces.iter().filter(|piece| !goes(piece));
         Model::together(self.size, left.map(|p| (&p.model, p.at)))
     }
 }
@@ -456,6 +460,21 @@ mod tests {
         assert!(smg9.point("handle").is_none());
     }
 
+    #[test]
+    fn no_rounds_hang_in_the_air_without_a_magazine() {
+        for folder in ["weapons/smg9", "weapons/g9"] {
+            let gun = Shape::load(folder).unwrap();
+            let belongs = |piece: &&Piece| {
+                let name = piece.name.as_str();
+                name == "magazine" || name == "round" || name.starts_with("fill_")
+            };
+            assert!(gun.pieces.iter().filter(belongs).count() > 5, "{folder}");
+            let left = gun.pieces.iter().filter(|piece| !belongs(piece));
+            let left = Model::together(gun.size, left.map(|p| (&p.model, p.at)));
+            assert_eq!(gun.without("magazine"), left, "{folder}");
+        }
+    }
+
     /// The G9 was approved in one piece, with these measures.
     #[test]
     fn the_parts_of_the_g9_make_the_whole_one() {
@@ -504,6 +523,29 @@ mod tests {
         }
         let back = goes("reload", "magazine", below, clip.seconds());
         assert!(back.length() < 1e-3, "{back:?}");
+    }
+
+    /// What takes the place of the trigger moves as that one does with each shot.
+    #[test]
+    fn a_dtt_goes_back_and_forth_on_every_gun_that_takes_one() {
+        for name in ["g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna"] {
+            let folder: &str = &format!("weapons/{name}");
+            let gun = Gun::new(folder.to_owned().leak()).with("trigger", "items/dtt");
+            let shape = Shape::of_gun(&gun).unwrap();
+            let trigger = shape.pieces.iter().find(|piece| piece.name == "trigger");
+            let own = Shape::load("items/dtt").unwrap();
+            assert_eq!(trigger.unwrap().model.size(), own.whole().size(), "{name}");
+            let clip = shape.clip("fire").unwrap();
+            let end = |seconds: f32| {
+                let moved = clip.moved("trigger", seconds).unwrap_or(Placed::AT_REST);
+                moved.put(Vec3::new(0.0, -5.0, 0.0)).z
+            };
+            assert!(end(clip.seconds() / 2.0) > 1.0, "{name}: pulled back");
+            assert!(
+                end(clip.seconds()).abs() < 1e-3,
+                "{name}: and forward again"
+            );
+        }
     }
 
     #[test]

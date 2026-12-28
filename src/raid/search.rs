@@ -6,17 +6,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, anyhow, bail};
 use backup_sim::character::Stats;
 use backup_sim::health::{Health, Limb};
+use backup_sim::level::Level;
 use backup_sim::player::{Begins, Hands, Loaded, Loading, Magazine, Weapon};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Scene};
 
+use super::floor::{Floors, Giver};
 use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{self, Carried, Container, Medicine, Npc, SIDES};
 use crate::content::placeholders::{self, Loads};
 use crate::logging::events;
 use crate::menus::input::Input;
-use crate::menus::stash::{Drag, SAID, SPARE, View, Words};
+use crate::menus::stash::{Drag, SAID, SPARE, Shown, View, Words};
+use crate::render::floor::{Lies, Look};
 use crate::stage::Stage;
 use crate::storage::stash::{Guard, Locker, Stock};
 
@@ -26,8 +29,6 @@ pub const ROOM: Size = Size::new(7, 9);
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
 const SAID_FOR: f32 = 2.5;
-/// Metres within which one gets at what was put down.
-const REACH: f32 = 2.0;
 /// Where the limbs are written, with what is left of each.
 const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
     (Limb::Head, "Head", (14.0, 176.0)),
@@ -128,7 +129,7 @@ pub struct Search {
     pack: Locker,
     bodies: BTreeMap<Where, Body>,
     /// Where things were put down.
-    floors: Vec<Vec3>,
+    floors: Floors,
     /// What armour the rules know of.
     guards: Vec<(Id, Guard)>,
     /// What is open, and what can be seen on it.
@@ -216,7 +217,7 @@ impl Search {
             shells: Vec::new(),
             has_restocked: false,
             bodies: BTreeMap::new(),
-            floors: Vec::new(),
+            floors: Floors::default(),
             said: None,
             clicked: false,
             has_changed: false,
@@ -295,6 +296,14 @@ impl Search {
         });
         self.has_restocked |= self.shells.len() != before;
         self.has_changed |= self.shells.len() != before;
+    }
+
+    /// Where exactly things lie that are put down goes by this.
+    pub fn by_chance(self, chance: u64) -> Self {
+        Self {
+            floors: Floors::by_chance(chance),
+            ..self
+        }
     }
 
     /// What guns can be loaded with, from the backpack and pockets.
@@ -515,13 +524,74 @@ impl Search {
         self.refresh(manager)
     }
 
-    fn begin_at(&mut self, at: Vec3) -> Result<()> {
-        let mut floors = self.floors.iter();
-        let near = floors.position(|floor| (*floor - at).length() < REACH);
-        let number = near.unwrap_or(self.floors.len());
-        if near.is_none() {
-            self.floors.push(at);
+    /// Look at what lies at a place where things were put down, by its number.
+    pub fn open_floor(&mut self, number: usize, manager: &Manager) -> Result<()> {
+        self.begin_floor(number)?;
+        self.refresh(manager)
+    }
+
+    /// The place with things that somebody could get at, how far away it is, and whether they look
+    /// at something there. `ahead` is where they look from `eye`.
+    pub fn floor_near(&self, feet: Vec3, eye: Vec3, ahead: Vec3) -> Option<(usize, f32, bool)> {
+        self.floors.near(feet, eye, ahead)
+    }
+
+    /// Everything that lies on the floor and is to be seen, if that has changed since this was
+    /// last asked.
+    pub fn on_the_floor(&mut self) -> Option<Vec<Lies>> {
+        self.floors.changed()
+    }
+
+    /// Lay out what `giver` has put down since the last time, and forget about what they took.
+    pub fn lay(&mut self, level: &Level, giver: Giver) -> Result<()> {
+        let Some((Where::Floor(floor), _)) = &self.open else {
+            return Ok(());
+        };
+        if !self.has_changed {
+            return Ok(());
         }
+        let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
+        let there = self.pack.stash.things().filter(|(_, p)| lies(p.place));
+        let there = there.filter_map(|(id, packed)| {
+            let shown = Shown::of(id, &self.pack)?;
+            Some((id, Look::new(shown, packed.item.count)))
+        });
+        let there = there.collect();
+        self.floors.lay(*floor, level, giver, there)
+    }
+
+    /// Count how long the player, whose feet are there at this step, has been away from what they
+    /// put down. Whatever they left for too long is gone. Returns how many things that were.
+    pub fn leave(&mut self, step: u64, feet: Vec3) -> usize {
+        // Bodies and containers keep what they have.
+        let gone = self.floors.leave(step, feet).into_iter();
+        let gone = gone.filter_map(|floor| self.bodies.remove(&Where::Floor(floor)));
+        let lies = |place| matches!(place, Place::Tiles { .. });
+        gone.map(|body| body.things.things().filter(|(_, p)| lies(p.place)).count())
+            .sum()
+    }
+
+    /// Put down one of the things that the player has with them, for a script: what is worn
+    /// first, but for what still has something in it.
+    pub fn drop_one(&mut self) {
+        let is_worn = |place| matches!(place, Place::Worn(_));
+        let carried = self.pack.stash.carried();
+        let carried = carried.filter(|(_, p)| !matches!(p.place, Place::Fitted { .. }));
+        let mut carried: Vec<_> = carried.map(|(id, p)| (!is_worn(p.place), id)).collect();
+        carried.sort_unstable();
+        let (stash, catalogue) = (&mut self.pack.stash, &self.pack.catalogue);
+        let mut carried = carried.into_iter();
+        let dropped = carried.any(|(_, id)| stash.quick_move(id, catalogue).is_ok());
+        self.has_changed |= dropped;
+        self.has_restocked |= dropped;
+    }
+
+    fn begin_at(&mut self, at: Vec3) -> Result<()> {
+        let number = self.floors.at(at);
+        self.begin_floor(number)
+    }
+
+    fn begin_floor(&mut self, number: usize) -> Result<()> {
         let floor = Where::Floor(number);
         let body = self.bodies.remove(&floor).unwrap_or_else(Body::empty);
         self.title = "On the floor".into();
@@ -557,6 +627,9 @@ impl Search {
         self.drag.fixed.clone_from(&self.pack.unknown);
         self.drag.unknown.clone_from(&self.pack.unknown);
         self.drag.in_raid = true;
+        if let Where::Floor(floor) = place {
+            self.floors.renumber(floor, &there, there.is_empty());
+        }
         let inside = body.inside.into_iter();
         self.inside
             .extend(inside.map(|(id, inside)| (there[&id], inside)));
@@ -918,6 +991,9 @@ impl Search {
         };
         let unknown = std::mem::take(&mut self.pack.unknown);
         let (things, [there, here]) = self.pack.leave_behind(ROOM)?;
+        if let Where::Floor(floor) = who {
+            self.floors.renumber(floor, &there, there.is_empty());
+        }
         let is_there = |id: Id| there.get(&id).copied();
         let known = std::mem::take(&mut self.inside);
         let follow = |to: &BTreeMap<Id, Id>| {
@@ -945,9 +1021,13 @@ impl Search {
 #[cfg(test)]
 mod tests {
     use backup_sim::health::Armour;
+    use backup_sim::level::Block;
     use backup_sim::player::{Loadout, Magazines};
 
+    use backup_sim::utils::angle::Turn;
+
     use super::*;
+    use crate::raid::floor::GONE_AFTER;
 
     fn search() -> Search {
         let pack = Locker::unsaved().unwrap().taken_along(ROOM).unwrap();
@@ -1030,8 +1110,8 @@ mod tests {
         assert_eq!(ids, all);
         let search = search();
         for npc in npcs() {
-            let chance = chance(std::slice::from_ref(npc));
-            search.body(npc, &holds(1, 1), chance).unwrap();
+            let npc = npc.clone().with_everything();
+            search.body(&npc, &holds(1, 1), 0).unwrap();
         }
     }
 
@@ -1197,16 +1277,15 @@ mod tests {
     #[test]
     fn raiders_have_guns_with_everything_on_them() {
         for id in ["raider_a", "raider_b"] {
-            let npcs = [Npc::load(id).unwrap()];
-            let chance = chance(&npcs);
+            let npc = Npc::load(id).unwrap().with_everything();
             let mut search = search();
-            search.begin(0, &npcs[0], &holds(9, 9), chance).unwrap();
+            search.begin(0, &npc, &holds(9, 9), 0).unwrap();
             assert!(find_all(&mut search).contains(&"SMG9"), "{id}");
             let mut things = search.pack.stash.things();
             let is = |kind: &str| kind == "placeholder:smg9";
             let (gun, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
             let there = search.pack.gun(gun).unwrap();
-            assert_eq!(Some(there), npcs[0].gun().unwrap());
+            assert_eq!(Some(there), npc.gun().unwrap());
         }
     }
 
@@ -1519,6 +1598,139 @@ mod tests {
         search.used_up(id);
         assert_eq!(count(&search), 5);
         assert!(search.has_changed);
+    }
+
+    const HERE: Vec3 = Vec3::new(6.0, 0.5, 6.0);
+
+    /// Lay out what was put down there, as in a frame of a raid.
+    fn lay(search: &mut Search) -> Option<Vec<Lies>> {
+        let mut level = Level::filled([24, 6, 24], Block::Air);
+        level.fill([0, 0, 0], [24, 1, 24], Block::Floor);
+        let facing = Turn::from_degrees(90.0);
+        search.has_changed = true;
+        let feet = HERE;
+        search.lay(&level, Giver { feet, facing }).unwrap();
+        search.on_the_floor()
+    }
+
+    fn add(search: &mut Search, kind: &str, count: u16) -> Id {
+        let mut item = search.pack.catalogue.new_item(kind);
+        item.count = count;
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap()
+    }
+
+    #[test]
+    fn what_is_put_down_lies_there_until_it_is_taken() {
+        let mut search = search();
+        search.begin_at(HERE).unwrap();
+        assert_eq!(lay(&mut search), None);
+        search.drop_one();
+        let pistol = lay(&mut search).unwrap();
+        assert!(matches!(
+            &pistol[..],
+            [Lies {
+                look: Look::Thing(_, true),
+                ..
+            }]
+        ));
+        add(&mut search, "placeholder:bandage", 1);
+        let both = lay(&mut search).unwrap();
+        assert_eq!((both.len(), &both[0]), (2, &pistol[0]));
+        // It stays where it is while nobody looks through it, and when somebody does again.
+        search.close([None; 2]).unwrap();
+        assert_eq!(search.on_the_floor(), None);
+        assert!(search.floor_near(HERE, HERE, Vec3::default()).is_some());
+        search.begin_floor(0).unwrap();
+        assert_eq!(lay(&mut search), None);
+        search.take_all();
+        let left = lay(&mut search).unwrap();
+        assert!(left.len() < 2, "{left:?}");
+        let there: Vec<Id> = search.pack.stash.things().map(|(id, _)| id).collect();
+        for id in there {
+            let _ = search.pack.stash.throw_away(id, &search.pack.catalogue);
+        }
+        assert_eq!(lay(&mut search), Some(Vec::new()));
+        search.close([None; 2]).unwrap();
+        assert_eq!(search.floor_near(HERE, HERE, Vec3::default()), None);
+    }
+
+    #[test]
+    fn half_a_stack_stays_and_a_gun_looks_like_what_is_left_on_it() {
+        let mut search = search();
+        search.begin_at(HERE).unwrap();
+        search.drop_one();
+        add(&mut search, "placeholder:9mm", 20);
+        let before = lay(&mut search).unwrap();
+        let rounds = |all: &[Lies]| {
+            let mut looks = all.iter().map(|one| one.look.clone());
+            looks.find(|look| matches!(look, Look::Rounds(..)))
+        };
+        let Some(Look::Rounds(_, 12)) = rounds(&before) else {
+            panic!("{before:?}");
+        };
+        let floor = [Grid::Stash];
+        search.pack.stash.use_rounds("placeholder:9mm", &floor, 17);
+        let after = lay(&mut search).unwrap();
+        assert!(
+            matches!(rounds(&after), Some(Look::Rounds(_, 3))),
+            "{after:?}"
+        );
+        assert_eq!(after[1].at, before[1].at);
+        // Without its magazine.
+        let stash = &mut search.pack.stash;
+        let mut guns = stash.things().filter_map(|(_, p)| match p.place {
+            Place::Fitted { to, .. } => Some(to),
+            _ => None,
+        });
+        let gun = guns.next().unwrap();
+        drop(guns);
+        assert!(stash.set_magazine(gun, None, &search.pack.catalogue));
+        let bare = lay(&mut search).unwrap();
+        assert!(matches!(bare[0].look, Look::Thing(_, false)), "{bare:?}");
+        assert_eq!(bare[0].at, after[0].at);
+    }
+
+    #[test]
+    fn the_same_raid_puts_things_in_the_same_places() {
+        let raid = |chance| {
+            let mut search = search().by_chance(chance);
+            search.begin_at(HERE).unwrap();
+            for _ in 0..4 {
+                search.drop_one();
+                lay(&mut search);
+            }
+            add(&mut search, "placeholder:bandage", 1);
+            lay(&mut search).unwrap()
+        };
+        assert_eq!(raid(5), raid(5));
+        assert_ne!(raid(5), raid(6));
+    }
+
+    #[test]
+    fn what_was_left_for_too_long_is_lost_but_not_what_is_on_bodies() {
+        let mut search = search();
+        let bodies = |search: &Search| search.bodies.len();
+        let car = Container::load("car").unwrap();
+        search.begin_container(0, &car, 1).unwrap();
+        search.close([None; 2]).unwrap();
+        search.begin_at(HERE).unwrap();
+        search.drop_one();
+        add(&mut search, "placeholder:bandage", 1);
+        lay(&mut search);
+        search.close([None; 2]).unwrap();
+        assert_eq!(bodies(&search), 2);
+        let far = HERE + Vec3::new(40.0, 0.0, 0.0);
+        assert_eq!(search.leave(0, far), 0);
+        assert_eq!(search.leave(GONE_AFTER - 1, far), 0);
+        assert_eq!(search.leave(GONE_AFTER, far), 2);
+        assert_eq!(bodies(&search), 1);
+        assert_eq!(search.floor_near(HERE, HERE, Vec3::default()), None);
+        search.begin_at(HERE).unwrap();
+        let left = lay(&mut search);
+        assert_eq!(left, Some(Vec::new()), "nothing is left to pick up");
     }
 
     #[test]

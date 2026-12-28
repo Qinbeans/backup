@@ -38,7 +38,7 @@
     ],
     "trigger": [
       "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger", "core:giselle_trigger",
-      "core:timmy_trigger"
+      "core:timmy_trigger", "core:dtt"
     ],
     "bolt": ["core:gate_bolt", "core:novacain_bolt", "core:giselle_bolt", "core:feather_bolt"],
     "charging_handle": ["core:gate_handle", "core:novacain_handle", "core:giselle_handle", "core:rapture_handle"],

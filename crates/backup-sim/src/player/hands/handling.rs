@@ -250,6 +250,7 @@ impl Hands {
         if !ready {
             self.break_off();
             self.burst = 0;
+            self.let_go(&weapon);
             return None;
         }
         if command.mode && !mode {
@@ -321,6 +322,7 @@ impl Hands {
         (self.aimed, self.recovering, self.settling) = (0, 0, 0);
         // What was pressed was meant for this one.
         (self.waiting, self.tapped, self.burst) = (false, false, 0);
+        self.pushed = false;
         (self.wound_up, self.turning) = (false, 0);
         self.held = if self.held > 0 { TAKEN } else { 0 };
     }
@@ -340,10 +342,31 @@ impl Hands {
     fn change_mode(&mut self, weapon: &Weapon, events: &mut Vec<Event>) {
         let positions = weapon.positions();
         self.burst = 0;
+        self.let_go(weapon);
         let inside = self.inside();
         inside.turned = (inside.turned + 1) % positions;
         let mode = weapon.mode(inside.turned);
         events.push(Event::ModeChanged { mode });
+    }
+
+    /// Whether the trigger that the last shot pushed forward has been pulled ever since. Whatever
+    /// comes between ends that.
+    fn keeps_pulling(&mut self, command: &Command, weapon: &Weapon) -> bool {
+        if !command.fire || self.doing.is_some() || self.tapped || !self.has_room() {
+            self.let_go(weapon);
+        }
+        self.pushed
+    }
+
+    /// The next shot takes a new pull, which does not have to wait any longer than on another
+    /// trigger.
+    fn let_go(&mut self, weapon: &Weapon) {
+        if std::mem::take(&mut self.pushed)
+            && let Some(again) = weapon.again
+        {
+            let longer = again.between_shots.saturating_sub(weapon.between_shots);
+            self.cooling = self.cooling.saturating_sub(longer);
+        }
     }
 
     fn fire(
@@ -356,7 +379,13 @@ impl Hands {
         let inside = *self.inside();
         let mode = weapon.mode(inside.turned);
         let automatic = mode == Mode::Auto;
-        let more = (automatic && command.fire) || self.burst > 0;
+        let pulls = self.keeps_pulling(command, weapon);
+        if pulls && !inside.chambered && self.cooling == 0 {
+            // It clicks once when nothing more comes.
+            self.let_go(weapon);
+            self.waiting = true;
+        }
+        let more = (automatic && command.fire) || self.burst > 0 || pulls;
         let goes_on = more && inside.chambered && self.doing.is_none() && !self.tapped;
         if !goes_on {
             self.burst = 0;
@@ -437,9 +466,13 @@ impl Hands {
         let last = !inside.chambered && inside.rounds() == 0;
         // Held on, it clicks once when nothing more comes.
         self.waiting |= last && automatic;
-        self.cooling = weapon.between_shots;
+        let again = weapon.again.filter(|_| pulls);
+        let pushes = weapon.again.filter(|_| mode == Mode::Semi && command.fire);
+        self.pushed = pushes.is_some();
+        self.cooling = pushes.map_or(weapon.between_shots, |again| again.between_shots);
         let round = weapon.round(inside_round);
-        let kicks = |much: u16| (u32::from(much) * u32::from(round.kick) / 100) as u16;
+        let kick = u32::from(round.kick) * again.map_or(100, |again| again.recoil.into()) / 100;
+        let kicks = |much: u16| (u32::from(much) * kick / 100) as u16;
         let recoil = Recoil {
             up: kicks(weapon.recoil.up),
             side: kicks(weapon.recoil.side),
@@ -448,6 +481,8 @@ impl Hands {
         self.recovering = weapon.recoil.recover;
         self.shots = self.shots.wrapping_add(1);
         let [hip, aimed] = weapon.spread.map(u32::from);
+        let [wider, wider_aimed] = again.map_or([100; 2], |again| again.spread.map(u32::from));
+        let (hip, aimed) = (hip * wider / 100, aimed * wider_aimed / 100);
         let steps = u32::from(weapon.aim_steps.max(1));
         let near = u32::from(self.aimed).min(steps);
         let recover = u32::from(weapon.recoil.recover.max(1));
@@ -1552,5 +1587,256 @@ mod tests {
         range.go(NOTHING, 90);
         range.go(folds, 5);
         assert_eq!(range.events, [REFUSED(Why::NothingToFold)]);
+    }
+
+    fn turned_on(turned: u8, gun: Weapon, spares: &[u8]) -> Range {
+        let mut range = Range::with([gun; 2], spares);
+        for _ in 0..turned {
+            turn(&mut range);
+        }
+        range.events.clear();
+        range
+    }
+
+    #[test]
+    fn a_trigger_that_is_pushed_forward_fires_again_while_it_is_held() {
+        let after = |gun: Weapon, steps: u16| {
+            let mut range = Range::with([gun, PISTOL], &[]);
+            range.go(FIRE, steps);
+            range.go(NOTHING, 40);
+            range.shots.len()
+        };
+        let plain = Weapon {
+            again: None,
+            ..DOUBLE
+        };
+        for steps in 1..=24 {
+            // Let go, not one more comes.
+            assert_eq!(after(DOUBLE, steps), usize::from(steps.div_ceil(6)));
+            assert_eq!(after(plain, steps), 1);
+        }
+        assert!(after(AUTOMATIC, 13) > after(DOUBLE, 13), "auto is faster");
+    }
+
+    #[test]
+    fn what_is_fired_by_holding_on_kicks_more_and_strays_further() {
+        let mut range = turned_on(0, DOUBLE, &[]);
+        range.go(AIM, 20);
+        range.go(Command { fire: true, ..AIM }, 7);
+        range.go(AIM, 20);
+        range.go(Command { fire: true, ..AIM }, 1);
+        range.go(NOTHING, 20);
+        range.go(FIRE, 7);
+        let shots = range.shots.iter();
+        let shots: Vec<_> = shots
+            .map(|shot| (shot.recoil.up, shot.recoil.side, shot.spread))
+            .collect();
+        let (first, held) = ((200, 50, 20), (300, 75, 40));
+        assert_eq!(
+            shots,
+            [first, held, first, (200, 50, 300), (300, 75, 360)],
+            "a new pull is a first shot again"
+        );
+    }
+
+    #[test]
+    fn a_new_pull_is_as_quick_as_on_another_trigger() {
+        for gun in [DOUBLE, AUTOMATIC] {
+            let mut range = turned_on(u8::from(gun == AUTOMATIC), gun, &[]);
+            range.go(FIRE, 1);
+            range.go(NOTHING, 1);
+            range.go(FIRE, 1);
+            range.go(NOTHING, 1);
+            assert_eq!(range.shots.len(), 1);
+            range.go(NOTHING, 1);
+            assert_eq!(range.shots.len(), 2);
+        }
+    }
+
+    #[test]
+    fn safe_auto_and_bursts_stay_as_they_are_with_any_trigger() {
+        let plain = Weapon {
+            again: None,
+            ..DOUBLE
+        };
+        for turned in 1..4 {
+            let [with, without] = [DOUBLE, plain].map(|gun| {
+                let mut range = turned_on(turned, gun, &[]);
+                for steps in [1, 9, 3, 40] {
+                    range.go(FIRE, steps);
+                    range.go(NOTHING, 7);
+                }
+                (range.shots, range.events)
+            });
+            assert_eq!(with, without);
+        }
+        // Nor does it work a pump.
+        let pump = Weapon {
+            again: DOUBLE.again,
+            ..PUMP
+        };
+        let mut range = Range::with([pump, PISTOL], &[]);
+        range.go(FIRE, 100);
+        assert_eq!(range.shots.len(), 1);
+    }
+
+    #[test]
+    fn a_trigger_held_on_an_empty_gun_clicks_once() {
+        let mut range = Range::with([DOUBLE; 2], &[5]);
+        range.go(FIRE, 200);
+        assert_eq!(range.shots.len(), 5);
+        assert!(range.shots[4].last);
+        let more = [Event::DryFired, REFUSED(Why::Empty)];
+        assert_eq!(range.events[5..], more, "after the five cases");
+        assert_eq!(
+            (range.inside(), range.spares()),
+            ((false, Some(0)), vec![5])
+        );
+        // Let go with the last shot, it does not even click.
+        let mut range = Range::with([DOUBLE; 2], &[]);
+        range.go(FIRE, 25);
+        range.go(NOTHING, 40);
+        assert_eq!((range.shots.len(), range.events.len()), (5, 5));
+    }
+
+    #[test]
+    fn turning_the_selector_ends_what_was_held() {
+        let turns = Command { fire: true, ..TURN };
+        // To auto, which fires for as long as it is held.
+        let mut range = turned_on(0, DOUBLE, &[]);
+        range.go(FIRE, 7);
+        range.go(turns, 1);
+        range.go(FIRE, 3);
+        assert_eq!(range.shots.len(), 3, "at the pace of auto");
+        assert_eq!(range.shots[2].recoil.up, DOUBLE.recoil.up);
+        // On to a burst, to safe and to semi again: each takes a new pull.
+        for turned in 1..4 {
+            let mut range = turned_on(turned, DOUBLE, &[]);
+            range.go(FIRE, 1);
+            range.go(turns, 1);
+            let before = range.shots.len();
+            range.go(FIRE, 30);
+            assert_eq!(range.shots.len(), before, "{turned}");
+        }
+        // Once around, back to semi.
+        let mut range = turned_on(0, DOUBLE, &[]);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 1);
+        for _ in 0..4 {
+            turn(&mut range);
+        }
+        range.go(FIRE, 7);
+        assert_eq!(range.shots.len(), 3);
+    }
+
+    #[test]
+    fn another_gun_does_not_fire_from_a_pull_that_was_for_the_first() {
+        let other = Command {
+            fire: true,
+            ..OTHER
+        };
+        let mut range = turned_on(0, DOUBLE, &[]);
+        range.go(FIRE, 7);
+        range.go(other, 60);
+        assert_eq!((range.hands.out(), range.shots.len()), (1, 2));
+        range.go(OTHER, 1);
+        range.go(other, 7);
+        assert_eq!(range.shots.len(), 4);
+        assert_eq!(range.shots[2].recoil.up, DOUBLE.recoil.up, "a first shot");
+        // Back again before the other one was out.
+        range.go(FIRE, 5);
+        range.go(other, 60);
+        assert_eq!(range.shots.len(), 4);
+    }
+
+    #[test]
+    fn a_reload_or_a_look_ends_what_was_held() {
+        let with = |command: Command| Command {
+            fire: true,
+            ..command
+        };
+        let magazine = Magazine {
+            holds: 30,
+            rounds: 30,
+            ..DOUBLE.magazine
+        };
+        let gun = Weapon { magazine, ..DOUBLE };
+        // A tap reloads, held on it checks, and the last looks into the chamber.
+        for (command, steps, stage) in [
+            (RELOAD, 3, Stage::MagazineOut),
+            (RELOAD, 18, Stage::Check),
+            (CHAMBER, 1, Stage::Chamber),
+        ] {
+            let mut range = turned_on(0, gun, &[5]);
+            range.go(FIRE, 1);
+            range.go(with(command), steps);
+            range.go(FIRE, 1);
+            let doing = range.hands.doing().map(|doing| doing.stage);
+            assert_eq!(doing, Some(stage));
+            let before = range.shots.len();
+            range.go(FIRE, 200);
+            assert_eq!(range.hands.doing(), None);
+            assert_eq!(range.shots.len(), before, "{stage:?}: not once it is done");
+            range.go(NOTHING, 1);
+            range.go(FIRE, 7);
+            assert_eq!(range.shots.len(), before + 2);
+        }
+    }
+
+    #[test]
+    fn a_strike_ends_what_was_held() {
+        let strike = Command {
+            strike: true,
+            ..FIRE
+        };
+        // Right after a shot, and just before the next one.
+        for held in 1..=6 {
+            let mut range = turned_on(0, DOUBLE, &[]);
+            range.go(FIRE, held);
+            range.go(strike, 2);
+            assert!(range.hands.is_striking(), "after {held} steps");
+            let before = range.shots.len();
+            range.go(FIRE, 200);
+            assert!(!range.hands.is_striking());
+            assert_eq!(range.shots.len(), before, "not once it is done");
+            range.go(NOTHING, 1);
+            range.go(FIRE, 7);
+            assert_eq!(range.shots.len(), before + 2);
+        }
+    }
+
+    #[test]
+    fn a_muzzle_that_is_pushed_up_ends_what_was_held() {
+        let mut range = turned_on(0, DOUBLE, &[]);
+        range.go(FIRE, 1);
+        range.hands.crowded = 5;
+        range.go(FIRE, 20);
+        range.hands.crowded = 0;
+        range.go(FIRE, 20);
+        assert_eq!((range.shots.len(), range.events.len()), (1, 1));
+    }
+
+    /// The mode that is remembered is a position of the selector, whatever trigger is behind it.
+    #[test]
+    fn a_remembered_mode_goes_with_any_trigger() {
+        let fired = |turned, again| {
+            let gun = Weapon { again, ..DOUBLE };
+            let mut range = turned_on(0, gun, &[]);
+            range.hands = Hands::new(&Loadout {
+                weapons: [Some(gun), None],
+                dials: [[turned, 0, 0], [0; 3]],
+                ..Loadout::default()
+            });
+            range.go(NOTHING, 20);
+            range.go(FIRE, 7);
+            (range.hands.mode(), range.shots.len())
+        };
+        let (semi, auto) = (Some(Mode::Semi), Some(Mode::Auto));
+        assert_eq!(fired(0, DOUBLE.again), (semi, 2));
+        assert_eq!(fired(0, None), (semi, 1));
+        assert_eq!(fired(1, DOUBLE.again), (auto, 2));
+        assert_eq!(fired(1, None), (auto, 2));
+        // Left on safe, it begins ready to fire.
+        assert_eq!(fired(3, DOUBLE.again), (semi, 2));
     }
 }

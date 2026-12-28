@@ -1,6 +1,7 @@
 use backup_sim::player::Posture;
 use backup_sim::protocol::Command;
 use backup_sim::utils::angle::Turn;
+use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
 use crate::config::bindings::{Action, Bindings};
@@ -23,6 +24,13 @@ impl Aim {
             yaw: yaw.rem_euclid(360.0),
             pitch: pitch.clamp(-STEEPEST, STEEPEST),
         }
+    }
+
+    /// That way, one long.
+    pub fn ahead(self) -> Vec3 {
+        let (sin, cos) = self.yaw.to_radians().sin_cos();
+        let (up, flat) = self.pitch.to_radians().sin_cos();
+        Vec3::new(sin * flat, up, -cos * flat)
     }
 
     /// Where the breath carries it at this time, in seconds. `amount` is from 0 to 1.

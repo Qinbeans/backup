@@ -113,6 +113,7 @@ fn loadout(damage: u16) -> Loadout {
         barrel: 0,
         is_whole: true,
         fold: None,
+        again: None,
         grams: 900,
         check: 60,
         settings: 1,

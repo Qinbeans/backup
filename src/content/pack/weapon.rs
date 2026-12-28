@@ -8,7 +8,7 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Ammo, Changes, Item, Magazine, extends, file};
+use super::{Again, Ammo, Changes, Item, Magazine, extends, file};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -413,6 +413,21 @@ impl Weapon {
         within("handling.eye", self.handling.eye, 0.01..=2.0)
     }
 
+    /// Steps from one shot to the next, at this part of its rate.
+    fn between_shots(&self, rate: f32) -> u16 {
+        steps(((60_000 / self.fire.rounds_per_minute) as f32 / rate) as u32)
+    }
+
+    /// What a trigger that is pushed forward again does on it.
+    fn again(&self, again: Again) -> player::Again {
+        let percent = |by: f32| (by * 100.0).round() as u16;
+        player::Again {
+            between_shots: self.between_shots(again.rate),
+            recoil: percent(again.recoil),
+            spread: [again.hip, again.aimed].map(percent),
+        }
+    }
+
     /// What the rules have to know, with these things fitted.
     pub fn rules(&self, fitted: &Fitted) -> Result<player::Weapon> {
         let changes = self.changes(fitted);
@@ -474,7 +489,7 @@ impl Weapon {
             magazine,
             loading,
             selector: std::array::from_fn(position),
-            between_shots: steps(60_000 / self.fire.rounds_per_minute),
+            between_shots: self.between_shots(1.0),
             recoil: Recoil {
                 up: angle(self.recoil.up * changes.recoil),
                 side: angle(self.recoil.side * changes.recoil),
@@ -497,6 +512,9 @@ impl Weapon {
             grams: 0,
             is_whole: self.needs.iter().all(|place| fitted.contains_key(place)),
             fold: fitted.values().find_map(|item| Some(item.folds?.rules())),
+            again: fitted
+                .values()
+                .find_map(|item| Some(self.again(item.again?))),
         })
     }
 }
@@ -585,6 +603,35 @@ mod tests {
         assert!(smg9.recoil.up < g9.recoil.up, "each shot kicks less");
         let climbs = |gun: &player::Weapon| f32::from(gun.recoil.up) / f32::from(gun.between_shots);
         assert!(climbs(&smg9) > climbs(&g9), "but it rises faster");
+    }
+
+    /// docs/research/2026-12-28-double-tap-triggers.md says why these.
+    #[test]
+    fn a_dtt_goes_on_the_guns_that_take_one_and_is_slower_than_they_are() {
+        let takes = ["g9", "giselle", "hyna", "mk16", "mk4", "novacain", "smg9"];
+        for name in ["add", "bernard", "canis", "saba"].iter().chain(&takes) {
+            let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
+            let mut fits = weapon.places.iter();
+            let place = fits.find(|(_, all)| all.iter().any(|id| id == "core:dtt"));
+            let place = place.map(|(place, _)| place.as_str());
+            let expected = takes.contains(name).then_some("trigger");
+            assert_eq!(place, expected, "{name}");
+        }
+        for name in takes {
+            let (plain, with) = (rules(name, &[]), rules(name, &["dtt"]));
+            let again = with.again.unwrap();
+            let slower = f32::from(again.between_shots) / f32::from(with.between_shots);
+            assert!((1.15..1.4).contains(&slower), "{name}: {slower}");
+            assert!(again.recoil > 100 && again.spread.iter().all(|by| *by > 100));
+            // One shot at a time, it is a trigger like the one that comes with most guns.
+            assert_eq!(plain.again, None);
+            assert_eq!(with.recoil, plain.recoil);
+            assert_eq!(with.between_shots, plain.between_shots);
+            assert!(with.selector.contains(&Some(player::Mode::Semi)));
+        }
+        let short = rules("hyna", &["dna_300_barrel", "dtt"]);
+        assert_eq!(short.again, rules("hyna", &["dtt"]).again, "in any calibre");
+        assert_ne!(short.magazine.round, rules("hyna", &[]).magazine.round);
     }
 
     #[test]

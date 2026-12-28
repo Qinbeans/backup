@@ -73,6 +73,12 @@ to 10.
   gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
   Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
   begins ready to fire.
+- **A double tap trigger, the DTT, turns semi into something in between.** Each shot kicks the trigger forward
+  again, so whoever keeps pulling fires on, a fifth slower than the gun can, with 30% more kick and shots that
+  stray 80% further at the eye. The first shot of a pull is as good as ever, and letting go stops it at once. Turning
+  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. It goes on the G9, the
+  SMG9, the HYNA and the four rifles that share their parts. Raiders carry one now and then. Which real guns take one is in
+  [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
 - **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
   for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
   seconds for a light gun and 0.6 for a heavy one. It does 25 to 31 by weight, a tenth more to a head, and
@@ -189,6 +195,13 @@ part of the game. The sizes and the rest are a proposal.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
 - **Tiles and weight both limit you.** Tiles decide what fits, weight how fast and loud you are.
 - **In a raid** the grid opens without pausing, and found things are searched one by one.
+- **What you put down lies there**, decided: as its own model with the parts that are on it, as large
+  as it is, beside whatever lies there already, and on stairs and slopes too. Look at it from near and
+  press the key for searching to get at it. Of very many things the newest 96 are seen, and up to 40 that
+  look different; the others are still there.
+- **What you leave behind is lost**, decided. Within 15 m of you it stays for the whole raid. If you
+  are further away for three minutes on end it is gone, and it does not come back to the stash. Coming
+  near before that starts the time anew. Bodies, cars and crates keep what is in them.
 - **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
 - **A gun you find can be used at once**, with whatever its owner left in it, and so can its

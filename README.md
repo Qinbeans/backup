@@ -120,3 +120,16 @@ in `~/.local/share/backup/`. `--experience 700` starts as somebody with that muc
 Start with the [roadmap](docs/ROADMAP.md). It links to the plans for the
 [game](docs/GAME.md), [content packs](docs/CONTENT.md), [engine](docs/ENGINE.md), [voxel editor](docs/EDITOR.md),
 [logging](docs/LOGGING.md) and [launcher](docs/LAUNCHER.md).
+
+## Licence
+
+Copyright (C) 2026 Qinbeans and the contributors to Backup.
+
+- **The code**, with the numbers and texts in `packs/`, is under the GNU General Public License, version 3 only: see
+  [LICENSE](LICENSE). Use it, change it and pass it on. Whoever passes on a version of it passes on its source as well.
+- **Models, pictures, sounds and music**, in `packs/` and `art/`, are under Creative Commons
+  Attribution-ShareAlike 4.0: see [LICENSE-ART](LICENSE-ART).
+- **The sad bun** on the first page is the sign of Qinbeans and under neither of them, as is the name Backup. A
+  version by somebody else needs its own.
+
+What you send in to be added comes under the same licences.
