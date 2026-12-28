@@ -511,8 +511,7 @@ flowchart LR
 
 - **Guns come with stock parts**, which can be taken off, sold and replaced, and others only add something,
   such as a sight or a grip under the handguard. Decided: without a part that it needs, a gun lies on
-  red, says what is missing and cannot be fired. The Bernard and the ADD are in one piece until
-  their models are taken apart.
+  red, says what is missing and cannot be fired.
 - **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
@@ -525,7 +524,7 @@ flowchart LR
 - **Parts are loot**, found in raids and lost with the gun when you die, unless insured.
 - **Simple swaps, such as the red dot, need no workshop.** They are done in the stash.
 - **Spare shells on a shotgun are an attachment**, decided by Ryan. A shotgun starts without
-  them. The holder goes on the `side` point, fits both shotguns, and gives quicker reloads for
+  them. The holder goes on the `side` point, fits the Bernard and the ADD, and gives quicker reloads for
   a little more weight.
 - **Shotguns stay about equal in power.** Parts change their character, not the damage of a shell.
 
