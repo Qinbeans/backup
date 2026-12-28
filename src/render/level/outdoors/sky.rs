@@ -10,7 +10,7 @@ use beam::{Camera3D, Manager, Mesh3D};
 use super::faces::cross;
 use crate::content::pack::Air;
 use crate::render::view::vector;
-use crate::render::voxel::MeshArrays;
+use crate::render::voxel::{MeshArrays, node};
 
 /// Metres to it: beyond all that is ever drawn.
 const FAR: f32 = 220.0;
@@ -45,7 +45,7 @@ impl Sky {
         let name = format!("{name} sky");
         let mesh = arrays(air).upload()?;
         // It has a shader that knows of no fog: the engine's own.
-        let dome = Mesh3D::new(manager, &name, &name, mesh, vector(Vec3::ZERO));
+        let dome = node(&name, mesh, manager)?;
         camera.add(&dome);
         Ok(Some(Self { dome }))
     }

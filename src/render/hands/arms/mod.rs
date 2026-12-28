@@ -55,7 +55,7 @@ impl Arms {
             Limb::new(shape, joint, name, camera, shader, manager)
         };
         let shell = boxes::closed(&SHELL, VOXEL).upload()?;
-        let shell = super::node("shell in hand", shell, manager)?;
+        let shell = crate::render::voxel::node("shell in hand", shell, manager)?;
         shell.set_shader(&shader.shader);
         shell.set_active(false);
         camera.add(&shell);
@@ -156,7 +156,8 @@ impl Limb {
         let piece = shape.pieces.first().context("an arm has no model")?;
         let arrays = piece.model.whole(COARSE, origin);
         let node = |(i, arrays): (usize, &MeshArrays)| {
-            let mesh = super::node(&format!("arm {name} {i}"), arrays.upload()?, manager)?;
+            let mesh =
+                crate::render::voxel::node(&format!("arm {name} {i}"), arrays.upload()?, manager)?;
             mesh.set_shader(&shader.shader);
             mesh.set_active(false);
             camera.add(&mesh);

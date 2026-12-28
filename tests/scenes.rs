@@ -73,7 +73,7 @@ impl SceneBehavior for Ready {
         let setup = Setup {
             pack: Some(locker.taken_along(raid::ROOM).unwrap()),
             mode: "test",
-            seed: 1,
+            seed: self.raids as u64,
             kit: Kit {
                 gloves: Some("items/work_gloves"),
                 weapons: WORN[self.raids]

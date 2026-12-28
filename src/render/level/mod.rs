@@ -13,7 +13,7 @@ use std::thread;
 use anyhow::Result;
 use backup_sim::level::{BLOCK_SIZE, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Manager, Mesh3D, Vector3};
+use beam::{Camera3D, Manager};
 
 pub use light::{Lights, SODIUM, to_color};
 pub use marks::Marks;
@@ -25,7 +25,7 @@ pub use shown::{Shown, Sight};
 
 use super::shaders::WorldShader;
 use super::textures;
-use super::voxel::Tile;
+use super::voxel::{Tile, node};
 
 /// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
 /// meshes.
@@ -34,8 +34,8 @@ const THREADS: usize = 8;
 
 /// Add the whole level to `camera`. All of it is drawn until [`Shown::see`] is told otherwise.
 ///
-/// `name` tells its meshes from those of other levels: beam keeps them, and takes a name it
-/// knows for the same mesh.
+/// A level of the same `name` that was shown before must be gone: this takes the place of its
+/// meshes. With a name for every raid, those of all raids would be kept.
 pub fn show(
     name: &str,
     level: &Level,
@@ -48,17 +48,17 @@ pub fn show(
         lamps: light::dying(level),
         ..Shown::default()
     };
-    for (corner, meshes) in all(level, lights) {
+    let mut count = 0;
+    for (_, meshes) in all(level, lights) {
         let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
         let mut nodes = Vec::new();
-        for (i, (material, arrays)) in meshes.0.iter().enumerate() {
+        for (material, arrays) in &meshes.0 {
             textures::load(manager, material.texture())?;
-            // Not after the texture, which two materials may share: beam would take the
-            // second mesh of a name for the first, and draw that twice.
-            let name = format!("{name} {material:?}{corner:?} {i}");
+            let name = format!("{name} {count}");
+            count += 1;
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
-            let node = Mesh3D::new(manager, &name, &name, arrays.upload()?, Vector3::default());
+            let node = node(&name, arrays.upload()?, manager)?;
             node.set_texture(manager, material.texture())?;
             node.set_shader(&shader.shader);
             camera.add(&node);

@@ -213,9 +213,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let (shader, manager) = (&stage.shader, &stage.manager);
     let lights = Lights::of(raid.level(), &air);
     let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
-    let name = format!("{place} {seed}");
-    let shown = level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
-    let sky = Sky::new(&name, &air, &camera, manager)?;
+    let shown = level::show(NAME, raid.level(), &lights, &camera, shader, manager)?;
+    let sky = Sky::new(NAME, &air, &camera, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;

@@ -16,11 +16,10 @@ mod smooth;
 use anyhow::Result;
 use backup_sim::player::Stage;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Color, Manager, Mesh, Mesh3D, Vector3};
+use beam::{Camera3D, Color, Manager, Vector3};
 
 use super::level::to_color;
 use super::shaders::{Look, WorldShader};
-use super::voxel::boxes;
 use crate::content::kit;
 use crate::content::pack::Shines;
 use arms::Arms;
@@ -177,14 +176,6 @@ impl Hands {
         }
         beams
     }
-}
-
-/// A node with a mesh of its own. Whatever had this name before may have looked different.
-fn node(name: &str, mesh: Mesh, manager: &Manager) -> Result<Mesh3D> {
-    let nothing = boxes::closed(&[([0; 3], [1; 3], [0; 3])], 0.001).upload()?;
-    let node = Mesh3D::new(manager, name, name, nothing, Vector3::default());
-    node.set_mesh(manager, name, mesh)?;
-    Ok(node)
 }
 
 fn moment(holding: &Holding) -> Moment {

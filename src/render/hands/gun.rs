@@ -48,7 +48,7 @@ impl Gun {
             let arrays = planned.model.whole(VOXEL, planned.origin);
             for (i, arrays) in arrays.iter().enumerate() {
                 let name = format!("{} on {own} {i}", planned.name);
-                let mesh = super::node(&name, arrays.upload()?, manager)?;
+                let mesh = crate::render::voxel::node(&name, arrays.upload()?, manager)?;
                 mesh.set_shader(&shader.shader);
                 mesh.set_active(false);
                 camera.add(&mesh);

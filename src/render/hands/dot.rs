@@ -60,7 +60,7 @@ impl Dot {
             boxes::around(&cube, SIZE * away, [0.5; 3])
         };
         let name = format!("dot on {gun}");
-        let light = super::node(&name, mesh.upload()?, manager)?;
+        let light = crate::render::voxel::node(&name, mesh.upload()?, manager)?;
         light.set_shader(&shader.shader);
         light.set_tint(Color::rgb(255, 255, 255));
         light.set_active(false);

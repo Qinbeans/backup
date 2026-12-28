@@ -3,8 +3,8 @@
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
-use backup_sim::level::rooms::{test_room, woods};
-use backup_sim::level::{Block, Level};
+use backup_sim::level::rooms::{factory, test_room, woods};
+use backup_sim::level::{Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event};
@@ -430,7 +430,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
                 return Command::default();
             };
             let kind = bandit();
-            let mut paths = backup_sim::level::Paths::new(raid.level(), kind.body);
+            let mut paths = Paths::new(raid.level(), kind.body);
             let next = paths.next(raid.level(), now.player.position, portal.position);
             let to = next.unwrap_or(portal.position) - now.player.position;
             Command {
@@ -790,5 +790,44 @@ fn in_the_woods_they_come_from_afar_and_get_there() {
             "seed {seed}: {way_out:?}"
         );
         assert!(reached.is_some_and(|s| s < 140), "seed {seed}: {reached:?}");
+    }
+}
+
+/// From where every raid begins, with stairs, slopes and doors on the way.
+#[test]
+fn one_can_walk_out_of_every_map_in_time() {
+    let mut harmless = bandit();
+    harmless.attack.damage = 0;
+    for (name, map) in [("factory", factory as fn(u64) -> Level), ("woods", woods)] {
+        for seed in 0..5 {
+            let wave = Wave {
+                lasts: 30,
+                ..Wave::at_once(vec![harmless])
+            };
+            let flood = Flood {
+                who: vec![harmless],
+                every: 600,
+            };
+            let mut raid = Raid::new(map(seed), seed, &loadout(40));
+            raid = raid.with_waves(vec![wave]).with_flood(flood, 60 * 60);
+            let body = backup_sim::player::BODY;
+            let mut paths = Paths::new(raid.level(), body);
+            let mut has_left = false;
+            for _ in 0..60 * 61 {
+                let now = raid.snapshot();
+                let mut command = Command::default();
+                if let Some(portal) = now.portal {
+                    let next = paths.next(raid.level(), now.player.position, portal.position);
+                    let to = next.unwrap_or(portal.position) - now.player.position;
+                    command.forward = 1;
+                    command.yaw = Turn::towards(to.x, to.z).unwrap_or_default();
+                }
+                if raid.step(&command).contains(&Event::Escaped) {
+                    has_left = true;
+                    break;
+                }
+            }
+            assert!(has_left, "{name} {seed}: still there");
+        }
     }
 }
