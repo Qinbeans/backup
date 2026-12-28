@@ -5,6 +5,9 @@ use crate::utils::vec3::Vec3;
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
 pub const BLOCK_SIZE: f32 = 0.5;
 
+/// How far the land around a level goes on for shots, in blocks.
+const BEYOND: i32 = 60;
+
 /// A block's place in a level, along x, y (up) and z.
 pub type Cell = [i32; 3];
 
@@ -42,6 +45,8 @@ pub struct Level {
     pub arrivals: Arrivals,
     /// Whether there is nothing above it. Around it, there still is.
     pub has_sky: bool,
+    /// Whether the land goes on around it as it is at its edge. Otherwise it is walled in.
+    pub goes_on: bool,
     /// What its blocks of bark and needles are parts of, to draw it.
     pub trees: Vec<Tree>,
     /// Those that stand in it. They fill no blocks.
@@ -72,6 +77,7 @@ impl Level {
             spawn: Vec3::ZERO,
             arrivals: Arrivals::default(),
             has_sky: false,
+            goes_on: false,
             trees: Vec::new(),
             cars: Vec::new(),
             containers: Vec::new(),
@@ -96,15 +102,27 @@ impl Level {
         inside.then(|| ((y * sz + z) * sx + x) as usize)
     }
 
-    /// The block in a cell. Around the level there is solid concrete, but for the sky.
+    /// The block in a cell. Around the level there is solid concrete, but for the sky and for
+    /// land that goes on.
     pub fn block(&self, cell: Cell) -> Block {
         self.index(cell).map_or_else(
-            || match self.is_sky(cell) {
-                true => Block::Air,
-                false => Block::Concrete,
+            || match cell {
+                _ if self.is_sky(cell) => Block::Air,
+                [x, y, z] if self.goes_on && y >= 0 => {
+                    let [sx, _, sz] = self.size;
+                    self.block([x.clamp(0, sx - 1), y, z.clamp(0, sz - 1)])
+                }
+                _ => Block::Concrete,
             },
             |i| self.blocks[i],
         )
+    }
+
+    /// Whether a cell is so far out on the land around it that nothing there matters.
+    pub(super) fn is_beyond(&self, [x, _, z]: Cell) -> bool {
+        let [sx, _, sz] = self.size;
+        let out = |n: i32, size: i32| (-n).max(n - size) > BEYOND;
+        self.goes_on && (out(x, sx) || out(z, sz))
     }
 
     /// Whether there is only sky from here on up.

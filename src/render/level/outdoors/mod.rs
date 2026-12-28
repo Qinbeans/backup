@@ -2,6 +2,7 @@
 //! It is drawn from the same blocks that stop bodies and shots, and stays within about a
 //! third of a metre of them. Shots and sight are stopped by trees exactly as they are drawn.
 
+mod around;
 mod beyond;
 mod faces;
 mod fences;
@@ -14,7 +15,8 @@ mod trees;
 use backup_sim::level::Level;
 
 use super::meshes::Meshes;
-use super::{CHUNK, Lights};
+use super::{Lights, chunk_of};
+pub(super) use around::around;
 pub(super) use beyond::beyond;
 use faces::Faces;
 pub use ground::lift;
@@ -24,15 +26,16 @@ pub use sky::Sky;
 pub(super) fn add(meshes: &mut Meshes, level: &Level, lights: &Lights, [x, z]: [i32; 2]) {
     let mut faces = Faces { lights, meshes };
     let [wide, high, long] = level.size();
-    for z in z..(z + CHUNK).min(long) {
-        for x in x..(x + CHUNK).min(wide) {
+    let chunk = chunk_of(level.size());
+    for z in z..(z + chunk).min(long) {
+        for x in x..(x + chunk).min(wide) {
             for y in 0..high {
                 ground::add(&mut faces, level, [x, y, z]);
                 fences::add(&mut faces, level, [x, y, z]);
             }
         }
     }
-    let mine = |n: i32, from: i32| (from..from + CHUNK).contains(&n);
+    let mine = |n: i32, from: i32| (from..from + chunk).contains(&n);
     for tree in &level.trees {
         if mine(tree.foot[0], x) && mine(tree.foot[2], z) {
             trees::add(&mut faces, tree);
@@ -46,7 +49,7 @@ mod tests {
     use backup_sim::level::{BLOCK_SIZE, Block};
     use backup_sim::utils::vec3::Vec3;
 
-    use super::super::Material;
+    use super::super::{CHUNK, Material};
     use super::*;
     use crate::content::pack::Air;
 

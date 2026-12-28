@@ -182,7 +182,7 @@ fn the_way_out_opens_on_both_floors_and_near_enough() {
         let raid = Raid::new(level.clone(), chance, &Loadout::default());
         let mut raid = raid.with_waves(vec![empty]).with_flood(flood.clone(), 600);
         raid.step(&Command::default());
-        let portal = raid.snapshot().portal.expect("there is a way out");
+        let portal = raid.snapshot().portals[0].expect("there is a way out");
         let far = paths.far(&level, level.spawn, portal.position).unwrap();
         assert!((3.0..41.0).contains(&far), "{at:?}: {far} m");
         floors[usize::from(portal.position.y > 4.0)] += 1;

@@ -32,6 +32,9 @@ use super::voxel::{Tile, node};
 /// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
 /// meshes.
 const CHUNK: i32 = 16;
+/// The same for a level that is longer than so many blocks: from afar one sees so many of them.
+const LARGE_CHUNK: i32 = 32;
+const LARGE: i32 = 300;
 const THREADS: usize = 8;
 
 /// A level as it is worked out, which any thread can do. It is then added a chunk at a time, so
@@ -49,6 +52,7 @@ impl Building {
     pub fn new(level: &Level, lights: &Lights) -> Result<Self> {
         let mut parts: VecDeque<_> = all(level, lights).into_iter().map(|(_, one)| one).collect();
         parts.extend(outdoors::beyond(level, lights));
+        parts.extend(outdoors::around(level, lights));
         let first_car = parts.len();
         parts.extend(cars::all(level, lights)?);
         Ok(Self {
@@ -145,8 +149,15 @@ pub fn show(
     Ok(shown)
 }
 
+fn chunk_of(size: Cell) -> i32 {
+    match size[0].max(size[2]) > LARGE {
+        true => LARGE_CHUNK,
+        false => CHUNK,
+    }
+}
+
 fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
-    let steps = move |axis: usize| (0..size[axis]).step_by(CHUNK as usize);
+    let steps = move |axis: usize| (0..size[axis]).step_by(chunk_of(size) as usize);
     steps(0).flat_map(move |x| steps(1).flat_map(move |y| steps(2).map(move |z| [x, y, z])))
 }
 
@@ -177,7 +188,8 @@ fn all(level: &Level, lights: &Lights) -> Vec<(Cell, Meshes)> {
 type Lit = HashMap<(Cell, Cell), [f32; 3]>;
 
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
-    let high = std::array::from_fn(|axis| (low[axis] + CHUNK).min(level.size()[axis]));
+    let long = chunk_of(level.size());
+    let high = std::array::from_fn(|axis| (low[axis] + long).min(level.size()[axis]));
     let mut meshes = Meshes::default();
     let mut lit = Lit::new();
     let cars = cars::near(level, low, high);

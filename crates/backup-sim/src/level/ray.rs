@@ -49,13 +49,13 @@ impl Level {
 
     /// What stops a shot from `from`, which has to be in the open, along `direction`: the first
     /// block, or a tree or a car as it is drawn. A level is walled in by [`Level::block`], so there always
-    /// is one, but for the sky: what is hit there is air.
+    /// is one, but for the sky and for land that goes on: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
         let mut ray = Ray::new(from, direction);
         let mut distance = 0.0;
         for _ in 0..MOST {
             distance = ray.go_on();
-            let is_gone = direction.y >= 0.0 && self.is_sky(ray.cell);
+            let is_gone = (direction.y >= 0.0 && self.is_sky(ray.cell)) || self.is_beyond(ray.cell);
             let block = self.block(ray.cell);
             if is_gone || (block.stops_shots() && !block.is_tree()) {
                 break;

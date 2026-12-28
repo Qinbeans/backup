@@ -45,10 +45,10 @@ use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
-use crate::render::creature::{Creature, Flames, Splashes};
+use crate::render::creature::{Creature, Distant, Flames, Splashes};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
-use crate::render::portal::Gate;
+use crate::render::portal::Gates;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
 use crate::storage::file;
@@ -197,7 +197,8 @@ pub struct Added {
     pub marks: Marks,
     pub splashes: Splashes,
     pub flames: Flames,
-    pub gate: Gate,
+    pub distant: Distant,
+    pub gates: Gates,
     /// By their numbers in the rules.
     pub creatures: Vec<Creature>,
     pub hands: Hands,
@@ -344,7 +345,9 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
                 }
             };
         }
-        raid = raid.with_flood(cast.flood(&kinds), cast.stays);
+        raid = raid
+            .with_flood(cast.flood(&kinds), cast.stays)
+            .with_ways_out(cast.ways_out, cast.apart);
     }
     for (limb, left) in hurt.limbs() {
         raid = raid.with_hurt(limb, left);
@@ -405,7 +408,8 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         marks,
         splashes,
         flames,
-        gate,
+        distant,
+        gates,
         creatures,
         hands,
         beams,
@@ -413,6 +417,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         search,
     } = added;
     let cameras = [camera.clone(), hands.camera().clone()];
+    let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out);
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -428,14 +433,15 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
-            effects: Effects::default(),
+            effects: Effects::new(ways_out),
             sight_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
             splashes,
             flames,
-            gate,
+            distant,
+            gates,
             beams,
             glow: [0.0; 3],
             can_shine: false,
@@ -524,7 +530,8 @@ struct Playing {
     marks: Marks,
     splashes: Splashes,
     flames: Flames,
-    gate: Gate,
+    distant: Distant,
+    gates: Gates,
     beams: Beams,
     /// How brightly the portal lights the hands.
     glow: [f32; 3],
@@ -1009,7 +1016,7 @@ impl Playing {
             .map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0));
         let nearest = heads.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()));
         let out = now
-            .portal
+            .nearest_portal(eye)
             .map(|portal| portal.position + Vec3::new(0.0, 1.2, 0.0));
         let to = nearest.or(out)? - eye;
         let pitch = to.y.atan2(to.x.hypot(to.z)).to_degrees();
@@ -1086,6 +1093,7 @@ impl Playing {
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
             .step(before, &now, &events, command.fire, self.aim.yaw, volume);
+        self.distant.follow(&now, &events);
         for event in events {
             let event = match event {
                 Event::WaveComes { number } => Event::WaveComes {
@@ -1199,8 +1207,10 @@ impl Playing {
                     }
                 }
                 Event::PortalOpened => {
-                    let at = now.portal.map_or(Vec3::ZERO, |portal| portal.position);
-                    tracing::info!(event = events::PORTAL_OPENED, x = at.x, z = at.z);
+                    for (number, portal) in now.portals.iter().flatten().enumerate() {
+                        let at = portal.position;
+                        tracing::info!(event = events::PORTAL_OPENED, number, x = at.x, z = at.z);
+                    }
                 }
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
@@ -1326,17 +1336,17 @@ impl Playing {
                 creature.leave();
             }
         }
-        let portal = present.portal.as_ref();
-        self.glow = self.gate.show(portal, eye, &self.stage.shader);
+        self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
         // There is one light that changes, and the way out needs it more than a dying lamp.
         if let Some((at, bright)) = self.shown.flicker(self.time, eye)
-            && portal.is_none()
+            && !present.is_open()
         {
             let glow = SODIUM.map(|channel| channel * bright * DYING);
             self.stage.shader.glow(at, glow);
             let away = eye - at;
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
+        self.distant.show(&present, eye, field, self.time, delta);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);
@@ -1460,11 +1470,13 @@ impl Playing {
                         writing.say(&settings.keys.fill("[Search]  Search again"));
                     }
                     None if near.is_some() => writing.say(&settings.keys.fill("[Search]  Search")),
-                    None => match (now.treating, present.portal) {
+                    None => match (now.treating, present.portals[0]) {
                         (Some(_), _) => writing.say("Patching up..."),
                         (None, Some(portal)) if !portal.is_taken => {
                             let left = (portal.left as f32 * STEP).ceil();
-                            writing.say(&format!("Way out: {left:.0} s"));
+                            let several = present.portals[1].is_some();
+                            let ways = if several { "Ways" } else { "Way" };
+                            writing.say(&format!("{ways} out: {left:.0} s"));
                         }
                         _ => writing.clear(),
                     },

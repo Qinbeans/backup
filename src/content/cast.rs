@@ -25,6 +25,9 @@ pub struct Cast {
     flood_every: u32,
     /// Steps for which a way out is open.
     pub stays: u32,
+    /// How many of them open at once, and how far apart, in metres.
+    pub ways_out: usize,
+    pub apart: f32,
 }
 
 /// So many of these, as evenly as it goes, in any order.
@@ -58,6 +61,8 @@ impl Cast {
             waves: Vec::new(),
             flood_every: PLAIN_EVERY,
             stays: STEP_RATE * 60,
+            ways_out: 1,
+            apart: 0.0,
         })
     }
 
@@ -112,6 +117,8 @@ impl Cast {
             waves,
             flood_every: raid.flood.every_s * STEP_RATE,
             stays: raid.way_out_s * STEP_RATE,
+            ways_out: raid.ways_out,
+            apart: raid.ways_apart_m,
         })
     }
 

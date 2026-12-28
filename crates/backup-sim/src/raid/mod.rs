@@ -13,7 +13,9 @@ use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, We
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
-pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
+pub use portal::{
+    HIGH as PORTAL_HIGH, MOST_PORTALS, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE, WaysOut,
+};
 pub use shooting::{FLYING, Volley, ZERO, above_line, ahead};
 pub use waves::{Flood, MOST_OF_FLOOD, Wave};
 
@@ -32,8 +34,8 @@ pub struct Raid {
     waves: Vec<Wave>,
     /// Those after them are for the flood. If nobody is in it, no way out opens either.
     flood: Flood,
-    /// Steps for which a way out stays open.
-    stays: u32,
+    /// How many ways out open at a time, and for how long.
+    ways_out: WaysOut,
 }
 
 impl Raid {
@@ -49,13 +51,13 @@ impl Raid {
                 enemies: [None; MOST_ENEMIES],
                 wave: 0,
                 wave_since: 0,
-                portal: None,
+                portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
             }),
             paths: Vec::new(),
             waves: Vec::new(),
             flood: Flood::default(),
-            stays: portal::STAYS,
+            ways_out: WaysOut::default(),
         }
     }
 
@@ -110,7 +112,22 @@ impl Raid {
             self.know_ways(BODY);
         }
         self.flood = flood;
-        self.stays = stays;
+        self.ways_out.stays = stays;
+        self
+    }
+
+    /// Not one way out opens at a time but so many, at least so many metres from each other if
+    /// there is room for that.
+    ///
+    /// # Panics
+    /// If there are none, or too many.
+    pub fn with_ways_out(mut self, count: usize, apart: f32) -> Self {
+        assert!((1..=MOST_PORTALS).contains(&count), "{count} ways out");
+        self.ways_out = WaysOut {
+            count,
+            apart,
+            ..self.ways_out
+        };
         self
     }
 
@@ -370,7 +387,8 @@ impl Raid {
 
     /// Whether the player is gone, and nothing happens any more.
     pub fn is_over(&self) -> bool {
-        self.state.portal.is_some_and(|portal| portal.is_taken)
+        let mut open = self.state.portals.iter().flatten();
+        open.any(|portal| portal.is_taken)
     }
 
     /// The way out, and whoever comes next.
@@ -380,16 +398,23 @@ impl Raid {
             return;
         }
         let player = self.state.player.position;
-        if let Some(portal) = &mut self.state.portal {
+        // They all open and close at the same time.
+        let mut left = None;
+        for portal in self.state.portals.iter_mut().flatten() {
             portal.since += 1;
             portal.left = portal.left.saturating_sub(1);
+            left = Some(portal.left);
             if portal.takes(player) {
                 portal.is_taken = true;
                 events.push(Event::Escaped);
-            } else if portal.left == portal::WARNS {
+                return;
+            }
+        }
+        if let Some(left) = left {
+            if left == portal::WARNS {
                 events.push(Event::PortalCloses);
-            } else if portal.left == 0 {
-                self.state.portal = None;
+            } else if left == 0 {
+                self.state.portals = [None; MOST_PORTALS];
                 self.state.wave += 1;
                 self.state.wave_since = 0;
                 events.push(Event::PortalClosed);
@@ -424,8 +449,8 @@ impl Raid {
             // Where one body can go that is not small, there is room for another.
             let stands = |(body, _): &&mut (Body, Paths)| body.height >= BODY.height;
             if let Some((_, paths)) = self.paths.iter_mut().find(stands) {
-                self.state.portal = Portal::open(&self.level, paths, player, self.stays, seed);
-                events.extend(self.state.portal.map(|_| Event::PortalOpened));
+                self.state.portals = Portal::open(&self.level, paths, player, self.ways_out, seed);
+                events.extend(self.state.portals[0].map(|_| Event::PortalOpened));
             }
         }
     }

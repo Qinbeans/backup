@@ -291,9 +291,9 @@ impl Npc {
                 ("moves.turns_per_second", turns_per_second, 3600.0),
                 ("moves.strides", walks.min(runs), 5.0),
                 ("senses.eyes", eyes, height),
-                ("senses.sees", sees, 100.0),
+                ("senses.sees", sees, 160.0),
                 ("senses.hears", hears, 100.0),
-                ("attack.reach", npc.attack.reach, 40.0),
+                ("attack.reach", npc.attack.reach, 150.0),
                 (
                     "attack.hits",
                     f32::from(npc.attack.hits.unwrap_or(1)),

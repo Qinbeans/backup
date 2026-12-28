@@ -3,9 +3,11 @@
 
     cargo run -p backup-sim --example blocks -- 1 | python3 tools/levels/plan.py plan.png
     cargo run -p backup-sim --example blocks -- 1 dam | python3 tools/levels/plan.py plan.png dam
+    cargo run -p backup-sim --example blocks -- 1 moor | python3 tools/levels/plan.py plan.png moor
 
 Needs PIL. Light is floor, dark is what one cannot walk through. Red: where enemies come from. Green
-dots: corners that one reaches on foot.
+dots: corners that one reaches on foot. The moor is drawn as one picture from above, reddish where
+nobody gets to, with yellow dots for what can be searched.
 """
 
 import sys
@@ -34,8 +36,8 @@ COLOURS = {
 
 
 def main(out, level="factory"):
-    blocks, arrivals, reached, cars, start, size = {}, [], [], [], None, None
-    lists = {"arrival": arrivals, "reached": reached, "car": cars}
+    blocks, arrivals, reached, cars, containers, start, size = {}, [], [], [], [], None, None
+    lists = {"arrival": arrivals, "reached": reached, "car": cars, "container": containers}
     for line in sys.stdin:
         name, *numbers = line.split()
         if name == "size":
@@ -46,6 +48,8 @@ def main(out, level="factory"):
             lists[name].append(tuple(map(float, numbers)))
         elif name != "Brink":
             blocks[tuple(map(int, numbers))] = name
+    if level not in FLOORS:
+        return land(out, blocks, arrivals, reached, cars, containers, start, size)
     wide, _, long = size
     floors = FLOORS[level]
     picture = Image.new("RGB", (wide * SCALE + 40, (long * SCALE + 50) * len(floors)), (24, 26, 25))
@@ -74,6 +78,39 @@ def main(out, level="factory"):
             dot(draw, left + x * METRE, top + z * METRE, (220, 40, 40))
         if is_here(start[1]):
             dot(draw, left + start[0] * METRE, top + start[2] * METRE, (40, 120, 240))
+    picture.save(out)
+
+
+def land(out, blocks, arrivals, reached, cars, containers, start, size):
+    """All of a level outdoors from above, lit from the north-west: brighter is higher."""
+    wide, _, long = size
+    scale = 3
+    top = {}
+    for (x, y, z), block in blocks.items():
+        if block != "Brink" and y > top.get((x, z), (-1,))[0]:
+            top[x, z] = (y, block)
+    picture = Image.new("RGB", (wide * scale, long * scale))
+    draw = ImageDraw.Draw(picture)
+    walked = {(int(x * 2), int(z * 2)) for x, _, z in reached}
+    for (x, z), (y, block) in top.items():
+        slope = y - top.get((x - 1, z - 1), (y, None))[0]
+        light = 0.45 + y / 70 + max(-0.35, min(0.35, slope * 0.13))
+        colour = [int(min(255, c * light)) for c in shown(block)]
+        if (x, z) not in walked:
+            colour = [int(colour[0] * 0.8 + 40), int(colour[1] * 0.75), int(colour[2] * 0.75)]
+        draw.rectangle([x * scale, z * scale, (x + 1) * scale - 1, (z + 1) * scale - 1], fill=tuple(colour))
+    metre = 2 * scale
+    for y, *corners in cars:
+        draw.polygon([(x * metre, z * metre) for x, z in zip(corners[::2], corners[1::2])], fill=(200, 200, 255))
+    for x, _, z in arrivals:
+        dot(draw, x * metre, z * metre, (220, 40, 40))
+    for x, _, z in containers:
+        dot(draw, x * metre, z * metre, (240, 200, 40))
+    dot(draw, start[0] * metre, start[2] * metre, (40, 120, 240))
+    for n in range(0, wide // 2, 20):
+        draw.text((n * metre, 2), str(n), fill=(255, 255, 255))
+    for n in range(0, long // 2, 20):
+        draw.text((2, n * metre), str(n), fill=(255, 255, 255))
     picture.save(out)
 
 

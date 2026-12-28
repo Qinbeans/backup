@@ -130,7 +130,8 @@ impl Core {
         let cast = self.cast(begin)?;
         let kinds = cast.kinds()?;
         let raid = raid.with_waves(cast.waves(&kinds));
-        Ok(raid.with_flood(cast.flood(&kinds), cast.stays))
+        let raid = raid.with_flood(cast.flood(&kinds), cast.stays);
+        Ok(raid.with_ways_out(cast.ways_out, cast.apart))
     }
 }
 

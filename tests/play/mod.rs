@@ -132,7 +132,7 @@ impl Player {
     /// Fight for at most so many seconds, until there is a way out.
     pub fn fight(&mut self, seconds: u32) {
         for _ in 0..seconds * STEP_RATE {
-            if self.is_over() || self.raid.snapshot().portal.is_some() {
+            if self.is_over() || self.raid.snapshot().is_open() {
                 return;
             }
             self.step(None);

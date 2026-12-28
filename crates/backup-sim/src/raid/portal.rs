@@ -22,6 +22,31 @@ pub(super) const OPENS: u16 = (STEP_RATE * 2) as u16;
 /// warned.
 pub(super) const STAYS: u32 = STEP_RATE * 60;
 pub const WARNS: u32 = STEP_RATE * 10;
+/// As many of them can be open at once.
+pub const MOST_PORTALS: usize = 3;
+/// How high above it the sky has to be open, in metres, where there are several: they are looked
+/// for from afar.
+const SKY: f32 = 60.0;
+
+/// How many ways out open at a time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaysOut {
+    pub count: usize,
+    /// How far each is from the others at least, in metres, if there is room for that.
+    pub apart: f32,
+    /// Steps for which they stay open.
+    pub stays: u32,
+}
+
+impl Default for WaysOut {
+    fn default() -> Self {
+        Self {
+            count: 1,
+            apart: 0.0,
+            stays: STAYS,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Portal {
@@ -37,14 +62,21 @@ pub struct Portal {
 }
 
 impl Portal {
-    /// Anywhere with room for all of it that is not too long a way from the player.
+    /// Anywhere with room for all of it, and the first not too long a way from the player. More
+    /// than one are far from each other, wherever that is.
     pub(super) fn open(
         level: &Level,
         paths: &mut Paths,
         player: Vec3,
-        stays: u32,
+        ways_out: WaysOut,
         seed: u64,
-    ) -> Option<Self> {
+    ) -> [Option<Self>; MOST_PORTALS] {
+        let WaysOut {
+            count,
+            apart,
+            stays,
+        } = ways_out;
+        let mut open = [None; MOST_PORTALS];
         let mut rng = Rng::new(seed ^ 0x45_5849_5245);
         let mut fits = |at: Vec3| {
             let ways = [
@@ -65,32 +97,54 @@ impl Portal {
         };
         let away = |at: Vec3| (at - player).length() > AWAY;
         let mut any = Rng::new(seed ^ 0x4f_5554);
-        let tried: Vec<Vec3> = (0..TRIES)
+        let tried: Vec<Vec3> = (0..TRIES * count * count)
             .filter_map(|_| paths.anywhere(&mut any))
             .collect();
         let good: Vec<_> = tried
             .into_iter()
             .filter(|at| away(*at))
             .filter_map(&mut fits)
+            .filter(|(at, _)| count == 1 || is_under_sky(level, *at))
             .collect();
         // Whoever stays in a corner for long does not have to be lucky.
         let found = good
             .first()
             .copied()
-            .or_else(|| paths.places().filter(|at| away(*at)).find_map(&mut fits))?;
-        let near = good.into_iter().find(|(at, _)| {
+            .or_else(|| paths.places().filter(|at| away(*at)).find_map(&mut fits));
+        let Some(found) = found else {
+            return open;
+        };
+        // Where they are far apart, everything is.
+        let walks = WALKS.max(apart * 1.5);
+        let near = good.iter().copied().find(|(at, _)| {
             paths
                 .far(level, *at, player)
-                .is_some_and(|far| far <= WALKS)
+                .is_some_and(|far| far <= walks)
         });
-        let (position, facing) = near.unwrap_or(found);
-        Some(Self {
-            position,
-            facing,
-            since: 0,
-            left: stays,
-            is_taken: false,
-        })
+        let mut next = Some(near.unwrap_or(found));
+        for i in 0..count {
+            open[i] = next.map(|(position, facing)| Self {
+                position,
+                facing,
+                since: 0,
+                left: stays,
+                is_taken: false,
+            });
+            // The first in a row of any that is far enough from those before it, or the furthest.
+            let others = || open.iter().flatten();
+            let off = |at: Vec3| {
+                let all = others().map(|other| (at - other.position).length());
+                all.fold(f32::INFINITY, f32::min)
+            };
+            let free = |(at, _): &&(Vec3, Turn)| off(*at) > AWAY;
+            let furthest = || {
+                let all = good.iter().filter(free);
+                all.max_by(|a, b| off(a.0).total_cmp(&off(b.0)))
+            };
+            let far = good.iter().find(|(at, _)| off(*at) >= apart.max(AWAY));
+            next = far.or_else(furthest).copied();
+        }
+        open
     }
 
     pub(super) fn takes(&self, at: Vec3) -> bool {
@@ -107,4 +161,11 @@ impl Portal {
         let facing = u32::from(self.facing.0);
         floats.chain([facing, self.since, self.left, self.is_taken.into()])
     }
+}
+
+fn is_under_sky(level: &Level, at: Vec3) -> bool {
+    level.is_open(
+        at + Vec3::new(0.0, HIGH, 0.0),
+        at + Vec3::new(0.0, SKY, 0.0),
+    )
 }

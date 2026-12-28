@@ -438,7 +438,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
         |raid| {
             // Straight there: the test room has pillars, so along the way if there is one.
             let now = raid.snapshot();
-            let Some(portal) = now.portal else {
+            let Some(portal) = now.portals[0] else {
                 return Command::default();
             };
             let kind = bandit();
@@ -458,7 +458,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
         count(&events, &Event::Escaped),
         1,
         "{:?}",
-        raid.snapshot().portal
+        raid.snapshot().portals
     );
     assert!(raid.is_over());
     assert!(!raid.snapshot().player.health.is_dead());
@@ -485,7 +485,7 @@ fn portals_open_in_different_places() {
             let command = look_at(&raid, 1.2);
             let fire = raid.snapshot().step % 10 == 5;
             raid.step(&Command { fire, ..command });
-            if let Some(portal) = raid.snapshot().portal {
+            if let Some(portal) = raid.snapshot().portals[0] {
                 return Some(portal.position);
             }
         }
@@ -786,7 +786,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
             }) {
                 noticed.get_or_insert(step / 60);
             }
-            if let Some(portal) = now.portal {
+            if let Some(portal) = now.portals[0] {
                 way_out.get_or_insert((portal.position - now.player.position).length());
             }
             let swung =
@@ -871,7 +871,7 @@ fn one_can_walk_out_of_every_map_in_time() {
             for _ in 0..60 * 61 {
                 let now = raid.snapshot();
                 let mut command = Command::default();
-                if let Some(portal) = now.portal {
+                if let Some(portal) = now.portals[0] {
                     let next = paths.next(raid.level(), now.player.position, portal.position);
                     let to = next.unwrap_or(portal.position) - now.player.position;
                     command.forward = 1;

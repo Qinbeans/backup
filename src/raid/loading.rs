@@ -13,10 +13,10 @@ use crate::audio;
 use crate::content::cast::Cast;
 use crate::logging::events;
 use crate::render::beams::Beams;
-use crate::render::creature::{Creature, Flames, Splashes};
+use crate::render::creature::{Creature, Distant, Flames, Splashes};
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
-use crate::render::portal::Gate;
+use crate::render::portal::Gates;
 use crate::stage::Stage;
 
 /// How long to go on in one frame. There is time left to draw it at 60 in a second.
@@ -55,7 +55,7 @@ struct Adding {
 }
 
 /// What is there beside the level.
-type Around = (Option<Sky>, Marks, Splashes, Flames, Gate);
+type Around = (Option<Sky>, Marks, Splashes, Flames, Distant, Gates);
 
 impl Loading {
     pub fn new(stage: &Stage, mut setup: Setup) -> Result<Self> {
@@ -179,12 +179,14 @@ impl Adding {
             return building.add_next(NAME, &mut self.shown, camera, shader, manager);
         }
         if self.around.is_none() {
+            let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out);
             self.around = Some((
                 Sky::new(NAME, air, camera, manager)?,
                 Marks::new(camera, shader, manager)?,
                 Splashes::new(camera, shader, manager)?,
                 Flames::new(camera, shader, manager)?,
-                Gate::new(camera, shader, manager)?,
+                Distant::new(camera, shader, manager)?,
+                Gates::new(ways_out, camera, shader, manager)?,
             ));
             return Ok(());
         }
@@ -214,7 +216,8 @@ impl Adding {
             .sounds
             .map(|sounds| sounds.done(&kit.weapons, cast.as_ref(), air.wind));
         let sounds = sounds.transpose()?.unwrap_or_default();
-        let (sky, marks, splashes, flames, gate) = self.around.context("nothing is around it")?;
+        let around = self.around.context("nothing is around it")?;
+        let (sky, marks, splashes, flames, distant, gates) = around;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -223,7 +226,8 @@ impl Adding {
             marks,
             splashes,
             flames,
-            gate,
+            distant,
+            gates,
             creatures: self.creatures,
             hands,
             beams,

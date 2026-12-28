@@ -84,7 +84,7 @@ impl Player {
         if let Some(at) = self.target() {
             look(&mut command, at - now.player.eye());
             command.fire = now.step % 20 == 0;
-        } else if let Some(portal) = now.portal.filter(|_| leaves) {
+        } else if let Some(portal) = now.nearest_portal(now.player.position).filter(|_| leaves) {
             let from = now.player.position;
             let next = self.ways.next(self.raid.level(), from, portal.position);
             let mut to = next.unwrap_or(portal.position) - from;
@@ -160,7 +160,7 @@ fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
         }
         let is_met = player.target().is_some();
         let now = player.raid.state();
-        if let Some(wave) = all.last_mut().filter(|_| now.portal.is_none()) {
+        if let Some(wave) = all.last_mut().filter(|_| !now.is_open()) {
             let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
             wave.at_once = wave.at_once.max(alive.count());
             if is_met {

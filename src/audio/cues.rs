@@ -6,6 +6,7 @@ use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
 use backup_sim::player::{HEARD, Mode, Stage};
 use backup_sim::protocol::{Did, Event, Harm, Pace, Snapshot, Why};
+use backup_sim::raid::Portal;
 use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
@@ -16,6 +17,11 @@ const BREATHES: [u64; 2] = [210, 150];
 const HUMS: u32 = STEP_RATE * 6 / 5;
 /// How loud steps are for whoever sneaks.
 const SNEAKS: f32 = 0.3;
+/// How far off shots and a way out that opens become quieter as usual, in metres, and how much of
+/// what is beyond that still counts.
+const GUN_FAR: f32 = 18.0;
+const PORTAL_FAR: f32 = 26.0;
+const BEYOND: f32 = 0.09;
 /// How high the middle of the portal is.
 const PORTAL: Vec3 = Vec3::new(0.0, 0.96, 0.0);
 /// A gun that needs longer than this before it shoots, in steps, has to get going first.
@@ -171,6 +177,17 @@ fn land(surface: Surface) -> &'static str {
     }
 }
 
+/// Something loud is heard across a whole level, always from where it is: what is further off than
+/// `most` sounds as if it were only a little further than that.
+fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
+    let away = at - ears;
+    let far = away.length();
+    if far <= most {
+        return at;
+    }
+    ears + away * ((most + (far - most) * BEYOND) / far)
+}
+
 /// What enemies and the portal sound like.
 fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
     let mut cues = Vec::new();
@@ -188,7 +205,9 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
         let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
         enemy.map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0))
     };
-    let portal = now.portal.map(|portal| portal.position + PORTAL);
+    let ears = now.player.eye();
+    // Those far away are not heard from there, but one hears where they are.
+    let from = |portal: &Portal| carried(ears, portal.position + PORTAL, PORTAL_FAR);
     for event in events {
         match *event {
             Event::Enemy { who, at, did } => {
@@ -211,7 +230,11 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                         }
                     }
                     Did::Swung => (Source::Enemy(who), "swing"),
-                    Did::Fired => (Source::EnemyGun(who), "fire"),
+                    Did::Fired => {
+                        let at = carried(now.player.eye(), at, GUN_FAR);
+                        add(Source::EnemyGun(who), "fire", Some(at));
+                        continue;
+                    }
                     // Heard for as long as it burns, below.
                     Did::Sprayed => (Source::Enemy(who), "light"),
                     Did::Braced => (Source::Enemy(who), "brace"),
@@ -269,7 +292,11 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             }
             Event::Swung => add(Source::Strike, "swing", None),
             Event::Knocked { hit } => add(Source::Strike, "wall", Some(hit.at)),
-            Event::PortalOpened => add(Source::Portal, "open", portal),
+            Event::PortalOpened => {
+                for portal in now.portals.iter().flatten() {
+                    add(Source::Portal, "open", Some(from(portal)));
+                }
+            }
             Event::Escaped => add(Source::Portal, "through", None),
             Event::FloodComes => add(Source::Portal, "swarm", None),
             _ => {}
@@ -294,9 +321,10 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             add(Source::Enemy(who), "breathe", mouth(who));
         }
     }
-    let is_open = now.portal.filter(|portal| !portal.is_taken);
-    if is_open.is_some_and(|portal| portal.since % HUMS == HUMS / 2) && before.portal.is_some() {
-        add(Source::Portal, "hum", portal);
+    for portal in now.portals.iter().flatten() {
+        if !portal.is_taken && portal.since % HUMS == HUMS / 2 && before.is_open() {
+            add(Source::Portal, "hum", Some(portal.position + PORTAL));
+        }
     }
     cues
 }

@@ -1,5 +1,6 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod distant;
 mod flames;
 mod hands;
 mod injuries;
@@ -23,6 +24,7 @@ use super::view::vector;
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::{HELD, Npc, Weapon};
 use crate::utils::rotation::Rotation;
+pub use distant::Distant;
 pub use flames::Flames;
 use hands::Hand;
 pub use splashes::Splashes;
