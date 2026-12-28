@@ -7,6 +7,27 @@ pub const BLOCK_SIZE: f32 = 0.5;
 /// A block's place in a level, along x, y (up) and z.
 pub type Cell = [i32; 3];
 
+/// Where enemies come from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrivals {
+    /// The places for it, on the ground. Without any, they come from everywhere.
+    pub places: Vec<Vec3>,
+    /// How far at least from the player, in metres.
+    pub near: f32,
+    /// How far at most they should have to walk to get there.
+    pub far: f32,
+}
+
+impl Default for Arrivals {
+    fn default() -> Self {
+        Self {
+            places: Vec::new(),
+            near: 5.0,
+            far: 45.0,
+        }
+    }
+}
+
 /// A level: a box of blocks with one corner at the origin.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Level {
@@ -14,6 +35,7 @@ pub struct Level {
     blocks: Vec<Block>,
     /// Where a player's feet start.
     pub spawn: Vec3,
+    pub arrivals: Arrivals,
 }
 
 impl Level {
@@ -28,6 +50,7 @@ impl Level {
             size,
             blocks: vec![block; count],
             spawn: Vec3::ZERO,
+            arrivals: Arrivals::default(),
         }
     }
 

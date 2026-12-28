@@ -8,6 +8,6 @@ mod ray;
 pub mod rooms;
 
 pub use block::{Block, Surface};
-pub use grid::{BLOCK_SIZE, Cell, Level};
+pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
 pub use ray::Hit;

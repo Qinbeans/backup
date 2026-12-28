@@ -430,7 +430,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
                 return Command::default();
             };
             let kind = bandit();
-            let paths = backup_sim::level::Paths::new(raid.level(), kind.body, 0.0);
+            let mut paths = backup_sim::level::Paths::new(raid.level(), kind.body);
             let next = paths.next(raid.level(), now.player.position, portal.position);
             let to = next.unwrap_or(portal.position) - now.player.position;
             Command {
