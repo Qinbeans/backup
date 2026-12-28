@@ -4,7 +4,7 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
-use backup_sim::raid::above_line;
+use backup_sim::raid::{ZERO, above_line};
 use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
@@ -340,7 +340,7 @@ fn of_round(ammo: &Ammo) -> [Number; 5] {
         // From where the sights point, which is where it goes at 50 metres.
         number(
             "Drop 100 m",
-            format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
+            format!("{:.0} cm", -100.0 * above_line(ammo.speed, ZERO, 100.0)),
         ),
         number(
             "Kick",

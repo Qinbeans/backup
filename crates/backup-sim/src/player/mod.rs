@@ -17,8 +17,8 @@ use crate::utils::vec3::Vec3;
 
 pub use hands::room;
 pub use hands::{
-    Begins, Doing, Fold, Fullness, HEARD, Hands, KINDS, Loaded, Loading, Loadout, Magazine,
-    Magazines, Mode, POSITIONS, ROUNDS, Recoil, Round, SETTLES, Stage, TUBE, Weapon,
+    APART, Begins, Doing, Fold, Fullness, HEARD, Hands, KINDS, Loaded, Loading, Loadout, Magazine,
+    Magazines, Mode, NEAREST, POSITIONS, ROUNDS, Recoil, Round, SETTLES, Stage, TUBE, Weapon,
 };
 pub(crate) use hands::{Shot, Strike};
 pub use leaning::Leaning;

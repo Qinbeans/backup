@@ -52,6 +52,7 @@ pub const MAGAZINE_COUNTED: &str = "magazine_counted";
 /// The player looks into the chamber: the number of the `round` in it, and whether it is `spent`.
 pub const CHAMBER_SEEN: &str = "chamber_seen";
 pub const SIGHT_SET: &str = "sight_set";
+pub const SCOPE_RANGED: &str = "scope_ranged";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
 /// What an enemy does: `did`.
 pub const ENEMY_ACTED: &str = "enemy_acted";

@@ -56,6 +56,7 @@ fn loadout() -> Loadout {
         rounds: [Some(BALL), None, None, None],
         check: 60,
         settings: 2,
+        ranges: 1,
         seen: 150,
         grip: 0,
         barrel: 0,

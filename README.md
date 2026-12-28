@@ -49,6 +49,7 @@ unless you put things on other keys:
 | V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath |
 | X | set the sight: the next zoom of a scope, or how bright its dot is or whether it has its ring |
 | Wheel | while aiming: up for a closer zoom or a brighter dot, down for the opposite |
+| Page Up, Page Down | while looking through a scope: set it for 50 metres further or nearer. The distance stands in the glass |
 | T | look the gun over |
 | Control and R | count what is in the magazine or the tube. It takes longer than holding R |
 | Control and T | open the gun a little and see which kind of round is in the chamber |

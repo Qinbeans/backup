@@ -5,7 +5,7 @@ use crate::STEP;
 use crate::enemies::Enemy;
 use crate::health::Side;
 use crate::level::Level;
-use crate::player::Shot;
+use crate::player::{NEAREST, Shot};
 use crate::protocol::{Command, Did, Event, Harm, Kick};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
@@ -18,8 +18,9 @@ pub const FLYING: usize = 8;
 const BEHIND: f32 = 0.3;
 /// How fast everything falls, in metres a second, faster by this much every second.
 const FALLS: f32 = 9.81;
-/// The sights are set for this far, in metres: there a shot goes where they point.
-pub const ZERO: f32 = 50.0;
+/// The sights are set for this far, in metres, if nothing else was chosen: there a shot goes
+/// where they point.
+pub const ZERO: f32 = NEAREST as f32;
 /// Where one step ends the next begins, so nothing in between may be missed.
 const NO_GAP: f32 = 0.01;
 
@@ -37,6 +38,8 @@ pub struct Volley {
     penetration: u8,
     /// Metres a second.
     speed: u16,
+    /// Metres for which the sight was set.
+    zero: u16,
     /// Metres it has come.
     flown: f32,
     /// A bit for each pellet that has hit something.
@@ -44,16 +47,16 @@ pub struct Volley {
 }
 
 /// How far above a straight line from the eye through the sights a shot of this speed is after
-/// so many metres. Beyond [`ZERO`] that is less than nothing.
-pub fn above_line(speed: u16, metres: f32) -> f32 {
+/// so many metres, if they are set for `zero`. Beyond that it is less than nothing.
+pub fn above_line(speed: u16, zero: f32, metres: f32) -> f32 {
     let speed = f32::from(speed).max(1.0);
-    FALLS / (2.0 * speed * speed) * metres * (ZERO - metres)
+    FALLS / (2.0 * speed * speed) * metres * (zero - metres)
 }
 
 impl Volley {
     /// Where something of it is that left in this direction, after so many metres.
     fn at(&self, direction: Vec3, metres: f32) -> Vec3 {
-        let above = above_line(self.speed, metres);
+        let above = above_line(self.speed, self.zero.into(), metres);
         self.from + direction * metres + Vec3::new(0.0, above, 0.0)
     }
 
@@ -73,6 +76,7 @@ impl Volley {
             damage,
             penetration,
             speed,
+            zero,
             flown,
             landed,
         } = *self;
@@ -82,7 +86,7 @@ impl Volley {
             u32::from(yaw.0) << 16 | u32::from(pitch.0),
             state as u32,
             (state >> 32) as u32,
-            u32::from(pellets) << 8 | u32::from(penetration),
+            u32::from(zero - NEAREST) << 16 | u32::from(pellets) << 8 | u32::from(penetration),
             u32::from(aside) << 16 | u32::from(high),
             u32::from(speed) << 16 | u32::from(damage),
             landed,
@@ -121,6 +125,7 @@ pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Voll
         damage: shot.round.damage,
         penetration: shot.round.penetration,
         speed: shot.round.speed,
+        zero: shot.zero,
         flown: 0.0,
         landed: 0,
     };

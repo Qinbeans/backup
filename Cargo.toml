@@ -45,6 +45,10 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["s
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 uuid = { version = "1", features = ["serde", "v4"] }
 
+# The rules are quick to build but slow without this, above all on a large map.
+[profile.dev.package.backup-sim]
+opt-level = 2
+
 [[test]]
 name = "scenes"
 required-features = ["window"]

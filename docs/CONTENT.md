@@ -411,6 +411,8 @@ An attachment with a `dot` is a sight that one looks through:
   from 0 to 1.
 - `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
   one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
+- `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
+  Without it, it stays at 50 m.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 

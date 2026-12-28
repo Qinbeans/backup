@@ -394,7 +394,7 @@ impl Cues {
                     self.pulled = true;
                     cues.push(gun("dry_fire"));
                 }
-                Event::ModeChanged { .. } => cues.push(gun("selector")),
+                Event::ModeChanged { .. } | Event::Ranged { .. } => cues.push(gun("selector")),
                 Event::Ejected => {
                     let name = if shells { "shell" } else { "brass" };
                     let due = now.step + u64::from(steps(FALLS));
@@ -535,6 +535,7 @@ mod tests {
         fold: false,
         strike: false,
         turn: 0,
+        elevate: 0,
         weapon: 0,
     };
     const FIRE: Command = Command {

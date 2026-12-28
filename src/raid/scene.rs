@@ -448,6 +448,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             recoil: Recoil::default(),
             effects: Effects::new(ways_out),
             sight_hint: SightHint::default(),
+            range_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
@@ -538,6 +539,7 @@ struct Playing {
     recoil: Recoil,
     effects: Effects,
     sight_hint: SightHint,
+    range_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     sky: Option<Sky>,
@@ -1167,6 +1169,9 @@ impl Playing {
                     self.effects
                         .say(self.hands.says(now.player.hands.out().into(), setting));
                 }
+                Event::Ranged { metres } => {
+                    tracing::debug!(event = events::SCOPE_RANGED, metres);
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }
@@ -1456,6 +1461,16 @@ impl Playing {
                 .change(|settings| settings.sight_hints = times + 1);
         }
         let sets = sets.filter(|_| self.sight_hint.is_shown(times));
+        let range = now.hands.range();
+        let range = range.filter(|_| aimed == 1.0 && !is_open && self.gone.is_none());
+        let times = settings.range_hints;
+        let explains = range.is_some() && sets.is_none();
+        if self.range_hint.update(explains, times, delta) {
+            self.stage
+                .store()
+                .change(|settings| settings.range_hints = times + 1);
+        }
+        let explains = explains && self.range_hint.is_shown(times);
         if let Some(boxes) = &mut self.body_boxes {
             // A search says it in words, in the same corner.
             let is_covered = is_searching || self.menu.is_some() || self.gone.is_some();
@@ -1467,6 +1482,7 @@ impl Playing {
         }
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
+            writing.range(range, width);
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
                 None if is_searching => {
@@ -1486,6 +1502,9 @@ impl Playing {
                         let has_key = settings.keys.get(Action::Sight).is_some();
                         let words = sight_hint::words(sets.unwrap_or_default(), has_key);
                         writing.say(&settings.keys.fill(&words));
+                    }
+                    None if explains => {
+                        writing.say(&settings.keys.fill(sight_hint::RANGES));
                     }
                     None if near.is_some_and(|(_, is_known)| is_known) => {
                         writing.say(&settings.keys.fill("[Search]  Search again"));

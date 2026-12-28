@@ -490,6 +490,10 @@ impl Weapon {
                 .values()
                 .find_map(|item| Some(item.dot.as_ref()?.settings() as u8))
                 .unwrap_or(1),
+            ranges: fitted
+                .values()
+                .find_map(|item| Some(item.dot.as_ref()?.ranges()))
+                .unwrap_or(1),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
             grip: 0,

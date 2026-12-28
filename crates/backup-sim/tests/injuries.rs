@@ -105,6 +105,7 @@ fn loadout() -> Loadout {
         grams: 900,
         check: 60,
         settings: 1,
+        ranges: 1,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -147,6 +148,7 @@ const STILL: Command = Command {
     chamber: false,
     adjust: false,
     turn: 0,
+    elevate: 0,
     fold: false,
     strike: false,
     light: false,

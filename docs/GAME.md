@@ -237,7 +237,8 @@ numbers are a proposal. Armour decides which one wants.
 - **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
   do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
   a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
-  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
+  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does, and on the Moor
+  one sets the scope for it (see Optics). The details of a
   round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
   matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
@@ -556,7 +557,7 @@ had run.
 ### The Moor
 
 Asked for by Ryan on 2026-12-27, as what the game is to be known for: **a long map where one is hunted.** A kilometre by
-half a kilometre of open hills under a grey sky, 64 metres from the lowest to the highest point. Snipers and hunters roam it from the
+half a kilometre of open hills under a grey sky, with 45 metres between the lowest and the highest place. Snipers and hunters roam it from the
 first moment on, and every so often there is a small town. It is a battle of the snipers: whoever looks around from a height is
 looked at from another.
 
@@ -566,9 +567,9 @@ looked at from another.
 | Two valleys | Between them, each with a road, the southern one with a stream | The quick way, and seen from both sides. Wrecks, walls and hollows to get from one to the next |
 | Saddles and passes | Where a ridge is low | The ways across that are not against the sky |
 | Sunken ways | Along below each open slope, and across | One gets everywhere without being seen, if one takes the time |
-| The town | In the southern valley | A police station with cells, two floors and a roof, a grocery store with a storeroom, and four houses. Windows to shoot from, and more than one way out of each |
+| The town | In the southern valley | A police station with cells, two floors and a roof, a grocery store with a storeroom, six houses and a ruin. Windows to shoot from, and more than one way out of each |
 | The village | In the east, in the northern valley | Low houses, most without a roof |
-| Butts and targets | In both valleys | Long earth walls, cover against one side |
+| Butts, targets and a shelter | West, in the northern valley | A long wall of earth that stops everything from one side, and nothing before it |
 | Bunkers | On the slopes | A slit to shoot through, dark inside |
 | Cairns and the mast | On the tops | To find one's way by, from all over the moor |
 
@@ -650,6 +651,12 @@ corner says so.
 - **A scope needs a mount,** a part of its own. There is a quick one, a steady one and a high one.
 - **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
+- **A scope can be set for a distance,** decided: Page Up for 50 metres more, Page Down for 50 less, while
+  one looks through it. The distance stands in the glass, and a shot goes where the cross is there. It begins
+  at 50 m in every raid and goes to 400 m on the rasor, to 300 m on the hit eagle. Nearer than that distance
+  a shot lands high: set for 300 m, 5.56 is 13 cm high at 150 m. Without it a shot at 300 m falls 0.4 to 1 m,
+  which is only 2 to 4 dots of the picture at 6x, too few to aim over by. Dots, rings and iron sights stay at
+  50 m.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.

@@ -125,6 +125,8 @@ impl Effects {
             }
             // Only the drawn gun knows what its sight has: the scene says it.
             Event::SightSet { .. } => {}
+            // It stands in the glass.
+            Event::Ranged { .. } => {}
             Event::PortalOpened => self.say(match self.ways_out {
                 2 => "Two ways out have opened",
                 3 => "Three ways out have opened",

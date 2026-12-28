@@ -117,6 +117,7 @@ fn loadout(damage: u16) -> Loadout {
         grams: 900,
         check: 60,
         settings: 1,
+        ranges: 1,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -1080,6 +1081,11 @@ fn fire_burns_everybody_who_stands_in_it() {
 /// How far above or below the middle of the sights a level shot at this speed hits a wall, and
 /// after how many steps.
 fn hits_wall(distance: f32, speed: u16) -> (f32, usize) {
+    hits_wall_set(distance, speed, 0)
+}
+
+/// The same with a scope that is set so many steps further.
+fn hits_wall_set(distance: f32, speed: u16, further: u32) -> (f32, usize) {
     let long = (distance / BLOCK_SIZE) as i32;
     let mut level = Level::filled([20, 12, long + 4], Block::Air);
     level.fill([0, 0, 0], [20, 12, 2], Block::Concrete);
@@ -1087,14 +1093,28 @@ fn hits_wall(distance: f32, speed: u16) -> (f32, usize) {
     let mut loadout = loadout(10);
     let gun = loadout.weapons[0].as_mut().unwrap();
     gun.rounds[0].as_mut().unwrap().speed = speed;
+    gun.ranges = 8;
     let mut raid = Raid::new(level, 1, &loadout);
     for _ in 0..5 {
         raid.step(&Command::default());
     }
+    let aiming = further > 0;
+    let mut set = |elevate, times| {
+        for _ in 0..times {
+            raid.step(&Command {
+                aiming,
+                elevate,
+                ..Command::default()
+            });
+        }
+    };
+    set(0, if aiming { 60 } else { 0 });
+    set(1, further);
     let eye = raid.snapshot().player.eye().y;
     for step in 0..120 {
         let events = raid.step(&Command {
             fire: step == 0,
+            aiming,
             ..Command::default()
         });
         for event in events {
@@ -1120,6 +1140,19 @@ fn bullets_fall_and_the_slow_ones_more() {
     assert!((slow + 0.259).abs() < 0.01, "{slow}");
     // Ten steps are a sixth of a second.
     assert_eq!((soon, late), (9, 19));
+}
+
+#[test]
+fn a_scope_that_is_set_for_far_off_hits_there() {
+    for speed in [612, 910] {
+        let (usual, _) = hits_wall(300.0, speed);
+        assert!(usual < -0.4, "{speed}: {usual}");
+        let (set, _) = hits_wall_set(300.0, speed, 5);
+        assert!(set.abs() < 0.02, "{speed}: {set}");
+        // Halfway there it is above the line.
+        let (near, _) = hits_wall_set(150.0, speed, 5);
+        assert!(near > 0.1, "{speed}: {near}");
+    }
 }
 
 #[test]

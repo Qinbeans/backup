@@ -5,6 +5,7 @@ mod handling;
 mod magazines;
 #[cfg(test)]
 pub(super) mod range;
+mod ranging;
 pub mod room;
 mod striking;
 mod weapon;
@@ -18,6 +19,7 @@ use striking::Strength;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
+pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
 pub use weapon::{Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
 
@@ -97,6 +99,8 @@ pub struct Hands {
     loaded: [Loaded; 2],
     magazines: Magazines,
     shells: [u16; KINDS],
+    /// How many steps further than the nearest the scope of each is set.
+    ranged: [u8; 2],
     out: u8,
     raised: u16,
     /// Steps by which it is lowered, because the player sprints.
@@ -162,6 +166,8 @@ pub(crate) struct Shot {
     pub above: u16,
     /// How far off it can be.
     pub spread: u16,
+    /// How far off its sight is set, in metres.
+    pub zero: u16,
     pub last: bool,
 }
 
@@ -208,6 +214,7 @@ impl Hands {
             loaded: [0, 1].map(inside),
             magazines,
             shells,
+            ranged: [0; 2],
             out: first as u8,
             raised: 0,
             lowered: 0,
@@ -416,6 +423,7 @@ impl Hands {
             return;
         }
         self.weapons[i] = carried.map(|(weapon, _)| weapon);
+        self.ranged[i] = 0;
         self.loaded[i] =
             carried.map_or_else(Loaded::default, |(weapon, loaded)| loaded.for_a(&weapon));
         if place == self.out {
@@ -446,6 +454,7 @@ impl Hands {
             loaded,
             magazines,
             shells,
+            ranged,
             out,
             raised,
             lowered,
@@ -482,7 +491,7 @@ impl Hands {
         let weapons = weapons
             .iter()
             .flat_map(|weapon| weapon.map_or([0; Weapon::NUMBERS], |weapon| weapon.numbers()));
-        let loaded = loaded.iter().flat_map(|loaded| {
+        let loaded = loaded.iter().zip(ranged).flat_map(|(loaded, ranged)| {
             let is = [loaded.chambered, loaded.spent].map(u32::from);
             let magazine = loaded.magazine.map_or(0, Magazine::number);
             let [a, b, c, d, e, f, g, h] = loaded.under;
@@ -490,7 +499,7 @@ impl Hands {
                 is[0],
                 is[1],
                 u32::from(loaded.turned) | u32::from(loaded.flipped) << 8,
-                u32::from(loaded.set),
+                u32::from(loaded.set) | u32::from(*ranged) << 8,
                 magazine,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
