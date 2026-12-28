@@ -1,4 +1,5 @@
 use super::Magazine;
+use crate::wire::wire;
 
 /// What the rules have to know about a weapon. Times are in steps, and angles in the steps
 /// of a [`Turn`](crate::utils::angle::Turn).
@@ -380,3 +381,20 @@ pub struct Recoil {
 fn share(much: u16, percent: u32) -> u16 {
     (u32::from(much) * percent).div_ceil(100) as u16
 }
+
+wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, seen, grip, barrel, is_whole, fold, again, grams });
+wire!(struct Again { between_shots, recoil, spread });
+wire!(struct Fold { takes, aim, draw, recoil, spread });
+wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows });
+wire!(
+    enum Mode {
+        Safe,
+        Semi,
+        Pump,
+        Bolt,
+        Auto,
+        Burst(shots),
+    }
+);
+wire!(enum Loading { Magazines { out, back_in, slide_forward }, Shells { each, pump } });
+wire!(struct Recoil { up, side, recover });

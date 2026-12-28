@@ -1,3 +1,5 @@
+use crate::wire::wire;
+
 /// The only randomness in the rules: SplitMix64, which is small and never changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rng {
@@ -28,6 +30,8 @@ impl Rng {
         ((u128::from(self.next_u64()) * u128::from(end)) >> 64) as u32
     }
 }
+
+wire!(struct Rng { state });
 
 #[cfg(test)]
 mod tests {

@@ -4,6 +4,7 @@ use super::{BODY, EYE_HEIGHT, Player};
 use crate::STEP;
 use crate::level::Level;
 use crate::level::collision::Body;
+use crate::wire::wire;
 
 /// How high the eyes are while crouching and while lying down.
 const CROUCHED: f32 = 1.1;
@@ -108,6 +109,14 @@ impl Player {
         }
     }
 }
+
+wire!(
+    enum Posture {
+        Standing,
+        Crouching,
+        Prone,
+    }
+);
 
 #[cfg(test)]
 mod tests {

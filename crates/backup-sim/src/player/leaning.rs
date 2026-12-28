@@ -5,6 +5,7 @@ use crate::level::Level;
 use crate::level::collision::Body;
 use crate::protocol::Command;
 use crate::utils::vec3::Vec3;
+use crate::wire::{rounded, wire};
 
 /// How far the eye goes to the side and down, in metres.
 const ASIDE: f32 = 0.35;
@@ -34,6 +35,13 @@ impl Leaning {
     /// How far over, from -1, all the way to the left, to 1.
     pub fn over(self) -> f32 {
         eased(self.share.abs()) * self.share.signum()
+    }
+
+    pub(super) fn as_seen(self) -> Self {
+        Self {
+            share: rounded(self.share),
+            moved: self.moved.map(rounded),
+        }
     }
 
     /// Everything about it, to compare it by.
@@ -115,6 +123,8 @@ fn room(level: &Level, eye: Vec3, side: Vec3) -> f32 {
     }
     last
 }
+
+wire!(struct Leaning { share, moved });
 
 #[cfg(test)]
 mod tests {

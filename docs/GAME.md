@@ -1149,6 +1149,7 @@ crates/backup-sim/src/   the rules; no window, no sound, no beam
   orgs/        members, and who is a rival
   content/     loading and checking packs
   protocol/    player commands in, snapshots and events out
+  wire/        all of that as few bytes, to be sent and read again
 src/                     the game: shows the rules and feeds them input
   main.rs      cli/       arguments, including --frames and --shot for tests
   config/      settings, key bindings, constants

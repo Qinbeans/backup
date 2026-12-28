@@ -18,6 +18,7 @@ pub mod protocol;
 pub mod raid;
 pub mod stash;
 pub mod utils;
+pub mod wire;
 
 /// Steps in a second.
 pub const STEP_RATE: u32 = 60;

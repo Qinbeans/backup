@@ -16,6 +16,7 @@ use crate::player::EYE_HEIGHT;
 use crate::protocol::{Did, Event, Events};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 use crate::{STEP, STEP_RATE};
 
 /// How somebody hunts.
@@ -409,3 +410,11 @@ impl Enemy {
         flat(at - self.position).length() < 1.0 && (at - self.position).y.abs() < BLOCK_SIZE * 2.0
     }
 }
+
+wire!(
+    enum Role {
+        Sniper,
+        Hunter,
+    }
+);
+wire!(struct Stalks { role, notices, hears_shots, leaves_after, speed, holds, reloads });

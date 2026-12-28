@@ -13,6 +13,7 @@ use crate::level::{BLOCK_SIZE, Level};
 use crate::player::{BODY, EYE_HEIGHT, InTheWay, Player};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// How many players there can be in a raid.
 pub const MOST_PLAYERS: usize = 4;
@@ -78,6 +79,24 @@ impl Party {
         bodies.into_iter().flatten()
     }
 
+    /// All of them as this one knows them: only of themselves everything, down to the last bit.
+    pub(crate) fn known_to(&self, who: u8) -> Self {
+        let known = |(number, member): (u8, &Option<Member>)| {
+            let member = member.as_ref()?;
+            Some(match number == who {
+                true => member.as_known(),
+                false => member.as_seen(),
+            })
+        };
+        let mut numbers = 0..;
+        Self {
+            members: self
+                .members
+                .each_ref()
+                .map(|member| known((numbers.next()?, member))),
+        }
+    }
+
     /// The one with this number, whatever has become of them.
     pub fn get(&self, who: u8) -> Option<&Member> {
         self.members.get(usize::from(who))?.as_ref()
@@ -134,3 +153,5 @@ impl IndexMut<u8> for Party {
         }
     }
 }
+
+wire!(struct Party { members });

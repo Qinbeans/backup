@@ -7,3 +7,4 @@ mod people;
 mod same;
 mod together;
 mod view;
+mod wire;

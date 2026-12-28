@@ -1,5 +1,6 @@
 use super::{Sway, nearer, share};
 use crate::utils::angle::Turn;
+use crate::wire::wire;
 
 /// Steps for one breath, and those in which it goes in and out. The rest is a pause.
 const BREATH: u16 = 130;
@@ -68,6 +69,8 @@ impl Heaving {
         u32::from(self.at) << 8 | u32::from(self.much)
     }
 }
+
+wire!(struct Heaving { much, at });
 
 #[cfg(test)]
 mod tests {

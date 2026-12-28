@@ -2,6 +2,7 @@
 
 use super::{BLOCK_SIZE, Block, Cell, Level};
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// No level is this many blocks across.
 const MOST: usize = 4096;
@@ -160,6 +161,8 @@ impl Ray {
         distance
     }
 }
+
+wire!(struct Hit { at, normal, block });
 
 #[cfg(test)]
 mod tests {

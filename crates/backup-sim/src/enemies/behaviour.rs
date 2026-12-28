@@ -9,6 +9,7 @@ use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// Footsteps for which one that swerves goes to one side and back to the other, and how near
 /// to where it goes it stops doing so, in metres.
@@ -613,3 +614,21 @@ impl Enemy {
         }
     }
 }
+
+wire!(
+    enum Mood {
+        Standing,
+        Roaming,
+        Startled,
+        Hunting,
+        WindingUp,
+        Recovering,
+        Dead,
+        Spraying,
+        Bracing,
+        Charging,
+        Dazed,
+        Searching,
+        Stalking,
+    }
+);

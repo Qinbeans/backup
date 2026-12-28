@@ -15,6 +15,7 @@ use crate::character::Stats;
 use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
+use crate::wire::wire;
 use striking::Strength;
 
 pub use handling::{Doing, SETTLES, Stage};
@@ -477,6 +478,15 @@ impl Hands {
         stage.is_some_and(|stage| !matches!(stage, Stage::Pump | Stage::Adjust))
     }
 
+    /// The same without the magazines and rounds in the backpack, which nobody else sees.
+    pub(super) fn as_seen(&self) -> Self {
+        Self {
+            magazines: Magazines::default(),
+            shells: [0; KINDS],
+            ..*self
+        }
+    }
+
     /// Everything about them as numbers, to compare them by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let Self {
@@ -582,6 +592,10 @@ fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]
     }
     weapon
 }
+
+wire!(struct Loaded { chambered, spent, magazine, round, last, under, turned, set, flipped });
+wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, fold, strike });
+wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, turning, burst, pushed, held, settling, cooling, recovering, shots });
 
 #[cfg(test)]
 mod tests {

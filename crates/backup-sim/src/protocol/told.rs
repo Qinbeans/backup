@@ -1,5 +1,6 @@
 use super::{Command, Event};
 use crate::party::MOST_PLAYERS;
+use crate::wire::wire;
 
 /// What everybody wants in one step, by their numbers. There is none for whoever is not there, and
 /// none for somebody whose command has not arrived in time: they go on with the last one for a
@@ -39,3 +40,5 @@ impl Events {
         all.map(|told| &told.event)
     }
 }
+
+wire!(struct Told { who, event });

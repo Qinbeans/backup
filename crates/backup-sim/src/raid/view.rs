@@ -14,27 +14,37 @@ const HAS_FIRED: u16 = 30;
 
 impl Raid {
     /// The raid as this player knows it: the same, but without the enemies whom they can neither see nor
-    /// hear, nor their bodies. All players are in it, and everything about the raid itself. For somebody
-    /// who is not alive it is what the others know, as they can only watch those.
+    /// hear, nor their bodies. Of the enemies it has only what can be seen, and of the other players all
+    /// but what is in their backpacks. The player themselves are in it down to the last bit, so that
+    /// [`Ahead`](crate::party::Ahead) can go on from there. For somebody who is not alive it is what the
+    /// others know, as they can only watch those.
+    ///
+    /// [`Sends`](crate::wire::Sends) makes bytes of it, and [`Hears`](crate::wire::Hears) the same again.
     pub fn view(&self, who: u8) -> Snapshot {
-        let mut view = *self.state;
         let eyes = self.eyes(who);
-        for place in &mut view.enemies {
-            if place
-                .as_ref()
-                .is_some_and(|one| !is_known(&self.level, &eyes, one))
-            {
-                *place = None;
-            }
+        let known = |one: &Enemy| is_known(&self.level, &eyes, one);
+        let seen = |one: &Option<Enemy>| one.as_ref().filter(|one| known(one)).map(Enemy::as_seen);
+        let state = &*self.state;
+        Snapshot {
+            players: state.players.known_to(who),
+            enemies: state.enemies.each_ref().map(seen),
+            flying: state.flying.map(|shot| Some(shot?.as_seen())),
+            ..*state
         }
-        view
     }
 
-    /// Whether a player gets to know of this: of all that players do and of the raid itself, but of
-    /// what enemies do only if [`Raid::view`] shows the enemy. What only concerns the hands of
-    /// somebody else is up to whoever sends it.
+    /// Whether a player gets to know of this: of all that can be seen or heard of other players and of
+    /// the raid itself, but of what enemies do only if [`Raid::view`] shows the enemy.
     pub fn is_for(&self, who: u8, told: &Told) -> bool {
+        let is_own = told.who.is_none_or(|one| one == who);
         let one = match told.event {
+            // What somebody learns about their own things.
+            Event::Checked { .. }
+            | Event::Counted { .. }
+            | Event::ChamberSeen { .. }
+            | Event::Refused { .. }
+            | Event::SightSet { .. }
+            | Event::Ranged { .. } => return is_own,
             Event::Enemy { who, .. } | Event::Crossfire { who, .. } => who,
             _ => return true,
         };

@@ -2,6 +2,7 @@
 
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// The parts of a body that can be hurt by themselves. Left is the body's own left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,6 +324,21 @@ impl Default for Health {
         Self::new(Self::PERSON, [Armour::default(); 4])
     }
 }
+
+wire!(
+    enum Limb {
+        Head,
+        Torso,
+        LeftArm,
+        RightArm,
+        LeftLeg,
+        RightLeg,
+    }
+);
+wire!(struct Armour { holds, rating });
+wire!(struct Medicine { heals, mends, takes });
+wire!(struct Health { left, armour, plates });
+wire!(struct Wound { limb, damage, stopped, broke, killed });
 
 #[cfg(test)]
 mod tests {

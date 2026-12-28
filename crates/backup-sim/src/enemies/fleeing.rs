@@ -9,6 +9,7 @@ use crate::protocol::{Did, Events};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// What the rules have to know about whoever flees.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -263,3 +264,5 @@ impl Enemy {
         self.become_(Mood::Roaming);
     }
 }
+
+wire!(struct Flees { near, hears_shots, far });

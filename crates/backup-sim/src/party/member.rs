@@ -3,6 +3,7 @@
 use crate::enemies::Trail;
 use crate::player::Player;
 use crate::protocol::Command;
+use crate::wire::wire;
 
 /// If no command of somebody arrives, they go on with the last one for so many steps, a quarter of a
 /// second. After that they let go of every key.
@@ -85,6 +86,22 @@ impl Member {
         self.wants
     }
 
+    /// The same without where they have gone, which nobody is told.
+    pub(crate) fn as_known(&self) -> Self {
+        Self {
+            trail: Trail::default(),
+            ..*self
+        }
+    }
+
+    /// The same as others get to know them, who only see them.
+    pub(crate) fn as_seen(&self) -> Self {
+        Self {
+            player: self.player.as_seen(),
+            ..self.as_known()
+        }
+    }
+
     /// Everything about them as numbers but for the body and its trail.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + use<> {
         let Self {
@@ -103,3 +120,11 @@ impl Member {
         wants.numbers().into_iter().chain(more)
     }
 }
+
+wire!(
+    enum Out {
+        Escaped,
+        GaveUp,
+    }
+);
+wire!(struct Member { player, wants, missed, out } but { trail });

@@ -7,6 +7,7 @@ use crate::STEP;
 use crate::health::Region;
 use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// Times are in steps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,3 +99,5 @@ impl Enemy {
         }
     }
 }
+
+wire!(struct Charge { from, to, speed, stride, wind_up, lasts, turns, damage, dazed, every });

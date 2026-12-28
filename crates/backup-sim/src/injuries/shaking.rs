@@ -1,5 +1,6 @@
 use super::{Sway, nearer, share};
 use crate::utils::angle::Turn;
+use crate::wire::wire;
 
 /// Waves on top of each other: how much of a turn each makes in a step, where it begins, and
 /// how far it goes in degrees. They are as good as never together again, at about one, two and a
@@ -53,6 +54,8 @@ impl Shaking {
         u32::from(self.at) << 8 | u32::from(self.much)
     }
 }
+
+wire!(struct Shaking { much, at });
 
 #[cfg(test)]
 mod tests {

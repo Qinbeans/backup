@@ -1,5 +1,6 @@
 use crate::player::Posture;
 use crate::utils::angle::Turn;
+use crate::wire::wire;
 
 /// What one player wants during one step.
 ///
@@ -94,3 +95,5 @@ impl Command {
         ]
     }
 }
+
+wire!(struct Command { forward, right, yaw, pitch, lean, posture, sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, turn, elevate, fold, strike, light, weapon });

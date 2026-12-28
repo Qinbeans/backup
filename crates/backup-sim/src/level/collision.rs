@@ -5,6 +5,7 @@
 use super::{BLOCK_SIZE, Level, Upright};
 use crate::STEP;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// The gap kept between a body and what it touches. It keeps rounding from ever putting
 /// the body inside.
@@ -204,6 +205,8 @@ fn overlaps(level: &Level, low: Vec3, high: Vec3) -> bool {
             .any(|z| (cell(low.x)..=cell(high.x)).any(|x| is_full([x, y, z])))
     })
 }
+
+wire!(struct Body { half_width, height });
 
 #[cfg(test)]
 mod tests {

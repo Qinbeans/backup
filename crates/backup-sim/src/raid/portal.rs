@@ -6,6 +6,7 @@ use crate::level::{Level, Paths};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// It is an oval as large as a person, in metres.
 pub const WIDE: f32 = 1.0;
@@ -189,3 +190,5 @@ fn is_under_sky(level: &Level, at: Vec3) -> bool {
         at + Vec3::new(0.0, SKY, 0.0),
     )
 }
+
+wire!(struct Portal { position, facing, since, left, is_taken });

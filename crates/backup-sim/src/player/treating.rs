@@ -1,5 +1,6 @@
 use crate::STEP_RATE;
 use crate::health::Medicine;
+use crate::wire::wire;
 
 /// Steps in which a weapon is put down first, and taken up again at the end.
 const LOWERS: u16 = (STEP_RATE / 4) as u16;
@@ -33,3 +34,5 @@ impl Treating {
         [heals.into(), mends.into(), takes.into(), self.done.into()]
     }
 }
+
+wire!(struct Treating { medicine, done });
