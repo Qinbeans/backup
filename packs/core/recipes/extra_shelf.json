@@ -1,0 +1,14 @@
+{
+  "_": "place: where on the list. after: what has to be made before, if anything. level: the crafting level that it takes. needs: what is used up. gives: what there is then. stash_rows: so many rows of tiles in the stash, in all.",
+  "id": "extra_shelf",
+  "name": "Extra shelf",
+  "says": "A board of bent scrap, bolted in under the top one.",
+  "place": 0,
+  "level": 4,
+  "needs": [
+    {"item": "core:scrap", "count": 5},
+    {"item": "core:nuts_and_bolts", "count": 3},
+    {"item": "core:wrench", "count": 1}
+  ],
+  "gives": {"stash_rows": 16}
+}

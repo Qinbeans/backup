@@ -8,11 +8,13 @@ use super::input::Input;
 use super::pages::{Outcome, Pages};
 use super::region::Region;
 use super::screens::{Screen, Tab, lounge, maps as places, terminal as computer};
-use super::shop::Counter;
+use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Pictures, Session};
+use super::workbench::{self, Bench};
 use crate::content::maps;
-use crate::content::placeholders::looks;
+use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
+use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
 use crate::raid::{self, Setup};
@@ -22,12 +24,16 @@ use crate::storage::stash::Locker;
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
 const MONEY_AT: (f32, f32) = (152.0, 37.0);
+/// Pictures of things that come while the menu is there: enough for one on every tile of the
+/// largest stash.
+const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
 
 /// The menu with these screens open, the last on top.
 pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) -> Result<Scene> {
     // Said here if a file of theirs is broken.
     traders::open()?;
     maps::open()?;
+    recipes::open()?;
     let booth = Booth::new(stage)?;
     let pictures = Pictures::new(booth.camera(), stage)?;
     let mut pages = Pages::new(path);
@@ -50,6 +56,8 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             terminal: None,
             pictures,
             counter: Counter::default(),
+            bench: Bench::default(),
+            sheet: None,
             closely: Closely::default(),
             writing: None,
             region: None,
@@ -73,6 +81,8 @@ struct Menu {
     terminal: Option<terminal::View>,
     pictures: Pictures,
     counter: Counter,
+    bench: Bench,
+    sheet: Option<workbench::View>,
     closely: Closely,
     writing: Option<Writing>,
     region: Option<Region>,
@@ -135,14 +145,13 @@ impl Menu {
                 }
             }
             Outcome::Deal(row) => {
-                if let Some(heard) = self.counter.choose(row, &mut self.locker) {
-                    self.stage.deal_sound(heard.sound());
-                    let view = self.view.as_mut();
-                    let made = view.map(|view| view.refresh(&self.locker, &self.stage.manager));
-                    if let Some(Err(error)) = made {
-                        self.stage.fail(error);
-                    }
-                }
+                let heard = self.counter.choose(row, &mut self.locker);
+                self.hear(heard);
+            }
+            Outcome::Make(row) => {
+                let level = self.stage.character().stats().crafts();
+                let heard = self.bench.choose(row, &mut self.locker, level);
+                self.hear(heard);
             }
             Outcome::Exit => self.stage.manager.close(),
             // Only there is something to go back to in a raid's own menu.
@@ -152,6 +161,34 @@ impl Menu {
 }
 
 impl Menu {
+    /// A deal, or something that was made: things have come or gone.
+    fn hear(&mut self, heard: Option<Heard>) {
+        let Some(heard) = heard else { return };
+        self.stage.deal_sound(heard.sound());
+        let view = self.view.as_mut();
+        let made = view.map(|view| view.refresh(&self.locker, &self.stage.manager));
+        if let Some(Err(error)) = made {
+            self.stage.fail(error);
+        }
+    }
+
+    /// What is written beside the recipes, while the workbench is open.
+    fn recipes(&mut self, width: f32) -> Vec<Words> {
+        let is_open = self.pages.screen() == Screen::Workbench;
+        self.bench.at(is_open.then(|| self.pages.selected()));
+        let Some(view) = &mut self.sheet else {
+            return Vec::new();
+        };
+        if !is_open {
+            view.clear();
+            return Vec::new();
+        }
+        let level = self.stage.character().stats().crafts();
+        self.pages.say(vec![format!("Crafting level {level}")]);
+        let sheet = self.bench.sheet(self.pages.selected(), &self.locker, level);
+        view.show(sheet.as_ref(), &self.pages, &self.locker, level, width)
+    }
+
     /// What a trader's pages show of the money and of the list, which changes with every
     /// deal.
     fn deal(&mut self) {
@@ -248,8 +285,12 @@ impl Menu {
 impl SceneBehavior for Menu {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // Boxes first, so that words are drawn over them.
-        match View::new("things", scene, &self.stage, &self.locker) {
+        match View::new("things", scene, &self.stage, &self.locker, MORE) {
             Ok(view) => self.view = Some(view),
+            Err(error) => return self.stage.fail(error),
+        }
+        match workbench::View::new(scene, &self.stage, &self.locker) {
+            Ok(sheet) => self.sheet = Some(sheet),
             Err(error) => return self.stage.fail(error),
         }
         let below = terminal::View::below(scene);
@@ -306,6 +347,7 @@ impl SceneBehavior for Menu {
         self.deal();
         self.closely.look(&self.pages, &self.counter, &self.locker);
         let mut words = self.kit(&input, width, delta);
+        words.extend(self.recipes(width));
         if let Some(region) = &mut self.region {
             words.extend(region.show(&self.pages));
         }

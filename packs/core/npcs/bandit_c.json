@@ -22,7 +22,8 @@
     {"item": "core:bandage", "loot": 60},
     {"item": "core:scrap", "loot": 50},
     {"item": "core:no_4_buck", "loot": 50},
-    {"item": "core:slug", "loot": 30}
+    {"item": "core:slug", "loot": 30},
+    {"item": "core:nuts_and_bolts", "loot": 40}
   ],
   "health": {
     "head": 35,

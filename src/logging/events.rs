@@ -76,6 +76,8 @@ pub const DETAILS_MISSING: &str = "details_missing";
 /// From a trader, and to one: `kind`, `price`, and the `money` that is left.
 pub const THING_BOUGHT: &str = "thing_bought";
 pub const THING_SOLD: &str = "thing_sold";
+/// Something was made at the workbench: the `recipe`, and the `rows` that the stash has now.
+pub const RECIPE_MADE: &str = "recipe_made";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

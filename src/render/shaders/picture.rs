@@ -44,6 +44,14 @@ impl PictureShader {
         })
     }
 
+    /// Between the left and the right of an area, only show what is in it. That is from its top left
+    /// to its bottom right corner, in pixels of the small picture.
+    pub fn keep_in(&self, from: (f32, f32), to: (f32, f32)) {
+        let shader = &self.shader;
+        shader.set_vec2(shader.get_location("windowFrom"), from.0, from.1);
+        shader.set_vec2(shader.get_location("windowTo"), to.0, to.1);
+    }
+
     /// Show it down to this height, in pixels of the small picture.
     pub fn draw_to(&self, height: f32) {
         self.shader.set_float(self.drawn, height);

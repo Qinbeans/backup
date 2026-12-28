@@ -6,14 +6,17 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, anyhow};
 use backup_sim::health::Health;
 use backup_sim::player::{KINDS, Magazine};
-use backup_sim::stash::{Catalogue, Denied, Grid, Id, Item, Packed, Place, Size, Slot, Stash};
+use backup_sim::stash::{
+    Catalogue, Denied, Grid, Id, Item, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
+};
 use serde::{Deserialize, Serialize};
 
 use super::file;
 use crate::config::paths;
 use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{self, Protection, SIDES};
-use crate::content::placeholders::{self, Loads};
+use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
+use crate::content::recipes;
 
 /// What things were called in stashes saved before the guns had their names.
 const RENAMED: [(&str, &str); 7] = [
@@ -53,7 +56,20 @@ struct Saved {
     /// In the same file as the things, so that neither is ever lost without the other.
     #[serde(default = "first_money")]
     money: u32,
+    /// The full ids of what was made at the workbench. In the same file as what it was made of, so
+    /// that neither is ever there or gone without the other.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    made: BTreeSet<String>,
+    /// How many rows of tiles there are at home. It follows from what was made, but things must
+    /// keep their places even if the pack changes. Files from before anything could be made do not
+    /// have it.
+    #[serde(default = "first_rows")]
+    rows: u8,
     things: Vec<Thing>,
+}
+
+fn first_rows() -> u8 {
+    STASH_SIZE.high
 }
 
 fn first_money() -> u32 {
@@ -130,6 +146,8 @@ pub struct Locker {
     pub catalogue: Catalogue,
     /// What the player can spend. It stays at home.
     pub money: u32,
+    /// The full ids of what was made at the workbench. That stays at home too.
+    pub made: BTreeSet<String>,
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
@@ -155,6 +173,7 @@ impl Locker {
             stash: placeholders::first_stash(&catalogue)?,
             catalogue,
             money: FIRST_MONEY,
+            made: BTreeSet::new(),
             unknown: BTreeSet::new(),
             path: None,
         })
@@ -170,7 +189,9 @@ impl Locker {
     fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
-            Ok(Some((stash, money))) => (locker.stash, locker.money) = (stash, money),
+            Ok(Some((stash, money, made))) => {
+                (locker.stash, locker.money, locker.made) = (stash, money, made);
+            }
             Ok(None) => {}
             Err(error) => {
                 file::failed(&error);
@@ -358,6 +379,7 @@ impl Locker {
             stash,
             catalogue: self.catalogue.clone(),
             money: 0,
+            made: BTreeSet::new(),
             unknown: BTreeSet::new(),
             path: None,
         })
@@ -392,7 +414,7 @@ impl Locker {
 
     /// Come home with this in place of what was taken along.
     pub fn bring_home(&mut self, pack: &Self) -> Result<()> {
-        let mut stash = Stash::new(placeholders::STASH_SIZE);
+        let mut stash = Stash::new(self.stash.room(Grid::Stash, &self.catalogue));
         let stays = |place: Place| !place.goes_along();
         add(&mut stash, &self.stash, stays, &self.catalogue)?;
         add(&mut stash, &pack.stash, Place::goes_along, &self.catalogue)?;
@@ -421,6 +443,24 @@ impl Locker {
         let price = self.stash.sell(money, id, pays, catalogue)?;
         self.save();
         Ok(price)
+    }
+
+    /// Whether somebody with this crafting level can make something now, or why not.
+    pub fn can_make(&self, recipe: &Recipe, level: u8) -> Result<(), Unmade> {
+        self.stash.can_make(recipe, &self.made, level)
+    }
+
+    /// Make something out of what is at home. What it takes and what it gives are saved at once.
+    pub fn make(&mut self, recipe: &Recipe, level: u8) -> Result<(), Unmade> {
+        let (made, catalogue) = (&mut self.made, &self.catalogue);
+        self.stash.make(recipe, made, level, catalogue)?;
+        self.save();
+        Ok(())
+    }
+
+    /// How many rows of tiles there are at home.
+    pub fn rows(&self) -> u8 {
+        self.stash.room(Grid::Stash, &self.catalogue).high
     }
 
     pub fn save(&self) {
@@ -455,6 +495,8 @@ impl Locker {
         let saved = Saved {
             version: VERSION,
             money: self.money,
+            made: self.made.clone(),
+            rows: self.rows(),
             things,
         };
         if let Err(error) = file::write(path, &saved) {
@@ -484,19 +526,27 @@ fn add(
     added.map_err(|why| anyhow!("things could not be moved: {why:?}"))
 }
 
+/// What is in a file: the things, the money, and what was made.
+type Read = (Stash, u32, BTreeSet<String>);
+
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
-fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
+fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     let Some(saved) = file::read(path)? else {
         return Ok(None);
     };
     let Saved {
         version,
         money,
+        made,
+        rows,
         mut things,
     } = saved;
     // Worn things first: without the backpack there is no room in it.
     things.sort_by_key(|thing| !matches!(thing.place, SavedPlace::Worn { .. }));
-    let mut stash = Stash::new(placeholders::STASH_SIZE);
+    let mut stash = Stash::new(STASH_SIZE);
+    stash.grow(rows.min(MOST_ROWS));
+    // The pack may give more for it now.
+    stash.grow(recipes::rows(&made));
     for Thing {
         kind,
         place,
@@ -553,7 +603,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
             placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
         }
     }
-    Ok(Some((stash, money)))
+    Ok(Some((stash, money, made)))
 }
 
 #[cfg(test)]
@@ -772,6 +822,158 @@ mod tests {
             let comes_with = placeholders::comes_with(kind).unwrap();
             assert!(on.eq(comes_with.values().copied()), "{kind}");
         }
+    }
+
+    /// A folder of its own for a test, and the stash file in it.
+    fn new_file() -> (PathBuf, PathBuf) {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("stash.json");
+        (folder, path)
+    }
+
+    /// Lay out what a recipe needs.
+    fn lay_out(locker: &mut Locker, recipe: &Recipe) {
+        for (kind, count) in &recipe.needs {
+            for _ in 0..*count {
+                let item = locker.catalogue.new_item(kind);
+                let (stash, all) = (&mut locker.stash, &locker.catalogue);
+                stash.add_anywhere(&item, Grid::Stash, all).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_larger_stash_is_saved_with_what_it_took() {
+        let (folder, path) = new_file();
+        let mut locker = Locker::unsaved().unwrap();
+        locker.path = Some(path.clone());
+        let bandage = locker.catalogue.new_item("placeholder:bandage");
+        let corner = |y| Place::Tiles {
+            grid: Grid::Stash,
+            x: 9,
+            y,
+            turned: false,
+        };
+        let first = corner(12);
+        let all = locker.catalogue.clone();
+        locker.stash.add(bandage.clone(), first, &all).unwrap();
+        for entry in recipes::all() {
+            let recipe = &entry.recipe;
+            let missing = locker.make(recipe, 10);
+            assert_eq!(missing, Err(Unmade::Missing), "{}", entry.name);
+            let before = places(&locker);
+            lay_out(&mut locker, recipe);
+            assert_eq!(locker.make(recipe, recipe.level - 1), Err(Unmade::TooHard));
+            assert_eq!(locker.make(recipe, recipe.level), Ok(()));
+            // Whoever is thrown out now finds it all as it is.
+            let again = Locker::at(path.clone()).unwrap();
+            assert_eq!(places(&again), before, "only what it took is gone");
+            assert_eq!(places(&again), places(&locker));
+            assert_eq!((again.rows(), &again.made), (locker.rows(), &locker.made));
+            locker = again;
+        }
+        assert_eq!((locker.rows(), locker.made.len()), (31, 4));
+
+        // Down there things are kept too, also by whoever comes home from a raid.
+        let last = corner(30);
+        locker.stash.add(bandage.clone(), last, &all).unwrap();
+        assert!(locker.stash.add(bandage, corner(31), &all).is_err());
+        let pack = locker.taken_along(Size::new(5, 4)).unwrap();
+        assert!(pack.made.is_empty());
+        locker.bring_home(&pack).unwrap();
+        let again = Locker::at(path).unwrap();
+        for place in [first, last] {
+            let mut things = again.stash.things();
+            assert!(things.any(|(_, packed)| packed.place == place), "{place:?}");
+        }
+        assert_eq!((again.rows(), again.made.len()), (31, 4));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_is_bought_goes_on_the_new_tiles_too() {
+        let mut locker = Locker::unsaved().unwrap();
+        locker.money = 1_000_000;
+        let medkit = "placeholder:medkit";
+        let fill = |locker: &mut Locker| {
+            while locker.buy(medkit, 100).is_ok() {}
+            let mut last = None;
+            for (id, packed) in locker.stash.things() {
+                if let Place::Tiles {
+                    grid: Grid::Stash,
+                    y,
+                    ..
+                } = packed.place
+                {
+                    last = last.max(Some((y, id)));
+                }
+            }
+            last.unwrap()
+        };
+        // A medkit is two tiles high, so one row can be left.
+        assert!(fill(&mut locker).0 < 13);
+        for entry in recipes::all() {
+            locker
+                .stash
+                .grow(recipes::rows(&[entry.recipe.id.clone()].into()));
+            let (y, id) = fill(&mut locker);
+            assert!(y + 3 >= locker.rows(), "{y} of {}", locker.rows());
+            assert!(locker.sell(id, 50).is_ok());
+        }
+    }
+
+    /// Before the file has its name there is only the old one: with all that was needed, and
+    /// without what is made of it.
+    #[test]
+    fn a_crash_while_something_is_made_takes_nothing() {
+        let (folder, path) = new_file();
+        let mut locker = Locker::unsaved().unwrap();
+        locker.path = Some(path.clone());
+        let recipe = &recipes::all()[0].recipe;
+        lay_out(&mut locker, recipe);
+        locker.save();
+        let before = places(&locker);
+        // What is written halfway, and then the end of it.
+        fs::write(path.with_extension("json.new"), "{\"made\": [\"core:ex").unwrap();
+        let again = Locker::at(path.clone()).unwrap();
+        assert_eq!((places(&again), again.rows()), (before.clone(), 13));
+        // The same if the disk is full: a folder in its place cannot be written to.
+        fs::remove_file(path.with_extension("json.new")).unwrap();
+        fs::create_dir(path.with_extension("json.new")).unwrap();
+        locker.make(recipe, 10).unwrap();
+        let again = Locker::at(path.clone()).unwrap();
+        assert_eq!((places(&again), again.rows()), (before, 13));
+        assert!(again.made.is_empty());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn old_saves_have_the_first_size_and_no_save_is_too_large_or_too_small() {
+        let (folder, path) = new_file();
+        let at = |y: u8, more: &str| {
+            let thing = r#"{"kind": "placeholder:bandage", "in": "stash", "x": 9, "turned": false"#;
+            fs::write(
+                &path,
+                format!(r#"{{"version": 2, "money": 5, {more} "things": [{thing}, "y": {y}}}]}}"#),
+            )
+            .unwrap();
+            let _ = fs::remove_file(path.with_extension("json.broken"));
+            let locker = Locker::at(path.clone()).unwrap();
+            let is_whole = !path.with_extension("json.broken").exists();
+            (is_whole, locker.rows(), locker.money)
+        };
+        assert_eq!(at(12, ""), (true, 13, 5));
+        assert_eq!(at(13, ""), (false, 13, 500), "there was no such place");
+        // What was made is worth as much as the pack says now, and never less than it was.
+        let shelf = r#""made": ["core:extra_shelf"],"#;
+        assert_eq!(at(15, shelf), (true, 16, 5));
+        assert_eq!(at(17, &format!(r#"{shelf} "rows": 18,"#)), (true, 18, 5));
+        let gone = r#""made": ["core:what_a_pack_had_once"], "rows": 20,"#;
+        assert_eq!(at(19, gone), (true, 20, 5));
+        assert_eq!(at(12, r#""rows": 1,"#), (true, 13, 5));
+        assert_eq!(at(12, r#""rows": 255,"#), (true, MOST_ROWS, 5));
+        fs::remove_dir_all(folder).unwrap();
     }
 
     /// Parts have numbers in the order that they came, and what is on a gun may only suit it with

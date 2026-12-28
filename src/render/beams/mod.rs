@@ -25,6 +25,8 @@ const SET_TO: f32 = 8.0;
 /// always has a few pixels.
 const DOT: f32 = 0.008;
 const WIDER: f32 = 0.015;
+/// How far one sees up a metre away, for which that is meant: at a view of 60 degrees.
+const USUAL: f32 = 0.577;
 /// Metres before the eye that are always free of walls, as the body needs that room.
 const FREE: f32 = 0.25;
 
@@ -137,7 +139,8 @@ impl Beams {
         let light = laser.shines.light;
         self.laser.show([starts(laser), met], light, &picture);
         let away = (met - head.eye).length();
-        let size = DOT + WIDER * away;
+        // Through a scope it is as large on the picture as without.
+        let size = DOT + WIDER * away * (up / USUAL).min(1.0);
         // Out of the wall that it is on.
         self.dot
             .set_position(vector(met - way * (size * 0.5 + 0.03)));

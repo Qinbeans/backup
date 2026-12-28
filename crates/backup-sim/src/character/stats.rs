@@ -9,7 +9,7 @@ pub enum Stat {
     Dexterity,
     /// How fast they are.
     Agility,
-    /// What they can make, once there is a workbench.
+    /// What they can make at the workbench.
     Intelligence,
 }
 

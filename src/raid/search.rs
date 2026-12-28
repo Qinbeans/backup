@@ -16,7 +16,7 @@ use crate::content::pack::{self, Medicine, Npc, SIDES};
 use crate::content::placeholders::{self, Loads};
 use crate::logging::events;
 use crate::menus::input::Input;
-use crate::menus::stash::{Drag, SAID, View, Words};
+use crate::menus::stash::{Drag, SAID, SPARE, View, Words};
 use crate::stage::Stage;
 use crate::storage::stash::{Locker, Stock};
 
@@ -329,7 +329,7 @@ impl Search {
 
     /// Before the words are, which go over it.
     pub fn init(&mut self, scene: &Scene, stage: &Stage) -> Result<()> {
-        self.view = Some(View::new("found", scene, stage, &self.pack)?);
+        self.view = Some(View::new("found", scene, stage, &self.pack, SPARE)?);
         Ok(())
     }
 
@@ -881,6 +881,7 @@ mod tests {
             "G9 magazine, hollow point",
             "G9 magazine, subsonic",
             "Bandage",
+            "Nuts and bolts",
         ];
         assert_eq!(find_all(&mut search), all);
         put(&mut search, "backpack", Place::Worn(Slot::Backpack));

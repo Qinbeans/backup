@@ -47,6 +47,7 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 
 - **`event` is a fixed name** in `snake_case`, listed in one place in the code. Searches and
   dashboards depend on it, so renaming one is a breaking change.
+- **What is made at the workbench** is `recipe_made`, with the `recipe` and the `rows` of the stash.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a
   raid also `raid_id` and `step`, which lead straight to the moment in its recording.
 - **Units are in the name**, such as `frame_ms`, and numbers stay numbers.
