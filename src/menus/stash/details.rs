@@ -278,7 +278,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         1.0 - kick / KICK,
         f32::from(holds.unwrap_or(0)) / CAPACITY,
     ];
-    let numbers = vec![
+    let mut numbers = vec![
         number("Damage", damage(round.pellets, round.damage)),
         number("Penetration", round.penetration.to_string()),
         number("Range", format!("{range:.0} m")),
@@ -290,6 +290,9 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    if let Some(dot) = fitted.values().find_map(|item| item.dot) {
+        numbers.push(number("Dot", dot.size()));
+    }
     Ok(Details {
         name: weapon.name,
         shape: Some(Shape { axes: GUN, shares }),
@@ -462,6 +465,9 @@ fn plain(item: Item) -> Result<Details> {
         if medicine.mends {
             numbers.push(number("Mends", "ruined limbs"));
         }
+    }
+    if let Some(dot) = item.dot {
+        numbers.push(number("Dot", dot.size()));
     }
     if let Some(shines) = item.shines {
         let seen = format!("{:+.0}% further", (shines.seen - 1.0) * 100.0);

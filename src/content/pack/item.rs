@@ -226,9 +226,31 @@ pub struct Dot {
     pub glass: [f32; 2],
     /// Red, green and blue.
     pub light: [u8; 3],
-    /// With a ring around the dot.
-    #[serde(default)]
-    pub ring: bool,
+    /// How wide the dot is, in minutes of angle. One of them is 3 cm at 100 metres.
+    pub moa: f32,
+    /// How wide the ring around the dot is, in the same, if it has one.
+    pub ring: Option<f32>,
+    /// What is on the ring.
+    pub mark: Option<Mark>,
+}
+
+impl Dot {
+    /// Its size, as it is written on a box.
+    pub fn size(&self) -> String {
+        match self.ring {
+            Some(ring) => format!("{} MOA, ring {ring}", self.moa),
+            None => format!("{} MOA", self.moa),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mark {
+    /// A line outwards at its top, bottom and sides.
+    Lines,
+    /// A triangle at its bottom. That is where shots go at a few metres.
+    Triangle,
 }
 
 /// A torch or a laser.

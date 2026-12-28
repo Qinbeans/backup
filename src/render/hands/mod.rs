@@ -20,7 +20,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Vector3};
 
 use super::level::to_color;
-use super::shaders::{Look, WorldShader};
+use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
 use crate::content::pack::Shines;
 pub use plan::VOXEL;
@@ -148,6 +148,11 @@ impl Hands {
         &self.camera
     }
 
+    /// What was seen last in the sight of the gun that is out.
+    pub fn reticle(&self) -> Option<&Reticle> {
+        self.guns.iter().flatten().find_map(Gun::reticle)
+    }
+
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light
     /// around the eye. Returns what could shine on the gun that is out.
     pub fn show(
@@ -167,7 +172,9 @@ impl Hands {
             manager,
         );
         let [hip, eye] = FIELD_OF_VIEW;
-        self.camera.set_fovy(hip + (eye - hip) * aimed);
+        let field = hip + (eye - hip) * aimed;
+        self.camera.set_fovy(field);
+        let zoom = 1.0 / (field.to_radians() / 2.0).tan();
         let looked_over = matches!(holding.doing, Some((Stage::LookOver, _)));
         let lit = if looked_over { 1.0 } else { 0.0 };
         self.lit += (lit - self.lit) * (1.0 - (-delta / LIT_IN).exp());
@@ -181,7 +188,7 @@ impl Hands {
             match gun {
                 Some(gun) if i == holding.out => {
                     let shown = (holding.flash, holding.ejects);
-                    beams = gun.show(&moment, delta, shown, tint, &mut self.arms);
+                    beams = gun.show(&moment, delta, shown, (tint, zoom), &mut self.arms);
                 }
                 Some(gun) => gun.hide(),
                 None => {}

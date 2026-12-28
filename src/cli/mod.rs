@@ -267,7 +267,8 @@ impl Cli {
             music = settings.music,
             sfx = settings.sfx,
         );
-        let app = render::window::open(&settings.look(&Air::default()), settings.borderless)?;
+        let (app, screen) =
+            render::window::open(&settings.look(&Air::default()), settings.borderless)?;
         let manager = app.get_manager();
         let card = manager.get_graphics_card_name();
         tracing::info!(
@@ -282,7 +283,7 @@ impl Cli {
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
         };
         let stage = Stage::new(
-            &app,
+            (&app, screen),
             store,
             sheet,
             Frames::new(self.frames, self.shot.clone()),

@@ -1014,6 +1014,12 @@ impl Playing {
         let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
+        // It is drawn over everything, so also over an inventory or the dark.
+        let is_open = self.is_searching() || self.menu.is_some();
+        let is_over = self.gone.is_some() || self.pain.is_dead();
+        let reticle = self.hands.reticle().filter(|_| !is_open && !is_over);
+        let field_of_view = settings.field_of_view * closer;
+        self.stage.screen.show(reticle, field_of_view);
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
             beams.clear();
@@ -1146,6 +1152,7 @@ impl SceneBehavior for Playing {
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
+        self.stage.screen.show(None, 0.0);
         self.stage.set_air(Air::default());
         self.under_way = None;
         self.stage.save_character();

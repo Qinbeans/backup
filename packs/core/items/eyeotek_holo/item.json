@@ -5,6 +5,6 @@
   "price": 750,
   "tags": ["attachment"],
   "model": "eyeotek_holo.vox",
-  "dot": {"glass": [14, 19], "light": [255, 48, 28], "ring": true},
+  "dot": {"glass": [14, 19], "light": [255, 48, 28], "moa": 1, "ring": 68, "mark": "lines"},
   "changes": {"raise_ms": 0.95}
 }
