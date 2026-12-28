@@ -78,7 +78,7 @@ fn loadout(damage: u16) -> Loadout {
             back_in: 42,
             slide_forward: 18,
         },
-        modes: [Some(Mode::Single), None],
+        selector: [Some(Mode::Semi), None, None, None],
         between_shots: 4,
         recoil: Recoil {
             up: 0,

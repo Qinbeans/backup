@@ -8,6 +8,7 @@
   "model": "add.vox",
   "tube": {"holds": 6, "shells": ["core:00_buck", "core:no_4_buck", "core:slug", "core:flechette"]},
   "muzzle": {"round": "core:00_buck", "speed": 385},
+  "selector": ["safe", "pump", "semi"],
   "recoil": {"up": 4.2, "side": 0.7, "jump": 11.0, "push": 0.042},
   "reload": [
     {"stage": "shell", "ms": 600},

@@ -398,8 +398,15 @@ mod tests {
 
     #[test]
     fn an_empty_smg9_is_reloaded_with_everything_heard_once() {
-        let held = [(FIRE, 200), (NOTHING, 60), (RELOAD, 5), (NOTHING, 200)];
+        let auto = Command {
+            mode: true,
+            ..NOTHING
+        };
+        let turned = [(NOTHING, 60), (auto, 1), (NOTHING, 1)];
+        let fired = [(FIRE, 200), (NOTHING, 60), (RELOAD, 5), (NOTHING, 200)];
+        let held = [&turned[..], &fired].concat();
         let heard = names(&hear(["weapons/smg9", "weapons/g9"], &held));
+        assert_eq!(heard[0], "selector");
         let count = |name| heard.iter().filter(|heard| **heard == name).count();
         assert_eq!((count("fire"), count("fire_last")), (29, 1));
         let reload = ["magazine_out", "magazine_in", "slide_back", "slide_forward"];
@@ -517,7 +524,7 @@ mod tests {
                     Source::Steps => &steps,
                     source => panic!("nobody else is there: {source:?}"),
                 };
-                // Only the SMG9 has a charging handle and a selector.
+                // Not every gun has a charging handle and a selector.
                 let silent = matches!(cue.name, "slide_back" | "selector");
                 assert!(silent || there.contains(cue.name), "{cue:?} of {gun}");
             }

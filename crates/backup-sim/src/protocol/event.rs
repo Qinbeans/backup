@@ -110,6 +110,8 @@ pub enum Why {
     NoWeapon,
     /// A part is missing that it needs.
     Incomplete,
+    /// Its selector is on safe.
+    OnSafe,
     /// Nothing is left in it.
     Empty,
     /// There is no magazine in it.

@@ -6,3 +6,4 @@ pub mod models;
 pub mod pack;
 pub mod placeholders;
 pub mod traders;
+pub mod words;

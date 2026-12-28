@@ -56,7 +56,8 @@ packs/core/
   "calibre": "core:9mm",
   "magazines": ["core:g9_magazine"],
   "muzzle": {"round": "core:9mm", "speed": 360},
-  "fire": {"modes": ["single"], "rounds_per_minute": 400},
+  "selector": ["semi"],
+  "fire": {"rounds_per_minute": 400},
   "recoil": {"up": 1.4, "side": 0.3, "recover_ms": 180},
   "spread": {"hip": 2.0, "aimed": 0.15},
   "reload": [
@@ -68,6 +69,11 @@ packs/core/
   "handling": {"held": [0.098, -0.140, -0.300], "eye": 0.21, "raise_ms": 200, "draw_ms": 480, "stow_ms": 350}
 }
 ```
+
+`selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
+`pump`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
+to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
+is let go. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
 
 Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
 in percent, that a thing can be taken from them. `part` is what shows it on the model: it is

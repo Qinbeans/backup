@@ -109,8 +109,10 @@ def pump(gun, seed):
 
 
 def selector(gun, seed):
+    """A small lever, the Saba's long one of sheet metal, and the ring on a pump."""
     b = Bench(0.2, seed)
-    return b.add(0, b.scrape(0.018, 3300, 12000, 200, 0.2), 0.2).add(0.016, b.clack(2350, 0.009, 0.2), 1.0).add(0.020, b.metal(2000, 7000, 0.010), 0.2).y
+    p = {"saba": 0.55, "bernard": 0.72, "add": 0.62}.get(gun, 1.0)
+    return b.add(0, b.scrape(0.018, 3300, 12000, 200, 0.2), 0.2).add(0.016, b.clack(2350 * p, 0.009, 0.2), 1.0).add(0.020, b.metal(2000, 7000, 0.010), 0.2).y
 
 
 def stock(gun, seed):
@@ -155,7 +157,7 @@ MAGAZINE = {"slide_forward": (slide_forward, ONCE), "magazine_out": (magazine_ou
 SOUNDS = {
     "g9": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE},
     "smg9": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE, "slide_back": (slide_back, ONCE), "selector": (selector, ONCE), "stock": (stock, ONCE)},
-    "bernard": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2)},
-    "add": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2)},
-    "saba": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE, "slide_back": (slide_back, ONCE)},
+    "bernard": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE)},
+    "add": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE)},
+    "saba": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE, "slide_back": (slide_back, ONCE), "selector": (selector, ONCE)},
 }

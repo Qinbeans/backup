@@ -62,7 +62,8 @@ to 10.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
   T looks the gun over, one side and then the other. Aiming or firing breaks off either one
-  smoothly, and a shot waits until the gun is back in line. B changes the fire mode.
+  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position. Each
+  gun has the ones that the real one has, safe included, and begins in the first that fires.
 - **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
   out faster than a shotgun, and changing your mind halfway brings the first one back.
 - **The gun never refuses in silence.** If nothing happens, a word in the corner says why:
@@ -364,7 +365,8 @@ proposal, to settle when the workshop is planned.
 
 - **A gun is a body with named places for parts, and a part can have places of its own.** A
   handguard holds rails, a rail holds a light. A part says which places it fits, so not everything
-  fits everything. Taking off a handguard takes what is on it too.
+  fits everything. What is on a handguard has to
+  come off before it, but another handguard can take its place with everything on it.
 - **As deep as Tarkov's**, decided: down to the trigger, bolt and charging handle, with at least two
   parts for every place. Inner parts are felt and heard rather than seen. The submachine gun is the example:
 

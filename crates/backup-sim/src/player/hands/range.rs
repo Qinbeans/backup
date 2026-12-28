@@ -31,7 +31,7 @@ pub const PISTOL: Weapon = Weapon {
         back_in: 40,
         slide_forward: 20,
     },
-    modes: [Some(Mode::Single), None],
+    selector: [Some(Mode::Semi), None, None, None],
     between_shots: 9,
     recoil: Recoil {
         up: 200,
@@ -45,7 +45,7 @@ pub const PISTOL: Weapon = Weapon {
     is_whole: true,
 };
 pub const AUTOMATIC: Weapon = Weapon {
-    modes: [Some(Mode::Automatic), Some(Mode::Single)],
+    selector: [Some(Mode::Auto), Some(Mode::Semi), None, None],
     between_shots: 4,
     ..PISTOL
 };
@@ -58,6 +58,7 @@ pub const PUMP: Weapon = Weapon {
         id: None,
     },
     loading: Loading::Shells { each: 15, pump: 24 },
+    selector: [Some(Mode::Pump), None, None, None],
     rounds: [
         Some(Round {
             pellets: 9,

@@ -20,7 +20,7 @@ use crate::storage::stash::Locker;
 
 /// The numbers, one below the other.
 const NUMBERS: f32 = 66.0;
-const NUMBER: f32 = 9.0;
+const NUMBER: f32 = 8.0;
 const LINE: f32 = 10.0;
 /// Where their values start.
 const VALUES: f32 = LEFT + 66.0;
