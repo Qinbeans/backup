@@ -13,6 +13,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/../launcher"
 for name in BACKUP_SERVER BACKUP_ISSUER BACKUP_CLIENT_ID BACKUP_RELEASE_KEY; do
     [ -n "${!name:-}" ] || { echo "$name is not set" >&2; exit 1; }
+    [[ ${!name} != *[[:space:]]* ]] || { echo "$name has a space or a new line in it" >&2; exit 1; }
 done
 # These two are only for trying things.
 [[ $BACKUP_ISSUER == https://* ]] || { echo "BACKUP_ISSUER has to begin with https://" >&2; exit 1; }
