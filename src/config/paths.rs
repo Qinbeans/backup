@@ -30,6 +30,16 @@ pub fn share() -> Result<PathBuf> {
     base("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA")
 }
 
+/// Where that is of whoever has signed in, or else of whoever has not.
+pub fn owned(is_online: bool) -> Result<PathBuf> {
+    let share = share()?;
+    Ok(if is_online {
+        share.join("online")
+    } else {
+        share
+    })
+}
+
 /// Our folder in the one a variable names, or else in its usual place: at home, or on
 /// Windows in the folder that `windows` names, because there is no HOME there.
 fn base(variable: &str, usual: &str, windows: &str) -> Result<PathBuf> {

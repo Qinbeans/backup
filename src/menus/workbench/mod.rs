@@ -10,6 +10,7 @@ use crate::content::placeholders::{STASH_SIZE, looks};
 use crate::content::recipes::{self, Entry};
 use crate::logging::events;
 use crate::storage::stash::Locker;
+use crate::trade::Deal;
 pub use view::View;
 
 /// One of the things that have to be there.
@@ -48,6 +49,10 @@ pub struct Sheet {
 #[derive(Debug, Default)]
 pub struct Bench {
     asked: Option<usize>,
+    /// What was made, until somebody asks.
+    made: Option<Deal>,
+    /// Why nothing can be, if that has just been tried.
+    refused: Option<&'static str>,
 }
 
 impl Bench {
@@ -55,6 +60,18 @@ impl Bench {
     /// two choices.
     pub fn at(&mut self, row: Option<usize>) {
         self.asked = self.asked.filter(|asked| Some(*asked) == row);
+        self.refused = self.refused.filter(|_| row.is_some());
+    }
+
+    /// What was made since the last time.
+    pub fn made(&mut self) -> Option<Deal> {
+        self.made.take()
+    }
+
+    /// Nothing can be made now, and this is why.
+    pub fn refuse(&mut self, why: &'static str) -> Heard {
+        (self.asked, self.refused) = (None, Some(why));
+        Heard::Refusal
     }
 
     /// Make what is on a row: what it takes is gone then, so it has to be chosen twice. Returns
@@ -65,11 +82,14 @@ impl Bench {
             self.asked = Some(row);
             return None;
         }
-        self.asked = None;
+        (self.asked, self.refused) = (None, None);
         Some(match locker.make(recipe, level) {
             Ok(()) => {
                 let (recipe, rows) = (recipe.id.as_str(), locker.rows());
                 tracing::info!(event = events::RECIPE_MADE, recipe, rows);
+                self.made = Some(Deal::Make {
+                    recipe: recipe.into(),
+                });
                 Heard::Deal
             }
             Err(_) => Heard::Refusal,
@@ -119,6 +139,7 @@ impl Bench {
             }
         }));
         let said = match can {
+            _ if self.refused.is_some() => self.refused.unwrap_or_default().into(),
             Ok(()) if self.asked == Some(row) => "Again to use it all up".into(),
             Ok(()) => "Choose it to make it".into(),
             Err(Unmade::Done) => "Made".into(),

@@ -152,10 +152,19 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// Whoever was saved, or a beginner. A file that cannot be used is put aside.
-    pub fn open() -> Self {
-        match paths::share() {
-            Ok(folder) => Self::at(folder.join("character.json")),
+    /// Whoever was saved, or a beginner. A file that cannot be used is put aside. Whoever
+    /// `is_online` is somebody else, who at first looks like the one here.
+    pub fn open(is_online: bool) -> Self {
+        match paths::owned(is_online) {
+            Ok(folder) => {
+                let path = folder.join("character.json");
+                let is_first = is_online && !path.exists();
+                let mut sheet = Self::at(path);
+                if is_first {
+                    sheet.looks = Self::open(false).looks;
+                }
+                sheet
+            }
             Err(error) => {
                 file::failed(&error);
                 Self::default()
@@ -170,7 +179,8 @@ impl Sheet {
         sheet
     }
 
-    fn at(path: PathBuf) -> Self {
+    /// The same with another file.
+    pub fn at(path: PathBuf) -> Self {
         let read = || -> Result<Option<(Character, Looks)>> {
             let Some(saved) = file::read::<Saved>(&path)? else {
                 return Ok(None);

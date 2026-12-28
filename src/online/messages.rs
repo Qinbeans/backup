@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::things::{Person, Thing};
+use crate::trade::{Ask, Why};
 
 /// Raised when a message means something else. It is a part of every address.
 pub const VERSION: &str = "v1";
@@ -69,6 +70,47 @@ pub struct Data {
     #[serde(default)]
     pub made: BTreeSet<String>,
     pub person: Person,
+}
+
+impl Data {
+    /// Stands for all of this, whatever order the things are in. Whoever has something else has
+    /// another one. What somebody has done so far is not in it: that is only counted by the server.
+    pub fn mark(&self) -> u64 {
+        let mut things: Vec<&Thing> = self.things.iter().collect();
+        things.sort();
+        let person = (self.person.experience, self.person.stats);
+        let all = (self.money, things, &self.made, person);
+        backup_recording::hash(serde_json::to_vec(&all).unwrap_or_default())
+    }
+}
+
+/// Everything about a player, wherever they are.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Home {
+    pub data: Data,
+    /// Whether the free kit was given since the last raid.
+    pub helped: bool,
+    /// The raid alone that they are in, as far as is known.
+    pub raid: Option<Uuid>,
+    /// Whether they may bring once what they have on their computer.
+    pub brings: bool,
+}
+
+/// The most that can be asked for at once.
+pub const MOST_ASKED: usize = 32;
+
+/// What is done at home, one after the other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asks {
+    pub asks: Vec<Ask>,
+}
+
+/// None if all of it is done now, or was before. Else what was refused, with everything after it,
+/// and what there really is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Answered {
+    pub refused: Option<(Why, Home)>,
 }
 
 /// The next raid that the player can begin.

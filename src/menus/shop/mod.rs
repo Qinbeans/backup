@@ -1,7 +1,7 @@
 //! Dealing with a trader: what is on the list to buy or to sell, what happens when one of it
 //! is chosen, and what is said then. Nothing here draws or plays anything.
 
-use backup_sim::stash::{Denied, Id, Place, Slot};
+use backup_sim::stash::{Id, Place, Slot};
 
 mod offers;
 mod types;
@@ -10,9 +10,11 @@ use super::fits;
 use super::input::Input;
 use super::screens::Screen;
 use crate::content::placeholders::looks;
-use crate::content::traders::{self, MONEY, Trader};
+use crate::content::traders::{self, Trader};
 use crate::logging::events;
+use crate::online::things::At;
 use crate::storage::stash::Locker;
+use crate::trade::{self, Deal};
 pub use offers::{Offer, short};
 use types::Type;
 
@@ -67,6 +69,8 @@ pub struct Counter {
     /// The row onto which something else came because all of what was sold there is gone. It is not
     /// sold by whoever goes on choosing.
     slid: Option<usize>,
+    /// What was done last, until somebody asks.
+    dealt: Option<Deal>,
     /// What each trader has for the player's guns, once that has been counted.
     help: Vec<(usize, Vec<String>)>,
 }
@@ -121,6 +125,27 @@ impl Counter {
     fn quiet(&mut self) {
         self.said.clear();
         (self.asked, self.slid) = (None, None);
+    }
+
+    /// What was bought or sold since the last time.
+    pub fn dealt(&mut self) -> Option<Deal> {
+        self.dealt.take()
+    }
+
+    /// Nothing can be dealt with now, and this is why.
+    pub fn refuse(&mut self, why: &str) -> Heard {
+        self.quiet();
+        self.said = why.to_uppercase();
+        Heard::Refusal
+    }
+
+    /// What is owned is not what it was: everything is listed anew.
+    pub fn list_anew(&mut self, locker: &Locker) {
+        self.help.clear();
+        self.quiet();
+        if let Some(screen) = self.screen {
+            self.list(screen, locker);
+        }
     }
 
     /// Everything that is on this list now.
@@ -284,18 +309,36 @@ impl Counter {
         self.asked = None;
         let mut sold = 0;
         let done = match offer.id {
-            None => locker.buy(&offer.kind, trader.asks),
+            None => {
+                let deal = Deal::Buy {
+                    trader: trader.id.into(),
+                    kind: offer.kind.clone(),
+                    price: offer.price,
+                };
+                let done = trade::buy(locker, trader.id, &offer.kind, offer.price);
+                done.map(|()| (offer.price, deal))
+            }
             Some(id) => {
                 let ids = match all {
                     true => offers::alike(id, locker),
                     false => vec![id],
                 };
                 sold = ids.len();
-                locker.sell(&ids, trader.pays)
+                let places = ids
+                    .iter()
+                    .filter_map(|id| At::of(locker.stash.get(*id)?.place));
+                let price = offer.price.saturating_mul(sold as u32);
+                let deal = Deal::Sell {
+                    trader: trader.id.into(),
+                    at: places.collect(),
+                    price,
+                };
+                trade::sell(locker, trader.id, &ids, price).map(|()| (price, deal))
             }
         };
         let heard = match done {
-            Ok(price) => {
+            Ok((price, deal)) => {
+                self.dealt = Some(deal);
                 let kind = offer.kind.as_str();
                 let money = locker.money;
                 if buys {
@@ -311,11 +354,7 @@ impl Counter {
                 Heard::Deal
             }
             Err(why) => {
-                self.said = match why {
-                    Denied::NotEnough => format!("NOT ENOUGH {MONEY}"),
-                    Denied::NoRoom => "NO ROOM IN THE STASH".into(),
-                    Denied::Unknown => "NOT FOR SALE".into(),
-                };
+                self.said = why.says();
                 Heard::Refusal
             }
         };

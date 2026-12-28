@@ -192,9 +192,10 @@ pub struct Locker {
 
 impl Locker {
     /// What was saved, or what everybody starts with. It only fails if the game's own files
-    /// are broken.
-    pub fn open() -> Result<Self> {
-        match paths::share() {
+    /// are broken. For whoever `is_online` this is only what was seen last of what they have at the
+    /// server, and it has a file of its own.
+    pub fn open(is_online: bool) -> Result<Self> {
+        match paths::owned(is_online) {
             Ok(folder) => Self::at(folder.join("stash.json")),
             Err(error) => {
                 file::failed(&error);
@@ -262,7 +263,8 @@ impl Locker {
         locker
     }
 
-    pub(super) fn at(path: PathBuf) -> Result<Self> {
+    /// The same with another file.
+    pub fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
         match read(&path, &locker.catalogue) {
             Ok(Some((stash, money, made, was_helped))) => {

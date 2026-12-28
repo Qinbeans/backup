@@ -125,5 +125,7 @@ pub const RAID_KEPT: &str = "raid_kept";
 pub const RAID_ANSWERED: &str = "raid_answered";
 /// It cannot be sent, and `why`. Its file is still there.
 pub const RAID_SET_ASIDE: &str = "raid_set_aside";
-/// The server knows of other things than there are here: `more` and `less`. Nothing is changed.
+/// The server did not do what was done here.
+pub const DEAL_REFUSED: &str = "deal_refused";
+/// What is seen here is not what the server knows, and is put right.
 pub const DATA_DIFFERS: &str = "data_differs";

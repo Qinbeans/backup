@@ -71,7 +71,7 @@ pub enum At {
 
 impl At {
     /// None for what is on another thing.
-    fn of(place: Place) -> Option<Self> {
+    pub fn of(place: Place) -> Option<Self> {
         Some(match place {
             Place::Tiles { grid, x, y, turned } => match grid {
                 Grid::Stash => Self::Stash { x, y, turned },
@@ -85,7 +85,7 @@ impl At {
         })
     }
 
-    fn place(self) -> Option<Place> {
+    pub fn place(self) -> Option<Place> {
         let tiles = |grid, x, y, turned| Some(Place::Tiles { grid, x, y, turned });
         match self {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
@@ -200,11 +200,19 @@ pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -
         let kind = &thing.kind;
         let place = thing.at.place();
         let place = place.with_context(|| format!("{kind} is worn nowhere"))?;
-        let item = item(kind, thing.count, catalogue)?;
+        // Folded, it may lie where there is no room for it otherwise.
+        let item = Item {
+            dials: thing.dials,
+            ..item(kind, thing.count, catalogue)?
+        };
+        let is_folded = item.is_flipped();
         let id = stash.add(item, place, catalogue);
         let id = id.map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
         fit(&mut stash, id, &thing.on, catalogue)?;
-        stash.set_dials(id, thing.dials);
+        ensure!(
+            !is_folded || stash.can_flip(id, catalogue),
+            "{kind} does not fold"
+        );
     }
     Ok(stash)
 }
@@ -304,7 +312,7 @@ mod tests {
         let gun = all.find(|(_, packed)| placeholders::is_gun(&packed.item.kind));
         let gun = gun.unwrap().0;
         drop(all);
-        locker.stash.set_dials(gun, [1, 2, 1]);
+        locker.stash.set_dials(gun, [1, 2, 0]);
         let sent = things(&locker, |_| true);
         assert!(sent.len() > 20);
         let text = serde_json::to_string(&sent).unwrap();

@@ -22,4 +22,5 @@ pub mod splash;
 #[cfg(feature = "window")]
 pub mod stage;
 pub mod storage;
+pub mod trade;
 pub mod utils;

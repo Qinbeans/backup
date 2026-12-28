@@ -147,7 +147,13 @@ Both have the same raid: waves, a lull, the lift, and losing what you carry.
 
 The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
 
-- **The game is online by default** (decided), and there is no separate offline stash.
+- **Two stashes** (0.6.1): whoever has signed in has theirs at the server, and begins there like everybody. Whoever plays without
+  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash.json`,
+  which is only what was seen last, and `stash.json`.
+- **At home the server decides** what is bought, sold, made, moved and thrown away, and what a raid is begun with. The game does it
+  at once and asks for it (`src/online/post.rs`), and both do it with the same functions (`src/trade`). If the server says
+  otherwise, what one has is put right, and that is said. Each question has an id and is done once, however often it is asked.
+- **Without a connection** nothing can be bought, sold or made there, and no raid begins. A raid that has begun goes on.
 - **No player ever hosts a raid with others** (decided). A raid alone in The Tunnels runs on your
   own machine.
 - **The Tunnels takes up to 4 players, The Arena up to 8.**
@@ -1183,6 +1189,7 @@ crates/backup-sim/src/   the rules; no window, no sound, no beam
 src/                     the game: shows the rules and feeds them input
   main.rs      cli/       arguments, including --frames and --shot for tests
   config/      settings, key bindings, constants
+  trade/       what may be bought, sold and moved at home, for the game and for a server
   loot/        every thing in a raid, once: who has it, what was asked for and what is told
   raid/        playing one here: input, the fixed step, what is shown
   net/         playing online

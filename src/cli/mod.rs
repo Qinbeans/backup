@@ -112,6 +112,10 @@ pub struct Cli {
     /// answers on the standard input
     #[arg(long, hide = true)]
     from_launcher: bool,
+    /// Be somebody at a server on this computer, for trying things, with what they have there. Without
+    /// the launcher or this, one plays alone
+    #[arg(long, hide = true)]
+    here: bool,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -311,15 +315,19 @@ impl Cli {
             opengl = manager.get_opengl_version(),
         );
         logging::context::set_graphics(card);
-        let sheet = match (self.experience, self.stash) {
-            (None, Owned::Saved) => Sheet::open(),
-            (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
-        };
         // Only what is kept here is worth telling anybody. Dropped last, when all is said.
         let is_kept = self.stash == Owned::Saved && self.experience.is_none();
         let folder = is_kept.then(paths::share).transpose().unwrap_or_default();
         let launcher = self.from_launcher.then(Launcher::open).transpose()?;
-        let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder, launcher));
+        let keeper = folder.map_or_else(Keeper::default, |folder| {
+            Keeper::open(&folder, launcher, self.here)
+        });
+        // Whoever has signed in has other things than whoever has not.
+        let is_online = keeper.online().is_there();
+        let sheet = match (self.experience, self.stash) {
+            (None, Owned::Saved) => Sheet::open(is_online),
+            (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
+        };
         let stage = Stage::new(
             (&app, screen),
             store,
@@ -329,7 +337,7 @@ impl Cli {
         .with_online(keeper.online());
         // The menu is there from the start, for the raid to go back to.
         let locker = match self.stash {
-            Owned::Saved => Locker::open()?,
+            Owned::Saved => Locker::open(is_online)?,
             Owned::New => Locker::unsaved()?,
             Owned::Everything => Locker::with_everything()?,
         };

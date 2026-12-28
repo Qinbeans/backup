@@ -26,6 +26,7 @@ use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
 use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
+use crate::online::Right;
 use crate::online::connection::Connection;
 use crate::online::live::{self, Begins};
 use crate::online::messages::{Data, Ticket};
@@ -35,6 +36,7 @@ use crate::online::version::Version;
 use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
+use crate::trade::Deal;
 
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
@@ -42,6 +44,12 @@ const MONEY_AT: (f32, f32) = (152.0, 37.0);
 /// Pictures of things that come while the menu is there: enough for one on every tile of the
 /// largest stash.
 const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
+
+/// How long a raid may wait for the server, in seconds: it may still look at the one before.
+const STARTS: f32 = 15.0;
+/// So short that it goes on the glass.
+const NO_DEAL: &str = "No connection: no deal";
+const NO_RAID: &str = "Nobody answers. One has to be online to go into a raid";
 
 /// How much of the glass's own green is on the player's figure there. Colours have to be told apart.
 const GLASS: f32 = 0.12;
@@ -96,6 +104,7 @@ pub fn new(
             messages: Messages::new(messages),
             above: None,
             together,
+            starts: None,
             loading: None,
             goes: None,
             time: 0.0,
@@ -142,6 +151,8 @@ struct Menu {
     above: Option<messages::View>,
     /// The way of the party into a raid, and home again.
     together: Together,
+    /// The raid that is to begin once the server knows of all that was done, and for how long yet.
+    starts: Option<(Outcome, f32)>,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
     /// Which one that is, if it is one with others.
@@ -161,16 +172,29 @@ impl Menu {
 
     /// Whoever has nothing left to go in with is given something.
     fn help_out(&mut self) {
+        if self.stage.online().may_deal().is_err() {
+            return;
+        }
         match self.locker.help_out() {
-            Ok(true) => tracing::info!(event = events::KIT_GIVEN),
+            Ok(true) => {
+                tracing::info!(event = events::KIT_GIVEN);
+                self.did(Deal::Help);
+            }
             Ok(false) => {}
             Err(error) => self.stage.fail(error),
         }
     }
 
+    /// The server is asked for whatever was done here, if things are up to one.
+    fn did(&self, deal: Deal) {
+        let online = self.stage.online();
+        online.did(deal, &self.locker, &self.stage.character());
+    }
+
     fn follow(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Opened(screen) => {
+                self.starts = None;
                 tracing::info!(event = events::SCREEN_OPENED, screen = screen.name());
                 match screen {
                     // Where one went last is chosen already.
@@ -196,13 +220,20 @@ impl Menu {
                     let opened = self.pages.open(Screen::Apart(server));
                     return self.follow(opened);
                 }
+                // One that has been handed out, or else any.
+                let online = self.stage.online();
+                let is_theirs = online.is_there();
+                let any = self.seed.is_none() || is_theirs;
+                let is_settled = online.is_settled();
+                let ticket = (any && is_settled).then(|| online.ticket()).flatten();
+                if is_theirs && ticket.is_none() {
+                    self.starts.get_or_insert((outcome, STARTS));
+                    return;
+                }
+                self.starts = None;
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
                 let pack = self.locker.taken_along(raid::ROOM);
-                // One that has been handed out, or else any.
-                let online = self.stage.online();
-                let any = self.seed.is_none();
-                let ticket = any.then(|| online.ticket()).flatten();
                 let (chance, seed) = Uuid::new_v4().as_u64_pair();
                 let ticket = ticket.unwrap_or_else(|| Ticket {
                     raid: Uuid::new_v4(),
@@ -237,12 +268,16 @@ impl Menu {
                     Err(error) => self.stage.fail(error),
                 }
             }
+            Outcome::Spend(_) if self.stage.online().may_deal().is_err() => {
+                self.refuse();
+            }
             Outcome::Spend(stat) => {
                 let goes = self.points.choose(stat, &self.stage.character());
                 if goes && self.stage.change_character(|one| one.spend(stat)) {
                     let points = self.stage.character().stats().get(stat);
                     tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
                     self.stage.save_character();
+                    self.did(Deal::Spend { stat: stat as u8 });
                 }
             }
             Outcome::Wear(kind, number) => {
@@ -253,12 +288,26 @@ impl Menu {
                 }
             }
             Outcome::Deal(row, all) => {
-                let heard = self.counter.choose(row, all, &mut self.locker);
+                let may = self.stage.online().may_deal();
+                let heard = match may {
+                    Ok(()) => self.counter.choose(row, all, &mut self.locker),
+                    Err(_) => Some(self.counter.refuse(NO_DEAL)),
+                };
+                if let Some(deal) = self.counter.dealt() {
+                    self.did(deal);
+                }
                 self.hear(heard);
             }
             Outcome::Make(row) => {
                 let level = self.stage.character().stats().crafts();
-                let heard = self.bench.choose(row, &mut self.locker, level);
+                let may = self.stage.online().may_deal();
+                let heard = match may {
+                    Ok(()) => self.bench.choose(row, &mut self.locker, level),
+                    Err(why) => Some(self.bench.refuse(why)),
+                };
+                if let Some(deal) = self.bench.made() {
+                    self.did(deal);
+                }
                 self.hear(heard);
             }
             Outcome::Exit => self.stage.manager.close(),
@@ -392,6 +441,7 @@ impl Menu {
                 let mut lines = vec![lounge::whither(map)];
                 lines.extend(lounge::lines(&self.locker, stats));
                 lines.extend(self.together.says().map(String::from));
+                lines.extend(self.starts.as_ref().map(|_| "One moment".into()));
                 self.pages.say(lines);
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
@@ -402,6 +452,8 @@ impl Menu {
             Screen::Stash => {
                 if self.drag.update(input, stash, catalogue, delta) {
                     self.locker.save();
+                    let online = self.stage.online();
+                    online.moved(&self.locker, &self.stage.character());
                     let manager = &self.stage.manager;
                     let view = self.view.as_mut();
                     let made = view.map(|view| view.refresh(&self.locker, manager));
@@ -421,7 +473,12 @@ impl Menu {
                         format!("{weight}   Shift+click moves things")
                     }
                 };
-                self.pages.say(vec![line]);
+                let online = self.stage.online();
+                let is_heard = !online.is_there() || online.may_deal().is_ok();
+                self.pages.say(vec![match is_heard {
+                    true => line,
+                    false => "Nobody answers: what you move now may not stay".into(),
+                }]);
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
@@ -450,6 +507,36 @@ impl Menu {
 }
 
 impl Menu {
+    /// Say that nobody answers.
+    fn refuse(&mut self) {
+        if let Err(why) = self.stage.online().may_deal() {
+            self.messages.say(why);
+            self.stage.deal_sound(Heard::Refusal.sound());
+        }
+    }
+
+    /// Show what the player really has, if the server says that this is something else, and go
+    /// into a raid that waited for its answer.
+    fn put_right(&mut self, delta: f32) {
+        if let Some(Right { home, says }) = self.stage.online().right() {
+            self.starts = None;
+            self.locker.was_helped = home.helped;
+            if let Err(error) = self.take_over(&home.data) {
+                self.stage.fail(error);
+            }
+            if let Some(says) = says {
+                self.messages.say(says);
+            }
+        }
+        if let Some((outcome, left)) = self.starts.take() {
+            if left <= 0.0 {
+                return self.messages.say(NO_RAID);
+            }
+            self.starts = Some((outcome, left - delta));
+            self.follow(outcome);
+        }
+    }
+
     /// Go with the others when it is time, and take over what the server says of that.
     fn go_together(&mut self, delta: f32) {
         let online = self.stage.online().clone();
@@ -461,11 +548,13 @@ impl Menu {
             Next::Nothing => {}
             Next::Stay(why) => self.messages.say(why),
             Next::Home(data) => {
+                self.together.is_home();
                 if let Err(error) = self.take_over(&data) {
                     self.stage.fail(error);
                 }
             }
             Next::Go(begins) => {
+                self.locker.set_out();
                 self.stage.hush();
                 self.drag = Drag::default();
                 let raid = begins.raid;
@@ -520,7 +609,7 @@ impl Menu {
         self.locker.take_over(stash, data.money, data.made.clone());
         self.stage.change_character(|one| *one = character);
         self.stage.save_character();
-        self.together.is_home();
+        self.counter.list_anew(&self.locker);
         self.stage.online().has(&self.locker, &character);
         let view = self.view.as_mut();
         let made = view.map(|view| view.refresh(&self.locker, &self.stage.manager));
@@ -660,6 +749,7 @@ impl SceneBehavior for Menu {
             return scene.update_children(delta, manager);
         }
         self.go_together(delta);
+        self.put_right(delta);
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);

@@ -15,7 +15,8 @@ use super::connection::WebSocket;
 use super::launcher::Launcher;
 use super::live::Join;
 use super::messages::{
-    self, Account, Data, End, MOST_BYTES, Session, Stands, Start, State, Ticket,
+    self, Account, Answered, Asks, Data, End, Home, MOST_BYTES, Session, Stands, Start, State,
+    Ticket,
 };
 use super::people::{Answer as Told, Found, Wish, goes_in_a_name};
 use super::version::Version;
@@ -223,6 +224,29 @@ impl Server {
 
     pub fn data(&self) -> Answer<Data> {
         self.get("me")
+    }
+
+    /// The same, with whatever else is to be known at home.
+    pub fn home(&self) -> Answer<Home> {
+        self.get("home")
+    }
+
+    /// Have these done. May be said again.
+    pub fn settle(&self, asks: &Asks) -> Answer<Answered> {
+        let body = serde_json::to_vec(asks).map_err(|error| here(error.into()))?;
+        self.post("home", body)
+    }
+
+    /// Have this from now on, which only some may, and once.
+    pub fn bring(&self, data: &Data) -> Answer<Home> {
+        let body = serde_json::to_vec(data).map_err(|error| here(error.into()))?;
+        self.post("home/bring", body)
+    }
+
+    /// Nobody is in this raid any more, and nothing is known of its end. May be said again.
+    pub fn abandon(&self, raid: Uuid) -> Answer<State> {
+        let stands: Stands = self.post(&format!("raids/{raid}/abandon"), Vec::new())?;
+        Ok(stands.state)
     }
 
     /// The next raid. It stays the same until it is begun.
