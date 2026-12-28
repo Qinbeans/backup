@@ -224,7 +224,12 @@ numbers are a proposal. Armour decides which one wants.
 - **Plates only cover the side they are on**, front or back, and what is behind them, such as soft
   armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
   worth less.
-- **Bullets travel.** They take a few steps to cross a room, and do not drop.
+- **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
+  do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
+  a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
+  kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
+  round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
+  matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
   with a silencer 13, and both together 5. Whoever is hit knows of it all the same, and raiders

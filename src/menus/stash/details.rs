@@ -4,6 +4,7 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
+use backup_sim::raid::above_line;
 use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
@@ -327,12 +328,17 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     })
 }
 
-fn of_round(ammo: &Ammo) -> [Number; 4] {
+fn of_round(ammo: &Ammo) -> [Number; 5] {
     let kick = (ammo.recoil - 1.0) * 100.0;
     [
         number("Damage", damage(ammo.pellets, ammo.damage)),
         number("Penetration", ammo.penetration.to_string()),
         number("Speed", format!("{} m/s", ammo.speed)),
+        // From where the sights point, which is where it goes at 50 metres.
+        number(
+            "Drop at 100 m",
+            format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
+        ),
         number(
             "Kick",
             if kick.abs() < 0.5 {
