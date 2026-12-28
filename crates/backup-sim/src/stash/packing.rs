@@ -83,6 +83,11 @@ impl Stash {
         holds.unwrap_or_default()
     }
 
+    /// Have at least so many rows of tiles at home. Everything stays where it is.
+    pub fn grow(&mut self, rows: u8) {
+        self.size.high = self.size.high.max(rows);
+    }
+
     /// The grid that has its room from what is there.
     fn gives(place: Place) -> Option<Grid> {
         let mut grids = Grid::CARRIED.into_iter();

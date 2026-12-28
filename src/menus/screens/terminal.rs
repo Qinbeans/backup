@@ -137,7 +137,7 @@ pub fn effect(character: &Character, stat: Stat) -> [String; 3] {
             format!("{}%", Stats::handling(stats))
         }),
         Stat::Agility => ("SPEED", |stats| format!("{}%", Stats::speed(stats, 0))),
-        Stat::Intelligence => ("WIP: CRAFTING", |stats| {
+        Stat::Intelligence => ("WORKBENCH", |stats| {
             format!("LEVEL {}", Stats::crafts(stats))
         }),
     };

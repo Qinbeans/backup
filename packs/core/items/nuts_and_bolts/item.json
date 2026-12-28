@@ -1,0 +1,7 @@
+{
+  "id": "nuts_and_bolts",
+  "name": "Nuts and bolts",
+  "description": "A pocketful of them. A few even belong together. Bandits hoard them.",
+  "price": 45,
+  "model": "nuts_and_bolts.vox"
+}

@@ -29,6 +29,8 @@ pub enum Outcome {
     Start(Mode, usize),
     /// Put a point into this.
     Spend(Stat),
+    /// Make something at the workbench, by its number.
+    Make(usize),
     /// Buy or sell what is on this row.
     Deal(usize),
     Resume,
@@ -280,7 +282,11 @@ impl Pages {
         if input.back || (input.inventory && self.screen() == Screen::Stash) {
             return self.back();
         }
-        if input.inventory && matches!(self.screen(), Screen::Lounge(..) | Screen::Workshop) {
+        let near = matches!(
+            self.screen(),
+            Screen::Lounge(..) | Screen::Workshop | Screen::Workbench
+        );
+        if input.inventory && near {
             return Some(self.open(Screen::Stash));
         }
         let edge = [false, true]
@@ -364,6 +370,7 @@ impl Pages {
             Act::Back => return self.back(),
             Act::Start(mode, map) => Outcome::Start(mode, map),
             Act::Spend(stat) => Outcome::Spend(stat),
+            Act::Make(recipe) => Outcome::Make(recipe),
             Act::Resume => Outcome::Resume,
             Act::Abandon => Outcome::Abandon,
             Act::Exit => Outcome::Exit,
@@ -438,9 +445,11 @@ mod tests {
         );
         assert_eq!(labels(Screen::Workshop), ["Stash", "Workbench", "Back"]);
         assert_eq!(labels(Screen::Play), ["The Tunnels", "The Arena", "Back"]);
-        let wip = Screen::Wip("Workbench").page();
-        assert_eq!((wip.title, wip.lines[0].as_str()), ("Workbench", "WIP"));
-        assert_eq!(labels(Screen::Wip("Workbench")), ["Back"]);
+        let wip = Screen::Wip("Insurance").page();
+        assert_eq!((wip.title, wip.lines[0].as_str()), ("Insurance", "WIP"));
+        assert_eq!(labels(Screen::Wip("Insurance")), ["Back"]);
+        let recipes = labels(Screen::Workbench);
+        assert_eq!((recipes[0], recipes[4]), ("Extra shelf", "Back"));
     }
 
     /// Opens everything there is, and comes back from it both ways.
@@ -488,6 +497,7 @@ mod tests {
             Screen::Settings,
             Screen::Interface,
             Screen::Sound,
+            Screen::Workbench,
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
             Screen::Trader(3),
@@ -750,7 +760,22 @@ mod tests {
 
     #[test]
     fn the_stash_goes_back_to_where_it_was_opened() {
-        for from in [Screen::Workshop, Screen::Lounge(Mode::Tunnels, 1)] {
+        for from in [
+            Screen::Workbench,
+            Screen::Workshop,
+            Screen::Lounge(Mode::Tunnels, 1),
+        ] {
+            let tab = Input {
+                inventory: true,
+                ..Input::default()
+            };
+            let mut pages = Pages::new(&[Screen::Main, from]);
+            let stash = Some(Outcome::Opened(Screen::Stash));
+            assert_eq!(pages.update(&tab), stash);
+            assert_eq!(pages.update(&tab), Some(Outcome::Opened(from)));
+            if from == Screen::Workbench {
+                continue;
+            }
             let mut pages = Pages::new(&[Screen::Main, from]);
             assert_eq!(
                 choose(&mut pages, "Stash"),
@@ -767,6 +792,7 @@ mod tests {
             Screen::Settings,
             Screen::Interface,
             Screen::Sound,
+            Screen::Workbench,
             Screen::Lounge(Mode::Tunnels, 1),
         ];
         for screen in screens {

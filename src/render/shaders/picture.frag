@@ -6,6 +6,9 @@ uniform float height; // of the small picture, in pixels
 uniform float drawn;  // how far down it has been drawn, in those pixels
 uniform float green;  // how much is left of the screen's own colour, from 0 to 1
 uniform float noise;  // from 0, clean, to 1, a very bad camera
+// The corners of a window, in those pixels. Above and below it nothing is drawn. Without one they are 0.
+uniform vec2 windowFrom;
+uniform vec2 windowTo;
 
 out vec4 color;
 
@@ -24,6 +27,10 @@ float random(vec2 at) {
 void main() {
     ivec2 at = ivec2(gl_FragCoord.x, height - gl_FragCoord.y);
     if (float(at.y) > drawn) {
+        discard;
+    }
+    bool beside = at.x < windowFrom.x || at.x >= windowTo.x;
+    if (!beside && (at.y < windowFrom.y || at.y >= windowTo.y)) {
         discard;
     }
     // Dark guns on a dark screen would be holes in it.

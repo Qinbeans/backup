@@ -1,0 +1,16 @@
+{
+  "_": "See extra_shelf.json for what everything means.",
+  "id": "wall_racks",
+  "name": "Wall racks",
+  "says": "From the floor to the pipes. The wall has to be drilled for it.",
+  "place": 2,
+  "after": "core:second_locker",
+  "level": 6,
+  "needs": [
+    {"item": "core:scrap", "count": 12},
+    {"item": "core:nuts_and_bolts", "count": 8},
+    {"item": "core:welding_rods", "count": 4},
+    {"item": "core:cordless_drill", "count": 1}
+  ],
+  "gives": {"stash_rows": 25}
+}

@@ -106,6 +106,8 @@ enum Opening {
     Tunnels,
     Arena,
     Workshop,
+    /// What can be made there
+    Workbench,
     Stash,
     Terminal,
     /// One of the traders in it
@@ -153,6 +155,7 @@ impl Opening {
             Self::Arena => path.extend(lounge(Mode::Arena)),
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
             Self::Workshop => path.push(Screen::Workshop),
+            Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Trader | Self::Buy | Self::Sell => {
                 path.extend([Screen::Terminal(Tab::Traders), Screen::Trader(1)]);
@@ -170,7 +173,7 @@ impl Opening {
             Self::Settings => path.push(Screen::Settings),
             Self::Interface => path.extend([Screen::Settings, Screen::Interface]),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
-            Self::Wip => path.extend([Screen::Workshop, Screen::Wip("Workbench")]),
+            Self::Wip => path.push(Screen::Wip("Keys")),
         }
         path
     }

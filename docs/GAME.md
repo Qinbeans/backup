@@ -178,6 +178,9 @@ part of the game. The sizes and the rest are a proposal.
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
 - **A gun you find can be used at once**, with whatever its owner left in it, and so can its
   magazines. What is fitted to a gun can be changed in a raid too.
+- **The stash is 10 tiles wide and 13 high, and can be made higher** at the workbench. The screen
+  shows 13 rows. The wheel, W and S or the arrows, Page Up and Page Down, and the bar beside it go through
+  the rest, and so does holding a dragged thing over the upper or lower edge. Everything keeps its place.
 - **Tab** opens what you carry, in a raid too. Medicine is used from there: a bandage gives back a
   little, a medkit much more and mends broken limbs. The gun is down meanwhile.
 - **Throw away** is in the list of the right click, at home only. It asks once more, because nothing
@@ -366,7 +369,7 @@ For these, and any later song:
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
-| Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
+| Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
 
 ### The factory
 
@@ -609,6 +612,35 @@ stateDiagram-v2
 - **Clips carry markers**, such as `magazine_out`, for sounds and effects.
 - **Bob and shake have sliders**, beside those for wobble and swim.
 
+## The workbench
+
+Decided: the workshop can make the stash larger. It is hard, but not too hard, and each upgrade
+needs a level of crafting. The numbers are a proposal, to be balanced by playing.
+
+| Upgrade | Crafting | Takes | Tiles |
+| --- | --- | --- | --- |
+| At the start | | | 130 |
+| Extra shelf | 4 | 5 scrap, 3 nuts and bolts, 1 wrench | 160 |
+| Second locker | 5 | 8 scrap, 6 nuts and bolts, 2 welding rods | 200 |
+| Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
+| Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
+
+- **One after another.** Each needs the one before.
+- **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
+  experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
+  waits longer.
+- **Materials come from bodies.** Bandits have scrap, wiring, wrenches, and nuts and bolts. Only raiders
+  have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
+- **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
+  leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
+  third raid makes it half as many again.
+- **What counts** is what lies in the stash, the backpack and the pockets, and it is taken in that
+  order. What is worn or fitted to something is never used up.
+- **The page says why not:** the level needed and one's own, how many of each there are, and what
+  has to be made before. Making uses things up, so it is chosen twice.
+- **It is saved at once**, what was used up and what was made together, so that a crash cannot
+  take one without the other.
+
 ## Menus
 
 The menu is a place, not a list over a picture: a cramped control booth above the pump
@@ -633,7 +665,8 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
+| Workshop | The workbench | Stash, Workbench, Back |
+| Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
@@ -732,7 +765,7 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of four stats.
 | **Strength** | 2 kg more without being slowed. The first three give 13 kg |
 | **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
 | **Agility** | Walks and runs 3% faster |
-| **Intelligence** | Allows a higher level of crafting. Shown, but there is no crafting yet |
+| **Intelligence** | Allows a higher level of crafting: see The workbench |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
   it back. The first level needs 100 experience, and each one after it 100 more than the last.
@@ -794,7 +827,7 @@ tools/                   scripts for development, such as drawing textures and p
 
 ## Not in the first version
 
-Traders with quests, insurance, attachments other than the red dot, and the workshop.
+Traders with quests, insurance, attachments other than the red dot, and changing guns in the workshop.
 
 ## Decided
 

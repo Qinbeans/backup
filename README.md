@@ -52,6 +52,7 @@ cannot be played yet. The place you went to last is chosen already. In a raid:
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
+| Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
 | Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
@@ -85,7 +86,12 @@ on it, is chosen a second time before it is sold. Long lists go on: walk on with
 click where it says more. The row above the list shows only one type of thing, such as AMMO or
 SIGHTS: change it with A and D, or click it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--map woods` to say where, `--start X,Z,YAW,PITCH`
+The stash can be made larger: choose **Workshop** in the main menu, then **Workbench**. Each upgrade
+uses up materials that are found on bodies, such as scrap, nuts and bolts and welding rods, comes after
+the one before, and needs more points in Intelligence. The page shows what is still missing. What
+is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
+
+`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen, `--map woods` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

@@ -24,6 +24,8 @@ pub const UP_ARROW: i32 = 265;
 pub const DOWN_ARROW: i32 = 264;
 pub const LEFT_ARROW: i32 = 263;
 pub const RIGHT_ARROW: i32 = 262;
+pub const PAGE_UP: i32 = 266;
+pub const PAGE_DOWN: i32 = 267;
 pub const ENTER: i32 = 257;
 pub const SPACE: i32 = 32;
 

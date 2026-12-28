@@ -1,0 +1,17 @@
+{
+  "_": "See extra_shelf.json for what everything means.",
+  "id": "locked_cage",
+  "name": "Locked cage",
+  "says": "Half of the room behind a fence, with a light in it.",
+  "place": 3,
+  "after": "core:wall_racks",
+  "level": 8,
+  "needs": [
+    {"item": "core:scrap", "count": 15},
+    {"item": "core:nuts_and_bolts", "count": 10},
+    {"item": "core:wiring", "count": 4},
+    {"item": "core:welding_rods", "count": 6},
+    {"item": "core:cordless_drill", "count": 2}
+  ],
+  "gives": {"stash_rows": 31}
+}

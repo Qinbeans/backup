@@ -21,8 +21,10 @@ use crate::logging::events;
 /// it follows from what feeds them.
 pub const MAGAZINE: &str = "magazine";
 
-/// The tiles everybody has at home.
+/// The tiles everybody has at home at first. What is made at the workbench adds rows.
 pub const STASH_SIZE: Size = Size::new(10, 13);
+/// The most rows that anything can give.
+pub const MOST_ROWS: u8 = 40;
 
 struct Thing {
     id: &'static str,
@@ -174,6 +176,7 @@ const THINGS: &[Thing] = &[
         short: "Scr",
         grams: 600,
         color: [112, 74, 48],
+        model: Some("items/scrap"),
         starts: &[],
         ..PLAIN
     },
@@ -194,8 +197,38 @@ const THINGS: &[Thing] = &[
         short: "Wire",
         grams: 300,
         color: [120, 84, 34],
+        model: Some("items/wiring"),
         size: Size::new(2, 1),
         starts: &[],
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:nuts_and_bolts",
+        name: "Nuts and bolts",
+        short: "Nuts",
+        grams: 450,
+        color: [112, 110, 98],
+        model: Some("items/nuts_and_bolts"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:welding_rods",
+        name: "Welding rods",
+        short: "Rods",
+        grams: 1_000,
+        color: [130, 116, 92],
+        model: Some("items/welding_rods"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:cordless_drill",
+        name: "Cordless drill",
+        short: "Drl",
+        grams: 1_700,
+        color: [140, 72, 32],
+        model: Some("items/cordless_drill"),
+        size: Size::new(2, 2),
         ..PLAIN
     },
     Thing {

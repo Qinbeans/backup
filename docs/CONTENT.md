@@ -25,6 +25,7 @@ flowchart LR
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
+| `recipe` | What can be made at the workbench: what it uses up, the level it needs, what comes before, and what it gives |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
 | `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, moon and sky |
 
@@ -45,6 +46,7 @@ packs/core/
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
   traders/foreman.json
+  recipes/extra_shelf.json
 ```
 
 ```json
@@ -243,7 +245,7 @@ A part can make its gun fire something else, with a `muzzle` like the gun's own:
 
 Every weapon, item, magazine and kind of round has a `price`, what a new one costs: of rounds a
 full tile of them, `stack`, and of a magazine one without rounds. A thing without one is an error.
-Loot that has no model yet, such as `items/scrap`, has a file without `model`.
+A file without `model` is allowed, for loot that has none yet. It cannot be looked at closely.
 
 A file in `traders` for each trader, with as many as a pack likes:
 
@@ -270,6 +272,36 @@ The types to choose from on a trader's list follow from the same `tags`: `gun`, 
 `armour`, `medicine`, and `backpack` or `clothes` as GEAR. An `attachment` is listed by the place on a
 gun that takes it, such as `sight` or `muzzle`, and one for a place that the game does not know is under
 PARTS. Anything else is under OTHER.
+
+### Recipes
+
+A file in `recipes` for each thing that can be made at the workbench:
+
+```json
+{
+  "id": "second_locker",
+  "name": "Second locker",
+  "says": "Somebody else's. Cut loose, and welded on to yours.",
+  "place": 1,
+  "after": "core:extra_shelf",
+  "level": 5,
+  "needs": [
+    {"item": "core:scrap", "count": 8},
+    {"item": "core:welding_rods", "count": 2}
+  ],
+  "gives": {"stash_rows": 20}
+}
+```
+
+- **`needs`** are from one to five kinds of thing, each once, from 1 to 99 of it. Only what can be used up will do:
+  not guns, magazines, rounds, armour, or things that hold others.
+- **`level`** is the level of crafting, which is Intelligence, from 3 to 10.
+- **`after`** is the recipe that has to be made before. Without it there is none.
+- **`gives`** is one thing. So far there is only `stash_rows`, how many rows of tiles the stash has then, in all: more
+  than the 13 of the start and more than the recipe before, and at most 40. Another kind of thing to
+  make, such as an item, would be another name here.
+- **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
+- **An id is kept in the save** once it is made, so it should not change.
 
 ### Gloves
 

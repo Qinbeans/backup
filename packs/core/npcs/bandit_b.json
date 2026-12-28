@@ -23,7 +23,8 @@
     {"item": "core:g9_magazine_hollow_point", "loot": 40},
     {"item": "core:g9_magazine_subsonic", "loot": 25},
     {"item": "core:medkit", "loot": 30},
-    {"item": "core:bandage", "loot": 50}
+    {"item": "core:bandage", "loot": 50},
+    {"item": "core:nuts_and_bolts", "loot": 35}
   ],
   "health": {
     "head": 35,

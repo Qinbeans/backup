@@ -1,0 +1,7 @@
+{
+  "id": "cordless_drill",
+  "name": "Cordless drill",
+  "description": "Raiders open doors with it. There is a little left in the battery.",
+  "price": 380,
+  "model": "cordless_drill.vox"
+}
