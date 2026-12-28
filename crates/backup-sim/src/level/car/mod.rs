@@ -42,7 +42,9 @@ pub struct Car {
 
 /// A pair of wheels, so far from the middle of the car back, below its body.
 const fn wheels(wide: f32, thick: f32, back: f32, high: f32) -> [Part; 2] {
-    let (half, long) = (wide / 2.0, 0.24);
+    let half = wide / 2.0;
+    // Those of a lorry are larger.
+    let long = if high > 0.35 { 0.4 } else { 0.24 };
     [
         ([-half, 0.0, back - long], [thick - half, high, back + long]),
         ([half - thick, 0.0, back - long], [half, high, back + long]),

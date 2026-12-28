@@ -32,6 +32,11 @@ impl Container {
         Self::new(car.kind.container(), car.at, car.kind.size(), car.facing)
     }
 
+    /// Its middle, on the ground.
+    pub fn at(&self) -> Vec3 {
+        self.stands.foot
+    }
+
     /// How far the nearest side of it is from somebody's feet, in metres, if they are about as
     /// high up.
     pub fn away(&self, feet: Vec3) -> Option<f32> {

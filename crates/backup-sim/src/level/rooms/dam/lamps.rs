@@ -35,6 +35,7 @@ pub fn build(level: &mut Level, rng: &mut Rng) {
         ([207, ROOF - 1, 53], SodiumLamp),
         ([70, hut, 63], SodiumLamp),
         ([184, hut, 63], SodiumLamp),
+        ([125, up, 32], SodiumLamp),
         // The galleries.
         ([66, up, 45], SodiumLamp),
         ([80, up, 45], GreenLamp),
@@ -48,9 +49,12 @@ pub fn build(level: &mut Level, rng: &mut Rng) {
         ([188, up, 45], SodiumLamp),
         ([72, up, 53], GreenLamp),
         ([90, up, 54], SodiumLamp),
+        ([101, up, 53], GreenLamp),
         ([115, up, 53], GreenLamp),
+        ([148, up, 53], SodiumLamp),
         ([133, up, 53], SodiumLamp),
         ([165, up, 54], SodiumLamp),
+        ([175, up, 53], SodiumLamp),
         ([184, up, 53], GreenLamp),
         ([104, low, 56], GreenLamp),
         ([121, low, 52], GreenLamp),
@@ -66,6 +70,7 @@ pub fn build(level: &mut Level, rng: &mut Rng) {
         ([146, under, 63], GreenLamp),
         ([112, under, 63], SodiumLamp),
         ([122, under, 80], GreenLamp),
+        ([140, under, 80], SodiumLamp),
         // The rooms beside it, and the doors to the terrace.
         ([96, room, 66], SodiumLamp),
         ([97, room, 77], SodiumLamp),
