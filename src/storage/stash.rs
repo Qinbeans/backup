@@ -461,9 +461,13 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
                 new.map(|(name, kind)| (name, kind.into())).collect()
             }
         };
-        // The magazine last, as the parts tell what suits the gun.
+        // First what gives it another calibre, which tells what suits it, and the magazine last.
         let mut fitted: Vec<_> = fitted.into_iter().collect();
-        fitted.sort_by_key(|(name, _)| name == placeholders::MAGAZINE);
+        fitted.sort_by_key(|(name, on)| {
+            let on = catalogue.new_item(&present_name(on.clone()));
+            let calibre = catalogue.kind(&on).and_then(|kind| kind.calibre.as_ref());
+            (name == placeholders::MAGAZINE, calibre.is_none())
+        });
         for (name, on) in fitted {
             let mut item = catalogue.new_item(&present_name(on));
             if name == placeholders::MAGAZINE {
@@ -688,6 +692,42 @@ mod tests {
             let comes_with = placeholders::comes_with(kind).unwrap();
             assert!(on.eq(comes_with.values().copied()), "{kind}");
         }
+    }
+
+    /// Parts have numbers in the order that they came, and what is on a gun may only suit it with
+    /// the barrel that was bought last.
+    #[test]
+    fn a_gun_goes_along_and_comes_home_whatever_order_its_parts_came_in() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        for gun in ["canis", "hyna"] {
+            let mut locker = Locker::unsaved().unwrap();
+            locker.path = Some(folder.join("stash.json"));
+            locker.stash = Stash::new(placeholders::STASH_SIZE);
+            let catalogue = locker.catalogue.clone();
+            let mut add = |kind: &str| {
+                let item = catalogue.new_item(&format!("placeholder:{kind}"));
+                let added = locker.stash.add_anywhere(&item, Grid::Stash, &catalogue);
+                added.unwrap()
+            };
+            let magazine = add("stanag_magazine_300_blk_subsonic");
+            let [can, id, barrel] = ["sandbag_can", gun, "dna_300_barrel"].map(add);
+            for on in [barrel, can, magazine] {
+                locker.stash.fit(on, id, &catalogue).unwrap();
+            }
+            let worn = Place::Worn(Slot::FirstWeapon);
+            locker.stash.put(id, worn, &catalogue).unwrap();
+
+            let before = places(&locker);
+            let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
+            assert_eq!(places(&pack), before, "along");
+            pack.leave_behind(Size::new(5, 4)).unwrap();
+            assert_eq!(places(&pack), before, "after a search");
+            locker.bring_home(&pack).unwrap();
+            assert_eq!(places(&locker), before, "home");
+            let again = Locker::at(folder.join("stash.json")).unwrap();
+            assert_eq!(places(&again), before, "saved");
+        }
+        fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

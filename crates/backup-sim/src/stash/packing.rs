@@ -87,10 +87,15 @@ impl Stash {
     /// Put something new somewhere.
     pub fn add(&mut self, item: Item, place: Place, catalogue: &Catalogue) -> Result<Id, Refusal> {
         self.fits(&item, None, place, catalogue)?;
+        Ok(self.insert(item, place))
+    }
+
+    /// The same without asking whether it fits.
+    fn insert(&mut self, item: Item, place: Place) -> Id {
         let id = self.next;
         self.next += 1;
         self.things.insert(id, Packed { item, place });
-        Ok(id)
+        id
     }
 
     /// Add those of another's things that lie or are worn where `there` says, at the same
@@ -120,7 +125,13 @@ impl Stash {
                     place if there(place) => place,
                     _ => continue,
                 };
-                moved.insert(id, self.add(item.clone(), place, catalogue)?);
+                // What is on a thing suits it with all the rest there. One by one it might not:
+                // the barrel that makes it another calibre can be the last that came.
+                let added = match place {
+                    Place::Fitted { .. } => self.insert(item.clone(), place),
+                    _ => self.add(item.clone(), place, catalogue)?,
+                };
+                moved.insert(id, added);
             }
         }
         Ok(moved)

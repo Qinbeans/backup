@@ -285,6 +285,11 @@ mod tests {
             for (id, packed) in stash.things() {
                 assert_eq!(stash.check(id, packed.place, &all), Ok(()), "{stash:?}");
             }
+            // Taken along as it is, in whatever order it was put together.
+            let mut along = Stash::new(Size::new(4, 4));
+            let moved = along.add_from(&stash, |_| true, &all).unwrap();
+            assert_eq!(moved.len(), stash.things().count());
+            assert_eq!(along.calibre(moved[&gun], &all), stash.calibre(gun, &all));
             // So that they never run out.
             for kind in ["thin", "wide"] {
                 if !stash.things().any(|(_, p)| p.item.kind == kind) {
