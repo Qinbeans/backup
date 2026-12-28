@@ -240,6 +240,7 @@ an item has no model of its own but says which piece of the gun's it is:
 **Hands find their places by names.** The right one is at the point `grip`, and the left one at `support`,
 or around the right one if that is near. To reload, the left one takes the piece `magazine` by its lower
 end, and closes the gun from above at `slide`, `charging_handle` or `bolt`, whichever there is first.
+A charging handle of which most is hidden has a point `pull`, where the hand takes it.
 Shells go in under the `port`.
 
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.

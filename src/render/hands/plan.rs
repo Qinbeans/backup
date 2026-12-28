@@ -99,8 +99,10 @@ impl Plan {
             let top = surface(&shape, grip[0], z, true);
             [grip[0], top.unwrap_or(grip[1]), z]
         };
+        // Most of an AR's handle is inside the receiver, so that says where it is pulled.
+        let pulled = |piece: &Piece| shape.point("pull").unwrap_or_else(|| over(piece));
         let slide = hold("slide", &back_of_top)
-            .or_else(|| hold("charging_handle", &over))
+            .or_else(|| hold("charging_handle", &pulled))
             .or_else(|| hold("bolt", &over));
         let port = need("port")?[2];
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());

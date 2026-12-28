@@ -3,6 +3,7 @@ from stocks import POLY, POLY_DARK, POLY_LIGHT, RUBBER, RUBBER_EDGE
 from voxels import *
 
 NICKEL, NICKEL_DARK = ink("#8d9094"), ink("#6a6d71")
+PULL = dict(pull=(0, -2, 91))
 GRIP, TRIGGER, BOLT, HANDLE = (0, 9, 41), (0, 35, 59), (4, 54, 81), (0, 0, 88)
 COMB = (((Y - 0.5) + (Z - 0.5)) % 4 < 1) | (((Y - 0.5) - (Z - 0.5)) % 4 < 1)
 
