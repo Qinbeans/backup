@@ -1,6 +1,7 @@
 use std::fs;
 
 use anyhow::{Context, Result, ensure};
+use backup_sim::raid::Flight;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -31,6 +32,9 @@ pub struct Ammo {
     pub penetration: u8,
     /// Metres a second, from a gun that it is the usual round of.
     pub speed: u16,
+    /// How many percent of that it loses on its first 100 metres.
+    #[serde(default)]
+    pub slows: f32,
     /// What it multiplies of its gun's: how far apart the pellets fly, how much it kicks, and
     /// how loud it is.
     pub pattern: f32,
@@ -41,11 +45,13 @@ pub struct Ammo {
 }
 
 /// What rounds of each calibre are called, before their kind.
-const CALIBRES: [(&str, &str); 4] = [
+const CALIBRES: [(&str, &str); 6] = [
     ("core:9mm", "9 mm"),
     ("core:12g", "12 gauge"),
     ("core:5_56", "5.56"),
     ("core:300_blk", "300 BLK"),
+    ("core:6_8_spicy", "6.8 Spicy"),
+    ("core:7_62", "7.62"),
 ];
 
 /// What a calibre is called.
@@ -71,6 +77,11 @@ impl Ammo {
             (1..=2000).contains(&ammo.speed),
             "{shown}: speed has to be from 1 to 2000"
         );
+        ensure!(
+            (0.0..=50.0).contains(&ammo.slows),
+            "{shown}: slows is {}, and has to be from 0 to 50",
+            ammo.slows
+        );
         for (field, by) in [
             ("pattern", ammo.pattern),
             ("recoil", ammo.recoil),
@@ -84,6 +95,17 @@ impl Ammo {
         ensure!(ammo.damage > 0, "{shown}: damage has to be more than 0");
         ensure!(ammo.stack > 0, "{shown}: stack has to be more than 0");
         Ok(ammo)
+    }
+
+    /// How it flies when it leaves a muzzle at this speed, in metres a second. The air takes as much
+    /// from the square root of that on every metre, however fast it begins.
+    pub fn flight(&self, speed: u16) -> Flight {
+        let left = (1.0 - self.slows / 100.0).sqrt();
+        let each_metre = f32::from(self.speed).sqrt() * (1.0 - left) / 100.0;
+        Flight {
+            speed,
+            slows: (each_metre * 100_000.0).round() as u16,
+        }
     }
 
     /// The full ids of all of a calibre.

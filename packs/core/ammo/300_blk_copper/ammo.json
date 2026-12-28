@@ -12,6 +12,7 @@
   "damage": 55,
   "penetration": 34,
   "speed": 715,
+  "slows": 12.9,
   "pattern": 1.0,
   "recoil": 1.2,
   "loud": 1.2,

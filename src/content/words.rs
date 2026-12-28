@@ -11,6 +11,7 @@ pub fn mode(mode: Mode) -> &'static str {
         Mode::Safe => "Safe",
         Mode::Semi => "Semi",
         Mode::Pump => "Pump",
+        Mode::Bolt => "Bolt",
         Mode::Auto => "Auto",
         Mode::Burst(2) => "2-round",
         Mode::Burst(3) => "3-round",

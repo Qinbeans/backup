@@ -1,0 +1,10 @@
+{
+  "id": "beret_6_8_long_pipe",
+  "name": "Beret 6.8 long pipe",
+  "description": "Twenty-four inches for 6.8. Nothing in here flies faster.",
+  "price": 840,
+  "tags": ["attachment"],
+  "model": "beret_6_8_long_pipe.vox",
+  "muzzle": {"round": "core:6_8_spicy", "speed": 905},
+  "changes": {"recoil": 0.97, "aimed": 0.8, "raise_ms": 1.14, "draw_ms": 1.1}
+}

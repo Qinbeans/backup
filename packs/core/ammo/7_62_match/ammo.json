@@ -1,0 +1,18 @@
+{
+  "_": "After the M118LR, 175 grains.",
+  "id": "7_62_match",
+  "name": "7.62 match",
+  "description": "Long, heavy and all the same. Slower at first, and faster than the others in the end.",
+  "tags": ["ammo"],
+  "price": 270,
+  "calibre": "core:7_62",
+  "pellets": 1,
+  "damage": 88,
+  "penetration": 27,
+  "speed": 770,
+  "slows": 7.4,
+  "pattern": 1.0,
+  "recoil": 1.05,
+  "loud": 1.5,
+  "stack": 20
+}

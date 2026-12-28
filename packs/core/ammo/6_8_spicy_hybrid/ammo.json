@@ -1,0 +1,18 @@
+{
+  "_": "All of the pressure. 13 inches give it the 915 metres a second that the army says.",
+  "id": "6_8_spicy_hybrid",
+  "name": "6.8 Spicy hybrid",
+  "description": "A foot of steel under the brass, so that it can be loaded far too hot. Fast, flat, and it kicks.",
+  "tags": ["ammo"],
+  "price": 390,
+  "calibre": "core:6_8_spicy",
+  "pellets": 1,
+  "damage": 78,
+  "penetration": 44,
+  "speed": 945,
+  "slows": 7.0,
+  "pattern": 1.0,
+  "recoil": 1.22,
+  "loud": 1.6,
+  "stack": 20
+}

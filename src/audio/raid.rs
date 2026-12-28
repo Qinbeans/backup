@@ -8,7 +8,7 @@ use backup_sim::protocol::{Event, Snapshot};
 use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
-use super::bank::{self, Bank};
+use super::bank::{self, Bank, rolls};
 use super::cues::{Cues, Sounding, Source};
 use crate::config::paths;
 use crate::content::cast::Cast;
@@ -26,6 +26,21 @@ fn loud(gun: &Gun) -> Result<f32> {
     let weapon = gun.rules()?;
     let noise = weapon.round(weapon.magazine.round).noise;
     Ok(f32::from(noise) / f32::from(HEARD))
+}
+
+/// Metres that sound comes in a second.
+const SOUND: f32 = 343.0;
+/// What a shot sounds like from far away. A gun without it is not heard there.
+const FAR_SHOT: &str = "fire_far";
+
+/// A shot far away that is still on its way to the ear.
+#[derive(Clone, Copy, Debug)]
+struct Rolling {
+    /// The step it is heard at.
+    due: u64,
+    who: u8,
+    at: Vec3,
+    loud: f32,
 }
 
 /// How far something is to the right, up and ahead of somebody who looks that way.
@@ -133,6 +148,7 @@ pub struct Sounds {
     voices: Vec<(Bank, Bank, f32)>,
     cast: Option<Cast>,
     cues: Cues,
+    rolling: Vec<Rolling>,
 }
 
 impl Sounds {
@@ -179,6 +195,7 @@ impl Sounds {
             cases: bank(&pack.join("sounds/cases"))?,
             steps: bank(&pack.join("sounds/steps"))?,
             cues: Cues::default(),
+            rolling: Vec::new(),
         })
     }
 
@@ -272,6 +289,17 @@ impl Sounds {
             };
             let volume = volume * cue.loud;
             let from = cue.at.map(|at| from_here(ears, yaw, at));
+            if let (Source::EnemyGun(who), Some(at), true) = (cue.source, cue.at, shot) {
+                let far = (at - ears).length();
+                if rolls(far) > 0.0 && bank.has(FAR_SHOT) {
+                    self.rolling.push(Rolling {
+                        due: now.step + (far / SOUND * STEP_RATE as f32) as u64,
+                        who,
+                        at,
+                        loud: volume * rolls(far),
+                    });
+                }
+            }
             let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");
             let name = if is_own { "step" } else { cue.name };
             let is_voice = matches!(cue.source, Source::Enemy(_));
@@ -279,6 +307,21 @@ impl Sounds {
                 || (is_voice && self.injuries.play_from(name, volume, from));
             if played {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = name);
+            }
+        }
+        let (due, later) = self.rolling.iter().partition(|shot| shot.due <= now.step);
+        self.rolling = later;
+        self.roll(due, ears, yaw);
+    }
+
+    fn roll(&self, shots: Vec<Rolling>, ears: Vec3, yaw: f32) {
+        for Rolling { who, at, loud, .. } in shots {
+            let which = self.cast.as_ref().map(|cast| cast.which(who.into()));
+            let Some((_, gun, _)) = which.and_then(|which| self.voices.get(which)) else {
+                continue;
+            };
+            if gun.play_towards(FAR_SHOT, loud, from_here(ears, yaw, at)) {
+                tracing::debug!(event = events::SOUND_PLAYED, sound = FAR_SHOT);
             }
         }
     }

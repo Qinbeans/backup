@@ -128,6 +128,16 @@ impl Weapon {
         all.nth(self.position(turned)).unwrap_or(Mode::Semi)
     }
 
+    /// Whether its pump or its bolt is worked by hand to bring up the next round.
+    pub(super) fn is_worked(&self) -> bool {
+        matches!(self.loading, Loading::Shells { .. }) || self.has_bolt()
+    }
+
+    /// Whether it is a bolt that is worked after each shot.
+    pub fn has_bolt(&self) -> bool {
+        self.selector.contains(&Some(Mode::Bolt))
+    }
+
     /// How many positions its selector has, and one if it has none.
     pub(super) fn positions(&self) -> u8 {
         self.selector.iter().flatten().count().max(1) as u8
@@ -270,10 +280,12 @@ pub struct Round {
     pub speed: u16,
     /// How far off it is heard, in metres.
     pub noise: u8,
+    /// How much the air slows it. See [`Flight`](crate::raid::Flight).
+    pub slows: u16,
 }
 
 impl Round {
-    const NUMBERS: usize = 6;
+    const NUMBERS: usize = 7;
 
     fn numbers(self) -> [u32; Self::NUMBERS] {
         let Self {
@@ -285,6 +297,7 @@ impl Round {
             kick,
             speed,
             noise,
+            slows,
         } = self;
         [
             u32::from_le_bytes([1, kind, pellets, penetration]),
@@ -293,6 +306,7 @@ impl Round {
             kick.into(),
             speed.into(),
             noise.into(),
+            slows.into(),
         ]
     }
 }
@@ -305,6 +319,8 @@ pub enum Mode {
     Semi,
     /// The same, and the pump has to be worked by hand after each.
     Pump,
+    /// The same with a bolt, on a gun with magazines.
+    Bolt,
     /// For as long as the trigger is held.
     Auto,
     /// So many shots for each pull, even if the trigger is let go.
@@ -318,6 +334,7 @@ impl Mode {
             Self::Semi => 2,
             Self::Pump => 3,
             Self::Auto => 4,
+            Self::Bolt => 5,
             Self::Burst(shots) => 16 + u32::from(shots),
         }
     }
@@ -326,7 +343,8 @@ impl Mode {
 /// How rounds get into it, and how long each stage of that takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loading {
-    /// One magazine is swapped for another of its kind. Each shot brings up the next round.
+    /// One magazine is swapped for another of its kind. Each shot brings up the next round, or
+    /// else `slide_forward` is how long it takes to work the bolt back and forth by hand.
     Magazines {
         out: u16,
         back_in: u16,

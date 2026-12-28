@@ -1,0 +1,10 @@
+{
+  "id": "beret_can",
+  "name": "Beret can",
+  "description": "A silencer as long as a forearm. A shot from a hill becomes a rumour.",
+  "price": 1500,
+  "tags": ["attachment"],
+  "model": "beret_can.vox",
+  "calibres": ["core:6_8_spicy", "core:7_62"],
+  "changes": {"loud": 0.34, "flash": 0.0, "recoil": 0.78, "raise_ms": 1.18, "draw_ms": 1.16}
+}

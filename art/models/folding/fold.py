@@ -1,6 +1,6 @@
 """Gives guns the clip `fold`, which turns their stock on its hinge to where it is the other way, and builds
 the ADD a stock that a shoulder can rest on. Run it again after a gun was made anew: fold.py WEAPONS, with the
-folder that has smg9, saba, hyna, bernard and add in it. A gun that has the clip already is left alone."""
+folder that has all of these guns in it. A gun that has the clip already is left alone."""
 import json
 import struct
 import sys
@@ -11,6 +11,9 @@ GUNS = {
     "smg9": ([0, 0, 0], {"stock": [[0, [0, 0, 0]], [1, [0, 0, 180]]]}),
     "saba": ([-7.5, 0, 0], {"stock": [[0, [0, 0, 0]], [1, [0, 0, -180]]]}),
     "hyna": ([-8, 0, 0], {"stock": [[0, [0, 0, 0]], [1, [0, 0, -180]]]}),
+    "mk7": ([-8, 0, 0], {"stock": [[0, [0, 0, 0]], [1, [0, 0, -180]]]}),
+    # The real one goes to the right, over the bolt's handle. Here it goes to the left, out of its way.
+    "beret": ([-8, -2, 0], {"stock": [[0, [0, 0, 0]], [1, [0, 0, -180]]]}),
     # Its own does not fold, but others go over its top, around two pins on its sides.
     "bernard": ([0, 4, 9], {"stock": [[0, [0, 0, 0]], [1, [-180, 0, 0]]]}),
     # It comes folded, over its top. The plate swings down behind it.

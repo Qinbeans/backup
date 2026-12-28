@@ -26,7 +26,8 @@ pub enum Stage {
     SlideForward,
     /// One shell goes into the tube.
     Shell,
-    /// The pump goes back and forth. The gun stays where it points.
+    /// The pump goes back and forth, or a bolt that is worked by hand. The gun stays where it
+    /// points.
     Pump,
     /// Looking how much is loaded.
     Check,
@@ -413,9 +414,8 @@ impl Hands {
             events.push(Event::Refused { why: Why::OnSafe });
             return None;
         }
-        let has_pump = matches!(weapon.loading, Loading::Shells { .. });
-        // With a pump, there is something to fire once that has been worked.
-        let can = inside.chambered || (has_pump && inside.rounds() > 0);
+        // With a pump or such a bolt, there is something to fire once that has been worked.
+        let can = inside.chambered || (weapon.is_worked() && inside.rounds() > 0);
         match self.doing.map(|doing| doing.stage) {
             // It waits for these.
             Some(Stage::Pump | Stage::Strike) => return None,
@@ -457,7 +457,7 @@ impl Hands {
         }
         let inside = self.inside();
         let inside_round = inside.round;
-        if mode == Mode::Pump {
+        if matches!(mode, Mode::Pump | Mode::Bolt) {
             (inside.chambered, inside.spent) = (false, true);
         } else {
             inside.chamber();
@@ -529,7 +529,12 @@ impl Hands {
                 let inside = self.inside();
                 inside.magazine = magazine;
                 inside.last = magazine.map_or(last, |magazine| magazine.round);
-                (!self.inside().chambered).then_some(Stage::SlideForward)
+                let closes = match weapon.is_worked() {
+                    // The empty case is still in there.
+                    true => Stage::Pump,
+                    false => Stage::SlideForward,
+                };
+                (!self.inside().chambered).then_some(closes)
             }
             Stage::Shell => {
                 if let Some(shell) = self.next_shell(weapon) {
@@ -644,8 +649,7 @@ impl Hands {
             return;
         }
         let inside = *self.inside();
-        let has_pump = matches!(weapon.loading, Loading::Shells { .. });
-        let stage = if has_pump && !inside.chambered && inside.rounds() > 0 {
+        let stage = if weapon.is_worked() && !inside.chambered && inside.rounds() > 0 {
             Some(Stage::Pump)
         } else if std::mem::take(&mut self.wound_up) {
             Some(Stage::Strike)
@@ -725,7 +729,9 @@ impl Doing {
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
             (Stage::MagazineIn, Loading::Magazines { back_in, .. }) => back_in,
-            (Stage::SlideForward, Loading::Magazines { slide_forward, .. }) => slide_forward,
+            (Stage::SlideForward | Stage::Pump, Loading::Magazines { slide_forward, .. }) => {
+                slide_forward
+            }
             (Stage::Shell, Loading::Shells { each, .. }) => each,
             (Stage::Pump, Loading::Shells { pump, .. }) => pump,
             // No such stage is ever begun.
@@ -1360,6 +1366,63 @@ mod tests {
         assert!(range.shots[2].last);
         range.click();
         assert_eq!(range.events.last(), Some(&REFUSED(Why::Empty)));
+    }
+
+    #[test]
+    fn a_bolt_is_worked_after_every_shot() {
+        let mut range = Range::with([BOLT, PISTOL], &[]);
+        range.go(FIRE, 1);
+        assert_eq!(range.shots.len(), 1);
+        assert_eq!(range.inside(), (false, Some(4)));
+        assert_eq!(range.events, [], "the case is still in it");
+        // The eye stays at the sights meanwhile, and a trigger that is held does nothing.
+        range.go(Command { fire: true, ..AIM }, 20);
+        assert_eq!((range.shots.len(), range.inside()), (1, (true, Some(3))));
+        assert_eq!(range.hands.aimed(), 1.0);
+        let stage = Stage::Pump;
+        assert_eq!(range.events, [Event::Ejected, Event::Handled { stage }]);
+    }
+
+    #[test]
+    fn an_empty_bolt_gun_keeps_its_case_until_the_bolt_is_worked_on_a_new_magazine() {
+        let mut range = Range::with([BOLT, PISTOL], &[5]);
+        for _ in 0..5 {
+            range.go(FIRE, 1);
+            range.go(NOTHING, 40);
+        }
+        assert_eq!((range.shots.len(), range.inside()), (5, (false, Some(0))));
+        assert!(range.shots[4].last);
+        assert!(range.hands.loaded(0).unwrap().spent);
+        range.events.clear();
+        range.tap();
+        range.go(NOTHING, 100);
+        let handled = |stage| Event::Handled { stage };
+        assert_eq!(
+            range.events,
+            [
+                handled(Stage::MagazineOut),
+                handled(Stage::MagazineIn),
+                Event::Ejected,
+                handled(Stage::Pump),
+            ]
+        );
+        assert_eq!(range.inside(), (true, Some(4)));
+        // With one ready, only the magazine is changed.
+        let mut range = Range::with([BOLT, PISTOL], &[5]);
+        range.tap();
+        range.go(NOTHING, 80);
+        assert_eq!(range.inside(), (true, Some(5)));
+        assert!(!range.events.contains(&handled(Stage::Pump)));
+    }
+
+    #[test]
+    fn a_bolt_that_was_interrupted_is_worked_later() {
+        let mut range = Range::with([BOLT, PISTOL], &[]);
+        range.go(FIRE, 1);
+        range.go(OTHER, 40);
+        assert_eq!(range.inside(), (false, Some(4)));
+        range.go(NOTHING, 60);
+        assert_eq!((range.inside(), range.shots.len()), ((true, Some(3)), 1));
     }
 
     #[test]

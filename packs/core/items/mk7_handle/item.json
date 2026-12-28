@@ -1,0 +1,8 @@
+{
+  "id": "mk7_handle",
+  "name": "Mk7 charging handle",
+  "description": "Longer than that of any other rifle, so no other fits. Do not lean on it.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "charging_handle"}
+}

@@ -1,0 +1,18 @@
+{
+  "_": "All brass and at lower pressure, after the 135 grain FMJ. Speeds are those from a 16 inch barrel.",
+  "id": "6_8_spicy",
+  "name": "6.8 Spicy ball",
+  "description": "The cheap kind: a case of plain brass, and less pressure behind it. Still not a small round.",
+  "tags": ["ammo"],
+  "price": 150,
+  "calibre": "core:6_8_spicy",
+  "pellets": 1,
+  "damage": 72,
+  "penetration": 34,
+  "speed": 838,
+  "slows": 7.4,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.5,
+  "stack": 20
+}

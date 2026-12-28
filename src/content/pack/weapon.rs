@@ -115,6 +115,8 @@ enum Selector {
     Semi,
     /// The same, with the pump worked by hand after each. Only for guns with a tube.
     Pump,
+    /// The same with a bolt. Only for guns with magazines, and for no other way to fire beside it.
+    Bolt,
     Auto,
     #[serde(rename = "2-round")]
     TwoRound,
@@ -130,6 +132,7 @@ impl From<Selector> for player::Mode {
             Selector::Safe => Self::Safe,
             Selector::Semi => Self::Semi,
             Selector::Pump => Self::Pump,
+            Selector::Bolt => Self::Bolt,
             Selector::Auto => Self::Auto,
             Selector::TwoRound => Self::Burst(2),
             Selector::ThreeRound => Self::Burst(3),
@@ -176,6 +179,8 @@ enum StageName {
     SlideForward,
     Shell,
     Pump,
+    /// A bolt that is worked by hand, there and after each shot.
+    Bolt,
 }
 
 /// How a gun is held. Lengths are in metres and seen from the eye: to the right, up, and
@@ -286,6 +291,7 @@ impl Weapon {
             penetration: (f32::from(ammo.penetration) * by).round().min(255.0) as u8,
             kick: (ammo.recoil * 100.0).round() as u16,
             speed,
+            slows: ammo.flight(speed).slows,
             noise: noise.round().clamp(1.0, 255.0) as u8,
         })
     }
@@ -337,6 +343,12 @@ impl Weapon {
             self.tube.is_some() || !all.contains(&Selector::Pump),
             "selector: only a gun with a tube has a pump"
         );
+        let has_bolt = all.contains(&Selector::Bolt);
+        let others = [Selector::Safe, Selector::Bolt];
+        ensure!(
+            !has_bolt || self.tube.is_none() && all.iter().all(|one| others.contains(one)),
+            "selector: beside a bolt that is worked by hand there is only safe, and no tube"
+        );
         let rate = self.fire.rounds_per_minute as f32;
         within("fire.rounds_per_minute", rate, 1.0..=3600.0)?;
         within("recoil.up", self.recoil.up, 0.0..=30.0)?;
@@ -347,13 +359,17 @@ impl Weapon {
         within("spread.hip", self.spread.hip, 0.0..=30.0)?;
         within("spread.aimed", self.spread.aimed, 0.0..=30.0)?;
         let stages: Vec<_> = self.reload.iter().map(|stage| stage.stage).collect();
-        use StageName::{MagazineIn, MagazineOut, Pump, Shell, SlideForward};
+        use StageName::{Bolt, MagazineIn, MagazineOut, Pump, Shell, SlideForward};
         match &self.tube {
             Some(tube) => {
                 ensure!(tube.holds > 0, "tube.holds has to be more than 0");
                 ensure!(self.magazines.is_empty(), "it has a tube and magazines");
                 ensure!(stages == [Shell, Pump], "reload has to be shell and pump");
             }
+            None if has_bolt => ensure!(
+                stages == [MagazineOut, MagazineIn, Bolt],
+                "reload has to be magazine_out, magazine_in and bolt"
+            ),
             None => ensure!(
                 stages == [MagazineOut, MagazineIn, SlideForward],
                 "reload has to be magazine_out, magazine_in and slide_forward"
@@ -521,6 +537,8 @@ impl Weapon {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::raid::Flight;
+
     use super::*;
 
     /// What it comes with, and these things where they go.
@@ -609,7 +627,10 @@ mod tests {
     #[test]
     fn a_dtt_goes_on_the_guns_that_take_one_and_is_slower_than_they_are() {
         let takes = ["g9", "giselle", "hyna", "mk16", "mk4", "novacain", "smg9"];
-        for name in ["add", "bernard", "canis", "saba"].iter().chain(&takes) {
+        for name in ["add", "bernard", "beret", "canis", "mk7", "saba"]
+            .iter()
+            .chain(&takes)
+        {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
             let mut fits = weapon.places.iter();
             let place = fits.find(|(_, all)| all.iter().any(|id| id == "core:dtt"));
@@ -632,6 +653,159 @@ mod tests {
         let short = rules("hyna", &["dna_300_barrel", "dtt"]);
         assert_eq!(short.again, rules("hyna", &["dtt"]).again, "in any calibre");
         assert_ne!(short.magazine.round, rules("hyna", &[]).magazine.round);
+    }
+
+    /// Weights and speeds are from docs/research/2026-12-28-long-rifles.md.
+    #[test]
+    fn a_long_rifle_does_more_and_is_slower_to_use() {
+        use player::Mode::{Auto, Bolt, Safe, Semi};
+        let [mk4, hyna, mk7, beret] = ["mk4", "hyna", "mk7", "beret"].map(|gun| rules(gun, &[]));
+        for light in [mk4, hyna] {
+            for long in [mk7, beret] {
+                assert!(long.aim_steps > light.aim_steps && long.draw > light.draw);
+                assert!(long.recoil.up > light.recoil.up);
+                assert!(long.magazine.holds < light.magazine.holds);
+                let [does, did] = [long, light].map(|gun| gun.round(gun.magazine.round));
+                assert!(does.damage > did.damage);
+            }
+        }
+        assert!(beret.aim_steps > mk7.aim_steps);
+        assert_eq!(mk7.selector, [Some(Safe), Some(Semi), Some(Auto), None]);
+        assert_eq!(beret.selector, [Some(Safe), Some(Bolt), None, None]);
+        assert!(beret.has_bolt() && !mk7.has_bolt());
+        let bolt = |gun: player::Weapon| match gun.loading {
+            Loading::Magazines { slide_forward, .. } => slide_forward,
+            Loading::Shells { .. } => panic!("it takes magazines"),
+        };
+        assert!(bolt(rules("beret", &["greased_bolt"])) < bolt(beret));
+    }
+
+    #[test]
+    fn another_barrel_makes_a_long_rifle_take_the_other_calibre() {
+        let number =
+            |id: &str| crate::content::pack::number("ammo", &format!("core:{id}")).unwrap();
+        let spicy = ["6_8_spicy", "6_8_spicy_hybrid"].map(number);
+        let nato = ["", "_match", "_armour_piercing", "_subsonic"];
+        let nato = nato.map(|kind| number(&format!("7_62{kind}")));
+        for (gun, own, others, barrels) in [
+            (
+                "mk7",
+                &spicy[..],
+                &nato[..],
+                ["mk7_7_62_barrel", "mk7_7_62_long_barrel"],
+            ),
+            (
+                "beret",
+                &nato[..],
+                &spicy[..],
+                ["beret_6_8_pipe", "beret_6_8_long_pipe"],
+            ),
+        ] {
+            let fires = |gun: &player::Weapon, all: &[u8]| {
+                all.iter().filter(|kind| gun.fires(**kind)).count()
+            };
+            let plain = rules(gun, &[]);
+            assert_eq!((fires(&plain, own), fires(&plain, others)), (own.len(), 0));
+            for barrel in barrels {
+                let changed = rules(gun, &[barrel]);
+                assert_eq!(
+                    (fires(&changed, own), fires(&changed, others)),
+                    (0, others.len())
+                );
+                assert_ne!(changed.magazine.round, plain.magazine.round);
+            }
+        }
+    }
+
+    #[test]
+    fn there_are_two_parts_for_every_place_of_a_long_rifle() {
+        for gun in ["mk7", "beret"] {
+            let weapon = Weapon::load(&format!("weapons/{gun}")).unwrap();
+            for (place, takes) in &weapon.places {
+                // There is one torch and one laser for all guns.
+                let enough = if matches!(place.as_str(), "left" | "right") {
+                    1
+                } else {
+                    2
+                };
+                assert!(takes.len() >= enough, "{place} of {gun}");
+            }
+        }
+    }
+
+    /// Most parts are made for one gun. docs/research/2026-12-28-long-rifles.md says which others go on.
+    #[test]
+    fn a_long_rifle_takes_no_parts_of_other_guns_that_the_real_one_does_not() {
+        let shared = |gun: &str, others: &[&str]| {
+            let all = Weapon::load(&format!("weapons/{gun}")).unwrap().places;
+            let others = others
+                .iter()
+                .map(|other| Weapon::load(&format!("weapons/{other}")).unwrap());
+            let taken: Vec<_> = others
+                .flat_map(|other| other.places.into_values().flatten())
+                .collect();
+            let own = [
+                "barrel",
+                "handguard",
+                "stock",
+                "trigger",
+                "bolt",
+                "charging_handle",
+            ];
+            let places = own.iter().filter_map(|place| all.get(*place));
+            let ids = places.flatten().filter(|id| taken.contains(id));
+            ids.map(|id| id.replace("core:", "")).collect::<Vec<_>>()
+        };
+        let guns = ["g9", "smg9", "mk4", "hyna", "canis", "saba"];
+        // It clamps to an upright rail, which is what the Mk7 has at its back.
+        assert_eq!(
+            shared("mk7", &[&guns[..], &["beret"]].concat()),
+            ["midwife_stock"]
+        );
+        assert!(shared("beret", &[&guns[..], &["mk7"]].concat()).is_empty());
+        let mk7 = rules("mk7", &["mk7_dtt"]);
+        assert!(mk7.again.is_some(), "a trigger of its own does the same");
+    }
+
+    /// In centimetres, with the sights set for 50 m. See docs/research/2026-12-28-long-rifles.md.
+    #[test]
+    fn rounds_drop_as_real_ones_do() {
+        for (gun, ammo, drops) in [
+            ("mk7", "6_8_spicy", [4, 68, 227]),
+            ("mk7", "6_8_spicy_hybrid", [3, 52, 176]),
+            ("beret", "7_62", [4, 66, 227]),
+            ("beret", "7_62_match", [5, 75, 255]),
+            ("beret", "7_62_armour_piercing", [3, 57, 198]),
+            ("beret", "7_62_subsonic", [24, 370, 1080]),
+        ] {
+            let round = round(gun, ammo, &[]);
+            let flight = Flight {
+                speed: round.speed,
+                slows: round.slows,
+            };
+            for (metres, drop) in [100.0, 300.0, 500.0].into_iter().zip(drops) {
+                let found = -100.0 * flight.above_line(metres);
+                let near = 1.0 + 0.05 * drop as f32;
+                assert!(
+                    (found - drop as f32).abs() < near,
+                    "{ammo} at {metres}: {found}"
+                );
+            }
+        }
+    }
+
+    /// Level IV stops 50, and only the armour piercing kind from the long rifle gets through.
+    #[test]
+    fn what_stops_a_long_rifle() {
+        let through = |gun: &str, ammo: &str| round(gun, ammo, &[]).penetration;
+        assert!(through("beret", "7_62_armour_piercing") > 50);
+        for ammo in ["6_8_spicy", "6_8_spicy_hybrid"] {
+            assert!((30..50).contains(&through("mk7", ammo)), "{ammo}");
+        }
+        assert!(through("beret", "7_62") < 30, "a level III plate does");
+        let [ball, hybrid] = ["6_8_spicy", "6_8_spicy_hybrid"].map(|ammo| round("mk7", ammo, &[]));
+        assert!(hybrid.speed > ball.speed && hybrid.kick > ball.kick);
+        assert!(hybrid.penetration > ball.penetration);
     }
 
     #[test]
@@ -814,6 +988,8 @@ mod tests {
             ("[\"semi\"]", "[\"safe\"]", "no position that fires"),
             ("[\"semi\"]", "[\"semi\", \"semi\"]", "twice"),
             ("[\"semi\"]", "[\"pump\"]", "tube"),
+            ("[\"semi\"]", "[\"bolt\", \"semi\"]", "beside a bolt"),
+            ("[\"semi\"]", "[\"safe\", \"bolt\"]", "and bolt"),
             ("[\"semi\"]", "[\"5-round\"]", "5-round"),
             ("[\"core:g9_magazine\"]", "[]", "loaded"),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),

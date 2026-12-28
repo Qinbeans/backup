@@ -1,0 +1,9 @@
+{
+  "id": "tuba_stage_trigger",
+  "name": "Tuba stage trigger",
+  "description": "Two stages in brass: a long low note, and then the shot.",
+  "price": 340,
+  "tags": ["attachment"],
+  "model": "tuba_stage_trigger.vox",
+  "changes": {"aimed": 0.8}
+}

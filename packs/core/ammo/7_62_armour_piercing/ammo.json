@@ -1,0 +1,18 @@
+{
+  "_": "After the M993, 128 grains.",
+  "id": "7_62_armour_piercing",
+  "name": "7.62 armour piercing",
+  "description": "A hard core in a thin jacket. No plate that one can carry is sure to stop it nearby.",
+  "tags": ["ammo"],
+  "price": 470,
+  "calibre": "core:7_62",
+  "pellets": 1,
+  "damage": 64,
+  "penetration": 53,
+  "speed": 912,
+  "slows": 9.6,
+  "pattern": 1.0,
+  "recoil": 0.95,
+  "loud": 1.5,
+  "stack": 20
+}

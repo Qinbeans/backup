@@ -102,9 +102,19 @@ pub struct Sounding {
 
 /// What is heard while hands do something. As semi-automatic, `stays`, a pump does not move, and the bolt
 /// is let go instead.
-fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, At)] {
+fn during(
+    stage: Stage,
+    by_hand: bool,
+    stays: bool,
+    by_bolt: bool,
+) -> &'static [(&'static str, At)] {
     use At::{AfterStart, BeforeEnd};
     match stage {
+        // A bolt that is worked by hand is turned and drawn back, and pushed home and turned.
+        Stage::Pump if by_bolt => &[
+            ("slide_back", AfterStart(230)),
+            ("slide_forward", BeforeEnd(400)),
+        ],
         Stage::MagazineOut => &[("magazine_out", AfterStart(50))],
         Stage::MagazineIn => &[("magazine_in", BeforeEnd(132))],
         // Only those with a charging handle have the first of these.
@@ -357,11 +367,8 @@ impl Cues {
                     }
                     // The slide stays back only where there is a magazine.
                     let by_hand = guns.get(usize::from(weapon)).is_some_and(|gun| gun.by_hand);
-                    let name = if last && !by_hand {
-                        "fire_last"
-                    } else {
-                        "fire"
-                    };
+                    let stays = by_hand || hands.has_bolt();
+                    let name = if last && !stays { "fire_last" } else { "fire" };
                     let loud = f32::from(noise) / f32::from(HEARD);
                     let shot = Cue::here(Source::Gun(weapon), name);
                     cues.push(Cue { loud, ..shot });
@@ -425,7 +432,8 @@ impl Cues {
                 };
                 doing.done == at.clamp(1.min(last), last)
             };
-            let due = during(doing.stage, by_hand, hands.mode() == Some(Mode::Semi)).iter();
+            let stays = hands.mode() == Some(Mode::Semi);
+            let due = during(doing.stage, by_hand, stays, hands.has_bolt()).iter();
             cues.extend(due.filter(|(_, at)| is_now(at)).map(|(name, _)| gun(name)));
         }
         self.waiting.retain(|&(due, cue)| {
@@ -682,7 +690,7 @@ mod tests {
         ];
         let guns = [
             "g9", "smg9", "bernard", "add", "saba", "novacain", "giselle", "mk4", "mk16", "hyna",
-            "canis",
+            "canis", "mk7", "beret",
         ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
@@ -697,6 +705,8 @@ mod tests {
                 "mk16" => "weapons/mk16",
                 "hyna" => "weapons/hyna",
                 "canis" => "weapons/canis",
+                "mk7" => "weapons/mk7",
+                "beret" => "weapons/beret",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);

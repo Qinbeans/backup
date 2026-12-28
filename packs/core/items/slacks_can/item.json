@@ -1,0 +1,10 @@
+{
+  "id": "slacks_can",
+  "name": "Slacks can",
+  "description": "The silencer that the Mk7 was made for. Wide enough to breathe, and as heavy as a bottle.",
+  "price": 1300,
+  "tags": ["attachment"],
+  "model": "slacks_can.vox",
+  "calibres": ["core:6_8_spicy", "core:7_62"],
+  "changes": {"loud": 0.42, "flash": 0.0, "recoil": 0.86, "raise_ms": 1.16, "draw_ms": 1.12}
+}

@@ -4,7 +4,6 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
-use backup_sim::raid::above_line;
 use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
@@ -22,9 +21,9 @@ const ROUND: &[&str] = &["DMG", "PEN", "SPD", "CTL"];
 const ARMOUR: &[&str] = &["LVL", "LAST", "MOB", "ROOM"];
 
 /// What is at the end of an axis. These stay as they are, so that a shape always means the
-/// same, and nothing that there is goes past them.
+/// same, and hardly anything goes past them.
 const DAMAGE: f32 = 180.0;
-/// Metres.
+/// Metres. Only rifles for far shots go on beyond it, and stop at the end of the axis.
 const RANGE: f32 = 150.0;
 const RATE: f32 = 1000.0;
 /// Seconds until it is out and at the eye: at the middle, and at the end.
@@ -267,7 +266,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let positions = rules.selector.iter().flatten();
     let by_itself = positions
         .clone()
-        .any(|mode| !matches!(mode, Mode::Safe | Mode::Pump));
+        .any(|mode| !matches!(mode, Mode::Safe | Mode::Pump | Mode::Bolt));
     let (each, reload) = match rules.loading {
         // With only a pump, firing again waits for that as well.
         Loading::Shells { each, pump } => (
@@ -282,7 +281,11 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
             back_in,
             slide_forward,
         } => (
-            rules.between_shots,
+            // And with a bolt, for that.
+            match rules.has_bolt() {
+                true => rules.between_shots.max(slide_forward),
+                false => rules.between_shots,
+            },
             format!("{:.1} s", seconds(out + back_in + slide_forward)),
         ),
     };
@@ -296,7 +299,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
 
     let shares = vec![
         f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
-        range / RANGE,
+        (range / RANGE).min(1.0),
         rate / RATE,
         along(HANDLING, ready),
         1.0 - kick / KICK,
@@ -336,17 +339,19 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     })
 }
 
-fn of_round(ammo: &Ammo) -> [Number; 5] {
+/// Metres a second from which on it is worth to say where a round goes far away.
+const FAR: u16 = 600;
+
+fn of_round(ammo: &Ammo) -> Vec<Number> {
     let kick = (ammo.recoil - 1.0) * 100.0;
-    [
+    // From where the sights point, which is where it goes at 50 metres.
+    let flight = ammo.flight(ammo.speed);
+    let drop = |metres: f32| format!("{:.0} cm", -100.0 * flight.above_line(metres));
+    let mut numbers = vec![
         number("Damage", damage(ammo.pellets, ammo.damage)),
         number("Penetration", ammo.penetration.to_string()),
         number("Speed", format!("{} m/s", ammo.speed)),
-        // From where the sights point, which is where it goes at 50 metres.
-        number(
-            "Drop 100 m",
-            format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
-        ),
+        number("Drop 100 m", drop(100.0)),
         number(
             "Kick",
             if kick.abs() < 0.5 {
@@ -355,7 +360,12 @@ fn of_round(ammo: &Ammo) -> [Number; 5] {
                 format!("{kick:+.0}%")
             },
         ),
-    ]
+    ];
+    if ammo.speed >= FAR {
+        numbers.insert(4, number("Drop 300 m", drop(300.0)));
+        numbers.insert(5, number("Drop 500 m", drop(500.0)));
+    }
+    numbers
 }
 
 fn shape_of_round(ammo: &Ammo) -> Shape {

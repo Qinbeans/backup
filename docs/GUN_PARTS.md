@@ -375,6 +375,63 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
   no second calibre.
 - **The HYNA's own stock folds** to the side. The one with a cheek rest does not.
 
+## Mk7 and Beret (rifles, roughly the army's M7 and a Barrett MRAD)
+
+Made. The research is in [research/2026-12-28-long-rifles.md](research/2026-12-28-long-rifles.md). Both take 6.8 Spicy and 7.62:
+the Mk7 comes in the first, the Beret in the second. Barrels with red rings are for 6.8, those with copper rings for 7.62.
+The first part in each place is what the gun comes with.
+
+| Place | Part | On | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Barrel | Mk7 barrel | Mk7 | 6.8 Spicy, 812 m/s | 900 g | M7, 13.5 in |
+| | Mk7 long barrel | Mk7 | speed +3%, kick -7%, aimed spread -14%, time to aim +12%, time to draw +8% | 1080 g | MCX Spear, 16 in |
+| | Mk7 7.62 barrel | Mk7 | **7.62**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
+| | Mk7 7.62 long barrel | Mk7 | **7.62**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
+| | Beret barrel | Beret | 7.62, 838 m/s | 1750 g | MRAD, 20 in |
+| | Beret long barrel | Beret | speed +3%, kick -8%, aimed spread -20%, time to aim +14%, time to draw +10% | 2300 g | MRAD, 24 in |
+| | Beret 6.8 pipe | Beret | **6.8 Spicy**, 876 m/s, kick +5% | 1770 g | MRAD in 6.8, announced |
+| | Beret 6.8 long pipe | Beret | **6.8 Spicy**, 905 m/s, and else about like the other long one | 2320 g | the same |
+| Handguard | Mk7 handguard | Mk7 | | 330 g | MCX Spear |
+| | Mk7 long handguard | Mk7 | aimed spread -8%, kick -3%, time to aim +5% | 310 g | the long one of the same maker |
+| Stock | Mk7 stock | Mk7 | Folds | 420 g | MCX Spear |
+| | Midwife stock | Mk7, HYNA | as on the HYNA | 380 g | Midwest Industries, for a short upright rail |
+| | Beret stock | Beret | Folds | 980 g | MRAD, which folds to the other side |
+| | Beret fixed stock | Beret | time to aim -8%, time to draw -4%, kick +6% | 520 g | MRAD SMR |
+| Grip | Mk7 grip | Mk7 | | 85 g | MCX Spear |
+| Trigger | Mk7 trigger | Mk7 | aimed spread -5% | 70 g | MCX Spear, two stages |
+| | Mk7 DTT | Mk7 | held on semi it goes on firing, as the DTT does | 75 g | Forced reset triggers with a kit for the large MCX |
+| | Beret trigger | Beret | | 120 g | MRAD |
+| | Tuba stage trigger | Beret | aimed spread -20% | 125 g | MRAD, two stages |
+| Bolt | Beret bolt | Beret | | 480 g | MRAD |
+| | Greased bolt | Beret | the bolt is worked 16% faster | 430 g | *Invented*: a slick coating |
+| Charging handle | Mk7 charging handle | Mk7 | | 45 g | MCX Spear |
+| | Mk7 backward handle | Mk7 | time to close the bolt -22%, time to draw +2% | 55 g | Forward Controls ACF-MCX |
+| Muzzle | Mk7 hider | both calibres | flash -65% | 105 g | MCX Spear |
+| | Slacks can | both calibres | noise -58%, no flash, kick -14%, time to aim +16%, time to draw +12% | 660 g | the M7's own, SLX |
+| | Beret brake | both calibres | kick -34%, noise +25%, flash +40% | 190 g | MRAD |
+| | Beret can | both calibres | noise -66%, no flash, kick -22%, time to aim +18%, time to draw +16% | 790 g | Barrett AM30 |
+
+- **From the AR-15s:** sights, grips, lights and foregrips go on both. So do the hiders, brakes and cans for .30, which are wide
+  enough for the 6.8. Barrels, handguards, bolts, handles and magazines do not: these rounds are longer.
+- **Only what a source says fits, fits:** the Midwife stock clamps to the Mk7's rail. The HYNA's own stock does not, nor do the DTT, triggers,
+  handles, barrels and handguards of other guns. The Mk7 has a DTT of its own instead. The research has a table with links.
+- **The Beret has no handguard to change,** as on the real one: it is a piece of the body.
+- **The bolt** is worked by the right hand after each shot, while the eye stays at the scope.
+- **Changed on purpose:** the Beret's stock folds to the left. The real one folds to the right, over the handle of the bolt.
+- **Guesses:** how fast the Mk7 fires, how long the bolt takes, and the speeds of 6.8 from the Beret.
+- **Not in the game:** the M7's two gas settings, and a bipod.
+
+How they compare, each as it is sold:
+
+| | Mk4 | HYNA | Mk7 | Beret |
+| --- | --- | --- | --- | --- |
+| Shots a minute | 900 | 600 | 720 | 57 |
+| Speed of the usual round | 910 m/s | 910 m/s | 812 m/s | 838 m/s |
+| Kick | 1.25 | 1.6 | 2.3 | 3.0, less a third with its brake |
+| Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
+| Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
+| Rounds | 30 | 30 | 20 | 10 |
+
 ## Scopes
 
 A scope is two parts: a mount goes to the place Sight and brings the place Scope. They fit the submachine gun, the
@@ -385,8 +442,10 @@ rifles, the Saba, and the ADD on a rail.
 | Sight | Scalawag leap | Quick: raised a little faster | 150 g |
 | | Bodger mount | Steady: calmer aim, raised a little slower | 200 g |
 | | Nosebleed mount | High: raised faster, less steady from the hip | 180 g |
+| | Spurr mount | Heavy, for far shots: aimed spread -18%, time to aim +7% | 230 g |
 | Scope | Maelstrom hit eagle | 1x, 3x, 6x | 370 g |
 | | Maelstrom rasor | 1x, 2x, 4x, 6x. Steadier, heavier and slower | 610 g |
+| | Nightfarce attacker | 4x, 8x, 12x: rifles only. Aimed spread -30%, time to aim +38%, and never less than 4x | 1010 g |
 
 ## The satisfying ones
 

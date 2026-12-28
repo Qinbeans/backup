@@ -1,0 +1,8 @@
+{
+  "id": "mk7_barrel",
+  "name": "Mk7 barrel",
+  "description": "Thirteen inches and a half, for 6.8. Two red rings, so that nobody mixes them up.",
+  "price": 460,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "barrel"}
+}

@@ -1,0 +1,10 @@
+{
+  "id": "mk7_long_barrel",
+  "name": "Mk7 long barrel",
+  "description": "Sixteen inches of 6.8. Faster, steadier, and it finds every door frame.",
+  "price": 540,
+  "tags": ["attachment"],
+  "model": "mk7_long_barrel.vox",
+  "muzzle": {"round": "core:6_8_spicy", "speed": 838},
+  "changes": {"recoil": 0.93, "aimed": 0.86, "raise_ms": 1.12, "draw_ms": 1.08}
+}

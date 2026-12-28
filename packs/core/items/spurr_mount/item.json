@@ -1,0 +1,9 @@
+{
+  "id": "spurr_mount",
+  "name": "Spurr mount",
+  "description": "Holds a scope for long shots. One piece, sixteen screws, and a price for each.",
+  "price": 420,
+  "tags": ["attachment"],
+  "model": "spurr_mount.vox",
+  "changes": {"aimed": 0.82, "raise_ms": 1.07}
+}

@@ -1,0 +1,8 @@
+{
+  "id": "mk7_handguard",
+  "name": "Mk7 handguard",
+  "description": "Eleven inches, square and full of slots. Gets warm sooner than one would like.",
+  "price": 280,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "handguard"}
+}

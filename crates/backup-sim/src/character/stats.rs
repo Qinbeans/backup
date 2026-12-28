@@ -102,7 +102,7 @@ impl Stats {
     pub fn speed(self, grams: u32) -> u32 {
         let fast = 100 + FASTER * self.above_first(Stat::Agility);
         let over = grams.saturating_sub(self.carries());
-        let left = 100u32.saturating_sub(over * KILOGRAM_SLOWS / 1000);
+        let left = 100u32.saturating_sub(over.saturating_mul(KILOGRAM_SLOWS) / 1000);
         fast * left.max(SLOWEST) / 100
     }
 

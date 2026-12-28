@@ -239,6 +239,12 @@ numbers are a proposal. Armour decides which one wants.
 | .300 Blackout ball | 60 | 28 | 665 | Hits harder than 5.56, kicks more, and loses little in a short barrel |
 | .300 Blackout copper | 55 | 34 | 715 | Through a level III plate |
 | .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
+| 6.8 Spicy ball | 72 | 34 | 838 | Less pressure. Through a level III plate, and heavy |
+| 6.8 Spicy hybrid | 78 | 44 | 945 | All of the pressure: flat, far, and through most armour. Kicks |
+| 7.62 ball | 74 | 28 | 838 | The usual one for long rifles. A level III plate stops it |
+| 7.62 match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
+| 7.62 armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
+| 7.62 subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
 
 - **Armour goes by the levels of real plates**, decided. It stops everything up to its level. What
   penetrates more goes through and loses a fifth on the way.
@@ -248,10 +254,10 @@ numbers are a proposal. Armour decides which one wants.
   armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
   worth less.
 - **Bullets travel and fall**, decided. They take a few steps to cross a room, and fall as real ones
-  do, without the drag of the air. The sights are set for 50 m: nearer than that a shot lands up to
+  do. Rifle rounds get slower in the air, as real ones do. Past 50 m they do less damage and get through less. The sights are set for 50 m: nearer than that a shot lands up to
   a few centimetres high, farther away low. At 100 m .300 Blackout ball is 6 cm low, the subsonic
   kind 26 cm. Indoors nobody notices, across the Forest and the Dam one does. The details of a
-  round say how far it drops at 100 m. What enemies shoot does not fall: whether they hit is a
+  round say how far it drops at 100 m, and for rifles also at 300 and 500 m. What enemies shoot does not fall: whether they hit is a
   matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
@@ -466,7 +472,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
+  Mk16 or a HYNA. The gunner very rarely has a Mk7. The NovaCain, the Giselle and the Beret are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -581,6 +587,8 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
+| Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
+| Beret (rifle) | Barrett MRAD, 20 in | 10, 7.62 or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
 
 #### Optics
 
@@ -600,15 +608,16 @@ corner says so.
 | Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
 | Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
+| Nightfarce attacker, a scope | 0.4 MOA in a ring of 5, on a cross | 4x, 8x, 12x |
 
-- **A scope needs a mount,** a part of its own. There is a quick one, a steady one and a high one.
+- **A scope needs a mount,** a part of its own. There is a quick one, a steady one, a high one, and a heavy one for far shots.
 - **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
 - Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`. The real makers' names never appear in the game: where one
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `beret`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many

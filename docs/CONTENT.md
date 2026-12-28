@@ -78,11 +78,13 @@ packs/core/
 ```
 
 `selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
-`pump`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
+`pump`, `bolt`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
 is let go. A rig can have a piece named `selector`, and a clip of that name that is at each position
 after as many seconds as its number, from 0: the lever turns there under the thumb. With a point `ring`,
 the left hand turns it there. The clip can move other pieces too, such as a `safety`. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
+`bolt` is for guns with magazines, and only `safe` can be beside it. The last stage of their `reload` is called `bolt` and not
+`slide_forward`: so long the bolt takes, after a new magazine and after each shot.
 
 Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
 in percent, that a thing can be taken from them. `part` is what shows it on the model: it is
@@ -475,6 +477,10 @@ the trigger, and `close`, in which the bolt of an empty gun on `semi` goes home 
 stays still. `fire` and `fire_last` are shots on `semi`. It also needs the sounds `slide_back` and
 `slide_forward` for that bolt.
 
+**A gun whose bolt is worked by hand** has a piece `bolt` with a point `bolt_knob` on it, where the right hand goes
+after each shot. Its rig has a clip `work_bolt`: up, back, forward, down. Its marker `back` is when the bolt is all the way back and
+the case flies out. The bolt stays closed in `fire`, and there is no `fire_last`.
+
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 
 ## Rules
@@ -500,7 +506,8 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   that name the file and field. `backup content` checks packs without starting the game.
 - **Sounds go by their names.** A gun's are in its `sounds` folder: `fire`, `fire_last`, `dry_fire`,
   `trigger`, `draw`, `look_over`, `magazine_out`, `magazine_in`, `slide_back`, `slide_forward`,
-  `shell_in`, `pump`, `selector`. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
+  `shell_in`, `pump`, `selector`, and `fire_far` for how a shot sounds from hundreds of metres off: with it an enemy's gun is
+  heard up to 1.5 km away, as late as sound takes. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
   One that is left out is silent. One that comes from somewhere is mixed to mono. Steps and cases
   are in the pack's own `sounds`, and every `.ogg`
   in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,

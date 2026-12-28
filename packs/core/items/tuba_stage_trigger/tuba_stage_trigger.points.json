@@ -1,0 +1,15 @@
+{
+  "model": "tuba_stage_trigger.vox",
+  "size": [
+    4,
+    6,
+    14
+  ],
+  "points": {
+    "trigger": [
+      2.0,
+      3.0,
+      11.0
+    ]
+  }
+}

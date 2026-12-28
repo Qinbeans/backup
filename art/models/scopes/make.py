@@ -63,6 +63,20 @@ for y in (38, 61):
 nosebleed_mount.paint((Y > 47) & (Y < 52) & (Z > 68), RED)
 
 
+# For the long ones: a foot in one piece with both rings, cut slanted, and a row of small screws along each.
+spurr_mount = mount("spurr_mount", 91, STEEL, EDGE, ((24, 37), (62, 75)), (20, 84))
+spurr_mount.put(box(6, (22, 82), (67, 72)), STEEL)
+for y in ((24, 37), (62, 75)):
+    spurr_mount.put(box(5.4, y, (72, 85)) & ~tube(THICK, (0, 100), 91), STEEL)
+    for at in range(y[0] + 2, y[1], 3):
+        spurr_mount.paint((abs(X) > 7) & ((Y - at - 0.5) ** 2 + (Z - 94) ** 2 < 1.6), GROOVE)
+for y in (43, 50, 57):
+    spurr_mount.put(cross(2.2, (-8, 8), y, 69.5), 0)
+for y in (30, 72):
+    spurr_mount.put(cross(2.6, (5, 9), y, 64.5), EDGE).paint(cross(1.2, (8, 9), y, 64.5), GROOVE)
+spurr_mount.paint((abs(X) > 5) & (Z > 71) & (Z < 72), EDGE).paint((X < -8) & (Y > 26) & (Y < 35) & (Z > 87) & (Z < 89), GOLD)
+
+
 def scope(name):
     return Part(name, "scope", (0, 49.5, 86), aim=(0, 12, 86))
 
@@ -101,6 +115,21 @@ turrets(maelstrom_rasor, 6.4, BRONZE, RED, 100)
 maelstrom_rasor.paint((X ** 2 + (Y - 50) ** 2 > 28) & (Z > 92) & (np.sin(14 * np.arctan2(Y - 50.0, X + 0.0)) > 0), BRONZE_DARK)
 open_ends(maelstrom_rasor, 6.6, 7.2)
 
+# Half as long again, with a bell in front as wide as a cup, and turrets as large as bottle tops.
+nightfarce_attacker = scope("nightfarce_attacker")
+nightfarce_attacker.put(tube(THICK, (4, 122), 86), POLY).put(tube(9.2, (-12, 12), 86), POLY).put(tube(9.4, (-12, -7), 86), RUBBER)
+nightfarce_attacker.put(tube(9.4, (12, 22), 86), RUBBER_LIGHT).paint(tube(10, (12, 22), 86) & (np.sin(18 * np.arctan2(Z - 86, X + 0.0)) > 0.2), GROOVE)
+nightfarce_attacker.put(block((-13, -8), (15, 19), (84, 88)), PART)                                                         # its lever
+for y in range(86, 112):
+    nightfarce_attacker.put(tube(6 + 5.2 * (y - 86) / 26, (y, y + 1), 86), POLY)
+nightfarce_attacker.put(tube(11.2, (112, 138), 86), POLY).paint(tube(12, (134, 135), 86) | tube(12, (112, 113), 86), EDGE)
+nightfarce_attacker.put(box(7.4, (41, 59), (79, 93)), POLY)
+turrets(nightfarce_attacker, 7.4, PART, GOLD, 103)
+nightfarce_attacker.paint((X ** 2 + (Y - 50) ** 2 > 36) & (Z > 93) & (Z < 102) & (np.sin(20 * np.arctan2(Y - 50.0, X + 0.0)) > 0), GROOVE)
+nightfarce_attacker.paint((X ** 2 + (Y - 50) ** 2 > 36) & (Z > 93) & (Z < 94), GOLD)
+nightfarce_attacker.put(tube(9.8, (134, 139), 86), 0).put(tube(9.8, (133, 134), 86), LENS_DARK)
+nightfarce_attacker.put(tube(7.4, (-13, -8), 86), 0).put(tube(7.4, (-9, -8), 86), GROOVE)
+
 if __name__ == "__main__":
-    for part in (scalawag_leap, bodger_mount, nosebleed_mount, maelstrom_hit_eagle, maelstrom_rasor):
+    for part in (scalawag_leap, bodger_mount, nosebleed_mount, spurr_mount, maelstrom_hit_eagle, maelstrom_rasor, nightfarce_attacker):
         print(*part.save(sys.argv[1]))
