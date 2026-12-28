@@ -1,4 +1,4 @@
-version 0.3
+version 0.4
 recording 4
 messages v1
 rules aa1b24c9adb572ee

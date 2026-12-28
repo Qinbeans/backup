@@ -372,6 +372,16 @@ impl Npc {
         self.things().filter(move |thing| thing.is_there(&mut rng))
     }
 
+    /// The same with everything there on its body, however seldom that is.
+    #[cfg(test)]
+    pub fn with_everything(mut self) -> Self {
+        let seen = self.wears.iter_mut().chain(&mut self.equipped);
+        for thing in seen.chain(&mut self.inventory) {
+            thing.loot = 100;
+        }
+        self
+    }
+
     pub fn shoots(&self) -> bool {
         self.attack.hits.is_some()
     }

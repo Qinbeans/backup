@@ -959,8 +959,8 @@ mod tests {
         assert_eq!(ids, all);
         let search = search();
         for npc in npcs() {
-            let chance = chance(std::slice::from_ref(npc));
-            search.body(npc, &holds(1, 1), chance).unwrap();
+            let npc = npc.clone().with_everything();
+            search.body(&npc, &holds(1, 1), 0).unwrap();
         }
     }
 
@@ -1126,16 +1126,15 @@ mod tests {
     #[test]
     fn raiders_have_guns_with_everything_on_them() {
         for id in ["raider_a", "raider_b"] {
-            let npcs = [Npc::load(id).unwrap()];
-            let chance = chance(&npcs);
+            let npc = Npc::load(id).unwrap().with_everything();
             let mut search = search();
-            search.begin(0, &npcs[0], &holds(9, 9), chance).unwrap();
+            search.begin(0, &npc, &holds(9, 9), 0).unwrap();
             assert!(find_all(&mut search).contains(&"SMG9"), "{id}");
             let mut things = search.pack.stash.things();
             let is = |kind: &str| kind == "placeholder:smg9";
             let (gun, _) = things.find(|(_, p)| is(&p.item.kind)).unwrap();
             let there = search.pack.gun(gun).unwrap();
-            assert_eq!(Some(there), npcs[0].gun().unwrap());
+            assert_eq!(Some(there), npc.gun().unwrap());
         }
     }
 
