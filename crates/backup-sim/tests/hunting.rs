@@ -272,3 +272,40 @@ fn a_hunter_gives_up_where_no_trail_is() {
     assert!(!moods.contains(&Mood::WindingUp), "{moods:?}");
     assert!(moods.contains(&Mood::Roaming), "{moods:?}");
 }
+
+/// A recording of a hunt is only good while this stays as it is. Another number here needs
+/// another version of the game.
+#[test]
+fn a_hunt_is_the_same_everywhere() {
+    let mut level = land();
+    // Something to begin behind.
+    level.fill([0, 1, 100], [240, 9, 102], Block::Rock);
+    level.fill([100, 1, 100], [130, 9, 102], Block::Air);
+    level.arrivals.places = (0..12)
+        .map(|i| Vec3::new(10.0 + (i % 4) as f32 * 30.0, 0.5, 20.0 + i as f32 * 18.0))
+        .collect();
+    let who = [Role::Sniper, Role::Hunter, Role::Hunter];
+    let who = who.map(|role| Roamer {
+        kind: kind(role),
+        party: u8::from(role == Role::Hunter),
+    });
+    let raid = Raid::new(level, 11, &Loadout::default());
+    let mut raid = raid.with_roamers(Roamers::new(who.to_vec(), 600));
+    for step in 0..STEP_RATE * 180 {
+        let turns = Turn((step / 400 * 9_000) as u16);
+        raid.step(&Command {
+            forward: i8::from(step % 900 < 200),
+            sprint: step % 1500 < 300,
+            yaw: turns,
+            ..Command::default()
+        });
+    }
+    let now = raid.snapshot();
+    assert!(now.player.health.left != Health::PERSON, "nobody was hit");
+    assert_eq!(
+        now.checksum(),
+        0x52f0_4096_bcc8_2552,
+        "{:#018x}",
+        now.checksum()
+    );
+}

@@ -38,7 +38,7 @@ const CHUNK: i32 = 16;
 /// In a level that is longer than so many blocks one sees so many of them that they are as wide as
 /// the squares of its ground, and as high as all of it.
 const LARGE: i32 = 300;
-const THREADS: usize = 8;
+const THREADS: usize = 12;
 
 /// A level as it is worked out, which any thread can do. It is then added a chunk at a time, so
 /// that something can be drawn meanwhile.

@@ -567,7 +567,7 @@ looked at from another.
 | Saddles and passes | Where a ridge is low | The ways across that are not against the sky |
 | Sunken ways | Along below each open slope, and across | One gets everywhere without being seen, if one takes the time |
 | The town | In the southern valley | A police station with cells, two floors and a roof, a grocery store with a storeroom, and four houses. Windows to shoot from, and more than one way out of each |
-| The village | Halfway along, in the north | Low houses, most without a roof |
+| The village | In the east, in the northern valley | Low houses, most without a roof |
 | Butts and targets | In both valleys | Long earth walls, cover against one side |
 | Bunkers | On the slopes | A slit to shoot through, dark inside |
 | Cairns and the mast | On the tops | To find one's way by, from all over the moor |

@@ -6,6 +6,8 @@ mod shooting;
 mod striking;
 mod waves;
 
+use std::thread;
+
 use crate::enemies::{Around, Blow, Enemy, Friends, Kind, Trail};
 use crate::health::{Armour, Health, Limb, Medicine, Side};
 use crate::level::collision::Body;
@@ -75,7 +77,7 @@ impl Raid {
     /// # Panics
     /// If there are too many, or if there are waves.
     pub fn with_enemy(mut self, kind: Kind) -> Self {
-        self.know_ways(kind.body);
+        self.know_ways([kind.body]);
         let number = self.in_waves();
         self.state.enemies[number] = self.somewhere(kind, number, self.level.spawn);
         match &mut self.waves[..] {
@@ -102,9 +104,12 @@ impl Raid {
     /// # Panics
     /// If there are too many.
     pub fn with_waves(mut self, waves: Vec<Wave>) -> Self {
-        for kind in waves.iter().flat_map(|wave| &wave.who) {
-            self.know_ways(kind.body);
-        }
+        self.know_ways(
+            waves
+                .iter()
+                .flat_map(|wave| &wave.who)
+                .map(|kind| kind.body),
+        );
         self.waves.extend(waves);
         assert!(self.in_waves() <= MOST_ENEMIES, "too many enemies");
         self
@@ -113,12 +118,10 @@ impl Raid {
     /// After each wave a way out opens for so many steps, and after the last one the flood
     /// comes.
     pub fn with_flood(mut self, flood: Flood, stays: u32) -> Self {
-        for kind in &flood.who {
-            self.know_ways(kind.body);
-        }
+        self.know_ways(flood.who.iter().map(|kind| kind.body));
         // The way out is for the player, whoever comes.
         if self.paths.iter().all(|(body, _)| body.height < BODY.height) {
-            self.know_ways(BODY);
+            self.know_ways([BODY]);
         }
         self.flood = flood;
         self.ways_out.stays = stays;
@@ -169,10 +172,26 @@ impl Raid {
         self.waves.iter().map(|wave| wave.who.len()).sum()
     }
 
-    fn know_ways(&mut self, body: Body) {
-        if self.paths.iter().all(|(known, _)| *known != body) {
-            self.paths.push((body, Paths::new(&self.level, body)));
+    /// Learn the ways for bodies like these, for all of them at the same time, as it takes a while
+    /// in a large level.
+    fn know_ways(&mut self, bodies: impl IntoIterator<Item = Body>) {
+        let mut new = Vec::new();
+        for body in bodies {
+            let is_known = self.paths.iter().any(|(known, _)| *known == body);
+            if !is_known && !new.contains(&body) {
+                new.push(body);
+            }
         }
+        let level = &self.level;
+        let learned = thread::scope(|scope| {
+            let learn = |body| scope.spawn(move || (body, Paths::new(level, body)));
+            let working: Vec<_> = new.into_iter().map(learn).collect();
+            let done = working.into_iter().map(|one| one.join());
+            // A panic there is one here too.
+            done.map(|one| one.unwrap_or_else(|why| std::panic::resume_unwind(why)))
+                .collect::<Vec<_>>()
+        });
+        self.paths.extend(learned);
     }
 
     fn somewhere(&mut self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {

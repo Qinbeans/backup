@@ -4,6 +4,7 @@
 use anyhow::Result;
 use backup_sim::enemies::{Enemy, Mood, Role, Stalks};
 use backup_sim::protocol::{Did, Event, Snapshot};
+use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
@@ -19,7 +20,10 @@ const FAR: f32 = 40.0;
 const MOST: usize = 8;
 /// How large a glint is at least, in metres, and as a part of the height of the picture.
 const LARGE: f32 = 0.16;
-const SEEN: f32 = 0.022;
+const SEEN: f32 = 0.05;
+/// It is drawn no further off than this, in metres, and as large as it is seen, or the fog would hide
+/// the only warning there is.
+const FURTHEST: f32 = 80.0;
 /// How high above the eyes the glass is, and how far before them, in metres.
 const GLASS: [f32; 2] = [0.02, 0.35];
 /// How fast a streak is, in metres a second, how long and how thick, in metres.
@@ -77,7 +81,7 @@ fn glass(enemy: &Enemy) -> Vec3 {
 fn glints(enemy: &Enemy, time: f32) -> f32 {
     let wind_up = f32::from(enemy.kind().attack.wind_up.max(1));
     let part = (f32::from(enemy.since) / wind_up).min(1.0);
-    (0.3 + 0.7 * part) * (0.8 + 0.2 * (time * 31.0).sin())
+    (0.5 + 0.5 * part) * (0.8 + 0.2 * (time * 31.0).sin())
 }
 
 impl Distant {
@@ -133,14 +137,18 @@ impl Distant {
     }
 
     /// `field` is how much one sees from the top to the bottom, in degrees.
-    pub fn show(&mut self, now: &Snapshot, eye: Vec3, field: f32, time: f32, delta: f32) {
+    pub fn show(&mut self, raid: &Raid, eye: Vec3, field: f32, time: f32, delta: f32) {
+        let (now, level) = (raid.state(), raid.level());
         let high = |away: f32| 2.0 * away * (field.to_radians() / 2.0).tan();
         let aiming = now.enemies.iter().flatten();
         let aiming = aiming.filter(|one| has_scope(one) && one.mood == Mood::WindingUp);
         let mut stars = self.glints.iter();
-        for (enemy, mesh) in aiming.zip(&mut stars) {
-            let at = glass(enemy);
+        let aiming = aiming.map(|enemy| (enemy, glass(enemy)));
+        let aiming = aiming.filter(|(_, at)| level.is_open_land(eye, *at));
+        for ((enemy, at), mesh) in aiming.zip(&mut stars) {
             let bright = glints(enemy, time);
+            let away = at - eye;
+            let at = eye + away * (FURTHEST / away.length().max(1.0)).min(1.0);
             let large = LARGE.max(high((at - eye).length()) * SEEN) * bright;
             mesh.set_position(vector(at));
             mesh.set_euler(0.0, 0.0, time * 40.0 % 360.0);

@@ -18,7 +18,7 @@ pub const GREEN: [f32; 3] = [0.75, 1.7, 0.95];
 const HALF: f32 = 2.2;
 const ENDS: f32 = 14.0;
 /// How many threads look for what the lamps reach.
-const THREADS: usize = 8;
+const THREADS: usize = 12;
 
 /// Nothing that throws a shadow is further off than this, in metres.
 const MOON_FAR: f32 = 26.0;

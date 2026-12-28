@@ -153,7 +153,7 @@ impl Gates {
                 match portal.filter(|portal| !portal.is_taken) {
                     Some(portal) => {
                         let since = portal.since as f32 * STEP;
-                        shaft.show(portal.position, since, brightness(portal));
+                        shaft.show(portal.position, eye, since, brightness(portal));
                     }
                     None => shaft.hide(),
                 }

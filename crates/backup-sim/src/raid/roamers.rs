@@ -82,9 +82,7 @@ impl Raid {
     /// # Panics
     /// If there are too many.
     pub fn with_roamers(mut self, mut roamers: Roamers) -> Self {
-        for roamer in &roamers.who {
-            self.know_ways(roamer.kind.body);
-        }
+        self.know_ways(roamers.who.iter().map(|roamer| roamer.kind.body));
         roamers.first = self.in_waves() + super::MOST_OF_FLOOD;
         assert!(
             roamers.first + roamers.who.len() <= MOST_ENEMIES,

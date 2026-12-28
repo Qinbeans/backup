@@ -22,6 +22,12 @@ impl Level {
         self.is_open_but(from, to, |_| false)
     }
 
+    /// Whether no ground and nothing that was built is between two places in the open. Trees and
+    /// cars do not matter.
+    pub fn is_open_land(&self, from: Vec3, to: Vec3) -> bool {
+        self.is_open_but(from, to, Block::is_tree)
+    }
+
     /// Whether one can see from one place in the open to another.
     pub fn is_seen(&self, from: Vec3, to: Vec3) -> bool {
         let away = to - from;

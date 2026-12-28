@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use std::sync::Arc;
+use std::thread;
 
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
@@ -46,7 +47,7 @@ use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
-use crate::render::creature::{Creature, Distant, Flames, Splashes};
+use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
@@ -321,6 +322,16 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         begin,
         going,
     } = packed;
+    // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
+    let drawn = {
+        let (level, air) = (room.clone(), air);
+        let work = thread::Builder::new().name("building".into());
+        work.spawn(move || {
+            let lights = Arc::new(Lights::of(&level, &air));
+            Building::new(&level, &lights).map(|building| (building, lights))
+        })
+        .context("no thread for the building")?
+    };
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => Some(Cast::of_raid(
@@ -355,9 +366,12 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         raid = raid.with_hurt_enemies(limb, left);
     }
 
-    let lights = Arc::new(Lights::of(raid.level(), &air));
+    // A panic there is one here too.
+    let (building, lights) = drawn
+        .join()
+        .unwrap_or_else(|why| std::panic::resume_unwind(why))?;
     Ok(Prepared {
-        building: Building::new(raid.level(), &lights)?,
+        building,
         lights,
         raid,
         mode,
@@ -440,6 +454,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             splashes,
             flames,
             distant,
+            behind: Behind::default(),
             gates,
             beams,
             glow: [0.0; 3],
@@ -530,6 +545,7 @@ struct Playing {
     splashes: Splashes,
     flames: Flames,
     distant: Distant,
+    behind: Behind,
     gates: Gates,
     beams: Beams,
     /// How brightly the portal lights the hands.
@@ -1320,6 +1336,7 @@ impl Playing {
         self.shown.see(&sight);
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
+        self.behind.next();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
             let Some(now) = &present.enemies[who] else {
                 creature.hide();
@@ -1331,8 +1348,10 @@ impl Playing {
             if same.is_none() {
                 creature.hide();
             }
-            // Whoever is behind the eye or in the fog costs no time.
-            if sight.has(now.middle(), CREATURE) {
+            // Whoever is behind the eye, a hill or the fog costs no time.
+            let is_seen = sight.has(now.middle(), CREATURE)
+                && !self.behind.has(who, now, eye, self.raid.level());
+            if is_seen {
                 creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
             } else {
                 creature.leave();
@@ -1348,7 +1367,7 @@ impl Playing {
             let away = eye - at;
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
-        self.distant.show(&present, eye, field, self.time, delta);
+        self.distant.show(&self.raid, eye, field, self.time, delta);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);

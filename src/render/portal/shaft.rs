@@ -19,6 +19,10 @@ const TIMES: i32 = 8;
 const RISES: f32 = 2.2;
 /// How far above the ground they begin, in metres.
 const FROM: f32 = 2.6;
+/// Further away than this, in metres, it is drawn as large as it is seen, but no further off than
+/// the second of these: the fog would hide it.
+const FAR: f32 = 35.0;
+const FURTHEST: f32 = 260.0;
 /// It shines by itself, which the shader sees by this.
 const SHINES: u8 = 250;
 
@@ -62,11 +66,15 @@ impl Shaft {
         self.0.set_active(false);
     }
 
-    /// Over a place on the ground, so many seconds after it opened, and so bright.
-    pub fn show(&self, foot: Vec3, since: f32, bright: f32) {
+    /// Over a place on the ground, so many seconds after it opened, and so bright. `eye` is where
+    /// it is seen from.
+    pub fn show(&self, foot: Vec3, eye: Vec3, since: f32, bright: f32) {
         let up = (since * RISES) % (AGAIN as f32 * VOXEL);
-        self.0
-            .set_position(vector(foot + Vec3::new(0.0, FROM + up, 0.0)));
+        let away = foot + Vec3::new(0.0, FROM + up, 0.0) - eye;
+        let nearer = (FURTHEST / away.length().max(1.0)).min(1.0);
+        let wide = (away.length() / FAR).max(1.0) * nearer;
+        self.0.set_position(vector(eye + away * nearer));
+        self.0.set_scale(vector(Vec3::new(wide, nearer, wide)));
         let much = |part: f32| (part * bright * 255.0).clamp(0.0, 255.0) as u8;
         let color = Color::new(much(0.35), much(1.0), much(0.45), SHINES);
         self.0.set_tint(color);

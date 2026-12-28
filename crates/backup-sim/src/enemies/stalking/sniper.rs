@@ -47,7 +47,7 @@ impl Enemy {
             Mood::Standing => {
                 self.look_around(around, rng);
                 let [least, most] = STAYS;
-                let own = self.position.x.to_bits() ^ u32::from(self.number) * 977;
+                let own = self.position.x.to_bits() ^ (u32::from(self.number) * 977);
                 if u32::from(self.since) > least + own % (most - least) {
                     self.move_on(around, player, false, rng);
                 }
