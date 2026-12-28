@@ -158,6 +158,8 @@ pub struct Weapons {
     adjust: Press,
     fold: Press,
     strike: Press,
+    further: Press,
+    nearer: Press,
     /// How many notches the wheel was turned up while aiming that no step has seen yet.
     wheel: f32,
     /// The one to have out.
@@ -187,6 +189,8 @@ impl Weapons {
             (&mut self.adjust, Action::Sight),
             (&mut self.fold, Action::Fold),
             (&mut self.strike, Action::Melee),
+            (&mut self.further, Action::Further),
+            (&mut self.nearer, Action::Nearer),
         ] {
             press.read(pressed(action), down(action));
         }
@@ -216,7 +220,7 @@ impl Weapons {
         i8::from(self.wheel >= 1.0) - i8::from(self.wheel <= -1.0)
     }
 
-    fn presses(&mut self) -> [&mut Press; 9] {
+    fn presses(&mut self) -> [&mut Press; 11] {
         let Self {
             fire,
             mode,
@@ -227,13 +231,15 @@ impl Weapons {
             adjust,
             fold,
             strike,
+            further,
+            nearer,
             wheel: _,
             aiming: _,
             light: _,
             out: _,
         } = self;
         [
-            fire, mode, reload, look_over, count, chamber, adjust, fold, strike,
+            fire, mode, reload, look_over, count, chamber, adjust, fold, strike, further, nearer,
         ]
     }
 
@@ -287,6 +293,8 @@ impl Keys {
             chamber: weapons.chamber.is_on(),
             adjust: weapons.adjust.is_on(),
             turn: weapons.notch(),
+            // Once for each press.
+            elevate: i8::from(weapons.further.new) - i8::from(weapons.nearer.new),
             fold: weapons.fold.is_on(),
             strike: weapons.strike.is_on(),
             weapon: weapons.out,
@@ -426,6 +434,19 @@ mod tests {
         assert_eq!(weapons.notch(), -1);
         weapons.let_go();
         assert_eq!(weapons.notch(), 0);
+    }
+
+    #[test]
+    fn a_scope_is_set_one_step_further_for_each_press() {
+        let mut weapons = Weapons::default();
+        let mut after = |pressed, down| {
+            weapons.further.read(pressed, down);
+            let command = Keys::default().command(&Aim::new(0.0, 0.0), weapons);
+            weapons.seen();
+            command.elevate
+        };
+        assert_eq!([after(true, true), after(false, true)], [1, 0]);
+        assert_eq!([after(false, false), after(true, false)], [0, 1]);
     }
 
     #[test]

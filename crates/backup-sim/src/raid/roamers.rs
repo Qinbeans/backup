@@ -1,0 +1,124 @@
+//! Those who hunt the player: there from the beginning, and between the waves too.
+
+use super::Raid;
+use crate::enemies::{Enemy, Kind};
+use crate::level::collision::Body;
+use crate::level::{Level, Paths};
+use crate::protocol::{MOST_ENEMIES, Snapshot};
+
+/// The body of one lies there until the player is so far from it, in metres.
+const LEFT_ALONE: f32 = 70.0;
+
+/// Whoever hunts, and with whom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Roamer {
+    pub kind: Kind,
+    /// Those with the same number keep together. 0 is for whoever is alone.
+    pub party: u8,
+}
+
+/// All of them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Roamers {
+    pub who: Vec<Roamer>,
+    /// Steps after which somebody else comes for one who is dead. If it is 0, nobody does.
+    pub again: u32,
+    /// The number of the first of them.
+    first: usize,
+}
+
+impl Roamers {
+    pub fn new(who: Vec<Roamer>, again: u32) -> Self {
+        Self {
+            who,
+            again,
+            first: 0,
+        }
+    }
+
+    /// Whether an enemy with this number is one of them.
+    pub(super) fn has(&self, number: usize) -> bool {
+        (self.first..self.first + self.who.len()).contains(&number)
+    }
+
+    /// Put one of them somewhere, far from the player.
+    fn place(
+        &self,
+        i: usize,
+        level: &Level,
+        paths: &[(Body, Paths)],
+        state: &mut Snapshot,
+        seed: u64,
+    ) {
+        let Roamer { kind, party } = self.who[i];
+        let Some((_, paths)) = paths.iter().find(|(body, _)| *body == kind.body) else {
+            return;
+        };
+        let (mut others, mut beside) = (Vec::new(), None);
+        for (other, roamer) in self.who.iter().enumerate().filter(|(other, _)| *other != i) {
+            let one = state.enemies[self.first + other].as_ref();
+            if let Some(one) = one.filter(|one| !one.is_dead()) {
+                others.push(one.position);
+                if party != 0 && roamer.party == party {
+                    beside = Some(one.position);
+                }
+            }
+        }
+        let number = self.first + i;
+        let seed = seed ^ (number as u64) << 24 ^ state.step << 32;
+        let player = state.player.position;
+        // Nobody appears next to the player, whoever is there already.
+        let beside = beside.filter(|at| (*at - player).length() > LEFT_ALONE);
+        let new = Enemy::who_hunts(kind, level, paths, player, &others, beside, seed);
+        if let Some(new) = new {
+            state.enemies[number] = Some(new.of_party(party).numbered(number as u8));
+        }
+    }
+}
+
+impl Raid {
+    /// With others who hunt the player all the time. Only once the waves and the flood are known.
+    ///
+    /// # Panics
+    /// If there are too many.
+    pub fn with_roamers(mut self, mut roamers: Roamers) -> Self {
+        self.know_ways(roamers.who.iter().map(|roamer| roamer.kind.body));
+        roamers.first = self.in_waves() + super::MOST_OF_FLOOD;
+        assert!(
+            roamers.first + roamers.who.len() <= MOST_ENEMIES,
+            "too many enemies"
+        );
+        for i in 0..roamers.who.len() {
+            roamers.place(i, &self.level, &self.paths, &mut self.state, self.seed);
+        }
+        self.roamers = roamers;
+        self
+    }
+
+    /// Before the first wave there is nothing but them for so many steps.
+    pub fn with_quiet(mut self, steps: u32) -> Self {
+        self.quiet = steps;
+        self
+    }
+
+    /// Somebody else comes for one who has been dead for long.
+    pub(super) fn renew_roamers(&mut self) {
+        let roamers = &self.roamers;
+        // One of them at a time, as a place has to be looked for.
+        let count = roamers.who.len() as u64;
+        if roamers.again == 0 || count == 0 {
+            return;
+        }
+        let i = (self.state.step % count) as usize;
+        let player = self.state.player.position;
+        let is_gone = |one: &Enemy| {
+            one.is_dead()
+                && u32::from(one.since) >= roamers.again.min(u32::from(u16::MAX))
+                && (one.position - player).length() > LEFT_ALONE
+        };
+        let one = self.state.enemies[roamers.first + i].as_ref();
+        if one.is_none_or(is_gone) && self.state.step % 30 < count {
+            roamers.place(i, &self.level, &self.paths, &mut self.state, self.seed);
+        }
+    }
+}

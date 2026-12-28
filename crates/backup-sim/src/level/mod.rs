@@ -2,12 +2,14 @@
 
 mod block;
 pub mod car;
+pub mod cells;
 pub mod collision;
 mod container;
 mod grid;
 mod paths;
 mod ray;
 pub mod rooms;
+mod scattered;
 mod tree;
 mod upright;
 

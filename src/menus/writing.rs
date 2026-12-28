@@ -17,6 +17,8 @@ const GROOVE: Color = Color::rgb(52, 60, 48);
 /// raylib's own letters are 10 pixels high, and only sharp at multiples of that.
 const SMALL: f32 = 10.0;
 const LARGE: f32 = 20.0;
+/// Where the distance of a scope stands, still within its glass.
+const RANGE_AT: f32 = PICTURE_HEIGHT as f32 * 0.8;
 
 /// The words of a menu. Its nodes are made once, and moved to wherever they are needed.
 pub struct Writing {
@@ -26,6 +28,8 @@ pub struct Writing {
     sliders: Boxes,
     /// In the corner, whatever else is there.
     fps: [Text; 2],
+    /// How far off a scope is set, in its glass.
+    range: [Text; 2],
 }
 
 impl Writing {
@@ -44,6 +48,7 @@ impl Writing {
         Self {
             texts: (0..Self::MOST).map(|_| [text(), text()]).collect(),
             fps: [text(), text()],
+            range: [text(), text()],
             used: 0,
             sliders,
         }
@@ -81,6 +86,23 @@ impl Writing {
             text.set_font_spacing(1.0);
             text.set_color(color);
             text.set_active(fps.is_some());
+        }
+    }
+
+    /// Tell for how many metres a scope is set, low in the glass in the middle of a picture this
+    /// wide.
+    pub fn range(&self, metres: Option<u16>, width: f32) {
+        let words = metres
+            .map(|metres| format!("{metres} m"))
+            .unwrap_or_default();
+        let x = (width / 2.0 - words.len() as f32 * 3.0).round();
+        for (text, (away, color)) in self.range.iter().zip([(1.0, SHADOW), (0.0, PLAIN)]) {
+            text.set_text(&words);
+            text.set_position(x + away, RANGE_AT + away);
+            text.set_font_size(SMALL);
+            text.set_font_spacing(1.0);
+            text.set_color(color);
+            text.set_active(metres.is_some());
         }
     }
 

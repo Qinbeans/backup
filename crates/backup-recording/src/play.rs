@@ -85,7 +85,18 @@ fn read_ways(ways: u8, command: &mut Command) -> Result<(), Wrong> {
     Ok(())
 }
 
-/// Every key that is held, as one bit each, and which way the sight is turned.
+/// What is done to the sight comes after the keys: turned up or down, or set further or nearer.
+/// One hand can only do one of them at a time.
+const SIGHT: u8 = 13;
+const SIGHTS: [(i8, i8); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
+
+fn sight(command: &Command) -> usize {
+    let wanted = (command.turn.signum(), command.elevate.signum());
+    let is = |sight: (i8, i8)| SIGHTS.iter().position(|other| *other == sight);
+    is(wanted).or(is((wanted.0, 0))).unwrap_or(0)
+}
+
+/// Every key that is held, as one bit each, and what is done to the sight.
 fn keys(command: &Command) -> u16 {
     let Command {
         forward: _,
@@ -107,34 +118,21 @@ fn keys(command: &Command) -> u16 {
         adjust,
         fold,
         strike,
-        turn,
+        turn: _,
+        elevate: _,
         weapon: _,
     } = *command;
     let all = [
-        sprint,
-        jump,
-        aiming,
-        fire,
-        mode,
-        reload,
-        look_over,
-        light,
-        count,
-        chamber,
-        adjust,
-        fold,
+        sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber, adjust, fold,
         strike,
-        turn > 0,
-        turn < 0,
     ];
-    (0..).zip(all).map(|(bit, on)| u16::from(on) << bit).sum()
+    let held: u16 = (0..).zip(all).map(|(bit, on)| u16::from(on) << bit).sum();
+    held | (sight(command) as u16) << SIGHT
 }
 
 fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
-    let both = 3 << 13;
-    if keys >= 1 << 15 || keys & both == both {
-        return Err(Wrong::Broken("there is no such key"));
-    }
+    let sight = SIGHTS.get(usize::from(keys >> SIGHT));
+    let sight = sight.ok_or(Wrong::Broken("there is no such key"))?;
     let on = |bit: u8| keys & 1 << bit != 0;
     command.sprint = on(0);
     command.jump = on(1);
@@ -149,7 +147,7 @@ fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
     command.adjust = on(10);
     command.fold = on(11);
     command.strike = on(12);
-    command.turn = i8::from(on(13)) - i8::from(on(14));
+    (command.turn, command.elevate) = *sight;
     Ok(())
 }
 
@@ -158,7 +156,7 @@ pub fn plain(command: &Command) -> Command {
     let mut plain = *command;
     // Whatever `ways` writes can be read.
     let _ = read_ways(ways(command), &mut plain);
-    plain.turn = command.turn.signum();
+    (plain.turn, plain.elevate) = SIGHTS[sight(command)];
     plain
 }
 
@@ -368,7 +366,7 @@ mod tests {
         for ways in 0..162 {
             for keys in [
                 0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff, 0x1000, 0x2000, 0x4000,
-                0x3fff, 0x5fff,
+                0x3fff, 0x5fff, 0x6000, 0x7fff, 0x8000, 0x9fff,
             ] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
@@ -389,7 +387,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [3 << 13, 1 << 15, u64::from(u16::MAX)] {
+        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX)] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());
@@ -408,5 +406,7 @@ mod tests {
         let plain = plain(&wild);
         let all = (plain.forward, plain.lean, plain.weapon, plain.turn);
         assert_eq!(all, (1, -1, 1, 1));
+        let both = Command { elevate: 9, ..wild };
+        assert_eq!(super::plain(&both), plain, "one at a time");
     }
 }

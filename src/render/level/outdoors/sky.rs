@@ -12,8 +12,9 @@ use crate::content::pack::Air;
 use crate::render::view::vector;
 use crate::render::voxel::{MeshArrays, node};
 
-/// Metres to it: beyond all that is ever drawn.
+/// Metres to it, at least: it is beyond all that is drawn.
 const FAR: f32 = 220.0;
+const BEYOND: f32 = 1.3;
 /// How high its rings are, in degrees. It goes down below the ground, which hides that.
 const RINGS: [f32; 11] = [
     -12.0, 0.0, 4.0, 8.0, 13.0, 19.0, 27.0, 38.0, 52.0, 70.0, 90.0,
@@ -78,6 +79,7 @@ fn color(air: &Air, way: Vec3) -> [u8; 3] {
 }
 
 fn arrays(air: &Air) -> MeshArrays {
+    let far = FAR.max(air.fog.to * BEYOND);
     let mut arrays = MeshArrays::default();
     let mut add = |mut corners: [Vec3; 3], mut colors: [[u8; 3]; 3]| {
         // Seen from inside.
@@ -99,14 +101,14 @@ fn arrays(air: &Air) -> MeshArrays {
             ];
             for part in [[0, 1, 2], [0, 2, 3]] {
                 let colors = part.map(|i| color(air, ways[i]));
-                add(part.map(|i| ways[i] * FAR), colors);
+                add(part.map(|i| ways[i] * far), colors);
             }
         }
     }
     let mut disc = |way: Vec3, near: f32, degrees: f32, sides: usize, color: [u8; 3]| {
         let side = cross(way, Vec3::new(0.0, 1.0, 0.0)).normalized();
         let up = cross(side, way);
-        let far = FAR * near;
+        let far = far * near;
         let half = far * (degrees / 2.0).to_radians();
         let rim = |i: usize| {
             let (sin, cos) = (i as f32 / sides as f32 * TAU).sin_cos();

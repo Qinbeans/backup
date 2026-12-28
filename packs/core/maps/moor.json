@@ -1,0 +1,22 @@
+{
+  "_": "See factory.json, forest.json and dam.json for what everything means. It is a pale morning, and the fog begins far off: one shoots a long way here.",
+  "id": "moor",
+  "name": "Moor",
+  "says": "You can see for miles. So can they",
+  "place": [0.258, 0.8],
+  "roads": ["core:factory"],
+  "level": "moor",
+  "raid": "core:moor",
+  "air": {
+    "light": [0.49, 0.51, 0.53],
+    "fog": {"color": [128, 134, 138], "from": 30, "to": 440},
+    "moon": {"color": [1.0, 0.92, 0.79], "from": [0.72, 0.42, 0.3]},
+    "sky": {"top": [88, 100, 118], "stars": 0},
+    "wind": 0.7,
+    "thick": 0.25,
+    "inside": {
+      "light": [0.23, 0.24, 0.25],
+      "fog": {"color": [30, 32, 33], "from": 8, "to": 60}
+    }
+  }
+}

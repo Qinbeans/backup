@@ -51,6 +51,7 @@ fn bandit() -> Kind {
         hears: 6.0,
         tracks: false,
         startled: 30,
+        stalks: None,
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -118,6 +119,7 @@ fn loadout(damage: u16) -> Loadout {
         grams: 900,
         check: 60,
         settings: 1,
+        ranges: 1,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -440,7 +442,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
         |raid| {
             // Straight there: the test room has pillars, so along the way if there is one.
             let now = raid.snapshot();
-            let Some(portal) = now.portal else {
+            let Some(portal) = now.portals[0] else {
                 return Command::default();
             };
             let kind = bandit();
@@ -460,7 +462,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
         count(&events, &Event::Escaped),
         1,
         "{:?}",
-        raid.snapshot().portal
+        raid.snapshot().portals
     );
     assert!(raid.is_over());
     assert!(!raid.snapshot().player.health.is_dead());
@@ -487,7 +489,7 @@ fn portals_open_in_different_places() {
             let command = look_at(&raid, 1.2);
             let fire = raid.snapshot().step % 10 == 5;
             raid.step(&Command { fire, ..command });
-            if let Some(portal) = raid.snapshot().portal {
+            if let Some(portal) = raid.snapshot().portals[0] {
                 return Some(portal.position);
             }
         }
@@ -788,7 +790,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
             }) {
                 noticed.get_or_insert(step / 60);
             }
-            if let Some(portal) = now.portal {
+            if let Some(portal) = now.portals[0] {
                 way_out.get_or_insert((portal.position - now.player.position).length());
             }
             let swung =
@@ -873,7 +875,7 @@ fn one_can_walk_out_of_every_map_in_time() {
             for _ in 0..60 * 61 {
                 let now = raid.snapshot();
                 let mut command = Command::default();
-                if let Some(portal) = now.portal {
+                if let Some(portal) = now.portals[0] {
                     let next = paths.next(raid.level(), now.player.position, portal.position);
                     let to = next.unwrap_or(portal.position) - now.player.position;
                     command.forward = 1;
@@ -901,6 +903,7 @@ fn quick_shot() -> Kind {
     };
     Kind {
         startled: 1,
+        stalks: None,
         attack,
         ..bandit()
     }
@@ -1033,6 +1036,7 @@ fn fire_burns_everybody_who_stands_in_it() {
     };
     let burner = Kind {
         startled: 1,
+        stalks: None,
         attack: Attack {
             reach: 5.0,
             wind_up: 20,
@@ -1080,29 +1084,48 @@ fn fire_burns_everybody_who_stands_in_it() {
 /// after how many steps.
 fn hits_wall(distance: f32, speed: u16) -> (f32, usize) {
     let flight = Flight { speed, slows: 0 };
-    flies_to_wall(distance, flight, Turn(0))
+    flies_to_wall(distance, flight, Turn(0), 0)
+}
+
+/// The same with a scope that is set so many steps further.
+fn hits_wall_set(distance: f32, flight: Flight, further: u32) -> f32 {
+    flies_to_wall(distance, flight, Turn(0), further).0
 }
 
 /// The same for one that the air slows, with the gun held up by an angle.
-fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn) -> (f32, usize) {
+fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn, further: u32) -> (f32, usize) {
     let long = (distance / BLOCK_SIZE) as i32;
     let mut level = Level::filled([20, 60, long + 4], Block::Air);
     level.fill([0, 0, 0], [20, 60, 2], Block::Concrete);
     level.spawn = Vec3::new(5.0, 0.0, distance + 2.0 * BLOCK_SIZE);
     let mut loadout = loadout(10);
     let gun = loadout.weapons[0].as_mut().unwrap();
+    gun.ranges = 8;
     let round = gun.rounds[0].as_mut().unwrap();
     (round.speed, round.slows) = (flight.speed, flight.slows);
     let mut raid = Raid::new(level, 1, &loadout);
     for _ in 0..5 {
         raid.step(&Command::default());
     }
+    let aiming = further > 0;
+    let mut set = |elevate, times| {
+        for _ in 0..times {
+            raid.step(&Command {
+                aiming,
+                elevate,
+                ..Command::default()
+            });
+        }
+    };
+    set(0, if aiming { 60 } else { 0 });
+    set(1, further);
     let eye = raid.snapshot().player.eye().y;
     let (sin, cos) = pitch.sin_cos();
     for step in 0..300 {
         let events = raid.step(&Command {
             fire: step == 0,
             pitch,
+            aiming,
             ..Command::default()
         });
         for event in events {
@@ -1144,10 +1167,25 @@ fn a_rifle_reaches_across_a_whole_map() {
         (500.0, 2.40, 0.78),
         (800.0, 7.86, 1.44),
     ] {
-        let (at, steps) = flies_to_wall(metres, flight, Turn::from_degrees(1.0));
+        let (at, steps) = flies_to_wall(metres, flight, Turn::from_degrees(1.0), 0);
         assert!((at + low).abs() < 0.03 + low * 0.03, "{metres}: {at}");
         let late = steps as f32 / 60.0 - seconds;
         assert!(late.abs() < 0.03, "{metres}: {steps} steps");
+    }
+}
+
+#[test]
+fn a_scope_that_is_set_for_far_off_hits_there() {
+    // With and without what the air takes from it.
+    for (speed, slows) in [(612, 0), (910, 0), (838, 1_321)] {
+        let flight = Flight { speed, slows };
+        let usual = hits_wall_set(300.0, flight, 0);
+        assert!(usual < -0.4, "{speed}: {usual}");
+        let set = hits_wall_set(300.0, flight, 5);
+        assert!(set.abs() < 0.02, "{speed}: {set}");
+        // Halfway there it is above the line.
+        let near = hits_wall_set(150.0, flight, 5);
+        assert!(near > 0.1, "{speed}: {near}");
     }
 }
 

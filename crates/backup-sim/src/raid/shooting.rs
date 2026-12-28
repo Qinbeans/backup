@@ -5,7 +5,7 @@ use crate::STEP;
 use crate::enemies::Enemy;
 use crate::health::Side;
 use crate::level::Level;
-use crate::player::Shot;
+use crate::player::{NEAREST, Shot};
 use crate::protocol::{Command, Did, Event, Harm, Kick};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
@@ -19,8 +19,9 @@ pub const FLYING: usize = 24;
 const BEHIND: f32 = 0.3;
 /// How fast everything falls, in metres a second, faster by this much every second.
 const FALLS: f32 = 9.81;
-/// The sights are set for this far, in metres: there a shot goes where they point.
-pub const ZERO: f32 = 50.0;
+/// The sights are set for this far, in metres, if nothing else was chosen: there a shot goes
+/// where they point.
+pub const ZERO: f32 = NEAREST as f32;
 /// Where one step ends the next begins, so nothing in between may be missed.
 const NO_GAP: f32 = 0.01;
 
@@ -37,6 +38,8 @@ pub struct Volley {
     damage: u16,
     penetration: u8,
     flight: Flight,
+    /// Metres for which the sight was set.
+    zero: u16,
     /// Metres it has come.
     flown: f32,
     /// A bit for each pellet that has hit something.
@@ -83,10 +86,10 @@ impl Flight {
         FALLS * metres * metres * (first + 2.0 * now) / (6.0 * first * first * first * now * now)
     }
 
-    /// How far above a straight line from the eye through the sights it is after so many metres.
-    /// Beyond [`ZERO`] that is less than nothing.
-    pub fn above_line(self, metres: f32) -> f32 {
-        self.falls(ZERO) * (metres / ZERO) - self.falls(metres)
+    /// How far above a straight line from the eye through the sights it is after so many metres,
+    /// if they are set for `zero`. Beyond that it is less than nothing.
+    pub fn above_line(self, zero: f32, metres: f32) -> f32 {
+        self.falls(zero) * (metres / zero) - self.falls(metres)
     }
 
     /// Where it is a step after it was this far.
@@ -109,7 +112,7 @@ impl Flight {
 impl Volley {
     /// Where something of it is that left in this direction, after so many metres.
     fn at(&self, direction: Vec3, metres: f32) -> Vec3 {
-        let above = self.flight.above_line(metres);
+        let above = self.flight.above_line(self.zero.into(), metres);
         self.from + direction * metres + Vec3::new(0.0, above, 0.0)
     }
 
@@ -129,6 +132,7 @@ impl Volley {
             damage,
             penetration,
             flight: Flight { speed, slows },
+            zero,
             flown,
             landed,
         } = *self;
@@ -138,7 +142,7 @@ impl Volley {
             u32::from(yaw.0) << 16 | u32::from(pitch.0),
             state as u32,
             (state >> 32) as u32,
-            u32::from(pellets) << 8 | u32::from(penetration),
+            u32::from(zero - NEAREST) << 16 | u32::from(pellets) << 8 | u32::from(penetration),
             u32::from(aside) << 16 | u32::from(high),
             u32::from(speed) << 16 | u32::from(damage),
             landed,
@@ -181,6 +185,7 @@ pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Voll
             speed: shot.round.speed,
             slows: shot.round.slows,
         },
+        zero: shot.zero,
         flown: 0.0,
         landed: 0,
     };
@@ -309,13 +314,13 @@ mod tests {
             speed: 786,
             slows: 1_047,
         };
-        let set = flight.above_line(6.0 * YARDS) / 6.0;
+        let set = flight.above_line(ZERO, 6.0 * YARDS) / 6.0;
         let sheet = [
             17.4, 30.4, 36.3, 34.2, 22.6, 0.0, -35.7, -86.8, -156.1, -246.7,
         ];
         for (yards, inches) in (1u8..).zip(sheet) {
             let hundreds = f32::from(yards);
-            let above = flight.above_line(hundreds * YARDS) - set * hundreds;
+            let above = flight.above_line(ZERO, hundreds * YARDS) - set * hundreds;
             let above = above / INCH;
             // Their sights are above the barrel, and these are not.
             let sights = 1.5 * (hundreds / 6.0 - 1.0);

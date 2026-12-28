@@ -1,0 +1,26 @@
+{
+  "_": "See car.json for what everything means. They are in the police station.",
+  "id": "locker",
+  "says": "In the locker",
+  "full": 75,
+  "things": [
+    {"item": "core:9mm", "loot": 50, "count": [20, 50]},
+    {"item": "core:9mm_hollow_point", "loot": 28, "count": [10, 30]},
+    {"item": "core:00_buck", "loot": 30, "count": [5, 15]},
+    {"item": "core:slug", "loot": 18, "count": [4, 10]},
+    {"item": "core:5_56", "loot": 28, "count": [20, 40]},
+    {"item": "core:g9_magazine", "loot": 30},
+    {"item": "core:smg9_magazine", "loot": 20},
+    {"item": "core:soft_vest", "loot": 18, "left": 90},
+    {"item": "core:vest", "loot": 14, "left": 90},
+    {"item": "core:level_iiia_insert", "loot": 12, "left": 95},
+    {"item": "core:level_iii_plate", "loot": 7, "left": 95},
+    {"item": "core:combat_helmet", "loot": 9, "left": 95},
+    {"item": "core:shurfire_torch", "loot": 12},
+    {"item": "core:g9", "loot": 10},
+    {"item": "core:bernard", "loot": 6},
+    {"item": "core:smg9", "loot": 4},
+    {"item": "core:bandage", "loot": 35},
+    {"item": "core:medkit", "loot": 12}
+  ]
+}

@@ -1,0 +1,303 @@
+//! Somebody who roams the hills, alone or with another. They go by what they hear and by the
+//! footprints they find, and come from the side.
+
+use super::{Stalks, eye, flat};
+use crate::STEP_RATE;
+use crate::enemies::behaviour::{Around, GIVES_UP};
+use crate::enemies::{Enemy, Mood};
+use crate::player::Player;
+use crate::protocol::{Did, Event};
+use crate::utils::angle::Turn;
+use crate::utils::rng::Rng;
+use crate::utils::vec3::Vec3;
+
+/// How long they stand around, and how long they look where they have lost somebody, in steps.
+const STANDS: u16 = (STEP_RATE * 5) as u16;
+const SEARCHES: u16 = (STEP_RATE * 3) as u16;
+/// They look into so many places near that, so far around, before they give up.
+const PLACES: u8 = 4;
+const NEAR: f32 = 17.0;
+/// How far they go to the next place when nothing is going on, in metres, and how many of a hundred
+/// times it is the nearest to the player of those they think of.
+const ROAMS: [f32; 2] = [40.0, 150.0];
+const DRIFTS: u32 = 55;
+/// They look for footprints, and hear what the other one knows, every so many steps.
+const LOOKS: u64 = 12;
+/// How far to the side of the player they go, in metres and in steps of a [`Turn`], and how many
+/// such places they think of.
+const BESIDE: [f32; 2] = [15.0, 40.0];
+const ASIDE: [i32; 2] = [8_000, 22_000];
+const THOUGHT: usize = 12;
+/// Whoever is nearer than this, in metres, is shot at at once, and nobody runs this near.
+const CLOSE: f32 = 24.0;
+const QUIET: f32 = 55.0;
+/// So many of a hundred times that they look they shoot from where they are.
+const ENOUGH: u32 = 6;
+/// So far from the first of a party the others stay, in metres.
+const BEHIND: f32 = 6.0;
+/// The player has to be this far from where they were for another plan, in metres.
+const MOVED: f32 = 14.0;
+
+impl Enemy {
+    pub(super) fn hunt_down(
+        &mut self,
+        stalks: &Stalks,
+        around: &mut Around,
+        player: &Player,
+        rng: &mut Rng,
+        events: &mut Vec<Event>,
+    ) {
+        let away = (player.position - self.position).length();
+        let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
+        if is_time {
+            self.hear_from_party(around);
+        }
+        let knows = self.stalk.knows();
+        // Something they have only just learned.
+        let is_new = self.stalk.is_fresh(1);
+        if self.stalk.is_hit && away > CLOSE {
+            return self.go_beside(around, player, rng);
+        }
+        let is_idle = matches!(self.mood, Mood::Standing | Mood::Roaming | Mood::Searching);
+        if is_idle && is_time && !is_new && !knows && self.finds_prints(around) {
+            return;
+        }
+        match self.mood {
+            Mood::Standing | Mood::Roaming if knows => self.become_(Mood::Startled),
+            Mood::Standing | Mood::Roaming | Mood::Searching if is_new || knows => {
+                self.stalk.tried = 0;
+                self.go_beside(around, player, rng);
+            }
+            Mood::Standing => {
+                self.look_around(around, rng);
+                if self.since > STANDS {
+                    self.roam(around, player, rng);
+                }
+            }
+            Mood::Roaming => {
+                if self.go(around, self.kind.roams, events) || self.since > GIVES_UP {
+                    self.become_(Mood::Standing);
+                }
+            }
+            Mood::Searching => {
+                self.turn_by(self.next, self.kind.turns / 2);
+                if self.since == 1 {
+                    let turn = Turn(rng.below(1 << 16) as u16).sin_cos();
+                    self.next = self.position + Vec3::new(turn.0, 0.0, turn.1) * 5.0;
+                }
+                if self.since > SEARCHES {
+                    self.stalk.tried += 1;
+                    let near = around.paths.anywhere_near(self.stalk.last, NEAR, rng);
+                    match near.filter(|_| self.stalk.tried <= PLACES) {
+                        Some(at) => {
+                            self.goal = at;
+                            self.become_(Mood::Stalking);
+                        }
+                        None => self.become_(Mood::Standing),
+                    }
+                }
+            }
+            Mood::Startled => {
+                self.turn_to(self.stalk.last);
+                if self.since >= self.kind.startled {
+                    self.stalk.tried = 0;
+                    self.go_beside(around, player, rng);
+                }
+            }
+            Mood::Stalking | Mood::Hunting => {
+                self.follow(around, player, knows, is_time, rng, events);
+            }
+            Mood::WindingUp => {
+                self.turn_to(self.stalk.last);
+                let attack = self.kind.attack;
+                if !self.stalk.sees && self.fired == 0 {
+                    self.become_(Mood::Stalking);
+                } else if self.since >= self.aims(player) + u16::from(self.fired) * attack.between
+                    && self.is_facing(player.position)
+                {
+                    let fired = self.fired + 1;
+                    self.fire(stalks, player, rng, events);
+                    self.fired = fired;
+                    if fired >= attack.shots || self.stalk.left == 0 {
+                        self.become_(Mood::Recovering);
+                    }
+                }
+            }
+            Mood::Recovering => {
+                let takes = match self.stalk.left {
+                    0 => stalks.reloads,
+                    _ => self.kind.attack.recover,
+                };
+                if self.since < takes {
+                    return;
+                }
+                if self.stalk.left == 0 {
+                    self.stalk.left = stalks.holds;
+                }
+                if self.stalk.shots >= stalks.leaves_after || !knows {
+                    self.go_beside(around, player, rng);
+                } else {
+                    self.become_(Mood::WindingUp);
+                }
+            }
+            _ => self.become_(Mood::Standing),
+        }
+    }
+
+    /// Be on the way to where the player is, or was.
+    fn follow(
+        &mut self,
+        around: &mut Around,
+        player: &Player,
+        knows: bool,
+        is_time: bool,
+        rng: &mut Rng,
+        events: &mut Vec<Event>,
+    ) {
+        let away = (player.position - self.position).length();
+        let is_in_reach = knows && away <= self.kind.attack.reach;
+        let is_there = self.is_there(self.goal);
+        // Whoever keeps walking is not waited for.
+        let is_enough = is_time && rng.below(100) < ENOUGH;
+        if is_in_reach
+            && (away < CLOSE || is_there || is_enough)
+            && !self.is_blocked(around, player)
+        {
+            self.become_(Mood::WindingUp);
+            self.fired = 0;
+            events.push(Event::Enemy {
+                who: self.number,
+                at: self.position,
+                did: Did::WoundUp,
+            });
+            return;
+        }
+        if is_time && knows && (self.goal - self.stalk.last).length() > BESIDE[1] + MOVED {
+            return self.go_beside(around, player, rng);
+        }
+        if is_time && !knows && self.finds_prints(around) {
+            return;
+        }
+        let speed = match self.mood {
+            Mood::Hunting => self.kind.hunts,
+            _ => (self.kind.roams + self.kind.hunts) / 2.0,
+        };
+        if !self.go(around, speed, events) && self.since < GIVES_UP {
+            return;
+        }
+        // Nobody is where they were thought to be, or the place to shoot from was none.
+        let is_beside = (self.goal - self.stalk.last).length() > NEAR;
+        if self.stalk.is_fresh(25) && is_beside {
+            self.goal = self.stalk.last;
+            self.become_(Mood::Stalking);
+        } else {
+            self.become_(Mood::Searching);
+        }
+    }
+
+    /// Go to a place from where one sees the player from the side, or to where they were.
+    fn go_beside(&mut self, around: &Around, player: &Player, rng: &mut Rng) {
+        self.stalk.shots = 0;
+        let last = self.stalk.last;
+        let from = flat(self.position - last).normalized();
+        // The two of a party come from both sides.
+        let own = if self.number % 2 == 0 { 1 } else { -1 };
+        let [near, far] = BESIDE;
+        let [least, most] = ASIDE;
+        let found = (0..THOUGHT).find_map(|i| {
+            let turn = least + rng.below((most - least) as u32) as i32;
+            let side = if i * 2 < THOUGHT { own } else { -own };
+            let (sin, cos) = Turn::default().turned(turn * side).sin_cos();
+            let way = Vec3::new(
+                from.x * cos - from.z * sin,
+                0.0,
+                from.x * sin + from.z * cos,
+            );
+            let off = near + rng.below(100) as f32 / 100.0 * (far - near);
+            let at = around.paths.anywhere_near(last + way * off, 2.0, rng)?;
+            let is_good =
+                around.level.is_seen(eye(at), eye(last)) && !self.is_someones(around, at, BEHIND);
+            is_good.then_some(at)
+        });
+        self.goal = found.unwrap_or(last);
+        let away = (player.position - self.position).length();
+        // Quietly, once they are near.
+        self.become_(match away > QUIET || self.stalk.is_hit {
+            true => Mood::Hunting,
+            false => Mood::Stalking,
+        });
+    }
+
+    /// Follow footprints, if there are any here that lead on.
+    fn finds_prints(&mut self, around: &Around) -> bool {
+        let Some((found, next)) = around.trail.found(self.position, self.stalk.followed) else {
+            return false;
+        };
+        self.stalk.followed = found.made;
+        self.stalk.tried = 0;
+        // They know where somebody was, and not that they are still there.
+        self.stalk.last = next;
+        self.goal = next;
+        self.become_(Mood::Stalking);
+        true
+    }
+
+    /// Whatever one of a party learns, the others know soon.
+    fn hear_from_party(&mut self, around: &Around) {
+        let party = self.stalk.party;
+        let mut others = around.friends.all.iter().flatten();
+        let other =
+            others.find(|other| party != 0 && other.stalk.party == party && !other.is_dead());
+        let Some(told) = other.map(|other| other.stalk) else {
+            return;
+        };
+        if told.age < self.stalk.age.saturating_sub(30) && told.is_fresh(5) {
+            (self.stalk.last, self.stalk.age) = (told.last, told.age);
+        }
+    }
+
+    /// Go on to another place, or after the first of the party.
+    fn roam(&mut self, around: &Around, player: &Player, rng: &mut Rng) {
+        let party = self.stalk.party;
+        let mut others = around.friends.all.iter().flatten();
+        let first = others.find(|other| {
+            party != 0
+                && other.stalk.party == party
+                && !other.is_dead()
+                && other.number < self.number
+        });
+        if let Some(first) = first {
+            let goal = match first.mood {
+                Mood::Roaming => first.goal,
+                _ => first.position,
+            };
+            let near = around.paths.anywhere_near(goal, BEHIND, rng);
+            self.goal = near.unwrap_or(goal);
+            return self.become_(Mood::Roaming);
+        }
+        let places = &around.level.arrivals.places;
+        let [least, most] = ROAMS;
+        let mut drawn = Vec::new();
+        for _ in 0..24 {
+            let any = rng.below(places.len().max(1) as u32) as usize;
+            let at = match places.get(any) {
+                Some(at) => Some(*at),
+                None => around.paths.anywhere_near(self.position, least, rng),
+            };
+            let off = |at: &Vec3| (*at - self.position).length();
+            drawn.extend(at.filter(|at| places.is_empty() || (least..most).contains(&off(at))));
+        }
+        drawn.truncate(5);
+        let nearest = || {
+            let away = |at: &Vec3| (*at - player.position).length();
+            let all = drawn.iter().copied();
+            all.min_by(|a, b| away(a).total_cmp(&away(b)))
+        };
+        let goal = match rng.below(100) < DRIFTS {
+            true => nearest(),
+            false => drawn.first().copied(),
+        };
+        self.goal = goal.unwrap_or(self.position);
+        self.become_(Mood::Roaming);
+    }
+}

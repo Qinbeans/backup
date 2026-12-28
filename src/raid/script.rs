@@ -25,6 +25,9 @@ enum Act {
     /// A notch of the wheel for each step that it is held.
     WheelUp,
     WheelDown,
+    /// The scope is set further, or nearer, by one step for each step that it is held.
+    Further,
+    Nearer,
     Fold,
     Strike,
     /// The other weapon comes out.
@@ -52,7 +55,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 29] = [
+const ACTS: [(&str, Act, u64); 31] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -64,6 +67,8 @@ const ACTS: [(&str, Act, u64); 29] = [
     ("sight", Act::Sight, SHORT),
     ("wheel_up", Act::WheelUp, 1),
     ("wheel_down", Act::WheelDown, 1),
+    ("further", Act::Further, 1),
+    ("nearer", Act::Nearer, 1),
     ("fold", Act::Fold, SHORT),
     ("strike", Act::Strike, SHORT),
     ("light", Act::Light, SHORT),
@@ -114,6 +119,8 @@ impl Script {
                 Act::Sight => command.adjust |= on,
                 Act::WheelUp => command.turn += i8::from(on),
                 Act::WheelDown => command.turn -= i8::from(on),
+                Act::Further => command.elevate += i8::from(on),
+                Act::Nearer => command.elevate -= i8::from(on),
                 Act::Fold => command.fold |= on,
                 Act::Strike => command.strike |= on,
                 Act::LeanLeft => command.lean -= i8::from(on),

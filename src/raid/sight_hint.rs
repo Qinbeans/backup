@@ -43,6 +43,9 @@ pub fn words(sets: &str, has_key: bool) -> String {
     }
 }
 
+/// The same about the distance that a scope is set for.
+pub const RANGES: &str = "[Range up], [Range down]: distance";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,5 +80,6 @@ mod tests {
         let keys = Bindings::default();
         assert_eq!(keys.fill(&words("zoom", true)), "Wheel or X: zoom");
         assert_eq!(keys.fill(&words("ring", false)), "Wheel: ring");
+        assert_eq!(keys.fill(RANGES), "Page Up, Page Down: distance");
     }
 }

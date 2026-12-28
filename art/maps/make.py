@@ -48,6 +48,10 @@ def main(out):
     # The quarry: steps down into pale stone.
     pit = near(306, 186, 36, 25, 0.25, 8)
     land -= np.floor(np.clip(pit * 1.6, 0, 1) * 6) / 6 * 1.3
+    # The moor: ridges that run from west to east, and bare land between them.
+    moor = near(112, 194, 104, 45, 0.3, 40)
+    ridges = np.sin((Y - 150 + 14 * noise(34, 41) + 5 * np.sin(X / 21)) / 29 * 2 * np.pi) * 0.5 + 0.5
+    land += np.clip(moor * 2.4, 0, 1) * (ridges * 0.42 + 0.5 * noise(10, 42) + 0.22 * noise(5, 43))
     down, along = np.gradient(gaussian_filter(land, 0.7))
     shade = np.clip(0.55 - (along + down) * 5.0, 0.12, 1.25)
 
@@ -64,6 +68,11 @@ def main(out):
     hedge = (np.abs((X * 0.94 + Y * 0.34) % 22) < 1) | (np.abs((Y * 0.94 - X * 0.34) % 15) < 1)
     color[farmed] = (tones[patch] * furrow[..., None])[farmed]
     color[farmed & hedge] *= 0.55
+    heath = np.array([72, 66, 54.0]) * (1 - mix) + np.array([60, 66, 46.0]) * mix
+    heath = heath * (0.9 + 0.35 * noise(4, 44))[..., None]
+    is_moor = moor + 0.1 * noise(5, 45) > 0.05
+    color[is_moor] = heath[is_moor]
+    color[is_moor & (noise(5, 46) > 0.42) & (ridges > 0.5)] = (104, 104, 98)
 
     # The forest: crowns, each lit on one side, with clearings.
     wood = near(142, 78, 128, 82, 0.55, 12) + near(214, 24, 90, 40, 0.5, 13) * 0.8 + near(396, 214, 80, 40, 0.5, 14) * 0.7
@@ -142,10 +151,14 @@ def main(out):
         if road[y, x] > 3:
             house(x, y, int(town.integers(2, 6)), int(town.integers(2, 5)), tuple(town.uniform(58, 98) * np.array([1.05, 1.0, 0.9])), 1)
 
+    for x, y in [(118, 196), (122, 199), (126, 195), (129, 200), (70, 206), (171, 191)]:   # houses on the moor
+        house(x, y, 3, 2, (108, 98, 84), 1)
+    color[164:174, 141] = (128, 122, 112)                                     # and the mast above them
+
     # Little light is left, and it is greenish. A few lamps still burn.
     color *= np.array([0.88, 0.96, 0.84]) * 1.2
     glow = np.zeros((HIGH, WIDE))
-    for x, y, much in [(263, 109, 1.0), (285, 105, 0.7), (150, 92, 0.55), (372, 113, 0.3)]:
+    for x, y, much in [(263, 109, 1.0), (285, 105, 0.7), (150, 92, 0.55), (372, 113, 0.3), (124, 198, 0.35)]:
         glow += much * np.exp(-((X - x) ** 2 + (Y - y) ** 2) / 26)
     color += glow[..., None] * np.array([120, 62, 18.0])
     mist = np.clip(noise(60, 31) * 0.8 + valley * 0.35, 0, 1)[..., None] * 0.22

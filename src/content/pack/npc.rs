@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{self, Charge, Guard, HitBox, HitBoxes, Kind, Spray};
+use backup_sim::enemies::{self, Charge, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks};
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
+use backup_sim::player::Loading;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -67,6 +68,8 @@ pub struct Npc {
     moves: Moves,
     senses: Senses,
     attack: Attack,
+    /// If it hunts the player over a large level.
+    hunts: Option<Hunts>,
 }
 
 /// Something that it has with it.
@@ -151,13 +154,14 @@ struct Attack {
     reach: f32,
     wind_up_ms: u32,
     recover_ms: u32,
-    damage: u16,
+    /// What the usual round of its gun does, if it does not say.
+    damage: Option<u16>,
     /// Where its blows or its fire land: how often each, beside the others. The side is the one
     /// that they come from.
     #[serde(default)]
     limbs: BTreeMap<Region, u8>,
-    /// What its blows or shots get through armour with.
-    penetration: u8,
+    /// What its blows or shots get through armour with. That of its rounds, if it does not say.
+    penetration: Option<u8>,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
     hits: Option<u8>,
     /// And how many it fires one after another, with this much time from one to the next.
@@ -170,6 +174,37 @@ struct Attack {
     /// If it runs people down as well.
     charges: Option<Charges>,
 }
+
+/// Hunting somebody over a large level. How fast its rounds are, how many it has in its gun and how
+/// long it takes between them is up to the gun in its hand.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Hunts {
+    #[serde(rename = "as")]
+    role: Hunting,
+    /// How long it has to look at somebody who walks upright 100 m away until it is sure.
+    notices_ms: u32,
+    /// How many times as far off as others it hears shots.
+    #[serde(default = "as_others")]
+    hears_shots: f32,
+    /// It goes somewhere else after so many shots.
+    leaves_after: u8,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Hunting {
+    Sniper,
+    Hunter,
+}
+
+fn as_others() -> f32 {
+    1.0
+}
+
+/// No round is in the air for longer than this before it gets to somebody, in seconds, so that a
+/// slow one is only fired from nearer by.
+const FLIES: f32 = 0.6;
 
 /// Running somebody down.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -291,9 +326,9 @@ impl Npc {
                 ("moves.turns_per_second", turns_per_second, 3600.0),
                 ("moves.strides", walks.min(runs), 5.0),
                 ("senses.eyes", eyes, height),
-                ("senses.sees", sees, 100.0),
+                ("senses.sees", sees, 400.0),
                 ("senses.hears", hears, 100.0),
-                ("attack.reach", npc.attack.reach, 40.0),
+                ("attack.reach", npc.attack.reach, 400.0),
                 (
                     "attack.hits",
                     f32::from(npc.attack.hits.unwrap_or(1)),
@@ -313,6 +348,18 @@ impl Npc {
             ensure!((1..=30).contains(&shots), "attack.shots is {shots}");
             for ms in [wind_up_ms, recover_ms, between_ms, npc.senses.startled_ms] {
                 ensure!(ms <= 60_000, "{ms} ms is too long");
+            }
+            if let Some(hunts) = npc.hunts {
+                let Hunts {
+                    notices_ms,
+                    hears_shots,
+                    leaves_after,
+                    ..
+                } = hunts;
+                ensure!(npc.attack.hits.is_some(), "hunts: it has to shoot");
+                ensure!((1..=60_000).contains(&notices_ms), "hunts.notices_ms");
+                ensure!((0.1..=20.0).contains(&hears_shots), "hunts.hears_shots");
+                ensure!((1..=30).contains(&leaves_after), "hunts.leaves_after");
             }
             ensure!(
                 (0.0..=80.0).contains(&weaves),
@@ -513,7 +560,43 @@ impl Npc {
             false => Region::ALL.map(|region| self.attack.limbs.get(&region).copied().unwrap_or(0)),
         };
         let Protection { armour, plates } = self.protection()?;
+        let gun = self.gun()?.map(|gun| gun.rules()).transpose()?;
+        let round = gun.map(|gun| gun.round(gun.magazine.round));
+        let of_round = "attack: damage and penetration, or a gun in its hand";
+        let damage = self.attack.damage.or(round.map(|round| round.damage));
+        let penetration = (self.attack.penetration).or(round.map(|round| round.penetration));
+        let (mut reach, mut recover) = (self.attack.reach, steps(self.attack.recover_ms));
+        let mut stalks = None;
+        if let Some(hunts) = self.hunts {
+            let gun = gun.context("hunts: it needs a gun in its hand")?;
+            let speed = gun.round(gun.magazine.round).speed;
+            let holds = gun.magazine.holds;
+            let (between, reloads) = match gun.loading {
+                Loading::Magazines {
+                    out,
+                    back_in,
+                    slide_forward,
+                } => (0, out + back_in + slide_forward),
+                // One by one, and each shot takes a hand.
+                Loading::Shells { each, pump } => (pump, each * u16::from(holds) + pump),
+            };
+            reach = reach.min(f32::from(speed) * FLIES);
+            recover = recover.max(gun.between_shots).max(between);
+            stalks = Some(Stalks {
+                role: match hunts.role {
+                    Hunting::Sniper => Role::Sniper,
+                    Hunting::Hunter => Role::Hunter,
+                },
+                notices: steps(hunts.notices_ms),
+                hears_shots: (hunts.hears_shots * 100.0).round() as u16,
+                leaves_after: hunts.leaves_after,
+                speed,
+                holds,
+                reloads,
+            });
+        }
         Ok(Kind {
+            stalks,
             body: Body {
                 half_width: self.moves.half_width,
                 height: self.moves.height,
@@ -533,12 +616,12 @@ impl Npc {
             tracks: self.senses.tracks,
             startled: steps(self.senses.startled_ms),
             attack: enemies::Attack {
-                reach: self.attack.reach,
+                reach,
                 wind_up: steps(self.attack.wind_up_ms),
-                recover: steps(self.attack.recover_ms),
-                damage: self.attack.damage,
+                recover,
+                damage: damage.context(of_round)?,
                 limbs,
-                penetration: self.attack.penetration,
+                penetration: penetration.context(of_round)?,
                 hits: self.attack.hits,
                 shots: self.attack.shots,
                 between: steps(self.attack.between_ms),

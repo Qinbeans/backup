@@ -22,13 +22,38 @@ impl Level {
         self.is_open_but(from, to, |_| false)
     }
 
+    /// Whether no ground and nothing that was built is between two places in the open. Trees and
+    /// cars do not matter.
+    pub fn is_open_land(&self, from: Vec3, to: Vec3) -> bool {
+        self.is_open_but(from, to, Block::is_tree)
+    }
+
     /// Whether one can see from one place in the open to another.
     pub fn is_seen(&self, from: Vec3, to: Vec3) -> bool {
         let away = to - from;
         let (direction, most) = (away.normalized(), away.length());
         self.is_open_but(from, to, Block::is_tree)
-            && (self.shapes.iter()).all(|tree| tree.first_hit(from, direction, most).is_none())
+            && self.first_tree(from, direction, most).is_none()
             && (self.hulls.iter()).all(|car| car.first_hit(from, direction, most).is_none())
+    }
+
+    /// The first tree within so many metres: how far away it is hit, and where and what that is.
+    fn first_tree(&self, from: Vec3, direction: Vec3, most: f32) -> Option<(f32, Vec3, Block)> {
+        let mut most = most;
+        let mut nearest = None;
+        for (away, trees) in self.scattered.along(from, direction) {
+            if away > most {
+                break;
+            }
+            for tree in trees {
+                let met = self.shapes[usize::from(*tree)].first_hit(from, direction, most);
+                if let Some(met) = met {
+                    most = met.0;
+                    nearest = Some(met);
+                }
+            }
+        }
+        nearest
     }
 
     fn is_open_but(&self, from: Vec3, to: Vec3, but: impl Fn(Block) -> bool) -> bool {
@@ -49,13 +74,13 @@ impl Level {
 
     /// What stops a shot from `from`, which has to be in the open, along `direction`: the first
     /// block, or a tree or a car as it is drawn. A level is walled in by [`Level::block`], so there always
-    /// is one, but for the sky: what is hit there is air.
+    /// is one, but for the sky and for land that goes on: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
         let mut ray = Ray::new(from, direction);
         let mut distance = 0.0;
         for _ in 0..MOST {
             distance = ray.go_on();
-            let is_gone = direction.y >= 0.0 && self.is_sky(ray.cell);
+            let is_gone = (direction.y >= 0.0 && self.is_sky(ray.cell)) || self.is_beyond(ray.cell);
             let block = self.block(ray.cell);
             if is_gone || (block.stops_shots() && !block.is_tree()) {
                 break;
@@ -63,12 +88,10 @@ impl Level {
         }
         let mut met = None;
         let mut most = distance;
-        for shape in &self.shapes {
-            if let Some((away, normal, block)) = shape.first_hit(from, direction, most) {
-                most = away;
-                let at = from + direction * away;
-                met = Some(Hit { at, normal, block });
-            }
+        if let Some((away, normal, block)) = self.first_tree(from, direction, most) {
+            most = away;
+            let at = from + direction * away;
+            met = Some(Hit { at, normal, block });
         }
         for car in &self.hulls {
             if let Some((away, normal)) = car.first_hit(from, direction, most) {

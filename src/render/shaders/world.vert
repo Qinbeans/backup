@@ -26,8 +26,8 @@ out vec3 place; // in the world, in metres
 
 void main() {
     vec4 at = mvp * vec4(vertexPosition, 1.0);
-    // Behind the eye there is no pixel to snap to.
-    if (wobble > 0.0 && at.w > 0.01) {
+    // Behind the eye there is no pixel to snap to, and somebody far away would shrink to nothing.
+    if (wobble > 0.0 && at.w > 0.01 && at.w < 40.0) {
         vec2 grid = screen / (2.0 * wobble);
         at.xy = floor(at.xy / at.w * grid + 0.5) / grid * at.w;
     }

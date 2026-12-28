@@ -49,6 +49,12 @@ pub enum Block {
     Sand,
     /// Deep water, up to its surface. Nobody gets in.
     Lake,
+    Brick,
+    /// Painted walls of rooms and houses.
+    Plaster,
+    /// What is written over the doors of a town, 4 m wide and a metre high.
+    PoliceSign,
+    GrocerySign,
     /// Nothing that can be seen, where nobody goes: over deep water, and over a cliff. Shots, light
     /// and sight pass.
     Brink,
@@ -119,6 +125,8 @@ impl Block {
             | Self::Rock
             | Self::Asphalt
             | Self::RoadLine
+            | Self::Brick
+            | Self::Plaster
             | Self::Brink => Surface::Concrete,
             Self::Rust
             | Self::SodiumLamp
@@ -127,7 +135,9 @@ impl Block {
             | Self::DeadLamp
             | Self::Machine
             | Self::Pipe
-            | Self::Hazard => Surface::Metal,
+            | Self::Hazard
+            | Self::PoliceSign
+            | Self::GrocerySign => Surface::Metal,
             Self::Crate | Self::Bark | Self::Planks | Self::Roof | Self::Fence => Surface::Wood,
             Self::Grating | Self::Rail => Surface::Grating,
             Self::Tile => Surface::Tile,

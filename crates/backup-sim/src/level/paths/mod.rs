@@ -4,9 +4,19 @@
 //! on a corner is only in the four around it. Where floors are above each other, a corner has
 //! a place to stand on each.
 
+//!
+//! In a large level whoever goes far only knows roughly how: from one square of it to the next. The
+//! exact way is only looked for as far as a few of those.
+
 mod field;
+mod grounds;
+mod net;
+mod regions;
 
 use field::{Field, TOO_FAR};
+use grounds::Grounds;
+use net::Net;
+use regions::Regions;
 
 use super::collision::Body;
 use super::{BLOCK_SIZE, Level};
@@ -29,51 +39,24 @@ const IN_REACH: f32 = 12.0;
 const AROUND: i32 = 12;
 /// So many corners near somebody are tried until there is a place at one.
 const TRIES: usize = 24;
-/// The ways to so many places are remembered, for all who go there.
-const FIELDS: usize = 12;
-
-/// Along x and z, those straight ahead first.
-const BESIDE: [(i32, i32); 8] = [
-    (1, 0),
-    (-1, 0),
-    (0, 1),
-    (0, -1),
-    (1, 1),
-    (1, -1),
-    (-1, 1),
-    (-1, -1),
-];
-/// There is no place there.
-const NONE: u32 = u32::MAX;
-
-/// Somewhere to stand: a corner, and how many blocks it is up.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Place {
-    x: i16,
-    y: i16,
-    z: i16,
-    /// The places one gets to from here, by [`BESIDE`].
-    beside: [u32; 8],
-}
-
-impl Place {
-    fn at(&self) -> Vec3 {
-        Vec3::new(self.x.into(), self.y.into(), self.z.into()) * BLOCK_SIZE
-    }
-}
+/// The ways to so many places are remembered, for all who go there. Whoever looks around goes
+/// somewhere of their own, and there can be many of them.
+const FIELDS: usize = 64;
+/// Whoever goes further than this in a large level, in metres, first goes to a place so many squares
+/// ahead.
+const FAR: f32 = 40.0;
+const SQUARES: usize = 4;
 
 /// Where a kind of body can stand, and how it gets from there to somewhere else.
 #[derive(Clone, Debug)]
 pub struct Paths {
     body: Body,
-    wide: i32,
-    long: i32,
-    /// Those that can be reached from where the player starts, row by row and from the lowest
-    /// up, and for each corner which is its first.
-    places: Vec<Place>,
-    first: Vec<u32>,
+    /// All that can be reached from where the player starts.
+    net: Net,
     fields: Vec<Field>,
     asked: u64,
+    /// Only in a large level.
+    regions: Option<Regions>,
 }
 
 impl Paths {
@@ -82,159 +65,52 @@ impl Paths {
     pub fn new(level: &Level, body: Body) -> Self {
         assert!(body.half_width < BLOCK_SIZE, "too wide to find its way");
         let [wide, _, long] = level.size().map(|n| n + 1);
+        let net = Net::new(&Grounds::new(level, body), [wide, long]);
         let mut paths = Self {
             body,
-            wide,
-            long,
-            places: Vec::new(),
-            first: Vec::new(),
+            net,
             fields: Vec::new(),
             asked: 0,
+            regions: None,
         };
-        let grounds = Grounds::new(level, body);
-        for z in 0..long {
-            for x in 0..wide {
-                paths.first.push(paths.places.len() as u32);
-                paths.places.extend(grounds.places((x, z)));
-            }
-        }
-        paths.first.push(paths.places.len() as u32);
-        paths.join(&grounds);
         // Whoever is too large for where the player starts may be next to it in some corner that
         // they do not get out of. They belong where there is the most room.
         let start = match body.is_stuck(level, level.spawn) {
-            true => paths.in_the_largest(),
+            true => paths.net.in_the_largest(),
             false => paths.nearest(level, level.spawn),
         };
         if let Some(start) = start {
-            paths.keep_what_is_reached_from(start);
+            paths.net.keep_what_is_reached_from(start);
+        }
+        if paths.net.is_large() {
+            paths.regions = Some(Regions::new(&paths.net));
         }
         paths
     }
 
-    /// Those at a corner, by their numbers.
-    fn at_corner(&self, x: i32, z: i32) -> std::ops::Range<usize> {
-        if !(0..self.wide).contains(&x) || !(0..self.long).contains(&z) {
-            return 0..0;
-        }
-        let corner = (z * self.wide + x) as usize;
-        self.first[corner] as usize..self.first[corner + 1] as usize
-    }
-
-    /// Find out for every place where one gets to from there.
-    fn join(&mut self, grounds: &Grounds) {
-        for i in 0..self.places.len() {
-            let from = self.places[i];
-            for (way, (x, z)) in BESIDE.into_iter().take(4).enumerate() {
-                let (x, z) = (i32::from(from.x) + x, i32::from(from.z) + z);
-                let mut there = self.at_corner(x, z);
-                let joined = there.find(|&to| {
-                    let to = &self.places[to];
-                    let high = i32::from(from.y.max(to.y));
-                    // Whoever goes up has to have room above them before that, and back.
-                    (from.y - to.y).abs() <= 1
-                        && grounds.is_free((from.x.into(), from.z.into()), high)
-                        && grounds.is_free((x, z), high)
-                });
-                self.places[i].beside[way] = joined.map_or(NONE, |to| to as u32);
-            }
-        }
-        let after = |places: &[Place], at: u32, way: usize| {
-            let place = places.get(at as usize);
-            place.map_or(NONE, |place| place.beside[way])
-        };
-        for i in 0..self.places.len() {
-            for (way, across) in BESIDE.into_iter().enumerate().skip(4) {
-                // Going across, it must not cut a corner either.
-                let along = usize::from(across.0 < 0);
-                let aside = 2 + usize::from(across.1 < 0);
-                let beside = self.places[i].beside;
-                let to = after(&self.places, beside[along], aside);
-                let other = after(&self.places, beside[aside], along);
-                if to == other
-                    && let Some(there) = self.places.get(to as usize)
-                    && (there.y - self.places[i].y).abs() <= 1
-                {
-                    self.places[i].beside[way] = to;
-                }
-            }
-        }
-    }
-
-    /// One of those from which one gets to the most others.
-    fn in_the_largest(&self) -> Option<usize> {
-        let mut seen = vec![false; self.places.len()];
-        let mut best = (0, None);
-        for start in 0..self.places.len() {
-            if seen[start] {
-                continue;
-            }
-            seen[start] = true;
-            let (mut count, mut open) = (0, vec![start]);
-            while let Some(place) = open.pop() {
-                count += 1;
-                for to in self.places[place].beside {
-                    if let Some(is_seen) = seen.get_mut(to as usize)
-                        && !*is_seen
-                    {
-                        *is_seen = true;
-                        open.push(to as usize);
-                    }
-                }
-            }
-            if count > best.0 {
-                best = (count, Some(start));
-            }
-        }
-        best.1
-    }
-
-    fn keep_what_is_reached_from(&mut self, start: usize) {
-        let field = Field::new(&self.places, start, Vec::new());
-        let mut number = 0;
-        let new: Vec<u32> = field
-            .far
-            .iter()
-            .map(|far| {
-                let reached = *far != TOO_FAR;
-                number += u32::from(reached);
-                if reached { number - 1 } else { NONE }
-            })
-            .collect();
-        // The first that is kept of a corner, or of whatever comes after it.
-        let mut next = number;
-        let mut firsts = vec![number; new.len() + 1];
-        for (first, new) in firsts.iter_mut().zip(&new).rev() {
-            next = if *new == NONE { next } else { *new };
-            *first = next;
-        }
-        for first in &mut self.first {
-            *first = firsts[*first as usize];
-        }
-        let mut old = new.iter();
-        self.places
-            .retain(|_| old.next().is_some_and(|new| *new != NONE));
-        for beside in self.places.iter_mut().flat_map(|place| &mut place.beside) {
-            *beside = new.get(*beside as usize).copied().unwrap_or(NONE);
-        }
-    }
-
     /// Every place to stand at that can be reached.
     pub fn places(&self) -> impl Iterator<Item = Vec3> + '_ {
-        self.places.iter().map(Place::at)
+        self.net.places.iter().map(|place| place.at())
     }
 
     /// The nearest place to stand at, if there is one that near.
     pub fn stands(&self, at: Vec3, near: f32) -> Option<Vec3> {
         let away = |place: &Vec3| (*place - at).length();
-        let all = self.places().filter(|place| away(place) <= near);
+        let [x, z] = [at.x, at.z].map(|n| (n / BLOCK_SIZE).round() as i32);
+        let far = (near / BLOCK_SIZE) as i32 + 1;
+        // Row by row, as they are listed.
+        let corners = (z - far..=z + far).flat_map(|z| (x - far..=x + far).map(move |x| (x, z)));
+        let all = corners.flat_map(|(x, z)| &self.net.places[self.net.at_corner(x, z)]);
+        let all = all
+            .map(|place| place.at())
+            .filter(|place| away(place) <= near);
         all.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
     /// Any place to stand at.
     pub fn anywhere(&self, rng: &mut Rng) -> Option<Vec3> {
-        let any = rng.below(self.places.len() as u32) as usize;
-        self.places.get(any).map(Place::at)
+        let any = rng.below(self.net.places.len() as u32) as usize;
+        self.net.places.get(any).map(|place| place.at())
     }
 
     /// Any place at most so many metres to each side of somebody.
@@ -243,10 +119,9 @@ impl Paths {
         let middle = [near.x, near.z].map(|n| (n / BLOCK_SIZE).round() as i32);
         (0..TRIES).find_map(|_| {
             let [x, z] = middle.map(|n| n - far + rng.below(far as u32 * 2 + 1) as i32);
-            self.places.get(self.at_corner(x, z)).and_then(|all| {
-                let any = rng.below(all.len().max(1) as u32) as usize;
-                all.get(any).map(Place::at)
-            })
+            let all = &self.net.places[self.net.at_corner(x, z)];
+            let any = rng.below(all.len().max(1) as u32) as usize;
+            all.get(any).map(|place| place.at())
         })
     }
 
@@ -282,8 +157,8 @@ impl Paths {
         let mut near: Vec<(f32, usize)> = Vec::new();
         for around in 0..=AROUND {
             for (dx, dz) in ring(around) {
-                for i in self.at_corner(x + dx, z + dz) {
-                    let mut to = self.places[i].at() - at;
+                for i in self.net.at_corner(x + dx, z + dz) {
+                    let mut to = self.net.places[i].at() - at;
                     // Another floor is further off than it looks, most of all one above.
                     to.y *= if to.y > BLOCK_SIZE { 6.0 } else { 1.5 };
                     near.push((to.length(), i));
@@ -295,55 +170,71 @@ impl Paths {
         }
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut close = near.iter().take(4);
-        let reached = close.find(|(_, i)| self.is_clear(level, at, self.places[*i].at()));
+        let reached = close.find(|(_, i)| self.is_clear(level, at, self.net.places[*i].at()));
         reached.or(near.first()).map(|(_, i)| *i)
     }
 
     /// The ways to a place, which are only looked for if nobody went there lately.
-    fn field(&mut self, goal: usize) -> &Field {
+    fn field(&mut self, goal: usize) -> &mut Field {
         self.asked += 1;
         let known = self.fields.iter().position(|field| field.goal == goal);
         let i = known.unwrap_or_else(|| {
-            let mut far = Vec::new();
+            let mut old = None;
             if self.fields.len() >= FIELDS {
                 let oldest = (0..FIELDS).min_by_key(|i| self.fields[*i].asked);
-                far = self.fields.swap_remove(oldest.unwrap_or(0)).far;
+                old = Some(self.fields.swap_remove(oldest.unwrap_or(0)));
             }
-            self.fields.push(Field::new(&self.places, goal, far));
+            self.fields
+                .push(Field::new(self.net.places.len(), goal, old));
             self.fields.len() - 1
         });
         self.fields[i].asked = self.asked;
-        &self.fields[i]
+        &mut self.fields[i]
     }
 
-    /// How far it is to walk from one place to another, in metres.
+    /// How far it is to walk from one place to another, in metres. In a large level that is only
+    /// about right for whatever is far away.
     pub fn far(&mut self, level: &Level, from: Vec3, to: Vec3) -> Option<f32> {
+        let is_far = (to - from).length() > FAR;
         let (from, to) = (self.nearest(level, from)?, self.nearest(level, to)?);
-        let far = self.field(to).far[from];
+        let far = match self.regions.as_mut().filter(|_| is_far) {
+            Some(regions) => regions.far(from, to),
+            None => {
+                self.field(to);
+                let field = self.fields.iter_mut().find(|field| field.goal == to)?;
+                field.from(&self.net, from)
+            }
+        };
         (far != TOO_FAR).then(|| far as f32 * (BLOCK_SIZE / STRAIGHT as f32))
     }
 
     /// Where to walk to in a straight line, to end up at `to`, or as near to it as one can get
     /// on foot. None if one is there, or if there is no way.
     pub fn next(&mut self, level: &Level, from: Vec3, to: Vec3) -> Option<Vec3> {
-        if (to - from).length() < IN_REACH && self.is_wide(level, from, to) {
+        let away = (to - from).length();
+        if away < IN_REACH && self.is_wide(level, from, to) {
             return Some(to);
         }
-        let (start, goal) = (self.nearest(level, from)?, self.nearest(level, to)?);
+        let start = self.nearest(level, from)?;
+        let mut goal = self.nearest(level, to)?;
+        if let Some(regions) = self.regions.as_mut().filter(|_| away > FAR) {
+            goal = regions.ahead(start, goal, SQUARES).unwrap_or(goal);
+        }
         self.field(goal);
-        let field = self.fields.iter().find(|field| field.goal == goal)?;
-        if field.far[start] == TOO_FAR {
+        let field = self.fields.iter_mut().find(|field| field.goal == goal)?;
+        if field.from(&self.net, start) == TOO_FAR {
             return None;
         }
         // Not from corner to corner, but as far ahead as one can go straight.
         let mut way = [start; AHEAD[0] + 1];
         for i in 1..way.len() {
-            let beside = self.places[way[i - 1]].beside.into_iter();
-            let beside = beside.filter_map(|to| Some((*field.far.get(to as usize)?, to)));
-            let nearer = beside.min().filter(|(far, _)| *far < field.far[way[i - 1]]);
+            let beside = self.net.beside(way[i - 1]);
+            let beside = beside.map(|(to, _)| (field.known(to), to));
+            let here = field.known(way[i - 1] as u32);
+            let nearer = beside.min().filter(|(far, _)| *far < here);
             way[i] = nearer.map_or(way[i - 1], |(_, to)| to as usize);
         }
-        let place = |i: usize| self.places[way[i]].at();
+        let place = |i: usize| self.net.places[way[i]].at();
         let away = |at: Vec3| Vec3::new(at.x - from.x, 0.0, at.z - from.z).length();
         let straight = AHEAD.into_iter().map(place);
         let next = straight
@@ -386,69 +277,6 @@ fn fits_along(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
 fn ring(around: i32) -> impl Iterator<Item = (i32, i32)> {
     let all = (-around..=around).flat_map(move |z| (-around..=around).map(move |x| (x, z)));
     all.filter(move |(x, z)| x.abs().max(z.abs()) == around)
-}
-
-/// Which corners have room for a body, by height.
-struct Grounds<'a> {
-    level: &'a Level,
-    /// Blocks that it needs above its feet.
-    high: i32,
-    /// How much room it needs beside its middle, in metres.
-    wide: f32,
-}
-
-impl<'a> Grounds<'a> {
-    fn new(level: &'a Level, body: Body) -> Self {
-        let high = (body.height / BLOCK_SIZE).floor() as i32 + 1;
-        let wide = body.half_width + BESIDE_IT;
-        Self { level, high, wide }
-    }
-
-    /// Whether any of the four blocks around a corner is solid, or a tree is too near.
-    fn is_solid(&self, (x, z): (i32, i32), y: i32) -> bool {
-        let around = [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)];
-        let mut around = around.into_iter();
-        around.any(|(x, z)| self.level.block([x, y, z]).is_solid()) || {
-            let at = Vec3::new(x as f32, y as f32, z as f32) * BLOCK_SIZE;
-            self.level.uprights.near(at).iter().any(|tree| {
-                let (out, apart) = (tree.out_to(at), tree.thick + self.wide);
-                // Half way to the next corner, across a block, one is nearer to it than at both.
-                let nearer = BLOCK_SIZE * BLOCK_SIZE / 2.0;
-                tree.is_beside(at.y, at.y) && out.dot(out) < apart * apart + nearer
-            })
-        }
-    }
-
-    fn is_free(&self, corner: (i32, i32), feet: i32) -> bool {
-        (feet..feet + self.high).all(|y| !self.is_solid(corner, y))
-    }
-
-    fn places(&self, (x, z): (i32, i32)) -> impl Iterator<Item = Place> {
-        let top = self.level.size()[1];
-        let mut free = if self.is_solid((x, z), top) {
-            0
-        } else {
-            self.high
-        };
-        let mut all = Vec::new();
-        // From the top down, counting how much room there is above.
-        for y in (-1..top).rev() {
-            if !self.is_solid((x, z), y) {
-                free += 1;
-                continue;
-            }
-            if free >= self.high {
-                all.push(Place {
-                    x: x as i16,
-                    y: (y + 1) as i16,
-                    z: z as i16,
-                    beside: [NONE; 8],
-                });
-            }
-            free = 0;
-        }
-        all.into_iter().rev()
-    }
 }
 
 #[cfg(test)]

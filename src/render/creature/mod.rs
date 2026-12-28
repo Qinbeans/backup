@@ -1,5 +1,7 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod behind;
+mod distant;
 mod flames;
 mod injuries;
 mod pose;
@@ -25,6 +27,8 @@ use crate::content::looks::Colours;
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::{Npc, Weapon};
 use crate::utils::rotation::Rotation;
+pub use behind::Behind;
+pub use distant::Distant;
 pub use flames::Flames;
 pub use splashes::Splashes;
 

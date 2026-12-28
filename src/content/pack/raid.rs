@@ -1,9 +1,13 @@
 use anyhow::{Context, Result, ensure};
+use backup_sim::raid::MOST_PORTALS;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::file;
 use crate::config::paths;
+
+/// No level is so large that ways out could be further apart, in metres.
+const MOST_APART: f32 = 400.0;
 
 /// `raids/<id>.json`: who comes, and when.
 #[derive(Clone, Debug, Deserialize)]
@@ -15,7 +19,38 @@ pub struct Raid {
     pub waves: Vec<Wave>,
     /// For how long the way out is open after each wave, in seconds.
     pub way_out_s: u32,
+    /// How many of them open then, all at once.
+    #[serde(default = "one")]
+    pub ways_out: usize,
+    /// How far each is from the others at least, in metres, if there is room for that.
+    #[serde(default)]
+    pub ways_apart_m: f32,
     pub flood: Flood,
+    /// Before the first wave nobody comes for so long, in seconds.
+    #[serde(default)]
+    pub quiet_s: u32,
+    /// Those who hunt the player from the beginning, also between the waves.
+    pub roamers: Option<Roamers>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Roamers {
+    pub groups: Vec<Party>,
+    /// Somebody else comes so long after one of them has died, in seconds. If it is 0, nobody does.
+    #[serde(default)]
+    pub again_s: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Party {
+    /// The full ids of npcs.
+    pub of: Vec<String>,
+    /// How many of them there are, and how many of those keep together.
+    pub count: usize,
+    #[serde(default = "one")]
+    pub together: usize,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -44,6 +79,10 @@ pub struct Flood {
     pub every_s: u32,
 }
 
+fn one() -> usize {
+    1
+}
+
 impl Raid {
     /// From `raids/<id>.json` in the core pack.
     pub fn load(id: &str) -> Result<Self> {
@@ -52,8 +91,19 @@ impl Raid {
         let check = || -> Result<()> {
             ensure!(raid.id == id, "id is not the file's name");
             let groups = || raid.waves.iter().flat_map(|wave| &wave.groups);
-            let mut lists = groups().map(|group| &group.of).chain([&raid.flood.of]);
+            let parties = || raid.roamers.iter().flat_map(|roamers| &roamers.groups);
+            let lists = groups().map(|group| &group.of).chain([&raid.flood.of]);
+            let mut lists = lists.chain(parties().map(|party| &party.of));
             ensure!(lists.all(|of| !of.is_empty()), "of: nobody is in it");
+            ensure!(
+                parties().all(|party| party.count > 0 && party.together > 0),
+                "roamers: count or together is 0"
+            );
+            let again = raid.roamers.iter().map(|roamers| roamers.again_s);
+            ensure!(
+                again.chain([raid.quiet_s]).all(|seconds| seconds <= 1000),
+                "again_s and quiet_s have to be up to 1000 seconds"
+            );
             ensure!(groups().all(|group| group.count > 0), "count is 0");
             let waves = raid.waves.iter();
             let times = waves.flat_map(|wave| [wave.every_s, wave.lasts_s]);
@@ -61,6 +111,14 @@ impl Raid {
             ensure!(
                 times.all(|seconds| (1..=3600).contains(&seconds)),
                 "every time has to be from 1 to 3600 seconds"
+            );
+            ensure!(
+                (1..=MOST_PORTALS).contains(&raid.ways_out),
+                "ways_out has to be from 1 to {MOST_PORTALS}"
+            );
+            ensure!(
+                (0.0..=MOST_APART).contains(&raid.ways_apart_m),
+                "ways_apart_m has to be from 0 to {MOST_APART}"
             );
             Ok(())
         };

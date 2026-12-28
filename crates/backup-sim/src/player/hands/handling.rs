@@ -263,6 +263,7 @@ impl Hands {
             events.push(Event::Refused { why });
         }
         self.turn(command, &weapon);
+        self.elevate(command, &weapon, events);
         if self.wound_up && self.strength == Strength::Lying {
             self.wound_up = false;
             events.push(Event::Refused { why: Why::Lying });
@@ -493,6 +494,7 @@ impl Hands {
             round,
             above: (u32::from(weapon.recoil.up) * u32::from(above) / recover) as u16,
             spread: ((hip * (steps - near) + aimed * near) / steps) as u16,
+            zero: self.zero(),
             last,
         })
     }

@@ -1,0 +1,105 @@
+{
+  "_": "See factory.json for what everything means. quiet_s: before the first wave there is nobody but those who hunt. roamers: they are there from the beginning, all over the moor, and between the waves too. together: so many of them keep together. again_s: somebody else comes so long after one has died. ways_out: how many open at once, ways_apart_m: how far from each other at least.",
+  "id": "moor",
+  "quiet_s": 90,
+  "roamers": {
+    "groups": [
+      {"of": ["core:sniper"], "count": 7},
+      {"of": ["core:hunter"], "count": 6, "together": 2},
+      {"of": ["core:hunter"], "count": 2}
+    ],
+    "again_s": 200
+  },
+  "waves": [
+    {
+      "groups": [
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 6},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}
+      ],
+      "together": 3, "every_s": 12, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5}
+      ],
+      "together": 3, "every_s": 12, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 7},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5}
+      ],
+      "together": 4, "every_s": 10, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 10},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
+      ],
+      "together": 5, "every_s": 10, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:crawler"], "count": 6},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3}
+      ],
+      "together": 5, "every_s": 9, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 6},
+        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5}
+      ],
+      "together": 7, "every_s": 9, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 8},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5},
+        {"of": ["core:hunter"], "count": 2}
+      ],
+      "together": 7, "every_s": 8, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:crawler"], "count": 8},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4}
+      ],
+      "together": 8, "every_s": 7, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 6},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 8},
+        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:hunter"], "count": 2}
+      ],
+      "together": 10, "every_s": 7, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5},
+        {"of": ["core:crawler"], "count": 6},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4}
+      ],
+      "together": 11, "every_s": 6, "lasts_s": 300
+    }
+  ],
+  "way_out_s": 240,
+  "ways_out": 3,
+  "ways_apart_m": 220,
+  "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:raider_a", "core:raider_b", "core:raider_c"], "every_s": 5}
+}

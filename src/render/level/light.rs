@@ -1,8 +1,8 @@
 //! Light worked out once, at the corners of tiles, as the PS1 did. Walls stop it.
 
-use std::ops::Range;
 use std::thread;
 
+use backup_sim::level::cells::Cells;
 use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
@@ -18,7 +18,7 @@ pub const GREEN: [f32; 3] = [0.75, 1.7, 0.95];
 const HALF: f32 = 2.2;
 const ENDS: f32 = 14.0;
 /// How many threads look for what the lamps reach.
-const THREADS: i32 = 8;
+const THREADS: usize = 12;
 
 /// Nothing that throws a shadow is further off than this, in metres.
 const MOON_FAR: f32 = 26.0;
@@ -47,54 +47,55 @@ impl Lamp {
 /// All the lamps in a level, and where each of them can be seen from.
 pub struct Lights {
     lamps: Vec<Lamp>,
-    size: Cell,
-    /// For each cell of the level where its lamps are in the list after it. The lamps of the
-    /// next one come right after them. Solid cells have none, and are marked.
-    first: Vec<u32>,
-    seen: Vec<u16>,
-    solid: Vec<bool>,
+    /// For each cell of the level which of the lists after it has its lamps. The first is empty.
+    which: Cells<u32>,
+    seen: Vec<Vec<u16>>,
+    level: Level,
     /// What comes from everywhere.
     around: [f32; 3],
     /// And how much of that gets into rooms, and what there is where none does.
     day: Option<(Daylight, [f32; 3])>,
     /// What comes from the sky, and what stands in its way.
-    moon: Option<(Moon, Level)>,
+    moon: Option<Moon>,
 }
 
 impl Lights {
     pub fn of(level: &Level, air: &Air) -> Self {
         let lamps = lamps(level);
-        let size = level.size();
+        // Most cubes of a large level are far from any lamp.
+        let near = level.cubes().filter_map(|(low, end, _)| {
+            let near = |lamp: &Lamp| away([low, end], lamp.position) < ENDS + BLOCK_SIZE;
+            let near = (0u16..).zip(&lamps).filter(|(_, lamp)| near(lamp));
+            let near: Vec<u16> = near.map(|(i, _)| i).collect();
+            (!near.is_empty()).then_some((low, end, near))
+        });
+        let near: Vec<_> = near.collect();
         let mut lights = Self {
             lamps,
-            size,
-            first: vec![0],
-            seen: Vec::new(),
+            which: Cells::filled(level.size(), 0),
+            seen: vec![Vec::new()],
+            level: level.clone(),
             around: air.light,
             day: air.inside.map(|inside| (Daylight::of(level), inside.light)),
-            moon: air
-                .moon
-                .filter(|_| level.has_sky)
-                .map(|moon| (moon, level.clone())),
-            solid: level.blocks().map(|(_, b)| b.stops_sight()).collect(),
+            moon: air.moon.filter(|_| level.has_sky),
         };
-        // Layer by layer, as that is how the cells are counted.
-        let layers = |part: i32| part * size[1] / THREADS..(part + 1) * size[1] / THREADS;
         let parts: Vec<_> = thread::scope(|scope| {
-            let look = |part| {
-                let lamps = &lights.lamps;
-                scope.spawn(move || seen_from(level, lamps, layers(part)))
+            let look = |near: &'_ [Near]| {
+                let (near, lamps) = (near.to_vec(), &lights.lamps);
+                scope.spawn(move || seen_from(level, lamps, &near))
             };
-            let looking: Vec<_> = (0..THREADS).map(look).collect();
+            let each = near.len().div_ceil(THREADS).max(1);
+            let looking: Vec<_> = near.chunks(each).map(look).collect();
             let done = looking.into_iter().map(|one| one.join());
-            done.map(|part| part.unwrap_or_default()).collect()
+            done.flat_map(|part| part.unwrap_or_else(|why| std::panic::resume_unwind(why)))
+                .collect()
         });
-        for (counts, seen) in parts {
-            for count in counts {
-                let last = lights.first[lights.first.len() - 1];
-                lights.first.push(last + count);
+        for (cell, seen) in parts {
+            // Those beside each other mostly see the same.
+            if lights.seen.last() != Some(&seen) {
+                lights.seen.push(seen);
             }
-            lights.seen.extend(seen);
+            lights.which.set(cell, lights.seen.len() as u32 - 1);
         }
         lights
     }
@@ -112,7 +113,7 @@ impl Lights {
     fn lit(&self, point: Vec3, normal: Vec3, has_shadows: bool) -> [f32; 3] {
         let lamps = self.lamps(point, normal);
         let around = self.around(point);
-        let Some((moon, level)) = &self.moon else {
+        let Some(moon) = &self.moon else {
             return std::array::from_fn(|i| around[i] + lamps[i]);
         };
         let from = moon.towards();
@@ -120,7 +121,7 @@ impl Lights {
         // What it lies on is no shadow.
         let start = point + normal * 0.06;
         let is_lit =
-            facing > 0.0 && (!has_shadows || level.is_open(start, start + from * MOON_FAR));
+            facing > 0.0 && (!has_shadows || self.level.is_open(start, start + from * MOON_FAR));
         let strength = if is_lit { facing } else { 0.0 };
         // There is more light above than below.
         let open = 0.8 + 0.2 * normal.y;
@@ -151,48 +152,54 @@ impl Lights {
             let cell: Cell = std::array::from_fn(|i| low[i] + away[i]);
             let near = |i: usize| 1.0 - (at[i] - cell[i] as f32).abs();
             let much = near(0) * near(1) * near(2);
-            let Some(index) = self.index(cell).filter(|_| much > 0.0) else {
+            let which = self.which.get(cell).filter(|_| much > 0.0);
+            let Some(which) = which.filter(|_| !self.level.block(cell).stops_sight()) else {
                 continue;
             };
-            if self.solid[index] {
-                continue;
-            }
             share += much;
-            let seen = self.first[index] as usize..self.first[index + 1] as usize;
-            for lamp in &self.seen[seen] {
+            for lamp in &self.seen[which as usize] {
                 let light = self.lamps[usize::from(*lamp)].at(point, normal);
                 sum = std::array::from_fn(|i| sum[i] + light[i] * much);
             }
         }
         sum.map(|channel| channel / f32::max(share, 1e-6))
     }
-
-    fn index(&self, [x, y, z]: Cell) -> Option<usize> {
-        let [sx, sy, sz] = self.size;
-        let inside = (0..sx).contains(&x) && (0..sy).contains(&y) && (0..sz).contains(&z);
-        inside.then(|| ((y * sz + z) * sx + x) as usize)
-    }
 }
 
-/// How many lamps each cell of some layers sees, and which.
-fn seen_from(level: &Level, lamps: &[Lamp], layers: Range<i32>) -> (Vec<u32>, Vec<u16>) {
-    let [sx, _, sz] = level.size();
-    let (mut counts, mut seen) = (Vec::new(), Vec::new());
-    for y in layers {
-        for (z, x) in (0..sz).flat_map(|z| (0..sx).map(move |x| (z, x))) {
-            let before = seen.len();
-            if !level.block([x, y, z]).stops_sight() {
-                let middle = middle([x, y, z]);
-                let near = (0u16..).zip(lamps).filter(|(_, lamp)| {
-                    (lamp.position - middle).length() < ENDS + BLOCK_SIZE
-                        && level.is_open(middle, lamp.position)
-                });
-                seen.extend(near.map(|(i, _)| i));
+/// A cube of cells from the lowest to the end of it, and the lamps that may reach it.
+type Near = (Cell, Cell, Vec<u16>);
+
+/// How far a place is from a cube of cells.
+fn away([low, end]: [Cell; 2], at: Vec3) -> f32 {
+    let off = |i: usize| {
+        let [low, end] = [low[i], end[i]].map(|n| n as f32 * BLOCK_SIZE);
+        (low - at[i]).max(at[i] - end).max(0.0)
+    };
+    Vec3::new(off(0), off(1), off(2)).length()
+}
+
+/// The lamps that each cell of some cubes sees, for those that see any.
+fn seen_from(level: &Level, lamps: &[Lamp], cubes: &[Near]) -> Vec<(Cell, Vec<u16>)> {
+    let mut all = Vec::new();
+    for (low, end, near) in cubes {
+        let rows = (low[1]..end[1]).flat_map(|y| (low[2]..end[2]).map(move |z| (y, z)));
+        for cell in rows.flat_map(|(y, z)| (low[0]..end[0]).map(move |x| [x, y, z])) {
+            if level.block(cell).stops_sight() {
+                continue;
             }
-            counts.push((seen.len() - before) as u32);
+            let middle = middle(cell);
+            let seen = near.iter().copied().filter(|lamp| {
+                let lamp = &lamps[usize::from(*lamp)];
+                (lamp.position - middle).length() < ENDS + BLOCK_SIZE
+                    && level.is_open(middle, lamp.position)
+            });
+            let seen: Vec<u16> = seen.collect();
+            if !seen.is_empty() {
+                all.push((cell, seen));
+            }
         }
     }
-    (counts, seen)
+    all
 }
 
 fn middle([x, y, z]: Cell) -> Vec3 {
@@ -233,10 +240,12 @@ pub fn dying(level: &Level) -> Vec<Vec3> {
 /// The blocks of a kind, those together that touch.
 fn groups(level: &Level, is_one: impl Fn(Block) -> bool) -> Vec<Vec<Cell>> {
     let mut left: Vec<Cell> = level
-        .blocks()
+        .filled_blocks()
         .filter(|(_, block)| is_one(*block))
         .map(|(cell, _)| cell)
         .collect();
+    // Row by row, whatever cubes they are in.
+    left.sort_unstable_by_key(|[x, y, z]| [*y, *z, *x]);
     let mut groups = Vec::new();
     while let Some(first) = left.pop() {
         let mut group = vec![first];

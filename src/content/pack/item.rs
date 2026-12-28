@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
+use backup_sim::player::APART;
 use backup_sim::{STEP_RATE, health, player};
 use serde::Deserialize;
 use serde_json::Value;
@@ -357,6 +358,8 @@ pub struct Dot {
     /// and not a glass to look past.
     #[serde(default)]
     pub zoom: Vec<f32>,
+    /// How far off a scope can be set for, in metres. Without it, it stays as it is.
+    pub ranges_to_m: Option<u16>,
 }
 
 /// One of the things that a sight can show.
@@ -396,6 +399,11 @@ impl Dot {
     /// How many ways there are to set it.
     pub fn settings(&self) -> usize {
         self.sets.len().max(self.zoom.len())
+    }
+
+    /// For how many distances it can be set.
+    pub fn ranges(&self) -> u8 {
+        self.ranges_to_m.map_or(1, |to| (to / APART) as u8)
     }
 
     /// What it shows when it is set in this way.
@@ -466,6 +474,12 @@ impl Dot {
         ensure!(
             self.zoom.iter().all(|zoom| (1.0..=12.0).contains(zoom)),
             "dot: zoom is from 1 to 12"
+        );
+        ensure!(
+            self.ranges_to_m.is_none_or(|to| self.is_scope()
+                && (2 * APART..=1000).contains(&to)
+                && to % APART == 0),
+            "dot: ranges_to_m is only for a scope, and from 100 to 1000 in steps of {APART}"
         );
         ensure!(
             self.zoom.is_sorted(),

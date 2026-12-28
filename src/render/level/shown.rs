@@ -1,7 +1,10 @@
 //! What of a level is drawn in a frame: not what is behind the eye, or lost in the fog.
 
+use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Color, Mesh3D};
+use beam::{Color, Manager, Mesh3D};
+
+use super::outdoors::land::Near;
 
 /// How often a dying lamp decides whether it is on, in a second.
 const TRIES: f32 = 14.0;
@@ -56,6 +59,8 @@ pub(super) struct Chunk {
     pub middle: Vec3,
     pub reach: f32,
     pub is_shown: bool,
+    /// Something else is drawn in its place.
+    pub is_near: bool,
 }
 
 /// A level that has been added to a camera.
@@ -67,13 +72,37 @@ pub struct Shown {
     pub(super) lamps: Vec<Vec3>,
     /// The windows of cars, each with the number of the car.
     pub(super) panes: Vec<(usize, Mesh3D)>,
+    /// The ground of a large level around the eye, and which squares of it the first chunks are.
+    pub(super) land: Option<(Near, Vec<[i32; 2]>)>,
 }
 
 impl Shown {
+    /// Whoever looks is here now. In a large level that changes what is drawn as it is.
+    pub fn follow(&mut self, eye: Vec3, manager: &Manager) -> Result<()> {
+        if let Some((near, _)) = &mut self.land
+            && near.follow(eye, manager)?
+        {
+            self.leave_out_what_is_near();
+        }
+        Ok(())
+    }
+
+    pub(super) fn leave_out_what_is_near(&mut self) {
+        let Some((near, squares)) = &self.land else {
+            return;
+        };
+        for (chunk, square) in self.chunks.iter_mut().zip(squares) {
+            chunk.is_near = near.has(*square);
+        }
+    }
+
     /// Draw what can be seen from now on.
     pub fn see(&mut self, sight: &Sight) {
+        if let Some((near, _)) = &mut self.land {
+            near.see(sight);
+        }
         for chunk in &mut self.chunks {
-            let is_shown = sight.has(chunk.middle, chunk.reach);
+            let is_shown = !chunk.is_near && sight.has(chunk.middle, chunk.reach);
             if is_shown != chunk.is_shown {
                 chunk.is_shown = is_shown;
                 chunk

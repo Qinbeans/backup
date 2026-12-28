@@ -1,10 +1,12 @@
 //! The way out: a green oval that turns in itself, with words above it.
 
+mod shaft;
+
 use std::f32::consts::TAU;
 
 use anyhow::Result;
 use backup_sim::STEP;
-use backup_sim::raid::{PORTAL_HIGH, PORTAL_WARNS, PORTAL_WIDE, Portal};
+use backup_sim::raid::{MOST_PORTALS, PORTAL_HIGH, PORTAL_WARNS, PORTAL_WIDE, Portal};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
@@ -12,6 +14,7 @@ use super::shaders::WorldShader;
 use super::view::vector;
 use super::voxel::Shade;
 use super::voxel::boxes::{self, Part};
+use shaft::Shaft;
 
 /// "Dare to leave."
 const WORDS: &str = "EXIRE AUDE";
@@ -37,7 +40,14 @@ const GLOW: [f32; 3] = [0.16, 1.5, 0.34];
 const RIM: Shade = [96, 220, 44];
 const INSIDE: Shade = [12, 104, 12];
 
-pub struct Gate {
+/// As many as can be open at once.
+pub struct Gates {
+    gates: Vec<Gate>,
+    /// Over each of them, if there is more than one.
+    shafts: Vec<Shaft>,
+}
+
+struct Gate {
     rim: Mesh3D,
     inside: Vec<Mesh3D>,
     words: Mesh3D,
@@ -110,10 +120,78 @@ fn oval() -> (Vec<Part>, Vec<Vec<Part>>) {
     (rim, inside)
 }
 
+impl Gates {
+    pub fn new(
+        count: usize,
+        camera: &Camera3D,
+        shader: &WorldShader,
+        manager: &Manager,
+    ) -> Result<Self> {
+        let gates = (0..count).map(|number| Gate::new(number, camera, shader, manager));
+        let shafts = (0..count).filter(|_| count > 1).map(|number| {
+            let name = format!("over way out {number}");
+            Shaft::new(&name, camera, shader, manager)
+        });
+        Ok(Self {
+            gates: gates.collect::<Result<_>>()?,
+            shafts: shafts.collect::<Result<_>>()?,
+        })
+    }
+
+    /// Returns how brightly the nearest lights a place: how much red, green and blue.
+    pub fn show(
+        &self,
+        portals: &[Option<Portal>; MOST_PORTALS],
+        eye: Vec3,
+        shader: &WorldShader,
+    ) -> [f32; 3] {
+        let mut nearest = (f32::INFINITY, Vec3::ZERO, [0.0; 3]);
+        for (i, gate) in self.gates.iter().enumerate() {
+            let portal = portals.get(i).and_then(Option::as_ref);
+            let shown = gate.show(portal, eye);
+            if let Some(shaft) = self.shafts.get(i) {
+                match portal.filter(|portal| !portal.is_taken) {
+                    Some(portal) => {
+                        let since = portal.since as f32 * STEP;
+                        shaft.show(portal.position, eye, since, brightness(portal));
+                    }
+                    None => shaft.hide(),
+                }
+            }
+            if let Some((middle, glow)) = shown {
+                let away = (eye - middle).length();
+                if away < nearest.0 {
+                    nearest = (away, middle, glow);
+                }
+            }
+        }
+        // There is room for the light of one of them, and the others are far from it.
+        let (away, middle, glow) = nearest;
+        shader.glow(middle, glow);
+        if away.is_infinite() {
+            return [0.0; 3];
+        }
+        glow.map(|much| much / (1.0 + away * away * 0.5))
+    }
+}
+
+/// How bright one is, from 0 to 1: it comes on, and flickers faster and faster towards the end.
+fn brightness(portal: &Portal) -> f32 {
+    let (since, left) = (portal.since as f32 * STEP, portal.left as f32 * STEP);
+    let dying = 1.0 - (left / CLOSES).min(1.0);
+    let blinks = (dying * dying * 60.0).sin().abs() * dying * 0.7;
+    (since / OPENS).min(1.0) * (left / OPENS).min(1.0) * (1.0 - blinks)
+}
+
 impl Gate {
-    pub fn new(camera: &Camera3D, shader: &WorldShader, manager: &Manager) -> Result<Self> {
+    fn new(
+        number: usize,
+        camera: &Camera3D,
+        shader: &WorldShader,
+        manager: &Manager,
+    ) -> Result<Self> {
         let add = |name: &str, parts: &[Part], voxel| -> Result<Mesh3D> {
-            let name = format!("the way out: {name}");
+            let name = format!("way out {number}: {name}");
             let mesh = boxes::closed(parts, voxel).upload()?;
             let mesh = Mesh3D::new(manager, &name, &name, mesh, vector(Vec3::ZERO));
             mesh.set_shader(&shader.shader);
@@ -131,21 +209,14 @@ impl Gate {
         })
     }
 
-    /// Returns how brightly it lights a place: how much red, green and blue.
-    pub fn show(&self, portal: Option<&Portal>, eye: Vec3, shader: &WorldShader) -> [f32; 3] {
+    /// Returns where its middle is and how it lights what is around it, if it is there.
+    fn show(&self, portal: Option<&Portal>, eye: Vec3) -> Option<(Vec3, [f32; 3])> {
         let all = [&self.rim, &self.words].into_iter().chain(&self.inside);
         all.for_each(|mesh| mesh.set_active(portal.is_some()));
-        let Some(portal) = portal else {
-            shader.glow(Vec3::ZERO, [0.0; 3]);
-            return [0.0; 3];
-        };
+        let portal = portal?;
         let since = portal.since as f32 * STEP;
         let time = (since * POSES).floor() / POSES;
-        let left = portal.left as f32 * STEP;
-        // Faster and faster towards the end.
-        let dying = 1.0 - (left / CLOSES).min(1.0);
-        let blinks = (dying * dying * 60.0).sin().abs() * dying * 0.7;
-        let bright = (since / OPENS).min(1.0) * (left / OPENS).min(1.0) * (1.0 - blinks);
+        let bright = brightness(portal);
         let middle = portal.position + Vec3::new(0.0, FLOATS + PORTAL_HIGH / 2.0, 0.0);
         let turned = f32::from(portal.facing.0) * 360.0 / 65536.0;
         // The words are for whoever looks, from either side.
@@ -172,9 +243,7 @@ impl Gate {
         self.words.set_position(vector(middle + above));
         self.words.set_euler(0.0, words, 0.0);
         self.words.set_tint(color([flicker; 3]));
-        let glow = GLOW.map(|much| much * bright * flicker);
-        shader.glow(middle, glow);
-        glow.map(|much| much / (1.0 + away.dot(away) * 0.5))
+        Some((middle, GLOW.map(|much| much * bright * flicker)))
     }
 }
 

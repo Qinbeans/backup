@@ -165,6 +165,7 @@ mod tests {
         chamber: false,
         adjust: false,
         turn: 0,
+        elevate: 0,
         fold: false,
         strike: false,
         weapon: 0,

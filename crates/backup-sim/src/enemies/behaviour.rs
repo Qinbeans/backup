@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Friends};
+use super::{Attack, Enemy, Friends, Trail};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
@@ -19,7 +19,7 @@ const LOOKS_AGAIN: u64 = 10;
 /// How near counts as being there, in metres.
 const THERE: f32 = 0.12;
 /// Whoever is not at some place after so many steps goes somewhere else.
-const GIVES_UP: u16 = 2400;
+pub(super) const GIVES_UP: u16 = 2400;
 /// Steps for which it still knows where somebody went who is out of sight.
 pub(super) const REMEMBERS: u16 = 50;
 /// The least and the most it stands around.
@@ -73,6 +73,9 @@ pub enum Mood {
     Charging,
     /// It ran into a wall.
     Dazed,
+    /// Looks for somebody from where it stands, and comes nearer quietly.
+    Searching,
+    Stalking,
 }
 
 /// Where it is and what time it is.
@@ -80,6 +83,7 @@ pub(crate) struct Around<'a> {
     pub level: &'a Level,
     pub paths: &'a mut Paths,
     pub friends: Friends<'a>,
+    pub trail: &'a Trail,
     pub seed: u64,
     pub step: u64,
 }
@@ -88,7 +92,7 @@ pub(crate) struct Around<'a> {
 const CHEST: f32 = 2.0 / 3.0;
 
 /// What it aims at.
-fn aim(player: &Player) -> Vec3 {
+pub(super) fn aim(player: &Player) -> Vec3 {
     player.position + Vec3::new(0.0, player.eyes * CHEST, 0.0)
 }
 
@@ -129,6 +133,9 @@ impl Enemy {
         }
         self.flinching = self.flinching.saturating_sub(1);
         self.rests = self.rests.saturating_sub(1);
+        if let Some(stalks) = self.kind.stalks {
+            return self.stalk_on(&stalks, around, player, events);
+        }
         let at = self.position;
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
@@ -145,10 +152,7 @@ impl Enemy {
             true => REMEMBERS,
             false => self.knows.saturating_sub(1),
         };
-        // Each has chances of its own.
-        let own = u64::from(self.number) << 40;
-        let mut rng =
-            Rng::new(Rng::new(around.seed ^ 0x0045_4e45_4d59).next_u64() ^ around.step ^ own);
+        let mut rng = self.chances(around);
         match self.mood {
             Mood::Standing | Mood::Roaming if sees || hears => {
                 self.goal = player.position;
@@ -209,7 +213,7 @@ impl Enemy {
                 } else if self.kind.attack.hits.is_some() && !sees {
                     // Whoever gets behind something in time is not shot at.
                     self.become_(Mood::Hunting);
-                } else if let Some(hits) = self.kind.attack.hits {
+                } else if self.kind.attack.hits.is_some() {
                     let Attack {
                         wind_up,
                         between,
@@ -223,7 +227,7 @@ impl Enemy {
                         if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
-                        return self.shoot(around, hits, player, &mut rng, events);
+                        return self.shoot(around, player, &mut rng, events);
                     }
                 } else if self.since >= self.kind.attack.wind_up {
                     events.push(did(Did::Swung));
@@ -280,18 +284,25 @@ impl Enemy {
                     self.become_(Mood::Hunting);
                 }
             }
-            Mood::Dead => {}
+            // Only whoever hunts does this.
+            Mood::Searching | Mood::Stalking | Mood::Dead => {}
         }
         None
     }
 
+    /// Each has chances of its own.
+    pub(super) fn chances(&self, around: &Around) -> Rng {
+        let own = u64::from(self.number) << 40;
+        Rng::new(Rng::new(around.seed ^ 0x0045_4e45_4d59).next_u64() ^ around.step ^ own)
+    }
+
     /// Where its shots come from.
-    fn muzzle(&self) -> Vec3 {
+    pub(super) fn muzzle(&self) -> Vec3 {
         self.position + Vec3::new(0.0, self.kind.eyes - 0.2, 0.0)
     }
 
     /// Whether a friend is between it and a player whom it would shoot at or burn.
-    fn is_blocked(&self, around: &Around, player: &Player) -> bool {
+    pub(super) fn is_blocked(&self, around: &Around, player: &Player) -> bool {
         let Attack { hits, spray, .. } = self.kind.attack;
         if hits.is_none() && spray.is_none() {
             return false;
@@ -306,60 +317,86 @@ impl Enemy {
     fn shoot(
         &self,
         around: &mut Around,
-        hits: u8,
         player: &Player,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         let from = self.muzzle();
         let to = aim(player) - from;
-        // Half as many from as far as it shoots, and of those half at somebody who runs.
-        let far = (to.length() / self.kind.attack.reach).min(1.0);
-        let mut chance = f32::from(hits) * (1.0 - far * 0.5) * player.shows();
+        let mut chance = self.good(to.length(), player);
         if player.velocity.length() > 1.0 {
             chance *= 0.5;
-        }
-        let arms = self.broken_arms();
-        chance *= SHAKES[arms];
-        if self.heaves() {
-            chance *= HEAVES;
-        }
-        if self.is_shaken() {
-            chance *= DAZES;
         }
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             if around.friends.hit(self, from, to.normalized(), to.length()) {
                 return None;
             }
-            return Some(Blow {
-                region: match rng.below(12) {
-                    0 => Region::Head,
-                    1..=6 => Region::Torso,
-                    7..=9 => Region::Arms,
-                    _ => Region::Legs,
-                },
-                chance: rng.below(100),
-                damage: self.kind.attack.damage,
-                penetration: self.kind.attack.penetration,
-                how: Harm::Shot,
-            });
+            return Some(self.wound(rng));
         }
-        // Past the shoulder, or over the head.
-        let ahead = to.normalized();
+        self.miss(around, from, to.normalized(), 1.0, rng, events);
+        None
+    }
+
+    /// How many of a hundred shots hit somebody so far away who stands still: half as many from as
+    /// far as it shoots.
+    pub(super) fn good(&self, far: f32, player: &Player) -> f32 {
+        let Attack { hits, reach, .. } = self.kind.attack;
+        let far = (far / reach).min(1.0);
+        let mut chance = f32::from(hits.unwrap_or(0)) * (1.0 - far * 0.5) * player.shows();
+        chance *= SHAKES[self.broken_arms()];
+        if self.heaves() {
+            chance *= HEAVES;
+        }
+        if self.is_shaken() {
+            chance *= DAZES;
+        }
+        chance
+    }
+
+    /// What a shot does that hits.
+    pub(super) fn wound(&self, rng: &mut Rng) -> Blow {
+        Blow {
+            region: match rng.below(12) {
+                0 => Region::Head,
+                1..=6 => Region::Torso,
+                7..=9 => Region::Arms,
+                _ => Region::Legs,
+            },
+            chance: rng.below(100),
+            damage: self.kind.attack.damage,
+            penetration: self.kind.attack.penetration,
+            how: Harm::Shot,
+        }
+    }
+
+    /// A shot goes past the shoulder, or over the head. `near` is how much of the way aside it
+    /// takes, from 0 to 1.
+    pub(super) fn miss(
+        &self,
+        around: &mut Around,
+        from: Vec3,
+        ahead: Vec3,
+        near: f32,
+        rng: &mut Rng,
+        events: &mut Vec<Event>,
+    ) {
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
-        let wilder = if self.is_shaken() { 2 } else { arms };
+        let wilder = if self.is_shaken() {
+            2
+        } else {
+            self.broken_arms()
+        };
         let aside = aside * WILDER[wilder];
         let aside = if rng.below(2) == 0 { aside } else { -aside };
         let up = rng.below(100) as f32 * 0.001;
-        let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
+        let past = (ahead + side * (aside * near) + Vec3::new(0.0, up * near, 0.0)).normalized();
         let hit = around.level.first_hit(from, past);
         let is_caught = (around.friends).hit(self, from, past, (hit.at - from).length());
         if !is_caught && hit.block.is_solid() {
             events.push(Event::Struck { hit });
         }
-        None
     }
 
     /// Of a dead one it does not matter.
@@ -393,7 +430,7 @@ impl Enemy {
     }
 
     /// Turn towards a place, as far as it can in one step.
-    fn turn_to(&mut self, at: Vec3) {
+    pub(super) fn turn_to(&mut self, at: Vec3) {
         self.turn_by(at, self.kind.turns);
     }
 
@@ -446,7 +483,7 @@ impl Enemy {
     }
 
     /// Walk towards the goal. Returns whether it is there, or cannot get any nearer.
-    fn go(&mut self, around: &mut Around, speed: f32, events: &mut Vec<Event>) -> bool {
+    pub(super) fn go(&mut self, around: &mut Around, speed: f32, events: &mut Vec<Event>) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
         let left = self.goal - self.position;
         if flat(left).length() < THERE && left.y.abs() < BLOCK_SIZE {

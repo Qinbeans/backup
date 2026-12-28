@@ -39,6 +39,8 @@ pub struct Settings {
     pub map: maps::Id,
     /// How often it was said how a sight is set.
     pub sight_hints: u8,
+    /// The same for how a scope is set for a distance.
+    pub range_hints: u8,
 }
 
 impl Default for Settings {
@@ -60,6 +62,7 @@ impl Default for Settings {
             keys: Bindings::default(),
             map: maps::Id::FIRST,
             sight_hints: 0,
+            range_hints: 0,
         }
     }
 }
@@ -87,6 +90,7 @@ impl Settings {
             keys: self.keys,
             map: self.map,
             sight_hints: self.sight_hints,
+            range_hints: self.range_hints,
         }
     }
 

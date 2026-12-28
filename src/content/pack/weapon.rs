@@ -521,6 +521,10 @@ impl Weapon {
                 .values()
                 .find_map(|item| Some(item.dot.as_ref()?.settings() as u8))
                 .unwrap_or(1),
+            ranges: fitted
+                .values()
+                .find_map(|item| Some(item.dot.as_ref()?.ranges()))
+                .unwrap_or(1),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
             grip: 0,
@@ -784,7 +788,7 @@ mod tests {
                 slows: round.slows,
             };
             for (metres, drop) in [100.0, 300.0, 500.0].into_iter().zip(drops) {
-                let found = -100.0 * flight.above_line(metres);
+                let found = -100.0 * flight.above_line(backup_sim::raid::ZERO, metres);
                 let near = 1.0 + 0.05 * drop as f32;
                 assert!(
                     (found - drop as f32).abs() < near,

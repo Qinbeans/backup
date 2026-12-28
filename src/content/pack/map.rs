@@ -174,12 +174,15 @@ impl Default for Air {
     }
 }
 
+/// Nothing is drawn further off than this, in metres.
+const FURTHEST: f32 = 500.0;
+
 impl Fog {
     fn check(&self) -> Result<()> {
         let Self { from, to, .. } = *self;
         ensure!(
-            0.0 <= from && from < to && to <= 200.0,
-            "fog has to begin before it hides everything, within 200 metres"
+            0.0 <= from && from < to && to <= FURTHEST,
+            "fog has to begin before it hides everything, within {FURTHEST} metres"
         );
         Ok(())
     }

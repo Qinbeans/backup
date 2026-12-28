@@ -98,6 +98,10 @@ pub enum Event {
     SightSet {
         setting: u8,
     },
+    /// The scope of the weapon that is out is set for so many metres now.
+    Ranged {
+        metres: u16,
+    },
     /// The player was hit, by an enemy at this place.
     Hurt {
         who: u8,

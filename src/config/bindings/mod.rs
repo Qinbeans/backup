@@ -32,6 +32,8 @@ pub enum Action {
     Chamber,
     FireMode,
     Sight,
+    Further,
+    Nearer,
     Fold,
     Light,
     FirstGun,
@@ -86,7 +88,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 27] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -106,6 +108,8 @@ impl Action {
         Self::Chamber,
         Self::FireMode,
         Self::Sight,
+        Self::Further,
+        Self::Nearer,
         Self::Fold,
         Self::Light,
         Self::FirstGun,
@@ -136,6 +140,8 @@ impl Action {
             Self::Chamber => "Open chamber",
             Self::FireMode => "Fire mode",
             Self::Sight => "Set sight",
+            Self::Further => "Range up",
+            Self::Nearer => "Range down",
             Self::Fold => "Fold stock",
             Self::Light => "Light or laser",
             Self::FirstGun => "First gun",
@@ -166,6 +172,8 @@ impl Action {
             Self::Chamber => Bind::with_control(84),
             Self::FireMode => Bind::key(66), // B
             Self::Sight => Bind::key(88),    // X
+            Self::Further => Bind::key(266), // Page Up
+            Self::Nearer => Bind::key(267),  // Page Down
             Self::Fold => Bind::with_control(70),
             Self::Light => Bind::key(67),      // C
             Self::FirstGun => Bind::key(49),   // 1
@@ -229,7 +237,8 @@ impl From<BTreeMap<String, String>> for Bindings {
     fn from(mut names: BTreeMap<String, String>) -> Self {
         let sight = Action::Sight.label();
         // From before there was melee, whose usual key is the one that the sight had.
-        let is_old = !names.is_empty() && !names.contains_key(Action::Melee.label());
+        let is_there = !names.is_empty();
+        let is_old = is_there && !names.contains_key(Action::Melee.label());
         if is_old && names.get(sight).is_some_and(|name| name == SIGHT_BEFORE) {
             names.remove(sight);
         }
@@ -246,7 +255,11 @@ impl From<BTreeMap<String, String>> for Bindings {
             }
         }
         for action in left {
-            let is_later = is_old && matches!(action, Action::Melee | Action::Sight);
+            let is_later = match action {
+                Action::Melee | Action::Sight => is_old,
+                Action::Further | Action::Nearer => is_there && !names.contains_key(action.label()),
+                _ => false,
+            };
             let spare = SPARE.iter().filter(|_| is_later).map(|key| Bind::key(*key));
             let mut free = [action.usual()].into_iter().chain(spare);
             read.0[action as usize] = free.find(|bind| read.on(*bind).is_none());
@@ -463,6 +476,19 @@ mod tests {
         let mut own = old.clone();
         own.insert("Melee".into(), "G".into());
         assert_eq!(Bindings::from(own).name(Action::Sight), "V");
+    }
+
+    #[test]
+    fn settings_from_before_scopes_had_ranges_get_keys_for_them() {
+        let mut old: BTreeMap<String, String> = Bindings::default().into();
+        old.retain(|what, _| !what.starts_with("Range"));
+        let keys = |old: &BTreeMap<_, _>| {
+            let keys = Bindings::from(old.clone());
+            [Action::Reload, Action::Further, Action::Nearer].map(|action| keys.name(action))
+        };
+        assert_eq!(keys(&old), ["R", "Page Up", "Page Down"]);
+        old.insert("Reload".into(), "Page Up".into());
+        assert_eq!(keys(&old), ["Page Up", "G", "Page Down"]);
     }
 
     #[test]

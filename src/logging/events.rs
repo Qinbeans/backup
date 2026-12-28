@@ -24,6 +24,8 @@ pub const BOXES_RAN_OUT: &str = "boxes_ran_out";
 pub const NO_ROOM: &str = "no_room_in_stash";
 /// The free kit, to a player who has no gun and cannot pay for one.
 pub const KIT_GIVEN: &str = "kit_given";
+/// Some ground near by is still drawn as it is from afar.
+pub const GROUND_MISSING: &str = "ground_missing";
 
 pub const RAID_LOADED: &str = "raid_loaded";
 pub const RAID_STARTED: &str = "raid_started";
@@ -52,6 +54,7 @@ pub const MAGAZINE_COUNTED: &str = "magazine_counted";
 /// The player looks into the chamber: the number of the `round` in it, and whether it is `spent`.
 pub const CHAMBER_SEEN: &str = "chamber_seen";
 pub const SIGHT_SET: &str = "sight_set";
+pub const SCOPE_RANGED: &str = "scope_ranged";
 pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
 /// What an enemy does: `did`.
 pub const ENEMY_ACTED: &str = "enemy_acted";

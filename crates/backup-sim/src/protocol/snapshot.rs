@@ -1,9 +1,10 @@
-use crate::enemies::Enemy;
+use crate::enemies::{Enemy, Trail};
 use crate::player::{Player, Treating};
-use crate::raid::{FLYING, Portal, Volley};
+use crate::raid::{FLYING, MOST_PORTALS, Portal, Volley};
+use crate::utils::vec3::Vec3;
 
 /// How many enemies there can be in a raid, with the bodies of those who came before.
-pub const MOST_ENEMIES: usize = 120;
+pub const MOST_ENEMIES: usize = 200;
 
 /// Everything about a moment in the raid that can be seen from outside.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,13 +16,27 @@ pub struct Snapshot {
     /// How many waves are over, and how many steps ago this one began.
     pub wave: u8,
     pub wave_since: u32,
-    /// The way out, while it is open.
-    pub portal: Option<Portal>,
+    /// The ways out, while they are open: one, or several that open and close together.
+    pub portals: [Option<Portal>; MOST_PORTALS],
     /// Shots that have not arrived yet.
     pub flying: [Option<Volley>; FLYING],
+    /// Where the player has gone, if there is anybody who follows that.
+    pub(crate) trail: Trail,
 }
 
 impl Snapshot {
+    /// Whether there is a way out at the moment.
+    pub fn is_open(&self) -> bool {
+        self.portals.iter().any(Option::is_some)
+    }
+
+    /// The way out that is the nearest to a place, as the crow flies.
+    pub fn nearest_portal(&self, to: Vec3) -> Option<&Portal> {
+        let away = |portal: &Portal| (portal.position - to).length();
+        let all = self.portals.iter().flatten();
+        all.min_by(|a, b| away(a).total_cmp(&away(b)))
+    }
+
     /// A number that differs when anything does, down to the last bit, to compare two
     /// runs of the same raid by. It is FNV-1a.
     pub fn checksum(&self) -> u64 {
@@ -31,8 +46,9 @@ impl Snapshot {
             enemies,
             wave,
             wave_since,
-            portal,
+            portals,
             flying,
+            trail,
         } = self;
         let Player {
             position,
@@ -59,7 +75,7 @@ impl Snapshot {
         let floats = floats.into_iter().chain(leaning.numbers());
         let enemies = enemies.iter().flatten().flat_map(Enemy::numbers);
         let treating = treating.iter().flat_map(Treating::numbers);
-        let portal = portal.iter().flat_map(Portal::numbers);
+        let portals = portals.iter().flatten().flat_map(Portal::numbers);
         let flying = flying.iter().flatten().flat_map(Volley::numbers);
         step.to_le_bytes()
             .into_iter()
@@ -75,8 +91,9 @@ impl Snapshot {
             .chain(treating.flat_map(u32::to_le_bytes))
             .chain(
                 enemies
-                    .chain(portal)
+                    .chain(portals)
                     .chain(flying)
+                    .chain(trail.numbers())
                     .flat_map(u32::to_le_bytes),
             )
             .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {

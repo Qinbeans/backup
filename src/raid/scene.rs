@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::thread;
 
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
@@ -46,11 +48,11 @@ use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
-use crate::render::creature::{Creature, Flames, Splashes};
+use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
-use crate::render::portal::Gate;
+use crate::render::portal::Gates;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
 use crate::storage::file;
@@ -173,7 +175,7 @@ pub struct Setup {
 pub struct Prepared {
     pub raid: Raid,
     pub building: Building,
-    pub lights: Lights,
+    pub lights: Arc<Lights>,
     pub air: Air,
     pub kit: Kit,
     pub cast: Option<Cast>,
@@ -201,7 +203,8 @@ pub struct Added {
     pub marks: Marks,
     pub splashes: Splashes,
     pub flames: Flames,
-    pub gate: Gate,
+    pub distant: Distant,
+    pub gates: Gates,
     pub floor: Floor,
     /// By their numbers in the rules.
     pub creatures: Vec<Creature>,
@@ -325,6 +328,16 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         begin,
         going,
     } = packed;
+    // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
+    let drawn = {
+        let (level, air) = (room.clone(), air);
+        let work = thread::Builder::new().name("building".into());
+        work.spawn(move || {
+            let lights = Arc::new(Lights::of(&level, &air));
+            Building::new(&level, &lights).map(|building| (building, lights))
+        })
+        .context("no thread for the building")?
+    };
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => Some(Cast::of_raid(
@@ -350,7 +363,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
                 }
             };
         }
-        raid = raid.with_flood(cast.flood(&kinds), cast.stays);
+        raid = cast.ends(raid, &kinds);
     }
     for (limb, left) in hurt.limbs() {
         raid = raid.with_hurt(limb, left);
@@ -359,9 +372,12 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         raid = raid.with_hurt_enemies(limb, left);
     }
 
-    let lights = Lights::of(raid.level(), &air);
+    // A panic there is one here too.
+    let (building, lights) = drawn
+        .join()
+        .unwrap_or_else(|why| std::panic::resume_unwind(why))?;
     Ok(Prepared {
-        building: Building::new(raid.level(), &lights)?,
+        building,
         lights,
         raid,
         mode,
@@ -411,7 +427,8 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         marks,
         splashes,
         flames,
-        gate,
+        distant,
+        gates,
         floor,
         creatures,
         hands,
@@ -420,6 +437,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         search,
     } = added;
     let cameras = [camera.clone(), hands.camera().clone()];
+    let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out);
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -436,14 +454,17 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
-            effects: Effects::default(),
+            effects: Effects::new(ways_out),
             sight_hint: SightHint::default(),
+            range_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
             splashes,
             flames,
-            gate,
+            distant,
+            behind: Behind::default(),
+            gates,
             floor,
             beams,
             glow: [0.0; 3],
@@ -529,13 +550,16 @@ struct Playing {
     recoil: Recoil,
     effects: Effects,
     sight_hint: SightHint,
+    range_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     sky: Option<Sky>,
     marks: Marks,
     splashes: Splashes,
     flames: Flames,
-    gate: Gate,
+    distant: Distant,
+    behind: Behind,
+    gates: Gates,
     floor: Floor,
     beams: Beams,
     /// How brightly the portal lights the hands.
@@ -570,7 +594,7 @@ struct Playing {
     /// Seconds since the player went through the portal.
     gone: Option<f32>,
     pointer: (f32, f32),
-    lights: Lights,
+    lights: Arc<Lights>,
     camera: Camera3D,
     hands: Hands,
     sounds: Sounds,
@@ -1067,7 +1091,7 @@ impl Playing {
             .map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0));
         let nearest = heads.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()));
         let out = now
-            .portal
+            .nearest_portal(eye)
             .map(|portal| portal.position + Vec3::new(0.0, 1.2, 0.0));
         let to = nearest.or(out)? - eye;
         let pitch = to.y.atan2(to.x.hypot(to.z)).to_degrees();
@@ -1144,6 +1168,7 @@ impl Playing {
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
             .step(before, &now, &events, command.fire, self.aim.yaw, volume);
+        self.distant.follow(&now, &events);
         for event in events {
             let event = match event {
                 Event::WaveComes { number } => Event::WaveComes {
@@ -1202,6 +1227,9 @@ impl Playing {
                     self.effects
                         .say(self.hands.says(now.player.hands.out().into(), setting));
                 }
+                Event::Ranged { metres } => {
+                    tracing::debug!(event = events::SCOPE_RANGED, metres);
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }
@@ -1255,8 +1283,10 @@ impl Playing {
                     self.feel(&wound);
                 }
                 Event::PortalOpened => {
-                    let at = now.portal.map_or(Vec3::ZERO, |portal| portal.position);
-                    tracing::info!(event = events::PORTAL_OPENED, x = at.x, z = at.z);
+                    for (number, portal) in now.portals.iter().flatten().enumerate() {
+                        let at = portal.position;
+                        tracing::info!(event = events::PORTAL_OPENED, number, x = at.x, z = at.z);
+                    }
                 }
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
@@ -1390,12 +1420,16 @@ impl Playing {
             picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
             look.fog_range[1],
         );
+        if let Err(error) = self.shown.follow(eye, &self.stage.manager) {
+            tracing::warn!(event = events::GROUND_MISSING, error = %format!("{error:#}"));
+        }
         self.shown.see(&sight);
         if let Err(error) = self.show_floor(&sight) {
             self.stage.fail(error);
         }
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
+        self.behind.next();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
             let Some(now) = &present.enemies[who] else {
                 creature.hide();
@@ -1407,24 +1441,26 @@ impl Playing {
             if same.is_none() {
                 creature.hide();
             }
-            // Whoever is behind the eye or in the fog costs no time.
-            if sight.has(now.middle(), CREATURE) {
+            // Whoever is behind the eye, a hill or the fog costs no time.
+            let is_seen = sight.has(now.middle(), CREATURE)
+                && !self.behind.has(who, now, eye, self.raid.level());
+            if is_seen {
                 creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
             } else {
                 creature.leave();
             }
         }
-        let portal = present.portal.as_ref();
-        self.glow = self.gate.show(portal, eye, &self.stage.shader);
+        self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
         // There is one light that changes, and the way out needs it more than a dying lamp.
         if let Some((at, bright)) = self.shown.flicker(self.time, eye)
-            && portal.is_none()
+            && !present.is_open()
         {
             let glow = SODIUM.map(|channel| channel * bright * DYING);
             self.stage.shader.glow(at, glow);
             let away = eye - at;
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
+        self.distant.show(&self.raid, eye, field, self.time, delta);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);
@@ -1515,6 +1551,16 @@ impl Playing {
                 .change(|settings| settings.sight_hints = times + 1);
         }
         let sets = sets.filter(|_| self.sight_hint.is_shown(times));
+        let range = now.hands.range();
+        let range = range.filter(|_| aimed == 1.0 && !is_open && self.gone.is_none());
+        let times = settings.range_hints;
+        let explains = range.is_some() && sets.is_none();
+        if self.range_hint.update(explains, times, delta) {
+            self.stage
+                .store()
+                .change(|settings| settings.range_hints = times + 1);
+        }
+        let explains = explains && self.range_hint.is_shown(times);
         if let Some(boxes) = &mut self.body_boxes {
             let inspects = self.search.as_ref().is_some_and(Search::is_inspecting);
             let is_covered = inspects || self.menu.is_some() || self.gone.is_some();
@@ -1530,6 +1576,7 @@ impl Playing {
         }
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
+            writing.range(range, width);
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
                 None if is_searching => {
@@ -1553,15 +1600,20 @@ impl Playing {
                     None if matches!(near, Some((Near::Floor(_), _))) => {
                         writing.say(&settings.keys.fill("[Search]  Pick up"));
                     }
+                    None if explains => {
+                        writing.say(&settings.keys.fill(sight_hint::RANGES));
+                    }
                     None if near.is_some_and(|(_, is_known)| is_known) => {
                         writing.say(&settings.keys.fill("[Search]  Search again"));
                     }
                     None if near.is_some() => writing.say(&settings.keys.fill("[Search]  Search")),
-                    None => match (now.treating, present.portal) {
+                    None => match (now.treating, present.portals[0]) {
                         (Some(_), _) => writing.say("Patching up..."),
                         (None, Some(portal)) if !portal.is_taken => {
                             let left = (portal.left as f32 * STEP).ceil();
-                            writing.say(&format!("Way out: {left:.0} s"));
+                            let several = present.portals[1].is_some();
+                            let ways = if several { "Ways" } else { "Way" };
+                            writing.say(&format!("{ways} out: {left:.0} s"));
                         }
                         _ => writing.clear(),
                     },

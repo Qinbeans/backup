@@ -186,7 +186,7 @@ Whatever a level says can be searched, apart from bodies, is a container. What i
   locker, push a `Container::new(kind, middle, size, facing)` to `Level::containers`, and write a file for its
   kind.
 
-A raid is a list of waves, with at most 112 enemies in all of them. Of each group, `count` come, chosen from `of`. `together` are there at
+A raid is a list of waves, with at most 200 enemies in all of them, together with 8 of the flood and those who roam. Of each group, `count` come, chosen from `of`. `together` are there at
 once, and one more every `every_s` seconds:
 
 ```json
@@ -199,6 +199,51 @@ once, and one more every `every_s` seconds:
   "flood": {"of": ["core:bandit_a", "core:raider_a"], "every_s": 5}
 }
 ```
+
+A raid on a large map can have more, which `raids/moor.json` does:
+
+```json
+{
+  "quiet_s": 90,
+  "roamers": {
+    "groups": [
+      {"of": ["core:sniper"], "count": 7},
+      {"of": ["core:hunter"], "count": 6, "together": 2}
+    ],
+    "again_s": 200
+  },
+  "ways_out": 3,
+  "ways_apart_m": 220
+}
+```
+
+- `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
+  of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
+  Without `roamers` there are only the waves.
+- `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
+- `ways_out` is how many open at once, from 1, which it is without it, to 3. They are at least `ways_apart_m` from each other if
+  there is room for that, and up to 400. Give them a `way_out_s` that is long enough to walk to one. Where there are several, they
+  open only under the open sky.
+
+Whoever roams needs `hunts` in its file, and anybody else may have it too:
+
+```json
+{
+  "equipped": {"item": "core:mk4", "fitted": {"sight": "core:bodger_mount", "scope": "core:maelstrom_rasor"}, "loot": 100},
+  "attack": {"reach": 360, "wind_up_ms": 2600, "recover_ms": 1700, "hits": 82},
+  "hunts": {"as": "sniper", "notices_ms": 1900, "hears_shots": 7, "leaves_after": 3}
+}
+```
+
+- `as` is `sniper`, who watches from the `lookouts` of a level, or `hunter`, who walks around and follows footprints and sounds.
+- `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
+  more for who crouches, lies or keeps still.
+- `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere
+  else.
+- **The gun decides the rest:** without `damage` and `penetration` they are those of its usual round. How fast that
+  flies, how many are in the gun, how long it takes to load and the least time from one shot to the next come
+  from it as well. So another gun is one line. `reach` and `sees` go up to 400 metres, and no further than a round flies in
+  0.6 seconds.
 
 A map is somewhere a raid can be. `place` is where its dot is on `maps/region.png`, from the left and from
 the top, as a share of it, and `roads` are the maps that dotted lines go to:
@@ -248,6 +293,8 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, sand, water and rock,
   which are drawn with slopes, and its trees are planted with `Level::plant`
   (`crates/backup-sim/src/level/tree/`). `rooms/forest` and `rooms/dam` are examples.
+- `lookouts` of a level are heights to watch from, and `goes_on` says that there is land on all sides of it. A large
+  level is kept in cubes of 16 cells, where one of a single block takes no room. `rooms/moor` is an example.
 - Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
@@ -369,6 +416,8 @@ An attachment with a `dot` is a sight that one looks through:
   from 0 to 1.
 - `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
   one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
+- `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
+  Without it, it stays at 50 m.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 

@@ -26,6 +26,9 @@ pub struct Weapon {
     pub check: u16,
     /// How many ways there are to set its sight. With fewer than two there is nothing to set.
     pub settings: u8,
+    /// For how many distances its scope can be set. With fewer than two there is only the usual
+    /// one.
+    pub ranges: u8,
     /// How far off an enemy sees somebody whose gun shines, in percent of the usual.
     pub seen: u16,
     /// How far its grip is in front of the eye, and its muzzle in front of that, in
@@ -190,6 +193,7 @@ impl Weapon {
             rounds,
             check,
             settings,
+            ranges,
             seen,
             grip,
             barrel,
@@ -237,7 +241,7 @@ impl Weapon {
             spread[0].into(),
             spread[1].into(),
             check.into(),
-            settings.into(),
+            u32::from(settings) | u32::from(ranges.saturating_sub(1)) << 8,
             seen.into(),
             grip.into(),
             barrel.into(),

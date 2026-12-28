@@ -143,7 +143,7 @@ fn a_way_out_ends_it() {
     let core = Core::open().unwrap();
     let mut player = Player::new(&core, 5, 8, armed());
     player.fight(200);
-    let way_out = player.raid.snapshot().portal.expect("all are dead");
+    let way_out = player.raid.snapshot().portals[0].expect("all are dead");
     assert!(player.go(way_out.position, 0.0) || player.raid.is_over());
     // Whatever comes after it does not belong to it any more.
     player.step(None);

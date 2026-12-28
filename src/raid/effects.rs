@@ -42,9 +42,18 @@ pub struct Effects {
     said: Option<(Cow<'static, str>, f32)>,
     /// They know why walking hurts.
     has_hobbled: bool,
+    /// How many ways out open at a time.
+    ways_out: usize,
 }
 
 impl Effects {
+    pub fn new(ways_out: usize) -> Self {
+        Self {
+            ways_out,
+            ..Self::default()
+        }
+    }
+
     /// Take in what happened at a step.
     pub fn follow(&mut self, event: &Event, step: u64) {
         match *event {
@@ -122,7 +131,13 @@ impl Effects {
             }
             // Only the drawn gun knows what its sight has: the scene says it.
             Event::SightSet { .. } => {}
-            Event::PortalOpened => self.say("A way out has opened"),
+            // It stands in the glass.
+            Event::Ranged { .. } => {}
+            Event::PortalOpened => self.say(match self.ways_out {
+                2 => "Two ways out have opened",
+                3 => "Three ways out have opened",
+                _ => "A way out has opened",
+            }),
             Event::WaveComes { number } => self.say(match number {
                 1 => "Wave 1",
                 2 => "Wave 2",
@@ -136,8 +151,14 @@ impl Effects {
                 10 => "Wave 10",
                 _ => "The next wave",
             }),
-            Event::PortalCloses => self.say("The way out is closing"),
-            Event::PortalClosed => self.say("The way out has closed"),
+            Event::PortalCloses => self.say(match self.ways_out {
+                0 | 1 => "The way out is closing",
+                _ => "The ways out are closing",
+            }),
+            Event::PortalClosed => self.say(match self.ways_out {
+                0 | 1 => "The way out has closed",
+                _ => "The ways out have closed",
+            }),
             Event::FloodComes => self.say("They are all coming"),
             Event::Treated => {
                 self.has_hobbled = false;
