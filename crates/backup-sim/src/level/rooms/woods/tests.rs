@@ -1,6 +1,8 @@
 use super::*;
 use crate::level::Paths;
+use crate::level::collision::Body;
 use crate::player::BODY;
+use crate::utils::vec3::Vec3;
 
 #[test]
 fn it_is_the_same_for_a_seed_and_different_for_others() {
@@ -16,6 +18,11 @@ fn it_is_the_same_for_a_seed_and_different_for_others() {
 #[test]
 fn all_the_ground_can_be_reached() {
     let ground = Ground::new();
+    // Right beside a tree there is no way past.
+    let roomy = Body {
+        half_width: 0.45,
+        ..BODY
+    };
     for seed in 0..8 {
         let level = woods(seed);
         assert!(!BODY.is_stuck(&level, level.spawn), "seed {seed}");
@@ -40,9 +47,10 @@ fn all_the_ground_can_be_reached() {
                     ground::from_edge([x, z]) >= 0.0
                         && (high..high + 4).all(|y| level.block([x, y, z]) == Block::Air)
                 });
-                if is_open {
+                let at = [x, high, z].map(|n| n as f32 * BLOCK_SIZE);
+                let place = Vec3::new(at[0], at[1], at[2]);
+                if is_open && !roomy.is_stuck(&level, place) {
                     open += 1;
-                    let at = [x as f32 * BLOCK_SIZE, z as f32 * BLOCK_SIZE];
                     assert!(reached[(z * SIZE[0] + x) as usize], "seed {seed}: {at:?}");
                 }
             }
@@ -74,4 +82,35 @@ fn one_gets_onto_the_tower_and_into_the_houses() {
             assert!((20.0..140.0).contains(&far), "{spot:?}: {far}");
         }
     }
+}
+
+/// Pushing on wherever one happens to look, all through the woods.
+#[test]
+fn nobody_ever_gets_stuck_in_a_tree() {
+    use crate::utils::angle::Turn;
+    use crate::utils::rng::Rng;
+    let level = woods(3);
+    let mut rng = Rng::new(9);
+    let mut touched = 0;
+    for _ in 0..30 {
+        let mut at = level.spawn;
+        for _ in 0..60 {
+            let (sin, cos) = Turn(rng.below(65536) as u16).sin_cos();
+            for _ in 0..40 {
+                for (axis, way) in [(0, sin), (2, cos)] {
+                    let before = at;
+                    let hit;
+                    (at, hit) = BODY.stride(&level, at, axis, way * 0.09);
+                    touched += u32::from(hit || (at - before)[2 - axis] != 0.0);
+                    assert!(!BODY.is_stuck(&level, at), "stuck at {at:?}");
+                }
+                at = BODY.ground(&level, at).unwrap_or(at);
+                while !BODY.is_held(&level, at) {
+                    (at, _) = BODY.slide(&level, at, 1, -0.05);
+                }
+                assert!(!BODY.is_stuck(&level, at), "stuck at {at:?}");
+            }
+        }
+    }
+    assert!(touched > 1000, "{touched}");
 }

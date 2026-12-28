@@ -1,6 +1,6 @@
 //! What trees look like, as few cones and prisms as will do. They are drawn from this, and it is
-//! also what stops shots and sight, so that nothing is hit beside what one sees. Only bodies go
-//! by the blocks.
+//! also what stops shots and sight, so that nothing is hit beside what one sees. Bodies go by
+//! something simpler that is round as well.
 
 use super::{Tree, TreeKind};
 use crate::level::{BLOCK_SIZE, Block};

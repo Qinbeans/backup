@@ -122,3 +122,48 @@ fn ways_are_remembered_for_everybody_who_goes_there() {
     }
     assert!(paths.fields.len() <= FIELDS);
 }
+
+/// Beside something round, up on a bank, and in between.
+#[test]
+fn nobody_is_sent_through_a_tree() {
+    use crate::level::{Tree, TreeKind};
+    let mut level = Level::filled([30, 12, 30], Block::Air);
+    level.fill([0, 0, 0], [30, 1, 12], Block::Earth);
+    let mut rng = Rng::new(5);
+    for (x, z) in [
+        (6, 10),
+        (9, 14),
+        (15, 11),
+        (16, 16),
+        (22, 9),
+        (24, 14),
+        (12, 20),
+    ] {
+        let kind = match rng.below(2) {
+            0 => TreeKind::Spruce,
+            _ => TreeKind::Pine,
+        };
+        let (y, size) = (
+            i32::from(z < 11),
+            if kind == TreeKind::Pine { 11 } else { 5 },
+        );
+        level.plant(Tree {
+            kind,
+            foot: [x, y, z],
+            size,
+        });
+    }
+    level.spawn = Vec3::new(1.0, 0.5, 1.0);
+    let mut paths = Paths::new(&level, BODY);
+    let all: Vec<Vec3> = paths.places().collect();
+    for at in all.iter().filter(|at| at.y < 1.0) {
+        assert!(!BODY.is_stuck(&level, *at), "a tree is at {at:?}");
+    }
+    let mut from = level.spawn;
+    for _ in 0..40 {
+        let to = paths.anywhere(&mut rng).unwrap();
+        let (_, end) = walk(&level, &mut paths, from, to);
+        assert!((end - to).length() < 0.06, "{from:?} to {to:?}: {end:?}");
+        from = end;
+    }
+}

@@ -13,3 +13,4 @@ pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
 pub use ray::Hit;
 pub use tree::{Prism, SIDES, Shape, TIPS, Tier, Tree, TreeKind};
+use tree::{Upright, Uprights};

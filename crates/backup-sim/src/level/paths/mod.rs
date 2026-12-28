@@ -348,19 +348,30 @@ struct Grounds<'a> {
     level: &'a Level,
     /// Blocks that it needs above its feet.
     high: i32,
+    /// How much room it needs beside its middle, in metres.
+    wide: f32,
 }
 
 impl<'a> Grounds<'a> {
     fn new(level: &'a Level, body: Body) -> Self {
         let high = (body.height / BLOCK_SIZE).floor() as i32 + 1;
-        Self { level, high }
+        let wide = body.half_width + BESIDE_IT;
+        Self { level, high, wide }
     }
 
-    /// Whether any of the four blocks around a corner is solid.
+    /// Whether any of the four blocks around a corner is solid, or a tree is too near.
     fn is_solid(&self, (x, z): (i32, i32), y: i32) -> bool {
         let around = [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)];
         let mut around = around.into_iter();
-        around.any(|(x, z)| self.level.block([x, y, z]).is_solid())
+        around.any(|(x, z)| self.level.block([x, y, z]).is_solid()) || {
+            let at = Vec3::new(x as f32, y as f32, z as f32) * BLOCK_SIZE;
+            self.level.uprights.near(at).iter().any(|tree| {
+                let (out, apart) = (tree.out_to(at), tree.thick + self.wide);
+                // Half way to the next corner, across a block, one is nearer to it than at both.
+                let nearer = BLOCK_SIZE * BLOCK_SIZE / 2.0;
+                tree.is_beside(at.y, at.y) && out.dot(out) < apart * apart + nearer
+            })
+        }
     }
 
     fn is_free(&self, corner: (i32, i32), feet: i32) -> bool {

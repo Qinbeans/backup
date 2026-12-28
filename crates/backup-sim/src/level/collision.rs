@@ -1,8 +1,8 @@
-//! Bodies are upright boxes, and are moved along one axis at a time: what is lost
+//! Bodies are upright boxes, but round where they meet a tree, and are moved along one axis at a time: what is lost
 //! against a wall on one axis leaves the other free, so you slide along it. Whoever walks also
 //! gets up and down steps of one block.
 
-use super::{BLOCK_SIZE, Level};
+use super::{BLOCK_SIZE, Level, Upright};
 use crate::STEP;
 use crate::utils::vec3::Vec3;
 
@@ -12,6 +12,8 @@ const SKIN: f32 = 1.0 / 1024.0;
 /// How fast that goes, in metres a second: so many times what is left, and at least.
 const SMOOTHS: f32 = 10.0;
 const SMOOTHS_LEAST: f32 = 0.6;
+/// Whoever gets on by less than this part of a step beside a trunk has run into it.
+const SLIPS: f32 = 0.3;
 
 /// An upright box, as wide as it is deep. Its position is the middle of its underside.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,15 +35,46 @@ impl Body {
     /// Whether any of the body is in something solid.
     pub fn is_stuck(self, level: &Level, position: Vec3) -> bool {
         let (low, high) = self.bounds(position);
-        overlaps(level, low, high)
+        overlaps(level, low, high) || self.met(level, position).next().is_some()
     }
 
-    /// Move along `axis` until something is in the way. Returns the new position, and
-    /// whether something was.
+    /// The trees that it is inside of there.
+    fn met(self, level: &Level, position: Vec3) -> impl Iterator<Item = &Upright> {
+        let (low, high) = self.bounds(position);
+        let uprights = level.uprights.near(position).iter();
+        uprights.filter(move |one| {
+            let (out, apart) = (one.out_to(position), one.thick + self.half_width);
+            one.is_beside(low.y, high.y) && out.dot(out) < apart * apart
+        })
+    }
+
+    /// Move along `axis` until something is in the way, or around it if that is round. Returns
+    /// the new position, and whether something was.
     ///
     /// # Panics
     /// If `distance` is a block or more, which could pass through a wall.
     pub fn slide(self, level: &Level, from: Vec3, axis: usize, distance: f32) -> (Vec3, bool) {
+        let (to, hit) = self.push(level, from, axis, distance);
+        if !hit || axis == 1 {
+            return (to, hit);
+        }
+        let mut around = from;
+        around[axis] += distance;
+        let Some(tree) = self.met(level, around).next() else {
+            return (to, true);
+        };
+        let (out, y) = (tree.out_to(around), around.y);
+        around = tree.foot + out.normalized() * (tree.thick + self.half_width + SKIN);
+        around.y = y;
+        if self.is_stuck(level, around) {
+            return (to, true);
+        }
+        let is_stopped = (around - from).length() < distance.abs() * SLIPS;
+        (around, is_stopped)
+    }
+
+    /// The same, but straight on or not at all.
+    fn push(self, level: &Level, from: Vec3, axis: usize, distance: f32) -> (Vec3, bool) {
         assert!(
             distance.abs() < BLOCK_SIZE,
             "too far for one step: {distance}"
@@ -49,8 +82,11 @@ impl Body {
         let mut to = from;
         to[axis] += distance;
         let (low, high) = self.bounds(to);
-        if distance == 0.0 || !overlaps(level, low, high) {
+        if distance == 0.0 || !self.is_stuck(level, to) {
             return (to, false);
+        }
+        if axis != 1 && !overlaps(level, low, high) {
+            return (self.up_to_tree(level, from, to, axis), true);
         }
         // The leading side is in the solid block, so back up to that block's near side.
         if distance > 0.0 {
@@ -60,7 +96,30 @@ impl Body {
             let wall = (low[axis] / BLOCK_SIZE).floor() * BLOCK_SIZE + BLOCK_SIZE;
             to[axis] = wall + (to[axis] - low[axis]) + SKIN;
         }
+        if axis != 1 && self.is_stuck(level, to) {
+            return (self.up_to_tree(level, from, to, axis), true);
+        }
         (to, true)
+    }
+
+    /// As far from one place towards another, along `axis`, as the trees there let it.
+    fn up_to_tree(self, level: &Level, from: Vec3, to: Vec3, axis: usize) -> Vec3 {
+        let mut nearest = to;
+        let ahead = (to[axis] - from[axis]).signum();
+        for tree in self.met(level, to) {
+            let aside = tree.out_to(from)[2 - axis];
+            let apart = tree.thick + self.half_width;
+            let along = (apart * apart - aside * aside).max(0.0).sqrt() + SKIN;
+            let at = tree.foot[axis] - ahead * along;
+            if (nearest[axis] - at) * ahead > 0.0 {
+                nearest[axis] = at;
+            }
+        }
+        // Not back, if it was as near as that already.
+        if (nearest[axis] - from[axis]) * ahead <= 0.0 || self.is_stuck(level, nearest) {
+            return from;
+        }
+        nearest
     }
 
     /// Whether there is something right under it.
@@ -81,22 +140,20 @@ impl Body {
     /// there is room above it. Returns the new place, which can be in the air, and whether
     /// something was in the way.
     pub fn stride(self, level: &Level, from: Vec3, axis: usize, distance: f32) -> (Vec3, bool) {
-        let (to, hit) = self.slide(level, from, axis, distance);
+        let (to, hit) = self.push(level, from, axis, distance);
         if !hit {
             return (to, false);
         }
         let mut above = from;
         above.y = ((from.y / BLOCK_SIZE).floor() + 1.0) * BLOCK_SIZE;
-        if self.is_stuck(level, above) {
-            return (to, true);
+        if !self.is_stuck(level, above) {
+            let (up, hit) = self.push(level, above, axis, distance);
+            // Not up along a wall, which stops it up there as well.
+            if !hit && self.is_held(level, up) {
+                return (up, false);
+            }
         }
-        let (up, hit) = self.slide(level, above, axis, distance);
-        // Not up along a wall, which stops it up there as well.
-        if !hit && self.is_held(level, up) {
-            (up, false)
-        } else {
-            (to, true)
-        }
+        self.slide(level, from, axis, distance)
     }
 }
 
@@ -107,18 +164,21 @@ pub fn eased(lifted: f32) -> f32 {
     lifted - lifted.clamp(-most, most)
 }
 
+/// Whether there is a block there that is not a part of something round.
 fn overlaps(level: &Level, low: Vec3, high: Vec3) -> bool {
     let cell = |at: f32| (at / BLOCK_SIZE).floor() as i32;
+    let is_full = |cell| level.block(cell).is_solid() && !level.is_round(cell);
     (cell(low.y)..=cell(high.y)).any(|y| {
         (cell(low.z)..=cell(high.z))
-            .any(|z| (cell(low.x)..=cell(high.x)).any(|x| level.block([x, y, z]).is_solid()))
+            .any(|z| (cell(low.x)..=cell(high.x)).any(|x| is_full([x, y, z])))
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::level::Block;
+    use crate::level::{Block, Tree, TreeKind};
+    use crate::utils::angle::Turn;
 
     const BODY: Body = Body {
         half_width: 0.3,
@@ -215,5 +275,95 @@ mod tests {
         level.set([5, 3, 2], Block::Concrete); // its underside is at 1.5 m
         let (at, hit) = walk(&level, Vec3::new(1.0, 0.0, 1.2), 0, 0.05);
         assert!(hit && (at.x - 2.2).abs() < 0.01, "{at:?}");
+    }
+
+    /// With its middle at x 5.25, z 5.25.
+    fn beside_a_tree(kind: TreeKind, size: i32) -> Level {
+        let mut level = Level::filled([24, 12, 24], Block::Air);
+        let foot = [10, 0, 10];
+        level.plant(Tree { kind, foot, size });
+        level
+    }
+
+    #[test]
+    fn a_trunk_is_as_far_away_from_every_side() {
+        for (kind, size, thick) in [
+            (TreeKind::Pine, 12, 0.25),
+            (TreeKind::Dead, 8, 0.25),
+            (TreeKind::Spruce, 5, 0.75),
+        ] {
+            let level = beside_a_tree(kind, size);
+            let middle = Vec3::new(5.25, 0.0, 5.25);
+            for i in 0..64_u16 {
+                let (sin, cos) = Turn(i * 1024).sin_cos();
+                let out = Vec3::new(sin, 0.0, cos);
+                let mut at = middle + out * 2.5;
+                let apart = thick + BODY.half_width;
+                let mut nearest = f32::INFINITY;
+                for _ in 0..100 {
+                    for axis in [0, 2] {
+                        (at, _) = BODY.stride(&level, at, axis, out[axis] * -0.05);
+                        nearest = nearest.min((at - middle).length());
+                    }
+                    assert!(at.y == 0.0 && !BODY.is_stuck(&level, at), "{at:?}");
+                }
+                assert!(
+                    (apart - 1e-5..apart + 0.005).contains(&nearest),
+                    "{kind:?} {i}: {nearest}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn one_gets_around_a_trunk_by_walking_on() {
+        let level = beside_a_tree(TreeKind::Pine, 12);
+        for aside in [-0.5, -0.25, 0.1, 0.3, 0.45] {
+            let mut at = Vec3::new(3.0, 0.0, 5.25 + aside);
+            let mut steps = 0;
+            while at.x < 7.0 {
+                (at, _) = BODY.stride(&level, at, 0, 0.05);
+                steps += 1;
+                assert!(steps < 200, "{aside}: still at {at:?}");
+            }
+            // It went by on the side where it was.
+            assert!(
+                (at.z - 5.25) * aside > 0.0 && (at.z - 5.25).abs() < 0.56,
+                "{at:?}"
+            );
+        }
+        // Right at the middle, one runs into it.
+        let (_, hit) = walk(&level, Vec3::new(3.0, 0.0, 5.25), 0, 0.05);
+        assert!(hit);
+    }
+
+    #[test]
+    fn a_wall_beside_a_trunk_leaves_no_way_through() {
+        let mut level = beside_a_tree(TreeKind::Pine, 12);
+        level.fill([0, 0, 12], [24, 12, 13], Block::Concrete);
+        let mut at = Vec3::new(3.0, 0.0, 5.6);
+        for _ in 0..400 {
+            for (axis, way) in [(0, 0.05), (2, 0.03)] {
+                (at, _) = BODY.stride(&level, at, axis, way);
+                assert!(!BODY.is_stuck(&level, at), "stuck at {at:?}");
+            }
+        }
+        assert!(at.x < 5.25, "{at:?}");
+    }
+
+    #[test]
+    fn one_falls_down_beside_a_trunk_and_steps_up_on_a_stump() {
+        let level = beside_a_tree(TreeKind::Dead, 8);
+        let mut at = Vec3::new(5.25 + 0.552, 2.2, 5.25);
+        let mut hit = false;
+        while !hit {
+            (at, hit) = BODY.slide(&level, at, 1, -0.07);
+        }
+        assert!(at.y.abs() < 0.01, "{at:?}");
+        let level = beside_a_tree(TreeKind::Dead, 1);
+        let from = Vec3::new(4.68, 0.0, 5.3);
+        let (up, hit) = BODY.stride(&level, from, 0, 0.09);
+        assert!(!hit && up.y == 0.5, "{up:?}");
+        assert_eq!(BODY.ground(&level, up), Some(up));
     }
 }

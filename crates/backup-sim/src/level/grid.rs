@@ -1,4 +1,4 @@
-use super::{Block, Shape, Tree};
+use super::{Block, Shape, Tree, TreeKind, Uprights};
 use crate::utils::vec3::Vec3;
 
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
@@ -45,6 +45,8 @@ pub struct Level {
     pub trees: Vec<Tree>,
     /// What stops shots and sight in place of those blocks, for each tree.
     pub(super) shapes: Vec<Shape>,
+    /// And what keeps bodies out in place of them, but for logs.
+    pub(super) uprights: Uprights,
 }
 
 impl Level {
@@ -63,6 +65,7 @@ impl Level {
             has_sky: false,
             trees: Vec::new(),
             shapes: Vec::new(),
+            uprights: Uprights::new(size),
         }
     }
 
@@ -106,7 +109,26 @@ impl Level {
             }
         }
         self.shapes.push(Shape::of(&tree));
+        for one in tree.uprights() {
+            self.uprights.add(one);
+        }
         self.trees.push(tree);
+    }
+
+    /// Whether a cell is a part of a standing tree, which is round and does not fill it.
+    pub(super) fn is_round(&self, cell: Cell) -> bool {
+        let is_log = |tree: &Tree| {
+            let TreeKind::Log { along_x, thick } = tree.kind else {
+                return false;
+            };
+            let long = if along_x {
+                [tree.size, thick, thick]
+            } else {
+                [thick, thick, tree.size]
+            };
+            (0..3).all(|i| (0..long[i]).contains(&(cell[i] - tree.foot[i])))
+        };
+        self.block(cell).is_tree() && !self.trees.iter().any(is_log)
     }
 
     /// The block around a place, in metres.
