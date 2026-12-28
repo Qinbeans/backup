@@ -1053,7 +1053,7 @@ mod tests {
 
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
-        let casts = ["factory", "forest", "dam"].map(|id| {
+        let casts = ["factory", "forest", "dam", "moor"].map(|id| {
             let raid = crate::content::pack::Raid::load(id).unwrap();
             crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap()
         });
@@ -1070,9 +1070,13 @@ mod tests {
             "crawler",
             "gunner_a",
             "gunner_b",
+            "hind",
+            "hunter",
             "raider_a",
             "raider_b",
             "raider_c",
+            "sniper",
+            "stag",
             "welder",
             "worker_a",
             "worker_b",
