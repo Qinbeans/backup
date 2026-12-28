@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
 $cargo = Get-Content "$root/Cargo.toml" -Raw
-if ($cargo -notmatch '(?s)\[workspace\.package\].*?\bversion = "([0-9.]+)"') { throw 'no version in Cargo.toml' }
+if ($cargo -notmatch '(?s)\[workspace\.package\].*?\bversion = "([0-9.]+(?:-rc[0-9]+)?)"') { throw 'no version in Cargo.toml' }
 $version = $Matches[1]
 $name = "backup-$version-windows-x86_64"
 # As awkward as the names of some people's homes, with two umlauts. This file has to stay ASCII for the

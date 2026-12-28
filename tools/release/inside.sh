@@ -56,8 +56,9 @@ tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURC
 
 rpmbuild -bb --quiet --define "_topdir $stage/rpm" --define "built $stage/$name" \
     --define "here $PWD/tools/release" --define "icon $PWD/art/icon/backup.png" \
-    --define "number $version" tools/release/backup.spec
-cp "$stage"/rpm/RPMS/x86_64/backup-"$version"-1.x86_64.rpm "$out/"
+    --define "number ${version/-/\~}" tools/release/backup.spec
+# In there a candidate is 0.6.0~rc1, which comes before 0.6.0.
+cp "$stage"/rpm/RPMS/x86_64/backup-"${version/-/\~}"-1.x86_64.rpm "$out/backup-$version-1.x86_64.rpm"
 
 cd "$out"
 sha256sum -- *.tar.zst *.rpm >SHA256SUMS

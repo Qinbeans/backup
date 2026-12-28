@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot
 $cargo = Get-Content "$root/Cargo.toml" -Raw
-if ($cargo -notmatch '(?s)\[workspace\.package\].*?\bversion = "([0-9.]+)"') { throw 'no version in Cargo.toml' }
+if ($cargo -notmatch '(?s)\[workspace\.package\].*?\bversion = "([0-9.]+(?:-rc[0-9]+)?)"') { throw 'no version in Cargo.toml' }
 $version = $Matches[1]
 $name = "backup-$version-windows-x86_64"
 $folder = Join-Path $root "target/$name"
