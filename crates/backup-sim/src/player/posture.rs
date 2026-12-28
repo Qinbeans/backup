@@ -71,9 +71,18 @@ impl Player {
 
     /// The part of walking speed there is at this height.
     pub(super) fn pace(&self) -> f32 {
-        let share = |low: f32, high: f32| ((self.eyes - low) / (high - low)).clamp(0.0, 1.0);
-        let up = share(CROUCHED, EYE_HEIGHT) * (1.0 - CROUCHED_SPEED);
-        LYING_SPEED + share(LYING, CROUCHED) * (CROUCHED_SPEED - LYING_SPEED) + up
+        let up = self.share(CROUCHED, EYE_HEIGHT) * (1.0 - CROUCHED_SPEED);
+        LYING_SPEED + self.on_feet() * (CROUCHED_SPEED - LYING_SPEED) + up
+    }
+
+    /// How much of their weight is on their feet: none lying down, and all of it from
+    /// crouching up.
+    pub(super) fn on_feet(&self) -> f32 {
+        self.share(LYING, CROUCHED)
+    }
+
+    fn share(&self, low: f32, high: f32) -> f32 {
+        ((self.eyes - low) / (high - low)).clamp(0.0, 1.0)
     }
 
     /// How much of them there is to see and to hit, up to 1.

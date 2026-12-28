@@ -5,7 +5,7 @@ mod shooting;
 mod waves;
 
 use crate::enemies::{Around, Blow, Enemy, Kind};
-use crate::health::{Armour, Medicine, Side};
+use crate::health::{Armour, Health, Limb, Medicine, Side};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
 use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
@@ -109,6 +109,22 @@ impl Raid {
         self
     }
 
+    /// The player has only so much left of a limb from the beginning, or as much as there is
+    /// of it. To try things out with.
+    pub fn with_hurt(mut self, limb: Limb, left: u16) -> Self {
+        self.state.player.health.left[limb as usize] = left.min(Health::PERSON[limb as usize]);
+        self
+    }
+
+    /// The same for every enemy who is there already.
+    pub fn with_hurt_enemies(mut self, limb: Limb, left: u16) -> Self {
+        for enemy in self.state.enemies.iter_mut().flatten() {
+            let whole = enemy.kind().health.left(limb);
+            enemy.health.left[limb as usize] = left.min(whole);
+        }
+        self
+    }
+
     /// How many enemies there are in all waves. Whoever has a number after theirs is of the
     /// flood.
     pub fn in_waves(&self) -> usize {
@@ -204,6 +220,7 @@ impl Raid {
                 }
             }
             let command = &command;
+            player.suffer();
             player.take_posture(&self.level, command.posture);
             let jumps = player.run(command);
             let ahead = shooting::ahead(command.yaw, command.pitch);
@@ -223,7 +240,8 @@ impl Raid {
                 if !player.stands {
                     shot.spread += IN_THE_AIR;
                 }
-                let (fired, volley) = shooting::fire(self.seed, shot, player.eye(), command);
+                let command = player.points(command);
+                let (fired, volley) = shooting::fire(self.seed, shot, player.eye(), &command);
                 events.push(fired);
                 shooting::launch(flying, volley);
             }

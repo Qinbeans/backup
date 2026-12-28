@@ -271,16 +271,27 @@ Pockets hold magazines and rounds first when things are picked up, and guns are 
 
 Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 
-In a raid an outline of your body at the top left shows it: every limb goes from green over yellow and
-orange to red with what it has left, is dark when that is nothing, and lights up when it is hit.
+In a raid an outline of your body at the top left shows it: every limb goes from green over yellow to
+orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
+left, and lights up when it is hit.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
-| Head | Kills quickly | A helmet, once |
-| Torso | The main health | Medkit |
-| Arms | Aim sways, reloads are slower | Splint |
-| Legs | Limping, no sprint | Splint |
-| Bleeding, anywhere | Health drains, leaves a trail | Bandage |
+| Head black | Death | A helmet, before |
+| Torso red | Heaving: laboured breath that is heard, and the view and the gun go up and down with it, by 1.2 degrees in all | Bandage or medkit |
+| Torso black | Death | A vest, before |
+| Arms black | The sights shake, by 0.7 degrees on average and 1.6 at most, and 1.6 times as much at the hip | Medkit, later a splint |
+| Legs black | Walking at 55% of the usual speed, no sprint and no jump, and a grunt at every step, which enemies hear half as far again as the step. Crawling is as fast as ever | Medkit, later a splint |
+| Bleeding, anywhere (later) | Health drains, leaves a trail | Bandage |
+
+Shots always go where the sights point, so whoever waits for the right moment still hits. Crouching and
+above all lying down steadies both. It all ends within a second once medicine has helped. A quarter is one
+number in the rules, `Health::WEAK`, and the outline is red by the same one.
+
+**Enemies suffer the same.** With a red torso they bend over and heave, are heard doing so, and hit a
+quarter less often. With black legs they go at 40% of their speed and grunt at every step, which tells
+where they are. With black arms their arms tremble: only 35 of 100 shots that would have hit still do, and
+the others go further aside; a third of their blows miss, and the rest do half the damage.
 
 ## Look
 
@@ -578,7 +589,7 @@ smoothly: only firing and characters step.
   until one puts gloves on, which are bought or taken from others, and then one sees those. The
   hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
 - **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
-  the warning. A limp shows which leg to finish.
+  the warning. A limp shows which leg to finish, and whoever is bent over and heaves is nearly dead.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and
   its clip is stretched to fit, so the rules need no animation and nothing can be
   skipped by a broken clip.

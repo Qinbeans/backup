@@ -3,6 +3,8 @@
 //! frame to frame.
 
 use backup_sim::STEP;
+use backup_sim::health::{Limb, Medicine};
+use backup_sim::injuries::Sway;
 use backup_sim::level::rooms::test_room;
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
@@ -25,6 +27,12 @@ const MOVES: f32 = 0.08;
 
 /// Steps after which any gun is out.
 const DRAWN: u16 = 60;
+
+const MEDKIT: Medicine = Medicine {
+    heals: 500,
+    mends: true,
+    takes: 30,
+};
 
 /// What is held down, from this step on.
 type Then = (u16, fn(&mut Command));
@@ -287,7 +295,12 @@ struct Frame {
 
 /// What is shown at every step.
 fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
-    let mut raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
+    let raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
+    played_in(raid, plan, played, None)
+}
+
+/// The same in a raid that has begun, with a medkit used at this step.
+fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>) -> Vec<Frame> {
     let mut carries = [Carry::default(), Carry::default()];
     // It has to be out first.
     for _ in 0..DRAWN {
@@ -302,12 +315,16 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
         if let Some((_, press)) = held {
             press(&mut command);
         }
+        if treated == Some(step) {
+            assert!(raid.treat(MEDKIT));
+        }
         for event in raid.step(&command) {
             if let Event::Fired { last, .. } = event {
                 fired = Some((step, last));
             }
         }
-        let hands = raid.snapshot().player.hands;
+        let player = raid.snapshot().player;
+        let (hands, heaving) = (player.hands, player.injuries.heaving);
         let doing = hands.doing();
         let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
         let since = fired.map(|(at, last)| (step - at, last));
@@ -321,6 +338,8 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
             aiming: hands.aimed() > before.aimed(),
             walked: 0.0,
             swing: 0.0,
+            heaved: heaving.risen() * heaving.much(),
+            trembles: player.trembles(),
             thrown: hands.recoiling(),
             above: hands.above(),
             doing,
@@ -358,6 +377,39 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                     compare(&plan, &before.carried, &now.carried, shot, &what);
                 }
             }
+        }
+    });
+}
+
+/// Heaving and shaking begin, go on and end as smoothly, wherever the gun is.
+#[test]
+fn a_gun_in_hurt_hands_does_not_jump_either() {
+    each_gun(|gun| {
+        let plan = Plan::new(&gun).unwrap();
+        let hurt = || {
+            let raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
+            let raid = raid.with_hurt(Limb::Torso, 10);
+            raid.with_hurt(Limb::Arms, 0)
+        };
+        let played: [&[Then]; 2] = [
+            &[(20, aim), (60, nothing), (90, aim), (300, nothing)],
+            &[(30, reload), (33, nothing), (250, fire), (330, nothing)],
+        ];
+        for (played, treated) in played.into_iter().zip([Some(120), None]) {
+            let frames = played_in(hurt(), &plan, played, treated);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{gun:?} in hurt hands, step {}", step + 1);
+                compare(&plan, &before.carried, &now.carried, shot, &what);
+            }
+            // Only at the hip does the gun move beside the view.
+            let off = |frame: &Frame| frame.now.off[0].abs() + frame.now.off[1].abs();
+            assert!(frames.iter().any(|frame| off(frame) > 1.0), "{gun:?}");
+            let at_eye = frames.iter().filter(|frame| frame.now.aimed == 1.0);
+            assert!(at_eye.map(off).all(|off| off == 0.0), "{gun:?}");
+            let last = frames.last().map(off);
+            assert!(treated.is_none() || last == Some(0.0), "{gun:?}: {last:?}");
         }
     });
 }
@@ -598,6 +650,8 @@ fn no_muzzle_goes_into_a_wall() {
                 aiming: false,
                 walked: 0.0,
                 swing: 0.0,
+                heaved: 0.0,
+                trembles: Sway::default(),
                 thrown: 0.0,
                 above: 0.0,
                 doing: None,

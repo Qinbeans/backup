@@ -9,7 +9,7 @@ use clap::{Parser, ValueEnum};
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
-use crate::raid::{self, Appears, Script, Setup, Start};
+use crate::raid::{self, Appears, Hurt, Script, Setup, Start};
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
@@ -60,6 +60,13 @@ pub struct Cli {
     /// Who those are, in turns, such as raider_a. Without this they are bandits
     #[arg(long, value_name = "NAME", requires = "enemy")]
     who: Vec<String>,
+    /// With --start or --screen room: begin hurt, with only so much left of a limb, such as
+    /// torso=20,legs=0. There are head, torso, arms and legs; whole ones have 35, 90, 60 and 60
+    #[arg(long, value_name = "LIMB=LEFT,...")]
+    hurt: Option<Hurt>,
+    /// The same for every --enemy
+    #[arg(long, value_name = "LIMB=LEFT,...", requires = "enemy")]
+    hurt_enemy: Option<Hurt>,
     /// With --start or --screen room: begin with this wave of the map, instead of with
     /// --enemy. After the last one comes the flood
     #[arg(long, value_name = "N", conflicts_with = "enemy", value_parser = clap::value_parser!(u8).range(1..))]
@@ -308,6 +315,8 @@ impl Cli {
                 who: self.who.clone(),
                 waves: self.wave.map(|wave| usize::from(wave) - 1),
                 start: self.start,
+                hurt: self.hurt.unwrap_or_default(),
+                hurt_enemies: self.hurt_enemy.unwrap_or_default(),
                 paused,
                 aiming: self.aim,
                 script: self.act.clone(),
