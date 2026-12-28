@@ -1,0 +1,118 @@
+//! One's own player, ahead of what is known of the raid. Whoever plays far from where the raid is
+//! runs does not wait for the answer: they let their own player do at once what the raid will let
+//! them do, and put it right when they hear how it really went.
+
+use std::collections::VecDeque;
+
+use super::Member;
+use crate::level::Level;
+use crate::player::{InTheWay, Player};
+use crate::protocol::{Change, Command, Event, Snapshot};
+use crate::raid;
+
+/// Whoever has heard nothing for so many steps does not remember any more of them.
+const MOST: usize = crate::STEP_RATE as usize * 4;
+
+#[derive(Clone, Debug, PartialEq)]
+enum Deed {
+    Command(Command),
+    Change(Change),
+}
+
+/// It only ever says what will happen to the player themselves: how they move, what their hands do
+/// and that they fire. Whom that hits, and who hits them, is up to the raid.
+#[derive(Clone, Debug)]
+pub struct Ahead {
+    who: u8,
+    seed: u64,
+    player: Player,
+    /// What the raid has not answered yet, with the number of the step it belongs to.
+    waiting: VecDeque<(u32, Deed)>,
+    step: u32,
+}
+
+impl Ahead {
+    /// Begin with the player of this number as they are in a view. The seed is that of the raid.
+    /// None if there is nobody with this number.
+    pub fn new(view: &Snapshot, who: u8, seed: u64) -> Option<Self> {
+        Some(Self {
+            who,
+            seed,
+            player: view.players.get(who)?.player,
+            waiting: VecDeque::new(),
+            step: 0,
+        })
+    }
+
+    /// As they are after all that they have done.
+    pub fn player(&self) -> &Player {
+        &self.player
+    }
+
+    /// How many steps they have made. The next command has the number after that.
+    pub fn steps(&self) -> u32 {
+        self.step
+    }
+
+    /// Do one step with this command, among all who are in the last view. Returns what happened to
+    /// them in it.
+    pub fn step(&mut self, level: &Level, view: &Snapshot, command: &Command) -> Vec<Event> {
+        self.step += 1;
+        self.wait(Deed::Command(*command));
+        self.act(level, view, command)
+    }
+
+    /// Do something with their things, before the next step. The raid has to do it at the same place.
+    pub fn change(&mut self, change: &Change) -> bool {
+        let is_done = self.player.change(change);
+        if is_done {
+            // It belongs to the step that comes.
+            self.waiting
+                .push_back((self.step + 1, Deed::Change(change.clone())));
+        }
+        is_done
+    }
+
+    /// Hear from the raid how things are after it has done the first `done` steps of theirs, and do
+    /// everything since then once more from there. Returns how far they were wrong, in metres.
+    pub fn correct(&mut self, level: &Level, view: &Snapshot, done: u32) -> f32 {
+        let Some(member) = view.players.get(self.who) else {
+            return 0.0;
+        };
+        let before = self.player.position;
+        self.player = member.player;
+        self.waiting.retain(|(step, _)| *step > done);
+        let waiting = std::mem::take(&mut self.waiting);
+        for (_, deed) in &waiting {
+            match deed {
+                Deed::Command(command) => drop(self.act(level, view, command)),
+                Deed::Change(change) => drop(self.player.change(change)),
+            }
+        }
+        self.waiting = waiting;
+        (self.player.position - before).length()
+    }
+
+    fn wait(&mut self, deed: Deed) {
+        if self.waiting.len() >= MOST {
+            self.waiting.pop_front();
+        }
+        self.waiting.push_back((self.step, deed));
+    }
+
+    fn act(&mut self, level: &Level, view: &Snapshot, command: &Command) -> Vec<Event> {
+        let mut events = Vec::new();
+        let is_out = |member: &Member| member.out.is_some();
+        if self.player.health.is_dead() || view.players.get(self.who).is_none_or(is_out) {
+            return events;
+        }
+        let others = InTheWay::enemies(&view.enemies).chain(view.players.beside(self.who));
+        let acts = self.player.act(level, command, others, &mut events);
+        if let Some((shot, pointed)) = acts.shot {
+            let eye = self.player.eye();
+            let (fired, _) = raid::fire(self.seed, self.who, shot, eye, &pointed);
+            events.push(fired);
+        }
+        events
+    }
+}

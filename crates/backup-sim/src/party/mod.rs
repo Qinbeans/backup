@@ -1,10 +1,12 @@
 //! The players who are in a raid together, from one to [`MOST_PLAYERS`]. Everybody keeps their
 //! number, whatever becomes of them: events, commands and enemies call them by it.
 
+mod ahead;
 mod member;
 
 use std::ops::{Index, IndexMut};
 
+pub use ahead::Ahead;
 pub use member::{HOLDS_ON, Member, Out};
 
 use crate::level::{BLOCK_SIZE, Level};

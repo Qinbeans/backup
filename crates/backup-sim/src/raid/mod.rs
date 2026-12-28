@@ -6,6 +6,7 @@ mod roamers;
 mod shooting;
 mod stepping;
 mod striking;
+mod view;
 mod waves;
 
 use std::thread;
@@ -24,6 +25,7 @@ pub use portal::{
     HIGH as PORTAL_HIGH, MOST_PORTALS, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE, WaysOut,
 };
 pub use roamers::{Roamer, Roamers};
+pub(crate) use shooting::fire;
 pub use shooting::{FLYING, Flight, Volley, ZERO, ahead};
 pub use waves::{Flood, Hunt, MOST_OF_FLOOD, Wave};
 
