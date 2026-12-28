@@ -16,6 +16,7 @@ const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 /// Whether a model has all that its npc does.
 pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
     let attack: &[&str] = match (npc.shoots(), npc.sprays()) {
+        _ if npc.is_game() => &["alert"],
         (true, _) => &["aim", "shoot"],
         (_, true) => &["wind_up", "spray", "swing"],
         _ => &["wind_up", "swing"],
@@ -42,6 +43,8 @@ pub fn of(enemy: &Enemy, has_struck: bool, part: f32, time: f32) -> (&'static st
         Mood::Dead => ("die", since),
         _ if enemy.is_flinching() => return ("hurt", 0.07),
         Mood::Standing => ("stand", time % 3.2),
+        // With its head up.
+        Mood::Searching if enemy.is_game() => ("alert", time % 3.2),
         Mood::Searching => ("stand", time % 3.2),
         Mood::Roaming | Mood::Stalking => ("walk", walked),
         Mood::Startled => ("startled", since),
@@ -136,7 +139,9 @@ mod tests {
                         assert!(least < 0.05, "{} {clip} {i}: {least}", npc.id);
                     }
                 }
-                assert!(stood >= 8, "{} {clip} stands {stood} times", npc.id);
+                // Whoever gallops is in the air in between.
+                let least = if npc.is_game() && clip == "run" { 5 } else { 8 };
+                assert!(stood >= least, "{} {clip} stands {stood} times", npc.id);
             }
         }
     }

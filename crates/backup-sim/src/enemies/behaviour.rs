@@ -516,7 +516,9 @@ impl Enemy {
         }
         let at_next = flat(self.next - self.position).length() < THERE;
         if at_next || self.since <= 1 || (around.step + u64::from(self.number)) % LOOKS_AGAIN == 0 {
-            let next = around.paths.next(around.level, self.position, self.goal);
+            let straight = self.straight_ahead(around);
+            let next =
+                straight.or_else(|| around.paths.next(around.level, self.position, self.goal));
             let Some(next) = next else { return true };
             self.next = next;
         }

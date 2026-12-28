@@ -71,7 +71,8 @@ impl Roamers {
         let seed = seed ^ (number as u64) << 24 ^ state.step << 32;
         let player = state.player.position;
         // Nobody appears next to the player, whoever is there already.
-        let beside = beside.filter(|at| (*at - player).length() > LEFT_ALONE);
+        let is_game = kind.flees.is_some();
+        let beside = beside.filter(|at| is_game || (*at - player).length() > LEFT_ALONE);
         let new = Enemy::who_hunts(kind, level, paths, player, &others, beside, seed);
         new.map(|new| new.of_party(party).numbered(number as u8))
     }

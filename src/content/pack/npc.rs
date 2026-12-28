@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Charge, Faction, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks,
+    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -72,9 +72,13 @@ pub struct Npc {
     inventory: Vec<Carried>,
     moves: Moves,
     senses: Senses,
+    /// Whoever only runs away has none.
+    #[serde(default)]
     attack: Attack,
     /// If it hunts the player over a large level.
     hunts: Option<Hunts>,
+    /// If it is an animal, that grazes and runs away.
+    flees: Option<Fleeing>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -186,6 +190,36 @@ struct Attack {
     sprays: Option<Sprays>,
     /// If it runs people down as well.
     charges: Option<Charges>,
+}
+
+impl Default for Attack {
+    fn default() -> Self {
+        Self {
+            reach: 1.0,
+            wind_up_ms: 0,
+            recover_ms: 300,
+            damage: None,
+            limbs: BTreeMap::new(),
+            penetration: None,
+            hits: None,
+            shots: one(),
+            between_ms: 0,
+            sprays: None,
+            charges: None,
+        }
+    }
+}
+
+/// An animal: it does nothing to anybody, and nobody learns anything from killing it.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fleeing {
+    /// From somebody who runs as near as this, in metres. Whoever is slow and low gets nearer.
+    near: f32,
+    /// How many times as far as others it hears shots.
+    hears_shots: f32,
+    /// How far it runs, in metres.
+    far: f32,
 }
 
 /// Hunting somebody over a large level. How fast its rounds are, how many it has in its gun and how
@@ -374,6 +408,15 @@ impl Npc {
                 ensure!((0.1..=20.0).contains(&hears_shots), "hunts.hears_shots");
                 ensure!((1..=30).contains(&leaves_after), "hunts.leaves_after");
             }
+            if let Some(flees) = npc.flees {
+                ensure!(npc.hunts.is_none(), "flees: it hunts as well");
+                ensure!((1.0..=100.0).contains(&flees.near), "flees.near");
+                ensure!(
+                    (0.1..=20.0).contains(&flees.hears_shots),
+                    "flees.hears_shots"
+                );
+                ensure!((5.0..=300.0).contains(&flees.far), "flees.far");
+            }
             ensure!(
                 (0.0..=80.0).contains(&weaves),
                 "moves.weaves is {weaves}, and has to be up to 80"
@@ -458,6 +501,11 @@ impl Npc {
 
     pub fn charges(&self) -> bool {
         self.attack.charges.is_some()
+    }
+
+    /// Whether it is an animal, that only runs away.
+    pub fn is_game(&self) -> bool {
+        self.flees.is_some()
     }
 
     /// The gun in its hand, if that is one, with what is on it.
@@ -582,8 +630,11 @@ impl Npc {
         let gun = self.gun()?.map(|gun| gun.rules()).transpose()?;
         let round = gun.map(|gun| gun.round(gun.magazine.round));
         let of_round = "attack: damage and penetration, or a gun in its hand";
-        let damage = self.attack.damage.or(round.map(|round| round.damage));
+        let none = self.flees.map(|_| 0);
+        let damage = (self.attack.damage).or(round.map(|round| round.damage));
+        let damage = damage.or(none);
         let penetration = (self.attack.penetration).or(round.map(|round| round.penetration));
+        let penetration = penetration.or(none.map(|_| 0));
         let (mut reach, mut recover) = (self.attack.reach, steps(self.attack.recover_ms));
         let mut stalks = None;
         if let Some(hunts) = self.hunts {
@@ -622,6 +673,11 @@ impl Npc {
                 Side::Hunters => Faction::Hunters,
             }),
             stalks,
+            flees: self.flees.map(|flees| Flees {
+                near: flees.near,
+                hears_shots: (flees.hears_shots * 100.0).round() as u16,
+                far: flees.far,
+            }),
             body: Body {
                 half_width: self.moves.half_width,
                 height: self.moves.height,

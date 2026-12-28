@@ -1,6 +1,10 @@
 {
-  "_": "See factory.json for what everything means. More of them shoot than there, and they come from further off.",
+  "_": "See factory.json for what everything means. More of them shoot than there, and they come from further off. roamers: a few deer, which count for no wave; another one comes again_s after one has died.",
   "id": "forest",
+  "roamers": {
+    "groups": [{"of": ["core:hind", "core:hind", "core:stag"], "count": 3, "together": 3}],
+    "again_s": 240
+  },
   "waves": [
     {
       "groups": [

@@ -1,5 +1,5 @@
 """make.py PACK: what is used up at the workbench, as it lies on its tiles: scrap, wiring, nuts and bolts,
-welding rods and a cordless drill."""
+welding rods, a cordless drill and a piece of venison."""
 import json
 import struct
 import sys
@@ -151,6 +151,24 @@ def cordless_drill():
     return cells
 
 
+def venison():
+    """A haunch, lying on its side: dark meat, some fat along it, and the bone at the thin end."""
+    # Their own colours, after all others are written: the other files stay as they are.
+    meat, fat_on, bone = shades(118, 34, 30), shades(204, 176, 140), shades(214, 204, 178, 8)
+    cells = np.zeros((14, 46, 26), int)
+    for x, y, z in np.ndindex(*cells.shape):
+        along = (y + 0.5) / 46
+        thick = 11.5 * np.sin(np.pi * np.clip(along * 1.05 + 0.12, 0, 1)) ** 0.7 if along < 0.62 else 11.0 * max(0.0, 1 - (along - 0.62) / 0.3) ** 0.8 + 2.0
+        middle = 12.5 + 5 * along
+        off = np.hypot((x + 0.5 - 7) * 1.75, z + 0.5 - middle)
+        if y < 38 and off < thick:
+            fat = z + 0.5 > middle + thick * 0.62 or (y * 5 + z * 3) % 23 == 0
+            cells[x, y, z] = pick(fat_on if fat else meat)
+        elif y >= 34 and off < (2.6 if y < 42 else 3.6):
+            cells[x, y, z] = pick(bone)
+    return cells
+
+
 def save(folder, name, cells):
     chunk = lambda name, body: name + struct.pack("<II", len(body), 0) + body
     at = np.argwhere(cells)
@@ -165,5 +183,5 @@ def save(folder, name, cells):
 
 if __name__ == "__main__":
     items = Path(sys.argv[1]) / "items"
-    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill):
+    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill, venison):
         save(items / make.__name__, make.__name__, make())

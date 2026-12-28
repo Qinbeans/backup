@@ -16,7 +16,8 @@
     {"item": "core:bandage", "loot": 80},
     {"item": "core:medkit", "loot": 25},
     {"item": "core:work_gloves", "loot": 25},
-    {"item": "core:sling_bag", "loot": 20}
+    {"item": "core:sling_bag", "loot": 20},
+    {"item": "core:venison", "loot": 30}
   ],
   "health": {"head": 35, "torso": 85, "left_arm": 35, "right_arm": 35, "left_leg": 35, "right_leg": 35},
   "limbs": {

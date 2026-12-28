@@ -864,6 +864,10 @@ impl Playing {
     /// The player learns from killing this one.
     fn learn(&mut self, who: u8) {
         let Some(cast) = &self.cast else { return };
+        // There is nothing to learn from a deer.
+        if cast.npc(who.into()).is_game() {
+            return;
+        }
         let experience = cast.npc(who.into()).experience;
         self.earned.add(experience);
         self.stage.change_character(|one| {

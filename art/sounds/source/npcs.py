@@ -396,10 +396,52 @@ def welder_step(seed, k):
     return b.add(0.03, b.metal(700, 4600, 0.03, 24), 0.22).add(b.vary(0.13), b.rattle(0.1, 1400, 6000, 4), 0.12).y
 
 
+GULLET = ((330, 1.0), (760, 0.9), (1650, 0.35))                       # long, and open at the end
+
+
+def deer_breathe(seed):
+    """It pulls at the grass, and chews."""
+    b = Bench(1.6, seed)
+    b.add(0, breath(b, 0.16, 1500, 6000, 0.7), 0.5)
+    for at in (0.5, 0.86, 1.22):
+        b.add(b.vary(at, 0.05), b.crunch(0.11, 500, 2600, 60, 0.004, 0.04, 0.01), b.rng.uniform(0.5, 0.9))
+    return b.y
+
+
+def deer_notice(seed):
+    """A bark: short, hoarse, and it carries over the hill."""
+    b = Bench(1.5, seed)
+    b.add(0, voice(b, b.vary(0.26), b.vary(400), 210, GULLET, 0.8, 0.006), 1.0).add(0, breath(b, 0.2, 500, 2600, 0.1), 0.45)
+    return b.hall(0.7, 0.2, 2600).y
+
+
+def deer_hurt(seed):
+    b = Bench(0.6, seed)
+    return b.add(0, voice(b, b.vary(0.34), b.vary(520), 360, GULLET, 0.9, 0.01), 1.0).add(0, breath(b, 0.2, 700, 3000, 0.1), 0.4).y
+
+
+def deer_die(seed):
+    """A last breath, and it falls into the grass."""
+    b = Bench(1.5, seed)
+    b.add(0, voice(b, 0.5, 430, 170, GULLET, 1.0, 0.01), 0.8).add(0.1, breath(b, 0.8, 300, 1800, 0.1), 0.6)
+    b.add(0.6, b.thump(120, 48, 0.06), 1.0).add(0.6, b.burst(300, 1500, 0.03), 0.4)
+    return b.add(0.74, b.thump(140, 60, 0.03), 0.4).y
+
+
+def deer_step(seed, k):
+    """Two hooves in soft ground, nearly at once."""
+    b = Bench(0.24, seed)
+    for at in (0.0, b.vary(0.055, 0.2)):
+        b.add(at, b.thump(b.vary(150, 0.1), 62, 0.022), b.rng.uniform(0.7, 1)).add(at, b.clack(b.vary(900, 0.15), 0.006, 0.3), 0.3)
+        b.add(at, b.burst(400, 2400, 0.012), 0.25)
+    return b.y
+
+
 # How many of each, and how loud at most.
 BANDIT = {"breathe": (breathe, 4, 0.30), "notice": (notice, 2, 0.70), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hit": (hit, 3, 0.90), "hurt": (hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (die, 2, 0.75)}
 WORKER = {"breathe": (worker_breathe, 4, 0.34), "notice": (worker_notice, 3, 0.70), "wind_up": (worker_wind_up, 2, 0.75), "swing": (worker_swing, 3, 0.55), "hit": (worker_hit, 3, 0.90), "hurt": (worker_hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (worker_die, 2, 0.75)}
 CRAWLER = {"breathe": (crawler_breathe, 4, 0.34), "notice": (crawler_notice, 3, 0.75), "wind_up": (crawler_wind_up, 2, 0.60), "swing": (crawler_swing, 3, 0.60), "hit": (crawler_hit, 3, 0.90), "hurt": (crawler_hurt, 4, 0.55), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (crawler_die, 2, 0.70)}
 WELDER = {"breathe": (welder_breathe, 3, 0.42), "notice": (welder_notice, 2, 0.75), "wind_up": (welder_wind_up, 2, 0.75), "light": (welder_light, 2, 0.85), "roar": (welder_roar, 4, 0.75), "burn": (welder_burn, 3, 0.60), "weak": (welder_weak, 2, 0.80), "hurt": (welder_hurt, 3, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (welder_die, 2, 0.85)}
+DEER = {"breathe": (deer_breathe, 3, 0.16), "notice": (deer_notice, 3, 0.80), "hurt": (deer_hurt, 2, 0.60), "flesh": (flesh, 3, 0.50), "die": (deer_die, 2, 0.65)}
 # Those that do not walk as people do: how loud their steps are.
-STEPS = {"worker": (worker_step, 4, 0.40), "crawler": (crawler_step, 6, 0.34), "welder": (welder_step, 4, 0.60)}
+STEPS = {"worker": (worker_step, 4, 0.40), "crawler": (crawler_step, 6, 0.34), "welder": (welder_step, 4, 0.60), "deer": (deer_step, 6, 0.50)}

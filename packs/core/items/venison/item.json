@@ -1,0 +1,7 @@
+{
+  "id": "venison",
+  "name": "Venison",
+  "description": "A haunch of deer from the hills. Somebody will pay for it, as long as it is fresh.",
+  "price": 420,
+  "model": "venison.vox"
+}

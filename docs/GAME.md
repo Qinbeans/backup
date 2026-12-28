@@ -544,6 +544,18 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
 - **Workers, crawlers, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
 - **The flood** after the last wave is all for you.
 
+**Deer** (decided on 2026-12-28) graze in small groups, two on the Moor and one in the Forest. They are there for what they
+tell: if a group bolts on the next hill, somebody is there. It is the same the other way round.
+
+- **They run from whoever comes near**, 20 metres for somebody who walks. Whoever runs is noticed from further off, and whoever
+  is slow and low gets closer. Before they run they lift their heads.
+- **A shot nearby makes them run**, and one further off makes them listen. The whole group runs to the same place, with a bark.
+- **If they ran from you**, hunters and snipers within 110 metres look that way.
+- **Hunters are there for the deer.** They go where deer are, creep up and shoot them. But whoever they come across of
+  another faction, or you, is worth more. Snipers leave deer alone, as a shot would give them away.
+- **Venison** can be taken from each and sold, for about as much as a good find in a car. Three in ten hunters have some with them. There
+  is no experience in it, and it counts for no wave.
+
 ### The Forest
 
 A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can

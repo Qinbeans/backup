@@ -37,9 +37,26 @@ const GOES: f32 = 12.0;
 const TOGETHER: f32 = 9.0;
 /// Whoever begins to run takes the others of the group along who are as near as this, in metres.
 const TELLS: f32 = 30.0;
+/// From a shot this many times as far away as somebody who walks they run. From further off they only
+/// lift their heads.
+const SHOTS: f32 = 3.0;
+/// The others of a group run to this near the place that the first one runs to, in metres.
+const BESIDE: f32 = 5.0;
+/// Over open ground they go straight ahead, so far at a time, in metres.
+const STRAIGHT: f32 = 6.0;
 /// So many places to run to are thought of, and how far to the side of straight away they are at most.
 const THOUGHT: u32 = 10;
 const ASIDE: u32 = 14_000;
+
+/// What an animal does about somebody.
+#[derive(Clone, Copy, PartialEq)]
+enum Fear {
+    /// It lifts its head.
+    Wary,
+    Runs,
+    /// It runs to where another one of the group runs.
+    Follows(Vec3),
+}
 
 impl Enemy {
     /// Whether it is an animal that only runs away.
@@ -64,9 +81,9 @@ impl Enemy {
         let player = Whom::from(player);
         self.held = self.held.saturating_add(1);
         self.knows = 0;
-        if let Some((whom, is_near)) = self.fears(flees, around, &player, events) {
-            if is_near {
-                self.run_from(flees, &whom, around, rng, events);
+        if let Some((whom, fear)) = self.fears(flees, around, &player, events) {
+            if fear != Fear::Wary {
+                self.run_from(flees, &whom, fear, around, rng, events);
             } else if matches!(self.mood, Mood::Standing | Mood::Roaming) {
                 self.goal = whom.position;
                 self.become_(Mood::Searching);
@@ -104,21 +121,34 @@ impl Enemy {
         }
     }
 
-    /// Somebody whom it has noticed, and whether it runs from them.
+    /// The next piece of the way to its goal, where nothing is in between.
+    pub(super) fn straight_ahead(&self, around: &Around) -> Option<Vec3> {
+        let way = self.goal - self.position;
+        let way = Vec3::new(way.x, 0.0, way.z);
+        if !self.is_game() || way.length() < STRAIGHT {
+            return None;
+        }
+        let ahead = self.position + way.normalized() * STRAIGHT;
+        let place = around.paths.stands(ahead, 1.5)?;
+        let is_clear = around.paths.is_clear(around.level, self.position, place);
+        is_clear.then_some(place)
+    }
+
+    /// Somebody whom it has noticed, and what it does about them.
     fn fears(
         &mut self,
         flees: &Flees,
         around: &Around,
         player: &Whom,
         events: &[Event],
-    ) -> Option<(Whom, bool)> {
+    ) -> Option<(Whom, Fear)> {
         let all = around.friends.all;
         if let Some(by) = self.struck_by.take() {
             let whom = match by {
                 Foe::Player => Some(*player),
                 Foe::Enemy { who, .. } => all.get(usize::from(who))?.as_ref().map(Whom::from),
             };
-            return whom.map(|whom| (whom, true));
+            return whom.map(|whom| (whom, Fear::Runs));
         }
         let others = all.iter().flatten();
         // Whoever fires now is heard now.
@@ -130,7 +160,8 @@ impl Enemy {
             shot.is_some()
         });
         if let Some(whom) = heard {
-            return Some((whom, true));
+            let is_near = (whom.position - self.position).length() < flees.near * SHOTS;
+            return Some((whom, if is_near { Fear::Runs } else { Fear::Wary }));
         }
         // The rest of the group runs.
         let runs = others.clone().find(|one| {
@@ -148,7 +179,7 @@ impl Enemy {
                     .and_then(Option::as_ref)
                     .map_or(*player, Whom::from),
             };
-            return Some((whom, true));
+            return Some((whom, Fear::Follows(one.goal)));
         }
         if (around.step + u64::from(self.number)) % LOOKS != 0 {
             return None;
@@ -168,7 +199,12 @@ impl Enemy {
         let far = away(&nearest);
         // Right beside them it smells them.
         let is_noticed = far < notices * WARY && (far < flees.near * 0.25 || is_seen());
-        is_noticed.then_some((nearest, far < notices))
+        let fear = if far < notices {
+            Fear::Runs
+        } else {
+            Fear::Wary
+        };
+        is_noticed.then_some((nearest, fear))
     }
 
     /// Run away from them, where there is room for that.
@@ -176,6 +212,7 @@ impl Enemy {
         &mut self,
         flees: &Flees,
         whom: &Whom,
+        fear: Fear,
         around: &Around,
         rng: &mut Rng,
         events: &mut Vec<Event>,
@@ -207,6 +244,11 @@ impl Enemy {
         });
         let away = |at: &Vec3| (*at - from).length();
         let best = places.max_by(|a, b| away(a).total_cmp(&away(b)));
+        let beside = match fear {
+            Fear::Follows(goal) => around.paths.anywhere_near(goal, BESIDE, rng),
+            _ => None,
+        };
+        let best = beside.or(best);
         // In a corner it goes anywhere.
         let best = best.or_else(|| around.paths.anywhere_near(self.position, flees.far, rng));
         self.goal = best.unwrap_or(self.position);

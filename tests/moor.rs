@@ -7,7 +7,7 @@ use backup::content::cast::Cast;
 use backup::content::kit::Kit;
 use backup::content::{maps, placeholders};
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::Role;
+use backup_sim::enemies::{Mood, Role};
 use backup_sim::health::Armour;
 use backup_sim::level::Paths;
 use backup_sim::player::{BODY, Posture};
@@ -610,6 +610,87 @@ fn faction_raid(map: &str, goes: bool, chance: u64, fights: bool) -> String {
         share(near),
         since.elapsed().as_secs_f32() * 1000.0 / steps as f32
     )
+}
+
+/// How deer get on, and what is different for the player beside the same raids without any. The time
+/// of a step is only right with `ALONE`.
+#[test]
+#[ignore = "only prints numbers"]
+fn how_deer_live() {
+    let mut all = Vec::new();
+    for map in ["moor", "forest"] {
+        for chance in 0..4 {
+            for there in [true, false] {
+                let raid = move || deer_raid(map, chance, there);
+                match std::env::var("ALONE") {
+                    Ok(_) => println!("{}", raid()),
+                    Err(_) => all.push(std::thread::spawn(raid)),
+                }
+            }
+        }
+    }
+    for one in all {
+        println!("{}", one.join().unwrap());
+    }
+}
+
+fn deer_raid(map: &str, chance: u64, there: bool) -> String {
+    let mut player = Player::new(map, chance, 0);
+    if !there {
+        player.raid = raid_without_deer(map, chance, &player.kit);
+    }
+    let within = if map == "moor" { 60.0 } else { 6.0 };
+    let deer = |raid: &Raid| -> Vec<(Vec3, Mood)> {
+        let all = raid.state().enemies.iter().flatten();
+        let alive = all.filter(|one| one.is_game() && !one.is_dead());
+        alive.map(|one| (one.position, one.mood)).collect()
+    };
+    let first: Vec<_> = deer(&player.raid).iter().map(|one| one.0).collect();
+    let (mut own, mut shot, mut hurt, mut ran, mut seen, mut alive) = (0, 0, 0, 0, 0, 0);
+    let (steps, since) = (STEP_RATE * 60 * 6, Instant::now());
+    for _ in 0..steps {
+        for event in player.fight(within, true) {
+            match event {
+                Event::Wounded { wound, .. } if wound.killed => own += 1,
+                Event::Crossfire { who, wound, .. } if wound.killed => {
+                    let one = player.raid.state().enemies[usize::from(who)];
+                    shot += u32::from(one.is_some_and(|one| one.is_game()));
+                }
+                Event::Hurt { .. } => hurt += 1,
+                _ => {}
+            }
+        }
+        let now = deer(&player.raid);
+        alive += now.len();
+        ran += now.iter().filter(|one| one.1 == Mood::Hunting).count();
+        seen += u32::from(now.iter().any(|one| player.away(one.0) < 90.0));
+    }
+    let first: Vec<_> = first
+        .iter()
+        .map(|at| [at.x.round(), at.z.round()])
+        .collect();
+    format!(
+        "{map:7} {chance} deer {there:5}: player killed {own}, hurt {hurt}; deer alive {:.1}, shot by hunters {shot}, \
+         each runs {}%, within 90 m {}%, step {:.3} ms, at first {first:?}",
+        alive as f32 / steps as f32,
+        ran * 100 / alive.max(1),
+        seen * 100 / steps,
+        since.elapsed().as_secs_f32() * 1000.0 / steps as f32
+    )
+}
+
+fn raid_without_deer(map: &str, chance: u64, kit: &Kit) -> Raid {
+    let maps = maps::open().unwrap();
+    let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+    let mut raid = map.raid().unwrap();
+    if let Some(roamers) = &mut raid.roamers {
+        let is_deer = |of: &[String]| of.iter().any(|id| id == "core:hind");
+        roamers.groups.retain(|group| !is_deer(&group.of));
+    }
+    let cast = Cast::of_raid(&raid, 0, chance).unwrap();
+    let kinds = cast.kinds().unwrap();
+    let raid = Raid::new(map.build(chance).unwrap(), chance, &kit.rules().unwrap());
+    cast.ends(raid.with_waves(cast.waves(&kinds)), &kinds)
 }
 
 fn raid_without_factions(map: &str, chance: u64, kit: &Kit) -> Raid {

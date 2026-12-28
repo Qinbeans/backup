@@ -251,6 +251,16 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
   from it as well. So another gun is one line. `reach` and `sees` go up to 400 metres, and no further than a round flies in
   0.6 seconds.
 
+An animal has `flees` instead of an `attack`, and no `faction`:
+
+```json
+{"flees": {"near": 20, "hears_shots": 3, "far": 50}}
+```
+
+- `near`: from how near it runs from somebody who walks, in metres. `far`: how far it runs.
+- `hears_shots` is as above. From a shot within three times `near` it runs, and at others it lifts its head.
+- Its model needs the clip `alert`, for when it listens, and none for blows. `stand` is how it grazes.
+
 A map is somewhere a raid can be. `place` is where its dot is on `maps/region.png`, from the left and from
 the top, as a share of it, and `roads` are the maps that dotted lines go to:
 

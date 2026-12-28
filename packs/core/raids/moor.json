@@ -1,12 +1,13 @@
 {
-  "_": "See factory.json for what everything means. quiet_s: before the first wave there is nobody but those who hunt. roamers: they are there from the beginning, all over the moor, and between the waves too. together: so many of them keep together. again_s: somebody else comes so long after one has died. kills: a wave is over once the player has killed so many, whoever that was. Until then somebody new comes every_s, with so many alive at once at most. count is how many there are of whom before the first ones come again. ways_out: how many open at once, ways_apart_m: how far from each other at least.",
+  "_": "See factory.json for what everything means. quiet_s: before the first wave there is nobody but those who hunt. roamers: they are there from the beginning, all over the moor, and between the waves too. together: so many of them keep together. again_s: somebody else comes so long after one has died. Deer count for no wave. kills: a wave is over once the player has killed so many, whoever that was. Until then somebody new comes every_s, with so many alive at once at most. count is how many there are of whom before the first ones come again. ways_out: how many open at once, ways_apart_m: how far from each other at least.",
   "id": "moor",
   "quiet_s": 90,
   "roamers": {
     "groups": [
       {"of": ["core:sniper"], "count": 7},
       {"of": ["core:hunter"], "count": 6, "together": 2},
-      {"of": ["core:hunter"], "count": 2}
+      {"of": ["core:hunter"], "count": 2},
+      {"of": ["core:hind", "core:hind", "core:hind", "core:stag"], "count": 8, "together": 4}
     ],
     "again_s": 200
   },
