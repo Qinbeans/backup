@@ -81,8 +81,9 @@ one, alone or with Control. If something else had it, the two change places. Del
 back, and **Usual keys** all of them. Settings from before there was melee get V for it and X for the
 sight, unless you had put something else there: what you chose stays where it is. Menus keep theirs, and Escape always opens the menu.
 
-The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that
-from the next start on: 60, 120, 144, 165, 240 or none.
+The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that:
+60, 120, 144, 165, 240 or none. **Screen**, beside it, is the screen the game is on. Automatic is the one
+your mouse is on when it starts, and on Windows the primary one.
 
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
 through the portal, and all of it already helps in the raid you find it in, as soon as you stop

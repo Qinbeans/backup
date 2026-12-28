@@ -16,6 +16,7 @@ use crate::content::pack::Air;
 use crate::menus::screens::Setting;
 use crate::online::Online;
 use crate::render::shaders::{Look, ScreenShader, WorldShader};
+use crate::render::window;
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -144,10 +145,16 @@ impl Stage {
 
     /// Turn a setting up or down, and let it take effect.
     pub fn adjust(&self, setting: Setting, up: bool) {
+        if setting == Setting::Monitor {
+            window::count_screens(&self.manager);
+        }
         self.store().change(|settings| setting.adjust(settings, up));
-        let borderless = self.settings().borderless;
-        if borderless != self.manager.is_borderless() {
-            self.manager.set_borderless(borderless);
+        let settings = self.settings();
+        match setting {
+            Setting::Borderless => self.manager.set_borderless(settings.borderless),
+            Setting::Monitor => window::choose_screen(&self.manager, settings.screen),
+            Setting::FrameLimit => self.manager.set_target_fps(settings.frame_limit as i32),
+            _ => {}
         }
         self.test(setting);
     }

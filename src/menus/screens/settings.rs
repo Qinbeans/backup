@@ -8,6 +8,7 @@ use crate::render::window;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     Borderless,
+    Monitor,
     FrameLimit,
     Fps,
     FieldOfView,
@@ -69,12 +70,13 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 3] = [Self::Borderless, Self::FrameLimit, Self::Fps];
+    pub const SHOWN: [Self; 4] = [Self::Borderless, Self::Monitor, Self::FrameLimit, Self::Fps];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Borderless => "Window",
+            Self::Monitor => "Screen",
             Self::FrameLimit => "FPS limit",
             Self::Fps => "Show FPS",
             Self::FieldOfView => "Field of view",
@@ -98,16 +100,10 @@ impl Setting {
         match self {
             Self::Borderless if settings.borderless => "borderless".into(),
             Self::Borderless => "windowed".into(),
-            Self::FrameLimit => {
-                let limit = match settings.frame_limit {
-                    0 => "none".into(),
-                    limit => limit.to_string(),
-                };
-                match window::frame_limit() {
-                    Some(now) if now != settings.frame_limit => format!("{limit}, next start"),
-                    _ => limit,
-                }
-            }
+            Self::Monitor if settings.screen == 0 => "automatic".into(),
+            Self::Monitor => settings.screen.to_string(),
+            Self::FrameLimit if settings.frame_limit == 0 => "none".into(),
+            Self::FrameLimit => settings.frame_limit.to_string(),
             Self::Fps if settings.show_fps => "on".into(),
             Self::Fps => "off".into(),
             Self::FieldOfView => format!("{:.0}", settings.field_of_view),
@@ -135,6 +131,12 @@ impl Setting {
         };
         match self {
             Self::Borderless => settings.borderless = !settings.borderless,
+            Self::Monitor => {
+                // Round and round, with the automatic choice between the last and the first.
+                let choices = window::screens() + 1;
+                let now = settings.screen.min(choices - 1);
+                settings.screen = (now + if up { 1 } else { choices - 1 }) % choices;
+            }
             Self::FrameLimit => {
                 // None is the highest.
                 let all = FRAME_LIMITS.into_iter();
@@ -203,7 +205,11 @@ mod tests {
                 assert_ne!(ends[0], before, "{setting:?} up: {up}");
                 if !matches!(
                     setting,
-                    Setting::Borderless | Setting::Fps | Setting::Aiming | Setting::Leaning
+                    Setting::Borderless
+                        | Setting::Monitor
+                        | Setting::Fps
+                        | Setting::Aiming
+                        | Setting::Leaning
                 ) {
                     assert_eq!(ends[118], ends[119], "{setting:?} up: {up}");
                 }

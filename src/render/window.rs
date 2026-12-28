@@ -1,31 +1,43 @@
 //! Opening the window, with the small picture and its colours set up.
 
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use anyhow::{Context, Result};
-use beam::{App, Color};
+use beam::{App, Color, Manager};
 
 use super::shaders::{Look, ScreenShader};
 use crate::config::constants::{PICTURE_HEIGHT, TITLE, WINDOW_SIZE};
 use crate::config::settings::Settings;
 
-/// The most pictures in a second that the window was opened with. The engine cannot change it
-/// later.
-static OPENED_WITH: OnceLock<u32> = OnceLock::new();
+/// How many screens there were when it was last looked.
+static SCREENS: AtomicU8 = AtomicU8::new(1);
 
-/// The limit that is in force, once there is a window. 0 is none.
-pub fn frame_limit() -> Option<u32> {
-    OPENED_WITH.get().copied()
+/// How many screens one can choose from.
+pub fn screens() -> u8 {
+    SCREENS.load(Ordering::Relaxed)
+}
+
+/// Look again how many screens there are: they come and go.
+pub fn count_screens(manager: &Manager) {
+    let count = u8::try_from(manager.monitor_names().len()).unwrap_or(9);
+    SCREENS.store(count.clamp(1, 9), Ordering::Relaxed);
+}
+
+/// Go to the screen that was chosen. One that is not there any more is as good as none.
+pub fn choose_screen(manager: &Manager, screen: u8) {
+    let chosen = (1..=screens()).contains(&screen);
+    manager.set_monitor(chosen.then(|| usize::from(screen) - 1));
 }
 
 /// The shader is what everything goes through on its way to the screen.
 pub fn open(look: &Look, settings: &Settings) -> Result<(App, ScreenShader)> {
     let (width, height) = WINDOW_SIZE;
     let limit = settings.frame_limit;
-    let _ = OPENED_WITH.set(limit);
     let app = App::with_options(TITLE, width, height, limit as i32, false, true)
         .context("could not open a window")?;
     let manager = app.get_manager();
+    count_screens(&manager);
+    choose_screen(&manager, settings.screen);
     if settings.borderless {
         manager.set_borderless(true);
     }

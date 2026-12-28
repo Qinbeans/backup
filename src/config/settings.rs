@@ -15,9 +15,12 @@ pub struct Settings {
     pub field_of_view: f32,
     /// Whether the window covers the screen.
     pub borderless: bool,
+    /// Which screen it is on, counted from 1. 0 is the one with the mouse, and on Windows the
+    /// primary one.
+    pub screen: u8,
     /// Whether a corner tells how many pictures there are in a second.
     pub show_fps: bool,
-    /// The most pictures in a second, from the next start on. 0 is no limit.
+    /// The most pictures in a second. 0 is no limit.
     pub frame_limit: u32,
     /// The grid vertices jump on, in pixels of the small picture. 0 is off.
     pub wobble: f32,
@@ -49,6 +52,7 @@ impl Default for Settings {
             sensitivity: 0.08,
             field_of_view: 60.0,
             borderless: true,
+            screen: 0,
             show_fps: false,
             frame_limit: 240,
             wobble: 1.0,
@@ -74,6 +78,7 @@ impl Settings {
             sensitivity: self.sensitivity.clamp(0.01, 1.0),
             field_of_view: self.field_of_view.clamp(50.0, 90.0),
             borderless: self.borderless,
+            screen: self.screen,
             show_fps: self.show_fps,
             frame_limit: match self.frame_limit {
                 0 => 0,
