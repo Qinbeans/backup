@@ -80,6 +80,11 @@ impl Weapon {
         all.nth(self.position(turned)).unwrap_or(Mode::Semi)
     }
 
+    /// How many positions its selector has, and one if it has none.
+    pub(super) fn positions(&self) -> u8 {
+        self.selector.iter().flatten().count().max(1) as u8
+    }
+
     /// The number of its selector's position then, from 0.
     pub fn position(&self, turned: u8) -> usize {
         let all = || self.selector.iter().flatten();

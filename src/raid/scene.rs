@@ -189,6 +189,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     if let Some(search) = &search {
         let Stock { magazines, shells } = search.stock()?;
         loadout.begins = search.begins()?;
+        loadout.dials = search.dials();
         loadout.magazines = Magazines::new(magazines);
         loadout.shells = shells;
     }

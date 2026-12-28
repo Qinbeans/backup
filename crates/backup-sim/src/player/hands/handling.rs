@@ -93,6 +93,23 @@ impl Loaded {
         magazine.map_or(empty, Self::with)
     }
 
+    /// How many positions its selector and its sight were turned on.
+    pub fn dials(&self) -> [u8; 2] {
+        [self.turned, self.set]
+    }
+
+    /// With those turned on so far. A gun that was left on safe begins with the first way to fire.
+    pub fn dialled(self, [turned, set]: [u8; 2], weapon: &Weapon) -> Self {
+        let is_safe = weapon.mode(turned) == Mode::Safe;
+        // It may have other parts now, or have been written down wrongly.
+        let turned = turned % weapon.positions();
+        Self {
+            turned: if is_safe { 0 } else { turned },
+            set: set % weapon.settings.max(1),
+            ..self
+        }
+    }
+
     /// With another magazine in it, or none. What is ready to fire stays.
     pub fn holding(self, magazine: Option<Magazine>) -> Self {
         Self {
@@ -239,7 +256,7 @@ impl Hands {
     }
 
     fn change_mode(&mut self, weapon: &Weapon, events: &mut Vec<Event>) {
-        let positions = weapon.selector.iter().flatten().count().max(1) as u8;
+        let positions = weapon.positions();
         self.burst = 0;
         let inside = self.inside();
         inside.turned = (inside.turned + 1) % positions;

@@ -70,7 +70,9 @@ to 10.
   right one. Aiming or firing breaks off either one
   smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
   gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
-  gun has the ones that the real one has, safe included, and begins in the first that fires.
+  gun has the ones that the real one has, safe included, and a new one begins in the first that fires.
+  Each gun keeps its position and how its sight is set from raid to raid, but one that was left on safe
+  begins ready to fire.
 - **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
   up, just as far as it has to, so that it never goes through anything. A long one needs more
   room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser

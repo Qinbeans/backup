@@ -94,6 +94,13 @@ struct Thing {
     /// new is not in here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     left: BTreeMap<String, u16>,
+    /// How the selector and the sight of a gun were left, if not as they are at first.
+    #[serde(default, skip_serializing_if = "is_untouched")]
+    dials: [u8; 2],
+}
+
+fn is_untouched(dials: &[u8; 2]) -> bool {
+    *dials == [0; 2]
 }
 
 #[derive(Serialize, Deserialize)]
@@ -515,6 +522,7 @@ impl Locker {
                 fitted: (!kind.mounts.is_empty()).then(|| fitted.collect()),
                 count,
                 left: left.collect(),
+                dials: packed.item.dials,
             })
         });
         let things = things.collect();
@@ -579,6 +587,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
         fitted,
         count,
         left,
+        dials,
     } in things
     {
         let kind = present_name(kind);
@@ -588,6 +597,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
         let mut item = catalogue.new_item(&kind);
         // No more than fit, whatever the file says.
         item.count = count.map_or(item.count, |count| count.min(item.count));
+        item.dials = dials;
         let id = stash
             .add(item, place, catalogue)
             .map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
@@ -1110,6 +1120,26 @@ mod tests {
     }
 
     #[test]
+    fn how_a_gun_was_set_is_saved() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        fs::create_dir_all(&folder).unwrap();
+        let old = r#"{"things": [{"kind": "placeholder:smg9", "in": "worn", "slot": 0}]}"#;
+        fs::write(&path, old).unwrap();
+        let mut locker = Locker::at(path.clone()).unwrap();
+        let dials = |locker: &Locker| {
+            let gun = locker.worn(Slot::FirstWeapon).unwrap();
+            locker.stash.get(gun).unwrap().item.dials
+        };
+        assert_eq!(dials(&locker), [0; 2]);
+        let gun = locker.worn(Slot::FirstWeapon).unwrap();
+        locker.stash.set_dials(gun, [1, 2]);
+        locker.save();
+        assert_eq!(dials(&Locker::at(path).unwrap()), [1, 2]);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn what_plates_can_still_take_is_saved_and_old_carriers_get_some() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         let path = folder.join("stash.json");
@@ -1179,6 +1209,7 @@ mod tests {
         let gun = locker.worn(first).unwrap();
         let catalogue = locker.catalogue.clone();
         let subsonic = Item {
+            dials: [0; 2],
             kind: "placeholder:smg9_magazine_subsonic".into(),
             count: 11,
         };
@@ -1254,6 +1285,7 @@ mod tests {
         locker.stash.set_magazine(gun, None, &catalogue);
         locker.stash.fit(barrel, gun, &catalogue).unwrap();
         let of = |kind: &str, count| Item {
+            dials: [0; 2],
             kind: format!("placeholder:{kind}"),
             count,
         };

@@ -42,6 +42,8 @@ pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// What is in them.
     pub begins: [Begins; 2],
+    /// How many positions the selector and the sight of each were turned on before.
+    pub dials: [[u8; 2]; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
     /// Loose shells of each kind.
@@ -163,6 +165,7 @@ impl Hands {
         let Loadout {
             weapons,
             begins,
+            dials,
             magazines,
             shells,
             armour: _,
@@ -174,10 +177,15 @@ impl Hands {
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);
         let weapons =
             weapons.map(|weapon| weapon.map(|weapon| loaded_first(weapon, &magazines, &shells)));
-        let inside = |place: usize| match (weapons[place], begins[place]) {
-            (None, _) => Loaded::default(),
-            (Some(weapon), Begins::Full) => Loaded::with(weapon.magazine),
-            (Some(weapon), Begins::With(magazine)) => Loaded::of(&weapon, magazine),
+        let inside = |place: usize| {
+            let Some(weapon) = weapons[place] else {
+                return Loaded::default();
+            };
+            let loaded = match begins[place] {
+                Begins::Full => Loaded::with(weapon.magazine),
+                Begins::With(magazine) => Loaded::of(&weapon, magazine),
+            };
+            loaded.dialled(dials[place], &weapon)
         };
         Self {
             weapons,
