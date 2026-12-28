@@ -43,7 +43,7 @@ pub struct Ammo {
 /// What rounds of each calibre are called, before their kind.
 const CALIBRES: [(&str, &str); 4] = [
     ("core:9mm", "9 mm"),
-    ("core:12_gauge", "12 gauge"),
+    ("core:12g", "12 gauge"),
     ("core:5_56", "5.56"),
     ("core:300_blk", "300 BLK"),
 ];
@@ -100,5 +100,20 @@ impl Ammo {
         }
         all.sort();
         Ok(all)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a player reads is never an id.
+    #[test]
+    fn every_calibre_has_a_name() {
+        for entry in fs::read_dir(paths::core_pack().unwrap().join("ammo")).unwrap() {
+            let id = format!("core:{}", entry.unwrap().file_name().to_string_lossy());
+            let calibre = Ammo::load(&id).unwrap().calibre;
+            assert!(!calibre_name(&calibre).contains(':'), "{calibre} has none");
+        }
     }
 }

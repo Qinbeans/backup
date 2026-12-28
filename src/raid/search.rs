@@ -30,10 +30,10 @@ const SAID_FOR: f32 = 2.5;
 const REACH: f32 = 2.0;
 /// Where the limbs are written, with what is left of each.
 const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
-    (Limb::Head, "Head", (160.0, 199.0)),
-    (Limb::Torso, "Body", (205.0, 199.0)),
-    (Limb::Arms, "Arms", (160.0, 210.0)),
-    (Limb::Legs, "Legs", (205.0, 210.0)),
+    (Limb::Head, "Head", (205.0, 198.0)),
+    (Limb::Torso, "Body", (205.0, 208.0)),
+    (Limb::Arms, "Arms", (205.0, 218.0)),
+    (Limb::Legs, "Legs", (205.0, 228.0)),
 ];
 const WELL: Color = Color::rgb(168, 184, 152);
 const HURT: Color = Color::rgb(232, 176, 72);
@@ -817,6 +817,19 @@ mod tests {
             .unwrap();
         drop(things);
         stash.put(id, place, catalogue).unwrap();
+    }
+
+    /// The names are written in a small box each, which stays off the places of what is worn.
+    #[test]
+    fn the_limbs_are_not_written_over_what_is_worn() {
+        for (_, name, (x, y)) in LIMBS {
+            for slot in Slot::ALL {
+                let area = crate::menus::stash::layout::slot(slot).0;
+                let beside = x >= area.x + area.wide || x + 45.0 <= area.x;
+                let below = y >= area.y + area.high || y + 9.0 <= area.y;
+                assert!(beside || below, "{name} is over {slot:?}");
+            }
+        }
     }
 
     #[test]
