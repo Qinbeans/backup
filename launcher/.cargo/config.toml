@@ -1,0 +1,5 @@
+# For building the launcher on Windows. What the game's engine is built with, in ../.cargo/config.toml,
+# is meant for raylib alone: without the user part of windows.h, a library of the launcher does not
+# compile. This file is nearer, so it wins.
+[env]
+CXXFLAGS_x86_64_pc_windows_msvc = "/EHsc"
