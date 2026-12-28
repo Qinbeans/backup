@@ -1,0 +1,159 @@
+//! What has become of the things that somebody took into a raid: the rules only know numbers, and
+//! this writes them down on the things themselves.
+
+use std::collections::BTreeMap;
+
+use anyhow::Result;
+use backup_sim::player::{Hands, Loaded, Magazine};
+use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot};
+
+use super::stash::Locker;
+use crate::content::kit::Gun;
+use crate::content::pack;
+use crate::content::placeholders::{self, Loads};
+
+/// The tiles of a body, and of whatever else can be searched.
+pub const ROOM: Size = Size::new(7, 9);
+/// Where the weapons are worn, in the order of the rules.
+pub const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
+
+/// The kinds of things that the rules only know by numbers.
+#[derive(Default)]
+pub struct Kinds {
+    /// By the kind of magazine and that of the round in it.
+    pub magazines: BTreeMap<(u8, u8), &'static str>,
+    pub rounds: BTreeMap<usize, &'static str>,
+}
+
+impl Kinds {
+    pub fn load() -> Result<Self> {
+        let mut all = Self::default();
+        for (kind, loads) in placeholders::loading() {
+            match loads {
+                Loads::Magazine(magazine, round) => {
+                    let magazine = pack::number("magazines", magazine)?;
+                    let round = pack::number("ammo", round)?;
+                    all.magazines.insert((magazine, round), kind);
+                }
+                Loads::Rounds(round) => {
+                    let round = usize::from(pack::number("ammo", round)?);
+                    all.rounds.insert(round, kind);
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    /// The thing that a magazine is.
+    pub fn item(&self, magazine: Magazine) -> Option<Item> {
+        let kind = self.magazines.get(&(magazine.kind, magazine.round))?;
+        Some(Item {
+            kind: (*kind).into(),
+            count: magazine.rounds.into(),
+            dials: [0; 3],
+        })
+    }
+}
+
+/// The weapons that are worn, with everything on them.
+pub fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
+    WEAPONS.map(|slot| {
+        let id = pack.worn(slot)?;
+        Some((id, pack.gun(id)?))
+    })
+}
+
+/// Write down what was fired and loaded since. The guns are those that the hands hold, and how the
+/// stocks of those were set when they were last asked. Returns whether anything looks different now.
+#[allow(clippy::type_complexity)]
+pub fn count(
+    pack: &mut Locker,
+    kinds: &Kinds,
+    (weapons, flips): (&mut [Option<(Id, Gun)>; 2], &mut [bool; 2]),
+    hands: &Hands,
+) -> bool {
+    let mut has_changed = false;
+    let flips = flips.iter_mut();
+    for ((weapon, worn), flip) in (0u8..).zip(weapons).zip(flips) {
+        let (Some((gun, looks)), Some(loaded)) = (worn, hands.loaded(weapon)) else {
+            continue;
+        };
+        let item = loaded.magazine.and_then(|m| kinds.item(m));
+        let Locker {
+            stash, catalogue, ..
+        } = pack;
+        has_changed |= stash.set_magazine(*gun, item, catalogue);
+        let [turned, set, flipped] = loaded.dials();
+        let now = flipped != 0;
+        // In the inventory a stock is folded here, and the hands do not know it yet.
+        if std::mem::replace(flip, now) != now {
+            stash.set_dials(*gun, [turned, set, flipped]);
+            looks.flipped = now;
+            has_changed = true;
+        } else if let Some([.., own]) = stash.get(*gun).map(|packed| packed.item.dials) {
+            stash.set_dials(*gun, [turned, set, own]);
+        }
+    }
+    let stash = &mut pack.stash;
+    let known: BTreeMap<u32, Magazine> =
+        (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
+    let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid != Grid::Stash);
+    let there: Vec<(Id, Option<Loads>)> = stash
+        .things()
+        .filter(|(_, packed)| in_pack(packed.place))
+        .map(|(id, packed)| (id, placeholders::loads(&packed.item.kind)))
+        .collect();
+    for (id, loads) in there {
+        if !matches!(loads, Some(Loads::Magazine(..))) {
+            continue;
+        }
+        let Some(magazine) = known.get(&id) else {
+            // It is in a gun, and nothing came out for it.
+            has_changed |= stash.use_up(id, &pack.catalogue).is_ok();
+            continue;
+        };
+        if let Some(now) = kinds.item(*magazine) {
+            let before = stash.get(id).map(|packed| packed.item.clone());
+            // The pictures tell the kind, and whether there is anything in it.
+            has_changed |=
+                before.is_some_and(|b| b.kind != now.kind || (b.count == 0) != (now.count == 0));
+            stash.set_rounds(id, &now.kind, now.count);
+        }
+    }
+    for (number, kind) in &kinds.rounds {
+        let loose = stash.things().filter(|(_, p)| in_pack(p.place));
+        let loose = loose.filter(|(_, p)| p.item.kind == *kind);
+        let count: u16 = loose.map(|(_, p)| p.item.count).sum();
+        let gone = count.saturating_sub(hands.shells(*number as u8));
+        stash.use_rounds(kind, &Grid::CARRIED, gone);
+    }
+    has_changed
+}
+
+/// Put magazines that came out of a gun into a pocket or the backpack, if there is room for them.
+/// Returns whether any were.
+pub fn take_in(pack: &mut Locker, kinds: &Kinds, hands: &Hands) -> bool {
+    let loose = hands.magazines().iter().filter(|m| m.id.is_none());
+    let mut has_any = false;
+    for item in loose.filter_map(|magazine| kinds.item(magazine)) {
+        has_any |= pack.stash.add_along(&item, &pack.catalogue).is_ok();
+    }
+    has_any
+}
+
+/// How a gun was left, on its way home: what was ready to fire comes out of it.
+pub fn make_safe(pack: &mut Locker, kinds: &Kinds, gun: Id, loaded: &Loaded) {
+    let Locker {
+        stash, catalogue, ..
+    } = pack;
+    let [turned, set, _] = loaded.dials();
+    if let Some([.., own]) = stash.get(gun).map(|packed| packed.item.dials) {
+        stash.set_dials(gun, [turned, set, own]);
+    }
+    let round = kinds.rounds.get(&usize::from(loaded.round));
+    if let Some(round) = round.filter(|_| loaded.chambered)
+        && stash.magazine_place(gun, catalogue).is_some()
+    {
+        stash.unchamber(gun, round, catalogue);
+    }
+}

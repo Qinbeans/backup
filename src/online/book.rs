@@ -50,9 +50,8 @@ pub fn named(gun: &Gun) -> backup_recording::Gun {
     }
 }
 
-/// How a raid begins for somebody who takes this along. The first wave comes first.
-pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Begin> {
-    let Place { map, seed, chance } = raid;
+/// What the rules know of somebody who takes this along.
+pub fn loadout(taken: &Locker, stats: Stats) -> Result<Loadout> {
     let kit = taken.kit();
     let Stock { magazines, shells } = taken.stock()?;
     let slots = [Slot::FirstWeapon, Slot::SecondWeapon];
@@ -64,25 +63,32 @@ pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Beg
             *begins = Begins::With(taken.magazine_in(id)?);
         }
     }
+    Ok(Loadout {
+        begins,
+        dials: slots.map(|slot| {
+            let gun = taken.worn(slot).and_then(|id| taken.stash.get(id));
+            gun.map_or([0; 3], |packed| packed.item.dials)
+        }),
+        magazines: Magazines::new(magazines),
+        shells,
+        stats,
+        grams: taken.grams(),
+        ..kit.rules()?
+    })
+}
+
+/// How a raid begins for somebody who takes this along. The first wave comes first.
+pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Begin> {
+    let Place { map, seed, chance } = raid;
+    let guns = taken.kit().weapons;
     Ok(Begin {
         pack,
         map: map.into(),
         seed,
         chance,
         skipped: 0,
-        guns: [0, 1].map(|i: usize| kit.weapons[i].as_ref().map(named)),
-        loadout: Loadout {
-            begins,
-            dials: slots.map(|slot| {
-                let gun = taken.worn(slot).and_then(|id| taken.stash.get(id));
-                gun.map_or([0; 3], |packed| packed.item.dials)
-            }),
-            magazines: Magazines::new(magazines),
-            shells,
-            stats,
-            grams: taken.grams(),
-            ..kit.rules()?
-        },
+        guns: guns.each_ref().map(|gun| gun.as_ref().map(named)),
+        loadout: loadout(taken, stats)?,
     })
 }
 
