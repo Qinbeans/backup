@@ -24,6 +24,8 @@ const FIRST: std::ops::Range<u32> = 3..20;
 /// How much faster or slower for each step that one is off, and at most.
 const PULLS: f32 = 0.008;
 const MOST_PULL: f32 = 0.05;
+/// Whoever is further ahead than [`JUMPS`] is late with everything they do, and loses that sooner.
+const MOST_BRAKE: f32 = 0.2;
 
 /// For the player themselves.
 #[derive(Debug, Default)]
@@ -91,7 +93,13 @@ impl Pace {
 
     /// How fast time goes, where 1 is as it always does.
     pub fn rate(&self) -> f32 {
-        1.0 + (self.lacks() as f32 * PULLS).clamp(-MOST_PULL, MOST_PULL)
+        let lacks = self.lacks();
+        let least = if lacks < -JUMPS {
+            MOST_BRAKE
+        } else {
+            MOST_PULL
+        };
+        1.0 + (lacks as f32 * PULLS).clamp(-least, MOST_PULL)
     }
 }
 
@@ -199,6 +207,19 @@ mod tests {
             }
         }
         (last, jumps)
+    }
+
+    #[test]
+    fn whoever_is_far_too_early_is_not_for_long() {
+        let (mut pace, mut margin) = (Pace::default(), 60.0);
+        let mut steps = 0;
+        while margin > 12.0 {
+            steps += 1;
+            pace.hear(steps, Some(margin as i16), 0);
+            assert_eq!(pace.jumps(steps), 0, "never forward");
+            margin -= 1.0 - pace.rate();
+        }
+        assert!(steps < 6 * 60, "{steps}");
     }
 
     #[test]

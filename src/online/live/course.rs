@@ -25,6 +25,8 @@ use crate::online::connection::Connection;
 /// Without a word for so many steps the connection is cut, whatever else is known of it. The player
 /// stands still from then on, as they do in the raid.
 const CUT: u32 = STEP_RATE;
+/// Steps until it is tried again to connect. In a raid nobody can wait as long as in the menus.
+const TRIES: u32 = 60;
 /// After so many it is given up, and another one is opened.
 const RENEWS: u32 = STEP_RATE * 5;
 /// So much of being wrong is left after each step. It goes away in a quarter of a second.
@@ -89,6 +91,8 @@ pub struct Live {
     now: u64,
     /// Steps since something was last heard.
     silent: u32,
+    /// Steps since there is no connection, or since it was tried again.
+    down: u32,
     began: Instant,
     /// What was not said yet, and the number of the last of it.
     commands: Vec<Command>,
@@ -164,6 +168,7 @@ impl Live {
             hears: Hears::new(),
             now: 0,
             silent: 0,
+            down: 0,
             began: Instant::now(),
             commands: Vec::new(),
             deeds: Vec::new(),
@@ -246,6 +251,14 @@ impl Live {
             self.connection.renew();
             self.silent = CUT + 1;
         }
+        self.down = match self.connection.is_up() {
+            true => 0,
+            false => self.down + 1,
+        };
+        if self.down == TRIES {
+            self.connection.renew();
+            self.down = 0;
+        }
         let is_cut = self.is_cut();
         let Some(course) = &mut self.course else {
             return Vec::new();
@@ -320,6 +333,12 @@ impl Live {
             self.hears = Hears::new();
             // Something may be left of a raid before.
             self.connection.take();
+            // What was done meanwhile comes too late for the raid. Sent all the same, it would look as
+            // if everything had to be done sooner from now on.
+            self.commands.clear();
+            if let Some(course) = &mut self.course {
+                course.pace = Pace::default();
+            }
             let here = FromGame::Here {
                 raid: self.begins.raid,
                 has_loaded: true,
