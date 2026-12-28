@@ -140,7 +140,8 @@ part of the game. The sizes and the rest are a proposal.
 | Medkit, helmet | 2 x 2 |
 | G9 | 2 x 1 |
 | SMG9 | 4 x 2, or 3 x 2 with its stock folded. A long barrel adds 1 |
-| Shotguns, rifles | 5 x 2 |
+| Canis | 4 x 2 |
+| Shotguns, other rifles | 5 x 2 |
 
 - **The same grid everywhere:** stash, backpack, vest, secured container, crates and bodies.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
@@ -194,6 +195,9 @@ numbers are a proposal. Armour decides which one wants.
 | 5.56 green tip | 44 | 37 | 900 | Through a plate carrier |
 | 5.56 armour piercing | 38 | 49 | 955 | Through anything |
 | 5.56 open tip | 66 | 24 | 790 | Bare skin, kicks a little more |
+| .300 Blackout ball | 60 | 26 | 665 | Hits harder than 5.56, kicks more, and loses little in a short barrel |
+| .300 Blackout copper | 55 | 34 | 715 | Through most armour |
+| .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
 
 - **Armour stops its share of a round up to its rating, and wears by what it stopped.** A round
   that penetrates more goes through: the armour takes only a fifth of its share, and wears by no
@@ -316,8 +320,8 @@ in it.
 - **Bandits** have a wrench and a helmet and vest, or a hard hat and padded jacket, or a G9, a
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
-  then the first kind has a Saba or its magazine on them, the second an Mk4, and the slow one an
-  Mk16. The NovaCain and the Giselle are only sold.
+  then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
+  Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json`.
 
@@ -339,11 +343,13 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Giselle (rifle) | Geissele Super Duty, 16 in | 30, 5.56 | The most accurate, for its trigger. Single shots |
 | Mk4 (rifle) | Colt M4A1, 14.5 in | 30, 5.56 | The lightest, and the only automatic one. Kicks the most of the four |
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
+| HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
+| Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`. The real makers' names never appear in the game: where one has to be
-named, Colt is Gate.
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`. The real makers' names never appear in the game: where one
+has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
   rounds it holds, and roughly how fast it fires.
