@@ -18,9 +18,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  linux:
+  # All that has to be known before anything is built. The four builds then run side by side.
+  look:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       launcher: ${{ steps.launcher.outputs.ready }}
@@ -63,6 +64,14 @@ jobs:
           done
           [ -n "$BACKUP_SERVER" ] || echo "::warning::so this game can only be played alone"
           echo "ready=$ready" >>"$GITHUB_OUTPUT"
+
+  # Without this one there is no draft, and so none if a test fails.
+  linux:
+    needs: look
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
       - name: Run the fast tests
         run: tools/release/build.sh test
       - name: Build and pack
@@ -71,7 +80,7 @@ jobs:
         run: tools/release/build.sh
       - name: Add the notes
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.look.outputs.version }}
         run: cp "docs/releases/$VERSION.md" target/packages/notes.md
       - uses: actions/upload-artifact@v7
         with:
@@ -80,16 +89,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Minutes on Windows count double, so this waits until the one for Linux has worked, builds only
-  # once, and runs no tests: windows.yml does.
+  # It runs no tests: tools/check-windows.ps1 does, on somebody's computer.
   windows:
-    needs: linux
+    needs: look
     runs-on: windows-latest
     timeout-minutes: 45
     env:
       # Or the backtraces in crash reports miss most of the game's own functions.
       CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
-      VERSION: ${{ needs.linux.outputs.version }}
     steps:
       # The same files as on Linux.
       - run: git config --global core.autocrlf false
@@ -107,16 +114,7 @@ jobs:
       - run: ./tools/package-windows.ps1
       # These machines have no graphics card, so it cannot open a window.
       - name: Start it from the archive
-        run: |
-          $name = "backup-$env:VERSION-windows-x86_64"
-          Expand-Archive "target/packages/$name.zip" "$env:RUNNER_TEMP/try"
-          $game = "$env:RUNNER_TEMP/try/$name/backup.exe"
-          # To list the maps that there are, it has to find and read its pack.
-          $maps = (& $game --map nowhere 2>&1) -join ' '
-          if ($maps -notmatch 'factory') { throw "it does not find its pack: $maps" }
-          $title = & $game --version
-          if ($LASTEXITCODE -or "$title" -notlike "backup $env:VERSION*") { throw "it says: $title" }
-          Write-Output $title
+        run: ./tools/try-windows.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: packages-windows
@@ -127,8 +125,8 @@ jobs:
   # The launcher comes with the game, so that it is always on the page of the newest release. If it
   # fails, the draft is made without it, and says so.
   launcher-linux:
-    needs: linux
-    if: ${{ needs.linux.outputs.launcher == 'yes' }}
+    needs: look
+    if: ${{ needs.look.outputs.launcher == 'yes' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -147,10 +145,10 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Its tests are run by windows.yml.
+  # The same goes for its tests: tools/check-windows.ps1 runs them.
   launcher-windows:
-    needs: linux
-    if: ${{ needs.linux.outputs.launcher == 'yes' }}
+    needs: look
+    if: ${{ needs.look.outputs.launcher == 'yes' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -228,10 +226,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
-  # By itself, as it is the only one that may write, and it runs nothing that was built. If the one
-  # for Windows has failed, the draft has the others, and says so.
+  # By itself, as it is the only one that may write, and it runs nothing that was built. If any
+  # but the game for Linux has failed, the draft has the others, and says so.
   draft:
-    needs: [linux, windows, launcher-linux, launcher-windows, manifest]
+    needs: [look, linux, windows, launcher-linux, launcher-windows, manifest]
     if: ${{ !cancelled() && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -247,7 +245,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.linux.outputs.version }}
+          VERSION: ${{ needs.look.outputs.version }}
           WINDOWS: ${{ needs.windows.result }}
           LAUNCHER_LINUX: ${{ needs.launcher-linux.result }}
           LAUNCHER_WINDOWS: ${{ needs.launcher-windows.result }}
@@ -268,8 +266,8 @@ jobs:
             missing+=("archive for Windows")
           fi
           # They are skipped if what they are built with is not set.
-          [ "$LAUNCHER_LINUX" != failure ] || missing+=("launcher for Linux")
-          [ "$LAUNCHER_WINDOWS" != failure ] || missing+=("launcher for Windows")
+          [[ $LAUNCHER_LINUX =~ ^(success|skipped)$ ]] || missing+=("launcher for Linux")
+          [[ $LAUNCHER_WINDOWS =~ ^(success|skipped)$ ]] || missing+=("launcher for Windows")
           for what in "${missing[@]}"; do
             printf '> **The %s is missing:** building it has failed.\n\n' "$what" |
               cat - notes.md >with-warning.md
