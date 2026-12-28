@@ -26,8 +26,10 @@ exists to make that hard to answer.
 
 ## A raid
 
-1. **Prepare.** Pick weapon, magazines, medicine and backpack from the stash. With an
-   empty stash you get a poor free kit, so there is always a next raid.
+1. **Prepare.** Pick weapon, magazines, medicine and backpack from the stash. Whoever has no gun that
+   fires, and cannot pay for the cheapest one, is given what everybody starts with: a G9, two magazines
+   and a small vest with two pockets. So there is always a next raid. It is given once for each raid, or it could be
+   sold again and again.
 2. **Wave.** Enemies enter from vents, shutters and drains. It ends when all are dead.
 3. **Lull, about 45 seconds.** The extraction lift is powered. Search bodies and
    crates, heal, repack magazines, or stand in the lift for 8 seconds to leave.
@@ -102,7 +104,8 @@ to 10.
 
 ### Death and insurance
 
-- **Dying takes everything carried**, except what is in the secured container.
+- **Dying takes everything carried**, except what is in the secured container. So do giving up, which asks first, and
+  closing the window. Only a crash costs nothing. Secured containers and insurance are not built yet.
 - **Secured containers** are worn items that are never lost, and neither is what is inside.
   Everyone starts with the smallest; bigger ones are rare finds or expensive.
 
@@ -287,6 +290,7 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
 | Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | |
+| Small vest | nothing | | | 2 x 1 | Everybody starts with one |
 | Chest rig | nothing | | | 3 x 2 | |
 | Level II, IIIA inserts | one side | II, IIIA | 12, 16 | | |
 | Level III, III+, IV plates | one side | III, III+, IV | 20, 26, 30 | | |
@@ -472,7 +476,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
   there is one in the first, three in the second and four in the third, with bandits in each.
 
-Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
+In the full game the lift is the way out, and the portal may
 stay as something rarer.
 
 ### The enemies
@@ -816,7 +820,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
 | Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
-| Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
+| Escape in a raid | Text over the picture | Resume, settings, give up (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
 
 Decided: choosing either mode asks **where to go**, on a picture of the region from above at dusk,

@@ -22,6 +22,8 @@ pub const SONG_STARTED: &str = "song_started";
 /// Something is not drawn that should be.
 pub const BOXES_RAN_OUT: &str = "boxes_ran_out";
 pub const NO_ROOM: &str = "no_room_in_stash";
+/// The free kit, to a player who has no gun and cannot pay for one.
+pub const KIT_GIVEN: &str = "kit_given";
 
 pub const RAID_LOADED: &str = "raid_loaded";
 pub const RAID_STARTED: &str = "raid_started";

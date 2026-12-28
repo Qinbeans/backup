@@ -4,6 +4,7 @@ mod apart;
 mod died;
 mod earned;
 mod escaped;
+mod give_up;
 pub mod keys;
 mod loading;
 pub mod lounge;
@@ -76,6 +77,8 @@ pub enum Screen {
     Binds(Group),
     /// Over the picture, during a raid.
     Paused,
+    /// Asks whether the raid is really given up.
+    GiveUp,
     /// The end of a raid, for the dead.
     Died,
     /// The same for those who left.
@@ -202,6 +205,7 @@ impl Screen {
             Self::Keys => keys::page(),
             Self::Binds(group) => keys::binds(group),
             Self::Paused => paused::page(),
+            Self::GiveUp => give_up::page(),
             Self::Died => died::page(),
             Self::Escaped => escaped::page(),
             Self::Wip(name) => wip::page(name),
@@ -236,6 +240,7 @@ impl Screen {
             Self::Binds(Group::Guns) => "keys_guns",
             Self::Binds(Group::Other) => "keys_other",
             Self::Paused => "paused",
+            Self::GiveUp => "give_up",
             Self::Died => "died",
             Self::Escaped => "escaped",
             Self::Wip(_) => "wip",

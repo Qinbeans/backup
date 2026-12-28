@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result, ensure};
+use backup_sim::stash::{Catalogue, asked};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -45,6 +46,23 @@ struct File {
 
 fn last() -> u8 {
     u8::MAX
+}
+
+/// What the cheapest gun costs that anybody sells, with what it comes with.
+pub fn cheapest_gun(catalogue: &Catalogue) -> Result<Option<u32>> {
+    let mut least = None;
+    for trader in all() {
+        for kind in trader
+            .sells
+            .iter()
+            .filter(|kind| placeholders::is_gun(kind))
+        {
+            let with = placeholders::comes_with(kind)?;
+            let price = asked(catalogue.value_new(kind, with.into_values()), trader.asks);
+            least = Some(least.map_or(price, |least: u32| least.min(price)));
+        }
+    }
+    Ok(least)
 }
 
 /// The tags of what is taken, or `"*"` for everything.

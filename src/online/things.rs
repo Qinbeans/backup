@@ -391,7 +391,7 @@ mod tests {
 
     #[test]
     fn nothing_is_packed_that_cannot_be() {
-        let locker = Locker::unsaved().unwrap();
+        let locker = Locker::with_a_pistol().unwrap();
         let good = things(&locker, |_| true);
         let wrong = |change: &dyn Fn(&mut Thing)| {
             let mut things = good.clone();

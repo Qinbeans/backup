@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::stash::{
-    Catalogue, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
+    Catalogue, Denied, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
 };
 
 use super::kit::Gun;
@@ -866,6 +866,18 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:small_vest",
+        name: "Small vest",
+        short: "Vest",
+        grams: 300,
+        color: [104, 98, 78],
+        model: Some("items/small_vest"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Vest),
+        holds: Some(Size::new(2, 1)),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:chest_rig",
         name: "Chest rig",
         short: "Rig",
@@ -1578,16 +1590,47 @@ pub fn usual_magazine(gun: &str) -> Option<&'static str> {
     matches!(loads(first), Some(Loads::Magazine(..))).then_some(first)
 }
 
-/// What everybody starts with: a loaded pistol, and it is worn.
+/// What everybody starts with, and gets again when there is nothing left: a pistol, loaded, a
+/// second magazine, and a vest to carry it in.
+const FREE_KIT: [&str; 3] = [
+    "placeholder:small_vest",
+    "placeholder:g9",
+    "placeholder:g9_magazine",
+];
+
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
-    let place = Place::Worn(Slot::FirstWeapon);
-    let g9 = stash.add(catalogue.new_item("placeholder:g9"), place, catalogue);
-    let g9 = g9.map_err(|why| anyhow::anyhow!("nobody can wear the first pistol: {why:?}"))?;
-    for (name, kind) in comes_with("placeholder:g9")? {
-        fit(&mut stash, g9, &name, kind, catalogue)?;
-    }
+    hand_out(&mut stash, catalogue)?;
     Ok(stash)
+}
+
+/// Give the free kit to somebody. It is worn and in the pockets if there is room, or else in the
+/// stash.
+pub fn hand_out(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
+    for kind in FREE_KIT {
+        // One is enough, and one that is worn may be better.
+        let is_vest = thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Vest));
+        if is_vest && stash.worn(Slot::Vest).is_some() {
+            continue;
+        }
+        let with = comes_with(kind)?;
+        let parts: Vec<_> = with.iter().map(|(at, on)| (at.as_str(), *on)).collect();
+        let before: Vec<Id> = stash.things().map(|(id, _)| id).collect();
+        match stash.buy(&mut 0, kind, &parts, 0, catalogue) {
+            Ok(_) => {}
+            // Whoever has that much can sell some of it.
+            Err(Denied::NoRoom) => continue,
+            Err(why) => anyhow::bail!("{kind} cannot be given away: {why:?}"),
+        }
+        let lies = |place| matches!(place, Place::Tiles { .. });
+        let things = stash.things().filter(|(_, packed)| lies(packed.place));
+        let new = things.map(|(id, _)| id).find(|id| !before.contains(id));
+        if let Some(id) = new {
+            // It stays in the stash if it cannot be put on or into a pocket.
+            let _ = stash.quick_move(id, catalogue);
+        }
+    }
+    Ok(())
 }
 
 /// What a kind has on it when it is new: the names of the places, and the kinds there. A

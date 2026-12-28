@@ -761,7 +761,15 @@ mod tests {
         let start = Some(Outcome::Start(Mode::Tunnels, 1));
         assert_eq!(choose(&mut lounge, "Ready"), start);
         let mut paused = Pages::new(&[Screen::Paused]);
-        assert_eq!(choose(&mut paused, "Abandon"), Some(Outcome::Abandon));
+        let asks = Some(Outcome::Opened(Screen::GiveUp));
+        assert_eq!(choose(&mut paused, "Give up"), asks);
+        assert_eq!(
+            choose(&mut paused, "No"),
+            Some(Outcome::Opened(Screen::Paused))
+        );
+        assert_eq!(choose(&mut paused, "Give up"), asks);
+        assert_eq!(choose(&mut paused, "Give up"), Some(Outcome::Abandon));
+        let mut paused = Pages::new(&[Screen::Paused]);
         let back = true;
         let back = Input {
             back,

@@ -89,6 +89,21 @@ def chest_rig(color):
     return cells
 
 
+def small_vest(color):
+    """An old fisherman's vest, cut short, with a pocket on each side."""
+    cells = np.zeros((6, 26, 28), int)
+    shades, seam = cloth(*color), cloth(*(c - 26 for c in color))
+    for x, y, z in np.ndindex(*cells.shape):
+        side = abs(y + 0.5 - 13)
+        # Cut out for the neck and the arms.
+        body = side < 12 and not (z >= 16 and side > 9) and not (z >= 18 and side < (z - 16) * 0.42)
+        if 1 <= x < 3 and body:
+            cells[x, y, z] = DARK if side < 1 else pick(seam if z in (0, 27) or side > 11 else shades)
+        elif 3 <= x < 5 and 3 <= z < 12 and 2.5 < side < 10:
+            cells[x, y, z] = BUCKLE if z == 9 and int(side) == 6 and x == 4 else pick(seam if z > 9 else shades)
+    return cells
+
+
 def bag(color, size, pocket, roll=None, sides=False, sling=False, lid=False):
     """Round at the corners, with a pocket before it."""
     wide, high = size
@@ -130,6 +145,7 @@ THINGS = {
     "day_pack": bag((120, 62, 40), (24, 34), 17),
     "hiking_pack": bag((52, 92, 96), (26, 42), 19, roll=(140, 128, 84), sides=True),
     "rucksack": bag((84, 92, 60), (34, 42), 20, roll=(66, 70, 52), sides=True, lid=True),
+    "small_vest": small_vest((104, 98, 78)),
 }
 
 

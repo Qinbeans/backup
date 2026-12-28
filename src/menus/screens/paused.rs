@@ -11,7 +11,7 @@ pub fn page() -> Page {
         rows: vec![
             Row::Choice("Resume", Act::Resume),
             Row::Choice("Settings", Act::Open(Screen::Settings)),
-            Row::Choice("Abandon", Act::Abandon),
+            Row::Choice("Give up", Act::Open(Screen::GiveUp)),
         ],
         ..Page::default()
     }

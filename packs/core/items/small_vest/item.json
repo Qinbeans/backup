@@ -1,0 +1,8 @@
+{
+  "id": "small_vest",
+  "name": "Small vest",
+  "description": "Somebody went fishing in it. It stops nothing, and has two pockets.",
+  "price": 80,
+  "tags": ["backpack"],
+  "model": "small_vest.vox"
+}

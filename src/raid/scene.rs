@@ -426,6 +426,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             stage: stage.clone(),
             report: going.map(|(going, which)| Report::new(stage.online().clone(), going, which)),
             under_way: None,
+            has_lost: false,
             mode,
             air,
             seed,
@@ -511,6 +512,8 @@ struct Playing {
     stage: Stage,
     report: Option<Report>,
     under_way: Option<UnderWay>,
+    /// Whether what was taken along is lost already.
+    has_lost: bool,
     mode: &'static str,
     air: Air,
     seed: u64,
@@ -895,8 +898,26 @@ impl Playing {
         self.stage.save_character();
     }
 
+    /// Whoever dies, gives up or closes the window loses what they had with them, and at once, so
+    /// that closing the game does not help. Only a crash costs nothing.
+    fn lose(&mut self) {
+        let is_over = self.gone.is_some() || std::mem::replace(&mut self.has_lost, true);
+        if is_over || std::thread::panicking() {
+            return;
+        }
+        let Some(search) = &self.search else { return };
+        let nothing = search.lost();
+        if let Err(error) = nothing.send_home() {
+            file::failed(&error);
+        }
+        self.stage.bring_home(nothing);
+    }
+
     /// Tell of the raid, now that it is over. `pack` is what comes out of it.
     fn report(&mut self, pack: Option<&Locker>) {
+        if pack.is_none() {
+            self.lose();
+        }
         if let (Some(report), Some(end)) = (&self.report, self.raid.finish()) {
             report.over(end, pack);
         }
@@ -1015,7 +1036,7 @@ impl Playing {
                 manager.set_mouse_captured(true);
             }
             Outcome::Abandon => {
-                // Whoever gives up comes home with what they had, and nothing else.
+                self.report(None);
                 if let Some(under_way) = self.under_way.as_mut().filter(|_| self.gone.is_none()) {
                     under_way.outcome = match self.pain.is_dead() {
                         true => "died",

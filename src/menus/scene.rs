@@ -112,6 +112,15 @@ impl Menu {
         }
     }
 
+    /// Whoever has nothing left to go in with is given something.
+    fn help_out(&mut self) {
+        match self.locker.help_out() {
+            Ok(true) => tracing::info!(event = events::KIT_GIVEN),
+            Ok(false) => {}
+            Err(error) => self.stage.fail(error),
+        }
+    }
+
     fn follow(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Opened(screen) => {
@@ -119,7 +128,10 @@ impl Menu {
                 match screen {
                     // Where one went last is chosen already.
                     Screen::Maps(_) => self.pages.select(self.stage.settings().map.number()),
-                    Screen::Lounge(_, map) => self.remember(map),
+                    Screen::Lounge(_, map) => {
+                        self.remember(map);
+                        self.help_out();
+                    }
                     _ => {}
                 }
                 self.stage.store().save();
@@ -167,6 +179,7 @@ impl Menu {
                 });
                 match raid {
                     Ok(raid) => {
+                        self.locker.set_out();
                         let screen = Screen::Loading(map, ticket.chance as usize);
                         self.loading = Some((raid, Pages::new(&[screen])));
                     }

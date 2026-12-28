@@ -66,6 +66,9 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
         if things == 1 { "thing" } else { "things" }
     )];
     lines.push(weight(locker, stats));
+    if locker.was_helped {
+        lines.push("Somebody left you a gun. Bring it back".into());
+    }
     for slot in [Slot::FirstWeapon, Slot::SecondWeapon] {
         let Some(gun) = locker.worn(slot) else {
             continue;

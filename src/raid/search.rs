@@ -446,6 +446,11 @@ impl Search {
 
     /// Everything that the player has now, to take home. The guns are made safe: what was ready
     /// to fire comes out of them.
+    /// What whoever does not come back brings home.
+    pub fn lost(&self) -> Locker {
+        self.pack.lost()
+    }
+
     pub fn into_pack(mut self, hands: &Hands) -> Locker {
         self.keep_count(hands);
         let worn = (0u8..).zip(&self.weapons).filter_map(|(weapon, worn)| {
@@ -1030,7 +1035,8 @@ mod tests {
     use crate::raid::floor::GONE_AFTER;
 
     fn search() -> Search {
-        let pack = Locker::unsaved().unwrap().taken_along(ROOM).unwrap();
+        let pack = Locker::with_a_pistol().unwrap();
+        let pack = pack.taken_along(ROOM).unwrap();
         Search::new(pack, Stats::default()).unwrap()
     }
 

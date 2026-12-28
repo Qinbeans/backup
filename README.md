@@ -99,7 +99,7 @@ under the vest. Click a plate carrier to see its plates, front and back, and dra
 number on armour is how many points it has left: a hit that would do 60 damage takes 6.
 
 **Traders** are on the computer: choose **Terminal** in the main menu, then somebody. You see what they
-sell, and Tab goes to what they take. You begin with 500 CR. What you buy goes into the stash, and what
+sell, and Tab goes to what they take. You begin with a G9, two magazines, a small vest and 500 CR. If you die or give up, what you had with you is gone. What you buy goes into the stash, and what
 you sell comes out of its tiles, never from what you wear or have in the backpack. A gun, or a thing with
 something on it, is chosen a second time before it is sold. The types beside the list show only one kind
 of thing, such as AMMO or SIGHTS: change it with A and D, or click it. A full mark is beside what goes on

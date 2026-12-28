@@ -535,7 +535,7 @@ mod tests {
 
     #[test]
     fn a_refusal_says_what_it_is_for() {
-        let mut locker = Locker::unsaved().unwrap();
+        let mut locker = Locker::with_a_pistol().unwrap();
         let all = locker.catalogue.clone();
         let gun = locker.stash.things().next().unwrap().0;
         let can = all.new_item(placeholders::kind("core:sandbag_can").unwrap());
