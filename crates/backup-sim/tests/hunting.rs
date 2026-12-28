@@ -54,6 +54,7 @@ fn kind(role: Role) -> Kind {
         hears: 9.0,
         tracks: false,
         startled: 40,
+        flees: None,
         stalks: Some(Stalks {
             role,
             notices: 120,

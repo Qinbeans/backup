@@ -45,7 +45,9 @@ impl Enemy {
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from
     /// where that came.
     pub(super) fn hears_shot(&self, whom: &Whom, events: &[Event]) -> Option<(f32, bool)> {
-        let more = (self.kind.stalks).map_or(100, |stalks| stalks.hears_shots);
+        let stalks = self.kind.stalks.map(|stalks| stalks.hears_shots);
+        let more = stalks.or(self.kind.flees.map(|flees| flees.hears_shots));
+        let more = more.unwrap_or(100);
         let away = (whom.position - self.position).length();
         let is_heard = |noise: u8| away <= f32::from(noise) * f32::from(more) / 100.0;
         let mut fired = whom.fired;

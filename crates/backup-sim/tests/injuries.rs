@@ -47,6 +47,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         hears: 6.0,
         tracks: false,
         startled: 30,
+        flees: None,
         stalks: None,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },

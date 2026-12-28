@@ -371,7 +371,7 @@ impl Raid {
                 shooting::launch(flying, volley);
             }
         }
-        if !self.roamers.who.is_empty() {
+        if self.roamers.hunt() {
             trail.lay(&self.level, player, *step);
         }
         // What has been fired flies on, whatever becomes of whoever fired it.

@@ -90,8 +90,15 @@ impl Raid {
             return false;
         };
         let Some(hunt) = wave.hunt else { return false };
-        let is_kill =
-            |event: &&Event| matches!(event, Event::Wounded { wound, .. } if wound.killed);
+        // Animals are nobody's enemies.
+        let is_game = |who: u8| {
+            let one = self.state.enemies[usize::from(who)].as_ref();
+            one.is_some_and(Enemy::is_game)
+        };
+        let is_kill = |event: &&Event| match event {
+            Event::Wounded { who, wound, .. } => wound.killed && !is_game(*who),
+            _ => false,
+        };
         let killed = events.iter().filter(is_kill).count() as u16;
         let left = match self.state.kills_left {
             Some(left) => left.saturating_sub(killed),

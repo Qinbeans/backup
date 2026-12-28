@@ -52,6 +52,7 @@ fn bandit() -> Kind {
         hears: 6.0,
         tracks: false,
         startled: 30,
+        flees: None,
         stalks: None,
         attack: Attack {
             reach: 1.4,
@@ -1030,6 +1031,7 @@ fn quick_shot() -> Kind {
     };
     Kind {
         startled: 1,
+        flees: None,
         stalks: None,
         attack,
         ..bandit()
@@ -1163,6 +1165,7 @@ fn fire_burns_everybody_who_stands_in_it() {
     };
     let burner = Kind {
         startled: 1,
+        flees: None,
         stalks: None,
         attack: Attack {
             reach: 5.0,

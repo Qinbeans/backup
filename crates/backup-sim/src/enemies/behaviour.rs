@@ -134,6 +134,12 @@ impl Enemy {
         self.flinching = self.flinching.saturating_sub(1);
         self.rests = self.rests.saturating_sub(1);
         let mut rng = Rng::new(self.chances(around).next_u64() ^ CHOICES);
+        if let Some(flees) = self.kind.flees {
+            let before = self.position;
+            self.graze(&flees, around, player, &mut rng, events);
+            self.velocity = (self.position - before) * (1.0 / STEP);
+            return None;
+        }
         let whom = self.choose(around, player, &mut rng, events);
         let before = self.position;
         let blow = match self.kind.stalks {

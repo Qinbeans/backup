@@ -68,6 +68,8 @@ const FIRST: [u32; 3] = [30, 70, 100];
 const DODGED: f32 = 0.75;
 /// How long they take to aim at somebody close by, as a part of what it takes as far as they shoot.
 const QUICKLY: f32 = 0.35;
+/// How far off they see animals run away, in metres.
+const STARTLES: f32 = 110.0;
 /// The furthest that a shot goes past whoever it misses, in metres and about.
 const PAST: f32 = 20.0;
 
@@ -167,6 +169,17 @@ impl Stalk {
         self.learn(at);
     }
 
+    /// Whether they belong together.
+    pub(super) fn is_with(&self, other: &Self) -> bool {
+        self.party != 0 && self.party == other.party
+    }
+
+    /// The player may be about there, as something has run away from them.
+    pub(super) fn wonder(&mut self, at: Vec3) {
+        self.sure = self.sure.max(HEARD);
+        self.learn(at);
+    }
+
     /// Nobody is any more.
     pub(super) fn forget(&mut self) {
         (self.sure, self.sees, self.age) = (0, false, u16::MAX);
@@ -251,6 +264,17 @@ impl Enemy {
             let at = whom.position + Vec3::new(aside(), 0.0, aside());
             self.stalk.learn(at);
             self.stalk.sure = self.stalk.sure.max(HEARD);
+        }
+        // Whoever watches the land sees animals run from somebody.
+        if whom.is_player() && !self.stalk.is_fresh(5) {
+            let all = around.friends.all.iter().flatten();
+            let run = all.filter(|one| one.is_startled_by_player());
+            let seen = run
+                .map(|one| one.position)
+                .find(|at| (*at - self.position).length() < STARTLES && self.is_facing(*at));
+            if let Some(at) = seen {
+                self.stalk.wonder(at);
+            }
         }
         if (around.step + u64::from(self.number)) % LOOKS != 0 {
             return;

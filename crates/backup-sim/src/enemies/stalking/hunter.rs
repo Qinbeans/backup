@@ -20,6 +20,11 @@ const NEAR: f32 = 17.0;
 /// times it is the nearest to the player of those they think of.
 const ROAMS: [f32; 2] = [40.0, 150.0];
 const DRIFTS: u32 = 55;
+/// And until so many of them it is the way to animals that are no further than this, in metres, to
+/// some place so near to them.
+const AFTER_GAME: u32 = 85;
+const TRACKS: f32 = 250.0;
+const NEAR_GAME: f32 = 45.0;
 /// They look for footprints, and hear what the other one knows, every so many steps.
 const LOOKS: u64 = 12;
 /// How far to the side of the player they go, in metres and in steps of a [`Turn`], and how many
@@ -301,9 +306,18 @@ impl Enemy {
             let all = drawn.iter().copied();
             all.min_by(|a, b| away(a).total_cmp(&away(b)))
         };
-        let goal = match rng.below(100) < DRIFTS {
-            true => nearest(),
-            false => drawn.first().copied(),
+        let game = around.friends.all.iter().flatten();
+        let game = game.filter(|one| one.is_game() && !one.is_dead());
+        let away = |one: &&Enemy| (one.position - self.position).length();
+        let game = game.filter(|one| away(one) < TRACKS);
+        let tracks = game.min_by(|a, b| away(a).total_cmp(&away(b)));
+        let goal = match (rng.below(100), tracks) {
+            (0..DRIFTS, _) => nearest(),
+            // They know where animals go, and wait for them there.
+            (0..AFTER_GAME, Some(game)) => {
+                around.paths.anywhere_near(game.position, NEAR_GAME, rng)
+            }
+            _ => drawn.first().copied(),
         };
         self.goal = goal.unwrap_or(self.position);
         self.become_(Mood::Roaming);

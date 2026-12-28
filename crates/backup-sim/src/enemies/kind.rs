@@ -1,4 +1,4 @@
-use super::{Charge, Faction, HitBoxes, Spray, Stalks};
+use super::{Charge, Faction, Flees, HitBoxes, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
 
@@ -36,6 +36,8 @@ pub struct Kind {
     /// How long it is taken aback when it notices somebody.
     pub startled: u16,
     pub attack: Attack,
+    /// If it is an animal that harms nobody and runs away.
+    pub flees: Option<Flees>,
     /// If it hunts the player over a large level.
     pub stalks: Option<Stalks>,
 }

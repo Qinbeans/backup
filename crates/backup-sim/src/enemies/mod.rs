@@ -3,6 +3,7 @@
 mod arriving;
 mod behaviour;
 mod charge;
+mod fleeing;
 mod foes;
 mod friends;
 mod hit_boxes;
@@ -14,6 +15,7 @@ mod stalking;
 pub use behaviour::Mood;
 pub(crate) use behaviour::{Around, Blow};
 pub use charge::Charge;
+pub use fleeing::Flees;
 pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;

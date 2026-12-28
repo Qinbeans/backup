@@ -14,6 +14,8 @@ const APART: f32 = 95.0;
 const FAR: f32 = 240.0;
 /// So many places are drawn.
 const DRAWN: usize = 80;
+/// Animals are this far from the player when they come, in metres.
+const GAME_AWAY: f32 = 32.0;
 /// Two who belong together are this near each other, in metres.
 const TOGETHER: f32 = 4.0;
 
@@ -32,6 +34,17 @@ impl Enemy {
         let mut rng = Rng::new(seed ^ 0x48_554e_5453);
         let place = match beside {
             Some(beside) => paths.anywhere_near(beside, TOGETHER, &mut rng),
+            None if kind.flees.is_some() => {
+                let drawn = (0..DRAWN).filter_map(|_| paths.anywhere(&mut rng));
+                // Under the sky, and not on a roof or in a house.
+                let up = Vec3::new(0.0, 1.0, 0.0);
+                let is_outside = |at: &Vec3| !level.first_hit(eye(*at), up).block.is_solid();
+                let away = |at: &Vec3| (*at - player).length();
+                let drawn = drawn.filter(is_outside);
+                let mut drawn = drawn.filter(|at| away(at) > GAME_AWAY);
+                let hidden = |at: &Vec3| !level.is_seen(eye(player), eye(*at));
+                drawn.find(|at| away(at) > AWAY || hidden(at))
+            }
             None => {
                 let is_sniper = kind
                     .stalks

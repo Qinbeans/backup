@@ -42,6 +42,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         hears: 6.0,
         tracks: false,
         startled: 20,
+        flees: None,
         stalks: None,
         attack: Attack {
             reach: 12.0,
@@ -73,6 +74,7 @@ fn hunter() -> Kind {
     let gunner = fighter(Some(Faction::Hunters));
     Kind {
         sees: 130.0,
+        flees: None,
         stalks: Some(Stalks {
             role: Role::Hunter,
             notices: 120,

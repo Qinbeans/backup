@@ -1,4 +1,4 @@
-//! Those who hunt the player: there from the beginning, and between the waves too.
+//! Those who hunt the player, and animals: there from the beginning, and between the waves too.
 
 use super::Raid;
 use crate::enemies::{Enemy, Kind};
@@ -39,6 +39,11 @@ impl Roamers {
     /// Whether an enemy with this number is one of them.
     pub(super) fn has(&self, number: usize) -> bool {
         (self.first..self.first + self.who.len()).contains(&number)
+    }
+
+    /// Whether any of them looks for footprints.
+    pub(super) fn hunt(&self) -> bool {
+        self.who.iter().any(|roamer| roamer.kind.stalks.is_some())
     }
 
     /// One of them somewhere, far from the player.

@@ -2,7 +2,7 @@
 //! works on a [`Whom`], and does not ask who that is.
 
 use super::behaviour::{Around, CHEST, REMEMBERS};
-use super::{Enemy, Mood};
+use super::{Enemy, Mood, Role};
 use crate::player::Player;
 use crate::protocol::{Did, Event};
 use crate::utils::rng::Rng;
@@ -142,6 +142,17 @@ impl Enemy {
         both.is_some_and(|(own, other)| own != other)
     }
 
+    /// Whether it is after an animal.
+    fn hunts_game(&self, all: &[Option<Enemy>]) -> bool {
+        find(all, self.foe).is_some_and(Self::is_game)
+    }
+
+    /// Whether it would hunt an animal like that.
+    fn is_hunter_of(&self, other: &Self) -> bool {
+        let is_hunter = (self.kind.stalks).is_some_and(|stalks| stalks.role == Role::Hunter);
+        is_hunter && other.is_game()
+    }
+
     /// Decide whom it is after from now on.
     pub(super) fn choose(
         &mut self,
@@ -221,7 +232,9 @@ impl Enemy {
                     Some(_) => HUNTERS_FIND,
                     None => FINDS,
                 };
-                let is_found = away(player) < UNDER_THE_NOSE || rng.below(finds) == 0;
+                let is_found = away(player) < UNDER_THE_NOSE
+                    || self.hunts_game(around.friends.all)
+                    || rng.below(finds) == 0;
                 if is_found {
                     return Some((*player, true));
                 }
@@ -234,8 +247,11 @@ impl Enemy {
             return None;
         }
         let all = around.friends.all.iter().flatten();
-        let mut others =
-            all.filter(|one| !one.is_dead() && self.is_against(one) && self.foe != one.as_foe());
+        let mut others = all.filter(|one| {
+            !one.is_dead()
+                && (self.is_against(one) || self.is_hunter_of(one))
+                && self.foe != one.as_foe()
+        });
         if self.is_idle() {
             let heard = others.clone().find_map(|one| {
                 let whom = Whom::from(one);
@@ -260,7 +276,14 @@ impl Enemy {
             Some(now) => Whom::from(now),
             None => *player,
         };
-        let is_better = away(&whom) < away(&now) * NEARER || !self.sees(around.level, &now);
+        // People come before animals.
+        let has_game = self.hunts_game(around.friends.all);
+        let is_game = find(around.friends.all, whom.foe).is_some_and(Self::is_game);
+        let is_better = match (has_game, is_game) {
+            (true, false) => true,
+            (false, true) if !self.is_idle() => false,
+            _ => away(&whom) < away(&now) * NEARER || !self.sees(around.level, &now),
+        };
         is_better.then_some((whom, true))
     }
 
