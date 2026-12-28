@@ -129,6 +129,16 @@ impl Player {
         }
     }
 
+    /// How many steps they have made in all, with the part of the one that they are in.
+    pub fn steps(&self) -> f32 {
+        self.walked / STRIDE
+    }
+
+    /// Between their feet as they are seen, which on stairs is not quite where they stand.
+    pub fn feet(&self) -> Vec3 {
+        self.position + Vec3::new(0.0, self.lifted, 0.0)
+    }
+
     /// How many steps they have made in all.
     pub(super) fn strides(&self) -> u32 {
         (self.walked / STRIDE) as u32

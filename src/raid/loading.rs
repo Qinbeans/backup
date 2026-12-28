@@ -9,12 +9,13 @@ use beam::{Camera3D, Scene, Vector3};
 
 use super::scene::{self, Added, NAME, Prepared, Setup};
 use super::search::Search;
-use crate::audio;
+use crate::audio::{self, Present};
 use crate::content::cast::Cast;
 use crate::logging::events;
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
+use crate::render::friend::Friend;
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gates;
@@ -49,6 +50,7 @@ struct Adding {
     shown: Shown,
     around: Option<Around>,
     creatures: Vec<Creature>,
+    friends: Vec<(u8, Friend)>,
     hands: Option<(Hands, Beams)>,
     sounds: Option<audio::Loading>,
     /// How much there was to do.
@@ -131,17 +133,28 @@ impl Loading {
     }
 }
 
+/// Whom one hears there.
+fn present(prepared: &Prepared) -> Present<'_> {
+    Present {
+        weapons: &prepared.kit.weapons,
+        me: prepared.me,
+        friends: &prepared.friends,
+        cast: prepared.cast.as_ref(),
+        wind: prepared.air.wind,
+    }
+}
+
 impl Adding {
     fn new(stage: &Stage, prepared: Prepared) -> Result<Self> {
-        let Prepared { kit, cast, air, .. } = &prepared;
         let sounds = stage
             .sound()
-            .map(|_| audio::Loading::new(&kit.weapons, cast.as_ref(), air.wind));
+            .map(|_| audio::Loading::new(present(&prepared)));
         let mut adding = Self {
             camera: Camera3D::new("world", Vector3::default(), Vector3::default()),
             shown: prepared.building.shown(),
             around: None,
             creatures: Vec::new(),
+            friends: Vec::new(),
             hands: None,
             sounds: sounds.transpose()?,
             all: 0,
@@ -163,6 +176,7 @@ impl Adding {
         self.prepared.building.left()
             + once(self.around.is_some(), CREATURE)
             + self.missing() * CREATURE
+            + (self.prepared.friends.len() - self.friends.len()) * CREATURE
             + once(self.hands.is_some(), HANDS)
             + self.sounds.as_ref().map_or(0, audio::Loading::left)
     }
@@ -176,6 +190,8 @@ impl Adding {
             cast,
             raid,
             lights,
+            me,
+            friends,
             ..
         } = &mut self.prepared;
         if building.left() > 0 {
@@ -203,10 +219,15 @@ impl Adding {
                 .push(Creature::new(who, npc, camera, shader, manager)?);
             return Ok(());
         }
+        if let Some((who, one)) = friends.get(self.friends.len()) {
+            let friend = Friend::new(*who, one, camera, shader, manager)?;
+            self.friends.push((*who, friend));
+            return Ok(());
+        }
         if self.hands.is_none() {
             let hands = Hands::new(&kit.weapons, kit.gloves, kit.looks, manager)?;
             // One sees all of the others through them.
-            let beams = Beams::new(air, camera, hands.camera(), manager)?;
+            let beams = Beams::new(air, [camera, hands.camera()], (*me, friends.len()), manager)?;
             self.hands = Some((hands, beams));
             return Ok(());
         }
@@ -217,10 +238,8 @@ impl Adding {
     }
 
     fn done(self, stage: &Stage, search: Option<Search>) -> Result<Scene> {
-        let Prepared { kit, cast, air, .. } = &self.prepared;
-        let sounds = self
-            .sounds
-            .map(|sounds| sounds.done(&kit.weapons, cast.as_ref(), air.wind));
+        let sounds = self.sounds;
+        let sounds = sounds.map(|sounds| sounds.done(present(&self.prepared)));
         let sounds = sounds.transpose()?.unwrap_or_default();
         let around = self.around.context("nothing is around it")?;
         let (sky, marks, splashes, flames, distant, gates, floor) = around;
@@ -236,6 +255,7 @@ impl Adding {
             gates,
             floor,
             creatures: self.creatures,
+            friends: self.friends,
             hands,
             beams,
             sounds,

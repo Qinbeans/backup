@@ -1,5 +1,5 @@
 //! What gives away somebody who shoots from far off: their scope glints while they aim, and what
-//! they fire leaves a streak behind.
+//! they fire leaves a streak behind. The shots of other players do so too.
 
 use anyhow::Result;
 use backup_sim::enemies::{Enemy, Foe, Mood, Role, Stalks};
@@ -18,6 +18,8 @@ use crate::utils::rotation::Rotation;
 const FAR: f32 = 40.0;
 /// As many glints and streaks are seen at once.
 const MOST: usize = 8;
+/// Of the streaks, so many are left for whoever shoots from far off.
+const LEFT: usize = 3;
 /// How large a glint is at least, in metres, and as a part of the height of the picture.
 const LARGE: f32 = 0.16;
 const SEEN: f32 = 0.05;
@@ -139,6 +141,14 @@ impl Distant {
                     since: 0.0,
                 });
             }
+        }
+    }
+
+    /// Another player has fired from there, and this is where it went.
+    pub fn shot(&mut self, from: Vec3, to: Vec3) {
+        if self.streaks.len() < MOST - LEFT {
+            let since = 0.0;
+            self.streaks.push(Streak { from, to, since });
         }
     }
 

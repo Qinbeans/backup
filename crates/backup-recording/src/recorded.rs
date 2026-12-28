@@ -4,7 +4,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::health::{Armour, Medicine};
 use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
-use backup_sim::protocol::{Command, Event};
+use backup_sim::protocol::{Command, Commands, Event, Told};
 use backup_sim::raid::Raid;
 
 use crate::begin::{Begin, Gun};
@@ -29,10 +29,10 @@ impl Progress {
     }
 
     /// One more step is over.
-    pub fn follow(&mut self, raid: &Raid, events: &[Event]) {
+    pub fn follow<'a>(&mut self, raid: &Raid, events: impl IntoIterator<Item = &'a Event>) {
         self.steps += 1;
         let killed = |event: &&Event| matches!(event, Event::Wounded { wound, .. } if wound.killed);
-        let kills = events.iter().filter(killed).count();
+        let kills = events.into_iter().filter(killed).count();
         self.kills = self.kills.saturating_add(kills as u16);
         if self.steps % STEP_RATE == 0 {
             self.look(raid);
@@ -126,12 +126,20 @@ impl Recorded {
         self.ending
     }
 
+    /// Let one step pass for the only player.
     pub fn step(&mut self, command: &Command) -> Vec<Event> {
-        let command = play::plain(command);
-        let events = self.raid.step(&command);
+        let told = self.step_all(&[Some(*command), None, None, None]);
+        told.into_iter().map(|told| told.event).collect()
+    }
+
+    /// The same for all of them, by their numbers.
+    pub fn step_all(&mut self, commands: &Commands) -> Vec<Told> {
+        let commands = commands.map(|command| command.as_ref().map(play::plain));
+        let told = self.raid.step_all(&commands);
         let Some(notes) = self.notes.as_mut().filter(|_| self.ending.is_none()) else {
-            return events;
+            return told;
         };
+        let command = commands[0].unwrap_or(notes.last);
         if command == notes.last {
             notes.same += 1;
         } else {
@@ -139,14 +147,16 @@ impl Recorded {
             play::write_step(&mut notes.bytes, &notes.last, &command);
             notes.last = command;
         }
-        notes.progress.follow(&self.raid, &events);
+        notes
+            .progress
+            .follow(&self.raid, told.iter().map(|told| &told.event));
         if self.raid.is_over() {
             self.end();
         } else if notes.progress.steps >= MOST_STEPS || notes.bytes.len() > MOST_BYTES / 2 {
             // Nobody plays for this long.
             self.notes = None;
         }
-        events
+        told
     }
 
     fn end(&mut self) {

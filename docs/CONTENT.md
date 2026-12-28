@@ -499,7 +499,10 @@ Each is a list, and the first one is what everybody begins with:
 
 What is worn shows the piece of the player's rig that has the name of the item's folder, such as `helmet` or
 `plate_carrier`. An item without one is not seen on the figure. The rig has the clips `hold`, with a gun, and
-`stand`, without, and the points `hand`, `support` and `loose` like an npc.
+`stand`, without, and the points `hand`, `support` and `loose` like an npc. The others are for how friends are seen in a raid, and
+`src/render/friend/pose.rs` puts them together: `upright`, `jog`, `sprint`, `crouched` and `creep` are for the legs, `ready`, `aimed`,
+`lowered`, `raised`, `load`, `look`, `work`, `strike`, `mend` and `hurt` for the arms, and `prone`, `crawl`, `prone_work` and `die` for
+all of the body.
 
 ### Armour
 

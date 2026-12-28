@@ -21,19 +21,18 @@ pub struct Funnel {
     shader: AirShader,
     start: i32,
     shines: i32,
+    ends: i32,
     /// The eye's right, up and ahead.
     sides: [i32; 3],
 }
 
 impl Funnel {
-    pub fn new(air: &Air, camera: &Camera3D, manager: &Manager) -> Result<Self> {
+    pub fn new(name: &str, air: &Air, camera: &Camera3D, manager: &Manager) -> Result<Self> {
         let (vertex, fragment) = (include_str!("funnel.vert"), include_str!("funnel.frag"));
         let shader = AirShader::new(vertex, fragment, air)?;
         let of = |name| shader.shader.get_location(name);
         let each = (TO / FROM).powf(1.0 / (SLICES - 1) as f32);
         shader.shader.set_vec2(of("slices"), FROM, each);
-        shader.shader.set_float(of("ends"), TO);
-        let name = "the funnel of a torch";
         let slices = Mesh3D::new(manager, name, name, slices().upload()?, vector(Vec3::ZERO));
         slices.set_shader(&shader.shader);
         slices.set_active(false);
@@ -42,17 +41,19 @@ impl Funnel {
             slices,
             start: of("start"),
             shines: of("shines"),
+            ends: of("ends"),
             sides: [of("right"), of("up"), of("ahead")],
             shader,
         })
     }
 
-    /// From `start` in a direction, which is one long.
-    pub fn show(&self, start: Vec3, shines: Vec3, light: [u8; 3], picture: &Picture) {
+    /// From `start` in a direction, which is one long, up to `reach` at most, in metres.
+    pub fn show(&self, [start, shines]: [Vec3; 2], reach: f32, light: [u8; 3], picture: &Picture) {
         self.slices.set_active(true);
         self.shader.apply(light, picture);
         self.shader.set(self.start, start);
         self.shader.set(self.shines, shines);
+        self.shader.shader.set_float(self.ends, reach.min(TO));
         let [right, up] = picture.half;
         let sides = [
             Vec3::new(right, 0.0, 0.0),

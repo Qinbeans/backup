@@ -1,4 +1,4 @@
-//! What torches and lasers on the player's gun do to the room, and to the air before them.
+//! What torches and lasers on guns do to the room, and to the air before them.
 
 mod funnel;
 mod laser;
@@ -9,6 +9,7 @@ use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
+use super::friend::Shining;
 use super::hands::Beam;
 use super::shaders::{Look, WorldShader};
 use super::view::{Head, vector};
@@ -30,14 +31,23 @@ const USUAL: f32 = 0.577;
 /// Metres before the eye that are always free of walls, as the body needs that room.
 const FREE: f32 = 0.25;
 
+/// The line of a laser and its dot.
+struct Pointer {
+    dot: Mesh3D,
+    laser: Laser,
+}
+
 pub struct Beams {
     /// The number of whoever plays, whose beams these are.
-    pub me: u8,
-    dot: Mesh3D,
-    /// Of its own, as no torch and no fog changes the dot.
+    me: u8,
+    /// Of its own, as no torch and no fog changes a dot.
     shader: WorldShader,
-    laser: Laser,
+    pointer: Pointer,
     funnel: Funnel,
+    /// The laser of each of the others.
+    pointers: Vec<Pointer>,
+    /// The torch of the one of them who is nearest.
+    other: Option<Funnel>,
     /// The world's, and that of the hands, which sees less at once.
     cameras: [Camera3D; 2],
     /// Seconds that the dust has drifted for.
@@ -55,23 +65,68 @@ struct Picture<'a> {
     look: &'a Look,
 }
 
-impl Beams {
-    /// This has to come after everything else that `world` draws, as one sees through beams.
-    pub fn new(air: &Air, world: &Camera3D, hands: &Camera3D, manager: &Manager) -> Result<Self> {
-        let shader = WorldShader::new()?;
-        let name = "the dot of a laser";
+impl Pointer {
+    fn new(
+        whose: &str,
+        air: &Air,
+        world: &Camera3D,
+        shader: &WorldShader,
+        manager: &Manager,
+    ) -> Result<Self> {
+        let name = format!("the dot of {whose}");
         let cube = [([0, 0, 0], [1, 1, 1], [255; 3])];
         let mesh = boxes::around(&cube, 1.0, [0.5; 3]).upload()?;
-        let dot = Mesh3D::new(manager, name, name, mesh, vector(Vec3::ZERO));
+        let dot = Mesh3D::new(manager, &name, &name, mesh, vector(Vec3::ZERO));
         dot.set_shader(&shader.shader);
         dot.set_active(false);
         world.add(&dot);
+        let laser = Laser::new(&format!("the beam of {whose}"), air, world, manager)?;
+        Ok(Self { dot, laser })
+    }
+
+    fn hide(&self) {
+        self.dot.set_active(false);
+        self.laser.hide();
+    }
+
+    /// The line from where it is seen to start to where it ends, coming in the direction `way`.
+    fn show(&self, [start, met]: [Vec3; 2], way: Vec3, light: [u8; 3], picture: &Picture) {
+        self.dot.set_active(true);
+        self.laser.show([start, met], light, picture);
+        let away = (met - picture.head.eye).length();
+        // Through a scope it is as large on the picture as without.
+        let size = DOT + WIDER * away * (picture.half[1] / USUAL).min(1.0);
+        // Out of the wall that it is on.
+        self.dot
+            .set_position(vector(met - way * (size * 0.5 + 0.03)));
+        self.dot.set_scale(vector(Vec3::new(size, size, size)));
+        let [r, g, b] = light;
+        self.dot.set_tint(Color::rgb(r, g, b));
+    }
+}
+
+impl Beams {
+    /// This has to come after everything else that `world` draws, as one sees through beams. `me` is the
+    /// number of whoever plays, with so many others.
+    pub fn new(
+        air: &Air,
+        [world, hands]: [&Camera3D; 2],
+        (me, others): (u8, usize),
+        manager: &Manager,
+    ) -> Result<Self> {
+        let shader = WorldShader::new()?;
+        let pointer = |whose: &str| Pointer::new(whose, air, world, &shader, manager);
+        let funnel = |name| Funnel::new(name, air, world, manager);
+        let other = (others > 0).then(|| funnel("the funnel of somebody's torch"));
         Ok(Self {
-            me: 0,
-            dot,
+            me,
+            pointer: pointer("a laser")?,
+            funnel: funnel("the funnel of a torch")?,
+            pointers: (0..others)
+                .map(|i| pointer(&format!("the laser of friend {i}")))
+                .collect::<Result<_>>()?,
+            other: other.transpose()?,
             shader,
-            laser: Laser::new(air, world, manager)?,
-            funnel: Funnel::new(air, world, manager)?,
             cameras: [world.clone(), hands.clone()],
             time: 0.0,
         })
@@ -82,10 +137,10 @@ impl Beams {
         self.time += delta;
     }
 
-    /// Show those that are on.
+    /// Show those that are on: one's own, and those of the others.
     pub fn show(
         &self,
-        beams: &[Beam],
+        (beams, others): (&[Beam], &[Shining]),
         head: Head,
         raid: &Raid,
         look: &Look,
@@ -119,37 +174,69 @@ impl Beams {
                 // Towards the middle of its light on the walls.
                 let start = starts(torch);
                 let shines = (at + ahead * SET_TO - start).normalized();
-                self.funnel.show(start, shines, light, &picture);
+                self.funnel.show([start, shines], f32::MAX, light, &picture);
             }
             None => {
                 shader.torch(Vec3::ZERO, Vec3::ZERO, [0.0; 3]);
                 self.funnel.hide();
             }
         }
+        self.show_others(others, raid, shader, &picture);
         let laser = of(Shine::Laser);
-        self.dot.set_active(laser.is_some());
+        if laser.is_some() || !others.is_empty() {
+            let clear = Look {
+                fog_range: [1000.0, 2000.0],
+                ..*look
+            };
+            self.shader.apply(&clear, manager);
+        }
         let Some(laser) = laser else {
-            self.laser.hide();
-            return;
+            return self.pointer.hide();
         };
-        let clear = Look {
-            fog_range: [1000.0, 2000.0],
-            ..*look
-        };
-        self.shader.apply(&clear, manager);
         let (from, way) = aimed(laser, head);
         let met = raid.first_met(self.me, from, way);
         let light = laser.shines.light;
-        self.laser.show([starts(laser), met], light, &picture);
-        let away = (met - head.eye).length();
-        // Through a scope it is as large on the picture as without.
-        let size = DOT + WIDER * away * (up / USUAL).min(1.0);
-        // Out of the wall that it is on.
-        self.dot
-            .set_position(vector(met - way * (size * 0.5 + 0.03)));
-        self.dot.set_scale(vector(Vec3::new(size, size, size)));
-        let [r, g, b] = light;
-        self.dot.set_tint(Color::rgb(r, g, b));
+        self.pointer
+            .show([starts(laser), met], way, light, &picture);
+    }
+
+    /// Only one torch of the others lights anything up, as each costs time for every pixel.
+    fn show_others(
+        &self,
+        others: &[Shining],
+        raid: &Raid,
+        shader: &WorldShader,
+        picture: &Picture,
+    ) {
+        let Some(funnel) = &self.other else { return };
+        let of = |kind| others.iter().filter(move |one| one.shines.kind == kind);
+        let away = |one: &&Shining| (one.at - picture.head.eye).length();
+        let nearest = of(Shine::Torch).min_by(|a, b| away(a).total_cmp(&away(b)));
+        match nearest {
+            Some(torch) => {
+                let light = torch.shines.light;
+                let bright = light.map(|channel| f32::from(channel) / 255.0 * BRIGHT);
+                let met = raid.first_met(torch.who, torch.at, torch.ahead);
+                let reach = (met - torch.at).length();
+                let beam = [torch.at, torch.ahead];
+                shader.other_torch(Some((beam, bright, reach)));
+                funnel.show(beam, reach + 0.5, light, picture);
+            }
+            None => {
+                shader.other_torch(None);
+                funnel.hide();
+            }
+        }
+        let mut lasers = of(Shine::Laser);
+        for pointer in &self.pointers {
+            let Some(laser) = lasers.next() else {
+                pointer.hide();
+                continue;
+            };
+            let met = raid.first_met(laser.who, laser.at, laser.ahead);
+            let light = laser.shines.light;
+            pointer.show([laser.at, met], laser.ahead, light, picture);
+        }
     }
 }
 

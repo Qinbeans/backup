@@ -3,14 +3,16 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use backup_sim::STEP_RATE;
+use backup_sim::party::MOST_PLAYERS;
 use backup_sim::player::HEARD;
-use backup_sim::protocol::{Event, Snapshot};
+use backup_sim::protocol::{Snapshot, Told};
 use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
 use super::bank::{self, Bank, rolls};
 use super::cues::{Cues, Sounding, Source};
 use crate::config::paths;
+use crate::content::appearance::Appearance;
 use crate::content::cast::Cast;
 use crate::content::kit::Gun;
 use crate::content::pack::Weapon;
@@ -38,7 +40,8 @@ const FAR_SHOT: &str = "fire_far";
 struct Rolling {
     /// The step it is heard at.
     due: u64,
-    who: u8,
+    /// What it is fired with.
+    source: Source,
     at: Vec3,
     loud: f32,
 }
@@ -73,6 +76,58 @@ impl Heard {
     }
 }
 
+/// What the guns of the other players sound like. Several of them may have the same.
+#[derive(Default)]
+struct Friends {
+    /// By their folders in the core pack.
+    guns: Vec<(&'static str, Heard)>,
+    /// Which of those somebody carries, by their number among the players.
+    carried: [[Option<usize>; 2]; MOST_PLAYERS],
+}
+
+impl Friends {
+    /// Somebody has this gun in one of the two places from now on, or none there.
+    fn carry(&mut self, who: u8, place: usize, gun: Option<&Gun>, bank: &mut Load) -> Result<()> {
+        let known = |guns: &[(&str, Heard)], gun: &Gun| {
+            let mut all = guns.iter();
+            all.position(|(folder, _)| *folder == gun.folder)
+        };
+        if let Some(gun) = gun
+            && known(&self.guns, gun).is_none()
+        {
+            self.guns.push((gun.folder, Heard::new(gun, bank)?));
+        }
+        let which = gun.and_then(|gun| known(&self.guns, gun));
+        self.carried[usize::from(who)][place] = which;
+        Ok(())
+    }
+
+    fn gun(&self, who: u8, place: u8) -> Option<&Heard> {
+        let which = self.carried.get(usize::from(who))?;
+        let which = (*which.get(usize::from(place))?)?;
+        self.guns.get(which).map(|(_, heard)| heard)
+    }
+
+    fn sounding(&self) -> [[Sounding; 2]; MOST_PLAYERS] {
+        let of = |who: usize, place: usize| self.gun(who as u8, place as u8);
+        std::array::from_fn(|who| {
+            [0, 1].map(|place| of(who, place).map_or_else(Sounding::default, |gun| gun.sounding))
+        })
+    }
+}
+
+/// Whose guns and voices are heard, and what there is beside them.
+#[derive(Clone, Copy)]
+pub struct Present<'a> {
+    pub weapons: &'a [Option<Gun>; 2],
+    /// Who plays, by their number, and the others with theirs.
+    pub me: u8,
+    pub friends: &'a [(u8, Appearance)],
+    pub cast: Option<&'a Cast>,
+    /// How loud the wind is.
+    pub wind: f32,
+}
+
 /// Gives the sounds that are in a folder.
 type Load<'a> = dyn FnMut(&Path) -> Result<Bank> + 'a;
 
@@ -84,9 +139,9 @@ pub struct Loading {
 }
 
 impl Loading {
-    pub fn new(weapons: &[Option<Gun>; 2], cast: Option<&Cast>, wind: f32) -> Result<Self> {
+    pub fn new(present: Present) -> Result<Self> {
         let mut folders = Vec::new();
-        Sounds::with(weapons, cast, wind, &mut |folder| {
+        Sounds::with(present, &mut |folder| {
             folders.push(folder.to_owned());
             Ok(Bank::default())
         })?;
@@ -115,16 +170,9 @@ impl Loading {
     }
 
     /// Once nothing is left, for the same as in the beginning.
-    pub fn done(
-        self,
-        weapons: &[Option<Gun>; 2],
-        cast: Option<&Cast>,
-        wind: f32,
-    ) -> Result<Sounds> {
+    pub fn done(self, present: Present) -> Result<Sounds> {
         let mut banks = self.banks.into_iter();
-        Sounds::with(weapons, cast, wind, &mut |_| {
-            Ok(banks.next().unwrap_or_default())
-        })
+        Sounds::with(present, &mut |_| Ok(banks.next().unwrap_or_default()))
     }
 }
 
@@ -135,6 +183,7 @@ const GUSTS: u64 = STEP_RATE as u64 * 4;
 #[derive(Default)]
 pub struct Sounds {
     guns: [Heard; 2],
+    friends: Friends,
     cases: Bank,
     steps: Bank,
     portal: Bank,
@@ -153,17 +202,25 @@ pub struct Sounds {
 
 impl Sounds {
     /// `bank` is asked for each folder, always in the same order.
-    fn with(
-        weapons: &[Option<Gun>; 2],
-        cast: Option<&Cast>,
-        wind: f32,
-        bank: &mut Load,
-    ) -> Result<Self> {
+    fn with(present: Present, bank: &mut Load) -> Result<Self> {
+        let Present {
+            weapons,
+            me,
+            friends: others,
+            cast,
+            wind,
+        } = present;
         let pack = paths::core_pack()?;
         let mut guns = <[Heard; 2]>::default();
         for (heard, gun) in guns.iter_mut().zip(weapons) {
             if let Some(gun) = gun {
                 *heard = Heard::new(gun, bank)?;
+            }
+        }
+        let mut friends = Friends::default();
+        for (who, one) in others {
+            for (place, gun) in one.guns.iter().enumerate() {
+                friends.carry(*who, place, gun.as_ref(), bank)?;
             }
         }
         let mut voices = Vec::new();
@@ -192,9 +249,10 @@ impl Sounds {
             strike: bank(&pack.join("sounds/strike"))?,
             injuries: bank(&pack.join("sounds/injuries"))?,
             guns,
+            cues: Cues::new(me, friends.sounding()),
+            friends,
             cases: bank(&pack.join("sounds/cases"))?,
             steps: bank(&pack.join("sounds/steps"))?,
-            cues: Cues::default(),
             rolling: Vec::new(),
         })
     }
@@ -210,6 +268,23 @@ impl Sounds {
             .zip(manager)
             .map(|(gun, manager)| Heard::new(gun, &mut |folder| Bank::load(folder, manager)));
         self.guns[place] = heard.transpose()?.unwrap_or_default();
+        Ok(())
+    }
+
+    /// The same for another player.
+    pub fn friend_carries(
+        &mut self,
+        who: u8,
+        place: usize,
+        gun: Option<&Gun>,
+        manager: Option<&Manager>,
+    ) -> Result<()> {
+        let Some(manager) = manager else {
+            return Ok(());
+        };
+        let bank = &mut |folder: &Path| Bank::load(folder, manager);
+        self.friends.carry(who, place, gun, bank)?;
+        self.cues.friends = self.friends.sounding();
         Ok(())
     }
 
@@ -239,7 +314,7 @@ impl Sounds {
         &mut self,
         before: &Snapshot,
         now: &Snapshot,
-        events: &[Event],
+        told: &[Told],
         fire: bool,
         yaw: f32,
         volume: f32,
@@ -250,13 +325,17 @@ impl Sounds {
         }
         let ears = now.players[self.cues.me].eye();
         let guns = [0, 1].map(|i: usize| self.guns[i].sounding);
-        for cue in self.cues.step(before, now, events, fire, guns) {
+        for cue in self.cues.step(before, now, told, fire, guns) {
             let voices = |who: u8| {
                 let which = self.cast.as_ref()?.which(who.into());
                 self.voices.get(which)
             };
             let bank = match cue.source {
                 Source::Gun(weapon) => &self.guns[usize::from(weapon)].bank,
+                Source::FriendGun { who, weapon } => match self.friends.gun(who, weapon) {
+                    Some(gun) => &gun.bank,
+                    None => continue,
+                },
                 Source::Cases => &self.cases,
                 Source::Steps => &self.steps,
                 Source::EnemySteps(who) => match voices(who) {
@@ -276,7 +355,7 @@ impl Sounds {
                 },
             };
             let shot = matches!(cue.name, "fire" | "fire_last");
-            // How loud the player's own shot is comes with its cue.
+            // How loud the shot of a player is comes with its cue.
             let loud = match cue.source {
                 Source::EnemyGun(who) => voices(who).map_or(1.0, |(.., loud)| *loud),
                 _ => 1.0,
@@ -285,16 +364,19 @@ impl Sounds {
             // Shots carry a lot further than steps.
             let volume = match cue.source {
                 Source::EnemyGun(_) => volume * CARRIES,
+                Source::FriendGun { .. } if shot => volume * CARRIES,
                 _ => volume,
             };
             let volume = volume * cue.loud;
             let from = cue.at.map(|at| from_here(ears, yaw, at));
-            if let (Source::EnemyGun(who), Some(at), true) = (cue.source, cue.at, shot) {
+            if let (Source::EnemyGun(_) | Source::FriendGun { .. }, Some(at), true) =
+                (cue.source, cue.at, shot)
+            {
                 let far = (at - ears).length();
                 if rolls(far) > 0.0 && bank.has(FAR_SHOT) {
                     self.rolling.push(Rolling {
                         due: now.step + (far / SOUND * STEP_RATE as f32) as u64,
-                        who,
+                        source: cue.source,
                         at,
                         loud: volume * rolls(far),
                     });
@@ -315,11 +397,22 @@ impl Sounds {
     }
 
     fn roll(&self, shots: Vec<Rolling>, ears: Vec3, yaw: f32) {
-        for Rolling { who, at, loud, .. } in shots {
-            let which = self.cast.as_ref().map(|cast| cast.which(who.into()));
-            let Some((_, gun, _)) = which.and_then(|which| self.voices.get(which)) else {
-                continue;
+        for Rolling {
+            source, at, loud, ..
+        } in shots
+        {
+            let gun = match source {
+                Source::EnemyGun(who) => {
+                    let which = self.cast.as_ref().map(|cast| cast.which(who.into()));
+                    let voices = which.and_then(|which| self.voices.get(which));
+                    voices.map(|(_, gun, _)| gun)
+                }
+                Source::FriendGun { who, weapon } => {
+                    self.friends.gun(who, weapon).map(|gun| &gun.bank)
+                }
+                _ => None,
             };
+            let Some(gun) = gun else { continue };
             if gun.play_towards(FAR_SHOT, loud, from_here(ears, yaw, at)) {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = FAR_SHOT);
             }

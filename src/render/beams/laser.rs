@@ -22,10 +22,9 @@ pub struct Laser {
 }
 
 impl Laser {
-    pub fn new(air: &Air, camera: &Camera3D, manager: &Manager) -> Result<Self> {
+    pub fn new(name: &str, air: &Air, camera: &Camera3D, manager: &Manager) -> Result<Self> {
         let (vertex, fragment) = (include_str!("laser.vert"), include_str!("laser.frag"));
         let shader = AirShader::new(vertex, fragment, air)?;
-        let name = "the beam of a laser";
         let mesh = ribbon().upload()?;
         let ribbon = Mesh3D::new(manager, name, name, mesh, vector(Vec3::ZERO));
         ribbon.set_shader(&shader.shader);

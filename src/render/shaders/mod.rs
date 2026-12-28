@@ -45,6 +45,10 @@ pub struct WorldShader {
     torch_at: i32,
     torch_ahead: i32,
     torch_color: i32,
+    other_at: i32,
+    other_ahead: i32,
+    other_color: i32,
+    other_reach: i32,
 }
 
 impl WorldShader {
@@ -71,6 +75,10 @@ impl WorldShader {
             torch_at: shader.get_location("torchAt"),
             torch_ahead: shader.get_location("torchAhead"),
             torch_color: shader.get_location("torchColor"),
+            other_at: shader.get_location("otherAt"),
+            other_ahead: shader.get_location("otherAhead"),
+            other_color: shader.get_location("otherColor"),
+            other_reach: shader.get_location("otherReach"),
             shader,
         })
     }
@@ -105,6 +113,17 @@ impl WorldShader {
         self.shader
             .set_vec3(self.torch_ahead, ahead.x, ahead.y, ahead.z);
         self.shader.set_vec3(self.torch_color, r, g, b);
+    }
+
+    /// The same for the torch of somebody else, which shines on something so many metres away. None is
+    /// off.
+    pub fn other_torch(&self, torch: Option<([Vec3; 2], [f32; 3], f32)>) {
+        let ([at, ahead], [r, g, b], reach) = torch.unwrap_or_default();
+        self.shader.set_vec3(self.other_at, at.x, at.y, at.z);
+        self.shader
+            .set_vec3(self.other_ahead, ahead.x, ahead.y, ahead.z);
+        self.shader.set_vec3(self.other_color, r, g, b);
+        self.shader.set_float(self.other_reach, reach);
     }
 
     /// Set it up for the coming frame. The window may have changed shape since the last.

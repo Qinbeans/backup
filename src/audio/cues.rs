@@ -4,8 +4,9 @@
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
-use backup_sim::player::{HEARD, Mode, Stage};
-use backup_sim::protocol::{By, Did, Event, Harm, Pace, Snapshot, Why};
+use backup_sim::party::MOST_PLAYERS;
+use backup_sim::player::{HEARD, Mode, Player, Stage};
+use backup_sim::protocol::{By, Did, Event, Harm, Pace, Snapshot, Told, Why};
 use backup_sim::raid::Portal;
 use backup_sim::utils::vec3::Vec3;
 
@@ -26,6 +27,8 @@ const PORTAL_FAR: f32 = 26.0;
 const BEYOND: f32 = 0.09;
 /// How high the middle of the portal is.
 const PORTAL: Vec3 = Vec3::new(0.0, 0.96, 0.0);
+/// How far below their eyes somebody's hands are, in metres.
+const HANDS: f32 = 0.35;
 /// A gun that needs longer than this before it shoots, in steps, has to get going first.
 const SPINS_UP: u16 = STEP_RATE as u16;
 /// Steps from one roar of a flame to the next. They overlap as the hums do.
@@ -39,11 +42,16 @@ const GRUNTS_SNEAKING: f32 = 0.4;
 pub enum Source {
     /// The first weapon or the second.
     Gun(u8),
+    /// The same of another player.
+    FriendGun {
+        who: u8,
+        weapon: u8,
+    },
     Cases,
     Steps,
     /// The feet of an enemy, which may have steps of its own.
     EnemySteps(u8),
-    /// The player's own voice.
+    /// The voice of a player.
     Own,
     /// The voice of an enemy, and what it hits and is hit with.
     Enemy(u8),
@@ -83,10 +91,19 @@ enum At {
     BeforeEnd(u32),
 }
 
+/// All that is heard in a raid by one of its players.
 #[derive(Debug, Default)]
 pub struct Cues {
     /// The number of whoever plays, whose ears these are.
     pub me: u8,
+    /// What the guns of the others are like, by the numbers of the players.
+    pub friends: [[Sounding; 2]; MOST_PLAYERS],
+    heard: [Heard; MOST_PLAYERS],
+}
+
+/// What is heard of one player.
+#[derive(Debug, Default)]
+struct Heard {
     /// Each with the step it is due at.
     waiting: Vec<(u64, Cue)>,
     /// The trigger is still back since the last shot, and clicks when it is let go.
@@ -304,15 +321,7 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                 }
             }
             Event::Hurt { by, how, .. } => {
-                let source = match by {
-                    By::Enemy(who) => Source::Enemy(who),
-                    By::Player(_) => Source::Own,
-                };
-                let name = match how {
-                    Harm::Blow => "hit",
-                    Harm::Shot | Harm::Walking => "flesh",
-                    Harm::Fire => "burn",
-                };
+                let (source, name) = struck(by, how);
                 add(source, name, None);
             }
             Event::Swung => add(Source::Strike, "swing", None),
@@ -355,31 +364,146 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
 }
 
 impl Cues {
-    /// What begins to sound at a step for whoever plays. `fire` is whether the trigger is held, and `guns`
-    /// what the two that are carried are like.
+    pub fn new(me: u8, friends: [[Sounding; 2]; MOST_PLAYERS]) -> Self {
+        Self {
+            me,
+            friends,
+            ..Self::default()
+        }
+    }
+
+    /// What begins to sound at a step for whoever plays. `fire` is whether their trigger is held, and
+    /// `guns` what the two that they carry are like.
     pub fn step(
         &mut self,
         before: &Snapshot,
         now: &Snapshot,
-        events: &[Event],
+        told: &[Told],
         fire: bool,
         guns: [Sounding; 2],
     ) -> Vec<Cue> {
         let me = self.me;
-        let hands = &now.players[me].hands;
+        let of = |who: u8| {
+            let own = told.iter().filter(move |told| told.who == Some(who));
+            own.map(|told| told.event)
+        };
+        // What the others do to enemies is heard from those.
+        let is_heard = |told: &&Told| {
+            let is_own = told.who.is_none_or(|who| who == me);
+            is_own || matches!(told.event, Event::Wounded { .. })
+        };
+        let heard = told.iter().filter(is_heard).map(|told| told.event);
+        let mut cues = others(me, before, now, &heard.collect::<Vec<_>>());
+        let own = told
+            .iter()
+            .filter(|told| told.who.is_none_or(|who| who == me));
+        let own: Vec<_> = own.map(|told| told.event).collect();
+        let seen = [&before.players[me], &now.players[me]];
+        cues.extend(self.heard[usize::from(me)].step(seen, now.step, &own, fire, guns));
+        for (who, member) in now.players.iter().filter(|(who, _)| *who != me) {
+            let Some(before) = before.players.get(who) else {
+                continue;
+            };
+            let events: Vec<_> = of(who).collect();
+            let (seen, fire) = ([&before.player, &member.player], member.wants.fire);
+            let guns = self.friends[usize::from(who)];
+            let number = usize::from(who);
+            let new = self.heard[number].step(seen, now.step, &events, fire, guns);
+            let ears = now.players[me].eye();
+            cues.extend(
+                new.into_iter()
+                    .map(|cue| from_there(who, ears, &member.player, cue)),
+            );
+            cues.extend(
+                events
+                    .iter()
+                    .filter_map(|event| beside(&member.player, event)),
+            );
+        }
+        cues
+    }
+}
+
+/// Where the hands of somebody are, about.
+fn hands_of(player: &Player) -> Vec3 {
+    player.eye() - Vec3::new(0.0, HANDS, 0.0)
+}
+
+/// Something that another player does, heard from where they are.
+fn from_there(who: u8, ears: Vec3, player: &Player, cue: Cue) -> Cue {
+    let at = match cue.source {
+        Source::Steps | Source::Cases => player.position,
+        Source::Gun(_) if matches!(cue.name, "fire" | "fire_last") => {
+            carried(ears, hands_of(player), GUN_FAR)
+        }
+        Source::Own => player.eye(),
+        _ => hands_of(player),
+    };
+    let source = match cue.source {
+        Source::Gun(weapon) => Source::FriendGun { who, weapon },
+        source => source,
+    };
+    let at = Some(at);
+    Cue { source, at, ..cue }
+}
+
+/// What happens to another player, or what they strike.
+fn beside(player: &Player, event: &Event) -> Option<Cue> {
+    let (source, name, at) = match *event {
+        Event::Hurt { by, how, .. } => {
+            let (source, name) = struck(by, how);
+            (source, name, hands_of(player))
+        }
+        Event::Swung => (Source::Strike, "swing", hands_of(player)),
+        Event::Knocked { hit } => (Source::Strike, "wall", hit.at),
+        Event::Escaped => (Source::Portal, "through", player.position + PORTAL),
+        _ => return None,
+    };
+    let at = Some(at);
+    Some(Cue {
+        at,
+        ..Cue::here(source, name)
+    })
+}
+
+/// What it sounds like when a player is hit.
+fn struck(by: By, how: Harm) -> (Source, &'static str) {
+    let source = match by {
+        By::Enemy(who) => Source::Enemy(who),
+        By::Player(_) => Source::Own,
+    };
+    let name = match how {
+        Harm::Blow => "hit",
+        Harm::Shot | Harm::Walking => "flesh",
+        Harm::Fire => "burn",
+    };
+    (source, name)
+}
+
+impl Heard {
+    /// What they do in a step, as they were before it and are now.
+    fn step(
+        &mut self,
+        [before, now]: [&Player; 2],
+        step: u64,
+        events: &[Event],
+        fire: bool,
+        guns: [Sounding; 2],
+    ) -> Vec<Cue> {
+        let hands = &now.hands;
         let out = hands.out();
         let Sounding { by_hand, shells } = guns.get(usize::from(out)).copied().unwrap_or_default();
         let gun = |name| Cue::here(Source::Gun(out), name);
-        let mut cues = others(me, before, now, events);
+        let mut cues = Vec::new();
         for event in events {
             match *event {
                 Event::Footstep { surface, pace } => {
-                    let step = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
+                    let foot = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
                     let loud = if pace == Pace::Sneaks { SNEAKS } else { 1.0 };
-                    cues.push(Cue { loud, ..step });
-                    if now.players[me].grunts() {
+                    cues.push(Cue { loud, ..foot });
+                    if now.grunts() {
                         // With one good leg every other step is no worse than the lesser of two.
-                        let is_worse = now.players[me].hobbles() && !self.other_foot;
+                        let is_worse = now.hobbles() && !self.other_foot;
                         let foot = GRUNTS[usize::from(!is_worse)];
                         self.other_foot = !self.other_foot;
                         let less = if pace == Pace::Sneaks {
@@ -406,7 +530,7 @@ impl Cues {
                     // A trigger that is pushed forward again clicks by itself, with each shot.
                     self.pulled = !hands.is_pushed();
                     if !self.pulled {
-                        let due = now.step + u64::from(steps(PUSHED));
+                        let due = step + u64::from(steps(PUSHED));
                         self.waiting.push((due, gun("trigger")));
                     }
                     // The slide stays back only where there is a magazine.
@@ -424,7 +548,7 @@ impl Cues {
                 Event::ModeChanged { .. } | Event::Ranged { .. } => cues.push(gun("selector")),
                 Event::Ejected => {
                     let name = if shells { "shell" } else { "brass" };
-                    let due = now.step + u64::from(steps(FALLS));
+                    let due = step + u64::from(steps(FALLS));
                     self.waiting.push((due, Cue::here(Source::Cases, name)));
                 }
                 // Heard while it happens, below, and not once it is done.
@@ -454,12 +578,12 @@ impl Cues {
             }
         }
         // After the end nothing changes any more.
-        let heaving = now.players[me].injuries.heaving;
-        let breathes = heaving != before.players[me].injuries.heaving && heaving.begins();
-        if breathes && now.players[me].heaves() {
+        let heaving = now.injuries.heaving;
+        let breathes = heaving != before.injuries.heaving && heaving.begins();
+        if breathes && now.heaves() {
             cues.push(Cue::here(Source::Own, "heave"));
         }
-        if before.players[me].hands.out() != out && hands.loaded(out).is_some() {
+        if before.hands.out() != out && hands.loaded(out).is_some() {
             self.pulled = false;
             cues.push(gun("draw"));
         }
@@ -468,24 +592,26 @@ impl Cues {
             cues.push(gun("trigger"));
         }
         if let Some(doing) = hands.doing() {
-            // `done` goes up by one with every step, so each is passed once.
+            // Each is passed once, also when somebody far away is only heard of now and then.
+            let last_seen = before.hands.doing().filter(|one| one.stage == doing.stage);
+            let from = last_seen.map_or(0, |one| if one.done <= doing.done { one.done } else { 0 });
             let last = doing.takes.saturating_sub(1);
             let is_now = |at: &At| {
                 let at = match *at {
                     At::AfterStart(ms) => steps(ms),
                     At::BeforeEnd(ms) => doing.takes.saturating_sub(steps(ms)),
                 };
-                doing.done == at.clamp(1.min(last), last)
+                (from + 1..=doing.done).contains(&at.clamp(1.min(last), last))
             };
             let stays = hands.mode() == Some(Mode::Semi);
             let due = during(doing.stage, by_hand, stays, hands.has_bolt()).iter();
             cues.extend(due.filter(|(_, at)| is_now(at)).map(|(name, _)| gun(name)));
         }
         self.waiting.retain(|&(due, cue)| {
-            if due <= now.step {
+            if due <= step {
                 cues.push(cue);
             }
-            due > now.step
+            due > step
         });
         cues
     }
@@ -505,6 +631,12 @@ mod tests {
     use crate::config::paths;
     use crate::content::cast::Cast;
     use crate::content::kit::{Gun, Kit};
+
+    /// What happened in a raid with only one player.
+    fn told(events: impl IntoIterator<Item = Event>) -> Vec<Told> {
+        let all = events.into_iter();
+        all.map(|event| Told { who: None, event }).collect()
+    }
 
     /// What is heard, and at which step, when these commands are held for so many steps.
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
@@ -536,7 +668,7 @@ mod tests {
         for (command, count) in held {
             for _ in 0..*count {
                 let before = raid.snapshot();
-                let events: Vec<_> = raid.step(command).into_iter().collect();
+                let events = told(raid.step(command));
                 let now = raid.snapshot();
                 let new = cues.step(&before, &now, &events, command.fire, sounding);
                 heard.extend(new.into_iter().map(|cue| (now.step, cue)));
@@ -785,7 +917,7 @@ mod tests {
         let raid = Raid::new(test_room(1), 1, &Kit::default().rules().unwrap());
         let now = raid.snapshot();
         let heard = |why| {
-            let events = [Event::Refused { why }];
+            let events = told([Event::Refused { why }]);
             let cues = Cues::default().step(&now, &now, &events, false, [Sounding::default(); 2]);
             cues.iter().any(|cue| cue.name == "dry_fire")
         };
@@ -804,7 +936,7 @@ mod tests {
         let now = raid.snapshot();
         let mut heard = Vec::new();
         let mut meets = |event| {
-            let events = [event];
+            let events = told([event]);
             let guns = [Sounding::default(); 2];
             let all = Cues::default().step(&now, &now, &events, false, guns);
             let own = all.into_iter().filter(|cue| cue.source == Source::Strike);
@@ -863,7 +995,7 @@ mod tests {
             // To and fro, or there would soon be a wall.
             let yaw =
                 backup_sim::utils::angle::Turn(if step / 60 % 2 == 0 { 0x4000 } else { 0xc000 });
-            let events = raid.step(&Command { yaw, ..command });
+            let events = told(raid.step(&Command { yaw, ..command }));
             let now = raid.snapshot();
             heard.extend(cues.step(&before, &now, &events, false, [Sounding::default(); 2]));
         }
@@ -936,6 +1068,59 @@ mod tests {
         assert!(voice.contains_key("grunt") && voice.contains_key("heave"));
     }
 
+    /// The first player stands there, and the second shoots, reloads and goes away.
+    #[test]
+    fn another_player_is_heard_where_they_are() {
+        use backup_sim::protocol::Commands;
+
+        let kit = Kit {
+            weapons: [Some(Gun::new("weapons/smg9")), None],
+            ..Kit::default()
+        };
+        let loadout = kit.rules().unwrap();
+        let hear = |me: u8| {
+            let mut raid = Raid::new(test_room(1), 1, &Default::default()).with_player(&loadout);
+            let (mut cues, mut heard) = (Cues::new(me, Default::default()), Vec::new());
+            for step in 0..240 {
+                let walks = Command {
+                    // Not at the first one.
+                    yaw: backup_sim::utils::angle::Turn(0x8000),
+                    forward: i8::from(step > 120),
+                    fire: (60..63).contains(&step),
+                    reload: (70..73).contains(&step),
+                    ..NOTHING
+                };
+                let before = raid.snapshot();
+                let mut commands = Commands::default();
+                (commands[0], commands[1]) = (Some(NOTHING), Some(walks));
+                let told = raid.step_all(&commands);
+                let now = raid.snapshot();
+                let guns = [Sounding::default(); 2];
+                let at = now.players[1].position;
+                let new = cues.step(&before, &now, &told, me == 1 && walks.fire, guns);
+                heard.extend(new.into_iter().map(|cue| (cue, at)));
+            }
+            heard
+        };
+        let (own, other) = (hear(1), hear(0));
+        let names =
+            |all: &[(Cue, Vec3)]| -> Vec<_> { all.iter().map(|(cue, _)| cue.name).collect() };
+        assert!(names(&other).contains(&"fire") && names(&other).contains(&"brass"));
+        assert!(names(&other).iter().any(|name| name.ends_with("_walk")));
+        for (cue, _) in &own {
+            assert_eq!(cue.at, None, "{cue:?}");
+        }
+        for (cue, at) in &other {
+            // Nothing of one's own gun, and all from where they are.
+            assert!(!matches!(cue.source, Source::Gun(_)), "{cue:?}");
+            assert!(
+                cue.at.is_some_and(|from| (from - *at).length() < 1.8),
+                "{cue:?}"
+            );
+        }
+        assert_eq!(names(&own), names(&other), "nothing is left out");
+    }
+
     /// Two enemies who find a player that does nothing.
     #[test]
     fn enemies_are_heard_where_they_are_and_the_pack_has_all_of_it() {
@@ -949,7 +1134,7 @@ mod tests {
         let (mut cues, mut heard) = (Cues::default(), Vec::new());
         for _ in 0..60 * 60 {
             let before = raid.snapshot();
-            let events = raid.step(&NOTHING);
+            let events = told(raid.step(&NOTHING));
             let now = raid.snapshot();
             for cue in cues.step(&before, &now, &events, false, [Sounding::default(); 2]) {
                 if let Source::Enemy(who) | Source::EnemyGun(who) = cue.source {

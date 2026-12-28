@@ -1398,6 +1398,37 @@ pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
     Ok(Some(gun))
 }
 
+/// What the core pack calls by this folder, if somebody can own it.
+pub fn folder(name: &str) -> Option<&'static str> {
+    things()
+        .filter_map(|thing| thing.model)
+        .find(|model| *model == name)
+}
+
+/// The gun in this folder with these on it, by theirs. What does not go there is left out. None if there
+/// is no such gun.
+pub fn gun_with<'a>(
+    name: &str,
+    fitted: impl Iterator<Item = (&'a str, &'a str)>,
+    flipped: bool,
+) -> Option<Gun> {
+    let is_gun = |thing: &&Thing| thing.worn == Some(Worn::Weapon) && thing.model == Some(name);
+    let own = things().find(is_gun)?.model?;
+    let places = pack::Weapon::load(own).ok()?.places;
+    let mut gun = Gun::bare(own);
+    for (place, on) in fitted {
+        let takes = places.get(place).into_iter().flatten();
+        let goes = takes.into_iter().find(|id| {
+            let folder = pack::Item::folder(id);
+            folder.is_ok_and(|folder| folder == on)
+        });
+        if let Some(on) = goes.and_then(|_| folder(on)) {
+            gun = gun.with(place, on);
+        }
+    }
+    Some(Gun { flipped, ..gun })
+}
+
 /// The file of a weapon.
 fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
     let folder = thing.model.filter(|_| thing.worn == Some(Worn::Weapon));
