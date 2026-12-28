@@ -1,0 +1,9 @@
+{
+  "id": "canis_handle",
+  "name": "Canis handle",
+  "description": "Knurled steel. Longer than that of the HYNA, and it bites gloves.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:canis", "piece": "charging_handle"},
+  "changes": {"slide_ms": 0.9}
+}

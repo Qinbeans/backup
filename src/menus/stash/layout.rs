@@ -24,6 +24,7 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
         Slot::Vest => (205.0, 112.0, 3.0, 3.0, "Vest"),
         Slot::Backpack => (160.0, 157.0, 3.0, 3.0, "Pack"),
         Slot::Container => (205.0, 157.0, 3.0, 3.0, "Box"),
+        Slot::Gloves => (160.0, 202.0, 3.0, 2.0, "Hands"),
     };
     let area = Area {
         x,

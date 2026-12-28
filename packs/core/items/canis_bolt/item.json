@@ -1,0 +1,9 @@
+{
+  "id": "canis_bolt",
+  "name": "Canis bolt",
+  "description": "The same bolt as that of the HYNA, only polished.",
+  "price": 260,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:canis", "piece": "bolt"},
+  "changes": {"slide_ms": 0.96}
+}

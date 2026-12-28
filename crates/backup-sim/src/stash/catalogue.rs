@@ -40,8 +40,13 @@ pub struct Kind {
     pub worn: Option<Worn>,
     /// The room it gives when worn, such as a backpack's.
     pub holds: Option<Size>,
-    /// The kinds that feed it, for a weapon.
+    /// The kinds that feed it, for a weapon: of every calibre that it can have.
     pub fed_by: Vec<String>,
+    /// The calibre that a weapon has, or that a part gives to the weapon it is on.
+    pub calibre: Option<String>,
+    /// The only calibres of a weapon that it can be on. Without any it goes on all. Of a
+    /// magazine this is the calibre of what is in it.
+    pub suits: Vec<String>,
     /// The places on it for other things.
     pub mounts: Vec<Mount>,
 }

@@ -40,6 +40,7 @@ packs/core/
   npcs/bandit_a.json   who somebody is; bandit_b.json is another with the same body
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
+  arms/bare_hands/     the hands one sees, one folder for each pose. work_gloves/ and dark_gloves/ are the same with something on. And the sleeves
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
@@ -74,7 +75,8 @@ packs/core/
 `selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
 `pump`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
-is let go. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
+is let go. A rig can have a piece named `selector`, and a clip of that name that is at each position
+after as many seconds as its number, from 0: the lever turns there under the thumb. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
 
 Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
 in percent, that a thing can be taken from them. `part` is what shows it on the model: it is
@@ -186,7 +188,8 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for four kinds.
+shotgun those that its `tube` names, and there is room for four kinds. A magazine names the
+`calibres` of the rounds that go into it, one kind at a time.
 
 ```json
 {
@@ -211,6 +214,29 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 `speed` in its `changes`. Every round leaves a gun as much faster or slower than its own `speed`
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
+
+### Another calibre
+
+A part can make its gun fire something else, with a `muzzle` like the gun's own:
+
+```json
+{
+  "id": "blk_barrel",
+  "muzzle": {"round": "core:300_blk", "speed": 660}
+}
+```
+
+- **The calibre is that of the round.** With the part on, the gun has that calibre's rounds, speed,
+  kick and noise, and takes magazines with those rounds in them. Its own `calibre` and `muzzle` are
+  for what it comes with, so nothing in `comes_with` brings another.
+- **A magazine for both** names both in its `calibres`. The list of the gun's `magazines` stays as
+  it is. The game has a thing for each kind of round in it, as for any magazine.
+- **`calibres` on a part** are the only ones that it goes with, such as a brake too narrow for a
+  wider bullet. Without that it goes with all.
+- **Nothing of another calibre gets in.** A magazine or a brake for another one is refused. While
+  the magazine in the gun has rounds in it, the barrel cannot be changed to another calibre, and the
+  game says to take it out first. An empty one can stay. A round that was ready to fire comes out
+  when the barrel is changed in a raid.
 
 ### Prices and traders
 
@@ -239,6 +265,15 @@ what a thing is worth, from 100 up and below 100, so that nothing is gained by b
 back. `place` is where on the list. A call sign has at most 12 letters, `deals_in` 15, and each line
 of `says` 30. A trader that the game has no picture of gets a plain one.
 
+### Gloves
+
+An item with `"hands": "work_gloves"` is worn on the hands, which then look
+like the ones in that folder of `arms/`. It has every pose that `bare_hands` has. Poses are only made
+for one side, and mirrored where the other hand takes them.
+
+An npc that `wears` gloves names them with `"part": "gloves"`. Its hands are at the points `hand` (at
+the gun, or a fist) and `loose` or `support` (the left one, hanging or at the gun) of its rig.
+
 ### Armour
 
 An item with `armour` covers a `limb`. `stops` is the share of a hit it takes, in percent, `holds`
@@ -247,7 +282,7 @@ how much damage it can take until it is broken, and `rating` what it is made to 
 
 A gun lists the `places` it has for attachments, with what fits each, and in `comes_with` what
 is fitted at first. The attachment says what it multiplies in `changes`, such as
-`{"shell_ms": 0.65}`. In `recoil`, `jump` and `push` are only what is seen of the gun: how far
+`{"shell_ms": 0.65}`. `slide_ms` is how long the slide or bolt of an empty gun takes to go home. In `recoil`, `jump` and `push` are only what is seen of the gun: how far
 it tips up and comes back.
 
 **What a gun comes with is made of items too**, so that it can be taken off, sold and replaced. Such
@@ -264,7 +299,18 @@ an item has no model of its own but says which piece of the gun's it is:
 - An empty place shows nothing, even if the gun's model has a piece of that name.
 - A place whose point is on another place's piece, as the muzzle is on the barrel, is only there
   with something on that one. What is on it has to come off first, or the other be replaced.
+- **A sight can be two pieces:** a rig with `rear`, which has the points `sight` and `aim`, and `front`. The front
+  goes to the point furthest ahead whose name begins with `front_on_`, such as `front_on_barrel` or
+  `front_on_handguard`. Parts bring those points, as they do `left` or `muzzle`.
+- **A gun with a `selector`** can have a piece and a clip of that name: at second N the lever is where it
+  belongs in the Nth position, counted from 0.
 - The gun's own `price` and weight are those of what is left without these parts.
+
+**Hands find their places by names.** The right one is at the point `grip`, and the left one at `support`,
+or around the right one if that is near. To reload, the left one takes the piece `magazine` by its lower
+end, and closes the gun from above at `slide`, `charging_handle` or `bolt`, whichever there is first.
+A charging handle of which most is hidden has a point `pull`, where the hand takes it.
+Shells go in under the `port`.
 
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 
@@ -278,7 +324,8 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   never appear in the game. In Dungeon and Friends goblins extended the bandit, so every
   change to the bandit changed goblins too.
 - **Shotguns share an abstract base**, `core:shotgun_base`, so a new one states only its
-  differences. The `ammo` holds the damage, not the gun.
+  differences. The `ammo` holds the damage, not the gun. The four rifles do the same with `core:rifle_base`, which
+  has all their places: what is added there goes on every one of them.
 - **No made-up scores for the radar diagram.** The game works them out from the real numbers.
 - **Weapons, items, magazines and rounds have a `description`**, one or two short sentences that the
   details of a thing end with. Up to about 90 letters fit.

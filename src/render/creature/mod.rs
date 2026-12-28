@@ -1,5 +1,6 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod hands;
 mod pose;
 mod splashes;
 
@@ -19,6 +20,7 @@ use super::view::vector;
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::{HELD, Npc, Weapon};
 use crate::utils::rotation::Rotation;
+use hands::Hand;
 pub use splashes::Splashes;
 
 /// The edge of a voxel of a gun in somebody's hand, in metres. A little larger than life, or
@@ -57,6 +59,7 @@ pub struct Creature {
     feet: Vec3,
     parts: Vec<Part>,
     held: Option<Held>,
+    hands: Vec<Hand>,
     /// How it throws back red, green and blue.
     tint: [f32; 3],
     /// Parts that somebody took off it.
@@ -90,9 +93,11 @@ impl Creature {
             camera.add(&mesh);
             Ok(mesh)
         };
+        let hands = Hand::all(&shape)?;
+        let replaced = |number| hands.iter().any(|(_, piece, _)| *piece == number);
         let mut parts = Vec::new();
         for (number, piece) in shape.pieces.iter().enumerate() {
-            if !npc.shows(&piece.name) {
+            if !npc.shows(&piece.name) || replaced(number) {
                 continue;
             }
             let size = piece.model.size();
@@ -131,7 +136,11 @@ impl Creature {
                 flashes: changes.flash > 0.0,
             })
         });
+        let hands = hands.into_iter();
+        let hands = hands.map(|(pose, piece, at)| Hand::new(npc, pose, piece, at, &add));
+        let hands = hands.collect::<Result<_>>()?;
         Ok(Self {
+            hands,
             voxel: npc.voxel,
             feet: Vec3::new(feet[0], feet[1], feet[2]),
             parts,
@@ -176,7 +185,9 @@ impl Creature {
         let held = self.held.iter();
         let held = held.inspect(|held| held.flash.hide());
         let guns = held.flat_map(|held| &held.meshes);
-        for mesh in self.parts.iter().map(|part| &part.mesh).chain(guns) {
+        let hands = self.hands.iter().flat_map(Hand::meshes);
+        let parts = self.parts.iter().map(|part| &part.mesh);
+        for mesh in parts.chain(guns).chain(hands) {
             mesh.set_active(false);
         }
     }
@@ -224,6 +235,13 @@ impl Creature {
             let name = &self.shape.pieces[part.piece].name;
             let is_there = part.covers.is_none_or(holds) && !self.bare.contains(name);
             part.mesh.set_active(is_there);
+        }
+        for hand in &self.hands {
+            let own = placed[hand.piece];
+            let by = facing.turn((own.put(hand.at) - self.feet) * self.voxel) + at;
+            let turn = hand.rest.then(own.turn).then(facing);
+            let light = self.lit(by, eye, lights);
+            hand.show(&Placed { turn, by }, light, &self.bare);
         }
         let Some(held) = &self.held else { return };
         let own = placed[held.piece];

@@ -30,6 +30,10 @@ pub enum Refusal {
     NothingToBeOn,
     /// Something else is on it, which has to come off first.
     HoldsOther,
+    /// It is not for the calibre that the weapon has now.
+    OtherCalibre,
+    /// The magazine in the weapon would not suit it any more, and has to come out first.
+    LoadedWithOther,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -186,11 +190,14 @@ impl Stash {
         let mut missing: Vec<String> = [Slot::FirstWeapon, Slot::SecondWeapon]
             .into_iter()
             .filter_map(|slot| {
-                let fed_by = &catalogue.kind(&self.worn(slot)?.item)?.fed_by;
+                let mut things = self.things();
+                let (gun, _) = things.find(|(_, p)| p.place == Place::Worn(slot))?;
+                let fed_by = self.fed_by(gun, catalogue);
                 let is_fed = self
                     .in_grid(Grid::Backpack)
-                    .any(|p| p.item.count > 0 && fed_by.contains(&p.item.kind));
-                fed_by.first().filter(|_| !is_fed).cloned()
+                    .any(|p| p.item.count > 0 && fed_by.contains(&p.item.kind.as_str()));
+                let usual = fed_by.first().filter(|_| !is_fed);
+                usual.map(|&kind| kind.to_owned())
             })
             .collect();
         missing.dedup();
@@ -224,6 +231,7 @@ impl Stash {
             if !mount.is_some_and(|mount| mount.takes.contains(&item.kind)) {
                 return Err(Refusal::DoesNotFit);
             }
+            self.suits_with(item, itself, place, catalogue)?;
         }
         let area = Area::of(item, place, catalogue).ok_or(Refusal::Unknown)?;
         if let (Some(area), Place::Tiles { grid, .. }) = (area, place) {
@@ -300,6 +308,8 @@ pub(super) mod tests {
             worn,
             holds,
             fed_by: fed_by.into_iter().map(Into::into).collect(),
+            calibre: None,
+            suits: Vec::new(),
             mounts: Vec::new(),
         };
         let taking = |sights: &[&str]| Kind {
@@ -376,6 +386,8 @@ pub(super) mod tests {
             worn: None,
             holds: None,
             fed_by: Vec::new(),
+            calibre: None,
+            suits: Vec::new(),
             mounts,
         }
     }
@@ -483,7 +495,7 @@ pub(super) mod tests {
         for _ in 0..20_000 {
             let id = rng.below(7);
             let place = if rng.below(3) == 0 {
-                Place::Worn(Slot::ALL[rng.below(6) as usize])
+                Place::Worn(Slot::ALL[rng.below(Slot::ALL.len() as u32) as usize])
             } else if rng.below(3) == 0 {
                 moved += u32::from(stash.fit(id, rng.below(7), &all).is_ok());
                 Place::Fitted {

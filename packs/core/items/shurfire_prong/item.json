@@ -1,0 +1,10 @@
+{
+  "id": "shurfire_prong",
+  "name": "Shurfire prong",
+  "description": "Three prongs and no flash. Rings like a bell when you knock it.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "shurfire_prong.vox",
+  "calibres": ["core:5_56"],
+  "changes": {"flash": 0.1}
+}

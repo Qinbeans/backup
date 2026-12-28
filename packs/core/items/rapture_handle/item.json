@@ -1,0 +1,9 @@
+{
+  "id": "rapture_handle",
+  "name": "Rapture handle",
+  "description": "Charging handle with big rolled latches. Grab it anywhere and pull.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "rapture_handle.vox",
+  "changes": {"slide_ms": 0.75}
+}

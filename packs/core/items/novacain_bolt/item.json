@@ -1,0 +1,9 @@
+{
+  "id": "novacain_bolt",
+  "name": "NovaCain bolt",
+  "description": "Black and slick. Slides home without a sound worth mentioning.",
+  "price": 260,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "bolt"},
+  "changes": {"slide_ms": 0.93}
+}

@@ -5,7 +5,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::motion::{self, Belongs};
 use crate::content::kit;
-use crate::content::models::Shape;
+use crate::content::models::{Piece, Shape};
 use crate::content::pack::{Dot, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
 
@@ -43,6 +43,12 @@ pub struct Plan {
     pub at_eye: Vec3,
     /// Its own middle, from the grip.
     pub middle: Vec3,
+    /// What the other hand takes to load it, each with its piece and in metres from the grip:
+    /// the magazine by its lower end, and what closes the gun from above.
+    pub magazine: Option<(usize, Vec3)>,
+    pub slide: Option<(usize, Vec3)>,
+    /// Where shells go in, from below.
+    pub gate: Option<Vec3>,
 }
 
 impl Plan {
@@ -80,6 +86,27 @@ impl Plan {
             });
         }
         let middle = shape.size.map(|n| n as f32 / 2.0);
+        let hold = |name: &str, spot: &dyn Fn(&Piece) -> [f32; 3]| {
+            let piece = shape.pieces.iter().position(|piece| piece.name == name)?;
+            let of = &shape.pieces[piece];
+            let is_there = of.model.size() != [0; 3];
+            is_there.then(|| (piece, metres(minus(spot(of), grip))))
+        };
+        let magazine = hold("magazine", &lower_end);
+        // Other guns are closed by something at their side, and a hand comes over them too.
+        let over = |piece: &Piece| {
+            let z = piece.at[2] as f32 + piece.model.size()[2] as f32 / 2.0;
+            let top = surface(&shape, grip[0], z, true);
+            [grip[0], top.unwrap_or(grip[1]), z]
+        };
+        // Most of an AR's handle is inside the receiver, so that says where it is pulled.
+        let pulled = |piece: &Piece| shape.point("pull").unwrap_or_else(|| over(piece));
+        let slide = hold("slide", &back_of_top)
+            .or_else(|| hold("charging_handle", &pulled))
+            .or_else(|| hold("bolt", &over));
+        let port = need("port")?[2];
+        let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
+        let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
         Ok(Self {
             dot: items.values().find_map(|item| item.dot),
             shines: shines.collect(),
@@ -91,9 +118,19 @@ impl Plan {
             at_hip: Vec3::new(right, up, back),
             at_eye: metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye),
             middle: metres(minus(middle, grip)),
+            magazine,
+            slide,
+            gate,
             parts,
             shape,
         })
+    }
+
+    /// Whether the other hand has no place of its own on it: it goes around the first one.
+    pub fn is_short(&self) -> bool {
+        /// So near to the grip, in metres, there is no room for it.
+        const NEAR: f32 = 0.09;
+        self.point("support").unwrap_or_default().length() < NEAR
     }
 
     /// From its muzzle to its other end, in metres.
@@ -121,6 +158,51 @@ impl Plan {
         let grip = self.shape.point("grip").unwrap_or_default();
         Some(metres(minus(self.shape.point(name)?, grip)))
     }
+}
+
+/// The middle of the lowest layers of a piece, in the whole gun. A magazine leans.
+fn lower_end(piece: &Piece) -> [f32; 3] {
+    const LAYERS: i32 = 3;
+    let mut ends = [[i32::MAX; 3], [i32::MIN; 3]];
+    let [wide, _, long] = piece.model.size();
+    let cells = (0..LAYERS).flat_map(|y| (0..wide).map(move |x| (x, y)));
+    let cells = cells.flat_map(|(x, y)| (0..long).map(move |z| [x, y, z]));
+    for cell in cells.filter(|cell| piece.model.at(*cell).is_some()) {
+        for (i, n) in cell.into_iter().enumerate() {
+            ends[0][i] = ends[0][i].min(n);
+            ends[1][i] = ends[1][i].max(n + 1);
+        }
+    }
+    let middle = |i: usize| (ends[0][i] + ends[1][i]) as f32 / 2.0;
+    let [x, y, z] = piece.at.map(|n| n as f32);
+    [x + middle(0), y, z + middle(2)]
+}
+
+/// How high the highest or the lowest voxel of a gun is here, if there is any.
+fn surface(shape: &Shape, x: f32, z: f32, top: bool) -> Option<f32> {
+    let heights = shape.pieces.iter().flat_map(|piece| {
+        let [px, py, pz] = piece.at;
+        let filled = move |y: &i32| {
+            let cell = [x as i32 - px, *y, z as i32 - pz];
+            piece.model.at(cell).is_some()
+        };
+        let filled = (0..piece.model.size()[1]).filter(filled);
+        filled.map(move |y| y + py)
+    });
+    let height = if top {
+        heights.max().map(|y| y + 1)
+    } else {
+        heights.min()
+    };
+    height.map(|y| y as f32)
+}
+
+/// Where a hand that comes from above takes a slide: as wide as a hand from its back end.
+fn back_of_top(piece: &Piece) -> [f32; 3] {
+    const FROM_BACK: f32 = 16.0;
+    let ([x, y, z], [wide, high, long]) = (piece.at, piece.model.size());
+    let middle = x as f32 + wide as f32 / 2.0;
+    [middle, (y + high) as f32, (z + long) as f32 - FROM_BACK]
 }
 
 fn metres(voxels: [f32; 3]) -> Vec3 {
@@ -151,15 +233,23 @@ pub mod tests {
     /// Every weapon there is as it comes, and with everything that can be fitted to it, one at
     /// a time.
     pub fn guns() -> Vec<kit::Gun> {
-        let mut guns = Vec::new();
+        let (mut guns, mut tried) = (Vec::new(), std::collections::BTreeSet::new());
         for kind in placeholders::weapons() {
             let folder = placeholders::looks(kind).model.expect("a model");
             let weapon = Weapon::load(folder).unwrap();
             let leaked = |id: &str| -> &'static str { Item::folder(id).unwrap().leak() };
             let new = kit::Gun::new(folder);
+            let is_rifle = weapon.tags.iter().any(|tag| tag == "rifle");
+            let all: Vec<_> = weapon.places.keys().cloned().collect();
             guns.push(new.clone());
             for (place, items) in &weapon.places {
                 for item in items {
+                    // A place is where it is on all rifles that have the same ones, so one of
+                    // them is enough for each part.
+                    let tried_here = (all.clone(), place.clone(), item.clone());
+                    if is_rifle && !tried.insert(tried_here) {
+                        continue;
+                    }
                     guns.push(new.clone().with(place, leaked(item)));
                 }
             }
@@ -173,12 +263,25 @@ pub mod tests {
         guns
     }
 
+    /// Several at once: they are many, and what is done with each takes a while.
+    pub fn each_gun(check: impl Fn(kit::Gun) + Sync) {
+        const AT_ONCE: usize = 4;
+        let guns = guns();
+        std::thread::scope(|scope| {
+            for part in 0..AT_ONCE {
+                let own = guns.iter().skip(part).step_by(AT_ONCE).cloned();
+                scope.spawn(|| own.for_each(&check));
+            }
+        });
+    }
+
     #[test]
     fn everything_that_fits_is_on_the_gun() {
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for (place, item) in &gun.fitted {
-                let own = Shape::load(item).unwrap().whole().size();
+                let own = Shape::load(item).unwrap().pieces[0].model.size();
+                // Its first piece: a front sight stands somewhere else.
                 // It is called as what it replaces, or else as itself.
                 let mut parts = plan.parts.iter();
                 let part = parts.find(|part| part.name == *item || part.name == *place);
@@ -187,13 +290,13 @@ pub mod tests {
                 let right = (own[0] as f32 - part.origin[0]) * VOXEL;
                 assert!(place != "side" || right < 0.0, "it is on the left: {right}");
             }
-        }
+        });
     }
 
     #[test]
     fn no_gun_reaches_the_eye() {
         let half = (super::super::FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for corner in corners(&plan, plan.at_hip) {
                 // A long stock ends beside the player, below what they see.
@@ -201,14 +304,14 @@ pub mod tests {
                 let seen = corner.y > -away * half && corner.x < away * half * 2.0;
                 assert!(away > 0.06 || !seen, "{gun:?} at {corner:?}");
             }
-        }
+        });
     }
 
     /// Cut open by the camera, a gun shows that it is hollow.
     #[test]
     fn nothing_is_too_near_while_aiming() {
         let half = (super::super::FIELD_OF_VIEW[1] / 2.0).to_radians().tan();
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for corner in corners(&plan, plan.at_eye) {
                 let away = -corner.z;
@@ -217,14 +320,14 @@ pub mod tests {
                 let near = (0.0..0.03).contains(&away);
                 assert!(!(near && seen), "{gun:?} at {corner:?}");
             }
-        }
+        });
     }
 
     /// When a gun is up, its front sight ends at the middle of the view, give or take a
     /// voxel, and nothing hides what is above it.
     #[test]
     fn the_sights_are_in_line_with_the_eye() {
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             let corners = corners(&plan, plan.at_eye);
             // A line of sight just above the middle.
@@ -245,13 +348,13 @@ pub mod tests {
                 }
             }
             if plan.dot.is_some() {
-                continue;
+                return;
             }
             // The furthest thing near the middle of the view is the front sight.
             let near = |c: &&Vec3| c.x.abs() < VOXEL * 1.01 && c.y.abs() < VOXEL * 1.01;
             let front = corners.iter().filter(near).map(|c| c.z);
             let front = front.min_by(f32::total_cmp).expect("a front sight");
             assert!(front < -plan.eye - 0.1, "{gun:?}: {front}");
-        }
+        });
     }
 }

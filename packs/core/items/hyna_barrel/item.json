@@ -1,0 +1,8 @@
+{
+  "id": "hyna_barrel",
+  "name": "HYNA barrel",
+  "description": "The barrel that the HYNA comes with. Long enough, short enough.",
+  "price": 300,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:hyna", "piece": "barrel"}
+}

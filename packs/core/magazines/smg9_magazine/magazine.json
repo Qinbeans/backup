@@ -4,7 +4,7 @@
   "description": "Thirty rounds, gone in two seconds if you let it.",
   "tags": ["magazine"],
   "price": 110,
-  "calibre": "core:9mm",
+  "calibres": ["core:9mm"],
   "holds": 30,
   "part_of": "core:smg9"
 }

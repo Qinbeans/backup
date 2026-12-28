@@ -4,7 +4,7 @@
   "description": "Fifteen rounds for the G9. Small enough to carry several.",
   "tags": ["magazine"],
   "price": 60,
-  "calibre": "core:9mm",
+  "calibres": ["core:9mm"],
   "holds": 15,
   "part_of": "core:g9"
 }

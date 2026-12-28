@@ -61,8 +61,11 @@ to 10.
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
-  T looks the gun over, one side and then the other. Aiming or firing breaks off either one
-  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position. Each
+  T looks the gun over, one side and then the other. A long one changes hands on the way, so
+  that the hand at the grip is always on its own side, and back again; a pistol stays in the
+  right one. Aiming or firing breaks off either one
+  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
+  gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
   gun has the ones that the real one has, safe included, and begins in the first that fires.
 - **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
   out faster than a shotgun, and changing your mind halfway brings the first one back.
@@ -135,11 +138,12 @@ part of the game. The sizes and the rest are a proposal.
 | Thing | Tiles (wide x high) |
 | --- | --- |
 | Bandage, pistol magazine, stack of rounds | 1 x 1 |
-| SMG9 magazine, Saba magazine, splint | 1 x 2 |
+| SMG9 magazine, Saba magazine, STANAG magazine, splint | 1 x 2 |
 | Medkit, helmet | 2 x 2 |
 | G9 | 2 x 1 |
 | SMG9 | 4 x 2, or 3 x 2 with its stock folded. A long barrel adds 1 |
-| Shotguns | 5 x 2 |
+| Canis | 4 x 2 |
+| Shotguns, other rifles | 5 x 2 |
 
 - **The same grid everywhere:** stash, backpack, vest, secured container, crates and bodies.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
@@ -189,6 +193,13 @@ numbers are a proposal. Armour decides which one wants.
 | 9 mm hollow point | 55 | 7 | 350 | Bare skin |
 | 9 mm armour piercing | 29 | 38 | 440 | Armour |
 | 9 mm subsonic | 36 | 14 | 300 | Quiet |
+| 5.56 ball | 50 | 29 | 910 | The usual one. A plate carrier stops it |
+| 5.56 green tip | 44 | 37 | 900 | Through a plate carrier |
+| 5.56 armour piercing | 38 | 49 | 955 | Through anything |
+| 5.56 open tip | 66 | 24 | 790 | Bare skin, kicks a little more |
+| .300 Blackout ball | 60 | 26 | 665 | Hits harder than 5.56, kicks more, and loses little in a short barrel |
+| .300 Blackout copper | 55 | 34 | 715 | Through most armour |
+| .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
 
 - **Armour stops its share of a round up to its rating, and wears by what it stopped.** A round
   that penetrates more goes through: the armour takes only a fifth of its share, and wears by no
@@ -219,6 +230,9 @@ numbers are a proposal. Armour decides which one wants.
 ### Injuries
 
 Tarkov's idea with less bookkeeping: head, torso, arms and legs.
+
+In a raid an outline of your body at the top left shows it: every limb goes from green over yellow and
+orange to red with what it has left, is dark when that is nothing, and lights up when it is hit.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
@@ -348,7 +362,8 @@ in it.
 - **Bandits** have a wrench and a helmet and vest, or a hard hat and padded jacket, or a G9, a
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
-  then the first kind has a Saba or its magazine on them.
+  then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
+  Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `woods.json`. In the Woods more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third.
@@ -391,10 +406,17 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | ADD (shotgun) | SPAS-12, barrel cut short | 6 + 1, 12 gauge | The same shells from a heavier gun: slower to raise, kicks less |
 | Saba (shotgun) | Saiga-12 | 8 + 1, 12 gauge | The same shells as fast as the trigger is pulled, for the flood at the end. Kicks harder, its magazines are large and slow to change, and it is rarely found |
 | SMG9 (submachine gun) | B&T APC9 | 30, 9 mm | Controllable, and eats ammunition. Takes the red dot |
+| NovaCain (rifle) | Noveske N4 Gen 4 Infidel, 13.7 in | 30, 5.56 | The shortest and dearest. Quick to load through its wide well. Single shots |
+| Giselle (rifle) | Geissele Super Duty, 16 in | 30, 5.56 | The most accurate, for its trigger. Single shots |
+| Mk4 (rifle) | Colt M4A1, 14.5 in | 30, 5.56 | The lightest, and the only automatic one. Kicks the most of the four |
+| Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
+| HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
+| Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
-Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`. The real makers'
-names never appear in the game.
+Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`. The real makers' names never appear in the game: where one
+has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
   rounds it holds, and roughly how fast it fires.
@@ -412,6 +434,10 @@ names never appear in the game.
   belongs to the shell, and every shotgun takes the same ones, so no shotgun is simply the best one. What sets them apart is look,
   sound, how they cycle, how many shells they hold, and small differences in weight. That
   makes another one cheap to add: a model, sounds, clips and a short file built on a shared base.
+- **The four rifles are receivers.** Every part of one goes on the other three, as on the real ones, so they
+  are what a rifle is built on. What sets them apart is mostly in the parts that they come with, and a
+  receiver itself only decides how it fires, how fast it is loaded, and how it looks. See
+  [GUN_PARTS.md](GUN_PARTS.md).
 - **Later, as ideas:** a sawn-off double barrel, a worn wooden pump gun.
 - **Scale:** 1 voxel is 2.5 mm for guns, so a 17 cm slide is about 70 voxels long. At 5 mm
   the first pistol was too coarse to look like a Glock. All guns
@@ -500,12 +526,15 @@ smoothly: only firing and characters step.
 | What | Moves | Made as |
 | --- | --- | --- |
 | Guns | Slide or pump, trigger, magazine, ejected casing | Clips: fire, fire the last round, reload, reload from empty, check magazine, draw, put away |
-| Your hands | Holding, reloading, bandaging, searching, opening the secured container | Clips, matched to the gun's |
+| Your hands | Holding, reloading, turning the selector; later bandaging, searching, opening the secured container | Code: a pose for each thing held, that follows the gun's own clips |
 | Gun sway, recoil, walking bob, leaning | The whole gun | Code, so it answers to injuries, weight and tiredness |
 | Enemies | Idle, walk, run, notice, wind-up, attack, hurt by limb, die | Clips, with the head turned by code towards what it hears |
 | Other players | Walk, crouch, lean, aim, reload, heal, die | Clips, upper and lower body apart |
 | World | Lift, shutters, vents, fans, lamps | Clips |
 
+- **Your arms look like everybody's:** as blocky as the bandits, in the same overalls. Hands are bare
+  until one puts gloves on, which are bought or taken from others, and then one sees those. The
+  hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
 - **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
   the warning. A limp shows which leg to finish.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and

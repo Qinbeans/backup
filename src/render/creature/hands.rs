@@ -1,0 +1,102 @@
+//! Their hands: the same models as the player's, in the same gloves. Where a model has the point
+//! `hand`, the piece with it is shown as a fist around what is held. Where it has one with the
+//! name of another pose, the piece with that is shown as a hand in that pose, with its wrist there.
+
+use std::collections::BTreeSet;
+
+use anyhow::{Context, Result};
+use backup_sim::utils::vec3::Vec3;
+use beam::{Color, Mesh3D};
+
+use super::GUN;
+use crate::content::models::{Placed, Shape};
+use crate::content::pack::Npc;
+use crate::render::hands::arms::{hand, look};
+use crate::render::view::vector;
+use crate::render::voxel::MeshArrays;
+use crate::utils::rotation::Rotation;
+
+/// The edge of a voxel of a hand. They are twice as coarse as the guns.
+const VOXEL: f32 = GUN * 2.0;
+/// The points of a model that are hands, and the pose of each.
+const POSES: [(&str, &str); 3] = [("hand", "grip"), ("loose", "loose"), ("support", "support")];
+
+pub struct Hand {
+    /// The piece of the model that it is shown instead of.
+    pub piece: usize,
+    /// In voxels of the whole.
+    pub at: Vec3,
+    /// How it is turned when the arm hangs.
+    pub rest: Rotation,
+    bare: Vec<Mesh3D>,
+    /// With the name of the part that is taken off with them.
+    gloved: Option<(String, Vec<Mesh3D>)>,
+}
+
+impl Hand {
+    /// The pose of each hand that a model has, its piece, and where it is. A model whose left
+    /// hand has no pose has both its hands made of its own voxels.
+    pub fn all(shape: &Shape) -> Result<Vec<(&'static str, usize, Vec3)>> {
+        let has = |(point, pose): (&str, &'static str)| {
+            let [x, y, z] = shape.point(point)?;
+            Some((pose, shape.piece_with(point)?, Vec3::new(x, y, z)))
+        };
+        let hands: Vec<_> = POSES.into_iter().filter_map(has).collect();
+        Ok(if hands.len() > 1 { hands } else { Vec::new() })
+    }
+
+    /// `add` makes a mesh, by its name.
+    pub fn new(
+        npc: &Npc,
+        pose: &'static str,
+        piece: usize,
+        at: Vec3,
+        add: &impl Fn(String, &MeshArrays) -> Result<Mesh3D>,
+    ) -> Result<Self> {
+        let meshes = |look: &str| -> Result<Vec<Mesh3D>> {
+            let shape = hand(look, pose)?;
+            let hold = shape.point("hold").context("a hand holds nothing")?;
+            let model = &shape.pieces.first().context("a hand has no model")?.model;
+            let arrays = model.whole(VOXEL, hold);
+            let arrays = arrays.iter().enumerate();
+            arrays
+                .map(|(i, arrays)| add(format!("{look} {pose} {i}"), arrays))
+                .collect()
+        };
+        let gloves = npc.gloves()?;
+        let gloved = gloves.map(|(part, folder)| -> Result<_> {
+            Ok((part.to_owned(), meshes(&look(Some(&folder))?)?))
+        });
+        // What is held points down, as the arm does.
+        let down = if pose == "grip" { -90.0 } else { 0.0 };
+        Ok(Self {
+            piece,
+            at,
+            rest: Rotation::about(0, down),
+            bare: meshes(&look(None)?)?,
+            gloved: gloved.transpose()?,
+        })
+    }
+
+    pub fn meshes(&self) -> impl Iterator<Item = &Mesh3D> {
+        let gloved = self.gloved.iter().flat_map(|(_, meshes)| meshes);
+        self.bare.iter().chain(gloved)
+    }
+
+    /// `taken` are the parts that somebody took off.
+    pub fn show(&self, at: &Placed, tint: Color, taken: &BTreeSet<String>) {
+        let gloved = self.gloved.as_ref();
+        let has_gloves = gloved.is_some_and(|(part, _)| !taken.contains(part));
+        let [x, y, z] = at.turn.euler();
+        for mesh in self.meshes() {
+            mesh.set_position(vector(at.by));
+            mesh.set_euler(x, y, z);
+            mesh.set_tint(tint);
+        }
+        let show = |meshes: &[Mesh3D], on| meshes.iter().for_each(|mesh| mesh.set_active(on));
+        show(&self.bare, !has_gloves);
+        if let Some((_, meshes)) = gloved {
+            show(meshes, has_gloves);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "_": "After a light bullet of plain copper that is known to get through barriers.",
+  "id": "300_blk_copper",
+  "name": "300 BLK copper",
+  "description": "Solid copper that stays in one piece. What it goes through does not stop it for long.",
+  "tags": [
+    "ammo"
+  ],
+  "price": 330,
+  "calibre": "core:300_blk",
+  "pellets": 1,
+  "damage": 55,
+  "penetration": 34,
+  "speed": 715,
+  "pattern": 1.0,
+  "recoil": 1.2,
+  "loud": 1.2,
+  "stack": 40
+}

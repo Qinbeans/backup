@@ -1,5 +1,6 @@
 //! Going through bodies and one's own things. The raid goes on meanwhile.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow};
@@ -20,7 +21,7 @@ use crate::stage::Stage;
 use crate::storage::stash::{Locker, Stock};
 
 /// The tiles of a body.
-pub const ROOM: Size = Size::new(7, 7);
+pub const ROOM: Size = Size::new(7, 9);
 /// Seconds to find one thing.
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
@@ -29,10 +30,10 @@ const SAID_FOR: f32 = 2.5;
 const REACH: f32 = 2.0;
 /// Where the limbs are written, with what is left of each.
 const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
-    (Limb::Head, "Head", (160.0, 199.0)),
-    (Limb::Torso, "Body", (205.0, 199.0)),
-    (Limb::Arms, "Arms", (160.0, 210.0)),
-    (Limb::Legs, "Legs", (205.0, 210.0)),
+    (Limb::Head, "Head", (205.0, 198.0)),
+    (Limb::Torso, "Body", (205.0, 208.0)),
+    (Limb::Arms, "Arms", (205.0, 218.0)),
+    (Limb::Legs, "Legs", (205.0, 228.0)),
 ];
 const WELL: Color = Color::rgb(168, 184, 152);
 const HURT: Color = Color::rgb(232, 176, 72);
@@ -475,13 +476,23 @@ impl Search {
     fn body(&self, npc: &Npc, health: &Health, chance: u64) -> Result<Body> {
         let covers = npc.covers()?;
         let mut body = Body::empty();
-        for thing in npc.loot(chance) {
+        let loot = npc.loot(chance);
+        let loot = loot.map(|thing| Ok((placeholders::kind(&thing.item)?, thing)));
+        let mut loot = loot.collect::<Result<Vec<_>>>()?;
+        // The largest first, or small things would take the room of a long gun.
+        loot.sort_by_key(|(kind, _)| {
+            let size = self
+                .pack
+                .catalogue
+                .size(&self.pack.catalogue.new_item(kind));
+            Reverse(size.map(|size| u16::from(size.wide) * u16::from(size.high)))
+        });
+        for (kind, thing) in loot {
             let part = thing.part.as_deref();
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
             if covered.is_some_and(|(limb, _)| health.armour(*limb).holds == 0) {
                 continue;
             }
-            let kind = placeholders::kind(&thing.item)?;
             let mut item = self.pack.catalogue.new_item(kind);
             if item.count > 0 {
                 let chance = chance ^ u64::from(body.things.things().count() as u32) << 16;
@@ -491,14 +502,24 @@ impl Search {
                 .things
                 .add_anywhere(&item, Grid::Stash, &self.pack.catalogue)
                 .map_err(|_| anyhow!("there is no room on the body for {kind}"))?;
-            if let Some(usual) = placeholders::usual_magazine(kind) {
+            let mut parts = placeholders::comes_with(kind)?;
+            parts.remove(placeholders::MAGAZINE);
+            for (place, on) in &thing.fitted {
+                parts.insert(place.clone(), placeholders::kind(on)?);
+            }
+            for (place, on) in &parts {
+                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
+            }
+            // What suits it with these parts on it.
+            let fed_by = body.things.fed_by(id, &self.pack.catalogue);
+            if placeholders::usual_magazine(kind).is_some() {
                 // Of the same kind as the others that they had, if they had any.
-                let fed_by = self.pack.catalogue.kind(&item).map(|kind| &kind.fed_by);
-                let own = npc.things().filter_map(|thing| {
+                let mut own = npc.things().filter_map(|thing| {
                     let kind = placeholders::kind(&thing.item).ok()?;
-                    fed_by?.iter().any(|fed| fed == kind).then_some(kind)
+                    fed_by.contains(&kind).then_some(kind)
                 });
-                let kind = own.into_iter().next().unwrap_or(usual);
+                let first = fed_by.first().copied();
+                let kind = own.next().or(first).context("nothing feeds it")?;
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 let full = self.pack.catalogue.new_item(kind);
                 let left = u64::from(full.count) * percent / 100;
@@ -511,14 +532,6 @@ impl Search {
             } else if placeholders::weapons().any(|gun| gun == kind) {
                 let percent = LEFT_IN + chance % (101 - LEFT_IN);
                 body.inside.insert(id, Inside::Percent(percent as u8));
-            }
-            let mut parts = placeholders::comes_with(kind)?;
-            parts.remove(placeholders::MAGAZINE);
-            for (place, on) in &thing.fitted {
-                parts.insert(place.clone(), placeholders::kind(on)?);
-            }
-            for (place, on) in &parts {
-                placeholders::fit(&mut body.things, id, place, on, &self.pack.catalogue)?;
             }
             body.unknown.insert(id);
             body.seen.extend(part.map(|part| (id, part.to_owned())));
@@ -683,7 +696,7 @@ impl Search {
             }
         }
         let now = weapons(&self.pack);
-        let mut changed = Vec::new();
+        let (mut changed, mut no_use) = (Vec::new(), Vec::new());
         for (place, (before, now)) in (0u8..).zip(self.weapons.iter().zip(&now)) {
             if before == now {
                 continue;
@@ -693,6 +706,9 @@ impl Search {
                 let inside = self.inside.get(id).copied();
                 let inside = inside.unwrap_or(Inside::Percent(100));
                 let loaded = inside.loaded(&weapon, self.pack.magazine_in(*id)?);
+                if loaded.chambered && !weapon.fires(loaded.round) {
+                    no_use.push((*id, loaded.round));
+                }
                 let gun = gun.clone();
                 anyhow::Ok(Armed {
                     gun,
@@ -701,6 +717,13 @@ impl Search {
                 })
             });
             changed.push((place, armed.transpose()?));
+        }
+        // What was ready to fire comes out when the barrel is for something else now.
+        for (gun, round) in no_use {
+            if let Some(round) = self.kinds.rounds.get(&usize::from(round)) {
+                let (stash, catalogue) = (&mut self.pack.stash, &self.pack.catalogue);
+                stash.unchamber(gun, round, catalogue);
+            }
         }
         Ok(changed)
     }
@@ -796,6 +819,19 @@ mod tests {
         stash.put(id, place, catalogue).unwrap();
     }
 
+    /// The names are written in a small box each, which stays off the places of what is worn.
+    #[test]
+    fn the_limbs_are_not_written_over_what_is_worn() {
+        for (_, name, (x, y)) in LIMBS {
+            for slot in Slot::ALL {
+                let area = crate::menus::stash::layout::slot(slot).0;
+                let beside = x >= area.x + area.wide || x + 45.0 <= area.x;
+                let below = y >= area.y + area.high || y + 9.0 <= area.y;
+                assert!(beside || below, "{name} is over {slot:?}");
+            }
+        }
+    }
+
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
         let raid = crate::content::pack::Raid::load("factory").unwrap();
@@ -832,19 +868,21 @@ mod tests {
         );
         let all = [
             "Backpack",
+            "Work gloves",
+            "Medkit",
             "G9",
             "9 mm ball",
             "G9 magazine, ball",
             "G9 magazine, hollow point",
             "G9 magazine, subsonic",
-            "Medkit",
             "Bandage",
         ];
         assert_eq!(find_all(&mut search), all);
         put(&mut search, "backpack", Place::Worn(Slot::Backpack));
+        put(&mut search, "work_gloves", Place::Worn(Slot::Gloves));
         put(&mut search, "g9_magazine", inside(0));
         let (who, seen) = search.seen().unwrap();
-        let expected = [("backpack", false), ("held", true)];
+        let expected = [("backpack", false), ("gloves", false), ("held", true)];
         assert_eq!((who, seen.collect::<Vec<_>>()), (1, expected.to_vec()));
         let found = search.close([None; 2]).unwrap();
         assert_eq!(search.stock().unwrap().magazines.len(), 1);
@@ -855,20 +893,21 @@ mod tests {
         for _ in 0..25 {
             search.update(&Input::default(), 0.1);
         }
-        assert_eq!(search.pack.unknown.len(), 6);
+        assert_eq!(search.pack.unknown.len(), 7);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
         let found = search.close([None; 2]).unwrap().kit;
         assert_eq!(found.armour, ["items/vest"]);
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
-        assert_eq!(search.pack.unknown.len(), 6);
+        assert_eq!(search.pack.unknown.len(), 7);
         assert_eq!(
             find_all(&mut search),
             [
+                "Wrench",
+                "Wiring",
                 "9 mm ball",
                 "Bandage",
                 "Scrap",
-                "Wiring",
                 "00 buck",
                 "Flechette"
             ]
@@ -877,6 +916,7 @@ mod tests {
             search.close([None; 2]).unwrap().kit,
             Kit {
                 weapons: search.pack.kit().weapons,
+                gloves: Some("items/work_gloves"),
                 ..Kit::default()
             }
         );
@@ -892,8 +932,8 @@ mod tests {
         let hands = Hands::new(&loadout);
         let home = search.into_pack(&hands).stash.things().count();
         assert_eq!(
-            home, 8,
-            "the pistol, its parts and magazine, a backpack, a magazine, a vest"
+            home, 9,
+            "the pistol, its parts and magazine, a backpack, gloves, a magazine, a vest"
         );
     }
 
@@ -1007,6 +1047,55 @@ mod tests {
         let mut found = search.close([None, Some(used)]).unwrap();
         let (place, armed) = found.weapons.pop().unwrap();
         assert_eq!((place, armed.unwrap().loaded), (1, used));
+    }
+
+    #[test]
+    fn a_new_barrel_in_a_raid_gives_back_the_round_that_does_not_fit_it() {
+        let mut search = search();
+        search.begin_at(Vec3::new(1.0, 0.0, 1.0)).unwrap();
+        let second = Place::Worn(Slot::SecondWeapon);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        let mut add = |kind: &str| {
+            let item = catalogue.new_item(&format!("placeholder:{kind}"));
+            stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap()
+        };
+        let [backpack, gun, barrel] = ["backpack", "hyna", "dna_300_barrel"].map(&mut add);
+        for (place, part) in placeholders::comes_with("placeholder:hyna").unwrap() {
+            placeholders::fit(stash, gun, &place, part, catalogue).unwrap();
+        }
+        stash.quick_move(backpack, catalogue).unwrap();
+        stash.put(gun, second, catalogue).unwrap();
+        let mut found = search.close([None; 2]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        // One is ready to fire, and there is no magazine under it.
+        let mut ready = Loaded::with(armed.weapon.magazine);
+        ready.magazine = None;
+        assert!(ready.chambered);
+        search.begin_at(Vec3::new(1.0, 0.0, 1.0)).unwrap();
+        let of = |search: &Search, kind: &str| {
+            let things = search.pack.stash.things();
+            let things = things.filter(|(_, p)| p.item.kind == format!("placeholder:{kind}"));
+            things.map(|(id, p)| (id, p.item.count)).next()
+        };
+        let barrel = of(&search, "dna_300_barrel").map_or(barrel, |(id, _)| id);
+        let gun = search.pack.worn(Slot::SecondWeapon).unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.set_magazine(gun, None, catalogue);
+        stash.fit(barrel, gun, catalogue).unwrap();
+        let mut found = search.close([None, Some(ready)]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        // The hands leave out what they cannot fire, and here it is in the backpack.
+        assert!(!armed.weapon.fires(armed.loaded.round));
+        assert_eq!(of(&search, "5_56").map(|(_, count)| count), Some(1));
+        assert!(
+            armed
+                .weapon
+                .fires(pack::number("ammo", "core:300_blk").unwrap())
+        );
     }
 
     #[test]

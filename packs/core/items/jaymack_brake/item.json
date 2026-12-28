@@ -1,0 +1,9 @@
+{
+  "id": "jaymack_brake",
+  "name": "Jaymack brake",
+  "description": "Two mouths that shout sideways, and the muzzle stays down. Threaded for both calibres.",
+  "price": 190,
+  "tags": ["attachment"],
+  "model": "jaymack_brake.vox",
+  "changes": {"recoil": 0.78, "loud": 1.2, "flash": 1.2, "raise_ms": 1.02}
+}

@@ -277,6 +277,9 @@ impl Locker {
                 .filter_map(|slot| self.worn(slot).filter(|id| !known.contains(id)))
                 .filter_map(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model)
                 .collect(),
+            gloves: self
+                .worn(Slot::Gloves)
+                .and_then(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model),
             ..Kit::default()
         }
     }
@@ -458,13 +461,15 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
                 new.map(|(name, kind)| (name, kind.into())).collect()
             }
         };
+        // The magazine last, as the parts tell what suits the gun.
+        let mut fitted: Vec<_> = fitted.into_iter().collect();
+        fitted.sort_by_key(|(name, _)| name == placeholders::MAGAZINE);
         for (name, on) in fitted {
-            placeholders::fit(&mut stash, id, &name, &present_name(on), catalogue)?;
-        }
-        let magazine = stash.magazine_in(id, catalogue);
-        if let (Some((magazine, item)), Some(count)) = (magazine, count) {
-            let (kind, most) = (item.kind.clone(), item.count);
-            stash.set_rounds(magazine, &kind, count.min(most));
+            let mut item = catalogue.new_item(&present_name(on));
+            if name == placeholders::MAGAZINE {
+                item.count = count.map_or(item.count, |count| count.min(item.count));
+            }
+            placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
         }
     }
     Ok(Some((stash, money)))
@@ -767,6 +772,42 @@ mod tests {
             let again = Locker::at(path.clone()).unwrap();
             let gun = again.worn(first).unwrap();
             let kept = again.stash.magazine_in(gun, &catalogue);
+            assert_eq!(kept.map(|(_, item)| item), magazine.as_ref());
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_gun_of_another_calibre_is_saved_with_whatever_is_in_it() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        let mut locker = Locker::unsaved().unwrap();
+        (locker.path, locker.money) = (Some(path.clone()), u32::MAX);
+        let catalogue = locker.catalogue.clone();
+        let find = |locker: &Locker, kind: &str| {
+            let mut things = locker.stash.things();
+            let kind = format!("placeholder:{kind}");
+            things.find(|(_, p)| p.item.kind == kind).unwrap().0
+        };
+        for kind in ["canis", "dna_300_barrel"] {
+            locker.buy(&format!("placeholder:{kind}"), 100).unwrap();
+        }
+        let (gun, barrel) = (find(&locker, "canis"), find(&locker, "dna_300_barrel"));
+        locker.stash.set_magazine(gun, None, &catalogue);
+        locker.stash.fit(barrel, gun, &catalogue).unwrap();
+        let of = |kind: &str, count| Item {
+            kind: format!("placeholder:{kind}"),
+            count,
+        };
+        // With rounds for it, with none left of those for the other barrel, and with nothing.
+        let full = of("stanag_magazine_300_blk_subsonic", 21);
+        for magazine in [Some(full), Some(of("stanag_magazine", 0)), None] {
+            let stash = &mut locker.stash;
+            stash.set_magazine(gun, magazine.clone(), &catalogue);
+            locker.save();
+            let again = Locker::at(path.clone()).unwrap();
+            assert_eq!(places(&again), places(&locker));
+            let kept = again.stash.magazine_in(find(&again, "canis"), &catalogue);
             assert_eq!(kept.map(|(_, item)| item), magazine.as_ref());
         }
         fs::remove_dir_all(folder).unwrap();

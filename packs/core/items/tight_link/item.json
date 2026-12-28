@@ -1,0 +1,9 @@
+{
+  "id": "tight_link",
+  "name": "Tight link",
+  "description": "A stiffer bar for the long way back. The pull has an end now.",
+  "price": 170,
+  "tags": ["attachment"],
+  "model": "tight_link.vox",
+  "changes": {"aimed": 0.84}
+}

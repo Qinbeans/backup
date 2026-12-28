@@ -1,0 +1,10 @@
+{
+  "id": "novacain_pig",
+  "name": "NovaCain pig",
+  "description": "A fat tin that throws the blast ahead, at somebody else.",
+  "price": 190,
+  "tags": ["attachment"],
+  "model": "novacain_pig.vox",
+  "calibres": ["core:5_56"],
+  "changes": {"flash": 0.7, "recoil": 0.95, "raise_ms": 1.02}
+}

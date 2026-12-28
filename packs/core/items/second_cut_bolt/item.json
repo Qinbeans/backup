@@ -1,0 +1,9 @@
+{
+  "id": "second_cut_bolt",
+  "name": "Second cut bolt",
+  "description": "They made it again, with less of it. Less weight to stop with each shot.",
+  "price": 350,
+  "tags": ["attachment"],
+  "model": "second_cut_bolt.vox",
+  "changes": {"recoil": 0.92, "slide_ms": 0.93}
+}

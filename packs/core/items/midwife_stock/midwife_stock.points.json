@@ -1,0 +1,15 @@
+{
+  "model": "midwife_stock.vox",
+  "size": [
+    15,
+    86,
+    55
+  ],
+  "points": {
+    "stock": [
+      8.0,
+      84.0,
+      42.0
+    ]
+  }
+}

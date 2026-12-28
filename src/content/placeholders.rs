@@ -2,10 +2,15 @@
 //! file, so that it can be deleted when they do. Their sizes come from docs/GAME.md, except
 //! those of the backpack and what it holds.
 
+mod dna;
+mod rifles;
+
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::stash::{Catalogue, Grid, Id, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn};
+use backup_sim::stash::{
+    Catalogue, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
+};
 
 use super::kit::Gun;
 use super::models::Shape;
@@ -676,6 +681,28 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:work_gloves",
+        name: "Work gloves",
+        short: "Glov",
+        grams: 180,
+        color: [104, 84, 54],
+        model: Some("items/work_gloves"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Gloves),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:dark_gloves",
+        name: "Dark gloves",
+        short: "Glov",
+        grams: 140,
+        color: [56, 58, 62],
+        model: Some("items/dark_gloves"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Gloves),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:heavy_helmet",
         name: "Heavy helmet",
         short: "Helm",
@@ -900,25 +927,91 @@ const THINGS: &[Thing] = &[
         size: Size::new(1, 2),
         ..PLAIN
     },
+    Thing {
+        id: "placeholder:5_56",
+        name: "5.56 ball",
+        short: "5.56",
+        grams: 470,
+        color: [92, 98, 110],
+        loads: Some(Loads::Rounds("core:5_56")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_green_tip",
+        name: "5.56 green tip",
+        short: "Grn",
+        grams: 490,
+        color: [62, 108, 60],
+        loads: Some(Loads::Rounds("core:5_56_green_tip")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_armour_piercing",
+        name: "5.56 armour piercing",
+        short: "AP",
+        grams: 470,
+        color: [132, 40, 40],
+        loads: Some(Loads::Rounds("core:5_56_armour_piercing")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_open_tip",
+        name: "5.56 open tip",
+        short: "Open",
+        grams: 530,
+        color: [152, 100, 56],
+        loads: Some(Loads::Rounds("core:5_56_open_tip")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:300_blk",
+        name: "300 BLK ball",
+        short: "300",
+        grams: 620,
+        color: [120, 84, 58],
+        loads: Some(Loads::Rounds("core:300_blk")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:300_blk_copper",
+        name: "300 BLK copper",
+        short: "Cop",
+        grams: 580,
+        color: [150, 78, 58],
+        loads: Some(Loads::Rounds("core:300_blk_copper")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:300_blk_subsonic",
+        name: "300 BLK subsonic",
+        short: "Sub",
+        grams: 850,
+        color: [96, 70, 140],
+        loads: Some(Loads::Rounds("core:300_blk_subsonic")),
+        ..PLAIN
+    },
 ];
 
+fn things() -> impl Iterator<Item = &'static Thing> {
+    let packs = [THINGS, rifles::THINGS, dna::THINGS];
+    packs.into_iter().flatten()
+}
+
 fn thing(kind: &str) -> Option<&'static Thing> {
-    THINGS.iter().find(|thing| thing.id == kind)
+    things().find(|thing| thing.id == kind)
 }
 
 /// The kind of what the core pack calls `core:<name>`, for things that are fitted to guns.
 fn fitted_kind(id: &str) -> Result<&'static str> {
     let folder = pack::Item::folder(id)?;
-    let mut things = THINGS.iter();
-    let thing = things.find(|thing| thing.model == Some(&folder));
+    let thing = things().find(|thing| thing.model == Some(&folder));
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
 /// The kind of what the core pack calls `core:<name>`.
 pub fn kind(id: &str) -> Result<&'static str> {
     let name = id.strip_prefix("core:").unwrap_or(id);
-    let mut things = THINGS.iter();
-    let thing = things.find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
+    let thing = things().find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
@@ -956,6 +1049,26 @@ fn weapon(thing: &Thing) -> Result<Option<pack::Weapon>> {
     folder.map(pack::Weapon::load).transpose()
 }
 
+/// The file of something that can be fitted to a weapon, or worn.
+fn part(thing: &Thing) -> Result<Option<pack::Item>> {
+    let folder = thing.model.filter(|folder| folder.starts_with("items/"));
+    folder.map(pack::Item::load).transpose()
+}
+
+/// The only calibres that it goes with: a magazine with that of the rounds in it.
+fn suits(thing: &Thing) -> Result<Vec<String>> {
+    Ok(match thing.loads {
+        Some(Loads::Magazine(id, round)) => {
+            let calibre = pack::Ammo::load(round)?.calibre;
+            let fits = pack::Magazine::load(id)?.calibres.contains(&calibre);
+            ensure!(fits, "{round} does not go into {id}");
+            vec![calibre]
+        }
+        Some(Loads::Rounds(_)) => Vec::new(),
+        None => part(thing)?.map_or_else(Vec::new, |part| part.calibres),
+    })
+}
+
 /// How many rounds it is or holds comes from the core pack.
 fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
     let stack = |id| Ok::<_, anyhow::Error>(pack::Ammo::load(id)?.stack);
@@ -966,7 +1079,7 @@ fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
             let of = kind(round)?;
             let holds = u16::from(pack::Magazine::load(id)?.holds);
             // What is left of its weight without them.
-            let each = THINGS.iter().find(|t| t.id == of).map_or(0, |t| t.grams);
+            let each = things().find(|t| t.id == of).map_or(0, |t| t.grams);
             let all = each * u32::from(holds) / u32::from(stack(round)?);
             Some(Rounds::Magazine {
                 holds,
@@ -1006,16 +1119,23 @@ fn sheet(thing: &Thing) -> Result<(u32, Vec<String>)> {
 
 /// Every kind that there is, with its tags.
 pub fn tagged() -> Result<Vec<(&'static str, Vec<String>)>> {
-    let all = THINGS.iter().map(|thing| Ok((thing.id, sheet(thing)?.1)));
+    let all = things().map(|thing| Ok((thing.id, sheet(thing)?.1)));
     all.collect()
 }
 
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
-    let kinds = THINGS.iter().map(|thing| {
+    let kinds = things().map(|thing| {
         let weapon = weapon(thing)?;
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
         let shape = shape.transpose()?;
+        let calibre = match &weapon {
+            Some(weapon) => Some(weapon.calibre.clone()),
+            None => {
+                let muzzle = part(thing)?.and_then(|part| part.muzzle);
+                muzzle.map(|muzzle| muzzle.calibre()).transpose()?
+            }
+        };
         let (places, needs) = weapon.map(|w| (w.places, w.needs)).unwrap_or_default();
         let is_place = |piece: &&str| places.contains_key(*piece);
         let mounts = places.iter().map(|(name, ids)| {
@@ -1046,6 +1166,8 @@ pub fn catalogue() -> Result<Catalogue> {
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            calibre,
+            suits: suits(thing)?,
             mounts: mounts.collect::<Result<_>>()?,
         };
         Ok((thing.id.into(), kind))
@@ -1091,12 +1213,23 @@ pub fn is_own_part(kind: &str) -> bool {
 
 /// Put something new on a thing, at the place of that name.
 pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalogue) -> Result<()> {
+    fit_item(stash, to, name, catalogue.new_item(kind), catalogue)
+}
+
+/// The same for something that may not be new: a magazine with fewer rounds in it.
+pub fn fit_item(
+    stash: &mut Stash,
+    to: Id,
+    name: &str,
+    item: Item,
+    catalogue: &Catalogue,
+) -> Result<()> {
+    let kind = item.kind.clone();
     let host = stash.get(to).and_then(|p| catalogue.kind(&p.item));
     let mut mounts = (0..).zip(host.map_or(&[][..], |kind| &kind.mounts));
     let (at, _) = mounts
         .find(|(_, mount)| mount.name == name)
         .with_context(|| format!("there is no place {name} for {kind}"))?;
-    let item = catalogue.new_item(kind);
     stash
         .add(item, Place::Fitted { to, at }, catalogue)
         .map_err(|why| anyhow::anyhow!("{kind} cannot be at {name}: {why:?}"))?;
@@ -1106,7 +1239,7 @@ pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalo
 /// Something of everything, for trying things out.
 pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
-    for thing in THINGS {
+    for thing in things() {
         for &start in thing.starts {
             let anywhere =
                 (0..STASH_SIZE.high).flat_map(|y| (0..STASH_SIZE.wide).map(move |x| (x, y)));
@@ -1135,7 +1268,7 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
 
 /// The kinds that can be worn as a weapon.
 pub fn weapons() -> impl Iterator<Item = &'static str> {
-    let weapons = THINGS.iter().filter(|t| t.worn == Some(Worn::Weapon));
+    let weapons = things().filter(|t| t.worn == Some(Worn::Weapon));
     weapons.map(|thing| thing.id)
 }
 
@@ -1160,7 +1293,7 @@ pub fn loads(kind: &str) -> Option<Loads> {
 
 /// The kinds that guns are loaded with, and what each is.
 pub fn loading() -> impl Iterator<Item = (&'static str, Loads)> {
-    THINGS.iter().filter_map(|t| Some((t.id, t.loads?)))
+    things().filter_map(|t| Some((t.id, t.loads?)))
 }
 
 /// How many tiles one takes up as it comes.
@@ -1214,7 +1347,7 @@ mod tests {
 
     #[test]
     fn things_are_called_the_same_in_the_pack() {
-        for thing in THINGS {
+        for thing in things() {
             if let Some(weapon) = weapon(thing).unwrap() {
                 assert_eq!(weapon.name, thing.name);
             }
@@ -1224,8 +1357,11 @@ mod tests {
             let name = match thing.loads {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
-                    let kind = round.strip_prefix("9 mm ").unwrap_or(&round);
-                    format!("{}, {kind}", Magazine::load(id).unwrap().name)
+                    let magazine = Magazine::load(id).unwrap();
+                    // One that takes several calibres says it if it is not the first.
+                    let calibre = pack::calibre_name(&magazine.calibres[0]);
+                    let kind = round.strip_prefix(calibre).unwrap_or(&round);
+                    format!("{}, {}", magazine.name, kind.trim())
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
                 None => continue,
@@ -1236,7 +1372,7 @@ mod tests {
 
     #[test]
     fn everything_weighs_something() {
-        for thing in THINGS {
+        for thing in things() {
             assert!((10..20_000).contains(&thing.grams), "{}", thing.id);
         }
     }
@@ -1244,15 +1380,21 @@ mod tests {
     #[test]
     fn a_new_gun_has_on_it_what_it_comes_with() {
         let catalogue = catalogue().unwrap();
-        let stash = everything(&catalogue).unwrap();
         for kind in weapons() {
-            let (id, _) = stash.things().find(|(_, p)| p.item.kind == kind).unwrap();
+            let mut stash = Stash::new(STASH_SIZE);
+            let item = catalogue.new_item(kind);
+            let id = stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap();
+            for (name, on) in comes_with(kind).unwrap() {
+                fit(&mut stash, id, &name, on, &catalogue).unwrap();
+            }
             let fitted = stash.fitted(id).map(|(_, _, p)| p.item.kind.as_str());
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" => 12,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 12,
+                "placeholder:mk4" | "placeholder:mk16" => 12,
+                "placeholder:hyna" | "placeholder:canis" => 12,
                 "placeholder:saba" => 8,
                 "placeholder:g9" => 5,
                 _ => 1,

@@ -90,6 +90,19 @@ impl Loaded {
         }
     }
 
+    /// Without whatever it cannot fire or be loaded with, now that it has another barrel.
+    pub(super) fn for_a(self, weapon: &Weapon) -> Self {
+        let takes = |magazine: &Magazine| match weapon.loading {
+            Loading::Magazines { .. } => weapon.takes(*magazine),
+            Loading::Shells { .. } => true,
+        };
+        Self {
+            chambered: self.chambered && weapon.fires(self.round),
+            magazine: self.magazine.filter(takes),
+            ..self
+        }
+    }
+
     fn chamber(&mut self) {
         self.chambered = false;
         if let Some(magazine) = self.magazine.as_mut().filter(|m| m.rounds > 0) {
@@ -324,7 +337,7 @@ impl Hands {
             }
             Stage::MagazineIn => {
                 let last = self.inside().last;
-                let mut magazine = self.magazines.take(kind, last);
+                let mut magazine = self.magazines.take(|m| weapon.takes(m), last);
                 if let Some(magazine) = &mut magazine {
                     self.magazines.takes_place(kind, magazine.id.take());
                 }
@@ -447,14 +460,14 @@ impl Hands {
     /// What a reload has to do now, from however the gun was left, or why it does nothing.
     fn next(&self, weapon: &Weapon) -> Result<Stage, Why> {
         let inside = self.loaded[usize::from(self.out)];
-        let kind = weapon.magazine.kind;
         let is_full = inside.rounds() >= weapon.magazine.holds;
         match weapon.loading {
             Loading::Shells { .. } if is_full => Err(Why::Full),
             Loading::Shells { .. } if self.next_shell(weapon).is_none() => Err(Why::NoShells),
             Loading::Shells { .. } => Ok(Stage::Shell),
             Loading::Magazines { .. } => {
-                let spare = self.magazines.next(kind, inside.last).ok_or(Why::NoSpare);
+                let spare = self.magazines.next(|m| weapon.takes(m), inside.last);
+                let spare = spare.ok_or(Why::NoSpare);
                 match inside.magazine {
                     Some(_) if !inside.chambered && inside.rounds() > 0 => Ok(Stage::SlideForward),
                     Some(_) if is_full => Err(Why::Full),

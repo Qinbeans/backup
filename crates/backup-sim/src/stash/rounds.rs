@@ -26,6 +26,9 @@ impl Stash {
         if into.count > 0 && into.kind != kind {
             return Err(Refusal::OtherRounds);
         }
+        if let Some(at @ Place::Fitted { .. }) = self.get(to).map(|packed| packed.place) {
+            self.suits_with(&catalogue.new_item(kind), Some(to), at, catalogue)?;
+        }
         match most.saturating_sub(into.count).min(loose.count) {
             0 => Err(Refusal::Full),
             many => Ok((many, kind.into())),

@@ -1,0 +1,9 @@
+{
+  "id": "midwife_stock",
+  "name": "Midwife stock",
+  "description": "Bent sheet metal with a strut. Looks like scrap, and does not give at all.",
+  "price": 210,
+  "tags": ["attachment"],
+  "model": "midwife_stock.vox",
+  "changes": {"recoil": 0.92, "aimed": 0.93, "raise_ms": 1.04}
+}

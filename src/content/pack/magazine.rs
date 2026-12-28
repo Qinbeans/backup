@@ -21,7 +21,8 @@ pub struct Magazine {
     pub price: u32,
     #[serde(default)]
     pub tags: Vec<String>,
-    pub calibre: String,
+    /// Those of the rounds that go into it, though only one kind at a time.
+    pub calibres: Vec<String>,
     /// How many rounds.
     pub holds: u8,
     /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that.
@@ -37,6 +38,8 @@ impl Magazine {
         let magazine: Self = file::json(&path)?;
         let shown = path.display();
         ensure!(magazine.id == name, "{shown}: id is not the folder's name");
+        let has_any = !magazine.calibres.is_empty();
+        ensure!(has_any, "{shown}: calibres has to name at least one");
         ensure!(magazine.holds > 0, "{shown}: holds has to be more than 0");
         Ok(magazine)
     }

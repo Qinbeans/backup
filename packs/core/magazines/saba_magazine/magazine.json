@@ -4,7 +4,7 @@
   "description": "Eight shells in a curved box. Bulky, and quicker than loading one by one.",
   "tags": ["magazine"],
   "price": 140,
-  "calibre": "core:12g",
+  "calibres": ["core:12g"],
   "holds": 8,
   "part_of": "core:saba"
 }

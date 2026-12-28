@@ -1,6 +1,7 @@
 //! What the player holds, drawn by a camera of its own on top of the world, so that a
 //! gun never sticks into a wall. Where each gun is held is in its `weapon.json`.
 
+pub mod arms;
 mod blend;
 mod carry;
 mod casings;
@@ -22,6 +23,7 @@ use super::shaders::{Look, WorldShader};
 use super::voxel::boxes;
 use crate::content::kit;
 use crate::content::pack::Shines;
+use arms::Arms;
 use carry::Moment;
 use gun::Gun;
 pub use motion::Motion;
@@ -79,6 +81,7 @@ pub struct Hands {
     camera: Camera3D,
     /// Of their own, because sights must not wobble.
     shader: WorldShader,
+    arms: Arms,
     guns: [Option<Gun>; 2],
     /// How much of the light for looking a gun over is on it, from 0 to 1.
     lit: f32,
@@ -86,11 +89,17 @@ pub struct Hands {
 
 impl Hands {
     /// All of the guns is made here, so that changing weapons is not held up later.
-    pub fn new(guns: &[Option<kit::Gun>; 2], manager: &Manager) -> Result<Self> {
+    /// `gloves` is the folder of what is on the hands.
+    pub fn new(
+        guns: &[Option<kit::Gun>; 2],
+        gloves: Option<&str>,
+        manager: &Manager,
+    ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
         camera.set_clear_depth(true);
         let shader = WorldShader::new()?;
+        let arms = Arms::new(gloves, &camera, &shader, manager)?;
         let gun = |number: usize| {
             let gun = guns[number].as_ref();
             gun.map(|gun| Gun::new(number, gun, &camera, &shader, manager))
@@ -99,6 +108,7 @@ impl Hands {
         let [first, second] = [gun(0), gun(1)];
         Ok(Self {
             guns: [first?, second?],
+            arms,
             camera,
             shader,
             lit: 0.0,
@@ -114,6 +124,11 @@ impl Hands {
         let gun = gun.map(|gun| Gun::new(place, gun, &self.camera, &self.shader, manager));
         self.guns[place] = gun.transpose()?;
         Ok(())
+    }
+
+    /// Have this on the hands from now on, or nothing.
+    pub fn wear(&mut self, gloves: Option<&str>, manager: &Manager) -> Result<()> {
+        self.arms.wear(gloves, &self.camera, &self.shader, manager)
     }
 
     /// To be added to the scene after the world's camera.
@@ -147,10 +162,14 @@ impl Hands {
         let light = light.map(|channel| channel * (1.0 + LIT * self.lit));
         let (moment, tint) = (moment(&holding), tint(light));
         let mut beams = Vec::new();
+        if self.guns.get(holding.out).is_none_or(Option::is_none) {
+            self.arms.hide();
+        }
         for (i, gun) in self.guns.iter_mut().enumerate() {
             match gun {
                 Some(gun) if i == holding.out => {
-                    beams = gun.show(&moment, delta, holding.flash, holding.ejects, tint);
+                    let shown = (holding.flash, holding.ejects);
+                    beams = gun.show(&moment, delta, shown, tint, &mut self.arms);
                 }
                 Some(gun) => gun.hide(),
                 None => {}

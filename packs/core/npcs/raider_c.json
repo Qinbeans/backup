@@ -9,7 +9,8 @@
   "tint": [0.8, 0.8, 0.78],
   "wears": [
     {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 50},
-    {"item": "core:heavy_suit", "part": "heavy_suit", "loot": 50}
+    {"item": "core:heavy_suit", "part": "heavy_suit", "loot": 50},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
   "equipped": {
     "item": "core:smg9",
@@ -21,7 +22,10 @@
     {"item": "core:smg9_magazine", "loot": 100},
     {"item": "core:smg9_magazine_armour_piercing", "loot": 60},
     {"item": "core:slug", "loot": 40},
-    {"item": "core:medkit", "loot": 40}
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:stanag_magazine_armour_piercing", "loot": 15},
+    {"item": "core:mk16", "loot": 4},
+    {"item": "core:hyna", "loot": 4}
   ],
   "health": {
     "head": 35,

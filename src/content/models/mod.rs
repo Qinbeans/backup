@@ -18,6 +18,11 @@ use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
 
+/// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
+/// points begin that it can go on.
+const FRONT: &str = "front";
+const FRONT_ON: &str = "front_on_";
+
 /// Named places on a model, in the editor's own cells: x to the right, y ahead, z up.
 #[derive(Debug, Deserialize)]
 struct Points {
@@ -183,8 +188,14 @@ impl Shape {
                 piece.model = Model::empty([0; 3]);
             }
         }
+        let mut fronts = Vec::new();
         let load = |(place, folder): (&String, &&'static str)| {
-            Ok((place.clone(), *folder, Self::load(folder)?))
+            let mut own = Self::load(folder)?;
+            if own.pieces.iter().any(|piece| piece.name == FRONT) {
+                fronts.push((format!("{folder}/{FRONT}"), own.clone().only(FRONT)?));
+                own = own.only("rear")?;
+            }
+            Ok((place.clone(), *folder, own))
         };
         let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
         // What others go on comes before them.
@@ -199,8 +210,23 @@ impl Shape {
                 .fit(&place, folder, own)
                 .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
         }
+        for (name, front) in fronts {
+            if let Some(foremost) = shape.foremost() {
+                shape.points.insert(FRONT.into(), foremost);
+                shape.fit(FRONT, &name, front)?;
+            }
+        }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// Where a front sight goes: on the rail or gas block that is furthest ahead.
+    fn foremost(&self) -> Option<(usize, [f32; 3])> {
+        let points = self.points.iter();
+        let points = points.filter(|(name, _)| name.starts_with(FRONT_ON));
+        let is_there = |(on, _): &(usize, _)| self.pieces[*on].model.size() != [0; 3];
+        let points = points.map(|(_, point)| *point).filter(is_there);
+        points.min_by(|(_, a), (_, b)| a[2].total_cmp(&b[2]))
     }
 
     /// Put something where the point of that name is, which it has too. If there is a piece
@@ -220,6 +246,9 @@ impl Shape {
             Some(number) => {
                 let piece = &mut self.pieces[number];
                 (piece.model, piece.at) = (model, at);
+                // What it replaces may have had a place for a front sight that it has not.
+                self.points
+                    .retain(|name, (on, _)| *on != number || !name.starts_with(FRONT_ON));
                 number
             }
             None => {
@@ -267,6 +296,19 @@ impl Shape {
         for (_, point) in self.points.values_mut() {
             *point = std::array::from_fn(|i| point[i] - by[i]);
         }
+    }
+
+    /// Left and right changed over, for something of one piece that does not move.
+    pub fn mirrored(mut self) -> Self {
+        let wide = self.size[0];
+        for piece in &mut self.pieces {
+            piece.at[0] = wide - piece.at[0] - piece.model.size()[0];
+            piece.model = piece.model.mirrored();
+        }
+        for (_, point) in self.points.values_mut() {
+            point[0] = wide as f32 - point[0];
+        }
+        self
     }
 
     /// All of it as one model, at rest.
@@ -416,10 +458,22 @@ mod tests {
     /// What it comes with is cut from the gun, so put back it is the same again.
     #[test]
     fn a_gun_can_be_taken_apart_and_put_together() {
-        for (folder, own) in [("weapons/g9", 3), ("weapons/smg9", 5), ("weapons/saba", 5)] {
+        for (folder, own) in [
+            ("weapons/g9", 3),
+            ("weapons/smg9", 5),
+            ("weapons/saba", 5),
+            ("weapons/novacain", 7),
+            ("weapons/giselle", 7),
+            ("weapons/mk4", 7),
+            ("weapons/mk16", 7),
+            ("weapons/hyna", 5),
+            ("weapons/canis", 5),
+        ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);
-            gun.fitted.retain(|place, _| place != "sight");
+            // The others have models of their own.
+            gun.fitted
+                .retain(|place, _| one.pieces.iter().any(|piece| piece.name == *place));
             assert_eq!(gun.fitted.len(), own);
             let again = Shape::of_gun(&gun).unwrap();
             assert_eq!(again.whole(), one.whole(), "{folder}");
@@ -436,6 +490,28 @@ mod tests {
                 assert_eq!(part, piece.unwrap().model, "{place} of {folder}");
             }
         }
+    }
+
+    /// It is on the barrel's gas block, or on a rail that goes further.
+    #[test]
+    fn a_front_sight_stands_as_far_ahead_as_it_can() {
+        let stands_on = |gun: Gun| {
+            let shape = Shape::of_gun(&gun).unwrap();
+            let front = |piece: &&Piece| piece.name.ends_with("/front");
+            let front = shape.pieces.iter().find(front)?;
+            Some(shape.pieces[front.parent.unwrap()].name.clone())
+        };
+        let mk4 = Gun::new("weapons/mk4");
+        assert_eq!(stands_on(mk4.clone()).unwrap(), "barrel");
+        let long = mk4.clone().with("handguard", "items/giselle_handguard");
+        assert_eq!(stands_on(long).unwrap(), "handguard");
+        // This one has a low gas block.
+        let low = mk4.clone().with("barrel", "items/giselle_barrel");
+        assert_eq!(stands_on(low).unwrap(), "handguard");
+        assert!(stands_on(mk4.with("sight", "items/red_dot")).is_none());
+        let mut bare = Gun::bare("weapons/mk4");
+        bare.fitted.insert("sight".into(), "items/mk4_irons");
+        assert!(stands_on(bare).is_none(), "there is nothing to stand on");
     }
 
     #[test]

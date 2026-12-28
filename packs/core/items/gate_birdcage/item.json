@@ -1,0 +1,10 @@
+{
+  "id": "gate_birdcage",
+  "name": "Gate birdcage",
+  "description": "Hides most of the flash, and kicks up no dust.",
+  "price": 40,
+  "tags": ["attachment"],
+  "model": "gate_birdcage.vox",
+  "calibres": ["core:5_56"],
+  "changes": {"flash": 0.5, "recoil": 0.97}
+}

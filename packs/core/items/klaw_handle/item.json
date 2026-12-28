@@ -1,0 +1,9 @@
+{
+  "id": "klaw_handle",
+  "name": "Klaw handle",
+  "description": "Bent back, so that no hand slips off. Catches on everything else too.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "klaw_handle.vox",
+  "changes": {"slide_ms": 0.75, "draw_ms": 1.04}
+}

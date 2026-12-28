@@ -89,6 +89,29 @@ def leg(side):
             Part(f"shin_{n}", (lo, -4, 0), (hi, 6, 15), (round(c), 0, 14), f"leg_{n}").fill(shin)]
 
 
+WRIST = 27
+
+
+def with_hands(parts, left):
+    """The gloves become parts of their own, which turn at the wrist. The game shows its own hands
+    instead of them, the left one in the pose with the name that its point has."""
+    out = []
+    for part in parts:
+        out.append(part)
+        if not part.name.startswith("forearm"):
+            continue
+        side = part.name.split("_")[1]
+        x = int(part.joint[0])
+        points = part.points or {left: (x, 0, WRIST)}
+        own = Part(f"hand_{side}", part.low, (part.high[0], part.high[1], WRIST), (x, 0, WRIST), part.name, points)
+        own.cells[:] = part.cells[:, :, :WRIST - part.low[2]]
+        part.cells = part.cells[:, :, WRIST - part.low[2]:]
+        part.low = np.array([*part.low[:2], WRIST])
+        part.points = {}
+        out.append(own)
+    return out
+
+
 def arm(side):
     c = 9.5 * side
     def upper(x, y, z):
@@ -250,6 +273,7 @@ parts = [
     Part("padded_jacket", (-9, -6, 31), (9, 6, 51), (0, 0, 31), "torso").fill(padded_jacket),
     Part("soft_vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(soft_vest),
 ]
+parts = with_hands(parts, "loose")
 
 
 def vox(path, models):

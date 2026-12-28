@@ -1,0 +1,9 @@
+{
+  "id": "giselle_trigger",
+  "name": "Giselle trigger",
+  "description": "Two stages: a soft one, a wall, and then glass. People buy the rifle for it.",
+  "price": 320,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "trigger"},
+  "changes": {"aimed": 0.82}
+}

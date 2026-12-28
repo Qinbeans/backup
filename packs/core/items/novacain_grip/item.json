@@ -1,0 +1,9 @@
+{
+  "id": "novacain_grip",
+  "name": "NovaCain grip",
+  "description": "Steeper, for elbows that are kept in. Comes up quickly.",
+  "price": 60,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "grip"},
+  "changes": {"raise_ms": 0.96}
+}

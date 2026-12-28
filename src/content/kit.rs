@@ -16,6 +16,8 @@ pub struct Kit {
     pub shells: Vec<&'static str>,
     /// The folders of the armour that is worn.
     pub armour: Vec<&'static str>,
+    /// That of what is worn on the hands.
+    pub gloves: Option<&'static str>,
 }
 
 /// A gun and what is on it.
@@ -94,6 +96,7 @@ mod tests {
     #[test]
     fn the_rules_get_what_was_packed() {
         let kit = Kit {
+            gloves: None,
             weapons: [Some(Gun::new("weapons/smg9")), Some(Gun::new("weapons/g9"))],
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),

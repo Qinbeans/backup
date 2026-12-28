@@ -1,0 +1,15 @@
+{
+  "model": "folding_handle.vox",
+  "size": [
+    8,
+    25,
+    8
+  ],
+  "points": {
+    "charging_handle": [
+      5.0,
+      4.0,
+      4.0
+    ]
+  }
+}

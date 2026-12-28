@@ -1,0 +1,8 @@
+{
+  "id": "mk4_stock",
+  "name": "Mk4 stock",
+  "description": "Slides in and out. It rattles, and it has never mattered.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "stock"}
+}

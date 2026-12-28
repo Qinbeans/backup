@@ -1,0 +1,9 @@
+{
+  "id": "novacain_handguard",
+  "name": "NovaCain handguard",
+  "description": "Long and slim, and it does not touch the barrel.",
+  "price": 380,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "handguard"},
+  "changes": {"aimed": 0.94, "hip": 0.95}
+}

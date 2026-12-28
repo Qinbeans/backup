@@ -20,18 +20,24 @@ const PUSHED_AIMED: f32 = 0.6;
 /// goes up and to the left and its top to the left, in degrees. The magazine comes out towards the other hand.
 const WORKING: Vec3 = Vec3::new(-0.055, 0.105, -0.050);
 const WORKING_TURN: [f32; 3] = [28.0, 0.0, -22.0];
+/// How much further up and away it goes for each metre that its magazine is behind the grip: that
+/// of a bullpup would be out of view.
+const WORKING_BEHIND: Vec3 = Vec3::new(-0.3, 0.9, -1.9);
 /// The same for guns that nothing moves on yet: the muzzle also goes to the left, or there
 /// would only be its stock to see.
 const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
 const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
-/// Looking it over: how far to each side it is turned, how far its muzzle goes up, and how
-/// far it is rolled towards the eye, in degrees.
-const SHOWN: f32 = 68.0;
-const SHOWN_UP: f32 = 8.0;
-const SHOWN_ROLL: f32 = 12.0;
-/// How far below the middle of the view its own middle is then, and how many times its length
+/// Looking it over, its right side first and then its left one: how far its muzzle goes up and
+/// to the left and its top to the left, in degrees. The hand at the grip is always the one on
+/// its own side, so that no wrist bends too far: a long gun changes hands in between. A short
+/// one stays in the right hand, which cannot turn it as far to the right.
+const SHOWN_TURNS: [[f32; 3]; 2] = [[24.0, -62.0, 15.0], [24.0, 62.0, -15.0]];
+const SHOWN_SHORT_TURN: [f32; 3] = [30.0, -40.0, 10.0];
+/// How far to the right and up its middle is then, in metres, and how many times its length
 /// away from the eye.
-const SHOWN_DOWN: f32 = 0.015;
+const SHOWN_RIGHT: [f32; 2] = [0.01, -0.01];
+const SHOWN_SHORT_RIGHT: f32 = 0.03;
+const SHOWN_HIGH: f32 = -0.015;
 const SHOWN_AWAY: f32 = 0.72;
 /// The least of that, in metres: a short gun is nearly as high as it is long.
 const SHOWN_LEAST: f32 = 0.25;
@@ -69,6 +75,22 @@ const BACK: f32 = SETTLES as f32 * STEP;
 /// Seconds in which a magazine that is let go of is out of sight, or one that was taken out
 /// to change it is back in.
 const DROPS: f32 = 0.22;
+/// The piece that a selector turns, and the clip that says how: it is at each position after
+/// as many seconds as that has as its number.
+pub const SELECTOR: &str = "selector";
+/// Seconds in which the lever goes from any position to the next, how long the thumb takes
+/// in all, and when the lever begins to move.
+const TURNS_IN: f32 = 0.09;
+const SWITCHES_IN: f32 = 0.44;
+const TURNS_AFTER: f32 = 0.17;
+/// Seconds in which a gun comes up for that, and goes down again.
+const LOWERS_IN: f32 = 0.18;
+/// How far a gun comes up at the hip meanwhile, in metres, and how far its muzzle goes up and
+/// to the left and its top to the left, in degrees, so that one sees the lever; and how much
+/// of that is left at the eye.
+const SWITCHED: Vec3 = Vec3::new(-0.005, 0.070, -0.060);
+const SWITCHED_TURN: [f32; 3] = [6.0, 30.0, -10.0];
+const SWITCHED_AIMED: f32 = 0.12;
 
 /// What there is to know about a moment.
 #[derive(Clone, Copy, Debug)]
@@ -113,6 +135,8 @@ pub struct Carried {
     pub placed: Vec<Placed>,
     /// The magazine that can be seen, if there is any.
     pub magazine: Option<Magazine>,
+    /// How much of turning the selector is done, from 0 to 1, if that is what the thumb does.
+    pub switching: Option<f32>,
 }
 
 /// Remembers what was shown last, to go on from there.
@@ -125,6 +149,50 @@ pub struct Carry {
     /// The magazine that was on its way in when that was broken off, and the seconds for
     /// which it can still be seen going away.
     dropped: Option<(Magazine, f32)>,
+    lever: Lever,
+}
+
+/// The selector's lever, as it is shown.
+#[derive(Clone, Copy, Debug, Default)]
+struct Lever {
+    /// The position it was asked to be in last. None if nobody has seen it yet.
+    to: Option<usize>,
+    from: f32,
+    /// Seconds since it was asked to.
+    since: f32,
+    /// How far the gun is up for it, from 0 to 1.
+    up: f32,
+}
+
+impl Lever {
+    fn follow(&mut self, position: usize, delta: f32) {
+        self.since += delta;
+        let rises = self.since < SWITCHES_IN - LOWERS_IN;
+        let way = if rises { delta } else { -delta };
+        self.up = (self.up + way / LOWERS_IN).clamp(0.0, 1.0);
+        if self.to != Some(position) {
+            let seen = self.to.is_some();
+            let at = self.at();
+            *self = Self {
+                to: Some(position),
+                from: if seen { at } else { position as f32 },
+                since: if seen { 0.0 } else { SWITCHES_IN },
+                up: self.up,
+            };
+        }
+    }
+
+    /// Between which positions it is.
+    fn at(&self) -> f32 {
+        let to = self.to.unwrap_or(0) as f32;
+        let part = eased((self.since - TURNS_AFTER) / TURNS_IN);
+        self.from + (to - self.from) * part
+    }
+
+    fn done(&self) -> Option<f32> {
+        let done = self.since / SWITCHES_IN;
+        (self.to.is_some() && done < 1.0).then_some(done)
+    }
 }
 
 impl Carry {
@@ -152,11 +220,18 @@ impl Carry {
             self.stance = stance;
         }
         let gun = self.gun.follow(wanted, delta);
+        self.lever.follow(now.motion.position, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
+        let switching = self.lever.done();
+        let mut held = jolted(plan, now, gun);
+        let much = eased(self.lever.up) * (1.0 + (SWITCHED_AIMED - 1.0) * now.aimed);
+        held.turn = held.turn.then(turned(SWITCHED_TURN, much));
+        held.by += SWITCHED * much;
         Carried {
-            held: jolted(plan, now, gun),
+            held,
             placed,
             magazine,
+            switching,
         }
     }
 
@@ -196,6 +271,12 @@ impl Carry {
             }
             *wanted = blend.follow(*wanted, delta);
         }
+        let turns = shape.clip(SELECTOR).ok();
+        let lever = turns.and_then(|clip| clip.moved(SELECTOR, self.lever.at()));
+        let piece = shape.pieces.iter().position(|piece| piece.name == SELECTOR);
+        if let (Some(piece), Some(lever)) = (piece, lever) {
+            wanted[piece] = lever;
+        }
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));
@@ -213,7 +294,7 @@ fn stance(stage: Option<Stage>, animated: bool) -> Stance {
 }
 
 /// Slow to start and to stop.
-fn eased(part: f32) -> f32 {
+pub fn eased(part: f32) -> f32 {
     let part = part.clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }
@@ -235,7 +316,10 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     };
     match stance {
         Stance::Ready => ready,
-        Stance::Working => aside(WORKING, WORKING_TURN),
+        Stance::Working => {
+            let behind = plan.point("magazine").map_or(0.0, |at| at.z.max(0.0));
+            aside(WORKING + WORKING_BEHIND * behind, WORKING_TURN)
+        }
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
     }
@@ -245,12 +329,15 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
 fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
     let [here, goes, there, back] = SIDES;
     let up = eased(part / here) * (1.0 - eased((part - back) / (1.0 - back)));
-    let side = 1.0 - 2.0 * eased((part - goes) / (there - goes));
-    let turn = Rotation::about(2, SHOWN_ROLL * side * up)
-        .then(Rotation::about(1, -SHOWN * side * up))
-        .then(Rotation::about(0, SHOWN_UP * up));
+    let other = eased((part - goes) / (there - goes));
+    let between = |[right, left]: [f32; 2]| right + (left - right) * other;
+    let ([mut right, left], [mut near, far]) = (SHOWN_TURNS, SHOWN_RIGHT);
+    if plan.is_short() {
+        (right, near) = (SHOWN_SHORT_TURN, SHOWN_SHORT_RIGHT);
+    }
+    let turn = turned(std::array::from_fn(|i| between([right[i], left[i]])), up);
     let away = (plan.length() * SHOWN_AWAY).max(SHOWN_LEAST);
-    let middle = Vec3::new(0.0, -SHOWN_DOWN, -away);
+    let middle = Vec3::new(between([near, far]), SHOWN_HIGH, -away);
     let by = middle - turn.turn(plan.middle);
     Placed {
         turn,

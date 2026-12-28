@@ -3,7 +3,7 @@ use backup_sim::{STEP_RATE, health};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::file;
+use super::{Muzzle, file};
 use crate::config::paths;
 
 /// `items/<id>/item.json`. Things that are fitted to guns, and armour.
@@ -33,8 +33,15 @@ pub struct Item {
     pub shines: Option<Shines>,
     #[serde(default)]
     pub changes: Changes,
+    /// If its gun fires something else with it on: a barrel of another calibre.
+    pub muzzle: Option<Muzzle>,
+    /// The only calibres that it goes with, if not all of them.
+    #[serde(default)]
+    pub calibres: Vec<String>,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
+    /// If it is worn on the hands: the folder in `arms` with how they look in it.
+    pub hands: Option<String>,
     /// If it helps whoever is hurt. It is used up then.
     pub medicine: Option<Medicine>,
 }
@@ -160,6 +167,8 @@ pub struct Changes {
     /// How long it takes to load a shell, and to put a magazine in.
     pub shell_ms: f32,
     pub magazine_ms: f32,
+    /// How long it takes to let the slide or bolt of an empty gun go forward.
+    pub slide_ms: f32,
     /// How long it takes to raise it to the eye, and to take it out.
     pub raise_ms: f32,
     pub draw_ms: f32,
@@ -179,6 +188,7 @@ impl Default for Changes {
         Self {
             shell_ms: 1.0,
             magazine_ms: 1.0,
+            slide_ms: 1.0,
             raise_ms: 1.0,
             draw_ms: 1.0,
             recoil: 1.0,
@@ -208,10 +218,11 @@ impl Changes {
         Ok(())
     }
 
-    fn all(&self) -> [(&'static str, f32); 10] {
+    fn all(&self) -> [(&'static str, f32); 11] {
         [
             ("shell_ms", self.shell_ms),
             ("magazine_ms", self.magazine_ms),
+            ("slide_ms", self.slide_ms),
             ("raise_ms", self.raise_ms),
             ("draw_ms", self.draw_ms),
             ("recoil", self.recoil),
@@ -228,6 +239,7 @@ impl Changes {
         changes.into_iter().fold(Self::default(), |all, more| Self {
             shell_ms: all.shell_ms * more.shell_ms,
             magazine_ms: all.magazine_ms * more.magazine_ms,
+            slide_ms: all.slide_ms * more.slide_ms,
             raise_ms: all.raise_ms * more.raise_ms,
             draw_ms: all.draw_ms * more.draw_ms,
             recoil: all.recoil * more.recoil,
@@ -254,6 +266,9 @@ impl Item {
             item.model.is_none() || item.part_of.is_none(),
             "{shown}: it is part_of a gun, and has a model too"
         );
+        if let Some(muzzle) = &item.muzzle {
+            muzzle.check().with_context(|| shown.to_string())?;
+        }
         let seen = item.shines.map_or(1.0, |shines| shines.seen);
         ensure!(
             (1.0..=5.0).contains(&seen),
@@ -263,6 +278,14 @@ impl Item {
         ensure!(stops <= 100, "{shown}: armour.stops is over 100");
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);
         ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
+        if let Some(hands) = &item.hands {
+            let looks = paths::core_pack()?.join("arms").join(hands);
+            let is_name = !hands.contains(['/', '\\', '.']);
+            ensure!(
+                is_name && looks.is_dir(),
+                "{shown}: hands: there is no arms/{hands}"
+            );
+        }
         if let Some(model) = &item.model {
             file::beside(&path, model).with_context(|| format!("{shown}: model"))?;
         }

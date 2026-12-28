@@ -70,10 +70,25 @@ impl Weapon {
     /// How it fires once its selector was turned this many positions on from the first that
     /// fires.
     pub fn mode(&self, turned: u8) -> Mode {
-        let all = || self.selector.iter().flatten().copied();
-        let first = all().position(|mode| mode != Mode::Safe).unwrap_or(0);
-        let at = (first + usize::from(turned)) % all().count().max(1);
-        all().nth(at).unwrap_or(Mode::Semi)
+        let mut all = self.selector.iter().flatten().copied();
+        all.nth(self.position(turned)).unwrap_or(Mode::Semi)
+    }
+
+    /// The number of its selector's position then, from 0.
+    pub fn position(&self, turned: u8) -> usize {
+        let all = || self.selector.iter().flatten();
+        let first = all().position(|mode| *mode != Mode::Safe).unwrap_or(0);
+        (first + usize::from(turned)) % all().count().max(1)
+    }
+
+    /// Whether it can be loaded with this magazine: it has to fit, and what is in it too.
+    pub fn takes(&self, magazine: Magazine) -> bool {
+        magazine.kind == self.magazine.kind && (magazine.rounds == 0 || self.fires(magazine.round))
+    }
+
+    /// Whether a round of this kind can be fired from it.
+    pub fn fires(&self, kind: u8) -> bool {
+        self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
     pub(super) const NUMBERS: usize = 22 + ROUNDS * Round::NUMBERS;

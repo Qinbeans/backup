@@ -1,0 +1,22 @@
+{
+  "_": "A burst fires all of its three rounds from one pull.",
+  "extends": "core:rifle_base",
+  "id": "mk16",
+  "name": "Mk16",
+  "description": "Gate's long rifle. Three soft shots at a time, if you have the room to turn around.",
+  "price": 1550,
+  "model": "mk16.rig.json",
+  "selector": ["safe", "semi", "3-round"],
+  "fire": {"rounds_per_minute": 800},
+  "comes_with": {
+    "sight": "core:mk16_handle",
+    "barrel": "core:mk16_barrel",
+    "muzzle": "core:gate_birdcage",
+    "handguard": "core:mk16_handguard",
+    "stock": "core:mk16_stock",
+    "grip": "core:gate_grip",
+    "trigger": "core:mk16_trigger",
+    "bolt": "core:gate_bolt",
+    "charging_handle": "core:gate_handle"
+  }
+}

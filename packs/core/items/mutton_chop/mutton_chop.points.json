@@ -1,0 +1,15 @@
+{
+  "model": "mutton_chop.vox",
+  "size": [
+    16,
+    46,
+    11
+  ],
+  "points": {
+    "cheek": [
+      8.0,
+      23.0,
+      5.0
+    ]
+  }
+}

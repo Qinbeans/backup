@@ -1,0 +1,9 @@
+{
+  "id": "giselle_barrel",
+  "name": "Giselle barrel",
+  "description": "Its gas comes late, so the bolt comes back softly.",
+  "price": 440,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "barrel"},
+  "changes": {"speed": 1.02, "recoil": 0.88, "aimed": 0.9, "raise_ms": 1.05, "draw_ms": 1.04}
+}

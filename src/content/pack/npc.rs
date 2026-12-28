@@ -32,7 +32,7 @@ pub struct Npc {
     /// What somebody learns from killing one.
     pub experience: u32,
     /// Beside this file, and several can share one. Its point `feet` is on the floor between
-    /// its feet, and `hand` where it holds things.
+    /// its feet, and `hand` where it holds things. See [`crate::render::creature`] for its hands.
     model: String,
     /// The folder of its sounds, beside this file.
     sounds: String,
@@ -256,6 +256,16 @@ impl Npc {
         self.wears.iter().map(load).collect()
     }
 
+    /// The part that stands for what is on its hands, with the folder of that in the pack.
+    pub fn gloves(&self) -> Result<Option<(&str, String)>> {
+        for (item, worn) in self.worn()?.iter().zip(&self.wears) {
+            if let (Some(_), Some(part)) = (&item.hands, worn.part.as_deref()) {
+                return Ok(Some((part, Item::folder(&worn.item)?)));
+            }
+        }
+        Ok(None)
+    }
+
     /// What can break: which limb it covers, and its part of the model.
     pub fn covers(&self) -> Result<Vec<(backup_sim::health::Limb, &str)>> {
         let worn = self.worn()?;
@@ -367,7 +377,10 @@ mod tests {
         for npc in [&a, &b] {
             for thing in npc.things() {
                 crate::content::placeholders::kind(&thing.item).unwrap();
-                let part = thing.part.as_deref().filter(|part| *part != HELD);
+                // The game has its own hands.
+                let gloves = npc.gloves().unwrap().map(|(part, _)| part);
+                let part = thing.part.as_deref();
+                let part = part.filter(|part| *part != HELD && gloves != Some(*part));
                 let is_there = |part| shape.pieces.iter().any(|piece| piece.name == part);
                 assert!(part.is_none_or(is_there), "{part:?}");
             }

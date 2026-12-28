@@ -1,0 +1,10 @@
+{
+  "id": "dna_300_stub",
+  "name": "DNA 300 stub",
+  "description": "300 BLK from hardly any barrel at all. What it was made for. Too short for a Canis.",
+  "price": 380,
+  "tags": ["attachment"],
+  "model": "dna_300_stub.vox",
+  "muzzle": {"round": "core:300_blk", "speed": 612},
+  "changes": {"recoil": 1.05, "aimed": 1.1, "raise_ms": 0.82, "draw_ms": 0.86, "flash": 1.1}
+}

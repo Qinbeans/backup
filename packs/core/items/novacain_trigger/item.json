@@ -1,0 +1,9 @@
+{
+  "id": "novacain_trigger",
+  "name": "NovaCain trigger",
+  "description": "Flat and single-stage. Honest, if not light.",
+  "price": 160,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "trigger"},
+  "changes": {"aimed": 0.95}
+}

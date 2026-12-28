@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::clock::Clock;
 use super::effects::Effects;
+use super::figure::Figure;
 use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
 use super::recoil::Recoil;
@@ -225,7 +226,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         (0..MOST_ENEMIES).map(new)
     });
     let creatures = creatures.collect::<Result<Vec<_>>>()?;
-    let hands = Hands::new(&kit.weapons, manager)?;
+    let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
     let sounds = Sounds::new(&kit.weapons, cast.as_ref(), air.wind, stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
@@ -257,6 +258,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             creatures,
             pain: Pain::default(),
             red: None,
+            figure: Figure::new(),
+            body_boxes: None,
             earned: Earned::default(),
             brought: search.as_ref().map(Search::carried).unwrap_or_default(),
             search,
@@ -343,6 +346,9 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
+    /// How one's own body is.
+    figure: Figure,
+    body_boxes: Option<Boxes>,
     /// What this raid has taught the player so far.
     earned: Earned,
     /// How many of each kind of thing they came with.
@@ -457,6 +463,7 @@ impl Playing {
             let Stock { magazines, shells } = stock?;
             self.raid.restock(magazines, shells, inside?);
             self.raid.wear(found.kit.rules()?.armour);
+            self.hands.wear(found.kit.gloves, manager)?;
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
         });
@@ -826,6 +833,7 @@ impl Playing {
                 }
                 Event::Hurt { wound, .. } => {
                     self.pain.feel(&wound);
+                    self.figure.feel(wound.limb);
                     tracing::debug!(event = events::PLAYER_HURT, wound = ?wound);
                     if wound.killed {
                         tracing::info!(event = events::PLAYER_DIED);
@@ -985,6 +993,15 @@ impl Playing {
         }
         let can_search = self.body().is_some();
         let is_searching = self.is_searching();
+        if let Some(boxes) = &mut self.body_boxes {
+            // A search says it in words, in the same corner.
+            let is_covered = is_searching || self.menu.is_some() || self.gone.is_some();
+            if is_covered || self.pain.is_dead() {
+                self.figure.hide(boxes);
+            } else {
+                self.figure.show(&now.health, boxes);
+            }
+        }
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
             match &self.menu {
@@ -1025,6 +1042,7 @@ impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.
         self.red = Some(Boxes::new(scene, 16));
+        self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
             self.stage.fail(error);
         }
@@ -1067,6 +1085,7 @@ impl SceneBehavior for Playing {
         self.marks.update(delta);
         self.splashes.update(delta);
         self.pain.update(delta);
+        self.figure.update(delta);
         self.gone = self.gone.map(|gone| gone + delta);
         if self.pain.is_dead() {
             self.stop_search(manager);

@@ -9,7 +9,8 @@
   "tint": [1.0, 1.0, 0.95],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 70},
-    {"item": "core:plate_carrier", "part": "plate_carrier", "loot": 65}
+    {"item": "core:plate_carrier", "part": "plate_carrier", "loot": 65},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
   "equipped": {
     "item": "core:smg9",
@@ -32,7 +33,8 @@
     {"item": "core:smg9_magazine_armour_piercing", "loot": 35},
     {"item": "core:medkit", "loot": 50},
     {"item": "core:saba_magazine", "loot": 12},
-    {"item": "core:saba", "loot": 6}
+    {"item": "core:saba", "loot": 6},
+    {"item": "core:stanag_magazine", "loot": 12}
   ],
   "health": {
     "head": 35,

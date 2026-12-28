@@ -6,7 +6,7 @@ use backup_sim::enemies::Mood;
 use backup_sim::level::Surface;
 use backup_sim::player::HEARD;
 use backup_sim::player::Stage;
-use backup_sim::protocol::{Did, Event, Pace, Snapshot};
+use backup_sim::protocol::{Did, Event, Pace, Snapshot, Why};
 use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
@@ -271,7 +271,7 @@ impl Cues {
                     let shot = Cue::here(Source::Gun(weapon), name);
                     cues.push(Cue { loud, ..shot });
                 }
-                Event::DryFired => {
+                Event::DryFired | Event::Refused { why: Why::OnSafe } => {
                     self.pulled = true;
                     cues.push(gun("dry_fire"));
                 }
@@ -349,11 +349,13 @@ mod tests {
     /// What is heard, and at which step, when these commands are held for so many steps.
     fn hear(guns: [&'static str; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let kit = Kit {
+            gloves: None,
             weapons: guns.map(|gun| Some(Gun::new(gun))),
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),
                 ("core:smg9_magazine", "core:9mm"),
                 ("core:saba_magazine", "core:00_buck"),
+                ("core:stanag_magazine", "core:5_56"),
             ],
             shells: vec!["core:00_buck"],
             armour: Vec::new(),
@@ -518,7 +520,10 @@ mod tests {
                 90,
             ),
         ];
-        let guns = ["g9", "smg9", "bernard", "add", "saba"];
+        let guns = [
+            "g9", "smg9", "bernard", "add", "saba", "novacain", "giselle", "mk4", "mk16", "hyna",
+            "canis",
+        ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
             let folder = |name| match name {
@@ -526,6 +531,12 @@ mod tests {
                 "smg9" => "weapons/smg9",
                 "bernard" => "weapons/bernard",
                 "add" => "weapons/add",
+                "novacain" => "weapons/novacain",
+                "giselle" => "weapons/giselle",
+                "mk4" => "weapons/mk4",
+                "mk16" => "weapons/mk16",
+                "hyna" => "weapons/hyna",
+                "canis" => "weapons/canis",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);
@@ -550,6 +561,19 @@ mod tests {
                 assert!(silent || there.contains(cue.name), "{cue:?} of {gun}");
             }
         }
+    }
+
+    #[test]
+    fn a_trigger_clicks_on_safe_but_not_for_every_refusal() {
+        let raid = Raid::new(test_room(1), 1, &Kit::default().rules().unwrap());
+        let now = raid.snapshot();
+        let heard = |why| {
+            let events = [Event::Refused { why }];
+            let cues = Cues::default().step(&now, &now, &events, false, [Sounding::default(); 2]);
+            cues.iter().any(|cue| cue.name == "dry_fire")
+        };
+        assert!(heard(Why::OnSafe));
+        assert!(!heard(Why::NoSpare));
     }
 
     /// Two enemies who find a player that does nothing.
