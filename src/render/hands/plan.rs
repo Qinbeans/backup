@@ -260,9 +260,21 @@ pub mod tests {
         guns
     }
 
+    /// Several at once: they are many, and what is done with each takes a while.
+    pub fn each_gun(check: impl Fn(kit::Gun) + Sync) {
+        const AT_ONCE: usize = 4;
+        let guns = guns();
+        std::thread::scope(|scope| {
+            for part in 0..AT_ONCE {
+                let own = guns.iter().skip(part).step_by(AT_ONCE).cloned();
+                scope.spawn(|| own.for_each(&check));
+            }
+        });
+    }
+
     #[test]
     fn everything_that_fits_is_on_the_gun() {
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for (place, item) in &gun.fitted {
                 let own = Shape::load(item).unwrap().pieces[0].model.size();
@@ -275,13 +287,13 @@ pub mod tests {
                 let right = (own[0] as f32 - part.origin[0]) * VOXEL;
                 assert!(place != "side" || right < 0.0, "it is on the left: {right}");
             }
-        }
+        });
     }
 
     #[test]
     fn no_gun_reaches_the_eye() {
         let half = (super::super::FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for corner in corners(&plan, plan.at_hip) {
                 // A long stock ends beside the player, below what they see.
@@ -289,14 +301,14 @@ pub mod tests {
                 let seen = corner.y > -away * half && corner.x < away * half * 2.0;
                 assert!(away > 0.06 || !seen, "{gun:?} at {corner:?}");
             }
-        }
+        });
     }
 
     /// Cut open by the camera, a gun shows that it is hollow.
     #[test]
     fn nothing_is_too_near_while_aiming() {
         let half = (super::super::FIELD_OF_VIEW[1] / 2.0).to_radians().tan();
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             for corner in corners(&plan, plan.at_eye) {
                 let away = -corner.z;
@@ -305,14 +317,14 @@ pub mod tests {
                 let near = (0.0..0.03).contains(&away);
                 assert!(!(near && seen), "{gun:?} at {corner:?}");
             }
-        }
+        });
     }
 
     /// When a gun is up, its front sight ends at the middle of the view, give or take a
     /// voxel, and nothing hides what is above it.
     #[test]
     fn the_sights_are_in_line_with_the_eye() {
-        for gun in guns() {
+        each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
             let corners = corners(&plan, plan.at_eye);
             // A line of sight just above the middle.
@@ -333,13 +345,13 @@ pub mod tests {
                 }
             }
             if plan.dot.is_some() {
-                continue;
+                return;
             }
             // The furthest thing near the middle of the view is the front sight.
             let near = |c: &&Vec3| c.x.abs() < VOXEL * 1.01 && c.y.abs() < VOXEL * 1.01;
             let front = corners.iter().filter(near).map(|c| c.z);
             let front = front.min_by(f32::total_cmp).expect("a front sight");
             assert!(front < -plan.eye - 0.1, "{gun:?}: {front}");
-        }
+        });
     }
 }
