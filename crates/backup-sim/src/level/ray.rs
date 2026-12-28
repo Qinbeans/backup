@@ -17,7 +17,7 @@ pub struct Hit {
 
 impl Level {
     /// Whether light gets from one place in the open to another. Trees are as wide as their
-    /// blocks to it, which is enough for shadows.
+    /// blocks to it, which is enough for shadows, and it takes no notice of cars.
     pub fn is_open(&self, from: Vec3, to: Vec3) -> bool {
         self.is_open_but(from, to, |_| false)
     }
@@ -28,6 +28,7 @@ impl Level {
         let (direction, most) = (away.normalized(), away.length());
         self.is_open_but(from, to, Block::is_tree)
             && (self.shapes.iter()).all(|tree| tree.first_hit(from, direction, most).is_none())
+            && (self.hulls.iter()).all(|car| car.first_hit(from, direction, most).is_none())
     }
 
     fn is_open_but(&self, from: Vec3, to: Vec3, but: impl Fn(Block) -> bool) -> bool {
@@ -47,7 +48,7 @@ impl Level {
     }
 
     /// What stops a shot from `from`, which has to be in the open, along `direction`: the first
-    /// block, or a tree as it is drawn. A level is walled in by [`Level::block`], so there always
+    /// block, or a tree or a car as it is drawn. A level is walled in by [`Level::block`], so there always
     /// is one, but for the sky: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
         let mut ray = Ray::new(from, direction);
@@ -60,16 +61,23 @@ impl Level {
                 break;
             }
         }
-        let mut tree = None;
+        let mut met = None;
         let mut most = distance;
         for shape in &self.shapes {
             if let Some((away, normal, block)) = shape.first_hit(from, direction, most) {
                 most = away;
                 let at = from + direction * away;
-                tree = Some(Hit { at, normal, block });
+                met = Some(Hit { at, normal, block });
             }
         }
-        if let Some(hit) = tree {
+        for car in &self.hulls {
+            if let Some((away, normal)) = car.first_hit(from, direction, most) {
+                most = away;
+                let (at, block) = (from + direction * away, Block::Rust);
+                met = Some(Hit { at, normal, block });
+            }
+        }
+        if let Some(hit) = met {
             return hit;
         }
         let mut normal = Vec3::ZERO;

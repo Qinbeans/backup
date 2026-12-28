@@ -323,7 +323,7 @@ impl Enemy {
         if self.steps.floor() > steps {
             let mut under = self.position;
             under.y -= BLOCK_SIZE / 2.0;
-            let surface = around.level.block_at(under).surface();
+            let surface = around.level.surface(under);
             events.push(Event::Enemy {
                 who: self.number,
                 at: self.position,

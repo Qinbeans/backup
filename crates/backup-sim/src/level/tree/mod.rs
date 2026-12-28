@@ -1,11 +1,9 @@
 //! Trees, standing and fallen, and which blocks they are.
 
 mod shape;
-mod upright;
 
 use super::{Block, Cell};
 pub use shape::{Prism, SIDES, Shape, TIPS, Tier};
-pub use upright::{Upright, Uprights};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TreeKind {

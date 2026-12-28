@@ -43,6 +43,15 @@ pub enum Block {
     Roof,
     /// Two rails between posts.
     Fence,
+    /// The surface of a road, without and with the line down its middle.
+    Asphalt,
+    RoadLine,
+    Sand,
+    /// Deep water, up to its surface. Nobody gets in.
+    Lake,
+    /// Nothing that can be seen, where nobody goes: over deep water, and over a cliff. Shots, light
+    /// and sight pass.
+    Brink,
 }
 
 /// What something sounds like when stepped on.
@@ -68,12 +77,12 @@ impl Block {
 
     /// Whether nothing that is fired gets through it.
     pub fn stops_shots(self) -> bool {
-        self.is_solid() && !self.has_holes() && self != Self::Fence
+        self.is_solid() && !self.has_holes() && !matches!(self, Self::Fence | Self::Brink)
     }
 
     /// Whether nobody can see through it.
     pub fn stops_sight(self) -> bool {
-        self.is_solid() && !self.has_holes() && self != Self::Fence
+        self.stops_shots()
     }
 
     /// Whether it only keeps bodies out of a tree, which is not as wide as its blocks.
@@ -91,13 +100,26 @@ impl Block {
     pub fn is_sloped(self) -> bool {
         matches!(
             self,
-            Self::Earth | Self::Grass | Self::Gravel | Self::Water | Self::Rock | Self::Roof
+            Self::Earth
+                | Self::Grass
+                | Self::Gravel
+                | Self::Water
+                | Self::Rock
+                | Self::Roof
+                | Self::Sand
+                | Self::Lake
         )
     }
 
     pub fn surface(self) -> Surface {
         match self {
-            Self::Air | Self::Concrete | Self::Floor | Self::Rock => Surface::Concrete,
+            Self::Air
+            | Self::Concrete
+            | Self::Floor
+            | Self::Rock
+            | Self::Asphalt
+            | Self::RoadLine
+            | Self::Brink => Surface::Concrete,
             Self::Rust
             | Self::SodiumLamp
             | Self::GreenLamp
@@ -110,10 +132,10 @@ impl Block {
             Self::Grating | Self::Rail => Surface::Grating,
             Self::Tile => Surface::Tile,
             Self::WetFloor => Surface::Wet,
-            Self::Earth | Self::Needles => Surface::Earth,
+            Self::Earth | Self::Needles | Self::Sand => Surface::Earth,
             Self::Grass => Surface::Grass,
             Self::Gravel => Surface::Gravel,
-            Self::Water => Surface::Water,
+            Self::Water | Self::Lake => Surface::Water,
         }
     }
 }

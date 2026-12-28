@@ -1,14 +1,21 @@
-//! Every block of the factory as text, for `tools/levels/plan.py`: its size, where one starts
-//! and where enemies come from, and then a line for each block that is not air.
+//! Every block of a level as text, for `tools/levels/plan.py`: its size, where one starts and
+//! where enemies come from, the corners of its cars and what one can reach on foot, and then a line
+//! for each block that is not air.
 //!
-//!     cargo run -p backup-sim --example blocks -- SEED
+//!     cargo run -p backup-sim --example blocks -- SEED [factory | dam]
 
-use backup_sim::level::rooms::factory;
-use backup_sim::level::{Block, Level};
+use backup_sim::level::rooms::{dam, factory};
+use backup_sim::level::{Block, Level, Paths};
+use backup_sim::player::BODY;
 
 fn main() {
-    let seed = std::env::args().nth(1).and_then(|seed| seed.parse().ok());
-    print(&factory(seed.unwrap_or(1)));
+    let mut words = std::env::args().skip(1);
+    let seed = words.next().and_then(|seed| seed.parse().ok()).unwrap_or(1);
+    let level = match words.next().as_deref() {
+        Some("dam") => dam(seed),
+        _ => factory(seed),
+    };
+    print(&level);
 }
 
 fn print(level: &Level) {
@@ -20,6 +27,18 @@ fn print(level: &Level) {
     );
     for at in &level.arrivals.places {
         println!("arrival {} {} {}", at.x, at.y, at.z);
+    }
+    for car in &level.cars {
+        let [wide, long] = car.kind.size().map(|size| size / 2.0);
+        let corners = [(-wide, -long), (wide, -long), (wide, long), (-wide, long)];
+        let corners = corners.map(|(right, back)| {
+            let at = car.place([right, 0.0, back]);
+            format!("{} {}", at.x, at.z)
+        });
+        println!("car {} {}", car.at.y, corners.join(" "));
+    }
+    for at in Paths::new(level, BODY).places() {
+        println!("reached {} {} {}", at.x, at.y, at.z);
     }
     for ([x, y, z], block) in level.blocks().filter(|(_, block)| *block != Block::Air) {
         println!("{block:?} {x} {y} {z}");

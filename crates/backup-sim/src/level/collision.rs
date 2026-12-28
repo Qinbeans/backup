@@ -1,6 +1,6 @@
-//! Bodies are upright boxes, but round where they meet a tree, and are moved along one axis at a time: what is lost
-//! against a wall on one axis leaves the other free, so you slide along it. Whoever walks also
-//! gets up and down steps of one block.
+//! Bodies are upright boxes, but round where they meet a tree or a car, and are moved along one
+//! axis at a time: what is lost against a wall on one axis leaves the other free, so you slide
+//! along it. Whoever walks also gets up and down steps of one block.
 
 use super::{BLOCK_SIZE, Level, Upright};
 use crate::STEP;
@@ -14,6 +14,8 @@ const SMOOTHS: f32 = 10.0;
 const SMOOTHS_LEAST: f32 = 0.6;
 /// Whoever gets on by less than this part of a step beside a trunk has run into it.
 const SLIPS: f32 = 0.3;
+/// How often what is left of a step is halved to find where the side of a car is.
+const HALVED: usize = 9;
 
 /// An upright box, as wide as it is deep. Its position is the middle of its underside.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,7 +40,7 @@ impl Body {
         overlaps(level, low, high) || self.met(level, position).next().is_some()
     }
 
-    /// The trees that it is inside of there.
+    /// The trees and cars that it is inside of there.
     fn met(self, level: &Level, position: Vec3) -> impl Iterator<Item = &Upright> {
         let (low, high) = self.bounds(position);
         let uprights = level.uprights.near(position).iter();
@@ -48,7 +50,7 @@ impl Body {
         })
     }
 
-    /// Move along `axis` until something is in the way, or around it if that is round. Returns
+    /// Move along `axis` until something is in the way, or around it if that is finer than blocks. Returns
     /// the new position, and whether something was.
     ///
     /// # Panics
@@ -64,7 +66,7 @@ impl Body {
             return (to, true);
         };
         let (out, y) = (tree.out_to(around), around.y);
-        around = tree.foot + out.normalized() * (tree.thick + self.half_width + SKIN);
+        around = tree.nearest(around) + out.normalized() * (tree.thick + self.half_width + SKIN);
         around.y = y;
         if self.is_stuck(level, around) {
             return (to, true);
@@ -102,11 +104,16 @@ impl Body {
         (to, true)
     }
 
-    /// As far from one place towards another, along `axis`, as the trees there let it.
+    /// As far from one place towards another, along `axis`, as the trees and cars there let it.
     fn up_to_tree(self, level: &Level, from: Vec3, to: Vec3, axis: usize) -> Vec3 {
         let mut nearest = to;
         let ahead = (to[axis] - from[axis]).signum();
         for tree in self.met(level, to) {
+            if tree.oblong.is_some() {
+                let at = self.up_to_side(tree, from, nearest, axis);
+                nearest[axis] = at;
+                continue;
+            }
             let aside = tree.out_to(from)[2 - axis];
             let apart = tree.thick + self.half_width;
             let along = (apart * apart - aside * aside).max(0.0).sqrt() + SKIN;
@@ -120,6 +127,30 @@ impl Body {
             return from;
         }
         nearest
+    }
+
+    /// The same for one car. Halving what is left finds its side, however it stands.
+    fn up_to_side(self, car: &Upright, from: Vec3, to: Vec3, axis: usize) -> f32 {
+        let apart = self.half_width + SKIN;
+        let is_free = |at: f32| {
+            let mut there = from;
+            there[axis] = at;
+            let out = car.out_to(there);
+            out.dot(out) >= apart * apart
+        };
+        let (mut free, mut inside) = (from[axis], to[axis]);
+        if is_free(inside) || !is_free(free) {
+            return if is_free(inside) { inside } else { free };
+        }
+        for _ in 0..HALVED {
+            let middle = (free + inside) / 2.0;
+            if is_free(middle) {
+                free = middle;
+            } else {
+                inside = middle;
+            }
+        }
+        free
     }
 
     /// Whether there is something right under it.

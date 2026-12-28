@@ -1,16 +1,21 @@
 //! Voxel levels, and what stops a body in them.
 
 mod block;
+pub mod car;
 pub mod collision;
+mod container;
 mod grid;
 mod paths;
 mod ray;
 pub mod rooms;
 mod tree;
+mod upright;
 
 pub use block::{Block, Surface};
+pub use car::{Car, CarKind};
+pub use container::Container;
 pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
 pub use ray::Hit;
 pub use tree::{Prism, SIDES, Shape, TIPS, Tier, Tree, TreeKind};
-use tree::{Upright, Uprights};
+use upright::{Upright, Uprights};

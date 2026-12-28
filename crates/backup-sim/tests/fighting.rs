@@ -3,7 +3,7 @@
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
-use backup_sim::level::rooms::{factory, forest, test_room};
+use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
@@ -732,8 +732,7 @@ fn a_laser_ends_at_whoever_is_in_its_way() {
 
 /// They come from out of sight and not from near by, and find whoever waits for them. The way
 /// out is not far, and the flood gets there.
-#[test]
-fn in_the_forest_they_come_from_afar_and_get_there() {
+fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32) {
     let harmless = |tracks| {
         let mut kind = Kind { tracks, ..bandit() };
         kind.attack.damage = 0;
@@ -748,7 +747,7 @@ fn in_the_forest_they_come_from_afar_and_get_there() {
             who: vec![harmless(true)],
             every: 120,
         };
-        let mut raid = Raid::new(forest(seed), seed, &loadout(40));
+        let mut raid = Raid::new(map(seed), seed, &loadout(40));
         raid = raid.with_waves(vec![wave]).with_flood(flood, 60 * 20);
         let eye = raid.snapshot().player.eye();
         let (mut noticed, mut way_out, mut reached) = (None, None, None);
@@ -760,7 +759,7 @@ fn in_the_forest_they_come_from_afar_and_get_there() {
                 assert_eq!(all.len(), 3, "seed {seed}");
                 for enemy in all {
                     let away = (enemy.position - now.player.position).length();
-                    assert!((20.0..45.0).contains(&away), "seed {seed}: {away} m");
+                    assert!((near..far).contains(&away), "seed {seed}: {away} m");
                     let head = enemy.position + Vec3::new(0.0, 1.6, 0.0);
                     assert!(!raid.level().is_open(eye, head), "seed {seed}: seen");
                 }
@@ -794,12 +793,56 @@ fn in_the_forest_they_come_from_afar_and_get_there() {
     }
 }
 
+#[test]
+fn in_the_forest_they_come_from_afar_and_get_there() {
+    they_come_from_afar_and_get_there(forest, 20.0, 45.0);
+}
+
+#[test]
+fn on_the_dam_they_come_from_afar_and_get_there() {
+    they_come_from_afar_and_get_there(dam, 12.0, 60.0);
+}
+
+/// Around the cars, up all the stairs and through the water.
+#[test]
+fn on_the_dam_they_get_to_the_player_from_every_place() {
+    let mut hunter = Kind {
+        tracks: true,
+        hunts: 3.0,
+        ..bandit()
+    };
+    hunter.attack.damage = 0;
+    for seed in 0..2 {
+        let level = dam(seed);
+        for &from in &level.arrivals.places {
+            let raid = Raid::new(level.clone(), seed, &loadout(40));
+            let mut raid = raid.with_enemy_at(hunter, from, Turn::default());
+            let swung = |e: &Event| {
+                matches!(
+                    e,
+                    Event::Enemy {
+                        did: Did::Swung,
+                        ..
+                    }
+                )
+            };
+            let took = (0..60 * 90).find(|_| raid.step(&Command::default()).iter().any(swung));
+            let now = raid.snapshot().enemies[0].map(|enemy| enemy.position);
+            assert!(took.is_some(), "seed {seed}: from {from:?}, now at {now:?}");
+        }
+    }
+}
+
 /// From where every raid begins, with stairs, slopes and doors on the way.
 #[test]
 fn one_can_walk_out_of_every_map_in_time() {
     let mut harmless = bandit();
     harmless.attack.damage = 0;
-    for (name, map) in [("factory", factory as fn(u64) -> Level), ("forest", forest)] {
+    for (name, map) in [
+        ("factory", factory as fn(u64) -> Level),
+        ("forest", forest),
+        ("dam", dam),
+    ] {
         for seed in 0..5 {
             let wave = Wave {
                 lasts: 30,

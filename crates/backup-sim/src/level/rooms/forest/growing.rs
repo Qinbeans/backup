@@ -1,8 +1,9 @@
 //! What stands and lies around. Between any two of these things there is room for somebody to
 //! pass, so that nothing is ever closed off.
 
-use super::ground::{Ground, from_edge, middle, noise};
+use super::ground::{Ground, from_edge, middle};
 use super::{CAMP, MEADOW, ROAD, SIZE, STONES, Spot, WATER, between, cell, from_road, from_stream};
+use crate::level::rooms::terrain::noise;
 use crate::level::{Block, Level, Tree, TreeKind};
 use crate::utils::rng::Rng;
 
