@@ -255,9 +255,9 @@ fn from_signing_in_to_an_update() {
 fn a_newer_launcher_is_on_the_page_of_the_newest_release() {
     let folder = Scratch::new();
     let releases = Releases::start(0);
+    *releases.launcher.lock().unwrap() = Some("99.0.0".into());
     let mut manifest = releases.manifest("0.6.0", b"", "zip");
     manifest["builds"] = json!({});
-    manifest["launcher"] = "99.0.0".into();
     releases.publish(&manifest);
     let config = Config {
         releases: releases.address.clone(),

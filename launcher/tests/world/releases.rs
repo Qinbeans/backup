@@ -24,6 +24,8 @@ pub struct Releases {
     files: Files,
     /// How the archive is sent.
     pub how: Arc<Mutex<How>>,
+    /// The version of the launcher that comes with the next release.
+    pub launcher: Mutex<Option<String>>,
 }
 
 /// An archive with these files, as releases have one.
@@ -80,6 +82,7 @@ impl Releases {
             pair,
             files,
             how,
+            launcher: Mutex::default(),
         }
     }
 
@@ -106,6 +109,7 @@ impl Releases {
                 "Friends and parties: up to four go into The Tunnels together.",
                 "Deer graze on the Moor and in the Forest.",
             ],
+            "launcher": *self.launcher.lock().unwrap(),
             "builds": { PLATFORM: {
                 "url": format!("{}/download/{name}", self.address),
                 "size": archive.len(),

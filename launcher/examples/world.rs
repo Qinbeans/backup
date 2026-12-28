@@ -3,7 +3,8 @@
 //!     cargo run --example world
 //!
 //! It prints what to build the launcher with, and then does what lines on its input say:
-//! `release VERSION ARCHIVE.tar.zst` puts out another one, `silent` is as if the newest said nothing of
+//! `release VERSION ARCHIVE.tar.zst` puts out another one, `launcher VERSION` is what comes with the
+//! next, `silent` is as if the newest said nothing of
 //! itself, and `send whole`, `send half` or
 //! `send slowly` is how it is downloaded.
 
@@ -32,6 +33,10 @@ fn main() {
                 }
                 continue;
             }
+            ["launcher", version] => {
+                *releases.launcher.lock().unwrap() = Some(version.into());
+                continue;
+            }
             ["silent"] => {
                 releases.forget("latest/download/manifest.json");
                 continue;
@@ -46,7 +51,9 @@ fn main() {
                 ..Reply::ok(file)
             },
             _ => {
-                println!("release VERSION ARCHIVE, or send whole, half or slowly");
+                println!(
+                    "release VERSION ARCHIVE, launcher VERSION, silent, or send whole, half or slowly"
+                );
                 continue;
             }
         };
