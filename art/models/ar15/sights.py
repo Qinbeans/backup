@@ -3,7 +3,7 @@ The game puts that one on whatever goes furthest ahead."""
 from voxels import *
 
 WHITE = ink("#c9c9c0")
-REAR, FRONT = (0, 0, RAIL), (0, 60, RAIL)                                           # y does not matter: each has its own foot
+REAR, FRONT = (0, 0, RAIL), (0, 60, RAIL)
 
 
 def post(s, y, color):
@@ -39,14 +39,15 @@ def mk4_irons():
 
 
 def mk16_handle():
-    """The whole handle that the old ones were carried by."""
+    """The handle that the old ones were carried by. One looks along the top of it."""
     rear = clamp(Solid(), (-24, 34), STEEL, STEEL_EDGE)
-    rear.put(side(3.4, (28, 95), (36, 95), (30, 112), (22, 112)), STEEL).put(side(5, (-24, 95), (-8, 95), (-10, 112), (-22, 112)), STEEL)
-    rear.put(side(3.4, (-22, 114), (26, 114), (31, 110), (28, 109), (-22, 109)), STEEL)
-    rear.put(box(2.2, (-26, 38), (LINE - 4, LINE + 3)), 0)                           # one looks through under it
-    rear.put(box(3, (-19, -17), (96, 104)), STEEL_DARK)
-    hole(rear, -19, 2.2, STEEL_DARK)
-    rear.put(cross(3.4, (5, 7.4), -16, 103), STEEL_EDGE).paint(cross(1.4, (5, 8), -16, 103), GROOVE).put(tube(3.4, (-14, -11), 97), STEEL_EDGE)
+    rear.put(side(2.6, (26, 95), (33, 95), (29, 102), (20, 102)), STEEL).put(side(4, (-24, 95), (-8, 95), (-10, 102), (-23, 102)), STEEL)
+    rear.put(box(2.6, (-22, 28), (99, 102)), STEEL).put(box(1, (-20, 27), (101, 102)), STEEL_DARK)
+    # The hole is on top of its rear end, between two ears.
+    rear.put((abs(X) > 3) & side(4.4, (-23, 101), (-13, 101), (-15, 109), (-21, 109)), STEEL)
+    rear.put(box(3, (-19, -17), (101, 104)), STEEL_DARK)
+    hole(rear, -19, 2.4, STEEL_DARK)
+    rear.put(cross(2.8, (4, 6.4), -17, 103), STEEL_EDGE).paint(cross(1.2, (4, 7), -17, 103), GROOVE).put(tube(3.4, (-14, -11), 98), STEEL_EDGE)
     front = Solid().put((abs(X) > 2) & side(4, (55, 92), (65, 92), (62, 110), (58, 110)), STEEL).put(box(4, (55, 65), (RAIL, 96)), STEEL)
     return rear, post(front.wear([STEEL], STEEL_EDGE, 0.4, 61), 60, STEEL_EDGE)
 
@@ -66,7 +67,12 @@ SIGHTS = {
     "novacain_irons": lambda: folding(STEEL, STEEL_EDGE, 4.6), "giselle_irons": lambda: folding(SAND, SAND_EDGE, 4)}
 AIM = {"mk4_irons": -2, "mk16_handle": -21, "novacain_irons": -2, "giselle_irons": -2}
 
+NEARER = {"mk4_irons": 38, "mk16_handle": 14, "novacain_irons": 42, "giselle_irons": 42}
+
 
 def pieces(name):
     rear, front = SIGHTS[name]()
-    return {"rear": (rear, REAR, dict(sight=REAR, aim=(0, AIM[name], LINE))), "front": (front, FRONT, dict(front=FRONT))}
+    # Nearer to each other than on a rifle, as that is how they lie on their tile.
+    front.v = np.roll(front.v, -NEARER[name], 1)
+    foot = (0, FRONT[1] - NEARER[name], RAIL)
+    return {"rear": (rear, REAR, dict(sight=REAR, aim=(0, AIM[name], LINE))), "front": (front, foot, dict(front=foot))}

@@ -63,7 +63,7 @@ def feather_bolt():
 
 def handle(color, edge, wide, is_both):
     s = Solid()
-    s.put(box(2, (-3, 38), (87, 89)), STEEL_DARK)                                   # inside, until it is pulled
+    s.put(box(2, (-3, 38), (85, 89)), GREY)                                         # inside, until it is pulled
     s.put(box(wide, (-5, 0), (87, 91)), color).put(box(3, (-7, -4), (87, 91)), color)
     s.put(block((-wide - 2, -4), (-6, 2), (87, 91)), color).paint(block((-wide - 2, -wide), (-6, 2), (87, 91)) & every(2, 1), edge)
     if is_both:

@@ -477,6 +477,28 @@ mod tests {
         }
     }
 
+    /// It is on the barrel's gas block, or on a rail that goes further.
+    #[test]
+    fn a_front_sight_stands_as_far_ahead_as_it_can() {
+        let stands_on = |gun: Gun| {
+            let shape = Shape::of_gun(&gun).unwrap();
+            let front = |piece: &&Piece| piece.name.ends_with("/front");
+            let front = shape.pieces.iter().find(front)?;
+            Some(shape.pieces[front.parent.unwrap()].name.clone())
+        };
+        let mk4 = Gun::new("weapons/mk4");
+        assert_eq!(stands_on(mk4.clone()).unwrap(), "barrel");
+        let long = mk4.clone().with("handguard", "items/giselle_handguard");
+        assert_eq!(stands_on(long).unwrap(), "handguard");
+        // This one has a low gas block.
+        let low = mk4.clone().with("barrel", "items/giselle_barrel");
+        assert_eq!(stands_on(low).unwrap(), "handguard");
+        assert!(stands_on(mk4.with("sight", "items/red_dot")).is_none());
+        let mut bare = Gun::bare("weapons/mk4");
+        bare.fitted.insert("sight".into(), "items/mk4_irons");
+        assert!(stands_on(bare).is_none(), "there is nothing to stand on");
+    }
+
     #[test]
     fn parts_take_the_places_of_the_gun_s_own() {
         let mut plain = Gun::new("weapons/smg9");
