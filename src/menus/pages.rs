@@ -413,8 +413,10 @@ impl Pages {
             return Some(self.open(list));
         }
         let count = self.page.rows.len();
-        // Only a pointer that moves selects, or one lying still would fight the keys.
-        let moved = self.pointer.replace(input.pointer) != Some(input.pointer);
+        // Only a pointer that moves selects, or one lying still would fight the keys. Where it is
+        // at first is not a move.
+        let before = self.pointer.replace(input.pointer);
+        let moved = before.is_some_and(|before| before != input.pointer);
         if let Some(setting) = self.dragged.filter(|_| input.holding && !input.back) {
             return moved.then(|| Outcome::Slide(setting, percent(input.pointer)));
         }
@@ -616,6 +618,37 @@ mod tests {
     const FACTORY: maps::Id = maps::Id::FIRST;
 
     /// Choose the row of this name with the keys.
+    #[test]
+    fn a_pointer_that_lies_on_a_row_does_not_choose_it_for_the_keys() {
+        for screens in [&[Screen::Title][..], &[Screen::Paused]] {
+            let mut pages = Pages::new(screens);
+            if pages.screen() == Screen::Title {
+                let any = true;
+                pages.update(&Input {
+                    any,
+                    ..Default::default()
+                });
+            }
+            let last = pages.page().rows.len() - 1;
+            let points = (0..240).flat_map(|y| (0..426).map(move |x| (x as f32, y as f32)));
+            let on_last = |at: &(f32, f32)| pages.row_at(*at) == Some(last);
+            let pointer = points.into_iter().find(on_last).expect("it is somewhere");
+            let lies = Input {
+                pointer,
+                ..Default::default()
+            };
+            pages.update(&lies);
+            pages.update(&lies);
+            assert_eq!(pages.selected(), 0);
+            let (x, y) = pointer;
+            pages.update(&Input {
+                pointer: (x + 1.0, y),
+                ..Default::default()
+            });
+            assert_eq!(pages.selected(), last, "it was moved");
+        }
+    }
+
     fn choose(pages: &mut Pages, label: &str) -> Option<Outcome> {
         let is = |row: &Row| row.label() == label;
         let wanted = pages.page().rows.iter().position(is);
@@ -813,6 +846,8 @@ mod tests {
             pointer,
             ..Default::default()
         };
+        // It comes from somewhere else.
+        assert_eq!(pages.update(&Input::default()), None);
         assert_eq!(pages.update(&input), None);
         assert_eq!(pages.selected(), 3);
         // Lying still, it leaves the keys alone.

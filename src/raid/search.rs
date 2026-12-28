@@ -434,13 +434,13 @@ impl Search {
         Ok(())
     }
 
-    /// Everything that the player has now, to take home. The guns are made safe: what was ready
-    /// to fire comes out of them.
     /// What whoever does not come back brings home.
     pub fn lost(&self) -> Locker {
         self.pack.lost()
     }
 
+    /// Everything that the player has now, to take home. The guns are made safe: what was ready
+    /// to fire comes out of them.
     pub fn into_pack(mut self, hands: &Hands) -> Locker {
         self.keep_count(hands);
         let worn = (0u8..).zip(&self.weapons).filter_map(|(weapon, worn)| {
