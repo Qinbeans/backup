@@ -630,6 +630,11 @@ flowchart LR
 - **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
+- **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
+  it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
+  light up. An empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
+  guns is dim. What is refused says why, such as another calibre.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **How it works:** a longer barrel reaches further and is slower to raise, a stock tames recoil, a
   shell holder makes reloading quicker. Every part gives something and costs something.

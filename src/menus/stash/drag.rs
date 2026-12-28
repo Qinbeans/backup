@@ -27,6 +27,14 @@ const EDGE: (f32, f32) = (12.0, 3.0);
 const EDGE_BEGINS: f32 = 0.3;
 const EDGE_GOES_ON: f32 = 0.09;
 
+/// What details can be shown of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    Thing(Id),
+    /// A place on a thing, by its number: what goes there.
+    Place(Id, u8),
+}
+
 /// Something held with the mouse.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Held {
@@ -67,9 +75,9 @@ pub struct Drag {
     /// What can be done with something, while that is asked.
     pub context: Option<Context>,
     /// What the pointer rests on, and for how many seconds.
-    rests: Option<(Id, f32)>,
+    rests: Option<(Subject, f32)>,
     /// What the player asked for the details of. They stay until the next click.
-    asked: Option<Id>,
+    asked: Option<Subject>,
     /// What the player looks at closely, and nothing else goes on meanwhile.
     pub inspected: Option<Inspect>,
     /// During a raid some things can be used.
@@ -82,6 +90,8 @@ pub struct Drag {
     pub swap: Option<Swap>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
+    /// What was let go of last.
+    let_go: Option<Id>,
 }
 
 impl Drag {
@@ -93,6 +103,39 @@ impl Drag {
             covers(packed.place, &packed.item).is_some_and(|area| area.holds(point))
         });
         found.map(|(id, _)| id)
+    }
+
+    /// The place on the shown gun that is under a point, whether something is there or not.
+    pub fn place_under(
+        &self,
+        point: (f32, f32),
+        stash: &Stash,
+        catalogue: &Catalogue,
+    ) -> Option<(Id, u8)> {
+        let gun = self.selected?;
+        let kind = catalogue.kind(&stash.get(gun)?.item)?;
+        let mut mounts = (0..).zip(&kind.mounts);
+        let (at, _) = mounts.find(|(at, on)| layout::place_on(&on.name, *at).holds(point))?;
+        Some((gun, at))
+    }
+
+    /// What there are details of under a point: a thing, or an empty place on a gun.
+    fn subject(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> Option<Subject> {
+        if let Some(id) = self.under(point, stash, all) {
+            return Some(Subject::Thing(id)).filter(|_| !self.unknown.contains(&id));
+        }
+        let place = self.place_under(point, stash, all);
+        place.map(|(gun, at)| Subject::Place(gun, at))
+    }
+
+    /// The place on a gun that things are looked for: the one that was asked about, or else an
+    /// empty one that is pointed at.
+    pub fn looks_for(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> Option<(Id, u8)> {
+        let subject = self.asked.or_else(|| self.subject(point, stash, all));
+        match subject.filter(|_| self.held.is_none() && self.context.is_none())? {
+            Subject::Place(gun, at) => Some((gun, at)),
+            Subject::Thing(_) => None,
+        }
     }
 
     /// What is seen of all that there is.
@@ -181,13 +224,18 @@ impl Drag {
         }
     }
 
-    /// The thing whose details are to be shown.
-    pub fn details(&self) -> Option<Id> {
+    /// What that is.
+    pub fn refused_what(&self) -> Option<Id> {
+        self.held.map(|held| held.id).or(self.let_go)
+    }
+
+    /// The thing or place whose details are to be shown.
+    pub fn details(&self) -> Option<Subject> {
         if self.held.is_some() || self.context.is_some() || self.inspected.is_some() {
             return None;
         }
         let rests = self.rests.filter(|(_, time)| *time >= RESTS);
-        self.asked.or(rests.map(|(id, _)| id))
+        self.asked.or(rests.map(|(subject, _)| subject))
     }
 
     /// Whether a list or a panel is open that has to be closed first.
@@ -203,12 +251,11 @@ impl Drag {
     }
 
     fn rest(&mut self, input: &Input, stash: &Stash, catalogue: &Catalogue, delta: f32) {
-        let under = self.under(input.pointer, stash, catalogue);
-        let under = under.filter(|id| !self.unknown.contains(id));
+        let under = self.subject(input.pointer, stash, catalogue);
         let is_busy = input.click || input.context || self.held.is_some() || self.context.is_some();
         self.rests = match (under, self.rests) {
-            (Some(id), Some((same, time))) if id == same && !is_busy => Some((id, time + delta)),
-            (under, _) => under.map(|id| (id, 0.0)),
+            (Some(on), Some((same, time))) if on == same && !is_busy => Some((on, time + delta)),
+            (under, _) => under.map(|on| (on, 0.0)),
         };
     }
 
@@ -310,6 +357,10 @@ impl Drag {
         if input.click {
             self.held = self.pick_up(input.pointer, stash, catalogue);
             self.refused = None;
+            if let Some(place @ Subject::Place(..)) = self.subject(input.pointer, stash, catalogue)
+            {
+                self.asked = Some(place);
+            }
         }
         let Some(mut held) = self.held else {
             return false;
@@ -326,6 +377,7 @@ impl Drag {
         }
         // Let go of. What is refused is still where it was.
         self.held = None;
+        self.let_go = Some(held.id);
         let Some((to, may)) = held.over else {
             return false;
         };
@@ -391,7 +443,13 @@ impl Drag {
         match choice {
             Choice::Use => self.uses = Some(id),
             Choice::Look => self.selected = Some(id),
-            Choice::Details => self.asked = Some(id),
+            Choice::Details => self.asked = Some(Subject::Thing(id)),
+            Choice::Others => {
+                if let Some(Place::Fitted { to, at }) = stash.get(id).map(|packed| packed.place) {
+                    self.selected = Some(to);
+                    self.asked = Some(Subject::Place(to, at));
+                }
+            }
             Choice::Inspect => self.inspected = Some(Inspect::new(id)),
             Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
             Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
@@ -415,7 +473,7 @@ impl Drag {
         self.go_to(id, stash, all);
         !matches!(
             choice,
-            Choice::Use | Choice::Look | Choice::Details | Choice::Inspect
+            Choice::Use | Choice::Look | Choice::Details | Choice::Others | Choice::Inspect
         )
     }
 
@@ -434,13 +492,8 @@ impl Drag {
     ) -> Option<Target> {
         let item = &stash.get(held.id)?.item;
         if catalogue.is_fitted(item) {
-            let mounts = self.selected.and_then(|to| {
-                let kind = catalogue.kind(&stash.get(to)?.item)?;
-                let mounts = (0..).zip(&kind.mounts);
-                let mut mounts = mounts.map(|(at, on)| (at, layout::place_on(&on.name, at)));
-                let (at, _) = mounts.find(|(_, area)| area.holds(point))?;
-                Some(Target::Place(Place::Fitted { to, at }))
-            });
+            let mounts = self.place_under(point, stash, catalogue);
+            let mounts = mounts.map(|(to, at)| Target::Place(Place::Fitted { to, at }));
             let thing = self.under(point, stash, catalogue);
             let thing = thing.filter(|id| *id != held.id && has_places(*id, stash, catalogue));
             if let Some(target) = mounts.or(thing.map(Target::Thing)) {
@@ -1227,6 +1280,56 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_place_on_a_gun_tells_what_goes_there() {
+        let mut locker = with_worn_gun();
+        let mut drag = Drag::default();
+        let mut go = |drag: &mut Drag, pointer, click| {
+            let input = Input {
+                pointer,
+                click,
+                holding: click,
+                width: 427.0,
+                ..Input::default()
+            };
+            drag.update(&input, &mut locker.stash, &locker.catalogue, 0.6)
+        };
+        go(&mut drag, (2.0, 2.0), false);
+        let gun = drag.selected.unwrap();
+        let locker = with_worn_gun();
+        let mounts = &locker
+            .catalogue
+            .kind(&locker.stash.get(gun).unwrap().item)
+            .unwrap()
+            .mounts;
+        let middle = |name: &str| {
+            let at = mounts.iter().position(|mount| mount.name == name).unwrap() as u8;
+            let area = layout::place_on(name, at);
+            let point = (area.x + area.wide / 2.0, area.y + area.high / 2.0);
+            (point, Subject::Place(gun, at))
+        };
+        // One with something on it tells of that.
+        let (point, _) = middle("magazine");
+        assert_eq!(
+            drag.looks_for(point, &locker.stash, &locker.catalogue),
+            None
+        );
+        let (point, sight) = middle("sight");
+        for _ in 0..3 {
+            assert_eq!(drag.details(), None);
+            go(&mut drag, point, false);
+        }
+        assert_eq!(drag.details(), Some(sight), "after a second");
+        go(&mut drag, (2.0, 2.0), false);
+        assert_eq!(drag.details(), None);
+        // A click asks at once, and it stays until the next one.
+        go(&mut drag, point, true);
+        go(&mut drag, (2.0, 2.0), false);
+        assert_eq!(drag.details(), Some(sight));
+        go(&mut drag, (2.0, 2.0), true);
+        assert_eq!(drag.details(), None);
+    }
+
+    #[test]
     fn asked_for_details_stay_until_the_next_click() {
         let mut locker = with_worn_gun();
         let mut drag = Drag::default();
@@ -1251,9 +1354,13 @@ mod tests {
         let row = context.row(0);
         let row = (row.x + 5.0, row.y + 5.0);
         assert!(!go(&mut drag, row, false, true));
-        assert_eq!(drag.details(), Some(id));
+        assert_eq!(drag.details(), Some(Subject::Thing(id)));
         go(&mut drag, (2.0, 2.0), false, false);
-        assert_eq!(drag.details(), Some(id), "wherever the pointer is");
+        assert_eq!(
+            drag.details(),
+            Some(Subject::Thing(id)),
+            "wherever the pointer is"
+        );
         assert!(drag.asks());
         go(&mut drag, (2.0, 2.0), false, true);
         assert_eq!(drag.details(), None);

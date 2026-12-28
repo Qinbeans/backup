@@ -2,6 +2,7 @@
 
 mod booth;
 mod boxes;
+mod fits;
 pub mod input;
 pub mod pages;
 mod radar;

@@ -220,6 +220,43 @@ mod tests {
     }
 
     #[test]
+    fn it_is_known_what_goes_on_what() {
+        let all = catalogue();
+        let hosts = |kind: &str| -> Vec<_> {
+            let item = all.new_item(kind);
+            let hosts = all
+                .hosts(&item)
+                .map(|(id, mount)| (id.to_owned(), mount.name.clone()));
+            hosts.collect()
+        };
+        let on = |place: &str| vec![("rifle".to_owned(), place.to_owned())];
+        assert_eq!(hosts("can"), on("muzzle"));
+        assert_eq!(
+            hosts("wide magazine"),
+            on("magazine"),
+            "with the other barrel"
+        );
+        assert_eq!(hosts("rifle"), []);
+        assert_eq!(hosts("wide"), []);
+        assert_eq!(all.fired_by("wide").collect::<Vec<_>>(), ["rifle"]);
+        assert_eq!(all.fired_by("can").count(), 0);
+
+        let mut stash = stash(&all);
+        let gun = id("rifle");
+        let takes = |stash: &Stash, kind: &str| stash.takes(gun, &all.new_item(kind), None, &all);
+        assert_eq!(takes(&stash, "thin magazine"), Ok(0));
+        assert_eq!(takes(&stash, "wide magazine"), Err(Refusal::OtherCalibre));
+        assert_eq!(takes(&stash, "wide barrel"), Ok(1), "in place of the other");
+        assert_eq!(takes(&stash, "thin"), Err(Refusal::DoesNotFit));
+        assert_eq!(takes(&stash, "can"), Ok(2));
+        let can = all.new_item("can");
+        let wrong = stash.takes_at(gun, 1, &can, None, &all);
+        assert_eq!(wrong, Err(Refusal::DoesNotFit));
+        stash.put(id("barrel"), at(3, 3), &all).unwrap();
+        assert_eq!(takes(&stash, "can"), Err(Refusal::NothingToBeOn));
+    }
+
+    #[test]
     fn an_empty_magazine_goes_in_and_is_filled_with_what_fits() {
         let all = catalogue();
         let mut stash = stash(&all);

@@ -9,6 +9,7 @@ use super::layout::{self, Area};
 use super::pictures::Shown;
 use super::work;
 use crate::content::placeholders;
+use crate::menus::fits::has_place;
 
 const ROW: f32 = 12.0;
 const WIDE: f32 = 142.0;
@@ -34,6 +35,8 @@ pub enum Choice {
     Look,
     /// Show all that there is to know about it.
     Details,
+    /// Show what else goes where this is.
+    Others,
     /// Look at its model closely.
     Inspect,
     /// Put loose rounds of this kind into it.
@@ -117,7 +120,8 @@ impl Context {
             Place::Worn(_) | Place::Fitted { .. } => add(Choice::Across, "Take off"),
         }
         let guns = stash.things().filter(|(gun, _)| !fixed.contains(gun));
-        let guns = guns.filter(|(gun, _)| stash.mount(id, *gun, catalogue).is_ok());
+        let takes = |gun| has_place(stash.takes(gun, &packed.item, Some(id), catalogue));
+        let guns = guns.filter(|(gun, _)| takes(*gun));
         let on = |gun| matches!(packed.place, Place::Fitted { to, .. } if to == gun);
         for (gun, host) in guns.filter(|(gun, _)| !on(*gun)).take(GUNS) {
             let name = placeholders::looks(&host.item.kind).name;
@@ -132,6 +136,9 @@ impl Context {
             };
             add(Choice::Flip, words);
         }
+        if matches!(packed.place, Place::Fitted { .. }) {
+            add(Choice::Others, "What else fits here");
+        }
         if has_places(id, stash, catalogue) {
             add(Choice::Look, "See what is on it");
         }
@@ -141,7 +148,10 @@ impl Context {
         if fixed.contains(&id) {
             // It can still be looked at.
             choices.retain(|(choice, _)| {
-                matches!(choice, Choice::Details | Choice::Inspect | Choice::Look)
+                matches!(
+                    choice,
+                    Choice::Details | Choice::Others | Choice::Inspect | Choice::Look
+                )
             });
         }
         let high = choices.len() as f32 * ROW;
@@ -209,6 +219,7 @@ pub fn choose(
         Choice::Use
         | Choice::Look
         | Choice::Details
+        | Choice::Others
         | Choice::Inspect
         | Choice::Load(_)
         | Choice::Unload
