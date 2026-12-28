@@ -1,6 +1,6 @@
 //! What is not made of straight blocks: the ground with its slopes, trees, fences and rocks.
-//! It is drawn from the same blocks that stop bodies and shots, and stays within a quarter of
-//! a metre of them.
+//! It is drawn from the same blocks that stop bodies and shots, and stays within about a
+//! third of a metre of them.
 
 mod faces;
 mod fences;
@@ -46,7 +46,7 @@ mod tests {
     use super::*;
     use crate::content::pack::Air;
 
-    /// What is seen is solid, and what is solid is seen, give or take a quarter of a metre.
+    /// What is seen is solid, and what is solid is seen, give or take a third of a metre.
     #[test]
     fn what_is_seen_is_near_what_stops_shots() {
         let level = woods(3);

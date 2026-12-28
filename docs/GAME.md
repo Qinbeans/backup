@@ -55,7 +55,7 @@ to 10.
 
 - **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud,
   lowers the gun and lasts six seconds; a click or R brings the gun up again first. A jump gets you
-  onto a crate a metre high, and shots from the air go wide. Control crouches and Z lies down: lower is slower, quieter,
+  onto a crate a metre high, and shots from the air go wide. Steps half a metre high are simply walked up and down. Control crouches and Z lies down: lower is slower, quieter,
   steadier to shoot from, and harder to see and to hit. Hold Q or E to lean: shots come from the leaned eye, and walls stop you. No double jump, no sliding.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
@@ -240,7 +240,7 @@ Tarkov's idea with less bookkeeping: head, torso, arms and legs.
   in your hands finest. Characters are rigid parts on joints, animated at about 12 poses
   a second.
 - **Outdoors, slopes and trees are drawn as what they are**, not as blocks: the rules know blocks of
-  half a metre, and what one sees stays within a quarter of a metre of them, so it stops the shots
+  half a metre, and what one sees stays within about a third of a metre of them, so it stops the shots
   that it seems to stop.
 - **Fog close in**, near-black with a sick green or sodium orange. In the Woods it is blue-grey and further
   off, with the moon and stars above it. Light comes from a
@@ -294,14 +294,42 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
-| Woods | A valley at night: a road, a stream and its bridge, a cabin, a ruin, a watchtower, a meadow (see below) |
-| Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
+| Woods | A valley at night: see The Woods below |
+| Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
 | Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
+
+### The factory
+
+Raids play here. It is 58 by 44 m with its walls, on two floors, and always laid out the same, so
+that one can learn it. `python3 tools/levels/plan.py` draws it from above.
+
+```
+ store   | stairs                         | valve room, the control room above it
+ lift    | hall, a channel down its length| stairwell
+ lockers |                         stairs | generator room
+```
+
+- **The hall** is 40 by 32 m and 9.5 m high, with four pumps, three tanks, pillars and a dead crane
+  for cover. A channel a metre deep runs down the middle, with one bridge.
+- **Catwalks** 4 m up go around the hall and across it. Three ways lead up: a stair in each of two
+  corners, and the stairwell in the east. One can jump down anywhere. One sees and shoots through
+  gratings and railings, both ways.
+- **A corridor** runs along the north and the south side. At each end lie three rooms, and
+  the control room is above one of them. Every room has more than one way out.
+- **Why this size:** without a pack, from the lift one runs to the middle of the hall in 4 seconds,
+  to a far corridor in 7 and to the control room, the furthest place, in 15. The fog hides the far
+  end of the hall, so that one never sees all of it.
+- **They come from sixteen vents and drains** on both floors: out of sight, at least 13 m away, and
+  by a way of at most 48 m.
+- **Each raid differs in** which door is shut (one of 17), which lamps are dead or flicker (about a
+  third), and where the crates stand. Every place can always be reached.
+- **Steps sound different** on concrete, metal, gratings, tiles and wet floor.
+- The small test room stays for tests, and for `--screen room` without waves.
 
 ### The demo
 
@@ -559,7 +587,8 @@ in it is a proposal:
 - **Who is coming:** you, and later the Org members you invite, each marked ready or not.
 - **Ready**, which starts the raid, and **Back**, which returns to the maps.
 
-Both modes use the same maps and the same lounge. In The Arena, Ready still opens the WIP screen. Org is WIP until phase 6.
+Both modes use the same maps and the same lounge. Ready in The Tunnels goes to the chosen map, and in
+The Arena it opens the WIP screen. Org is WIP until phase 6.
 
 Decided: **the stash opens from the workshop too**, and it is the same stash. Back returns to where
 you came from.
@@ -635,7 +664,8 @@ even reach the engine, because multiplayer depends on that split:
 
 ```
 crates/backup-sim/src/   the rules; no window, no sound, no beam
-  level/       voxel levels, collision, spawn points
+  level/       voxel levels, collision, spawn points, finding the way
+    rooms/     the levels: the factory, the test room
   player/      movement, injuries, inventory
   weapons/     guns, magazines, recoil, hits
   enemies/     senses, behaviour, kinds
@@ -658,7 +688,7 @@ src/                     the game: shows the rules and feeds them input
 launcher/                the launcher (LAUNCHER.md)
 packs/core/              all content: weapons, creatures, items, waves (CONTENT.md)
 schemas/                 a JSON schema for each kind of content
-tools/                   scripts for development, such as drawing placeholder textures
+tools/                   scripts for development, such as drawing textures and plans of levels
 ```
 
 - **A raid alone runs the same rules inside the game**, with one player. They take `Commands` (move, look,

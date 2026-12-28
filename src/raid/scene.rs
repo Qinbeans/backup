@@ -60,6 +60,8 @@ pub struct Start {
     pub z: f32,
     pub yaw: f32,
     pub pitch: f32,
+    /// How high up, if it is not on the same floor.
+    pub y: Option<f32>,
 }
 
 /// Metres from which a body can be searched, and steps until it lies still.
@@ -161,7 +163,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
-        let spawn = stands(&room, BODY, [start.x, start.z]);
+        let near = start.y.unwrap_or(room.spawn.y);
+        let spawn = stands(&room, BODY, [start.x, near, start.z]);
         room.spawn = spawn.with_context(|| format!("there is no room to stand at {start:?}"))?;
         aim = Aim::new(start.yaw, start.pitch);
     }
@@ -197,7 +200,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             raid = match appears {
                 Appears::Somewhere => raid.with_enemy(kind),
                 Appears::At { x, z, yaw } => {
-                    let at = stands(raid.level(), kind.body, [x, z])
+                    let at = stands(raid.level(), kind.body, [x, raid.level().spawn.y, z])
                         .with_context(|| format!("there is no room for an enemy at {x},{z}"))?;
                     raid.with_enemy_at(kind, at, Turn::from_degrees(yaw))
                 }
@@ -280,15 +283,15 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     Ok(scene)
 }
 
-/// The floor at a place that is the nearest to the one where the player starts.
-fn stands(level: &Level, body: Body, [x, z]: [f32; 2]) -> Option<Vec3> {
+/// The floor at a place that is the nearest to `near` in height.
+fn stands(level: &Level, body: Body, [x, near, z]: [f32; 3]) -> Option<Vec3> {
     let floors = (0..level.size()[1]).map(|y| Vec3::new(x, y as f32 * BLOCK_SIZE, z));
     let floors = floors.filter(|at| {
         // Nobody gets up onto a tree.
         let under = level.block_at(*at - Vec3::new(0.0, BLOCK_SIZE / 2.0, 0.0));
         !body.is_stuck(level, *at) && body.is_held(level, *at) && under != Block::Needles
     });
-    let away = |at: &Vec3| (at.y - level.spawn.y).abs();
+    let away = |at: &Vec3| (at.y - near).abs();
     floors.min_by(|a, b| away(a).total_cmp(&away(b)))
 }
 
@@ -961,8 +964,8 @@ impl Playing {
         let flash = self.effects.light(step);
         self.stage.shader.flash(flash);
         // The gun is behind its own flash, and only catches some of it.
-        let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
-        let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
+        let [above, below] = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
+        let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         self.can_shine = !beams.is_empty();

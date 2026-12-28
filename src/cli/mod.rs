@@ -32,14 +32,16 @@ pub struct Cli {
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,
-    /// What the level is made from
-    #[arg(long, default_value_t = 1)]
-    seed: u64,
+    /// What differs from raid to raid in the level goes by this number, such as crates, lamps and
+    /// trees. Without it each raid from the menus has its own, and the others have 1
+    #[arg(long, value_name = "N")]
+    seed: Option<u64>,
     /// Open this screen at once
     #[arg(long, value_enum, default_value_t = Opening::Title)]
     screen: Opening,
-    /// Start in the room, at this place in metres and degrees; more pitch is up
-    #[arg(long, value_name = "X,Z,YAW,PITCH", value_parser = start, allow_hyphen_values = true)]
+    /// Start in the room, at this place in metres and degrees; more pitch is up. Y is how high up
+    /// the feet are, for the upper floor of the factory
+    #[arg(long, value_name = "X,Z,YAW,PITCH[,Y]", value_parser = start, allow_hyphen_values = true)]
     start: Option<Start>,
     /// With --start or --screen room: keep aiming down the sights, to look at them
     #[arg(long)]
@@ -197,10 +199,17 @@ fn start(text: &str) -> Result<Start, String> {
         })
         .collect::<Result<_, _>>()?;
     match numbers[..] {
-        [x, z, yaw, pitch] if numbers.iter().all(|n| n.is_finite()) => {
-            Ok(Start { x, z, yaw, pitch })
+        [x, z, yaw, pitch, ref y @ ..] if y.len() < 2 && numbers.iter().all(|n| n.is_finite()) => {
+            let y = y.first().copied();
+            Ok(Start {
+                x,
+                z,
+                yaw,
+                pitch,
+                y,
+            })
         }
-        _ => Err("four numbers are needed: x, z, yaw and pitch".into()),
+        _ => Err("four numbers are needed: x, z, yaw and pitch, and perhaps y".into()),
     }
 }
 
@@ -291,7 +300,7 @@ impl Cli {
             let setup = Setup {
                 mode: "none",
                 map: self.map,
-                seed: self.seed,
+                seed: self.seed.unwrap_or(1),
                 kit,
                 pack: Some(pack),
                 chance: self.chance,
@@ -341,7 +350,19 @@ mod tests {
     fn reads_a_start() {
         let read = Cli::parse_from(["backup", "--start", "-1,2.5,-90,10"]).start;
         let (x, z, yaw, pitch) = (-1.0, 2.5, -90.0, 10.0);
-        assert_eq!(read, Some(Start { x, z, yaw, pitch }));
+        let y = None;
+        assert_eq!(
+            read,
+            Some(Start {
+                x,
+                z,
+                yaw,
+                pitch,
+                y
+            })
+        );
+        assert_eq!(start("1,2,3,4,5.5").map(|start| start.y), Ok(Some(5.5)));
+        assert!(start("1,2,3,4,5,6").is_err());
         assert!(start("1,2,3").is_err());
         assert!(start("1,2,3,nan").is_err());
     }

@@ -98,7 +98,7 @@ fn raids_can_be_entered_again_and_again() {
     let mut store = Store::unsaved();
     store.override_with(|settings| settings.master = 0.0);
     let stage = Stage::new(&app, store, Sheet::default(), Frames::new(None, None)).unwrap();
-    stage.show_new(&menu::new(&stage, &[Screen::Title], 1, Locker::unsaved().unwrap()).unwrap());
+    stage.show_new(&menu::new(&stage, &[Screen::Title], None, Locker::unsaved().unwrap()).unwrap());
     let ready = Ready {
         stage: stage.clone(),
         raids: 0,

@@ -24,7 +24,7 @@ pub const NAME: &str = "menu";
 const MONEY_AT: (f32, f32) = (152.0, 37.0);
 
 /// The menu with these screens open, the last on top.
-pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<Scene> {
+pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) -> Result<Scene> {
     // Said here if a file of theirs is broken.
     traders::open()?;
     maps::open()?;
@@ -62,7 +62,8 @@ pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<
 
 struct Menu {
     stage: Stage,
-    seed: u64,
+    /// For the levels of all raids, in place of one of its own for each.
+    seed: Option<u64>,
     pages: Pages,
     booth: Booth,
     locker: Locker,
@@ -106,14 +107,15 @@ impl Menu {
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
                 let pack = self.locker.taken_along(raid::ROOM);
+                let (chance, seed) = Uuid::new_v4().as_u64_pair();
                 let raid = pack.and_then(|pack| {
                     let setup = Setup {
                         mode: mode.name(),
-                        seed: self.seed,
+                        seed: self.seed.unwrap_or(seed),
                         map: Some(maps::Id::of_number(map)),
                         kit: self.locker.kit(),
                         pack: Some(pack),
-                        chance: Uuid::new_v4().as_u64_pair().0,
+                        chance,
                         waves: Some(0),
                         ..Setup::default()
                     };

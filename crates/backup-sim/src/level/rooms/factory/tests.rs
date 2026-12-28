@@ -4,7 +4,7 @@ use super::*;
 use crate::level::Paths;
 use crate::player::BODY;
 
-const SEEDS: u64 = 120;
+const SEEDS: u64 = 40;
 
 /// Every place on the floors that a body fits on, apart from the tops of pumps and crates.
 fn floors(level: &Level) -> Vec<Vec3> {

@@ -1,5 +1,6 @@
 //! The rooms at the two ends of the hall, and what stands in them.
 
+use super::catwalk::step_block;
 use super::{GROUND, LOW_CEILING, Span, UPPER, hollow};
 use crate::level::{Block, Level};
 
@@ -75,11 +76,15 @@ fn valves(level: &mut Level) {
 
 /// Up to the control room along the east wall, and a landing to the catwalk.
 fn stairwell(level: &mut Level) {
-    for step in 0..UPPER - GROUND {
+    let steps = UPPER - GROUND;
+    for step in 0..steps {
         let z = 54 - step * 2;
         let high = [114, GROUND + step + 1, z + 2];
-        level.fill([109, GROUND, z], high, Block::Concrete);
-        level.fill([109, GROUND + step, z], high, Block::Hazard);
+        level.fill(
+            [109, GROUND, z],
+            high,
+            step_block(step, steps, Block::Concrete),
+        );
     }
     level.fill([100, UPPER - 1, 40], [109, UPPER, 45], Block::Grating);
     level.fill([100, UPPER, 44], [109, UPPER + 2, 45], Block::Rail);

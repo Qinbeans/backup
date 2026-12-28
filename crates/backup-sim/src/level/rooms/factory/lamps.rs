@@ -7,8 +7,8 @@ use crate::utils::rng::Rng;
 /// How high the lamps hang in the hall.
 const HANG: i32 = 13;
 /// Of a hundred lamps, how many are dead and how many are dying.
-const DEAD: u32 = 22;
-const DYING: u32 = 14;
+const DEAD: u32 = 18;
+const DYING: u32 = 13;
 
 pub fn build(level: &mut Level, rng: &mut Rng) {
     use Block::{GreenLamp, SodiumLamp};
@@ -24,7 +24,8 @@ pub fn build(level: &mut Level, rng: &mut Rng) {
         (78, 22),
         (36, 65),
         (68, 65),
-        (94, 60),
+        (90, 51),
+        (25, 35),
     ] {
         let lamp = state(SodiumLamp, rng);
         hang(level, x, z, lamp);
@@ -57,9 +58,12 @@ pub fn build(level: &mut Level, rng: &mut Rng) {
         ([8, LOW_CEILING, 73], GreenLamp),
         ([106, LOW_CEILING, 21], GreenLamp),
         ([106, LOW_CEILING, 32], GreenLamp),
-        ([106, LOW_CEILING, 64], SodiumLamp),
+        ([102, LOW_CEILING, 65], SodiumLamp),
+        ([110, LOW_CEILING, 74], SodiumLamp),
         ([104, UPPER + 7, 50], SodiumLamp),
         ([104, UPPER + 7, 30], GreenLamp),
+        // Under the landing of the stairwell, for the foot of its stairs.
+        ([106, UPPER - 1, 43], SodiumLamp),
     ];
     for (at, lamp) in lamps {
         let lamp = state(lamp, rng);

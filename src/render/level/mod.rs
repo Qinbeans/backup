@@ -7,6 +7,7 @@ mod meshes;
 mod outdoors;
 mod shown;
 
+use std::collections::HashMap;
 use std::thread;
 
 use anyhow::Result;
@@ -104,12 +105,15 @@ fn all(level: &Level, lights: &Lights) -> Vec<(Cell, Meshes)> {
     all.retain(|(_, meshes)| !meshes.0.is_empty());
     all
 }
+/// The light at each corner and normal so far, as mostly four tiles share one.
+type Lit = HashMap<(Cell, Cell), [f32; 3]>;
 
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let high = std::array::from_fn(|axis| (low[axis] + CHUNK).min(level.size()[axis]));
     let mut meshes = Meshes::default();
+    let mut lit = Lit::new();
     for tile in tiles(low, high, |cell| Material::of(level.block(cell))) {
-        push(&mut meshes, &tile, lights);
+        push(&mut meshes, &tile, lights, &mut lit);
     }
     if level.has_sky && low[1] == 0 {
         outdoors::add(&mut meshes, level, lights, [low[0], low[2]]);
@@ -117,7 +121,7 @@ fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     meshes
 }
 
-fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights) {
+fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights, lit: &mut Lit) {
     let normal = tile.normal.map(|n| n as f32);
     let corners = tile
         .corners
@@ -128,7 +132,8 @@ fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights) {
         }
         let [x, y, z] = corners[i];
         let [nx, ny, nz] = normal;
-        let light = lights.at(Vec3::new(x, y, z), Vec3::new(nx, ny, nz));
+        let known = lit.entry((tile.corners[i], tile.normal));
+        let light = known.or_insert_with(|| lights.at(Vec3::new(x, y, z), Vec3::new(nx, ny, nz)));
         let open = [0.45, 0.65, 0.85, 1.0][usize::from(tile.openness[i])];
         light.map(|channel| to_color(channel * open))
     });
@@ -166,9 +171,9 @@ mod tests {
             }
         }
         let lights = Lights::of(&Level::filled([32, 32, 32], Block::Air), &Air::default());
-        let mut meshes = Meshes::default();
+        let (mut meshes, mut lit) = (Meshes::default(), Lit::new());
         for tile in tiles([0; 3], [32; 3], |c| Material::of(level.block(c))) {
-            push(&mut meshes, &tile, &lights);
+            push(&mut meshes, &tile, &lights, &mut lit);
         }
         assert_eq!(meshes.0.len(), 6);
         assert!(

@@ -28,7 +28,7 @@ const LIMPS: f32 = 0.4;
 /// helps, and one step does not.
 const LUNGES: f32 = 0.35;
 /// It goes to the nearest to the player of so many places to look for them.
-const LOOKS_IN: u32 = 3;
+const LOOKS_IN: u32 = 5;
 /// How fast it falls, in metres a second.
 const FALLS: f32 = 8.0;
 
