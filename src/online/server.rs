@@ -1,7 +1,7 @@
 //! Asking the server.
 
-use std::cell::RefCell;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
@@ -41,14 +41,22 @@ fn here(error: anyhow::Error) -> Failed {
     Failed::Later(format!("{error:#}"))
 }
 
+/// What everybody has who talks to the server as the same player.
+type Shared<T> = Arc<Mutex<T>>;
+
+fn lock<T>(shared: &Shared<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Who the player is there.
+#[derive(Clone)]
 pub enum Who {
     /// Whoever has an account of this computer alone, in this file.
     Here { path: PathBuf, known: Option<Known> },
     /// Whoever has signed in with the launcher, for as long as the session lasts.
     SignedIn {
-        launcher: Launcher,
-        session: RefCell<Option<(Session, Instant)>>,
+        launcher: Shared<Launcher>,
+        session: Shared<Option<(Session, Instant)>>,
     },
 }
 
@@ -59,7 +67,8 @@ impl Who {
     }
 
     pub fn signed_in(launcher: Launcher) -> Self {
-        let session = RefCell::default();
+        let launcher = Arc::new(Mutex::new(launcher));
+        let session = Arc::default();
         Self::SignedIn { launcher, session }
     }
 
@@ -67,7 +76,7 @@ impl Who {
         match self {
             Self::Here { known, .. } => known.as_ref().map(|known| known.token.clone()),
             Self::SignedIn { session, .. } => {
-                let session = session.borrow();
+                let session = lock(session);
                 session.as_ref().map(|(session, _)| session.token.clone())
             }
         }
@@ -78,7 +87,7 @@ impl Who {
         match self {
             Self::Here { .. } => false,
             Self::SignedIn { session, .. } => {
-                session.take();
+                lock(session).take();
                 true
             }
         }
@@ -91,6 +100,7 @@ fn lasts((session, since): &(Session, Instant)) -> bool {
     since.elapsed() + EARLY.min(all / 2) < all
 }
 
+#[derive(Clone)]
 pub struct Server {
     address: String,
     agent: Agent,
@@ -182,10 +192,11 @@ impl Server {
                 Ok(())
             }
             Who::SignedIn { launcher, session } => {
-                let session = session.get_mut();
-                if !session.as_ref().is_some_and(lasts) {
-                    let new = launcher.session().map(|new| (new, Instant::now()));
-                    *session = Some(new.ok_or(Failed::Later("no session".into()))?);
+                // The old one can still be used while the launcher takes its time.
+                if !lock(session).as_ref().is_some_and(lasts) {
+                    let new = lock(launcher).session().map(|new| (new, Instant::now()));
+                    let new = new.ok_or(Failed::Later("the launcher has no session".into()))?;
+                    *lock(session) = Some(new);
                 }
                 Ok(())
             }
