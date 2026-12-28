@@ -64,6 +64,7 @@ impl Beams {
         let Some(laser) = laser else { return };
         let look = Look {
             fog_range: [1000.0, 2000.0],
+            mist: [0.0; 3],
             ..*look
         };
         self.shader.apply(&look, manager);

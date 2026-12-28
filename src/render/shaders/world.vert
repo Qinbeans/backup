@@ -9,6 +9,7 @@ uniform vec2 screen;  // the small picture's size
 uniform mat4 matModel;
 uniform vec3 glowAt;    // a light that is not always there, in metres
 uniform vec3 glowColor; // and how strong it is; black is none
+uniform float time;    // in seconds, for what flows
 uniform float wobble; // the grid vertices snap to, in its pixels; 0 is off
 
 // Two tiles that share a corner have to put it in exactly the same place.
@@ -30,10 +31,15 @@ void main() {
     }
     gl_Position = at;
     light = vertexColor;
-    uv = vertexTexCoord;
-    flatUv = vertexTexCoord;
     depth = at.w;
     place = (matModel * vec4(vertexPosition, 1.0)).xyz;
+    uv = vertexTexCoord;
+    // Water drifts, and sways a few texels to and fro. It has no alpha to tell it by.
+    if (vertexColor.a < 0.5) {
+        vec2 sway = sin(place.zx * 1.3 + time * vec2(0.9, 0.7));
+        uv += time * vec2(0.012, 0.02) + sway * 0.045;
+    }
+    flatUv = uv;
     vec3 away = glowAt - place;
     glow = glowColor / (1.0 + dot(away, away) * 0.5);
 }

@@ -2,6 +2,7 @@
 //! It is drawn from the same blocks that stop bodies and shots, and stays within about a
 //! third of a metre of them. Shots and sight are stopped by trees exactly as they are drawn.
 
+mod beyond;
 mod faces;
 mod fences;
 mod ground;
@@ -12,6 +13,7 @@ use backup_sim::level::Level;
 
 use super::meshes::Meshes;
 use super::{CHUNK, Lights};
+pub(super) use beyond::beyond;
 use faces::Faces;
 pub use ground::lift;
 pub use sky::Sky;

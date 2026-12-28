@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the textures of the Forest into packs/core/textures, like generate.py does for rooms.
+"""Draws the textures of the Forest and of the Dam into packs/core/textures, like generate.py does for rooms.
 
     python3 tools/textures/outdoors.py
 """
@@ -19,6 +19,10 @@ BARK = [(26, 19, 15), (40, 30, 23), (56, 43, 33), (73, 57, 44), (92, 74, 58)]
 CUT = [(96, 70, 42), (124, 94, 58), (150, 118, 76), (172, 140, 94)]
 NEEDLES = [(12, 24, 18), (20, 36, 25), (30, 51, 34), (42, 67, 42), (58, 84, 52)]
 BOARDS = [(44, 34, 26), (64, 50, 37), (82, 65, 47), (98, 79, 58), (114, 94, 70)]
+
+SAND = [(84, 74, 58), (102, 91, 71), (118, 106, 84), (134, 121, 97), (152, 139, 113)]
+TAR = [(26, 27, 29), (36, 37, 40), (47, 48, 51), (58, 59, 61), (74, 74, 75)]
+PAINT = [(96, 88, 58), (126, 116, 78), (152, 142, 100)]
 
 
 def earth(rng, size):
@@ -83,6 +87,47 @@ def water(rng, size):
         ridge = 1 - abs(small(x, y) - big(y, x)) * 9
         v = 0.15 + 0.35 * big(x, y) + 0.15 * tiny(x, y)
         return ramp(WATER, v + (0.45 * ridge if ridge > 0.2 else 0))
+
+    return pixel
+
+
+def sand(rng, size):
+    """Low ripples, and a few small stones."""
+    big, small = noise(rng, size, 16), noise(rng, size, 4)
+    stones = {(rng.randrange(size), rng.randrange(size)) for _ in range(26)}
+
+    def pixel(x, y):
+        ripple = (y + int(5 * big(x, y))) % 8
+        v = 0.3 + 0.25 * big(x, y) + 0.2 * small(x, y) + (0.16 if ripple < 2 else 0) + 0.08 * rng.random()
+        if (x, y) in stones:
+            v = 0.02
+        return ramp(SAND, v)
+
+    return pixel
+
+
+def asphalt(rng, size):
+    """Worn, with cracks and patches."""
+    big, small, tiny = noise(rng, size, 32), noise(rng, size, 8), noise(rng, size, 4)
+
+    def pixel(x, y):
+        v = 0.2 + 0.3 * big(x, y) + 0.15 * small(x, y) + 0.3 * rng.random()
+        if abs(small(x, y) - big(y, x)) < 0.02 and tiny(x, y) > 0.3:
+            v = 0
+        return ramp(TAR, v)
+
+    return pixel
+
+
+def road_line(rng, size):
+    """The same with a dash. The block it is on is the first quarter of it."""
+    tar, worn = asphalt(rng, size), noise(rng, size, 4)
+
+    def pixel(x, y):
+        below = tar(x, y)
+        if 5 <= y < 10 and x < 40 and worn(x, y) < 0.72:
+            return ramp(PAINT, 0.2 + 0.7 * worn(y, x))
+        return below
 
     return pixel
 
@@ -190,6 +235,9 @@ def main():
         (stump, 16),
         (needles, 32),
         (planks, 64),
+        (sand, 64),
+        (asphalt, 64),
+        (road_line, 64),
     ]
     for draw, size in pictures:
         png(OUT / f"{draw.__name__}.png", size, draw(random.Random(draw.__name__), size))
