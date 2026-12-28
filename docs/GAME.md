@@ -62,7 +62,8 @@ to 10.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
   T looks the gun over, one side and then the other. Aiming or firing breaks off either one
-  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position. Each
+  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
+  gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
   gun has the ones that the real one has, safe included, and begins in the first that fires.
 - **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
   out faster than a shotgun, and changing your mind halfway brings the first one back.
@@ -452,12 +453,14 @@ smoothly: only firing and characters step.
 | What | Moves | Made as |
 | --- | --- | --- |
 | Guns | Slide or pump, trigger, magazine, ejected casing | Clips: fire, fire the last round, reload, reload from empty, check magazine, draw, put away |
-| Your hands | Holding, reloading, bandaging, searching, opening the secured container | Clips, matched to the gun's |
+| Your hands | Holding, reloading, turning the selector; later bandaging, searching, opening the secured container | Code: a pose for each thing held, that follows the gun's own clips |
 | Gun sway, recoil, walking bob, leaning | The whole gun | Code, so it answers to injuries, weight and tiredness |
 | Enemies | Idle, walk, run, notice, wind-up, attack, hurt by limb, die | Clips, with the head turned by code towards what it hears |
 | Other players | Walk, crouch, lean, aim, reload, heal, die | Clips, upper and lower body apart |
 | World | Lift, shutters, vents, fans, lamps | Clips |
 
+- **Your arms look like everybody's:** as blocky as the bandits, in the same overalls. Hands are bare
+  until one puts gloves on (to come).
 - **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
   the warning. A limp shows which leg to finish.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and

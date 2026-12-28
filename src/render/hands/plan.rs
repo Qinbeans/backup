@@ -5,7 +5,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::motion::{self, Belongs};
 use crate::content::kit;
-use crate::content::models::Shape;
+use crate::content::models::{Piece, Shape};
 use crate::content::pack::{Dot, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
 
@@ -43,6 +43,12 @@ pub struct Plan {
     pub at_eye: Vec3,
     /// Its own middle, from the grip.
     pub middle: Vec3,
+    /// What the other hand takes to load it, each with its piece and in metres from the grip:
+    /// the magazine by its lower end, and what closes the gun from above.
+    pub magazine: Option<(usize, Vec3)>,
+    pub slide: Option<(usize, Vec3)>,
+    /// Where shells go in, from below.
+    pub gate: Option<Vec3>,
 }
 
 impl Plan {
@@ -80,6 +86,25 @@ impl Plan {
             });
         }
         let middle = shape.size.map(|n| n as f32 / 2.0);
+        let hold = |name: &str, spot: &dyn Fn(&Piece) -> [f32; 3]| {
+            let piece = shape.pieces.iter().position(|piece| piece.name == name)?;
+            let of = &shape.pieces[piece];
+            let is_there = of.model.size() != [0; 3];
+            is_there.then(|| (piece, metres(minus(spot(of), grip))))
+        };
+        let magazine = hold("magazine", &lower_end);
+        // Other guns are closed by something at their side, and a hand comes over them too.
+        let over = |piece: &Piece| {
+            let z = piece.at[2] as f32 + piece.model.size()[2] as f32 / 2.0;
+            let top = surface(&shape, grip[0], z, true);
+            [grip[0], top.unwrap_or(grip[1]), z]
+        };
+        let slide = hold("slide", &back_of_top)
+            .or_else(|| hold("charging_handle", &over))
+            .or_else(|| hold("bolt", &over));
+        let port = need("port")?[2];
+        let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
+        let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
         Ok(Self {
             dot: items.values().find_map(|item| item.dot),
             shines: shines.collect(),
@@ -91,6 +116,9 @@ impl Plan {
             at_hip: Vec3::new(right, up, back),
             at_eye: metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye),
             middle: metres(minus(middle, grip)),
+            magazine,
+            slide,
+            gate,
             parts,
             shape,
         })
@@ -121,6 +149,51 @@ impl Plan {
         let grip = self.shape.point("grip").unwrap_or_default();
         Some(metres(minus(self.shape.point(name)?, grip)))
     }
+}
+
+/// The middle of the lowest layers of a piece, in the whole gun. A magazine leans.
+fn lower_end(piece: &Piece) -> [f32; 3] {
+    const LAYERS: i32 = 3;
+    let mut ends = [[i32::MAX; 3], [i32::MIN; 3]];
+    let [wide, _, long] = piece.model.size();
+    let cells = (0..LAYERS).flat_map(|y| (0..wide).map(move |x| (x, y)));
+    let cells = cells.flat_map(|(x, y)| (0..long).map(move |z| [x, y, z]));
+    for cell in cells.filter(|cell| piece.model.at(*cell).is_some()) {
+        for (i, n) in cell.into_iter().enumerate() {
+            ends[0][i] = ends[0][i].min(n);
+            ends[1][i] = ends[1][i].max(n + 1);
+        }
+    }
+    let middle = |i: usize| (ends[0][i] + ends[1][i]) as f32 / 2.0;
+    let [x, y, z] = piece.at.map(|n| n as f32);
+    [x + middle(0), y, z + middle(2)]
+}
+
+/// How high the highest or the lowest voxel of a gun is here, if there is any.
+fn surface(shape: &Shape, x: f32, z: f32, top: bool) -> Option<f32> {
+    let heights = shape.pieces.iter().flat_map(|piece| {
+        let [px, py, pz] = piece.at;
+        let filled = move |y: &i32| {
+            let cell = [x as i32 - px, *y, z as i32 - pz];
+            piece.model.at(cell).is_some()
+        };
+        let filled = (0..piece.model.size()[1]).filter(filled);
+        filled.map(move |y| y + py)
+    });
+    let height = if top {
+        heights.max().map(|y| y + 1)
+    } else {
+        heights.min()
+    };
+    height.map(|y| y as f32)
+}
+
+/// Where a hand that comes from above takes a slide: as wide as a hand from its back end.
+fn back_of_top(piece: &Piece) -> [f32; 3] {
+    const FROM_BACK: f32 = 16.0;
+    let ([x, y, z], [wide, high, long]) = (piece.at, piece.model.size());
+    let middle = x as f32 + wide as f32 / 2.0;
+    [middle, (y + high) as f32, (z + long) as f32 - FROM_BACK]
 }
 
 fn metres(voxels: [f32; 3]) -> Vec3 {

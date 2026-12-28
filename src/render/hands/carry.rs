@@ -69,6 +69,22 @@ const BACK: f32 = SETTLES as f32 * STEP;
 /// Seconds in which a magazine that is let go of is out of sight, or one that was taken out
 /// to change it is back in.
 const DROPS: f32 = 0.22;
+/// The piece that a selector turns, and the clip that says how: it is at each position after
+/// as many seconds as that has as its number.
+pub const SELECTOR: &str = "selector";
+/// Seconds in which the lever goes from any position to the next, how long the thumb takes
+/// in all, and when the lever begins to move.
+const TURNS_IN: f32 = 0.09;
+const SWITCHES_IN: f32 = 0.44;
+const TURNS_AFTER: f32 = 0.17;
+/// Seconds in which a gun comes up for that, and goes down again.
+const LOWERS_IN: f32 = 0.18;
+/// How far a gun comes up at the hip meanwhile, in metres, and how far its muzzle goes up and
+/// to the left and its top to the left, in degrees, so that one sees the lever; and how much
+/// of that is left at the eye.
+const SWITCHED: Vec3 = Vec3::new(-0.005, 0.070, -0.060);
+const SWITCHED_TURN: [f32; 3] = [6.0, 30.0, -10.0];
+const SWITCHED_AIMED: f32 = 0.12;
 
 /// What there is to know about a moment.
 #[derive(Clone, Copy, Debug)]
@@ -113,6 +129,8 @@ pub struct Carried {
     pub placed: Vec<Placed>,
     /// The magazine that can be seen, if there is any.
     pub magazine: Option<Magazine>,
+    /// How much of turning the selector is done, from 0 to 1, if that is what the thumb does.
+    pub switching: Option<f32>,
 }
 
 /// Remembers what was shown last, to go on from there.
@@ -125,6 +143,50 @@ pub struct Carry {
     /// The magazine that was on its way in when that was broken off, and the seconds for
     /// which it can still be seen going away.
     dropped: Option<(Magazine, f32)>,
+    lever: Lever,
+}
+
+/// The selector's lever, as it is shown.
+#[derive(Clone, Copy, Debug, Default)]
+struct Lever {
+    /// The position it was asked to be in last. None if nobody has seen it yet.
+    to: Option<usize>,
+    from: f32,
+    /// Seconds since it was asked to.
+    since: f32,
+    /// How far the gun is up for it, from 0 to 1.
+    up: f32,
+}
+
+impl Lever {
+    fn follow(&mut self, position: usize, delta: f32) {
+        self.since += delta;
+        let rises = self.since < SWITCHES_IN - LOWERS_IN;
+        let way = if rises { delta } else { -delta };
+        self.up = (self.up + way / LOWERS_IN).clamp(0.0, 1.0);
+        if self.to != Some(position) {
+            let seen = self.to.is_some();
+            let at = self.at();
+            *self = Self {
+                to: Some(position),
+                from: if seen { at } else { position as f32 },
+                since: if seen { 0.0 } else { SWITCHES_IN },
+                up: self.up,
+            };
+        }
+    }
+
+    /// Between which positions it is.
+    fn at(&self) -> f32 {
+        let to = self.to.unwrap_or(0) as f32;
+        let part = eased((self.since - TURNS_AFTER) / TURNS_IN);
+        self.from + (to - self.from) * part
+    }
+
+    fn done(&self) -> Option<f32> {
+        let done = self.since / SWITCHES_IN;
+        (self.to.is_some() && done < 1.0).then_some(done)
+    }
 }
 
 impl Carry {
@@ -152,11 +214,18 @@ impl Carry {
             self.stance = stance;
         }
         let gun = self.gun.follow(wanted, delta);
+        self.lever.follow(now.motion.position, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
+        let switching = self.lever.done();
+        let mut held = jolted(plan, now, gun);
+        let much = eased(self.lever.up) * (1.0 + (SWITCHED_AIMED - 1.0) * now.aimed);
+        held.turn = held.turn.then(turned(SWITCHED_TURN, much));
+        held.by += SWITCHED * much;
         Carried {
-            held: jolted(plan, now, gun),
+            held,
             placed,
             magazine,
+            switching,
         }
     }
 
@@ -196,6 +265,12 @@ impl Carry {
             }
             *wanted = blend.follow(*wanted, delta);
         }
+        let turns = shape.clip(SELECTOR).ok();
+        let lever = turns.and_then(|clip| clip.moved(SELECTOR, self.lever.at()));
+        let piece = shape.pieces.iter().position(|piece| piece.name == SELECTOR);
+        if let (Some(piece), Some(lever)) = (piece, lever) {
+            wanted[piece] = lever;
+        }
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));
@@ -213,7 +288,7 @@ fn stance(stage: Option<Stage>, animated: bool) -> Stance {
 }
 
 /// Slow to start and to stop.
-fn eased(part: f32) -> f32 {
+pub fn eased(part: f32) -> f32 {
     let part = part.clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }

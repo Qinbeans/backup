@@ -28,6 +28,8 @@ pub struct Motion {
     clip: Option<Moment>,
     /// The one that can be seen, if there is any.
     pub magazine: Option<Magazine>,
+    /// The number of the position that the selector is in.
+    pub position: usize,
 }
 
 /// A moment in a clip.
@@ -65,6 +67,7 @@ impl Motion {
                 .and_then(|(stage, part)| handling(stage, part, open))
                 .or_else(|| firing(fired?)),
             magazine: hands.magazine(),
+            position: hands.position(),
         }
     }
 
@@ -283,6 +286,7 @@ mod tests {
                 open: last,
                 clip: firing((steps, last)),
                 magazine: None,
+                position: 0,
             })
         };
         let near = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{a} {b}");
@@ -315,6 +319,7 @@ mod tests {
                     when: When::Between(None, Some(to), part),
                 }),
                 magazine: None,
+                position: 0,
             })
         };
         assert_eq!((at(MAGAZINE_OUT, 1.0), at(MAGAZINE_IN, 1.0)), (16.0, 16.0));

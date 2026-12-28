@@ -68,18 +68,23 @@ impl Effects {
             }),
             Event::ModeChanged { mode } => self.say(words::mode(mode)),
             // Nothing at all would look like a fault.
-            Event::Refused { why } => self.say(match why {
-                Why::NoWeapon => "No weapon",
-                Why::Incomplete => "A part is missing",
-                Why::OnSafe => "On safe",
-                Why::Empty => "Empty",
-                Why::NoMagazine => "No magazine",
-                Why::SlideBack => "Not loaded",
-                Why::Reloading => "Reloading",
-                Why::Full => "Full",
-                Why::NoSpare => "No spare magazine",
-                Why::NoShells => "No shells",
-            }),
+            Event::Refused { why } => {
+                if why == Why::OnSafe {
+                    self.nudged = (NUDGING, -0.3);
+                }
+                self.say(match why {
+                    Why::NoWeapon => "No weapon",
+                    Why::Incomplete => "A part is missing",
+                    Why::OnSafe => "On safe",
+                    Why::Empty => "Empty",
+                    Why::NoMagazine => "No magazine",
+                    Why::SlideBack => "Not loaded",
+                    Why::Reloading => "Reloading",
+                    Why::Full => "Full",
+                    Why::NoSpare => "No spare magazine",
+                    Why::NoShells => "No shells",
+                })
+            }
             Event::PortalOpened => self.say("A way out has opened"),
             Event::WaveComes { number } => self.say(match number {
                 1 => "Wave 1",
