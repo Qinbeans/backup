@@ -3,6 +3,7 @@
   "id": "hunter",
   "name": "Hunter",
   "experience": 100,
+  "faction": "hunters",
   "model": "hunter/hunter.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,

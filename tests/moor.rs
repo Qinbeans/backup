@@ -14,6 +14,7 @@ use backup_sim::player::{BODY, Posture};
 use backup_sim::protocol::{Command, Did, Event};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
+use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 
 /// Nothing gets through this, for whoever has to see all of it.
@@ -104,7 +105,11 @@ impl Player {
         }
         if goes && self.goal.is_none_or(|goal| self.away(goal) < 3.0) {
             let places = &self.raid.level().arrivals.places;
-            self.goal = Some(places[(step as usize * 13 + 7) % places.len()]);
+            // A small level names none, or only a few that enemies come from.
+            self.goal = match places.is_empty() {
+                true => self.ways.anywhere(&mut Rng::new(step)),
+                false => Some(places[(step as usize * 13 + 7) % places.len()]),
+            };
         }
         let goal = self.goal.filter(|_| goes);
         self.step(goal, Posture::Standing, step % 900 < 400)
@@ -448,7 +453,7 @@ fn how_the_hunt_goes() {
                     Some(one.kind().stalks?.role)
                 };
                 for event in &events {
-                    if let Event::FriendlyFire { .. } = event {
+                    if let Event::Crossfire { .. } = event {
                         friends += 1;
                     }
                     if let Event::Hurt { .. } = event {
@@ -517,4 +522,104 @@ fn how_long_a_step_takes() {
             all[all.len() - 1]
         );
     }
+}
+
+/// What there is to see and hear of fights between factions, beside the same raids without any. `MAP`
+/// is the only map then. The time of a step is only right with `ALONE`, one raid after the other.
+#[test]
+#[ignore = "only prints numbers"]
+fn how_factions_fight() {
+    let ways = [
+        ("moor", true),
+        ("forest", true),
+        ("dam", true),
+        ("factory", true),
+    ];
+    let mut all = Vec::new();
+    for (map, goes) in ways {
+        if std::env::var("MAP").is_ok_and(|only| only != map) {
+            continue;
+        }
+        let chances = 4;
+        for chance in 0..chances {
+            for fights in [true, false] {
+                let raid = move || faction_raid(map, goes, chance, fights);
+                match std::env::var("ALONE") {
+                    Ok(_) => println!("{}", raid()),
+                    Err(_) => all.push(std::thread::spawn(raid)),
+                }
+            }
+        }
+    }
+    for one in all {
+        println!("{}", one.join().unwrap());
+    }
+}
+
+fn faction_raid(map: &str, goes: bool, chance: u64, fights: bool) -> String {
+    use backup_sim::enemies::Foe;
+    let mut player = Player::new(map, chance, 0);
+    if !fights {
+        player.raid = raid_without_factions(map, chance, &player.kit);
+    }
+    // Whoever shoots at all in sight, and always hits, leaves nobody for the others.
+    let within = if map == "moor" { 60.0 } else { 6.0 };
+    let minutes = 6;
+    let (mut own, mut others, mut hurt, mut crossed) = (0, 0, 0, 0);
+    let (mut busy, mut near, mut begun, mut last) = (0, 0, 0, 0u32);
+    let mut waves = 0;
+    let steps = STEP_RATE * 60 * minutes;
+    let since = Instant::now();
+    for step in 0..steps {
+        for event in player.fight(within, goes) {
+            match event {
+                Event::Wounded { wound, .. } if wound.killed => own += 1,
+                Event::Crossfire { wound, .. } => {
+                    crossed += 1;
+                    others += u32::from(wound.killed);
+                }
+                Event::Hurt { .. } => hurt += 1,
+                Event::WaveComes { .. } => waves += 1,
+                _ => {}
+            }
+        }
+        let now = player.raid.state();
+        let mut fighting = now
+            .enemies
+            .iter()
+            .flatten()
+            .filter(|one| !one.is_dead() && one.foe() != Foe::Player)
+            .map(|one| player.away(one.position))
+            .fold(f32::MAX, f32::min);
+        if fighting == f32::MAX {
+            fighting = 9999.0
+        } else {
+            if step > last + STEP_RATE * 5 || last == 0 {
+                begun += 1;
+            }
+            last = step;
+            busy += 1;
+        }
+        near += u32::from(fighting < 80.0);
+    }
+    let share = |n: u32| n * 100 / steps;
+    format!(
+        "{map:8} goes {goes:5} {chance} factions {fights:5}: waves {waves}, player killed {own}, others {others} \
+         ({crossed} hits), hurt {hurt}, fights {begun}, busy {}%, within 80 m {}%, step {:.3} ms",
+        share(busy),
+        share(near),
+        since.elapsed().as_secs_f32() * 1000.0 / steps as f32
+    )
+}
+
+fn raid_without_factions(map: &str, chance: u64, kit: &Kit) -> Raid {
+    let maps = maps::open().unwrap();
+    let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+    let cast = Cast::of_raid(&map.raid().unwrap(), 0, chance).unwrap();
+    let mut kinds = cast.kinds().unwrap();
+    for kind in &mut kinds {
+        kind.faction = None;
+    }
+    let raid = Raid::new(map.build(chance).unwrap(), chance, &kit.rules().unwrap());
+    cast.ends(raid.with_waves(cast.waves(&kinds)), &kinds)
 }

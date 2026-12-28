@@ -231,8 +231,8 @@ fn how_often_friends_are_hit() {
                 "{map} {chance}: {} shots and bursts of fire, {} hit the player, {} a friend, {} killed one",
                 count(|e| matches!(e, Event::Enemy { did: Did::Fired | Did::Sprayed, .. })),
                 count(|e| matches!(e, Event::Hurt { .. })),
-                count(|e| matches!(e, Event::FriendlyFire { .. })),
-                count(|e| matches!(e, Event::FriendlyFire { wound, .. } if wound.killed)),
+                count(|e| matches!(e, Event::Crossfire { .. })),
+                count(|e| matches!(e, Event::Crossfire { wound, .. } if wound.killed)),
             );
         })
     });

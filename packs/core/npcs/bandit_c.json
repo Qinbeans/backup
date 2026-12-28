@@ -3,6 +3,7 @@
   "id": "bandit_c",
   "name": "Bandit",
   "experience": 30,
+  "faction": "bandits",
   "model": "bandit/bandit.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,

@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{self, Charge, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks};
+use backup_sim::enemies::{
+    self, Charge, Faction, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks,
+};
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
 use backup_sim::player::Loading;
@@ -35,6 +37,9 @@ pub struct Npc {
     /// Beside this file, and several can share one. Its point `feet` is on the floor between
     /// its feet, and `hand` where it holds things. See [`crate::render::creature`] for its hands.
     model: String,
+    /// Those whom it stands together with, against everybody of the other factions.
+    #[serde(default)]
+    faction: Option<Side>,
     /// The folder of its sounds, beside this file.
     sounds: String,
     /// The edge of a voxel, in metres.
@@ -70,6 +75,14 @@ pub struct Npc {
     attack: Attack,
     /// If it hunts the player over a large level.
     hunts: Option<Hunts>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Side {
+    Bandits,
+    Raiders,
+    Hunters,
 }
 
 /// Something that it has with it.
@@ -601,7 +614,13 @@ impl Npc {
                 reloads,
             });
         }
+        let noise = round.map_or(0, |round| round.noise);
         Ok(Kind {
+            faction: self.faction.map(|side| match side {
+                Side::Bandits => Faction::Bandits,
+                Side::Raiders => Faction::Raiders,
+                Side::Hunters => Faction::Hunters,
+            }),
             stalks,
             body: Body {
                 half_width: self.moves.half_width,
@@ -631,6 +650,8 @@ impl Npc {
                 hits: self.attack.hits,
                 shots: self.attack.shots,
                 between: steps(self.attack.between_ms),
+                noise,
+                is_muffled: round.is_some_and(|round| round.muffled),
                 spray: self.attack.sprays.map(|sprays| Spray {
                     reach: sprays.reach,
                     lasts: steps(sprays.lasts_ms),

@@ -8,11 +8,11 @@ mod trail;
 
 pub use trail::Trail;
 
-use super::behaviour::{Around, Blow, aim};
-use super::{Enemy, Mood};
+use super::behaviour::{Around, Blow};
+use super::{Enemy, Mood, Whom};
 use crate::health::Region;
 use crate::level::BLOCK_SIZE;
-use crate::player::{EYE_HEIGHT, Player};
+use crate::player::EYE_HEIGHT;
 use crate::protocol::{Did, Event};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -60,6 +60,8 @@ const STILL: f32 = 0.45;
 /// How far off the place is where they believe a shot to have come from, as a part of how far away
 /// it was.
 const UNSURE: f32 = 0.07;
+/// How many times as far off it is if the shot was muffled.
+const MUFFLED: f32 = 3.0;
 /// The share of the first shots from a place that hit, in percent.
 const FIRST: [u32; 3] = [30, 70, 100];
 /// A shot does not hit whoever is this far from where it was meant to, in metres.
@@ -158,8 +160,20 @@ impl Stalk {
         last.into_iter().chain(small).chain(bullet)
     }
 
+    /// Somebody else is on their mind now, who was there when they learned of them.
+    pub(super) fn turn_to(&mut self, at: Vec3) {
+        (self.sure, self.sees) = (HEARD, false);
+        (self.shots, self.tried) = (0, 0);
+        self.learn(at);
+    }
+
+    /// Nobody is any more.
+    pub(super) fn forget(&mut self) {
+        (self.sure, self.sees, self.age) = (0, false, u16::MAX);
+    }
+
     /// Whether they see somebody and are sure of it.
-    fn knows(&self) -> bool {
+    pub(super) fn knows(&self) -> bool {
         self.sees && self.sure >= SURE
     }
 
@@ -168,7 +182,7 @@ impl Stalk {
     }
 
     /// Whether they have learned something in the last so many seconds.
-    fn is_fresh(&self, seconds: u32) -> bool {
+    pub(super) fn is_fresh(&self, seconds: u32) -> bool {
         u32::from(self.age) < seconds * STEP_RATE
     }
 }
@@ -193,19 +207,19 @@ impl Enemy {
         &mut self,
         stalks: &Stalks,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         let mut rng = self.chances(around);
         self.stalk.age = self.stalk.age.saturating_add(1);
-        let blow = self.arrives(around, player, &mut rng, events);
-        self.take_notice(stalks, around, player, &mut rng, events);
-        if player.health.is_dead() && !matches!(self.mood, Mood::Standing | Mood::Roaming) {
+        let blow = self.arrives(around, whom, &mut rng, events);
+        self.take_notice(stalks, around, whom, &mut rng, events);
+        if whom.is_dead && !matches!(self.mood, Mood::Standing | Mood::Roaming) {
             self.become_(Mood::Standing);
         }
         match stalks.role {
-            Role::Sniper => self.lie_in_wait(stalks, around, player, &mut rng, events),
-            Role::Hunter => self.hunt_down(stalks, around, player, &mut rng, events),
+            Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
+            Role::Hunter => self.hunt_down(stalks, around, whom, &mut rng, events),
         }
         blow
     }
@@ -215,34 +229,33 @@ impl Enemy {
         &mut self,
         stalks: &Stalks,
         around: &Around,
-        player: &Player,
+        whom: &Whom,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) {
         self.stalk.is_hit = std::mem::take(&mut self.knows) > 0;
-        if player.health.is_dead() {
+        if whom.is_dead {
             (self.stalk.sees, self.stalk.sure) = (false, 0);
             return;
         }
         if self.stalk.is_hit {
-            self.stalk.learn(player.position);
+            self.stalk.learn(whom.position);
             self.stalk.sure = SURE;
         }
-        let away = (player.position - self.position).length();
-        let far = |noise: u8| f32::from(noise) * f32::from(stalks.hears_shots) / 100.0;
-        let is_shot =
-            |event: &Event| matches!(event, Event::Fired { noise, .. } if away <= far(*noise));
-        if events.iter().any(is_shot) || self.hears(player, events) {
-            let off = away * UNSURE;
+        let away = (whom.position - self.position).length();
+        let shot = self.hears_shot(whom, events);
+        if shot.is_some() || self.hears(whom, events) {
+            let is_muffled = shot.is_some_and(|(_, is_muffled)| is_muffled);
+            let off = away * UNSURE * if is_muffled { MUFFLED } else { 1.0 };
             let mut aside = || (rng.below(201) as f32 / 100.0 - 1.0) * off;
-            let at = player.position + Vec3::new(aside(), 0.0, aside());
+            let at = whom.position + Vec3::new(aside(), 0.0, aside());
             self.stalk.learn(at);
             self.stalk.sure = self.stalk.sure.max(HEARD);
         }
         if (around.step + u64::from(self.number)) % LOOKS != 0 {
             return;
         }
-        self.stalk.sees = self.sees(around.level, player);
+        self.stalk.sees = self.sees(around.level, whom);
         if !self.stalk.sees {
             let less = SURE * LOOKS as u16 / FORGETS;
             self.stalk.sure = self.stalk.sure.saturating_sub(less.max(1));
@@ -250,20 +263,20 @@ impl Enemy {
         }
         let was_sure = self.stalk.sure >= SURE;
         if !was_sure {
-            let speed = player.velocity.length();
+            let speed = whom.velocity.length();
             let moves = match speed {
                 speed if speed < 0.3 => STILL,
                 speed if speed > 4.0 => RUNS,
                 _ => 1.0,
             };
-            let shows = player.shows();
+            let shows = whom.shows;
             let takes = f32::from(stalks.notices) * (AT_ONCE + away / 100.0 * (1.0 - AT_ONCE))
                 / (moves * shows * shows);
             let more = f32::from(SURE) * LOOKS as f32 / takes.max(1.0);
             self.stalk.sure = (self.stalk.sure + more.min(f32::from(SURE)) as u16 + 1).min(SURE);
         }
         if self.stalk.sure >= SURE {
-            self.stalk.learn(player.position);
+            self.stalk.learn(whom.position);
             if !was_sure {
                 let (who, at, did) = (self.number, self.position, Did::Noticed);
                 events.push(Event::Enemy { who, at, did });
@@ -272,8 +285,8 @@ impl Enemy {
     }
 
     /// How long they aim from where they are.
-    fn aims(&self, player: &Player) -> u16 {
-        let far = (player.position - self.position).length() / self.kind.attack.reach;
+    fn aims(&self, whom: &Whom) -> u16 {
+        let far = (whom.position - self.position).length() / self.kind.attack.reach;
         let part = QUICKLY + (1.0 - QUICKLY) * far.min(1.0);
         // They have seen where the last one went.
         let again = if self.stalk.shots > 0 { 0.7 } else { 1.0 };
@@ -281,16 +294,16 @@ impl Enemy {
     }
 
     /// Fire at where somebody will be when it gets there.
-    fn fire(&mut self, stalks: &Stalks, player: &Player, rng: &mut Rng, events: &mut Vec<Event>) {
+    fn fire(&mut self, stalks: &Stalks, whom: &Whom, rng: &mut Rng, events: &mut Vec<Event>) {
         let from = self.muzzle();
-        let to = aim(player);
+        let to = whom.chest;
         let far = (to - from).length();
         let flies = far / f32::from(stalks.speed.max(1));
         let first = FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0;
-        let chance = self.good(far, player) * first;
+        let chance = self.good(far, whom) * first;
         self.stalk.bullet = Some(Bullet {
             from,
-            to: to + flat(player.velocity) * flies,
+            to: to + flat(whom.velocity) * flies,
             arrives: (flies / STEP).ceil().max(1.0) as u16,
             is_good: (rng.below(100) as f32) < chance,
         });
@@ -305,7 +318,7 @@ impl Enemy {
     fn arrives(
         &mut self,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
@@ -318,17 +331,16 @@ impl Enemy {
             from, to, is_good, ..
         } = *bullet;
         self.stalk.bullet = None;
-        let there = aim(player);
+        let there = whom.chest;
         let hits = is_good
             && (there - to).length() < DODGED
             && around.level.is_open(from, there)
-            && !player.health.is_dead();
+            && !whom.is_dead;
         if hits {
-            let way = there - from;
-            let is_caught = (around.friends).hit(self, from, way.normalized(), way.length());
+            let is_caught = (around.friends).is_in_the_way(self, whom, from, there - from);
             let mut blow = self.wound(rng);
             // Nobody is dead before they know that somebody shoots.
-            if blow.region == Region::Head && player.health.is_whole() {
+            if blow.region == Region::Head && whom.is_spared {
                 blow.region = Region::Torso;
             }
             return (!is_caught).then_some(blow);

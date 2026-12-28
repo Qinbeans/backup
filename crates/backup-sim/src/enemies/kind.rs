@@ -1,10 +1,12 @@
-use super::{Charge, HitBoxes, Spray, Stalks};
+use super::{Charge, Faction, HitBoxes, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
 
 /// What the rules have to know about one kind of enemy. Times are in steps.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Kind {
+    /// If it stands together with others, and against those of the other factions.
+    pub faction: Option<Faction>,
     pub body: Body,
     /// Height of its eyes above its feet.
     pub eyes: f32,
@@ -57,6 +59,9 @@ pub struct Attack {
     /// How many shots it fires one after another, and the time from one to the next.
     pub shots: u8,
     pub between: u16,
+    /// How far off others hear that, in metres, and whether it is hard to say from where.
+    pub noise: u8,
+    pub is_muffled: bool,
     /// If it sprays fire instead. The damage is that of each time it burns somebody.
     pub spray: Option<Spray>,
     /// If it runs people down as well.

@@ -289,7 +289,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                     add(source, "hurt", mouth(who));
                 }
             }
-            Event::FriendlyFire { who, wound, .. } => {
+            Event::Crossfire { who, wound, .. } => {
                 let source = Source::Enemy(who);
                 if wound.stopped > 0 {
                     add(source, "clank", mouth(who));
@@ -425,7 +425,7 @@ impl Cues {
                 // Above.
                 Event::Enemy { .. }
                 | Event::Wounded { .. }
-                | Event::FriendlyFire { .. }
+                | Event::Crossfire { .. }
                 | Event::Hurt { .. }
                 | Event::Hobbled { .. }
                 | Event::Swung

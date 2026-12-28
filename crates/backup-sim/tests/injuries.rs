@@ -21,6 +21,7 @@ fn enemy(hits: Option<u8>) -> Kind {
     };
     let wide = [-0.25, 0.25];
     Kind {
+        faction: None,
         body: Body {
             half_width: 0.3,
             height: 1.8,
@@ -56,6 +57,8 @@ fn enemy(hits: Option<u8>) -> Kind {
             hits,
             shots: 1,
             between: 0,
+            noise: 0,
+            is_muffled: false,
             limbs: Attack::LIMBS,
             spray: None,
             charge: None,
@@ -84,6 +87,7 @@ fn loadout() -> Loadout {
         kick: 0,
         speed: 6000,
         noise: 0,
+        muffled: false,
         slows: 0,
     };
     let magazine = magazine(200);

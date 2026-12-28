@@ -1258,10 +1258,10 @@ impl Playing {
                         self.learn(who);
                     }
                 }
-                Event::FriendlyFire { who, by, at, wound } => {
+                Event::Crossfire { who, by, at, wound } => {
                     let eye = self.raid.state().player.eye();
                     self.splashes.add(at, eye, &wound, &self.lights);
-                    tracing::debug!(event = events::FRIENDLY_FIRE, who, by, wound = ?wound);
+                    tracing::debug!(event = events::CROSSFIRE, who, by, wound = ?wound);
                 }
                 Event::Hurt {
                     who, how, wound, ..

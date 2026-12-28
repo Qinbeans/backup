@@ -26,6 +26,7 @@ fn bandit() -> Kind {
         rating: 22,
     };
     Kind {
+        faction: None,
         body: Body {
             half_width: 0.3,
             height: 1.8,
@@ -62,6 +63,8 @@ fn bandit() -> Kind {
             hits: None,
             shots: 1,
             between: 0,
+            noise: 0,
+            is_muffled: false,
             spray: None,
             charge: None,
         },
@@ -104,6 +107,7 @@ fn loadout(damage: u16) -> Loadout {
                 kick: 100,
                 speed: 360,
                 noise: 36,
+                muffled: false,
                 slows: 0,
             }),
             None,
@@ -1040,7 +1044,7 @@ fn watch(raid: &mut Raid, steps: u32) -> Vec<Event> {
 }
 
 fn hits_friend(event: &&Event) -> bool {
-    matches!(event, Event::FriendlyFire { .. })
+    matches!(event, Event::Crossfire { .. })
 }
 
 #[test]
@@ -1117,7 +1121,7 @@ fn whoever_walks_into_a_burst_is_hit_and_it_is_nobodys_kill() {
     raid.put_enemy(1, place);
     let events = watch(&mut raid, 40);
     let hit = events.iter().find(hits_friend);
-    let Some(Event::FriendlyFire { who, by, wound, .. }) = hit else {
+    let Some(Event::Crossfire { who, by, wound, .. }) = hit else {
         panic!("{events:?}");
     };
     assert_eq!((*who, *by, wound.killed), (1, 0, true));

@@ -60,7 +60,7 @@ pub const FIRE_MODE_CHANGED: &str = "fire_mode_changed";
 pub const ENEMY_ACTED: &str = "enemy_acted";
 pub const ENEMY_WOUNDED: &str = "enemy_wounded";
 /// An enemy hit another one: `who` was hit, and `by` whom.
-pub const FRIENDLY_FIRE: &str = "friendly_fire";
+pub const CROSSFIRE: &str = "crossfire";
 pub const PLAYER_HURT: &str = "player_hurt";
 pub const PLAYER_DIED: &str = "player_died";
 pub const PORTAL_OPENED: &str = "portal_opened";

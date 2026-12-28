@@ -1,8 +1,7 @@
 //! What an enemy sees and hears.
 
-use super::Enemy;
+use super::{Enemy, Whom};
 use crate::level::Level;
-use crate::player::Player;
 use crate::protocol::{Event, Harm, Pace};
 use crate::utils::vec3::Vec3;
 
@@ -35,17 +34,43 @@ impl Enemy {
         away.normalized().dot(self.ahead()) > WIDE
     }
 
-    pub(super) fn sees(&self, level: &Level, player: &Player) -> bool {
-        let away = (player.position - self.position).length();
-        !player.health.is_dead()
-            && away <= self.kind.sees * player.shows() * player.hands.seen()
-            && (away < FELT || self.is_facing(player.position))
-            && level.is_seen(self.eye(), player.eye())
+    pub(super) fn sees(&self, level: &Level, whom: &Whom) -> bool {
+        let away = (whom.position - self.position).length();
+        !whom.is_dead
+            && away <= self.kind.sees * whom.shows * whom.seen
+            && (away < FELT || self.is_facing(whom.position))
+            && level.is_seen(self.eye(), whom.eye)
     }
 
-    /// Whether it hears any of what a player did in this step.
-    pub(super) fn hears(&self, player: &Player, events: &[Event]) -> bool {
-        let away = (player.position - self.position).length();
+    /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from
+    /// where that came.
+    pub(super) fn hears_shot(&self, whom: &Whom, events: &[Event]) -> Option<(f32, bool)> {
+        let more = (self.kind.stalks).map_or(100, |stalks| stalks.hears_shots);
+        let away = (whom.position - self.position).length();
+        let is_heard = |noise: u8| away <= f32::from(noise) * f32::from(more) / 100.0;
+        let mut fired = whom.fired;
+        if whom.is_player() {
+            fired = events.iter().find_map(|event| match event {
+                Event::Fired { noise, muffled, .. } => Some((*noise, *muffled)),
+                _ => None,
+            });
+        }
+        fired
+            .filter(|(noise, _)| is_heard(*noise))
+            .map(|(_, is_muffled)| (away, is_muffled))
+    }
+
+    /// Whether it hears any of what somebody did in this step.
+    pub(super) fn hears(&self, whom: &Whom, events: &[Event]) -> bool {
+        let away = (whom.position - self.position).length();
+        if !whom.is_player() {
+            let further = match whom.velocity.length() {
+                speed if speed < 0.3 => 0.0,
+                speed if speed > 2.5 => RUNNING,
+                _ => 1.0,
+            };
+            return self.hears_shot(whom, events).is_some() || away <= self.kind.hears * further;
+        }
         events.iter().any(|event| match event {
             Event::Fired { noise, .. } => away <= f32::from(*noise),
             Event::Footstep { pace, .. } => {
@@ -54,7 +79,7 @@ impl Enemy {
                     Pace::Walks => 1.0,
                     Pace::Runs => RUNNING,
                 };
-                let grunts = if player.grunts() { LIMPING } else { 1.0 };
+                let grunts = if whom.grunts { LIMPING } else { 1.0 };
                 away <= self.kind.hears * further * grunts
             }
             Event::Landed { .. } => away <= self.kind.hears * RUNNING,

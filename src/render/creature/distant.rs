@@ -2,7 +2,7 @@
 //! they fire leaves a streak behind.
 
 use anyhow::Result;
-use backup_sim::enemies::{Enemy, Mood, Role, Stalks};
+use backup_sim::enemies::{Enemy, Foe, Mood, Role, Stalks};
 use backup_sim::protocol::{Did, Event, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
@@ -122,9 +122,15 @@ impl Distant {
             };
             let to = match events.get(i + 1) {
                 Some(Event::Struck { hit }) => hit.at,
-                Some(Event::FriendlyFire { at, .. }) => *at,
-                // Past the ear, or it would only be a dot.
-                _ => now.player.eye() + Vec3::new(0.12, -0.3, 0.12),
+                Some(Event::Crossfire { at, .. }) => *at,
+                _ => match enemy.foe() {
+                    // Past the ear, or it would only be a dot.
+                    Foe::Player => now.player.eye() + Vec3::new(0.12, -0.3, 0.12),
+                    Foe::Enemy { who, .. } => {
+                        let other = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
+                        other.map_or(glass(enemy), Enemy::middle)
+                    }
+                },
             };
             if self.streaks.len() < MOST {
                 self.streaks.push(Streak {

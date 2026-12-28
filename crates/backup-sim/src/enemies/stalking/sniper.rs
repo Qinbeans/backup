@@ -4,8 +4,7 @@
 use super::{Stalks, eye};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
-use crate::enemies::{Enemy, Mood};
-use crate::player::Player;
+use crate::enemies::{Enemy, Mood, Whom};
 use crate::protocol::{Did, Event};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -31,15 +30,15 @@ impl Enemy {
         &mut self,
         stalks: &Stalks,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) {
-        let away = (player.position - self.position).length();
+        let away = (whom.position - self.position).length();
         let knows = self.stalk.knows();
         let is_on_the_way = matches!(self.mood, Mood::Roaming | Mood::Hunting);
         if self.stalk.is_hit && away > CLOSE && !is_on_the_way {
-            return self.move_on(around, player, true, rng);
+            return self.move_on(around, whom, true, rng);
         }
         match self.mood {
             Mood::Standing if knows => self.become_(Mood::Startled),
@@ -49,7 +48,7 @@ impl Enemy {
                 let [least, most] = STAYS;
                 let own = self.position.x.to_bits() ^ (u32::from(self.number) * 977);
                 if u32::from(self.since) > least + own % (most - least) {
-                    self.move_on(around, player, false, rng);
+                    self.move_on(around, whom, false, rng);
                 }
             }
             Mood::Searching => {
@@ -60,7 +59,7 @@ impl Enemy {
                 } else if self.since > SEARCHES {
                     match rng.below(3) {
                         0 => self.become_(Mood::Standing),
-                        _ => self.move_on(around, player, false, rng),
+                        _ => self.move_on(around, whom, false, rng),
                     }
                 }
             }
@@ -75,12 +74,12 @@ impl Enemy {
                 self.turn_to(self.stalk.last);
                 if !self.stalk.sees && self.stalk.age > WAITS {
                     self.become_(Mood::Searching);
-                } else if self.since >= self.aims(player)
+                } else if self.since >= self.aims(whom)
                     && self.stalk.knows()
-                    && self.is_facing(player.position)
-                    && !self.is_blocked(around, player)
+                    && self.is_facing(whom.position)
+                    && !self.is_blocked(around, whom)
                 {
-                    self.fire(stalks, player, rng, events);
+                    self.fire(stalks, whom, rng, events);
                     self.become_(Mood::Recovering);
                 }
             }
@@ -101,7 +100,7 @@ impl Enemy {
                 // Not after the same number every time.
                 let leaves = stalks.leaves_after + rng.below(2) as u8;
                 if stalk.shots >= leaves && away > CLOSE {
-                    self.move_on(around, player, true, rng);
+                    self.move_on(around, whom, true, rng);
                 } else {
                     self.become_(Mood::Searching);
                 }
@@ -133,7 +132,7 @@ impl Enemy {
 
     /// Go to another height: one from where one sees the place where the player was, if they know
     /// of any, and not too near it.
-    fn move_on(&mut self, around: &Around, player: &Player, in_haste: bool, rng: &mut Rng) {
+    fn move_on(&mut self, around: &Around, whom: &Whom, in_haste: bool, rng: &mut Rng) {
         self.stalk.shots = 0;
         let knows_of = self.stalk.is_fresh(120);
         let last = self.stalk.last;
@@ -148,7 +147,7 @@ impl Enemy {
             let off = (*at - self.position).length();
             let from_last = (*at - last).length();
             (near..far).contains(&off)
-                && (*at - player.position).length() > AWAY
+                && (*at - whom.position).length() > AWAY
                 && (!knows_of || from_last < reach * 0.95)
                 && !self.is_someones(around, *at, APART)
         };

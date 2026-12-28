@@ -3,6 +3,7 @@
   "id": "raider_b",
   "name": "Raider",
   "experience": 100,
+  "faction": "raiders",
   "model": "raider/raider.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,

@@ -4,7 +4,7 @@
 
 use super::{Raid, portal};
 use crate::STEP_RATE;
-use crate::enemies::{Enemy, Kind};
+use crate::enemies::{Enemy, Foe, Kind};
 use crate::level::Level;
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Event, Snapshot};
@@ -125,6 +125,7 @@ impl Raid {
             let is_lost = |enemy: &Enemy| {
                 !enemy.is_dead()
                     && !enemy.knows_of_somebody()
+                    && enemy.foe() == Foe::Player
                     && away(enemy) > LOST
                     && !is_seen(&self.level, player, enemy)
             };

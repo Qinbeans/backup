@@ -6,10 +6,11 @@
     {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}], "together": 2, "every_s": 12, "lasts_s": 300},
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3}
       ],
-      "together": 3, "every_s": 12, "lasts_s": 300
+      "together": 4, "every_s": 12, "lasts_s": 300
     },
     {
       "groups": [
@@ -48,11 +49,11 @@
     {
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 5},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:crawler"], "count": 5},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
       ],
-      "together": 4, "every_s": 6, "lasts_s": 300
+      "together": 6, "every_s": 6, "lasts_s": 300
     },
     {
       "groups": [

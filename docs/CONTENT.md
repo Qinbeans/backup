@@ -139,6 +139,7 @@ An npc's body and how it moves:
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
+| `faction` | `bandits`, `raiders` or `hunters`: they stand together, and fight the other factions. Without it one is only after the player |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |

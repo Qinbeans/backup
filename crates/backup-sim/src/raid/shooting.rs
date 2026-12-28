@@ -2,7 +2,7 @@
 //! something.
 
 use crate::STEP;
-use crate::enemies::Enemy;
+use crate::enemies::{Enemy, Foe};
 use crate::health::Side;
 use crate::level::Level;
 use crate::player::{NEAREST, Shot};
@@ -171,6 +171,7 @@ pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Voll
         },
         last: shot.last,
         noise: shot.round.noise,
+        muffled: shot.round.muffled,
     };
     let volley = Volley {
         from: eye,
@@ -283,7 +284,7 @@ pub fn fly(
                 did: Did::Died,
             });
         }
-        enemy.feel(wounds);
+        enemy.feel(wounds, Foe::Player);
     }
 }
 

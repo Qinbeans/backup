@@ -8,13 +8,14 @@ mod waves;
 
 use std::thread;
 
-use crate::enemies::{Around, Blow, Enemy, Friends, Kind, Trail};
+use crate::enemies::{Around, Blow, Enemy, Foe, Friends, Kind, Trail};
 use crate::health::{Armour, Health, Limb, Medicine, Side};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
 use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
 use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
+use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 pub use portal::{
     HIGH as PORTAL_HIGH, MOST_PORTALS, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE, WaysOut,
@@ -47,6 +48,13 @@ pub struct Raid {
     /// How many have had each number so far.
     came: [u16; MOST_ENEMIES],
 }
+
+/// If somebody of another faction is as near to the player as this, in metres, it matters from where
+/// an enemy comes. So many places are thought of then.
+const SIDED: f32 = 150.0;
+const SIDES: u64 = 4;
+/// So many of a hundred who come in a wave go for another faction first, if one is there.
+const AGAINST: u32 = 60;
 
 impl Raid {
     /// All chance in it comes from `seed`.
@@ -210,15 +218,50 @@ impl Raid {
             others.all(|other| other.is_dead() || (other.position - at).length() > 1.5)
         };
         let seed = self.seed ^ (number as u64) << 24 ^ self.state.step << 32;
-        let mut first = None;
+        // Each faction comes from somewhere of its own: near its people, and away from the others.
+        let off = |at: Vec3, is_own: bool| {
+            let all = self.state.enemies.iter().flatten();
+            let some = all.filter(|other| {
+                let faction = other.kind().faction;
+                !other.is_dead() && faction.is_some() && (faction == kind.faction) == is_own
+            });
+            some.map(|other| (other.position - at).length())
+                .min_by(f32::total_cmp)
+        };
+        let is_sided = kind.faction.is_some() && off(from, false).is_some_and(|off| off < SIDED);
+        let (mut first, mut best) = (None, None);
         for i in 0..8 {
             let one = Enemy::somewhere(kind, &self.level, paths, from, seed ^ i << 16)?;
-            if is_free(one.position) {
-                return Some(one.numbered(number as u8));
+            let at = one.position;
+            if is_free(at) {
+                let fits = off(at, true).unwrap_or(0.0) - off(at, false).unwrap_or(0.0);
+                if best.is_none_or(|(least, _)| fits < least) {
+                    best = Some((fits, one));
+                }
+                if !is_sided || i + 1 >= SIDES {
+                    break;
+                }
             }
             first = first.or(Some(one));
         }
-        first.map(|one| one.numbered(number as u8))
+        let one = best.map(|(_, one)| one).or(first);
+        one.map(|one| one.numbered(number as u8))
+    }
+
+    /// Whoever comes in a wave looks for the player, or first goes for the nearest one of another
+    /// faction. Without that they would hardly meet, as they come from different sides.
+    fn sent(&self, one: Enemy) -> Enemy {
+        let all = self.state.enemies.iter().flatten();
+        let others = all.filter(|other| !other.is_dead() && one.is_against(other));
+        let away = |other: &&Enemy| (other.position - one.position).length();
+        let nearest = others.min_by(|a, b| away(a).total_cmp(&away(b)));
+        let own = u64::from(one.number()) << 40;
+        let mut rng =
+            Rng::new(Rng::new(self.seed ^ 0x5349_4445).next_u64() ^ self.state.step ^ own);
+        match nearest {
+            Some(other) if rng.below(100) < AGAINST => one.sent_against(other),
+            _ => one,
+        }
     }
 
     /// Somebody new has this number from now on.
@@ -357,10 +400,15 @@ impl Raid {
                 struck = around.friends.struck;
             }
             for one in struck {
-                one.land(enemy.number(), enemies, &mut events);
+                one.land(&enemy, enemies, &mut events);
+            }
+            if let Some((Foe::Enemy { who, .. }, blow)) = blow {
+                if let Some(other) = &mut enemies[usize::from(who)] {
+                    blow.land(&enemy, other, &mut events);
+                }
             }
             enemies[i] = Some(enemy);
-            if let Some(blow) = blow {
+            if let Some((Foe::Player, blow)) = blow {
                 let Blow {
                     region,
                     chance,
@@ -498,6 +546,7 @@ impl Raid {
         for (i, kind) in new {
             if self.state.enemies[i].is_none() {
                 let one = self.somewhere(kind, i, player);
+                let one = one.map(|one| self.sent(one));
                 self.put(i, one);
             }
         }

@@ -3,6 +3,7 @@
   "id": "sniper",
   "name": "Sniper",
   "experience": 140,
+  "faction": "hunters",
   "model": "sniper/sniper.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,

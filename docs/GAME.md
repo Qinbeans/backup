@@ -265,7 +265,8 @@ numbers are a proposal. Armour decides which one wants.
   matter of chance.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
-  with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. Whoever is
+  with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. A silencer also makes it hard to
+  say where a shot came from: hunters and snipers guess the place three times less exactly, whoever fired it. Whoever is
   hit knows of it all the same, and raiders know where you are anyway.
 - **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
@@ -470,14 +471,14 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 
 | Wave | Factory | At once, and one more every | Forest | At once, and one more every | Dam | At once, and one more every |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 2, 10 s | 5 bandits, 1 raider | 2, 10 s |
-| 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 2, 10 s |
-| 3, hard | 5 bandits, 2 raiders | 3, 12 s | 5 bandits, 3 raiders | 3, 10 s | 5 bandits, 4 raiders | 3, 10 s |
+| 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 3, 10 s | 5 bandits, 1 raider | 3, 10 s |
+| 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 3, 10 s |
+| 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
 | 4 | **8 workers**, 2 bandits | 4, 9 s | **4 crawlers**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
-| 5 | **4 crawlers**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 crawlers**, 2 bandits, 3 raiders | 3, 9 s |
+| 5 | **4 crawlers**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 crawlers**, 2 bandits, 3 raiders | 4, 9 s |
 | 6, hard | **the breaker**, 8 workers, 3 crawlers, 3 raiders | 6, 8 s | **the gunner**, 7 crawlers, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 crawlers, 3 raiders | 6, 8 s |
 | 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 crawlers, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
-| 8 | 5 crawlers, 5 bandits, 3 raiders | 4, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 crawlers, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
+| 8 | 5 crawlers, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 crawlers, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
 | 9, hard | 2 welders, 9 workers, 3 raiders, 3 crawlers | 7, 6 s | 2 welders, 6 crawlers, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 crawlers | 7, 6 s |
 | 10 | **the gunner**, 2 welders, 9 workers, 4 crawlers, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 crawlers, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 crawlers, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
@@ -529,6 +530,19 @@ All of them are people, or were. Each is told apart by its outline and by what o
   is hit, and so is who stands where a shot goes that misses you. Get them into each other's way.
 - **It is nobody's kill:** no experience, but what they had can be taken.
 - **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
+
+**Factions** (decided on 2026-12-28): bandits, raiders and hunters fight each other on sight. Snipers belong to the
+hunters. To be swarmed gets monotonous, and to come upon somebody who is busy does not.
+
+- **There are not more of them for it.** The same waves are split into sides that come from different directions. In the Factory,
+  the Forest and the Dam about half of those who come go for another faction first, if one is there.
+- **Whoever fights has no eyes for you**, unless you are within 4 metres: it takes them around 15 seconds to find you beside
+  a fight, and hunters less. A shot of yours turns some of them round, and whoever you hit always.
+- **They go for whoever is in sight, or shoots at them**, and stay with them for a while. Whoever finds no way to somebody gives up
+  after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
+- **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
+- **Workers, crawlers, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
+- **The flood** after the last wave is all for you.
 
 ### The Forest
 
@@ -640,7 +654,7 @@ looked at from another.
 | Wave | Kills | Who comes | At first, and at most | One more every |
 | --- | --- | --- | --- | --- |
 | 1 | 6 | 6 bandits, 2 raiders | 3, 6 | 15 s |
-| 2 | 8 | 5 bandits, 5 raiders | 3, 7 | 13 s |
+| 2 | 8 | 5 bandits, 5 raiders | 4, 7 | 13 s |
 | 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
 | 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
 | 5 | 14 | 7 crawlers, 5 raiders, 4 bandits | 5, 9 | 10 s |

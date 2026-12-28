@@ -3,6 +3,7 @@
 mod arriving;
 mod behaviour;
 mod charge;
+mod foes;
 mod friends;
 mod hit_boxes;
 mod kind;
@@ -13,6 +14,8 @@ mod stalking;
 pub use behaviour::Mood;
 pub(crate) use behaviour::{Around, Blow};
 pub use charge::Charge;
+pub(crate) use foes::Whom;
+pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
@@ -68,6 +71,14 @@ pub struct Enemy {
     rests: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,
+    /// Whom it is after, for how many steps, and who else has hit it since the last one.
+    foe: Foe,
+    held: u16,
+    struck_by: Option<Foe>,
+    /// The player was the last to hurt it.
+    is_players: bool,
+    /// How it moves, in metres a second.
+    velocity: Vec3,
     /// Only for whoever hunts.
     stalk: Stalk,
 }
@@ -95,6 +106,11 @@ impl Enemy {
             since_shot: u16::MAX,
             rests: 0,
             reeled: u16::MAX,
+            foe: Foe::Player,
+            held: u16::MAX,
+            struck_by: None,
+            is_players: true,
+            velocity: Vec3::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
     }
@@ -231,12 +247,13 @@ impl Enemy {
         }
     }
 
-    /// Take in the wounds of one step.
-    pub(crate) fn feel(&mut self, wounds: &[Wound]) {
+    /// Take in the wounds that somebody made in one step.
+    pub(crate) fn feel(&mut self, wounds: &[Wound], by: Foe) {
         let damage: u16 = wounds.iter().map(|wound| wound.damage).sum();
         if self.is_dead() || wounds.is_empty() {
             return;
         }
+        (self.struck_by, self.is_players) = (Some(by), by == Foe::Player);
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
@@ -247,12 +264,13 @@ impl Enemy {
         }
     }
 
-    /// Take in a blow that pushes this hard. It throws whoever is not too big for that off
+    /// Take in a blow of the player's that pushes this hard. It throws whoever is not too big for that off
     /// balance, but not again at once: then they are ready for it.
     pub(crate) fn reel(&mut self, pushes: u16) {
         if self.is_dead() {
             return;
         }
+        (self.struck_by, self.is_players) = (Some(Foe::Player), true);
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
@@ -292,18 +310,25 @@ impl Enemy {
             since_shot,
             rests,
             reeled,
+            foe,
+            held,
+            struck_by,
+            is_players,
+            velocity,
             stalk,
         } = self;
-        let floats = [position, goal, next].into_iter();
+        let floats = [position, goal, next, velocity].into_iter();
         let floats = floats
             .flat_map(|v| [v.x, v.y, v.z])
             .chain([*lifted, *steps]);
         let small = [facing.0, *mood as u16, *since, *knows, *flinching];
         let small = small
             .into_iter()
-            .chain([u16::from(*fired), *since_shot, *rests, *reeled]);
+            .chain([u16::from(*fired), *since_shot, *rests, *reeled])
+            .chain([*held, u16::from(*is_players)]);
         floats
             .map(f32::to_bits)
+            .chain([foe.number(), struck_by.map_or(0, |by| by.number() + 1)])
             .chain(small.map(u32::from))
             .chain(health.numbers())
             .chain(injuries.numbers())

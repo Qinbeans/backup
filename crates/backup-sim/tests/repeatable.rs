@@ -31,6 +31,7 @@ const BALL: Round = Round {
     kick: 100,
     speed: 360,
     noise: 36,
+    muffled: false,
     slows: 1_300,
 };
 

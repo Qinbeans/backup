@@ -28,8 +28,9 @@ pub enum Event {
         kick: Kick,
         /// Whether it was the last round, and a slide stays back.
         last: bool,
-        /// How far off it is heard, in metres.
+        /// How far off it is heard, in metres, and whether it is hard to say from where.
         noise: u8,
+        muffled: bool,
     },
     /// A bullet or a pellet ended up here.
     Struck {
@@ -87,8 +88,9 @@ pub enum Event {
         /// With a shot, or with a blow.
         how: Harm,
     },
-    /// An enemy hit another one, who was in the way.
-    FriendlyFire {
+    /// An enemy hit another one, who was in the way or is of another faction. Whoever dies of what
+    /// others have done to their legs is both.
+    Crossfire {
         who: u8,
         by: u8,
         at: Vec3,

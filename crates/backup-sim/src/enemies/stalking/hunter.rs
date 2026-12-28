@@ -4,8 +4,7 @@
 use super::{Stalks, eye, flat};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
-use crate::enemies::{Enemy, Mood};
-use crate::player::Player;
+use crate::enemies::{Enemy, Foe, Mood, Whom};
 use crate::protocol::{Did, Event};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
@@ -43,11 +42,11 @@ impl Enemy {
         &mut self,
         stalks: &Stalks,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) {
-        let away = (player.position - self.position).length();
+        let away = (whom.position - self.position).length();
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         if is_time {
             self.hear_from_party(around);
@@ -56,7 +55,7 @@ impl Enemy {
         // Something they have only just learned.
         let is_new = self.stalk.is_fresh(1);
         if self.stalk.is_hit && away > CLOSE {
-            return self.go_beside(around, player, rng);
+            return self.go_beside(around, whom, rng);
         }
         let is_idle = matches!(self.mood, Mood::Standing | Mood::Roaming | Mood::Searching);
         if is_idle && is_time && !is_new && !knows && self.finds_prints(around) {
@@ -66,12 +65,12 @@ impl Enemy {
             Mood::Standing | Mood::Roaming if knows => self.become_(Mood::Startled),
             Mood::Standing | Mood::Roaming | Mood::Searching if is_new || knows => {
                 self.stalk.tried = 0;
-                self.go_beside(around, player, rng);
+                self.go_beside(around, whom, rng);
             }
             Mood::Standing => {
                 self.look_around(around, rng);
                 if self.since > STANDS {
-                    self.roam(around, player, rng);
+                    self.roam(around, whom, rng);
                 }
             }
             Mood::Roaming => {
@@ -101,22 +100,22 @@ impl Enemy {
                 self.turn_to(self.stalk.last);
                 if self.since >= self.kind.startled {
                     self.stalk.tried = 0;
-                    self.go_beside(around, player, rng);
+                    self.go_beside(around, whom, rng);
                 }
             }
             Mood::Stalking | Mood::Hunting => {
-                self.follow(around, player, knows, is_time, rng, events);
+                self.follow(around, whom, knows, is_time, rng, events);
             }
             Mood::WindingUp => {
                 self.turn_to(self.stalk.last);
                 let attack = self.kind.attack;
                 if !self.stalk.sees && self.fired == 0 {
                     self.become_(Mood::Stalking);
-                } else if self.since >= self.aims(player) + u16::from(self.fired) * attack.between
-                    && self.is_facing(player.position)
+                } else if self.since >= self.aims(whom) + u16::from(self.fired) * attack.between
+                    && self.is_facing(whom.position)
                 {
                     let fired = self.fired + 1;
-                    self.fire(stalks, player, rng, events);
+                    self.fire(stalks, whom, rng, events);
                     self.fired = fired;
                     if fired >= attack.shots || self.stalk.left == 0 {
                         self.become_(Mood::Recovering);
@@ -135,7 +134,7 @@ impl Enemy {
                     self.stalk.left = stalks.holds;
                 }
                 if self.stalk.shots >= stalks.leaves_after || !knows {
-                    self.go_beside(around, player, rng);
+                    self.go_beside(around, whom, rng);
                 } else {
                     self.become_(Mood::WindingUp);
                 }
@@ -148,20 +147,18 @@ impl Enemy {
     fn follow(
         &mut self,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         knows: bool,
         is_time: bool,
         rng: &mut Rng,
         events: &mut Vec<Event>,
     ) {
-        let away = (player.position - self.position).length();
+        let away = (whom.position - self.position).length();
         let is_in_reach = knows && away <= self.kind.attack.reach;
         let is_there = self.is_there(self.goal);
         // Whoever keeps walking is not waited for.
         let is_enough = is_time && rng.below(100) < ENOUGH;
-        if is_in_reach
-            && (away < CLOSE || is_there || is_enough)
-            && !self.is_blocked(around, player)
+        if is_in_reach && (away < CLOSE || is_there || is_enough) && !self.is_blocked(around, whom)
         {
             self.become_(Mood::WindingUp);
             self.fired = 0;
@@ -173,7 +170,7 @@ impl Enemy {
             return;
         }
         if is_time && knows && (self.goal - self.stalk.last).length() > BESIDE[1] + MOVED {
-            return self.go_beside(around, player, rng);
+            return self.go_beside(around, whom, rng);
         }
         if is_time && !knows && self.finds_prints(around) {
             return;
@@ -196,7 +193,7 @@ impl Enemy {
     }
 
     /// Go to a place from where one sees the player from the side, or to where they were.
-    fn go_beside(&mut self, around: &Around, player: &Player, rng: &mut Rng) {
+    fn go_beside(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
         self.stalk.shots = 0;
         let last = self.stalk.last;
         let from = flat(self.position - last).normalized();
@@ -220,7 +217,7 @@ impl Enemy {
             is_good.then_some(at)
         });
         self.goal = found.unwrap_or(last);
-        let away = (player.position - self.position).length();
+        let away = (whom.position - self.position).length();
         // Quietly, once they are near.
         self.become_(match away > QUIET || self.stalk.is_hit {
             true => Mood::Hunting,
@@ -230,6 +227,10 @@ impl Enemy {
 
     /// Follow footprints, if there are any here that lead on.
     fn finds_prints(&mut self, around: &Around) -> bool {
+        // Only the player's are looked for.
+        if self.foe != Foe::Player {
+            return false;
+        }
         let Some((found, next)) = around.trail.found(self.position, self.stalk.followed) else {
             return false;
         };
@@ -248,16 +249,23 @@ impl Enemy {
         let mut others = around.friends.all.iter().flatten();
         let other =
             others.find(|other| party != 0 && other.stalk.party == party && !other.is_dead());
-        let Some(told) = other.map(|other| other.stalk) else {
+        let Some((told, foe)) = other.map(|other| (other.stalk, other.foe)) else {
             return;
         };
+        if foe != self.foe && (self.stalk.sees || self.stalk.is_fresh(5)) {
+            return; // They have somebody of their own.
+        }
         if told.age < self.stalk.age.saturating_sub(30) && told.is_fresh(5) {
             (self.stalk.last, self.stalk.age) = (told.last, told.age);
+            if foe != self.foe {
+                (self.foe, self.held) = (foe, 0);
+                self.stalk.sure = 0;
+            }
         }
     }
 
     /// Go on to another place, or after the first of the party.
-    fn roam(&mut self, around: &Around, player: &Player, rng: &mut Rng) {
+    fn roam(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
         let party = self.stalk.party;
         let mut others = around.friends.all.iter().flatten();
         let first = others.find(|other| {
@@ -289,7 +297,7 @@ impl Enemy {
         }
         drawn.truncate(5);
         let nearest = || {
-            let away = |at: &Vec3| (*at - player.position).length();
+            let away = |at: &Vec3| (*at - whom.position).length();
             let all = drawn.iter().copied();
             all.min_by(|a, b| away(a).total_cmp(&away(b)))
         };

@@ -13,22 +13,29 @@
   "waves": [
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 6},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1}
       ],
       "together": 3, "every_s": 15, "kills": 6, "most": 6
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
       ],
-      "together": 3, "every_s": 13, "kills": 8, "most": 7
+      "together": 4, "every_s": 13, "kills": 8, "most": 7
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 7},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
       ],
       "together": 4, "every_s": 12, "kills": 10, "most": 8
     },
@@ -41,18 +48,23 @@
     },
     {
       "groups": [
-        {"of": ["core:crawler"], "count": 7},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 5},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:crawler"], "count": 3}
       ],
       "together": 5, "every_s": 10, "kills": 14, "most": 9
     },
     {
       "groups": [
         {"of": ["core:breaker_b"], "count": 1},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 7},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:crawler"], "count": 4},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 6}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
       ],
       "together": 6, "every_s": 9, "kills": 16, "most": 10
     },
@@ -67,10 +79,13 @@
     },
     {
       "groups": [
-        {"of": ["core:crawler"], "count": 9},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 6},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 6}
+        {"of": ["core:crawler"], "count": 5},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:crawler"], "count": 4}
       ],
       "together": 8, "every_s": 7, "kills": 20, "most": 12
     },

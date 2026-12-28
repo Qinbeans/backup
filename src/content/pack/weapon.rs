@@ -100,6 +100,8 @@ impl Muzzle {
 /// Metres a second. What leaves a gun slower is much quieter, by this.
 const SOUND: u16 = 340;
 const QUIET: f32 = 0.4;
+/// What leaves less than this of the noise makes it hard to say where that comes from.
+const MUFFLED: f32 = 0.7;
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -293,6 +295,7 @@ impl Weapon {
             speed,
             slows: ammo.flight(speed).slows,
             noise: noise.round().clamp(1.0, 255.0) as u8,
+            muffled: changes.loud < MUFFLED,
         })
     }
 

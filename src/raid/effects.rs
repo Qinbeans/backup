@@ -172,7 +172,7 @@ impl Effects {
             }
             Event::Enemy { .. }
             | Event::Wounded { .. }
-            | Event::FriendlyFire { .. }
+            | Event::Crossfire { .. }
             | Event::Hurt { .. }
             | Event::Hobbled { .. }
             | Event::Escaped

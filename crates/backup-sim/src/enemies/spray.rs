@@ -2,9 +2,8 @@
 //! nothing that stops sight lets it through.
 
 use super::behaviour::Around;
-use super::{Enemy, Friends};
+use super::{Enemy, Friends, Whom};
 use crate::level::Level;
-use crate::player::Player;
 use crate::utils::vec3::Vec3;
 
 /// What sprays it. Times are in steps.
@@ -33,11 +32,11 @@ pub(super) struct Target {
     head: Vec3,
 }
 
-impl From<&Player> for Target {
-    fn from(player: &Player) -> Self {
+impl From<&Whom> for Target {
+    fn from(whom: &Whom) -> Self {
         Self {
-            feet: player.position,
-            head: player.eye(),
+            feet: whom.position,
+            head: whom.eye,
         }
     }
 }

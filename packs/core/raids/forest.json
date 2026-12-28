@@ -2,14 +2,22 @@
   "_": "See factory.json for what everything means. More of them shoot than there, and they come from further off.",
   "id": "forest",
   "waves": [
-    {"groups": [{"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4}, {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1}], "together": 2, "every_s": 10, "lasts_s": 300},
+    {
+      "groups": [
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+      ],
+      "together": 3, "every_s": 10, "lasts_s": 300
+    },
     {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}], "together": 2, "every_s": 10, "lasts_s": 300},
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
       ],
-      "together": 3, "every_s": 10, "lasts_s": 300
+      "together": 5, "every_s": 10, "lasts_s": 300
     },
     {
       "groups": [
@@ -29,9 +37,10 @@
     {
       "groups": [
         {"of": ["core:gunner_b"], "count": 1},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
         {"of": ["core:crawler"], "count": 3}
       ],
       "together": 6, "every_s": 8, "lasts_s": 300
@@ -55,9 +64,11 @@
     {
       "groups": [
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
         {"of": ["core:crawler"], "count": 6},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
         {"of": ["core:welder"], "count": 1}
       ],
       "together": 7, "every_s": 6, "lasts_s": 300

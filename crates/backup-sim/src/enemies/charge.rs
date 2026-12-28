@@ -2,10 +2,9 @@
 //! wall is what ends it, stands there dazed.
 
 use super::behaviour::{Around, Blow};
-use super::{Enemy, Mood};
+use super::{Enemy, Mood, Whom};
 use crate::STEP;
 use crate::health::Region;
-use crate::player::Player;
 use crate::protocol::{Did, Event, Harm};
 use crate::utils::vec3::Vec3;
 
@@ -36,15 +35,15 @@ const TOUCHES: f32 = 0.75;
 
 impl Enemy {
     /// Whether to begin with it now.
-    pub(super) fn charges(&self, around: &Around, player: &Player) -> bool {
+    pub(super) fn charges(&self, around: &Around, whom: &Whom) -> bool {
         self.kind.attack.charge.is_some_and(|charge| {
-            let away = (player.position - self.position).length();
+            let away = (whom.position - self.position).length();
             self.rests == 0
                 && (charge.from..=charge.to).contains(&away)
-                && self.is_facing(player.position)
+                && self.is_facing(whom.position)
                 && around
                     .paths
-                    .is_clear(around.level, self.position, player.position)
+                    .is_clear(around.level, self.position, whom.position)
         })
     }
 
@@ -53,12 +52,12 @@ impl Enemy {
         &mut self,
         charge: &Charge,
         around: &mut Around,
-        player: &Player,
+        whom: &Whom,
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         // Whoever is behind it already is safe.
-        if self.ahead().dot(player.position - self.position) > 0.0 {
-            self.turn_by(player.position, charge.turns);
+        if self.ahead().dot(whom.position - self.position) > 0.0 {
+            self.turn_by(whom.position, charge.turns);
         }
         let step = charge.speed * STEP;
         let before = self.position;
@@ -67,10 +66,10 @@ impl Enemy {
             return None;
         }
         let gone = self.ahead().dot(self.position - before);
-        let away = player.position - self.position;
+        let away = whom.position - self.position;
         let is_met = Vec3::new(away.x, 0.0, away.z).length() < self.kind.body.half_width + TOUCHES
             && away.y.abs() < self.kind.body.height;
-        if is_met && !player.health.is_dead() && self.sees(around.level, player) {
+        if is_met && !whom.is_dead && self.sees(around.level, whom) {
             events.push(self.did(Did::Swung));
             self.become_(Mood::Recovering);
             return Some(Blow {

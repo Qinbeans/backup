@@ -289,6 +289,8 @@ pub struct Round {
     pub speed: u16,
     /// How far off it is heard, in metres.
     pub noise: u8,
+    /// Whether it is hard to say from where, as something on the muzzle takes the crack out of it.
+    pub muffled: bool,
     /// How much the air slows it. See [`Flight`](crate::raid::Flight).
     pub slows: u16,
 }
@@ -306,6 +308,7 @@ impl Round {
             kick,
             speed,
             noise,
+            muffled,
             slows,
         } = self;
         [
@@ -314,7 +317,7 @@ impl Round {
             damage.into(),
             kick.into(),
             speed.into(),
-            noise.into(),
+            u32::from(muffled) << 8 | u32::from(noise),
             slows.into(),
         ]
     }
