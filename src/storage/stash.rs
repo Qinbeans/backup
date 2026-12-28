@@ -775,6 +775,42 @@ mod tests {
     }
 
     #[test]
+    fn a_gun_of_another_calibre_is_saved_with_whatever_is_in_it() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        let mut locker = Locker::unsaved().unwrap();
+        (locker.path, locker.money) = (Some(path.clone()), u32::MAX);
+        let catalogue = locker.catalogue.clone();
+        let find = |locker: &Locker, kind: &str| {
+            let mut things = locker.stash.things();
+            let kind = format!("placeholder:{kind}");
+            things.find(|(_, p)| p.item.kind == kind).unwrap().0
+        };
+        for kind in ["canis", "dna_300_barrel"] {
+            locker.buy(&format!("placeholder:{kind}"), 100).unwrap();
+        }
+        let (gun, barrel) = (find(&locker, "canis"), find(&locker, "dna_300_barrel"));
+        locker.stash.set_magazine(gun, None, &catalogue);
+        locker.stash.fit(barrel, gun, &catalogue).unwrap();
+        let of = |kind: &str, count| Item {
+            kind: format!("placeholder:{kind}"),
+            count,
+        };
+        // With rounds for it, with none left of those for the other barrel, and with nothing.
+        let full = of("stanag_magazine_300_blk_subsonic", 21);
+        for magazine in [Some(full), Some(of("stanag_magazine", 0)), None] {
+            let stash = &mut locker.stash;
+            stash.set_magazine(gun, magazine.clone(), &catalogue);
+            locker.save();
+            let again = Locker::at(path.clone()).unwrap();
+            assert_eq!(places(&again), places(&locker));
+            let kept = again.stash.magazine_in(find(&again, "canis"), &catalogue);
+            assert_eq!(kept.map(|(_, item)| item), magazine.as_ref());
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
     fn what_is_fitted_is_saved_with_its_gun_and_stays_off_once_taken_off() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
         let path = folder.join("stash.json");

@@ -1,0 +1,22 @@
+{
+  "_": "After an M4A1. The only one of the four that fires by itself.",
+  "extends": "core:rifle_base",
+  "id": "mk4",
+  "name": "Mk4",
+  "description": "Gate's short rifle. Automatic, light and plain. It does everything, and climbs doing it.",
+  "price": 1700,
+  "model": "mk4.rig.json",
+  "selector": ["safe", "semi", "auto"],
+  "fire": {"rounds_per_minute": 900},
+  "comes_with": {
+    "sight": "core:mk4_irons",
+    "barrel": "core:mk4_barrel",
+    "muzzle": "core:gate_birdcage",
+    "handguard": "core:mk4_handguard",
+    "stock": "core:mk4_stock",
+    "grip": "core:gate_grip",
+    "trigger": "core:mk4_trigger",
+    "bolt": "core:gate_bolt",
+    "charging_handle": "core:gate_handle"
+  }
+}

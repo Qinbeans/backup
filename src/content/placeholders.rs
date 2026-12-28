@@ -2,6 +2,9 @@
 //! file, so that it can be deleted when they do. Their sizes come from docs/GAME.md, except
 //! those of the backpack and what it holds.
 
+mod dna;
+mod rifles;
+
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
@@ -967,23 +970,26 @@ const THINGS: &[Thing] = &[
     },
 ];
 
+fn things() -> impl Iterator<Item = &'static Thing> {
+    let packs = [THINGS, rifles::THINGS, dna::THINGS];
+    packs.into_iter().flatten()
+}
+
 fn thing(kind: &str) -> Option<&'static Thing> {
-    THINGS.iter().find(|thing| thing.id == kind)
+    things().find(|thing| thing.id == kind)
 }
 
 /// The kind of what the core pack calls `core:<name>`, for things that are fitted to guns.
 fn fitted_kind(id: &str) -> Result<&'static str> {
     let folder = pack::Item::folder(id)?;
-    let mut things = THINGS.iter();
-    let thing = things.find(|thing| thing.model == Some(&folder));
+    let thing = things().find(|thing| thing.model == Some(&folder));
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
 /// The kind of what the core pack calls `core:<name>`.
 pub fn kind(id: &str) -> Result<&'static str> {
     let name = id.strip_prefix("core:").unwrap_or(id);
-    let mut things = THINGS.iter();
-    let thing = things.find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
+    let thing = things().find(|thing| thing.id.strip_prefix("placeholder:") == Some(name));
     Ok(thing.with_context(|| format!("nobody can own {id}"))?.id)
 }
 
@@ -1051,7 +1057,7 @@ fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
             let of = kind(round)?;
             let holds = u16::from(pack::Magazine::load(id)?.holds);
             // What is left of its weight without them.
-            let each = THINGS.iter().find(|t| t.id == of).map_or(0, |t| t.grams);
+            let each = things().find(|t| t.id == of).map_or(0, |t| t.grams);
             let all = each * u32::from(holds) / u32::from(stack(round)?);
             Some(Rounds::Magazine {
                 holds,
@@ -1091,13 +1097,13 @@ fn sheet(thing: &Thing) -> Result<(u32, Vec<String>)> {
 
 /// Every kind that there is, with its tags.
 pub fn tagged() -> Result<Vec<(&'static str, Vec<String>)>> {
-    let all = THINGS.iter().map(|thing| Ok((thing.id, sheet(thing)?.1)));
+    let all = things().map(|thing| Ok((thing.id, sheet(thing)?.1)));
     all.collect()
 }
 
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
-    let kinds = THINGS.iter().map(|thing| {
+    let kinds = things().map(|thing| {
         let weapon = weapon(thing)?;
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
         let shape = shape.transpose()?;
@@ -1211,7 +1217,7 @@ pub fn fit_item(
 /// Something of everything, for trying things out.
 pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
-    for thing in THINGS {
+    for thing in things() {
         for &start in thing.starts {
             let anywhere =
                 (0..STASH_SIZE.high).flat_map(|y| (0..STASH_SIZE.wide).map(move |x| (x, y)));
@@ -1240,7 +1246,7 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
 
 /// The kinds that can be worn as a weapon.
 pub fn weapons() -> impl Iterator<Item = &'static str> {
-    let weapons = THINGS.iter().filter(|t| t.worn == Some(Worn::Weapon));
+    let weapons = things().filter(|t| t.worn == Some(Worn::Weapon));
     weapons.map(|thing| thing.id)
 }
 
@@ -1265,7 +1271,7 @@ pub fn loads(kind: &str) -> Option<Loads> {
 
 /// The kinds that guns are loaded with, and what each is.
 pub fn loading() -> impl Iterator<Item = (&'static str, Loads)> {
-    THINGS.iter().filter_map(|t| Some((t.id, t.loads?)))
+    things().filter_map(|t| Some((t.id, t.loads?)))
 }
 
 /// How many tiles one takes up as it comes.
@@ -1319,7 +1325,7 @@ mod tests {
 
     #[test]
     fn things_are_called_the_same_in_the_pack() {
-        for thing in THINGS {
+        for thing in things() {
             if let Some(weapon) = weapon(thing).unwrap() {
                 assert_eq!(weapon.name, thing.name);
             }
@@ -1344,7 +1350,7 @@ mod tests {
 
     #[test]
     fn everything_weighs_something() {
-        for thing in THINGS {
+        for thing in things() {
             assert!((10..20_000).contains(&thing.grams), "{}", thing.id);
         }
     }
@@ -1352,15 +1358,21 @@ mod tests {
     #[test]
     fn a_new_gun_has_on_it_what_it_comes_with() {
         let catalogue = catalogue().unwrap();
-        let stash = everything(&catalogue).unwrap();
         for kind in weapons() {
-            let (id, _) = stash.things().find(|(_, p)| p.item.kind == kind).unwrap();
+            let mut stash = Stash::new(STASH_SIZE);
+            let item = catalogue.new_item(kind);
+            let id = stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap();
+            for (name, on) in comes_with(kind).unwrap() {
+                fit(&mut stash, id, &name, on, &catalogue).unwrap();
+            }
             let fitted = stash.fitted(id).map(|(_, _, p)| p.item.kind.as_str());
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" => 12,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 12,
+                "placeholder:mk4" | "placeholder:mk16" => 12,
+                "placeholder:hyna" | "placeholder:canis" => 12,
                 "placeholder:saba" => 8,
                 "placeholder:g9" => 5,
                 _ => 1,

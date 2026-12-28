@@ -1,0 +1,9 @@
+{
+  "id": "feather_bolt",
+  "name": "Feather bolt",
+  "description": "Half of it was drilled away. Less weight flying back and forth.",
+  "price": 340,
+  "tags": ["attachment"],
+  "model": "feather_bolt.vox",
+  "changes": {"recoil": 0.92, "slide_ms": 0.93}
+}

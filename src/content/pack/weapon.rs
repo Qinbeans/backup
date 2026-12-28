@@ -445,7 +445,7 @@ impl Weapon {
                 let loading = Loading::Magazines {
                     out: steps(stage(0)),
                     back_in: changed(stage(1), changes.magazine_ms),
-                    slide_forward: steps(stage(2)),
+                    slide_forward: changed(stage(2), changes.slide_ms),
                 };
                 ensure!(
                     magazine.calibres.contains(&muzzle.calibre()?),

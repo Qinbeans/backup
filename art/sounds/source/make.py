@@ -5,8 +5,10 @@ from zlib import crc32
 
 import soundfile as sf
 
+from dna import SOUNDS as DNA
 from guns import SOUNDS, case
 from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
 from steps import land, step
 from synth import ps1, trim
@@ -26,7 +28,7 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in SOUNDS.items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])

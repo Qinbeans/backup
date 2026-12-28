@@ -237,3 +237,132 @@ pub const THINGS: &[Thing] = &[
         "items/mutton_chop",
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::player::Weapon;
+    use backup_sim::stash::{Grid, Id, Refusal, Stash};
+
+    use super::super::{catalogue, comes_with, fit};
+    use crate::content::kit::Gun;
+    use crate::content::pack;
+    use crate::content::placeholders::STASH_SIZE;
+
+    fn rules(gun: &'static str, parts: &[(&str, &'static str)]) -> Weapon {
+        let gun = parts
+            .iter()
+            .fold(Gun::new(gun), |gun, (place, part)| gun.with(place, part));
+        gun.rules().unwrap()
+    }
+
+    fn number(round: &str) -> u8 {
+        pack::number("ammo", round).unwrap()
+    }
+
+    #[test]
+    fn the_barrel_decides_what_they_fire() {
+        for gun in ["weapons/hyna", "weapons/canis"] {
+            let own = rules(gun, &[]);
+            let other = rules(gun, &[("barrel", "items/dna_300_barrel")]);
+            assert!(own.is_whole && other.is_whole);
+            for (round, is_300) in [
+                ("core:5_56", false),
+                ("core:5_56_open_tip", false),
+                ("core:300_blk", true),
+                ("core:300_blk_subsonic", true),
+            ] {
+                assert_eq!(own.fires(number(round)), !is_300, "{round} in {gun}");
+                assert_eq!(other.fires(number(round)), is_300, "{round} in {gun}");
+            }
+            assert_eq!(own.magazine.kind, other.magazine.kind, "the same magazine");
+            assert_ne!(own.magazine.round, other.magazine.round);
+            let first = |weapon: &Weapon| weapon.rounds[0].unwrap();
+            assert!(first(&other).damage > first(&own).damage);
+            assert!(first(&other).speed < first(&own).speed);
+            // Safe, and one shot at a time: no other one is sold.
+            assert_eq!(own.selector, rules("weapons/saba", &[]).selector);
+        }
+        let stub = rules("weapons/hyna", &[("barrel", "items/dna_300_stub")]);
+        assert!(stub.fires(number("core:300_blk")) && !stub.fires(number("core:5_56")));
+    }
+
+    /// A gun as it comes, and what else one has, lying beside it.
+    fn bench(gun: &str, others: &[&str]) -> (Stash, Id, Vec<Id>) {
+        let catalogue = catalogue().unwrap();
+        let mut stash = Stash::new(STASH_SIZE);
+        let mut add = |kind: &str| {
+            let item = catalogue.new_item(&format!("placeholder:{kind}"));
+            stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap()
+        };
+        let id = add(gun);
+        let others = others.iter().map(|kind| add(kind)).collect();
+        for (place, part) in comes_with(&format!("placeholder:{gun}")).unwrap() {
+            fit(&mut stash, id, &place, part, &catalogue).unwrap();
+        }
+        (stash, id, others)
+    }
+
+    #[test]
+    fn only_what_is_for_the_calibre_goes_on() {
+        let catalogue = catalogue().unwrap();
+        let others = [
+            "stanag_magazine",
+            "stanag_magazine_300_blk",
+            "dna_300_barrel",
+            "gate_birdcage",
+            "sandbag_can",
+        ];
+        for gun in ["hyna", "canis"] {
+            let (mut stash, id, others) = bench(gun, &others);
+            let [ball, blk, barrel, cage, can] = others[..] else {
+                unreachable!()
+            };
+            assert_eq!(stash.fit(blk, id, &catalogue), Err(Refusal::OtherCalibre));
+            stash.fit(ball, id, &catalogue).unwrap();
+            // There are rounds in it that would not go through that barrel.
+            assert_eq!(
+                stash.fit(barrel, id, &catalogue),
+                Err(Refusal::LoadedWithOther)
+            );
+            stash.set_rounds(ball, "placeholder:stanag_magazine", 0);
+            stash.fit(barrel, id, &catalogue).unwrap();
+            assert_eq!(stash.fit(cage, id, &catalogue), Err(Refusal::OtherCalibre));
+            stash.fit(can, id, &catalogue).unwrap();
+            stash.fit(blk, id, &catalogue).unwrap();
+            assert_eq!(stash.calibre(id, &catalogue), Some("core:300_blk"));
+        }
+    }
+
+    #[test]
+    fn what_the_real_ones_do_not_take_does_not_go_on() {
+        let catalogue = catalogue().unwrap();
+        let refused = |gun, part| {
+            let (mut stash, id, others) = bench(gun, &[part]);
+            stash.set_magazine(id, None, &catalogue);
+            stash.fit(others[0], id, &catalogue).is_err()
+        };
+        for part in [
+            "giselle_barrel",
+            "gate_bolt",
+            "rapture_handle",
+            "mk4_handguard",
+            "mk4_stock",
+        ] {
+            assert!(refused("hyna", part) && refused("canis", part), "{part}");
+        }
+        for part in ["klaw_handle", "dna_stub", "hyna_bolt"] {
+            assert!(refused("mk4", part) && !refused("hyna", part) && !refused("canis", part));
+        }
+        // The barrel is too short for the one, and the finger too far away.
+        for part in ["dna_300_stub", "giselle_trigger", "midwife_stock"] {
+            assert!(refused("canis", part) && !refused("hyna", part), "{part}");
+        }
+        // What came with one goes on others.
+        for gun in ["mk4", "mk16", "novacain", "giselle", "hyna"] {
+            assert!(
+                !refused(gun, "kung_foo_grip") && !refused(gun, "jaymack_brake"),
+                "{gun}"
+            );
+        }
+    }
+}

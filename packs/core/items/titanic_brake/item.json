@@ -1,0 +1,10 @@
+{
+  "id": "titanic_brake",
+  "name": "Titanic brake",
+  "description": "Takes most of the kick, and gives it to everyone beside you as noise.",
+  "price": 220,
+  "tags": ["attachment"],
+  "model": "titanic_brake.vox",
+  "calibres": ["core:5_56"],
+  "changes": {"recoil": 0.72, "loud": 1.25, "flash": 1.3, "raise_ms": 1.03}
+}

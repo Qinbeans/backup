@@ -1,0 +1,8 @@
+{
+  "id": "gate_bolt",
+  "name": "Gate bolt",
+  "description": "Heavy, plain and hard to break.",
+  "price": 180,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "bolt"}
+}

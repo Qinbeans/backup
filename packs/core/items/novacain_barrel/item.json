@@ -1,0 +1,9 @@
+{
+  "id": "novacain_barrel",
+  "name": "NovaCain barrel",
+  "description": "Short and heavy stainless. Shoots straighter than it has any right to.",
+  "price": 480,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:novacain", "piece": "barrel"},
+  "changes": {"speed": 0.985, "recoil": 0.92, "aimed": 0.9, "raise_ms": 1.03}
+}

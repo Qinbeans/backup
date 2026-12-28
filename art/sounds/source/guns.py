@@ -1,4 +1,4 @@
-"""What the five guns sound like. Each is named after what it does in the game."""
+"""What the guns sound like, but for the rifles, which are in rifles.py. Each is named after what it does in the game."""
 from synth import Bench
 
 # crack: how sharp. mid: where the blast sits. body: how deep and long. action: when its own parts are heard during a shot.
@@ -121,9 +121,12 @@ def stock(gun, seed):
     return b.add(0.245, b.clack(700, 0.028, 0.9), 1.0).add(0.252, b.clack(1800, 0.010, 0.2), 0.45).y
 
 
+def cloth(b):
+    return b.add(0, b.burst(300, 2600, 0.060, 0.05), 0.55).add(0.09, b.burst(500, 3400, 0.050, 0.03), 0.40)
+
+
 def draw(gun, seed):
-    b = Bench(0.6, seed)
-    b.add(0, b.burst(300, 2600, 0.060, 0.05), 0.55).add(0.09, b.burst(500, 3400, 0.050, 0.03), 0.40)     # cloth
+    b = cloth(Bench(0.6, seed))
     p = {"g9": 1700, "smg9": 1150, "bernard": 900, "add": 680, "saba": 820}[gun]
     return b.add(0.150, b.clack(p, 0.014, 0.4), 0.55).add(0.205, b.clack(p * 1.3, 0.009, 0.2), 0.30).y
 

@@ -1,0 +1,15 @@
+{
+  "model": "tight_link.vox",
+  "size": [
+    4,
+    7,
+    13
+  ],
+  "points": {
+    "trigger": [
+      2.0,
+      2.0,
+      10.0
+    ]
+  }
+}

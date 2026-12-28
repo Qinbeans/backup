@@ -1,0 +1,15 @@
+{
+  "model": "rapture_handle.vox",
+  "size": [
+    24,
+    45,
+    4
+  ],
+  "points": {
+    "charging_handle": [
+      12.0,
+      7.0,
+      1.0
+    ]
+  }
+}

@@ -20,7 +20,7 @@ use crate::stage::Stage;
 use crate::storage::stash::{Locker, Stock};
 
 /// The tiles of a body.
-pub const ROOM: Size = Size::new(7, 7);
+pub const ROOM: Size = Size::new(7, 9);
 /// Seconds to find one thing.
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
@@ -1019,6 +1019,55 @@ mod tests {
         let mut found = search.close([None, Some(used)]).unwrap();
         let (place, armed) = found.weapons.pop().unwrap();
         assert_eq!((place, armed.unwrap().loaded), (1, used));
+    }
+
+    #[test]
+    fn a_new_barrel_in_a_raid_gives_back_the_round_that_does_not_fit_it() {
+        let mut search = search();
+        search.begin_at(Vec3::new(1.0, 0.0, 1.0)).unwrap();
+        let second = Place::Worn(Slot::SecondWeapon);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        let mut add = |kind: &str| {
+            let item = catalogue.new_item(&format!("placeholder:{kind}"));
+            stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap()
+        };
+        let [backpack, gun, barrel] = ["backpack", "hyna", "dna_300_barrel"].map(&mut add);
+        for (place, part) in placeholders::comes_with("placeholder:hyna").unwrap() {
+            placeholders::fit(stash, gun, &place, part, catalogue).unwrap();
+        }
+        stash.quick_move(backpack, catalogue).unwrap();
+        stash.put(gun, second, catalogue).unwrap();
+        let mut found = search.close([None; 2]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        // One is ready to fire, and there is no magazine under it.
+        let mut ready = Loaded::with(armed.weapon.magazine);
+        ready.magazine = None;
+        assert!(ready.chambered);
+        search.begin_at(Vec3::new(1.0, 0.0, 1.0)).unwrap();
+        let of = |search: &Search, kind: &str| {
+            let things = search.pack.stash.things();
+            let things = things.filter(|(_, p)| p.item.kind == format!("placeholder:{kind}"));
+            things.map(|(id, p)| (id, p.item.count)).next()
+        };
+        let barrel = of(&search, "dna_300_barrel").map_or(barrel, |(id, _)| id);
+        let gun = search.pack.worn(Slot::SecondWeapon).unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.set_magazine(gun, None, catalogue);
+        stash.fit(barrel, gun, catalogue).unwrap();
+        let mut found = search.close([None, Some(ready)]).unwrap();
+        let armed = found.weapons.pop().unwrap().1.unwrap();
+        // The hands leave out what they cannot fire, and here it is in the backpack.
+        assert!(!armed.weapon.fires(armed.loaded.round));
+        assert_eq!(of(&search, "5_56").map(|(_, count)| count), Some(1));
+        assert!(
+            armed
+                .weapon
+                .fires(pack::number("ammo", "core:300_blk").unwrap())
+        );
     }
 
     #[test]

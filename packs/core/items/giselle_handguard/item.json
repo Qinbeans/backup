@@ -1,0 +1,9 @@
+{
+  "id": "giselle_handguard",
+  "name": "Giselle handguard",
+  "description": "Long and stiff, and it does not touch the barrel. Pins keep it from turning.",
+  "price": 360,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:giselle", "piece": "handguard"},
+  "changes": {"aimed": 0.91, "raise_ms": 1.03}
+}

@@ -1,0 +1,10 @@
+{
+  "id": "stanag_magazine",
+  "name": "STANAG magazine",
+  "description": "Thirty rounds in thin aluminium. Fits every rifle, and has been dropped before.",
+  "tags": ["magazine"],
+  "price": 60,
+  "calibres": ["core:5_56", "core:300_blk"],
+  "holds": 30,
+  "part_of": "core:mk4"
+}

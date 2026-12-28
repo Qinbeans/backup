@@ -1,0 +1,9 @@
+{
+  "id": "mk16_handguard",
+  "name": "Mk16 handguard",
+  "description": "Ribbed plastic that fits any hand, with rails screwed on later.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk16", "piece": "handguard"},
+  "changes": {"raise_ms": 0.97, "hip": 0.97}
+}

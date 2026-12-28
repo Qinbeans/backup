@@ -1,0 +1,8 @@
+{
+  "id": "mk4_handguard",
+  "name": "Mk4 handguard",
+  "description": "Four rails around the barrel. Something fits on every side, and all of it bites.",
+  "price": 240,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "handguard"}
+}

@@ -1,0 +1,15 @@
+{
+  "model": "klaw_handle.vox",
+  "size": [
+    18,
+    11,
+    6
+  ],
+  "points": {
+    "charging_handle": [
+      15.0,
+      6.0,
+      3.0
+    ]
+  }
+}

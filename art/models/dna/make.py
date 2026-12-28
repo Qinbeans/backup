@@ -46,7 +46,7 @@ def main(pack):
     for make in barrels.OTHERS:
         solid, end = make()
         write_part(items / make.__name__, make.__name__, solid, dict(barrel=barrels.START, muzzle=(0, end, BORE)))
-    write_rig(items / "dna_irons", "dna_irons", "DNA irons", irons.dna_irons(), {"front": "rear"})
+    write_rig(items / "dna_irons", "dna_irons", "DNA irons", irons.dna_irons(), {})
     for place, foot, make in (
             ("stock", stocks.START, stocks.midwife_stock), ("bolt", small.BOLT, small.second_cut_bolt),
             ("charging_handle", small.HANDLE, small.klaw_handle), ("charging_handle", small.HANDLE, small.folding_handle),

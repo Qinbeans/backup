@@ -1,0 +1,8 @@
+{
+  "id": "mk4_trigger",
+  "name": "Mk4 trigger",
+  "description": "Crisp enough, once it is through the gritty part.",
+  "price": 90,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "trigger"}
+}

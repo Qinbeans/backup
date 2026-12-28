@@ -1,0 +1,8 @@
+{
+  "id": "gate_handle",
+  "name": "Gate handle",
+  "description": "Charging handle with a small latch on the left. Nothing wrong with it.",
+  "price": 40,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk4", "piece": "charging_handle"}
+}
