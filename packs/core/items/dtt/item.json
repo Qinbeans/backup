@@ -2,7 +2,7 @@
   "_": "After a forced reset trigger. again: what holding it on semi does, from the second shot on. rate: compared with how fast the gun can fire.",
   "id": "dtt",
   "name": "DTT",
-  "description": "Double tap trigger. Each shot kicks it forward into your finger: keep pulling, and it keeps firing.",
+  "description": "Double tap trigger. Each shot pushes it back out: keep pulling and it keeps firing.",
   "price": 450,
   "tags": ["attachment"],
   "model": "dtt.vox",
