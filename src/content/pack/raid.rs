@@ -7,7 +7,7 @@ use super::file;
 use crate::config::paths;
 
 /// No level is so large that ways out could be further apart, in metres.
-const MOST_APART: f32 = 200.0;
+const MOST_APART: f32 = 400.0;
 
 /// `raids/<id>.json`: who comes, and when.
 #[derive(Clone, Debug, Deserialize)]
@@ -26,6 +26,31 @@ pub struct Raid {
     #[serde(default)]
     pub ways_apart_m: f32,
     pub flood: Flood,
+    /// Before the first wave nobody comes for so long, in seconds.
+    #[serde(default)]
+    pub quiet_s: u32,
+    /// Those who hunt the player from the beginning, also between the waves.
+    pub roamers: Option<Roamers>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Roamers {
+    pub groups: Vec<Party>,
+    /// Somebody else comes so long after one of them has died, in seconds. If it is 0, nobody does.
+    #[serde(default)]
+    pub again_s: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Party {
+    /// The full ids of npcs.
+    pub of: Vec<String>,
+    /// How many of them there are, and how many of those keep together.
+    pub count: usize,
+    #[serde(default = "one")]
+    pub together: usize,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -66,8 +91,19 @@ impl Raid {
         let check = || -> Result<()> {
             ensure!(raid.id == id, "id is not the file's name");
             let groups = || raid.waves.iter().flat_map(|wave| &wave.groups);
-            let mut lists = groups().map(|group| &group.of).chain([&raid.flood.of]);
+            let parties = || raid.roamers.iter().flat_map(|roamers| &roamers.groups);
+            let lists = groups().map(|group| &group.of).chain([&raid.flood.of]);
+            let mut lists = lists.chain(parties().map(|party| &party.of));
             ensure!(lists.all(|of| !of.is_empty()), "of: nobody is in it");
+            ensure!(
+                parties().all(|party| party.count > 0 && party.together > 0),
+                "roamers: count or together is 0"
+            );
+            let again = raid.roamers.iter().map(|roamers| roamers.again_s);
+            ensure!(
+                again.chain([raid.quiet_s]).all(|seconds| seconds <= 1000),
+                "again_s and quiet_s have to be up to 1000 seconds"
+            );
             ensure!(groups().all(|group| group.count > 0), "count is 0");
             let waves = raid.waves.iter();
             let times = waves.flat_map(|wave| [wave.every_s, wave.lasts_s]);

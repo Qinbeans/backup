@@ -44,6 +44,8 @@ pub struct Level {
     /// Where a player's feet start.
     pub spawn: Vec3,
     pub arrivals: Arrivals,
+    /// Heights from which one sees far, to watch from.
+    pub lookouts: Vec<Vec3>,
     /// Whether there is nothing above it. Around it, there still is.
     pub has_sky: bool,
     /// Whether the land goes on around it as it is at its edge. Otherwise it is walled in.
@@ -76,6 +78,7 @@ impl Level {
             cells: Cells::filled(size, block),
             spawn: Vec3::ZERO,
             arrivals: Arrivals::default(),
+            lookouts: Vec::new(),
             has_sky: false,
             goes_on: false,
             trees: Vec::new(),

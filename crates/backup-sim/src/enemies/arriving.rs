@@ -9,6 +9,8 @@ use crate::utils::vec3::Vec3;
 
 /// So many places are tried at random. In a large level there is no time to look at all.
 const TRIES: usize = 60;
+/// No small level names more places than this.
+const MANY: usize = 300;
 /// So far from a place where enemies come from somebody large can stand instead, in metres.
 const NARROW: f32 = 1.2;
 
@@ -26,6 +28,16 @@ impl Enemy {
         let mut rng = Rng::new(seed ^ 0x57_4f52_4b45);
         let mut places = level.arrivals.places.clone();
         // Somebody large does not get out of every one of them.
+        let away = |at: Vec3| (at - seen_from).length();
+        // Of very many only those are looked at that are near enough.
+        if places.len() > MANY {
+            let within = level.arrivals.near..level.arrivals.far;
+            let some = |at: &&Vec3| within.contains(&away(**at));
+            let some: Vec<Vec3> = places.iter().filter(some).copied().collect();
+            if !some.is_empty() {
+                places = some;
+            }
+        }
         let named = places.len();
         places.retain_mut(|at| match paths.stands(*at, NARROW) {
             Some(place) => {
@@ -45,7 +57,6 @@ impl Enemy {
                 places.swap(i, rng.below(i as u32 + 1) as usize);
             }
         }
-        let away = |at: Vec3| (at - seen_from).length();
         // Neither its head nor its knees.
         let is_hidden = |at: Vec3| {
             let eye = seen_from + Vec3::new(0.0, EYE_HEIGHT, 0.0);
@@ -53,8 +64,9 @@ impl Enemy {
             parts.all(|up| !level.is_open(eye, at + Vec3::new(0.0, up, 0.0)))
         };
         let fit = |at: &Vec3| away(*at) >= level.arrivals.near && is_hidden(*at);
-        let good: Vec<Vec3> = places.iter().copied().filter(fit).collect();
-        let near = good.iter().copied().find(|at| {
+        let mut first = None;
+        let near = places.iter().copied().filter(fit).find(|at| {
+            first = first.or(Some(*at));
             let far = paths.far(level, *at, seen_from);
             far.is_some_and(|far| far <= level.arrivals.far)
         });
@@ -62,7 +74,7 @@ impl Enemy {
             let all = places.iter().copied();
             all.max_by(|a, b| away(*a).total_cmp(&away(*b)))
         };
-        let place = near.or(good.first().copied()).or_else(furthest)?;
+        let place = near.or(first).or_else(furthest)?;
         let facing = Turn(rng.below(1 << 16) as u16);
         Some(Self::new(kind, place, facing))
     }

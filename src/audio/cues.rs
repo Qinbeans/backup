@@ -221,7 +221,10 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                     Did::Stepped { surface } => (Source::EnemySteps(who), walk(surface, runs)),
                     Did::WoundUp => {
                         let shoots = enemy.is_some_and(|e| e.kind().attack.hits.is_some());
-                        let is_slow = enemy.is_some_and(|e| e.kind().attack.wind_up > SPINS_UP);
+                        // Whoever hunts only aims for long.
+                        let is_slow = enemy.is_some_and(|e| {
+                            e.kind().attack.wind_up > SPINS_UP && e.kind().stalks.is_none()
+                        });
                         match (shoots, is_slow) {
                             (false, _) => (Source::Enemy(who), "wind_up"),
                             (true, true) => (Source::Enemy(who), "spin_up"),

@@ -1,0 +1,50 @@
+{
+  "_": "See bandit_a.json for what everything means. hunts: how it goes after the player over a large level. as: sniper watches from a height, hunter roams and follows. notices_ms: how long it has to look at somebody who walks upright 100 m away until it is sure; less who crouches, lies or keeps still takes longer. hears_shots: how many times as far off as others. leaves_after: it goes somewhere else after so many shots. Damage, penetration, the speed of the rounds, how many there are in the gun and how long it takes to load come from the gun in its hand: put another one there, and nothing else has to be changed.",
+  "id": "sniper",
+  "name": "Sniper",
+  "experience": 140,
+  "model": "sniper/sniper.rig.json",
+  "sounds": "bandit/sounds",
+  "voxel": 0.03,
+  "equipped": {
+    "item": "core:mk4",
+    "fitted": {"sight": "core:bodger_mount", "scope": "core:maelstrom_rasor"},
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:stanag_magazine", "loot": 100},
+    {"item": "core:stanag_magazine_armour_piercing", "loot": 30},
+    {"item": "core:5_56", "loot": 70, "count": [10, 30]},
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:bandage", "loot": 60},
+    {"item": "core:day_pack", "loot": 20}
+  ],
+  "health": {"head": 35, "torso": 75, "arms": 50, "legs": 60},
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right", "hand_left", "hand_right"],
+    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+  },
+  "shown": ["coat", "cape", "hood"],
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 1.3,
+    "hunts": 3.4,
+    "turns_per_second": 110
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 360,
+    "hears": 9,
+    "startled_ms": 700
+  },
+  "attack": {
+    "reach": 360,
+    "wind_up_ms": 2600,
+    "recover_ms": 1700,
+    "hits": 82
+  },
+  "hunts": {"as": "sniper", "notices_ms": 1900, "hears_shots": 7, "leaves_after": 3}
+}

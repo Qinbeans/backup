@@ -387,6 +387,7 @@ For these, and any later song:
 | --- | --- |
 | Forest | A valley at night: see The Forest below |
 | Dam | A road full of cars, and what is below it: see The Dam below |
+| Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **Crawler** and **Welder**: see The enemies below |
@@ -457,7 +458,8 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
-  there is one in the first, three in the second and four in the third, with bandits in each.
+  there is one in the first, three in the second and four in the third, with bandits in each. The Moor has larger
+  waves of its own: see there.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.
@@ -550,6 +552,63 @@ had run.
 - **Enemies come from both ends of the road, along the beaches and from below**, at least 17 metres away and out of
   sight. The way out opens near the player, as everywhere.
 - **Below there is no daylight.** It gets a few metres down the stairs, and then there are only the lamps.
+
+### The Moor
+
+Asked for by Ryan on 2026-12-27, as what the game is to be known for: **a long map where one is hunted.** A kilometre by
+half a kilometre of open hills under a grey sky, 64 metres from the lowest to the highest point. Snipers and hunters roam it from the
+first moment on, and every so often there is a small town. It is a battle of the snipers: whoever looks around from a height is
+looked at from another.
+
+| Place | Where | What it is good for |
+| --- | --- | --- |
+| Three ridges | North, middle and south, from one end to the other | Heights that face each other over the valleys, 100 to 350 metres apart. No place sees much more than half of the others |
+| Two valleys | Between them, each with a road, the southern one with a stream | The quick way, and seen from both sides. Wrecks, walls and hollows to get from one to the next |
+| Saddles and passes | Where a ridge is low | The ways across that are not against the sky |
+| Sunken ways | Along below each open slope, and across | One gets everywhere without being seen, if one takes the time |
+| The town | In the southern valley | A police station with cells, two floors and a roof, a grocery store with a storeroom, and four houses. Windows to shoot from, and more than one way out of each |
+| The village | Halfway along, in the north | Low houses, most without a roof |
+| Butts and targets | In both valleys | Long earth walls, cover against one side |
+| Bunkers | On the slopes | A slit to shoot through, dark inside |
+| Cairns and the mast | On the tops | To find one's way by, from all over the moor |
+
+- **Always the same:** the land and all that was built. The seed chooses at which of the four ends of the roads one begins, what grows, and
+  which 28 of 42 crates are there. The better ones are where one is seen.
+- **It is quiet at first:** for 90 seconds there is nobody but those who hunt. Then the first wave comes, and between
+  the waves they are still there. They count for no wave, so none of them has to be found for the way out to open. Whoever dies
+  is replaced after 200 seconds, somewhere far off.
+- **Three ways out open at once**, for four minutes, at least 220 metres from each other, and at least one of them is near enough to
+  walk to. Each stands under the open sky and has a light above it that is seen over the ridges.
+- **Waves are larger** than elsewhere, 150 enemies in ten of them against 108 on the Dam, and come from 45 to
+  150 metres away, from several sides.
+- **Snipers** (7 of them) stand on the heights with a scope. They need a while to notice somebody: longer from far away, much longer if
+  one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
+  glass glints, for as long as they aim. The first shot from a place mostly misses, and one sees
+  its streak and hears where it came from. A bullet takes a while: whoever changes direction is not where it goes. After
+  about three shots, or as soon as they are hit, they go to another height.
+- **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
+  than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly
+  leaves hardly any prints, and nobody leaves any in the stream. Where the trail ends they look around for a while and
+  then give up.
+- **Three ways to live:** stay low and slow, and nobody comes. Shoot and move, as everybody hears it. Or wait on
+  a height for the glint of somebody else.
+
+| Wave | Who | At once, and one more every |
+| --- | --- | --- |
+| 1 | 6 bandits, 2 raiders | 3, 12 s |
+| 2 | 3 bandits, 5 raiders | 3, 12 s |
+| 3 | 7 bandits, 5 raiders | 4, 10 s |
+| 4 | 10 workers, 3 raiders | 5, 10 s |
+| 5 | 6 crawlers, 4 raiders, 3 bandits | 5, 9 s |
+| 6 | The breaker, 6 bandits, 4 crawlers, 5 raiders | 7, 9 s |
+| 7 | 1 welder, 8 workers, 5 raiders, 2 hunters | 7, 8 s |
+| 8 | 8 crawlers, 5 bandits, 1 welder, 4 raiders | 8, 7 s |
+| 9 | 2 welders, 6 raiders, 8 workers, 4 crawlers, 2 hunters | 10, 7 s |
+| 10 | The gunner and the breaker, 9 raiders, 6 crawlers, 6 workers, 1 welder | 11, 6 s |
+
+All of this is data, in `packs/core/raids/moor.json`: with other numbers there it is all hunt, or all waves.
+
+Still to come: more towns, each with something else in it, snipers who lie down, and footprints that one can see.
 
 ### Weapons
 
@@ -821,6 +880,7 @@ and then opens the lounge.
 | Factory | Indoors, tight and dark |
 | Forest | Outdoors, by moonlight |
 | Dam | Outdoors at dusk, dark and narrow below |
+| Moor | Outdoors by day, a kilometre long. One is hunted |
 | Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is

@@ -33,7 +33,7 @@ pub fn build(level: &mut Level, ground: &Ground) {
 }
 
 /// Whether somebody large can stand there and walk away.
-fn is_open(level: &Level, ground: &Ground, [x, z]: [i32; 2]) -> bool {
+pub fn is_open(level: &Level, ground: &Ground, [x, z]: [i32; 2]) -> bool {
     let high = ground.high([x, z]);
     // Not in a house.
     if (high..high + 20).any(|y| level.block([x, y, z]).is_solid()) {

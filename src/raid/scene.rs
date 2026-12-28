@@ -346,9 +346,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
                 }
             };
         }
-        raid = raid
-            .with_flood(cast.flood(&kinds), cast.stays)
-            .with_ways_out(cast.ways_out, cast.apart);
+        raid = cast.ends(raid, &kinds);
     }
     for (limb, left) in hurt.limbs() {
         raid = raid.with_hurt(limb, left);

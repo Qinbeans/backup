@@ -13,9 +13,9 @@ use super::ground::is_top;
 
 /// How wide its squares are, in blocks, how far it goes on, in squares, and how many of them are in
 /// one group of meshes.
-const WIDE: i32 = 10;
-const OUT: i32 = 36;
-const TOGETHER: i32 = 12;
+const WIDE: i32 = 16;
+const OUT: i32 = 56;
+const TOGETHER: i32 = 14;
 /// How far it reaches below the edge of the level, in blocks, and how much lower it is there, in
 /// metres. So no crack opens between the two.
 const BELOW: i32 = 6;
@@ -173,7 +173,7 @@ mod tests {
         let all = around(&level, &none);
         let bounds = all.iter().map(Meshes::bounds);
         let low = bounds.map(|[low, _]| low[0]).fold(0.0, f32::min);
-        assert!(low < -170.0, "{low}");
+        assert!(low < -430.0, "{low}");
         assert!(around(&forest(1), &none).is_empty());
     }
 }

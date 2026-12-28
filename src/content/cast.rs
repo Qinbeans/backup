@@ -4,7 +4,7 @@ use anyhow::{Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::raid::{Flood, MOST_OF_FLOOD, Wave};
+use backup_sim::raid::{Flood, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::rng::Rng;
 
 use super::pack::{self, Npc};
@@ -18,7 +18,8 @@ pub struct Cast {
     pub npcs: Vec<Npc>,
     /// Which of them each enemy is, by its number in the rules.
     slots: Vec<usize>,
-    /// How many of the numbers are for the waves. Those after them are for the flood.
+    /// How many of the numbers are for the waves. Those after them are for the flood, and then come
+    /// those who hunt.
     pub first: usize,
     /// How long each wave is in those numbers, and what else the rules need to know of it.
     waves: Vec<(usize, Wave)>,
@@ -28,6 +29,12 @@ pub struct Cast {
     /// How many of them open at once, and how far apart, in metres.
     pub ways_out: usize,
     pub apart: f32,
+    /// Which of those who hunt keep together, one number for each of them. 0 is for whoever is
+    /// alone.
+    parties: Vec<u8>,
+    /// Steps until somebody comes in the place of one of them, and before the first wave.
+    again: u32,
+    quiet: u32,
 }
 
 /// So many of these, as evenly as it goes, in any order.
@@ -63,6 +70,9 @@ impl Cast {
             stays: STEP_RATE * 60,
             ways_out: 1,
             apart: 0.0,
+            parties: Vec::new(),
+            again: 0,
+            quiet: 0,
         })
     }
 
@@ -102,13 +112,24 @@ impl Cast {
             slots.extend(who);
         }
         let first = slots.len();
-        ensure!(
-            first + MOST_OF_FLOOD <= MOST_ENEMIES,
-            "{first} enemies are too many"
-        );
         let of = raid.flood.of.iter().map(&mut number);
         let of = of.collect::<Result<Vec<_>>>()?;
         slots.extend(draw(&of, MOST_OF_FLOOD, &mut rng));
+        let (mut parties, mut party) = (Vec::new(), 0u8);
+        for group in raid.roamers.iter().flat_map(|roamers| &roamers.groups) {
+            let of = group.of.iter().map(&mut number);
+            let of = of.collect::<Result<Vec<_>>>()?;
+            slots.extend(draw(&of, group.count, &mut rng));
+            for i in 0..group.count {
+                party += u8::from(i % group.together == 0);
+                parties.push(if group.together > 1 { party } else { 0 });
+            }
+        }
+        ensure!(
+            slots.len() <= MOST_ENEMIES,
+            "{} enemies are too many",
+            slots.len()
+        );
         ensure!(!npcs.is_empty(), "nobody is in it");
         Ok(Self {
             npcs,
@@ -119,6 +140,9 @@ impl Cast {
             stays: raid.way_out_s * STEP_RATE,
             ways_out: raid.ways_out,
             apart: raid.ways_apart_m,
+            parties,
+            again: raid.roamers.as_ref().map_or(0, |all| all.again_s) * STEP_RATE,
+            quiet: raid.quiet_s * STEP_RATE,
         })
     }
 
@@ -155,9 +179,26 @@ impl Cast {
 
     pub fn flood(&self, kinds: &[Kind]) -> Flood {
         Flood {
-            who: kinds[self.first..].to_vec(),
+            who: kinds[self.first..self.slots.len() - self.parties.len()].to_vec(),
             every: self.flood_every,
         }
+    }
+
+    /// A raid with all that comes after the waves: the ways out, the flood, and whoever hunts.
+    pub fn ends(&self, raid: Raid, kinds: &[Kind]) -> Raid {
+        let raid = raid.with_flood(self.flood(kinds), self.stays);
+        let raid = raid.with_ways_out(self.ways_out, self.apart);
+        let hunt = &kinds[self.slots.len() - self.parties.len()..];
+        if hunt.is_empty() {
+            return raid;
+        }
+        let who = hunt.iter().zip(&self.parties);
+        let who = who.map(|(kind, party)| Roamer {
+            kind: *kind,
+            party: *party,
+        });
+        raid.with_quiet(self.quiet)
+            .with_roamers(Roamers::new(who.collect(), self.again))
     }
 }
 

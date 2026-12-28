@@ -81,6 +81,18 @@ fn all_of_it_can_be_reached_and_nobody_gets_out() {
             assert!(paths.stands(*at, 0.6).is_some(), "seed {seed}: {at:?}");
         }
         assert!(level.arrivals.places.len() > 600, "seed {seed}");
+        for at in &level.lookouts {
+            let stands = paths.stands(*at, 0.8);
+            assert!(
+                stands.is_some_and(|to| (to.y - at.y).abs() < 0.6),
+                "seed {seed}: {at:?}"
+            );
+        }
+        assert!(
+            level.lookouts.len() > 60,
+            "seed {seed}: {}",
+            level.lookouts.len()
+        );
         for one in &level.containers {
             let is_near = places
                 .iter()
@@ -182,6 +194,30 @@ fn one_sees_far_and_never_all_of_it() {
         furthest = far.into_iter().fold(furthest, f32::max);
     }
     assert!(furthest > 350.0, "{furthest}");
+}
+
+/// Whoever watches from a height sees some of the others over the open land, far off, and none sees
+/// them all.
+#[test]
+fn heights_face_each_other() {
+    let level = one();
+    let all = &level.lookouts;
+    let mut most = 0;
+    for from in all {
+        // Beyond that there is only haze.
+        let far = |to: &&Vec3| (100.0..350.0).contains(&(**to - *from).length());
+        let seen = all.iter().filter(far);
+        let seen = seen
+            .filter(|to| level.is_seen(eye(*from), eye(**to)))
+            .count();
+        most = most.max(seen);
+        assert!(seen > 0, "{from:?} faces nobody");
+    }
+    assert!(
+        most * 3 < all.len() * 2,
+        "one of them sees {most} of {}",
+        all.len()
+    );
 }
 
 /// Pushing on wherever one happens to look, and jumping: nobody gets stuck, falls through the

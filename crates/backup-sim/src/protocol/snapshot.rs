@@ -1,4 +1,4 @@
-use crate::enemies::Enemy;
+use crate::enemies::{Enemy, Trail};
 use crate::player::{Player, Treating};
 use crate::raid::{FLYING, MOST_PORTALS, Portal, Volley};
 use crate::utils::vec3::Vec3;
@@ -20,6 +20,8 @@ pub struct Snapshot {
     pub portals: [Option<Portal>; MOST_PORTALS],
     /// Shots that have not arrived yet.
     pub flying: [Option<Volley>; FLYING],
+    /// Where the player has gone, if there is anybody who follows that.
+    pub(crate) trail: Trail,
 }
 
 impl Snapshot {
@@ -46,6 +48,7 @@ impl Snapshot {
             wave_since,
             portals,
             flying,
+            trail,
         } = self;
         let Player {
             position,
@@ -90,6 +93,7 @@ impl Snapshot {
                 enemies
                     .chain(portals)
                     .chain(flying)
+                    .chain(trail.numbers())
                     .flat_map(u32::to_le_bytes),
             )
             .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {

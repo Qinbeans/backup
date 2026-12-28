@@ -1,11 +1,12 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
 mod portal;
+mod roamers;
 mod shooting;
 mod striking;
 mod waves;
 
-use crate::enemies::{Around, Blow, Enemy, Friends, Kind};
+use crate::enemies::{Around, Blow, Enemy, Friends, Kind, Trail};
 use crate::health::{Armour, Health, Limb, Medicine, Side};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
@@ -16,6 +17,7 @@ use crate::utils::vec3::Vec3;
 pub use portal::{
     HIGH as PORTAL_HIGH, MOST_PORTALS, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE, WaysOut,
 };
+pub use roamers::{Roamer, Roamers};
 pub use shooting::{FLYING, Volley, ZERO, above_line, ahead};
 pub use waves::{Flood, MOST_OF_FLOOD, Wave};
 
@@ -36,6 +38,10 @@ pub struct Raid {
     flood: Flood,
     /// How many ways out open at a time, and for how long.
     ways_out: WaysOut,
+    /// Those after the flood, who hunt all the time.
+    roamers: Roamers,
+    /// Steps before the first wave.
+    quiet: u32,
 }
 
 impl Raid {
@@ -53,11 +59,14 @@ impl Raid {
                 wave_since: 0,
                 portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
+                trail: Trail::default(),
             }),
             paths: Vec::new(),
             waves: Vec::new(),
             flood: Flood::default(),
             ways_out: WaysOut::default(),
+            roamers: Roamers::default(),
+            quiet: 0,
         }
     }
 
@@ -220,6 +229,7 @@ impl Raid {
             player,
             enemies,
             flying,
+            trail,
             ..
         } = &mut *self.state;
         if !player.health.is_dead() {
@@ -285,6 +295,9 @@ impl Raid {
                 shooting::launch(flying, volley);
             }
         }
+        if !self.roamers.who.is_empty() {
+            trail.lay(&self.level, player, *step);
+        }
         // What has been fired flies on, whatever becomes of whoever fired it.
         shooting::fly(&self.level, flying, enemies, &mut events);
         for i in 0..enemies.len() {
@@ -303,6 +316,7 @@ impl Raid {
                         all: &enemies[..],
                         struck,
                     },
+                    trail,
                     seed: self.seed,
                     step: *step,
                 };
@@ -397,6 +411,7 @@ impl Raid {
         if self.state.player.health.is_dead() {
             return;
         }
+        self.renew_roamers();
         let player = self.state.player.position;
         // They all open and close at the same time.
         let mut left = None;
@@ -421,6 +436,9 @@ impl Raid {
             }
             return;
         }
+        if self.state.step <= u64::from(self.quiet) {
+            return;
+        }
         let number = usize::from(self.state.wave);
         let since = self.state.wave_since;
         self.state.wave_since += 1;
@@ -442,7 +460,10 @@ impl Raid {
         }
         // Also of the waves before it, if somebody is left of them.
         let done = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
-        let mut enemies = self.state.enemies.iter().flatten();
+        // Whoever hunts is not of any wave.
+        let enemies = self.state.enemies.iter().enumerate();
+        let enemies = enemies.filter(|(number, _)| !self.roamers.has(*number));
+        let mut enemies = enemies.filter_map(|(_, one)| one.as_ref());
         let is_over = is_late || (come == all && enemies.all(done));
         if is_over && !self.flood.who.is_empty() {
             let seed = self.seed ^ u64::from(self.state.wave) << 48;

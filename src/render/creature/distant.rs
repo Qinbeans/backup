@@ -2,7 +2,7 @@
 //! they fire leaves a streak behind.
 
 use anyhow::Result;
-use backup_sim::enemies::{Enemy, Mood};
+use backup_sim::enemies::{Enemy, Mood, Role, Stalks};
 use backup_sim::protocol::{Did, Event, Snapshot};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -59,6 +59,12 @@ pub struct Distant {
 
 fn is_far(enemy: &Enemy) -> bool {
     enemy.kind().attack.hits.is_some() && enemy.kind().attack.reach > FAR
+}
+
+/// Hunters go by their eyes alone.
+fn has_scope(enemy: &Enemy) -> bool {
+    let is_hunter = |stalks: Stalks| stalks.role == Role::Hunter;
+    is_far(enemy) && !enemy.kind().stalks.is_some_and(is_hunter)
 }
 
 /// Where the glass of somebody is who aims.
@@ -130,7 +136,7 @@ impl Distant {
     pub fn show(&mut self, now: &Snapshot, eye: Vec3, field: f32, time: f32, delta: f32) {
         let high = |away: f32| 2.0 * away * (field.to_radians() / 2.0).tan();
         let aiming = now.enemies.iter().flatten();
-        let aiming = aiming.filter(|one| is_far(one) && one.mood == Mood::WindingUp);
+        let aiming = aiming.filter(|one| has_scope(one) && one.mood == Mood::WindingUp);
         let mut stars = self.glints.iter();
         for (enemy, mesh) in aiming.zip(&mut stars) {
             let at = glass(enemy);

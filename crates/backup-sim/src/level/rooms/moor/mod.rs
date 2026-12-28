@@ -24,6 +24,7 @@ mod ground;
 mod growing;
 mod lay;
 mod lines;
+mod lookouts;
 mod range;
 mod summits;
 mod town;
@@ -69,6 +70,7 @@ pub fn moor(seed: u64) -> Level {
     } = land;
     level.spawn = ground.stand(cell(GATES[(seed % GATES.len() as u64) as usize]));
     arrivals::build(&mut level, &ground);
+    lookouts::build(&mut level, &ground);
     level
 }
 

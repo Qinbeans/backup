@@ -8,6 +8,7 @@ mod hit_boxes;
 mod kind;
 mod senses;
 mod spray;
+mod stalking;
 
 pub use behaviour::Mood;
 pub(crate) use behaviour::{Around, Blow};
@@ -16,6 +17,9 @@ pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 pub use spray::Spray;
+pub use stalking::{Role, Stalks, Trail};
+
+use stalking::Stalk;
 
 use crate::health::{Health, Limb, Wound};
 use crate::injuries::Injuries;
@@ -59,6 +63,8 @@ pub struct Enemy {
     rests: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,
+    /// Only for whoever hunts.
+    stalk: Stalk,
 }
 
 impl Enemy {
@@ -83,6 +89,7 @@ impl Enemy {
             since_shot: u16::MAX,
             rests: 0,
             reeled: u16::MAX,
+            stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
     }
 
@@ -235,6 +242,7 @@ impl Enemy {
             since_shot,
             rests,
             reeled,
+            stalk,
         } = self;
         let floats = [position, goal, next].into_iter();
         let floats = floats
@@ -249,5 +257,6 @@ impl Enemy {
             .chain(small.map(u32::from))
             .chain(health.numbers())
             .chain(injuries.numbers())
+            .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
     }
 }
