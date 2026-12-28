@@ -953,6 +953,7 @@ impl Playing {
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
+            crowded: between(before.hands.crowded(), now.hands.crowded(), part),
             aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
             swing: if now.stands {

@@ -479,6 +479,8 @@ impl Weapon {
             check: steps(self.check_ms),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
+            grip: 0,
+            barrel: 0,
             is_whole: self.needs.iter().all(|place| fitted.contains_key(place)),
         })
     }

@@ -13,6 +13,7 @@ use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
+pub use shooting::ahead;
 pub use shooting::{FLYING, Volley};
 pub use waves::{Flood, Wave};
 
@@ -203,6 +204,9 @@ impl Raid {
             let command = &command;
             player.take_posture(&self.level, command.posture);
             let jumps = player.run(command);
+            let ahead = shooting::ahead(command.yaw, command.pitch);
+            let wall = self.level.first_hit(player.eye(), ahead).at;
+            player.hands.fit_into((wall - player.eye()).length());
             let shot = player.hands.step(command, &mut events);
             player.walk(&self.level, command, jumps, &mut events);
             for enemy in enemies.iter().flatten().filter(|enemy| !enemy.is_dead()) {

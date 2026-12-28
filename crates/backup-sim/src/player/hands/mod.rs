@@ -5,6 +5,7 @@ mod handling;
 mod magazines;
 #[cfg(test)]
 pub(super) mod range;
+pub mod room;
 mod weapon;
 
 use crate::character::Stats;
@@ -87,6 +88,10 @@ pub struct Hands {
     raised: u16,
     /// Steps by which it is lowered, because the player sprints.
     lowered: u16,
+    /// Steps by which its muzzle is up, because something is right in front of it.
+    crowded: u16,
+    /// For how many steps it still comes back from being worked on.
+    returning: u16,
     aimed: u16,
     /// Whatever shines on it does so.
     lit: bool,
@@ -174,6 +179,8 @@ impl Hands {
             out: first as u8,
             raised: 0,
             lowered: 0,
+            crowded: 0,
+            returning: 0,
             aimed: 0,
             lit: false,
             doing: None,
@@ -304,7 +311,7 @@ impl Hands {
         self.lit = command.light && self.raised > 0;
         let shot = self.handle(command, ready, events);
         match self.weapon(self.out) {
-            Some(weapon) if command.aiming && ready && !self.is_aside() => {
+            Some(weapon) if command.aiming && ready && self.has_room() && !self.is_aside() => {
                 self.aimed = (self.aimed + 1).min(weapon.aim_steps.max(1));
             }
             _ => self.aimed = self.aimed.saturating_sub(1),
@@ -382,6 +389,8 @@ impl Hands {
             out,
             raised,
             lowered,
+            crowded,
+            returning,
             aimed,
             lit,
             doing,
@@ -424,7 +433,7 @@ impl Hands {
             .map(|is| u32::from(*is))
             .into_iter()
             .chain([u32::from(*out), u32::from(*burst), *shots])
-            .chain([*raised, *lowered, *aimed, *held].map(u32::from))
+            .chain([*raised, *lowered, *crowded, *returning, *aimed, *held].map(u32::from))
             .chain([*settling, *cooling, *recovering].map(u32::from))
             .chain(shells.map(u32::from))
             .chain(doing)

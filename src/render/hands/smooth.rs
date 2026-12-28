@@ -6,6 +6,7 @@ use backup_sim::STEP;
 use backup_sim::level::rooms::test_room;
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
+use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
 use super::arms::grasp::{Grasp, Hand, Pose, Shown};
@@ -29,7 +30,21 @@ const DRAWN: u16 = 60;
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 17] = [
+const PLAYED: [(&str, &[Then]); 18] = [
+    (
+        "ran up to a wall, reloaded there, aimed and turned around",
+        &[
+            (20, sprint),
+            (260, reload),
+            (262, nothing),
+            (400, aim),
+            (430, turned_aiming),
+            (470, nothing),
+            (490, look),
+            (492, nothing),
+            (640, nothing),
+        ],
+    ),
     (
         "turned its selector twice in a row",
         &[
@@ -181,6 +196,10 @@ fn nothing(_: &mut Command) {}
 fn sprint(command: &mut Command) {
     (command.forward, command.sprint) = (1, true);
 }
+fn turned_aiming(command: &mut Command) {
+    aim(command);
+    command.yaw = Turn::from_degrees(180.0);
+}
 fn sprint_other(command: &mut Command) {
     sprint(command);
     command.weapon = 1;
@@ -266,6 +285,7 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
             out: hands.out().into(),
             raised: hands.raised(),
             lowered: hands.lowered(),
+            crowded: hands.crowded(),
             aimed: hands.aimed(),
             aiming: hands.aimed() > before.aimed(),
             walked: 0.0,
@@ -518,4 +538,51 @@ fn above_the_edge(plan: &Plan, piece: &Piece, placed: Placed) -> f32 {
         seen.y - seen.z * half
     });
     above.fold(f32::MIN, f32::max)
+}
+
+/// Whatever is in front of somebody, and however long the gun is.
+#[test]
+fn no_muzzle_goes_into_a_wall() {
+    use backup_sim::raid::ahead;
+    each_gun(|gun| {
+        let plan = Plan::new(&gun).unwrap();
+        let muzzle = plan.point("muzzle").unwrap();
+        let mut raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
+        let mut carry = Carry::default();
+        let mut nearest = f32::INFINITY;
+        for step in 0..400 {
+            let command = Command {
+                forward: i8::from(step > 60),
+                ..Command::default()
+            };
+            raid.step(&command);
+            let player = raid.snapshot().player;
+            let hands = player.hands;
+            let holding = Holding {
+                out: 0,
+                raised: hands.raised(),
+                lowered: 0.0,
+                crowded: hands.crowded(),
+                aimed: 0.0,
+                aiming: false,
+                walked: 0.0,
+                swing: 0.0,
+                thrown: 0.0,
+                above: 0.0,
+                doing: None,
+                nudged: 0.0,
+                motion: Motion::of(&hands, None, None),
+                flash: None,
+                ejects: None,
+            };
+            let held = carry.follow(&plan, &moment(&holding), STEP).held;
+            let ahead = ahead(command.yaw, command.pitch);
+            let wall = raid.level().first_hit(player.eye(), ahead).at;
+            let room = (wall - player.eye()).length();
+            let reach = -held.put(muzzle).z;
+            nearest = nearest.min(room);
+            assert!(reach < room, "{gun:?}, step {step}: {reach} of {room} m");
+        }
+        assert!(nearest < 0.35, "{gun:?} came no nearer than {nearest} m");
+    });
 }

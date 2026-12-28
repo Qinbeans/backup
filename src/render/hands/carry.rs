@@ -3,7 +3,7 @@
 //! be tested that nothing ever jumps.
 
 use backup_sim::STEP;
-use backup_sim::player::{Magazine, SETTLES, Stage};
+use backup_sim::player::{Magazine, SETTLES, Stage, room};
 use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
@@ -58,6 +58,12 @@ const RUNNING_LONG: Vec3 = Vec3::new(-0.030, -0.095, 0.020);
 const RUNNING_LONG_TURN: [f32; 3] = [-10.0, 30.0, 6.0];
 /// From which length on guns are long, and how long the longest are, in metres.
 const LONG: [f32; 2] = [0.25, 0.60];
+/// Where a short gun and a long one go beside being pulled in when there is no room in front of
+/// it, in metres.
+const CROWDED: Vec3 = Vec3::new(0.0, -0.02, -0.03);
+const CROWDED_LONG: Vec3 = Vec3::new(0.05, -0.17, -0.05);
+/// And how far it leans over to the left then, in degrees.
+const CROWDED_OVER: f32 = 12.0;
 /// How far below the edge of the view it ends, in metres.
 const STOWED_BELOW: f32 = 0.03;
 /// The part of taking it out in which it only comes up, before it starts to level.
@@ -105,6 +111,8 @@ pub struct Moment {
     pub raised: f32,
     /// How far it is lowered to sprint, from 0 to 1.
     pub lowered: f32,
+    /// How far its muzzle is up, as there is no room for it, from 0 to 1.
+    pub crowded: f32,
     /// How much of a shot's jump is left in it, from 1 to 0, and how many degrees it still
     /// points up.
     pub thrown: f32,
@@ -355,6 +363,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         moved,
         raised,
         lowered: runs,
+        crowded,
         ..
     } = *now;
     let either = |[hip, eye]: [f32; 2]| hip + (eye - hip) * aimed;
@@ -372,7 +381,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let lowered = (1.0 - raised).powf(1.7);
     let tipped = 1.0 - eased((raised - LEVELS_AFTER) / (1.0 - LEVELS_AFTER));
     let stowed = stowed_turn(tipped);
-    let runs = eased(runs);
+    let runs = eased(runs) * (1.0 - crowded);
     let long = eased((plan.length() - LONG[0]) / (LONG[1] - LONG[0]));
     let turn =
         std::array::from_fn(|i| RUNNING_TURN[i] + (RUNNING_LONG_TURN[i] - RUNNING_TURN[i]) * long);
@@ -380,15 +389,17 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
     Placed {
-        turn: Rotation::about(0, up)
+        turn: Rotation::about(0, up + room::tipped(crowded))
             .then(gun.turn)
             .then(across)
-            .then(stowed),
+            .then(stowed)
+            .then(Rotation::about(2, CROWDED_OVER * crowded * crowded)),
         by: gun.by
             + moved
             + running * runs
             + away * lowered
-            + Vec3::new(0.0, -pumped * 0.2, pushed + pumped),
+            + CROWDED.lerp(CROWDED_LONG, long) * crowded
+            + Vec3::new(0.0, -pumped * 0.2, pushed + pumped + room::pulled(crowded)),
     }
 }
 

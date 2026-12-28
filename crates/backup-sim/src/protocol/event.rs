@@ -112,6 +112,8 @@ pub enum Why {
     Incomplete,
     /// Its selector is on safe.
     OnSafe,
+    /// Its muzzle is up, as something is right in front of it.
+    NoRoom,
     /// Nothing is left in it.
     Empty,
     /// There is no magazine in it.

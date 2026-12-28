@@ -191,7 +191,7 @@ fn off(rng: &mut Rng, most: u16) -> i32 {
 }
 
 /// The direction that somebody looks in, one long.
-fn ahead(yaw: Turn, pitch: Turn) -> Vec3 {
+pub fn ahead(yaw: Turn, pitch: Turn) -> Vec3 {
     let ((sin, cos), (up, flat)) = (yaw.sin_cos(), pitch.sin_cos());
     Vec3::new(sin * flat, up, -cos * flat)
 }

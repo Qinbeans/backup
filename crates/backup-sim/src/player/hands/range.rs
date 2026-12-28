@@ -42,6 +42,8 @@ pub const PISTOL: Weapon = Weapon {
     rounds: [Some(BALL), None, None, None],
     check: 50,
     seen: 100,
+    grip: 0,
+    barrel: 0,
     is_whole: true,
 };
 pub const AUTOMATIC: Weapon = Weapon {

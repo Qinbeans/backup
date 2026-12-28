@@ -76,6 +76,7 @@ impl Effects {
                     Why::NoWeapon => "No weapon",
                     Why::Incomplete => "A part is missing",
                     Why::OnSafe => "On safe",
+                    Why::NoRoom => "Too close",
                     Why::Empty => "Empty",
                     Why::NoMagazine => "No magazine",
                     Why::SlideBack => "Not loaded",

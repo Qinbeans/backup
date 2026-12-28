@@ -102,6 +102,8 @@ fn loadout(damage: u16) -> Loadout {
             None,
         ],
         seen: 200,
+        grip: 0,
+        barrel: 0,
         is_whole: true,
         check: 60,
     };

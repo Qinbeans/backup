@@ -56,6 +56,8 @@ fn loadout() -> Loadout {
         rounds: [Some(BALL), None, None, None],
         check: 60,
         seen: 150,
+        grip: 0,
+        barrel: 0,
         is_whole: true,
     };
     let pump = Weapon {
@@ -206,7 +208,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&11_165_430_008_388_437_132), 5_315_162_669_945_342_723)
+        (Some(&13_018_508_182_248_898_348), 5_315_162_669_945_342_723)
     );
 }
 

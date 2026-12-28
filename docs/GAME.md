@@ -67,6 +67,10 @@ to 10.
   smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position: the
   gun comes up a little, and the thumb pushes the lever. On safe the trigger only clicks. Each
   gun has the ones that the real one has, safe included, and begins in the first that fires.
+- **Guns need room.** Close to a wall, a tree or the floor the gun is pulled in and its muzzle goes
+  up, just as far as it has to, so that it never goes through anything. A long one needs more
+  room. Until it is down again it cannot be aimed or fired ("Too close"), and its torch and laser
+  point where it does. A reload at a wall works as anywhere else.
 - **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
   out faster than a shotgun, and changing your mind halfway brings the first one back.
 - **The gun never refuses in silence.** If nothing happens, a word in the corner says why:

@@ -222,6 +222,13 @@ impl Hands {
         if !goes_on {
             self.burst = 0;
         }
+        if !self.has_room() {
+            self.burst = 0;
+            if std::mem::take(&mut self.waiting) {
+                events.push(Event::Refused { why: Why::NoRoom });
+            }
+            return None;
+        }
         // Holding the trigger does not say again and again that something is missing.
         if !self.waiting && !(goes_on && weapon.is_whole) {
             return None;

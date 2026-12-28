@@ -1,11 +1,14 @@
 //! What somebody takes into a raid, by its names in the core pack.
 
 use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context, Result};
 use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
+use super::models::Shape;
 use super::pack;
+use crate::render::hands::VOXEL;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kit {
@@ -21,7 +24,7 @@ pub struct Kit {
 }
 
 /// A gun and what is on it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Gun {
     /// In the core pack.
     pub folder: &'static str,
@@ -51,7 +54,31 @@ impl Gun {
 
     /// What the rules have to know about it.
     pub fn rules(&self) -> Result<Weapon> {
-        pack::Weapon::load(self.folder)?.rules(&self.items()?)
+        let weapon = pack::Weapon::load(self.folder)?;
+        let [grip, barrel] = [-weapon.handling.held[2], self.barrel()?].map(|m| m * 1000.0);
+        Ok(Weapon {
+            grip: grip as u16,
+            barrel: barrel as u16,
+            ..weapon.rules(&self.items()?)?
+        })
+    }
+
+    /// From its grip to its muzzle, in metres, with everything that is on it.
+    fn barrel(&self) -> Result<f32> {
+        // It takes all of its models to know that, and it is asked for again and again.
+        static KNOWN: Mutex<BTreeMap<Gun, f32>> = Mutex::new(BTreeMap::new());
+        let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(long) = known().get(self) {
+            return Ok(*long);
+        }
+        let shape = Shape::of_gun(self)?;
+        let need = |name: &str| {
+            let point = shape.point(name);
+            point.with_context(|| format!("{} has no point {name}", self.folder))
+        };
+        let long = (need("grip")?[2] - need("muzzle")?[2]) * VOXEL;
+        known().insert(self.clone(), long);
+        Ok(long)
     }
 
     /// The files of what is on it.

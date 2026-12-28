@@ -22,6 +22,8 @@ use super::level::to_color;
 use super::shaders::{Look, WorldShader};
 use crate::content::kit;
 use crate::content::pack::Shines;
+pub use plan::VOXEL;
+
 use arms::Arms;
 use carry::Moment;
 use gun::Gun;
@@ -56,6 +58,8 @@ pub struct Holding {
     pub aimed: f32,
     /// How far it is lowered to sprint, from 0 to 1.
     pub lowered: f32,
+    /// How far its muzzle is up for want of room, from 0 to 1.
+    pub crowded: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
@@ -191,6 +195,7 @@ fn moment(holding: &Holding) -> Moment {
         moved: swing,
         raised: holding.raised,
         lowered: holding.lowered,
+        crowded: holding.crowded,
         thrown: holding.thrown,
         above: holding.above,
         nudged: holding.nudged,
