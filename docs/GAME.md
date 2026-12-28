@@ -174,12 +174,28 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
 - **Everybody leaves alone.** A way out that somebody has taken stays open for the others for as long as it would have.
 - **Whoever is dead stays dead**, and the raid is over when all are dead or out.
 - **Whoever loses the connection** goes on for a quarter of a second as before, and then stands there, looking the same way. They can be
-  hurt meanwhile, or pulling the plug would be a way out of every fight.
+  hurt meanwhile, or pulling the plug would be a way out of every fight. The game finds back into the same raid by itself, also
+  after it was closed and opened again, for as long as the raid lasts. If nobody who is alive is connected for three
+  minutes, all of them have given up. No raid lasts longer than two hours.
 - **Friends can squeeze past each other**, so that nobody blocks a door.
 - **Nothing marks a friend** (decided): no name above them, neither from near nor when they are dead, and no arrow, outline, dot
   or colour. They are told apart by their looks and gear.
 - **Friends are seen as they are:** with the looks and the gear of the character page, walking, crouching, lying down, leaning, aiming
   and reloading. Their shots, steps and torches are where they are. Of several torches of others only the nearest one lights anything up.
+
+**How a party goes there and comes back** (a proposal, `src/online/live` and `src/menus/together.rs`):
+
+- **It begins by itself** for everybody once all are ready, wherever they are in the menus, with what they wear and have packed. Who has
+  loaded sees for whom they are waiting, and Escape stays at home. All have 30 seconds to come, or nobody goes, and
+  then 45 seconds to load. After that the others begin, and whoever is late comes into it when they have loaded.
+- **The raid goes on at the server.** The games only say which keys are held and where somebody looks. One's own steps and shots are seen
+  at once all the same. Everything else is seen about a tenth of a second late, so that it moves evenly.
+- **Nothing stops** while somebody looks at the menu or the inventory.
+- **What comes of it** is settled for each as soon as they are out. Whoever leaves through a way out has their things and
+  experience at home while the others still fight. The dead, and those who give up, can go back to the lounge at once. They can
+  only be ready for the next raid when they are out of this one.
+- **Nobody loses anything if the server stops.** The raid is over then, and everything is as it was before it.
+- **Bodies, containers and what lies on the floor** cannot be searched yet with others, and what one carries cannot be moved. Medicine can be used.
 
 ### Messages
 

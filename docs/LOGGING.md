@@ -62,6 +62,8 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
   `error`, and the simple one that is seen from afar stays.
 - **The lasting connection** to the server is `connection_up` and `connection_lost`, with `why`. That it cannot be opened again
   is only `debug`. `people_unanswered` is something about friends or the party that was asked in vain.
+- **A raid with others** has the `mode` `together` and the `raid_id` that everybody in it has, also at the server. `raid_not_joined`
+  says that somebody could not go with their party, and `came_home` that the game has taken over what they have after it.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a
   raid also `raid_id` and `step`, which lead straight to the moment in its recording.
 - **Units are in the name**, such as `frame_ms`, and numbers stay numbers.
