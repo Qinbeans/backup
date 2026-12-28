@@ -110,7 +110,7 @@ impl Menu {
                     let setup = Setup {
                         mode: mode.name(),
                         seed: self.seed,
-                        map: maps::Id::of_number(map),
+                        map: Some(maps::Id::of_number(map)),
                         kit: self.locker.kit(),
                         pack: Some(pack),
                         chance: Uuid::new_v4().as_u64_pair().0,

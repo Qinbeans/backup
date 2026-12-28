@@ -34,10 +34,12 @@ const fn mark(chipped: Shade) -> [Part; 4] {
 /// How a block breaks, and the name of the mesh for it.
 fn chipped(block: Block) -> (&'static str, Shade) {
     match block {
-        Block::Rust => ("steel", [196, 196, 190]),
+        Block::Rust | Block::Machine | Block::Pipe | Block::Hazard => ("steel", [196, 196, 190]),
         Block::Crate => ("wood", [216, 170, 104]),
-        Block::SodiumLamp | Block::GreenLamp => ("glass", [40, 42, 40]),
-        Block::Concrete | Block::Floor | Block::Air => ("stone", [205, 202, 190]),
+        Block::SodiumLamp | Block::GreenLamp | Block::DyingLamp | Block::DeadLamp => {
+            ("glass", [40, 42, 40])
+        }
+        _ => ("stone", [205, 202, 190]),
     }
 }
 

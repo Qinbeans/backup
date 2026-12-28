@@ -32,7 +32,9 @@ vec3 torch() {
 }
 
 void main() {
-    vec3 texel = texture(texture0, mix(uv, flatUv, swim)).rgb;
+    vec4 painted = texture(texture0, mix(uv, flatUv, swim));
+    if (painted.a < 0.5) discard; // a hole, as in a grating
+    vec3 texel = painted.rgb;
     // Half is neutral, so that light can also brighten.
     vec3 fire = vec3(1.0, 0.72, 0.38) * flash / (1.0 + depth * depth * 0.12);
     // Things made of voxels have no texture, and their colours are in the light.

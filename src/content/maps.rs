@@ -17,8 +17,7 @@ type Builder = fn(u64) -> Level;
 /// The code that builds the levels that maps ask for by name.
 fn builder(name: &str) -> Option<Builder> {
     match name {
-        // Until the factory has more than one room.
-        "factory" => Some(rooms::test_room),
+        "factory" => Some(rooms::factory),
         _ => None,
     }
 }

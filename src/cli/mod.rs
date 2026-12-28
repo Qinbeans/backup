@@ -28,8 +28,8 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// Where to go: factory, woods or another of packs/core/maps. Without this it is the factory,
-    /// and in the menus where one went last
+    /// Where to go: factory, woods or another of packs/core/maps. Without this it is the factory
+    /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,
     /// What the level is made from
@@ -290,7 +290,7 @@ impl Cli {
             stage.add(&menu);
             let setup = Setup {
                 mode: "none",
-                map: self.map.unwrap_or_default(),
+                map: self.map,
                 seed: self.seed,
                 kit,
                 pack: Some(pack),
