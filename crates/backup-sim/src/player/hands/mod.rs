@@ -244,6 +244,13 @@ impl Hands {
         Some(self.loaded[usize::from(weapon)])
     }
 
+    /// The number of the position that the selector of the weapon that is out is in, from 0.
+    pub fn position(&self) -> usize {
+        let weapon = self.weapon(self.out);
+        let turned = self.loaded[usize::from(self.out)].turned;
+        weapon.map_or(0, |weapon| weapon.position(turned))
+    }
+
     pub fn magazines(&self) -> &Magazines {
         &self.magazines
     }

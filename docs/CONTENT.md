@@ -40,6 +40,7 @@ packs/core/
   npcs/bandit_a.json   who somebody is; bandit_b.json is another with the same body
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
+  arms/bare_hands/     the hands one sees, one folder for each pose, and the two sleeves
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   traders/foreman.json
@@ -73,7 +74,8 @@ packs/core/
 `selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
 `pump`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger
-is let go. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
+is let go. A rig can have a piece named `selector`, and a clip of that name that is at each position
+after as many seconds as its number, from 0: the lever turns there under the thumb. `pump` is for guns with a tube: on `semi`, those load the next shell by themselves.
 
 Somebody to fight has a file of their own, and several can share a body. `loot` is the chance,
 in percent, that a thing can be taken from them. `part` is what shows it on the model: it is
@@ -229,6 +231,11 @@ an item has no model of its own but says which piece of the gun's it is:
 - A place whose point is on another place's piece, as the muzzle is on the barrel, is only there
   with something on that one. What is on it has to come off first, or the other be replaced.
 - The gun's own `price` and weight are those of what is left without these parts.
+
+**Hands find their places by names.** The right one is at the point `grip`, and the left one at `support`,
+or around the right one if that is near. To reload, the left one takes the piece `magazine` by its lower
+end, and closes the gun from above at `slide`, `charging_handle` or `bolt`, whichever there is first.
+Shells go in under the `port`.
 
 Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up, back.
 

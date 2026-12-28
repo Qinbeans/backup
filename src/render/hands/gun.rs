@@ -3,6 +3,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::Beam;
+use super::arms::Arms;
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
 use super::dot::Dot;
@@ -79,11 +80,12 @@ impl Gun {
         &mut self,
         moment: &Moment,
         delta: f32,
-        flash: Option<u32>,
-        ejects: Option<u32>,
+        (flash, ejects): (Option<u32>, Option<u32>),
         tint: Color,
+        arms: &mut Arms,
     ) -> Vec<Beam> {
         let carried = self.carry.follow(&self.plan, moment, delta);
+        arms.show(&self.plan, &carried, moment, delta, tint);
         for part in &self.parts {
             let at = in_hand(&self.plan.shape, carried.held, carried.placed[part.piece]);
             let [x, y, z] = at.turn.euler();

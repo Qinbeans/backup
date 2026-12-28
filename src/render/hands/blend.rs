@@ -57,6 +57,12 @@ impl Blend {
         });
     }
 
+    /// How far what was shown last is from this, in metres.
+    pub fn way_to(&self, wanted: Placed) -> f32 {
+        self.shown
+            .map_or(0.0, |shown| (wanted.by - shown.by).length())
+    }
+
     /// Be there at once, now and next time.
     pub fn cut(&mut self) {
         *self = Self::default();

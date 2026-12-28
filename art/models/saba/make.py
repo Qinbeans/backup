@@ -124,10 +124,11 @@ body.paint(block((3, 4), (30, 96), (72, 80)), GROOVE)
 for y, z in ((8, 66), (22, 63), (50, 63), (104, 71), (118, 64), (118, 74)):
     body.paint(cross(1.3, (-8, 8), y, z) & (abs(X) > 5), EDGE)
 body.paint((abs(X) > 6) & (Y > 56) & (Y < 96) & (Z > 60) & (Z < 61), DARK)
-# The long safety lever on the right, and a rail for a sight on the left.
-body.put(block((7, 8), (20, 78), (66, 69)) & (abs(Z - 67.5 - (Y - 50) * 0.02) < 1.6), EDGE)
-body.put(cross(3.4, (7, 9), 22, 68), EDGE).paint(cross(1.2, (7, 9), 22, 68), BRIGHT)
-body.put(block((7, 9), (72, 78), (62, 66)), EDGE)
+# The long safety lever on the right turns, and a rail for a sight on the left.
+lever = Solid()
+lever.put(block((7, 8), (20, 78), (66, 69)) & (abs(Z - 67.5 - (Y - 50) * 0.02) < 1.6), EDGE)
+lever.put(cross(3.4, (7, 9), 22, 68), EDGE).paint(cross(1.2, (7, 9), 22, 68), BRIGHT)
+lever.put(block((7, 9), (72, 78), (62, 66)), EDGE)
 body.put(block((-8, -7), (34, 90), (64, 70)), DARK).put(block((-9, -8), (34, 90), (64, 65)), DARK)
 body.put(block((-9, -8), (34, 90), (69, 70)), DARK)
 # Behind it, what the stock folds on.
@@ -230,6 +231,7 @@ PIECES = {
     "magazine": (magazine, (0, 92, 60), dict(round=(0, 62, 62))),
     "bolt": (bolt, (5, 80, 76), {}),
     "trigger": (trigger, (0, 43, 58), {}),
+    "selector": (lever, (7, 22, 68), {}),
     "round": (shell, (0, 62, 62), {}),
 }
 ON = {name: "body" for name in PIECES if name != "body"} | {"round": "magazine"}
@@ -259,6 +261,8 @@ mag_keys = ease((0.08, NO), (0.3, [22, 0, 0]), (0.7, [30, 0, 0]), (1.3, [30, 0, 
 mag_moves = ease((0.08, STILL), (0.3, [0, 3, -5]), (0.7, [0, 16, -225]), (1.3, [0, 8, -50]), (1.68, [0, 2, -6]), (1.83, STILL))
 magazine_track = track("magazine", mag_moves, mag_keys)
 CLIPS = {
+    # One position in a second: on safe it closes the slot of the bolt's handle.
+    "selector": (1.0, [track("selector", keys=[[0, [9, 0, 0]], [1, NO]])], []),
     "fire": (0.066, [track("bolt", [[0, STILL], [0.017, [0, BACK, 0]], [0.04, [0, BACK, 0]], [0.066, STILL]]), trigger_pull], []),
     "fire_last": (0.066, [track("bolt", [[0, STILL], [0.017, [0, BACK, 0]]]), trigger_pull], []),
     "check_magazine": (1.5, [track(

@@ -6,7 +6,7 @@ use backup_sim::enemies::Mood;
 use backup_sim::level::Surface;
 use backup_sim::player::HEARD;
 use backup_sim::player::Stage;
-use backup_sim::protocol::{Did, Event, Pace, Snapshot};
+use backup_sim::protocol::{Did, Event, Pace, Snapshot, Why};
 use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
@@ -250,7 +250,7 @@ impl Cues {
                     let shot = Cue::here(Source::Gun(weapon), name);
                     cues.push(Cue { loud, ..shot });
                 }
-                Event::DryFired => {
+                Event::DryFired | Event::Refused { why: Why::OnSafe } => {
                     self.pulled = true;
                     cues.push(gun("dry_fire"));
                 }
@@ -529,6 +529,19 @@ mod tests {
                 assert!(silent || there.contains(cue.name), "{cue:?} of {gun}");
             }
         }
+    }
+
+    #[test]
+    fn a_trigger_clicks_on_safe_but_not_for_every_refusal() {
+        let raid = Raid::new(test_room(1), 1, &Kit::default().rules().unwrap());
+        let now = raid.snapshot();
+        let heard = |why| {
+            let events = [Event::Refused { why }];
+            let cues = Cues::default().step(&now, &now, &events, false, [Sounding::default(); 2]);
+            cues.iter().any(|cue| cue.name == "dry_fire")
+        };
+        assert!(heard(Why::OnSafe));
+        assert!(!heard(Why::NoSpare));
     }
 
     /// Two enemies who find a player that does nothing.

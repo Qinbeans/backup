@@ -8,7 +8,9 @@ use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 
-use super::carry::{Carried, Carry, in_hand};
+use super::arms::grasp::{Grasp, Hand, Pose, Shown};
+use super::arms::{self, COARSE};
+use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
 use super::motion::{Belongs, Motion};
 use super::plan::{Plan, VOXEL, tests::guns};
 use super::{FIELD_OF_VIEW, Holding, moment};
@@ -27,7 +29,31 @@ const DRAWN: u16 = 60;
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 15] = [
+const PLAYED: [(&str, &[Then]); 17] = [
+    (
+        "turned its selector twice in a row",
+        &[
+            (20, mode),
+            (22, nothing),
+            (32, mode),
+            (34, nothing),
+            (45, fire),
+            (47, nothing),
+            (90, nothing),
+        ],
+    ),
+    (
+        "turned its selector, then aimed and reloaded",
+        &[
+            (20, mode),
+            (22, aim),
+            (60, mode),
+            (62, aim),
+            (70, reload),
+            (73, nothing),
+            (260, nothing),
+        ],
+    ),
     ("sprinted", &[(20, sprint), (60, nothing), (100, nothing)]),
     (
         "sprinted, then fired and aimed",
@@ -159,6 +185,9 @@ fn sprint_other(command: &mut Command) {
     sprint(command);
     command.weapon = 1;
 }
+fn mode(command: &mut Command) {
+    command.mode = true;
+}
 fn look(command: &mut Command) {
     command.look_over = true;
 }
@@ -200,6 +229,7 @@ struct Frame {
     /// Steps since the last shot, if there was one.
     since: Option<u16>,
     carried: Carried,
+    now: Moment,
 }
 
 /// What is shown at every step.
@@ -253,6 +283,7 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
             out,
             since: since.map(|(steps, _)| steps),
             carried: carries[usize::from(out)].follow(plan, &moment(&holding), STEP),
+            now: moment(&holding),
         });
         before = hands;
     }
@@ -274,6 +305,97 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                 }
             }
         }
+    }
+}
+
+/// How far a wrist may go in a sixtieth of a second, in metres. The right one goes with the
+/// gun, further from its middle than its own ends are.
+const WRIST_MOVES: f32 = 0.13;
+
+#[test]
+fn no_hand_jumps_from_one_frame_to_the_next() {
+    let wrists = arms::wrists().unwrap();
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        for (name, played) in PLAYED {
+            let mut grasp = Grasp::default();
+            let mut before: Option<(u8, Shown)> = None;
+            for (step, frame) in play(&gun, &plan, played).iter().enumerate() {
+                let shown = grasp.follow(&plan, &wrists, &frame.carried, &frame.now, STEP);
+                let same = before.filter(|(out, _)| *out == frame.out);
+                for (from, to) in same
+                    .iter()
+                    .flat_map(|(_, b)| b.hands.iter().zip(&shown.hands))
+                {
+                    let moved = (to.wrist.by - from.wrist.by).length();
+                    let pose = to.pose;
+                    // Below the view one magazine takes the place of another, and the hand
+                    // comes back from out of the way. Fingers are above a wrist.
+                    let half = (FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
+                    let hidden = |hand: &Hand| {
+                        let Vec3 { y, z, .. } = hand.wrist.by;
+                        let fingers = if hand.pose == Pose::Hold { 0.04 } else { 0.2 };
+                        y + fingers < z * half
+                    };
+                    assert!(
+                        moved < WRIST_MOVES || (hidden(from) && hidden(to)),
+                        "{gun:?} {name}, step {step}: {pose:?} moved {moved}"
+                    );
+                }
+                before = Some((frame.out, shown));
+            }
+        }
+    }
+}
+
+/// Aimed and at rest, both hands are below what one aims at.
+#[test]
+fn no_hand_is_in_front_of_the_sights() {
+    let wrists = arms::wrists().unwrap();
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        let frames = play(&gun, &plan, &[(0, aim), (80, nothing)]);
+        let frame = frames.last().unwrap();
+        let shown = Grasp::default().follow(&plan, &wrists, &frame.carried, &frame.now, STEP);
+        for hand in shown.hands {
+            let shape = arms::hand(hand.pose).unwrap();
+            let wrist = shape.point("wrist").unwrap();
+            for arrays in shape.pieces[0].model.whole(COARSE, wrist) {
+                for corner in arrays.vertices.chunks_exact(3) {
+                    let at = hand.wrist.put(Vec3::new(corner[0], corner[1], corner[2]));
+                    let hides = at.z < 0.0 && at.x.abs() < -at.z * 0.05 && at.y > at.z * 0.03;
+                    assert!(!hides, "{gun:?}: {:?} at {at:?}", hand.pose);
+                }
+            }
+        }
+    }
+}
+
+/// The left hand is where the work is: at the magazine, at the slide, and back at the gun.
+#[test]
+fn a_reload_takes_the_other_hand_along() {
+    let wrists = arms::wrists().unwrap();
+    for gun in guns() {
+        let plan = Plan::new(&gun).unwrap();
+        let mut grasp = Grasp::default();
+        let played: &[Then] = &[
+            (5, fire),
+            (7, nothing),
+            (60, reload),
+            (62, nothing),
+            (320, nothing),
+        ];
+        let frames = play(&gun, &plan, played);
+        let poses = frames.iter().map(|frame| {
+            let shown = grasp.follow(&plan, &wrists, &frame.carried, &frame.now, STEP);
+            (shown.hands[1].pose, shown.shell.is_some())
+        });
+        let poses: Vec<_> = poses.collect();
+        let held = poses.iter().filter(|(pose, _)| *pose == Pose::Hold).count();
+        assert!(held > 20, "{gun:?}: {held}");
+        let shells = poses.iter().any(|(_, shell)| *shell);
+        assert_eq!(shells, plan.gate.is_some(), "{gun:?}");
+        assert_eq!(poses[0], *poses.last().unwrap(), "{gun:?}");
     }
 }
 
@@ -371,7 +493,10 @@ fn compare(plan: &Plan, before: &Carried, now: &Carried, shot: bool, what: &str)
         } else {
             let [from, to] =
                 [before, now].map(|c| in_hand(&plan.shape, Placed::AT_REST, c.placed[i]));
-            check(&piece.name, from, to);
+            // A small lever snaps over.
+            if piece.name != SELECTOR {
+                check(&piece.name, from, to);
+            }
         }
     }
 }
