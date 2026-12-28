@@ -13,7 +13,7 @@
   ],
   "wears": [
     {"item": "core:backpack", "part": "backpack", "loot": 100},
-    {"item": "core:soft_vest", "part": "soft_vest", "loot": 60},
+    {"item": "core:soft_vest", "part": "soft_vest", "left": 40, "loot": 60},
     {"item": "core:work_gloves", "part": "gloves", "loot": 35}
   ],
   "equipped": {"item": "core:g9", "loot": 50},

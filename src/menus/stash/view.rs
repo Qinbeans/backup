@@ -1,5 +1,4 @@
 use anyhow::Result;
-use backup_sim::health::Health;
 use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
@@ -8,7 +7,9 @@ use super::digits;
 use super::drag::{Drag, Target};
 use super::inspect::Closeup;
 use super::layout::{self, Area, TILE};
+use super::letters;
 use super::pictures::Pictures;
+use crate::content::pack::{POINT, SIDES};
 use crate::content::placeholders::{self, Looks, looks};
 use crate::menus::boxes::Boxes;
 use crate::stage::Stage;
@@ -69,8 +70,6 @@ pub struct View {
     held_picture: Pictures,
     card: Card,
     closeup: Closeup,
-    /// What is left of the armour that is worn, during a raid.
-    pub armour: Option<Health>,
 }
 
 impl View {
@@ -79,13 +78,18 @@ impl View {
     const MOST: usize = {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
         let places = Slot::ALL.len() + layout::MOST_MOUNTS;
-        Self::boxes(stash) + Self::boxes(pack) + 2 * places * 2
+        let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
+        Self::boxes(stash) + carried + 2 * places * 2
     };
     /// Two digits on every tile that there is, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
-        let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
-        let tiles = stash.wide as usize * stash.high as usize;
-        (2 * digits::MOST + 2) * (tiles + pack.wide as usize * pack.high as usize)
+        const fn tiles(size: Size) -> usize {
+            size.wide as usize * size.high as usize
+        }
+        let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
+        let places = Slot::ALL.len() + layout::MOST_MOUNTS;
+        let names = "pocketsfrontback".len() * letters::MOST;
+        (2 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
     /// A line is four of them, around every gun that takes what is held.
     const MOST_HELD: usize = 320;
@@ -109,7 +113,6 @@ impl View {
             held_picture: Pictures::new(&held, scene, stage, locker)?,
             card: Card::new(scene),
             closeup: Closeup::new(&close, scene, stage)?,
-            armour: None,
         })
     }
 
@@ -190,11 +193,7 @@ impl View {
         };
         let area = layout::area(&packed.item, packed.place, drag.selected, &locker.catalogue);
         let Some(area) = area else { return };
-        let limb = placeholders::armour(&packed.item.kind).map(|armour| armour.limb.rules());
-        let is_worn = matches!(packed.place, Place::Worn(_));
-        let health = self.armour.as_ref().filter(|_| is_worn);
-        let left = limb.and_then(|limb| Some(health?.armour(limb).holds));
-        self.card.show(locker, id, area, width, left, words);
+        self.card.show(locker, id, area, width, words);
     }
 
     fn show_things(
@@ -205,7 +204,7 @@ impl View {
         width: f32,
     ) -> Vec<Words> {
         self.clear();
-        for grid in [Grid::Stash, Grid::Backpack] {
+        for grid in layout::GRIDS {
             self.grid(locker, grid);
         }
         for slot in Slot::ALL {
@@ -216,6 +215,18 @@ impl View {
         let mut words = Vec::new();
         if let Some(gun) = drag.selected {
             self.places(locker, gun, &mut words);
+        }
+        let pockets = locker.stash.room(Grid::Vest, &locker.catalogue);
+        if pockets.high > 0 {
+            let (x, y) = layout::grid(Grid::Vest);
+            let area = Area {
+                x,
+                y,
+                wide: 0.0,
+                high: 0.0,
+            };
+            let at = layout::name_over(area);
+            letters::write(&mut self.numbers, at, "Pockets", SELECTED);
         }
         let said = said(locker, drag, pointer);
         words.extend(said.map(|(words, color)| Words {
@@ -231,7 +242,8 @@ impl View {
                 continue;
             };
             let looks = looks(&packed.item.kind);
-            let on_gun = matches!(packed.place, Place::Fitted { .. });
+            let is_plate = locker.catalogue.lasts(&packed.item).is_some();
+            let on_gun = matches!(packed.place, Place::Fitted { .. }) && !is_plate;
             let is_high = locker.catalogue.size(&packed.item);
             let is_high = is_high.is_some_and(|size| size.high > size.wide);
             // The places on a gun are low and wide.
@@ -253,34 +265,18 @@ impl View {
                 if !away {
                     self.pictures.show(id, area, turned, 1.0, width);
                 }
-                // Beside it where there is room for that.
-                let beside = Area {
-                    x: area.x + area.wide - TILE,
-                    wide: TILE,
-                    ..area
-                };
-                let at = if on_gun { beside } else { area };
-                digits::write(&mut self.numbers, foot(at), count, LIGHT);
-                let is_low = !away && count < most;
-                if is_low {
-                    // How much of it is gone, along its foot.
-                    let inside = grown(area, -1.0);
-                    let wide = inside.wide * f32::from(count) / f32::from(most);
-                    let y = inside.y + inside.high - 2.0;
-                    let gone = Area {
-                        y,
-                        high: 1.0,
-                        ..inside
-                    };
-                    self.numbers.fill(gone, REFUSED);
-                    self.numbers.fill(Area { wide, ..gone }, LIGHT);
-                }
+                self.write_count(area, on_gun, count, (count, most), away);
             } else if !away && self.pictures.show(id, area, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", behind(locker, id));
             } else {
                 let part = if away { 3 } else { 1 };
                 let color = looks.color.map(|c| c / part);
                 thing(&mut self.boxes, area, label(looks, area), color);
+            }
+            let left = locker.left(id).filter(|_| !locker.unknown.contains(&id));
+            if let Some((left, new)) = left {
+                let points = left.div_ceil(POINT);
+                self.write_count(area, on_gun, points, (left, new), away);
             }
         }
 
@@ -345,6 +341,38 @@ impl View {
         words
     }
 
+    /// How many there are, at the foot of a thing, and under it how much of all that is gone.
+    fn write_count(
+        &mut self,
+        area: Area,
+        on_gun: bool,
+        count: u16,
+        (left, most): (u16, u16),
+        away: bool,
+    ) {
+        // Beside it where there is room for that.
+        let beside = Area {
+            x: area.x + area.wide - TILE,
+            wide: TILE,
+            ..area
+        };
+        let at = if on_gun { beside } else { area };
+        digits::write(&mut self.numbers, foot(at), count, LIGHT);
+        if away || left >= most {
+            return;
+        }
+        let inside = grown(area, -1.0);
+        let wide = inside.wide * f32::from(left) / f32::from(most);
+        let y = inside.y + inside.high - 2.0;
+        let gone = Area {
+            y,
+            high: 1.0,
+            ..inside
+        };
+        self.numbers.fill(gone, REFUSED);
+        self.numbers.fill(Area { wide, ..gone }, LIGHT);
+    }
+
     /// The places on a gun. What is on them is drawn like any other thing.
     fn places(&mut self, locker: &Locker, gun: Id, words: &mut Vec<Words>) {
         let Some(packed) = locker.stash.get(gun) else {
@@ -358,7 +386,7 @@ impl View {
             color,
         });
         for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
-            let area = layout::mount(at);
+            let area = layout::place_on(&mount.name, at);
             self.draw(grown(area, 1.0), GRID, "", GRID);
             let (color, ink) = if mount.is_needed {
                 (NEEDED, REFUSAL)
@@ -366,6 +394,33 @@ impl View {
                 (EMPTY, WORDS)
             };
             self.draw(area, color, "", ink);
+            if SIDES.contains(&mount.name.as_str()) {
+                // Like the tiles, with its name over it.
+                let middle = TILE - 1.0;
+                self.boxes.fill(
+                    Area {
+                        x: area.x + middle,
+                        wide: 1.0,
+                        ..area
+                    },
+                    GRID,
+                );
+                self.boxes.fill(
+                    Area {
+                        y: area.y + middle,
+                        high: 1.0,
+                        ..area
+                    },
+                    GRID,
+                );
+                letters::write(
+                    &mut self.numbers,
+                    layout::name_over(area),
+                    &mount.name,
+                    SELECTED,
+                );
+                continue;
+            }
             // The place, unless something is on it, which is drawn over this.
             if locker.stash.fitted(gun).any(|(place, ..)| place == at) {
                 continue;
@@ -445,9 +500,6 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     let id = drag.held.map(|held| held.id).or_else(pointed_at)?;
     if locker.unknown.contains(&id) {
         return None;
-    }
-    if drag.fixed.contains(&id) {
-        return Some(("It stays as it is until you are out".into(), WORDS));
     }
     if let Some(lacks) = locker.lacks(id) {
         return Some((format!("{} {lacks}", name(id)?), REFUSAL));

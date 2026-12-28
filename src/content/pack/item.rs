@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use anyhow::{Context, Result, ensure};
 use backup_sim::{STEP_RATE, health};
 use serde::Deserialize;
@@ -40,6 +42,12 @@ pub struct Item {
     pub calibres: Vec<String>,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
+    /// The places on it for other things, such as plates, and the ids of what goes there.
+    #[serde(default)]
+    pub places: BTreeMap<String, Vec<String>>,
+    /// What is there when it is new.
+    #[serde(default)]
+    pub comes_with: BTreeMap<String, String>,
     /// If it is worn on the hands: the folder in `arms` with how they look in it.
     pub hands: Option<String>,
     /// If it helps whoever is hurt. It is used up then.
@@ -77,13 +85,117 @@ impl Medicine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Armour {
-    pub limb: Limb,
-    /// In percent.
-    pub stops: u8,
-    /// How much damage it can stop until it is broken.
-    pub holds: u16,
+    /// Without one it is a plate, and covers the side of the torso that it is on.
+    pub limb: Option<Limb>,
+    pub level: Level,
+    /// How many points it has. A hit that would do 60 damage takes 6 of them.
+    pub lasts: u16,
+}
+
+/// How much damage takes one point of armour.
+pub const POINT: u16 = 10;
+
+/// The places of plates on what carries them, in the order of [`health::Side::ALL`].
+pub const SIDES: [&str; 2] = ["front", "back"];
+
+impl Armour {
+    /// How much damage it can take when it is new.
+    pub fn holds(self) -> u16 {
+        self.lasts.saturating_mul(POINT)
+    }
+
+    /// What the rules have to know of one that can still take this much.
+    pub fn rules(self, left: u16) -> health::Armour {
+        health::Armour {
+            holds: left,
+            rating: self.level.rating(),
+        }
+    }
+}
+
+/// What it was tested against. The names are those of real armour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum Level {
+    I,
+    #[serde(rename = "IIA")]
+    IIa,
+    II,
+    #[serde(rename = "IIIA")]
+    IIIa,
+    III,
+    #[serde(rename = "III+")]
+    IIIPlus,
+    IV,
+}
+
+impl Level {
+    pub const ALL: [Self; 7] = [
+        Self::I,
+        Self::IIa,
+        Self::II,
+        Self::IIIa,
+        Self::III,
+        Self::IIIPlus,
+        Self::IV,
+    ];
+
     /// The most that a round can pierce and still be stopped.
-    pub rating: u8,
+    pub fn rating(self) -> u8 {
+        match self {
+            Self::I => 12,
+            Self::IIa => 20,
+            Self::II => 22,
+            Self::IIIa => 26,
+            Self::III => 30,
+            Self::IIIPlus => 40,
+            Self::IV => 50,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::I => "I",
+            Self::IIa => "IIA",
+            Self::II => "II",
+            Self::IIIa => "IIIA",
+            Self::III => "III",
+            Self::IIIPlus => "III+",
+            Self::IV => "IV",
+        }
+    }
+
+    /// The worst that it still stops, in a few words.
+    pub fn stops(self) -> &'static str {
+        match self {
+            Self::I => "buckshot",
+            Self::IIa | Self::II => "9 mm ball",
+            Self::IIIa => "slugs",
+            Self::III => "rifle ball",
+            Self::IIIPlus => "green tip",
+            Self::IV => "rifle AP",
+        }
+    }
+}
+
+/// Everything that protects somebody. Two on one limb do not add up: the last one counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Protection {
+    pub armour: [health::Armour; 4],
+    pub plates: [health::Armour; 2],
+}
+
+impl Protection {
+    /// Put on something that can still take this much. A plate only counts at one of the
+    /// [`SIDES`].
+    pub fn add(&mut self, armour: Armour, place: Option<&str>, left: u16) {
+        let side = SIDES.iter().position(|side| Some(*side) == place);
+        let there = match (armour.limb, side) {
+            (Some(limb), _) => &mut self.armour[limb.rules() as usize],
+            (None, Some(side)) => &mut self.plates[side],
+            (None, None) => return,
+        };
+        *there = armour.rules(left);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -104,26 +216,6 @@ impl Limb {
             Self::Legs => health::Limb::Legs,
         }
     }
-}
-
-/// What the rules have to know about everything that somebody wears. Two on one limb do not
-/// add up: the last one counts.
-pub fn armour<'a>(items: impl IntoIterator<Item = &'a Item>) -> [health::Armour; 4] {
-    let mut all = [health::Armour::default(); 4];
-    for worn in items.into_iter().filter_map(|item| item.armour) {
-        let Armour {
-            limb,
-            stops,
-            holds,
-            rating,
-        } = worn;
-        all[limb.rules() as usize] = health::Armour {
-            stops,
-            holds,
-            rating,
-        };
-    }
-    all
 }
 
 /// What is seen in the glass of a sight.
@@ -274,8 +366,18 @@ impl Item {
             (1.0..=5.0).contains(&seen),
             "{shown}: shines.seen is {seen}, and has to be from 1 to 5"
         );
-        let stops = item.armour.map_or(0, |armour| armour.stops);
-        ensure!(stops <= 100, "{shown}: armour.stops is over 100");
+        let lasts = item.armour.map_or(1, |armour| armour.lasts);
+        ensure!(
+            (1..=1000).contains(&lasts),
+            "{shown}: armour.lasts is {lasts}, and has to be from 1 to 1000"
+        );
+        for (place, with) in &item.comes_with {
+            let takes = item.places.get(place);
+            ensure!(
+                takes.is_some_and(|takes| takes.contains(with)),
+                "{shown}: comes_with: {with} does not go on {place}"
+            );
+        }
         let takes = item.medicine.map_or(0, |medicine| medicine.ms);
         ensure!(takes <= 60_000, "{shown}: medicine.ms is {takes}");
         if let Some(hands) = &item.hands {

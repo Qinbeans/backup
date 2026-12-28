@@ -20,7 +20,10 @@ pub enum Call {
         place: u8,
         carried: Option<(Gun, Loaded)>,
     },
-    Wear([Armour; 4]),
+    Wear {
+        armour: [Armour; 4],
+        plates: [Armour; 2],
+    },
     Burden(u32),
     Treat(Medicine),
     /// The player goes through the things of this enemy, or through their own.
@@ -168,9 +171,10 @@ pub fn write_call(to: &mut Vec<u8>, call: &Call) {
                 begin::loaded(to, *loaded);
             }
         }
-        Call::Wear(armour) => {
+        Call::Wear { armour, plates } => {
             to.push(WEAR);
             begin::write_armour(to, armour);
+            begin::write_armour(to, plates);
         }
         Call::Burden(grams) => {
             to.push(BURDEN);
@@ -283,7 +287,10 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
                 carried: carried.transpose()?,
             }
         }
-        WEAR => Call::Wear(begin::read_armour(from)?),
+        WEAR => Call::Wear {
+            armour: begin::read_armour(from)?,
+            plates: begin::read_armour(from)?,
+        },
         BURDEN => Call::Burden(from.number()?),
         TREAT => {
             let mends = from.is()?;

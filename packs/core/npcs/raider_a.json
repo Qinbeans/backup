@@ -8,8 +8,8 @@
   "voxel": 0.03,
   "tint": [1.0, 1.0, 0.95],
   "wears": [
-    {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 70},
-    {"item": "core:plate_carrier", "part": "plate_carrier", "loot": 65},
+    {"item": "core:combat_helmet", "part": "combat_helmet", "left": 90, "loot": 70},
+    {"item": "core:plate_carrier", "part": "plate_carrier", "left": 55, "loot": 65},
     {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
   "equipped": {

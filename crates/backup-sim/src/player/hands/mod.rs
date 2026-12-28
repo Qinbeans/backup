@@ -49,6 +49,8 @@ pub struct Loadout {
     pub shells: [u16; KINDS],
     /// What is worn, by limb.
     pub armour: [Armour; 4],
+    /// In front and behind.
+    pub plates: [Armour; 2],
     /// Whose it is.
     pub stats: Stats,
     /// What everything they have with them weighs.
@@ -160,6 +162,7 @@ impl Hands {
             magazines,
             shells,
             armour: _,
+            plates: _,
             stats,
             grams: _,
         } = *loadout;

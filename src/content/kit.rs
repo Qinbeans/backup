@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
 use super::models::Shape;
-use super::pack;
+use super::pack::{self, Protection};
 use crate::render::voxel::VOXEL;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,8 +17,7 @@ pub struct Kit {
     pub magazines: Vec<(&'static str, &'static str)>,
     /// The ids of what lies on one tile each.
     pub shells: Vec<&'static str>,
-    /// The folders of the armour that is worn.
-    pub armour: Vec<&'static str>,
+    pub armour: Protection,
     /// That of what is worn on the hands.
     pub gloves: Option<&'static str>,
 }
@@ -104,13 +103,13 @@ impl Kit {
             let count = count.with_context(|| format!("there are too many kinds before {id}"))?;
             *count = count.saturating_add(pack::Ammo::load(id)?.stack);
         }
-        let armour = self.armour.iter().map(|folder| pack::Item::load(folder));
-        let armour = armour.collect::<Result<Vec<_>>>()?;
+        let Protection { armour, plates } = self.armour;
         Ok(Loadout {
             weapons: [weapon(first)?, weapon(second)?],
             magazines: Magazines::new(magazines),
             shells,
-            armour: pack::armour(&armour),
+            armour,
+            plates,
             ..Loadout::default()
         })
     }
@@ -122,6 +121,11 @@ mod tests {
 
     #[test]
     fn the_rules_get_what_was_packed() {
+        let helmet = pack::Item::load("items/helmet").unwrap().armour.unwrap();
+        let plate = pack::Item::load("items/level_iv_plate").unwrap();
+        let mut armour = Protection::default();
+        armour.add(helmet, None, 40);
+        armour.add(plate.armour.unwrap(), Some("back"), 300);
         let kit = Kit {
             gloves: None,
             weapons: [Some(Gun::new("weapons/smg9")), Some(Gun::new("weapons/g9"))],
@@ -131,7 +135,7 @@ mod tests {
                 ("core:g9_magazine", "core:9mm"),
             ],
             shells: vec!["core:00_buck"],
-            armour: vec!["items/helmet"],
+            armour,
         };
         let rules = kit.rules().unwrap();
         let [smg9, g9] = rules.weapons.map(|weapon| weapon.unwrap().magazine);
@@ -142,6 +146,10 @@ mod tests {
         assert_eq!(shells, 20, "a gun for them may still be found");
         let holds = rules.armour.map(|armour| armour.holds);
         assert_eq!(holds, [40, 0, 0, 0], "on the head");
+        assert_eq!(
+            rules.plates.map(|plate| (plate.holds, plate.rating)),
+            [(0, 0), (300, 50)]
+        );
         assert_ne!(rules.magazines.iter().nth(1).unwrap().round, g9.round);
         let wrong = Kit {
             magazines: vec![("core:missing", "core:9mm")],

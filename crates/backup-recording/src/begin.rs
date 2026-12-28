@@ -55,6 +55,7 @@ impl Begin {
             magazines,
             shells,
             armour,
+            plates,
             stats,
             grams,
         } = loadout;
@@ -83,6 +84,7 @@ impl Begin {
         write_magazines(to, magazines.iter());
         write_shells(to, shells);
         write_armour(to, armour);
+        write_armour(to, plates);
         to.extend(stats.all());
         number(to, u64::from(*grams));
     }
@@ -110,6 +112,7 @@ impl Begin {
             magazines: Magazines::new(read_magazines(from)?),
             shells: read_shells(from)?,
             armour: read_armour(from)?,
+            plates: read_armour(from)?,
             stats: Stats::new(from.array()?).ok_or(Wrong::Broken("nobody has such stats"))?,
             grams: from.number()?,
         };
@@ -214,28 +217,19 @@ pub fn read_shells(from: &mut Reader) -> Result<[u16; KINDS], Wrong> {
     Ok(shells)
 }
 
-pub fn write_armour(to: &mut Vec<u8>, armour: &[Armour; 4]) {
-    for one in armour {
-        let Armour {
-            stops,
-            holds,
-            rating,
-        } = *one;
-        to.extend([stops, rating]);
-        number(to, u64::from(holds));
+pub fn write_armour(to: &mut Vec<u8>, armour: &[Armour]) {
+    for Armour { holds, rating } in armour {
+        to.push(*rating);
+        number(to, u64::from(*holds));
     }
 }
 
-pub fn read_armour(from: &mut Reader) -> Result<[Armour; 4], Wrong> {
-    let mut armour = [Armour::default(); 4];
+pub fn read_armour<const N: usize>(from: &mut Reader) -> Result<[Armour; N], Wrong> {
+    let mut armour = [Armour::default(); N];
     for one in &mut armour {
-        let [stops, rating] = from.array()?;
+        let rating = from.byte()?;
         let holds = from.number()?;
-        *one = Armour {
-            stops,
-            holds,
-            rating,
-        };
+        *one = Armour { holds, rating };
     }
     Ok(armour)
 }

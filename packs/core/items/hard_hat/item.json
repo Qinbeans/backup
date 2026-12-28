@@ -5,5 +5,5 @@
   "price": 150,
   "tags": ["armour"],
   "model": "hard_hat.vox",
-  "armour": {"limb": "head", "stops": 60, "holds": 30, "rating": 12}
+  "armour": {"limb": "head", "level": "I", "lasts": 3}
 }

@@ -159,7 +159,7 @@ impl<'a, B: Book> Replay<'a, B> {
                 });
                 self.raid.carry(*place, carried.transpose()?);
             }
-            Call::Wear(armour) => self.raid.wear(*armour),
+            Call::Wear { armour, plates } => self.raid.wear(*armour, *plates),
             Call::Burden(grams) => self.raid.burden(*grams),
             Call::Treat(medicine) => {
                 if !self.raid.treat(*medicine) {

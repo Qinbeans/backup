@@ -1,5 +1,8 @@
 //! What a body can take: each limb has health of its own, and armour in front of it.
 
+use crate::utils::angle::Turn;
+use crate::utils::vec3::Vec3;
+
 /// The parts of a body that can be hurt by themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Limb {
@@ -13,37 +16,53 @@ impl Limb {
     pub const ALL: [Self; 4] = [Self::Head, Self::Torso, Self::Arms, Self::Legs];
 }
 
-/// Something worn that takes a share of each hit until it is used up.
+/// The sides of a body that a plate can be on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Front,
+    Back,
+}
+
+impl Side {
+    pub const ALL: [Self; 2] = [Self::Front, Self::Back];
+
+    /// Where something that flies this way hits somebody who looks there.
+    pub fn hit(direction: Vec3, yaw: Turn) -> Self {
+        let (sin, cos) = yaw.sin_cos();
+        if direction.x * sin - direction.z * cos > 0.0 {
+            Self::Back
+        } else {
+            Self::Front
+        }
+    }
+}
+
+/// Something worn that takes hits until it is used up.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Armour {
-    /// In percent.
-    pub stops: u8,
-    /// How much it can still take.
+    /// How much damage it can still take.
     pub holds: u16,
     /// The most that something can pierce and still be stopped.
     pub rating: u8,
 }
 
 impl Armour {
-    /// Of a hit that would do so much: what it stops, and how much that wears it.
+    /// Take a hit that would do so much. Returns what of it goes on.
     ///
-    /// It stops its share and wears by as much, unless what hits pierces more than its rating
-    /// and goes through, or has not even half of that and is blunted.
-    fn takes(self, damage: u16, penetration: u8) -> (u16, u16) {
-        let share = (u32::from(damage) * u32::from(self.stops.min(100)) / 100) as u16;
+    /// It wears by all that hits it. What pierces no more than its rating is stopped, as far as
+    /// it can still take that, and the rest goes through and loses only a part.
+    fn takes(&mut self, damage: u16, penetration: u8) -> u16 {
+        let met = damage.min(self.holds);
+        self.holds -= met;
         if penetration > self.rating {
-            (share / PIERCED, share / PIERCED)
-        } else if u16::from(penetration) * 2 < u16::from(self.rating) && share > 0 {
-            let share = share + (damage - share) / 2;
-            (share, share / 2)
+            damage - met / PIERCED
         } else {
-            (share, share)
+            damage - met
         }
     }
 }
 
-/// What pierces more than the armour's rating goes through: it loses only this part of what
-/// the armour stops, and wears it by no more.
+/// What goes through armour loses only this part of what it does.
 const PIERCED: u16 = 5;
 
 /// Something that is used up to make somebody better.
@@ -62,6 +81,9 @@ pub struct Medicine {
 pub struct Health {
     pub left: [u16; 4],
     pub armour: [Armour; 4],
+    /// In front of the torso and behind it, over the armour there. In the order of
+    /// [`Side::ALL`].
+    pub plates: [Armour; 2],
 }
 
 /// What a hit did.
@@ -84,16 +106,19 @@ impl Health {
     pub const PERSON: [u16; 4] = [35, 90, 60, 60];
 
     pub fn new(left: [u16; 4], armour: [Armour; 4]) -> Self {
-        Self { left, armour }
+        Self {
+            left,
+            armour,
+            plates: [Armour::default(); 2],
+        }
+    }
+
+    pub fn with_plates(self, plates: [Armour; 2]) -> Self {
+        Self { plates, ..self }
     }
 
     pub fn left(&self, limb: Limb) -> u16 {
         self.left[limb as usize]
-    }
-
-    /// In place of what was worn there.
-    pub fn wear(&mut self, limb: Limb, armour: Armour) {
-        self.armour[limb as usize] = armour;
     }
 
     pub fn armour(&self, limb: Limb) -> Armour {
@@ -109,17 +134,20 @@ impl Health {
         self.is_broken(Limb::Head) || self.is_broken(Limb::Torso)
     }
 
-    pub fn hurt(&mut self, limb: Limb, damage: u16, penetration: u8) -> Wound {
+    /// Hit on this side. Plates are only on the torso.
+    pub fn hurt(&mut self, limb: Limb, side: Side, damage: u16, penetration: u8) -> Wound {
         let was_dead = self.is_dead();
-        let armour = &mut self.armour[limb as usize];
-        let (mut stopped, wear) = armour.takes(damage, penetration);
-        // What is nearly used up stops only as much of it as it can still take.
-        if wear > armour.holds {
-            stopped = (u32::from(stopped) * u32::from(armour.holds) / u32::from(wear)) as u16;
+        let mut plate = Armour::default();
+        let plate = match limb {
+            Limb::Torso => &mut self.plates[side as usize],
+            _ => &mut plate,
+        };
+        let (mut through, mut broke) = (damage, false);
+        for armour in [plate, &mut self.armour[limb as usize]] {
+            let was_whole = armour.holds > 0;
+            through = armour.takes(through, penetration);
+            broke |= was_whole && armour.holds == 0;
         }
-        let broke = wear > 0 && armour.holds > 0 && wear >= armour.holds;
-        armour.holds = armour.holds.saturating_sub(wear);
-        let through = damage - stopped;
         // What a limb can no longer take goes to the body it is on, behind the armour.
         let taken = through.min(self.left[limb as usize]);
         self.left[limb as usize] -= taken;
@@ -128,7 +156,7 @@ impl Health {
         Wound {
             limb,
             damage: through,
-            stopped,
+            stopped: damage - through,
             broke,
             killed: !was_dead && self.is_dead(),
         }
@@ -162,11 +190,8 @@ impl Health {
     /// Everything about it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let left = self.left.iter().map(|left| u32::from(*left));
-        let armour = self.armour.iter();
-        left.chain(
-            armour
-                .map(|a| u32::from(a.rating) << 24 | u32::from(a.stops) << 16 | u32::from(a.holds)),
-        )
+        let armour = self.armour.iter().chain(&self.plates);
+        left.chain(armour.map(|a| u32::from(a.rating) << 16 | u32::from(a.holds)))
     }
 }
 
@@ -180,68 +205,84 @@ impl Default for Health {
 mod tests {
     use super::*;
 
+    const FRONT: Side = Side::Front;
+
+    fn with(limb: Limb, holds: u16, rating: u8) -> Health {
+        let mut health = Health::default();
+        health.armour[limb as usize] = Armour { holds, rating };
+        health
+    }
+
     #[test]
     fn a_helmet_saves_you_once() {
-        let mut health = Health::default();
-        health.armour[Limb::Head as usize] = Armour {
-            stops: 100,
-            holds: 40,
-            rating: 0,
-        };
-        let first = health.hurt(Limb::Head, 40, 0);
+        let mut health = with(Limb::Head, 40, 20);
+        let first = health.hurt(Limb::Head, FRONT, 40, 20);
         assert_eq!((first.damage, first.stopped), (0, 40));
         assert!(first.broke && !first.killed);
-        let second = health.hurt(Limb::Head, 40, 0);
+        let second = health.hurt(Limb::Head, FRONT, 40, 20);
         assert!(second.killed && !second.broke, "{second:?}");
-        assert!(!health.hurt(Limb::Head, 40, 0).killed, "nobody dies twice");
-    }
-
-    #[test]
-    fn a_vest_takes_a_share_until_it_is_used_up() {
-        let mut health = Health::default();
-        health.armour[Limb::Torso as usize] = Armour {
-            stops: 50,
-            holds: 30,
-            rating: 0,
-        };
-        let hits = [(); 3].map(|()| health.hurt(Limb::Torso, 40, 0));
-        assert_eq!(hits.map(|hit| hit.damage), [20, 30, 40]);
-        assert_eq!(hits.map(|hit| hit.broke), [false, true, false]);
-        assert!(hits[2].killed);
-    }
-
-    #[test]
-    fn what_pierces_goes_through_and_hardly_wears() {
-        let armour = Armour {
-            stops: 50,
-            holds: 60,
-            rating: 20,
-        };
-        let mut worn = Health::default();
-        worn.wear(Limb::Torso, armour);
-        let mut other = worn;
-        let stopped = worn.hurt(Limb::Torso, 40, 20);
-        assert_eq!((stopped.damage, stopped.stopped), (20, 20));
-        assert_eq!(worn.armour(Limb::Torso).holds, 40);
-        let through = other.hurt(Limb::Torso, 40, 21);
-        assert_eq!((through.damage, through.stopped), (36, 4));
-        assert_eq!(other.armour(Limb::Torso).holds, 56);
-    }
-
-    #[test]
-    fn what_is_blunt_is_stopped_better_and_hardly_wears() {
-        let mut health = Health::default();
-        health.wear(
-            Limb::Torso,
-            Armour {
-                stops: 50,
-                holds: 60,
-                rating: 20,
-            },
+        assert!(
+            !health.hurt(Limb::Head, FRONT, 40, 0).killed,
+            "nobody dies twice"
         );
-        let blunt = health.hurt(Limb::Torso, 40, 9);
-        assert_eq!((blunt.damage, blunt.stopped), (10, 30));
-        assert_eq!(health.armour(Limb::Torso).holds, 45);
+    }
+
+    #[test]
+    fn armour_wears_by_all_that_would_have_hurt() {
+        let mut health = with(Limb::Torso, 120, 22);
+        let hits = [60, 40, 40, 40].map(|damage| {
+            let wound = health.hurt(Limb::Torso, FRONT, damage, 22);
+            (health.armour(Limb::Torso).holds, wound.damage, wound.broke)
+        });
+        assert_eq!(
+            hits,
+            [
+                (60, 0, false),
+                (20, 0, false),
+                (0, 20, true),
+                (0, 40, false)
+            ]
+        );
+    }
+
+    #[test]
+    fn what_pierces_more_goes_through_and_wears_it_as_much() {
+        let mut health = with(Limb::Torso, 60, 20);
+        let through = health.hurt(Limb::Torso, FRONT, 40, 21);
+        assert_eq!((through.damage, through.stopped), (32, 8));
+        assert_eq!(health.armour(Limb::Torso).holds, 20);
+    }
+
+    #[test]
+    fn a_plate_covers_its_side_and_what_is_behind_it() {
+        let plate = Armour {
+            holds: 100,
+            rating: 30,
+        };
+        let soft = with(Limb::Torso, 50, 22);
+        let mut health = soft.with_plates([plate, Armour::default()]);
+        // In front the plate stops it, and behind only the soft armour could.
+        assert_eq!(health.hurt(Limb::Torso, FRONT, 40, 29).damage, 0);
+        assert_eq!((health.plates[0].holds, health.armour[1].holds), (60, 50));
+        assert_eq!(health.hurt(Limb::Torso, Side::Back, 40, 29).damage, 32);
+        assert_eq!((health.plates[0].holds, health.armour[1].holds), (60, 10));
+        // What the plate can no longer take goes on to that.
+        assert_eq!(health.hurt(Limb::Torso, FRONT, 65, 20).damage, 0);
+        assert_eq!((health.plates[0].holds, health.armour[1].holds), (0, 5));
+        // And it does not cover arms.
+        let mut health = Health::default().with_plates([plate; 2]);
+        assert_eq!(health.hurt(Limb::Arms, FRONT, 40, 0).damage, 40);
+    }
+
+    #[test]
+    fn a_side_is_hit_from_where_it_looks() {
+        for degrees in [0.0, 90.0, 200.0, 315.0] {
+            let yaw = Turn::from_degrees(degrees);
+            let (sin, cos) = yaw.sin_cos();
+            let ahead = Vec3::new(sin, 0.0, -cos);
+            assert_eq!(Side::hit(ahead, yaw), Side::Back, "{degrees}");
+            assert_eq!(Side::hit(ahead * -1.0, yaw), Side::Front, "{degrees}");
+        }
     }
 
     #[test]
@@ -275,11 +316,11 @@ mod tests {
     fn a_broken_leg_does_not_protect_the_rest() {
         let mut health = Health::default();
         for _ in 0..2 {
-            assert!(!health.hurt(Limb::Legs, 45, 0).killed);
+            assert!(!health.hurt(Limb::Legs, FRONT, 45, 0).killed);
         }
         assert!(health.is_broken(Limb::Legs) && !health.is_dead());
         assert_eq!(health.left(Limb::Torso), 60);
-        health.hurt(Limb::Legs, 45, 0);
-        assert!(health.hurt(Limb::Legs, 45, 0).killed);
+        health.hurt(Limb::Legs, FRONT, 45, 0);
+        assert!(health.hurt(Limb::Legs, FRONT, 45, 0).killed);
     }
 }

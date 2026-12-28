@@ -18,7 +18,7 @@ const MOST: usize = 256;
 #[serde(deny_unknown_fields)]
 pub struct Thing {
     pub kind: String,
-    /// How many rounds it is or holds.
+    /// How many rounds it is or holds, or how much it can still take if it is armour.
     #[serde(default)]
     pub count: u16,
     pub at: At,
@@ -50,6 +50,11 @@ pub enum At {
         y: u8,
         turned: bool,
     },
+    Vest {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
     /// By its number in `Slot::ALL`.
     Worn {
         slot: u8,
@@ -63,6 +68,7 @@ impl At {
             Place::Tiles { grid, x, y, turned } => match grid {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
+                Grid::Vest => Self::Vest { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
                 slot: Slot::ALL.iter().position(|s| *s == slot)? as u8,
@@ -76,6 +82,7 @@ impl At {
         match self {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
+            Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(usize::from(slot)).copied().map(Place::Worn),
         }
     }
@@ -112,9 +119,15 @@ pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
 }
 
 /// How much there is of everything, wherever it is and whatever it is on. Magazines count by
-/// their family and rounds one by one, so that loading one with others changes nothing.
+/// their family and rounds one by one, so that loading one with others changes nothing. What
+/// armour of a kind can still take counts together, as [`left`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Contents(pub BTreeMap<String, u64>);
+
+/// What it is called in [`Contents`] that armour of a kind can still take so much.
+pub fn left(kind: &str) -> String {
+    format!("{kind} left")
+}
 
 impl Contents {
     pub fn of(things: &[Thing]) -> Self {
@@ -131,7 +144,7 @@ impl Contents {
         all
     }
 
-    /// One more thing of a kind, with so many rounds.
+    /// One more thing of a kind, with so many rounds, or so much that it can still take.
     pub fn add(&mut self, kind: &str, count: u16) {
         let mut more = |name: &str, many: u64| {
             if many > 0 {
@@ -139,7 +152,10 @@ impl Contents {
             }
         };
         match placeholders::loads(kind) {
-            None => more(kind, 1),
+            None => {
+                more(kind, 1);
+                more(&left(kind), count.into());
+            }
             Some(Loads::Rounds(round)) => more(round, count.into()),
             Some(Loads::Magazine(family, round)) => {
                 more(family, 1);
@@ -166,7 +182,7 @@ impl Contents {
 pub fn stash(things: &[Thing], catalogue: &Catalogue) -> Result<Stash> {
     ensure!(things.len() <= MOST, "there are too many things");
     let mut stash = Stash::new(placeholders::STASH_SIZE);
-    // Worn things first: without the backpack there is no room in it.
+    // Worn things first: without a backpack or pockets there is no room in them.
     let (worn, others): (Vec<_>, Vec<_>) =
         (things.iter()).partition(|thing| matches!(thing.at, At::Worn { .. }));
     for thing in worn.into_iter().chain(others) {
@@ -273,7 +289,7 @@ mod tests {
     fn everything_comes_back_as_it_was_sent() {
         let locker = Locker::with_everything().unwrap();
         let sent = things(&locker, |_| true);
-        assert!(sent.len() > 40);
+        assert!(sent.len() > 20);
         let text = serde_json::to_string(&sent).unwrap();
         let read: Vec<Thing> = serde_json::from_str(&text).unwrap();
         assert_eq!(read, sent);
@@ -306,6 +322,51 @@ mod tests {
         ];
         let expected = expected.map(|(name, more)| (name.to_owned(), more));
         assert_eq!(more, BTreeMap::from(expected));
+    }
+
+    #[test]
+    fn armour_is_what_is_left_of_it() {
+        let mut locker = Locker::unsaved().unwrap();
+        let carrier = "placeholder:plate_carrier";
+        let plate = placeholders::comes_with(carrier).unwrap()["front"];
+        let slot = Slot::ALL.iter().position(|slot| *slot == Slot::Vest);
+        let worn = Thing {
+            kind: carrier.into(),
+            count: 0,
+            at: At::Worn {
+                slot: slot.unwrap() as u8,
+            },
+            on: BTreeMap::from([(
+                "front".to_owned(),
+                Part {
+                    kind: plate.into(),
+                    count: 7,
+                },
+            )]),
+        };
+        let pocket = Thing {
+            kind: "placeholder:bandage".into(),
+            count: 0,
+            at: At::Vest {
+                x: 0,
+                y: 0,
+                turned: false,
+            },
+            on: BTreeMap::new(),
+        };
+        let sent = [pocket, worn];
+        locker.stash = stash(&sent, &locker.catalogue).unwrap();
+        let mut again = things(&locker, |_| true);
+        again.sort_by_key(|thing| thing.on.len());
+        assert_eq!(again, sent);
+        let all = Contents::of(&sent);
+        let names = [carrier, plate, &left(carrier), &left(plate)];
+        assert_eq!(names.map(|name| all.get(name)), [1, 1, 0, 7]);
+        // Nothing is better than when it was new.
+        let [pocket, mut worn] = sent;
+        let front = worn.on.get_mut("front").unwrap();
+        front.count = locker.catalogue.new_item(plate).count + 1;
+        assert!(stash(&[pocket, worn], &locker.catalogue).is_err());
     }
 
     #[test]

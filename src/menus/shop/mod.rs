@@ -45,7 +45,7 @@ impl Offer {
         let Some(id) = self.id else {
             return Details::of_new(locker, &self.kind);
         };
-        let Some(details) = Details::of(locker, id, None)? else {
+        let Some(details) = Details::of(locker, id)? else {
             return Ok(None);
         };
         let other = details.beside(locker, Details::rival(locker, id))?;

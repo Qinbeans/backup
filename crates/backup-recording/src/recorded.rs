@@ -191,9 +191,9 @@ impl Recorded {
         self.note(&Call::Carry { place, carried });
     }
 
-    pub fn wear(&mut self, armour: [Armour; 4]) {
-        self.raid.wear(armour);
-        self.note(&Call::Wear(armour));
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+        self.raid.wear(armour, plates);
+        self.note(&Call::Wear { armour, plates });
     }
 
     pub fn burden(&mut self, grams: u32) {

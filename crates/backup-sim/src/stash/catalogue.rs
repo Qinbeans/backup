@@ -36,9 +36,11 @@ pub struct Kind {
     pub price: u32,
     /// What it has to do with rounds, if anything.
     pub rounds: Option<Rounds>,
+    /// How much it can take until it is used up, if it is armour.
+    pub lasts: Option<u16>,
     /// What it can be worn as, if at all.
     pub worn: Option<Worn>,
-    /// The room it gives when worn, such as a backpack's.
+    /// The room it gives when worn, such as a backpack's or that of pockets on a vest.
     pub holds: Option<Size>,
     /// The kinds that feed it, for a weapon: of every calibre that it can have.
     pub fed_by: Vec<String>,
@@ -92,13 +94,14 @@ pub struct Mount {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub kind: String,
-    /// How many rounds it is or holds. 0 for what has nothing to do with them.
+    /// How many rounds it is or holds, or how much it can still take if it is armour. 0 for
+    /// what has nothing to do with either.
     pub count: u16,
 }
 
 /// Every kind of thing there is, by its id.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Catalogue(BTreeMap<String, Kind>);
+pub struct Catalogue(pub(super) BTreeMap<String, Kind>);
 
 impl Catalogue {
     pub fn new(kinds: impl IntoIterator<Item = (String, Kind)>) -> Self {
@@ -109,13 +112,20 @@ impl Catalogue {
         self.0.get(&item.kind)
     }
 
-    /// One of a kind as it comes: with all the rounds that it can be or hold.
+    /// One of a kind as it comes: with all the rounds that it can be or hold, and unused.
     pub fn new_item(&self, kind: &str) -> Item {
-        let rounds = self.0.get(kind).and_then(|kind| kind.rounds.as_ref());
+        let known = self.0.get(kind);
+        let rounds = known.and_then(|kind| kind.rounds.as_ref());
+        let lasts = known.and_then(|kind| kind.lasts);
         Item {
             kind: kind.into(),
-            count: rounds.map_or(0, Rounds::most),
+            count: rounds.map(Rounds::most).or(lasts).unwrap_or(0),
         }
+    }
+
+    /// How much it could take when it was new, if it is armour.
+    pub fn lasts(&self, item: &Item) -> Option<u16> {
+        self.kind(item)?.lasts
     }
 
     /// How many rounds it can be or hold, if it has to do with them.
