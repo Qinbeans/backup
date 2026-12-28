@@ -747,7 +747,7 @@ smoothly: only firing and characters step.
 | Other players | Walk, crouch, lean, aim, reload, heal, die | Clips, upper and lower body apart |
 | World | Lift, shutters, vents, fans, lamps | Clips |
 
-- **Your arms look like everybody's:** as blocky as the bandits, in the same overalls. Hands are bare
+- **Your arms look like everybody's:** as blocky as the bandits, in the shirt that you chose. Hands are bare
   until one puts gloves on, which are bought or taken from others, and then one sees those. The
   hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
 - **Animation shows information.** A slide locked back means empty. A boss who stamps, or
@@ -956,15 +956,31 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
-  it back, so Enter, or the button below the stats, asks once more. A click on a stat only chooses it.
+  it back, so Enter, or the button below the figure, asks once more. A click on a stat only chooses it.
   Beside each is a box for every point that it can have, and below what it does now and with one more. The first level needs 100 experience, and each one after it
   100 more than the last.
 - **Experience comes from kills.** How much is in the enemy's own file.
 - **Every kilogram too many costs 3% of one's speed,** down to half. The lounge and the stash show
   what one carries. The numbers are a first try, to be balanced by playing.
-- **Records** are at the foot of the same page: raids and escapes, deaths, kills, distance, things
-  looted, time.
+- **Records** are a page of their own: raids and escapes, deaths, kills, distance, things looted, time.
 - Dying takes neither experience nor points.
+- **One page, with your own figure always at the right** (decided by Ryan). On the left are its parts:
+  STATS and RECORDS, a line, then FACE, HAIR, SHIRT and PANTS. A and D, the arrow keys or a click choose
+  one; Q and E still go to the other tabs.
+- **The figure works like inspecting a thing**, decided: it has on what you wear, with your real gun and
+  its parts. Drag turns it, right drag moves it, the wheel gets closer. F shows it large, over the
+  computer, with a list of what is on it; Escape, F or a click beside closes that. G takes the gear off
+  it, only there, to see the clothes. It breathes, but does not turn by itself.
+- **Shirt and pants are chosen apart** (decided by Ryan), and any shirt goes with any pants: the
+  belt belongs to the pants. For FACE and HAIR the figure is seen from close by and without its helmet.
+- **A look is tried on first:** the chosen one is seen on the figure. A second click, Enter or WEAR puts it
+  on, and whoever leaves before that has changed nothing.
+- **Looks change no numbers and are never lost**, decided. They are kept with the character, on this
+  computer only: they are in no message and no recording. Your shirt is on your own arms in a raid, and
+  the skin of your face on your bare hands.
+- **To come** (decided): looks that are earned, such as by getting out ten times, boots, and single pieces
+  of what bandits and raiders wear, but never a whole outfit of theirs. So far all there are are free.
+  Carriers, the small vest, the chest rig and the bags are not seen on the figure yet, nor is the second gun.
 
 ## How it is built
 

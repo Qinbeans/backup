@@ -4,6 +4,7 @@ use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Mesh3D};
 
+use super::character;
 use super::faces;
 use super::layout::{self, Area, WINDOW};
 use super::view::Seen;
@@ -100,15 +101,14 @@ fn face(pages: &Pages) -> Option<usize> {
 }
 
 /// Where words and glass leave room for pictures.
-pub fn places(
-    Seen {
+pub fn places(seen: Seen) -> Vec<Area> {
+    let Seen {
         pages,
         counter,
         closely,
         ..
-    }: Seen,
-) -> Vec<Area> {
-    let mut places = Vec::new();
+    } = seen;
+    let mut places: Vec<Area> = character::figure(seen).into_iter().collect();
     if let Some((first, other)) = closely.pictures() {
         let is_there = chosen(pages, counter).is_some_and(|offer| offer.picture.is_some());
         places.extend(is_there.then_some(first));

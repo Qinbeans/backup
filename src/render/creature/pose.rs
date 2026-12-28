@@ -6,9 +6,8 @@ use backup_sim::enemies::{Enemy, Mood};
 
 use crate::content::models::Shape;
 use crate::content::pack::Npc;
+use crate::render::body::POSES;
 
-/// Poses in a second, as in games of that time.
-pub const POSES: f32 = 12.0;
 /// How much slower a stagger is than a flinch.
 const STAGGER: f32 = 4.0;
 

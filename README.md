@@ -65,9 +65,10 @@ unless you put things on other keys:
 | Click, or right click | on an empty place on a gun: what you have for it, and what the traders sell |
 | Click | on what a trader offers: chooses it. Another click there, its button or Enter buys or sells it, and Shift with Enter sells all that is the same |
 | Q and E, Tab, A and D, G | on the computer: the next tab, from buying to selling, the next type of things, and only what goes on the gun you wear |
+| A and D, F, G | about your character, on the computer: the next part, your figure large, and its gear off and on |
 | F, or a right click | on what a trader offers: its details, beside what you wear in its place or have on your gun |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
-| Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
+| Drag, right drag, wheel | while looking at something closely, or on your own figure: turn it, move it, and get closer |
 | Escape | menu |
 
 Aiming, firing, striking, reloading or changing weapons breaks off a look or a check. When a gun does
@@ -104,6 +105,9 @@ you sell comes out of its tiles, never from what you wear or have in the backpac
 something on it, is chosen a second time before it is sold. The types beside the list show only one kind
 of thing, such as AMMO or SIGHTS: change it with A and D, or click it. A full mark is beside what goes on
 something you wear, and **G** lists only what goes on your gun.
+
+**Character**, also on the computer, has your stats and what you look like. Choose FACE, HAIR, SHIRT or PANTS, and a
+click on one shows it on your figure. A second click, Enter or **WEAR** puts it on. Looks are free and never lost.
 
 The stash can be made larger: choose **Workshop** in the main menu, then **Workbench**. Each upgrade
 uses up materials that are found on bodies, such as scrap, nuts and bolts and welding rods, comes after

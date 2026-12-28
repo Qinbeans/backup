@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use anyhow::{Context, Result};
 use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
+use super::looks::Looks;
 use super::models::Shape;
 use super::pack::{self, Changes, Protection};
 use super::placeholders;
@@ -21,6 +22,8 @@ pub struct Kit {
     pub armour: Protection,
     /// That of what is worn on the hands.
     pub gloves: Option<&'static str>,
+    /// What they look like, which the rules do not have to know.
+    pub looks: Looks,
 }
 
 /// A gun and what is on it.
@@ -159,6 +162,7 @@ mod tests {
         armour.add(plate.armour.unwrap(), Some("back"), 300);
         let kit = Kit {
             gloves: None,
+            looks: Default::default(),
             weapons: [Some(Gun::new("weapons/smg9")), Some(Gun::new("weapons/g9"))],
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),

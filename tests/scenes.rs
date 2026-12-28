@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use backup::config::settings::Settings;
 use backup::content::kit::Kit;
+use backup::content::looks::{Kind, Looks};
 use backup::content::pack::Air;
 use backup::content::placeholders;
 use backup::logging::context;
@@ -75,6 +76,7 @@ impl SceneBehavior for Ready {
             mode: "test",
             seed: self.raids as u64,
             kit: Kit {
+                looks: Looks::default().with(Kind::Shirt, self.raids + 1),
                 gloves: Some("items/work_gloves"),
                 weapons: WORN[self.raids]
                     .map(|folder| folder.map(|folder| placeholders::new_gun(folder).unwrap())),

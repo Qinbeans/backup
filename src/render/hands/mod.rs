@@ -23,6 +23,7 @@ use beam::{Camera3D, Color, Manager, Vector3};
 use super::level::to_color;
 use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
+use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
 pub use plan::VOXEL;
 
@@ -118,17 +119,19 @@ impl Hands {
     }
 
     /// All of the guns is made here, so that changing weapons is not held up later.
-    /// `gloves` is the folder of what is on the hands.
+    /// `gloves` is the folder of what is on the hands, and `looks` decide about the rest of the
+    /// arms.
     pub fn new(
         guns: &[Option<kit::Gun>; 2],
         gloves: Option<&str>,
+        looks: Looks,
         manager: &Manager,
     ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
         camera.set_clear_depth(true);
         let shader = WorldShader::new()?;
-        let arms = Arms::new(gloves, &camera, &shader, manager)?;
+        let arms = Arms::new(gloves, looks, &camera, &shader, manager)?;
         let gun = |number: usize| {
             let gun = guns[number].as_ref();
             gun.map(|gun| Gun::new(number, gun, &camera, &shader, manager))

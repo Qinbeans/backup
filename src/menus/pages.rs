@@ -6,9 +6,10 @@ use backup_sim::character::Stat;
 use super::boxes::Area;
 use super::input::Input;
 use super::region;
-use super::screens::{self, Act, Mode, Page, Row, Screen, Setting, Tab};
+use super::screens::{self, Act, Mode, Page, Row, Screen, Section, Setting, Tab};
 use super::terminal::layout;
 use crate::config::bindings::{Action, Bind, Bindings, Button};
+use crate::content::looks::Kind;
 
 /// Where things are, in pixels of the small picture.
 pub const LEFT: f32 = 24.0;
@@ -36,6 +37,8 @@ pub enum Outcome {
     Make(usize),
     /// Buy or sell what is on this row, and all of the same if that is set.
     Deal(usize, bool),
+    /// Look like this one of a kind from now on, by its number.
+    Wear(Kind, usize),
     Resume,
     Abandon,
     Exit,
@@ -311,6 +314,8 @@ impl Pages {
             let across = match self.page.rows[row] {
                 // With its picture.
                 Row::Deal(_) => layout::PICTURE + layout::shift(self.width),
+                // Close to the names of the pages.
+                Row::Look(_) | Row::Choice(_, Act::Spend(_)) => self.row_left(row) - 2.0,
                 _ => self.row_left(row) - 12.0,
             };
             let reach = match self.page.rows[row] {
@@ -396,7 +401,10 @@ impl Pages {
             return self.wait(action, control, input);
         }
         if let Some(tab) = self.tab_wanted(input) {
-            return self.turn_to(tab);
+            return self.turn_to(Screen::Terminal(tab));
+        }
+        if let Some(section) = self.section_wanted(input) {
+            return self.turn_to(section.screen());
         }
         if let Some(list) = self.screen().across().filter(|_| input.across) {
             // Each takes the place of the other, so that going back leaves both.
@@ -468,7 +476,11 @@ impl Pages {
                 None
             }
             Row::Bind(action) if input.usual => Some(Outcome::Bind(action, action.usual())),
-            Row::Choice(..) | Row::Deal(_) | Row::Bind(_) => None,
+            Row::Look(number) if input.choose || clicked => match self.screen() {
+                Screen::Looks(kind) => Some(Outcome::Wear(kind, number)),
+                _ => None,
+            },
+            Row::Choice(..) | Row::Deal(_) | Row::Look(_) | Row::Bind(_) => None,
             Row::Slide(setting) => {
                 if clicked && input.pointer.0 >= VALUES - 6.0 {
                     self.dragged = Some(setting);
@@ -510,8 +522,9 @@ impl Pages {
         let (x, y) = input.pointer;
         let at = (x - layout::shift(self.width), y);
         let under = |tab: &Tab| input.click && layout::tab(*tab).holds(at);
-        // On a list, the arrows go along the types of things.
-        let arrows = !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_));
+        // On a list the arrows go along the types of things, and about the player along the pages.
+        let has_rail = matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_));
+        let arrows = !has_rail && self.screen().section().is_none();
         if input.tab_left || (arrows && input.left) {
             now.beside(false)
         } else if input.tab_right || (arrows && input.right) {
@@ -521,9 +534,23 @@ impl Pages {
         }
     }
 
-    /// Tabs take each other's place, so that going back leaves the computer.
-    fn turn_to(&mut self, tab: Tab) -> Option<Outcome> {
-        let screen = Screen::Terminal(tab);
+    /// The page about the player that a key or a click asks for, while one of them is open.
+    fn section_wanted(&self, input: &Input) -> Option<Section> {
+        let now = self.screen().section()?;
+        if input.left != input.right {
+            return now.beside(input.right);
+        }
+        let (x, y) = input.pointer;
+        let at = (x - layout::shift(self.width), y);
+        let mut all = Section::ALL.into_iter().enumerate();
+        let under = all.find(|(i, section)| {
+            layout::section(*i, matches!(section, Section::Looks(_))).holds(at)
+        });
+        under.filter(|_| input.click).map(|(_, section)| section)
+    }
+
+    /// Pages of the computer take each other's place, so that going back leaves it.
+    fn turn_to(&mut self, screen: Screen) -> Option<Outcome> {
         if self.screen() == screen {
             return None;
         }

@@ -8,6 +8,7 @@ use clap::{Parser, ValueEnum};
 use uuid::Uuid;
 
 use crate::config::{paths, release};
+use crate::content::kit::Kit;
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
@@ -298,7 +299,10 @@ impl Cli {
             Owned::New => Locker::unsaved()?,
             Owned::Everything => Locker::with_everything()?,
         };
-        let kit = locker.kit();
+        let kit = Kit {
+            looks: stage.looks(),
+            ..locker.kit()
+        };
         let (online, character) = (stage.online(), stage.character());
         let going = online.going(Uuid::new_v4(), &locker, &character);
         let pack = locker.taken_along(raid::ROOM)?;

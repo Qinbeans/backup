@@ -42,6 +42,8 @@ packs/core/
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
   arms/bare_hands/     the hands one sees, one folder for each pose. work_gloves/ and dark_gloves/ are the same with something on. And the sleeves
+  player/              player.vox  player.rig.json: the player's own body, with a piece for each thing worn. art/models/player/make.py makes it
+  looks/shirt.json     what one can look like: face.json, hair.json and pants.json beside it
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
@@ -406,6 +408,31 @@ for one side, and mirrored where the other hand takes them.
 
 An npc that `wears` gloves names them with `"part": "gloves"`. Its hands are at the points `hand` (at
 the gun, or a fist) and `loose` or `support` (the left one, hanging or at the gun) of its rig.
+
+### Looks
+
+What the player can look like is in `looks/`, one file for each kind: `face`, `hair`, `shirt` and `pants`.
+Each is a list, and the first one is what everybody begins with:
+
+```json
+{"looks": [
+  {"id": "short_brown", "name": "Short, brown", "shows": ["short_hair"]},
+  {"id": "short_grey", "name": "Short, grey", "shows": ["short_hair"], "colours": {"4a3626": "8a8884"}}
+]}
+```
+
+- **`colours`** says what the colours of the models become. A face is on the head, the neck and bare hands,
+  a shirt on the body above the belt and on the arms, also those one sees in a raid, and pants on
+  everything from the belt down to the boots. So a shirt never changes the pants.
+- **`shows`** is only for hair: the pieces of `player/player.rig.json` that are there, whose names end with
+  `_hair`. What a helmet fills is left out of them.
+- There is no field for a number, and any other field is an error: a look changes nothing but the look.
+- A `name` has at most 16 letters. **An id is kept in the save**; if it is gone, the first look
+  of that kind takes its place.
+
+What is worn shows the piece of the player's rig that has the name of the item's folder, such as `helmet` or
+`plate_carrier`. An item without one is not seen on the figure. The rig has the clips `hold`, with a gun, and
+`stand`, without, and the points `hand`, `support` and `loose` like an npc.
 
 ### Armour
 

@@ -1,6 +1,7 @@
 //! What is on each screen. One file for each; nothing here draws.
 
 mod apart;
+pub mod character;
 mod died;
 mod earned;
 mod escaped;
@@ -24,8 +25,10 @@ use backup_sim::character::Stat;
 
 use crate::config::bindings::Action;
 use crate::config::settings::Settings;
+use crate::content::looks::Kind;
 use crate::content::traders;
 use crate::online::version::Version;
+pub use character::Section;
 pub use earned::Earned;
 pub use keys::Group;
 pub use settings::Setting;
@@ -69,6 +72,10 @@ pub enum Screen {
     Buy(usize),
     /// What that one takes of what lies in the stash.
     Sell(usize),
+    /// What the player has done.
+    Records,
+    /// What they can look like, of one kind.
+    Looks(Kind),
     Settings,
     Interface,
     Sound,
@@ -122,6 +129,8 @@ pub enum Row {
     /// One of a long list of things to buy or sell, by its number. What it says is with
     /// whoever deals.
     Deal(usize),
+    /// Something to look like, by its number among those of the page.
+    Look(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -167,6 +176,17 @@ impl Screen {
         match self {
             Self::Terminal(tab) => Some(tab),
             Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
+            Self::Records | Self::Looks(_) => Some(Tab::Character),
+            _ => None,
+        }
+    }
+
+    /// Which of the pages about the player this is.
+    pub fn section(self) -> Option<Section> {
+        match self {
+            Self::Terminal(Tab::Character) => Some(Section::Stats),
+            Self::Records => Some(Section::Records),
+            Self::Looks(kind) => Some(Section::Looks(kind)),
             _ => None,
         }
     }
@@ -199,6 +219,8 @@ impl Screen {
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
             Self::Buy(_) | Self::Sell(_) => terminal::deals(),
+            Self::Records => Section::Records.page(),
+            Self::Looks(kind) => Section::Looks(kind).page(),
             Self::Settings => settings::page(),
             Self::Interface => settings::interface_page(),
             Self::Sound => settings::sound_page(),
@@ -232,6 +254,11 @@ impl Screen {
             Self::Terminal(Tab::Character) => "terminal_character",
             Self::Buy(_) => "terminal_buy",
             Self::Sell(_) => "terminal_sell",
+            Self::Records => "terminal_records",
+            Self::Looks(Kind::Face) => "terminal_face",
+            Self::Looks(Kind::Hair) => "terminal_hair",
+            Self::Looks(Kind::Shirt) => "terminal_shirt",
+            Self::Looks(Kind::Pants) => "terminal_pants",
             Self::Settings => "settings",
             Self::Interface => "interface",
             Self::Sound => "sound",
@@ -255,19 +282,23 @@ impl Row {
             Self::Choice(label, _) => label,
             Self::Adjust(setting) | Self::Slide(setting) => setting.label(),
             Self::Bind(action) => action.label(),
-            Self::Deal(_) => "",
+            Self::Deal(_) | Self::Look(_) => "",
         }
     }
 
-    /// Whether a click only chooses it, because money or a point goes with it. The pointer does not
+    /// Whether a click only chooses it, because money or a point goes with it, or to see it on
+    /// oneself first. The pointer does not
     /// even do that, on its way to a button.
     pub fn is_chosen_first(&self) -> bool {
-        matches!(self, Self::Deal(_) | Self::Choice(_, Act::Spend(_)))
+        matches!(
+            self,
+            Self::Deal(_) | Self::Look(_) | Self::Choice(_, Act::Spend(_))
+        )
     }
 
     pub fn value(self, settings: &Settings) -> Option<String> {
         match self {
-            Self::Choice(..) | Self::Deal(_) => None,
+            Self::Choice(..) | Self::Deal(_) | Self::Look(_) => None,
             Self::Adjust(setting) | Self::Slide(setting) => Some(setting.value(settings)),
             Self::Bind(action) => Some(settings.keys.name(action)),
         }

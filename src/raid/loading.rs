@@ -198,7 +198,7 @@ impl Adding {
             return Ok(());
         }
         if self.hands.is_none() {
-            let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
+            let hands = Hands::new(&kit.weapons, kit.gloves, kit.looks, manager)?;
             // One sees all of the others through them.
             let beams = Beams::new(air, camera, hands.camera(), manager)?;
             self.hands = Some((hands, beams));

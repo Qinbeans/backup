@@ -8,12 +8,15 @@ use serde::{Deserialize, Serialize};
 
 use super::file;
 use crate::config::paths;
+use crate::content::looks::Looks;
 
 #[derive(Serialize, Deserialize)]
 struct Saved {
     experience: u32,
     stats: SavedStats,
     record: SavedRecord,
+    #[serde(default)]
+    looks: SavedLooks,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -44,8 +47,36 @@ struct SavedRecord {
     seconds: f64,
 }
 
+/// The ids of what they look like. Whoever was saved before there was any of it, or has something
+/// that is gone, begins with the first of its kind.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct SavedLooks {
+    face: String,
+    hair: String,
+    shirt: String,
+    pants: String,
+}
+
+impl SavedLooks {
+    fn of(looks: &Looks) -> Self {
+        let [face, hair, shirt, pants] = looks.ids().map(String::from);
+        Self {
+            face,
+            hair,
+            shirt,
+            pants,
+        }
+    }
+
+    fn looks(&self) -> Looks {
+        // In the order of `Kind::ALL`.
+        Looks::named([&self.face, &self.hair, &self.shirt, &self.pants])
+    }
+}
+
 impl Saved {
-    fn of(character: &Character) -> Self {
+    fn of(character: &Character, looks: &Looks) -> Self {
         let of = |stat| character.stats().get(stat);
         let Record {
             raids,
@@ -74,6 +105,7 @@ impl Saved {
                 metres,
                 seconds,
             },
+            looks: SavedLooks::of(looks),
         }
     }
 
@@ -114,6 +146,8 @@ impl Saved {
 #[derive(Debug, Default)]
 pub struct Sheet {
     pub character: Character,
+    /// What they look like. It is kept on this computer only.
+    pub looks: Looks,
     path: Option<PathBuf>,
 }
 
@@ -137,27 +171,31 @@ impl Sheet {
     }
 
     fn at(path: PathBuf) -> Self {
-        let read = || -> Result<Option<Character>> {
+        let read = || -> Result<Option<(Character, Looks)>> {
             let Some(saved) = file::read::<Saved>(&path)? else {
                 return Ok(None);
             };
+            let looks = saved.looks.looks();
             let character = saved.character();
-            character.context("nobody can have these stats").map(Some)
+            let character = character.context("nobody can have these stats")?;
+            Ok(Some((character, looks)))
         };
-        let character = read().unwrap_or_else(|error| {
+        let read = read().unwrap_or_else(|error| {
             file::failed(&error);
             file::put_aside(&path);
             None
         });
+        let (character, looks) = read.unwrap_or_default();
         Self {
-            character: character.unwrap_or_default(),
+            character,
+            looks,
             path: Some(path),
         }
     }
 
     pub fn save(&self) {
         let Some(path) = &self.path else { return };
-        if let Err(error) = file::write(path, &Saved::of(&self.character)) {
+        if let Err(error) = file::write(path, &Saved::of(&self.character, &self.looks)) {
             file::failed(&error);
         }
     }
@@ -168,6 +206,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::content::looks::Kind;
 
     #[test]
     fn somebody_is_the_same_after_a_restart() {
@@ -194,6 +233,25 @@ mod tests {
         fs::write(&path, old).unwrap();
         assert_eq!(Sheet::at(path.clone()).character, sheet.character);
         sheet.save();
+
+        // What they look like, from before there was any of it and with something that is gone.
+        assert_eq!(sheet.looks, Looks::default());
+        sheet.looks = sheet.looks.with(Kind::Shirt, 3).with(Kind::Pants, 1);
+        sheet.save();
+        assert_eq!(Sheet::at(path.clone()).looks, sheet.looks);
+        let new = fs::read_to_string(&path).unwrap();
+        let shirt = sheet.looks.get(Kind::Shirt).unwrap().id.as_str();
+        let gone = new.replace(shirt, "a_shirt_of_gold");
+        assert_ne!(gone, new);
+        fs::write(&path, gone).unwrap();
+        let other = Sheet::at(path.clone());
+        assert_eq!(other.looks, sheet.looks.with(Kind::Shirt, 0));
+        assert_eq!(other.character, sheet.character);
+        let looks = new.find(",\n  \"looks\"").unwrap();
+        fs::write(&path, format!("{}\n}}\n", &new[..looks])).unwrap();
+        let old = Sheet::at(path.clone());
+        assert_eq!(old.looks, Looks::default());
+        assert_eq!(old.character, sheet.character);
 
         // More stats than experience pays for.
         let text = fs::read_to_string(&path).unwrap();

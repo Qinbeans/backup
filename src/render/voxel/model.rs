@@ -167,6 +167,34 @@ impl Model {
         model
     }
 
+    /// The same with other colours in place of these.
+    pub fn recoloured(&self, colours: &BTreeMap<Shade, Shade>) -> Self {
+        let mut model = self.clone();
+        for shade in model.voxels.iter_mut().flatten() {
+            *shade = colours.get(shade).copied().unwrap_or(*shade);
+        }
+        model
+    }
+
+    /// The same with nothing where the other one has something. That one's first voxel is at `low`
+    /// in this one.
+    pub fn outside(&self, other: &Self, low: Cell) -> Self {
+        let mut model = self.clone();
+        let [wide, high, _] = self.size;
+        for (i, voxel) in (0..).zip(&mut model.voxels) {
+            let cell = [i % wide, i / wide % high, i / wide / high];
+            let there = std::array::from_fn(|i| cell[i] - low[i]);
+            *voxel = voxel.filter(|_| other.at(there).is_none());
+        }
+        model
+    }
+
+    /// Every colour in it.
+    #[cfg(test)]
+    pub fn shades(&self) -> std::collections::BTreeSet<Shade> {
+        self.voxels.iter().flatten().copied().collect()
+    }
+
     /// The same in voxels `by` times as large, each of the commonest colour in it. `fit` is how it
     /// will be seen.
     pub fn coarser(&self, by: i32, fit: Fit) -> Self {

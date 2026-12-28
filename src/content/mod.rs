@@ -2,8 +2,10 @@
 
 pub mod cast;
 pub mod kit;
+pub mod looks;
 pub mod maps;
 pub mod models;
+pub mod outfit;
 pub mod pack;
 pub mod placeholders;
 pub mod recipes;

@@ -469,6 +469,7 @@ mod tests {
         let folders = guns.each_ref().map(|gun| gun.folder);
         let kit = Kit {
             gloves: None,
+            looks: Default::default(),
             weapons: guns.map(Some),
             magazines: vec![
                 ("core:g9_magazine", "core:9mm"),

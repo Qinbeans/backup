@@ -1,0 +1,75 @@
+{
+  "_": "Down to the belt, and one's own arms in a raid. See docs/CONTENT.md, Looks.",
+  "looks": [
+    {
+      "id": "grey_shirt",
+      "name": "Grey work shirt"
+    },
+    {
+      "id": "blue_shirt",
+      "name": "Blue work shirt",
+      "colours": {
+        "3e4642": "3c5678",
+        "363e3a": "344c6c",
+        "464c46": "466284",
+        "262824": "202c40",
+        "2e2a22": "2c3444"
+      }
+    },
+    {
+      "id": "rust_shirt",
+      "name": "Rust work shirt",
+      "colours": {
+        "3e4642": "7c4a30",
+        "363e3a": "6e402a",
+        "464c46": "8a5638",
+        "262824": "40261a",
+        "2e2a22": "4a3022"
+      }
+    },
+    {
+      "id": "black_shirt",
+      "name": "Black shirt",
+      "colours": {
+        "3e4642": "26282c",
+        "363e3a": "202226",
+        "464c46": "2e3034",
+        "262824": "141518",
+        "2e2a22": "1c1a18"
+      }
+    },
+    {
+      "id": "olive_shirt",
+      "name": "Olive shirt",
+      "colours": {
+        "3e4642": "565c34",
+        "363e3a": "4c522e",
+        "464c46": "62683e",
+        "262824": "2e321e",
+        "2e2a22": "3a3422"
+      }
+    },
+    {
+      "id": "sand_shirt",
+      "name": "Sand shirt",
+      "colours": {
+        "3e4642": "9c8860",
+        "363e3a": "8e7c56",
+        "464c46": "aa966c",
+        "262824": "5e5038",
+        "2e2a22": "6c5a40"
+      }
+    },
+    {
+      "id": "camouflage_shirt",
+      "name": "Camouflage shirt",
+      "colours": {
+        "3e4642": "4a5232",
+        "363e3a": "2c3024",
+        "464c46": "6e6244",
+        "262824": "22261c",
+        "2e2a22": "3a3426"
+      }
+    }
+  ]
+}
