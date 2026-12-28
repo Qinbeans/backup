@@ -900,6 +900,42 @@ const THINGS: &[Thing] = &[
         size: Size::new(1, 2),
         ..PLAIN
     },
+    Thing {
+        id: "placeholder:5_56",
+        name: "5.56 ball",
+        short: "5.56",
+        grams: 470,
+        color: [92, 98, 110],
+        loads: Some(Loads::Rounds("core:5_56")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_green_tip",
+        name: "5.56 green tip",
+        short: "Grn",
+        grams: 490,
+        color: [62, 108, 60],
+        loads: Some(Loads::Rounds("core:5_56_green_tip")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_armour_piercing",
+        name: "5.56 armour piercing",
+        short: "AP",
+        grams: 470,
+        color: [132, 40, 40],
+        loads: Some(Loads::Rounds("core:5_56_armour_piercing")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:5_56_open_tip",
+        name: "5.56 open tip",
+        short: "Open",
+        grams: 530,
+        color: [152, 100, 56],
+        loads: Some(Loads::Rounds("core:5_56_open_tip")),
+        ..PLAIN
+    },
 ];
 
 fn thing(kind: &str) -> Option<&'static Thing> {

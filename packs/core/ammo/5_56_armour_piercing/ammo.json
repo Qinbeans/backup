@@ -1,0 +1,17 @@
+{
+  "_": "After the M995: tungsten.",
+  "id": "5_56_armour_piercing",
+  "name": "5.56 armour piercing",
+  "description": "Tungsten. There is nothing worn down there that stops it, and little that costs more.",
+  "tags": ["ammo"],
+  "price": 460,
+  "calibre": "core:5_56",
+  "pellets": 1,
+  "damage": 38,
+  "penetration": 49,
+  "speed": 955,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.3,
+  "stack": 40
+}

@@ -4,7 +4,7 @@ and darker than they look, because the light in the menu is strong. The magazine
 the hands are pieces of the guns.
 
 `round` is one round by itself, to be turned around when it is looked at closely. It lies along +y,
-nose ahead, and its voxels are 0.5 mm for 9 mm and 0.7 mm for shells."""
+nose ahead, and its voxels are 0.5 mm for 9 mm and 5.56, and 0.7 mm for shells."""
 import json
 import math
 import struct
@@ -16,6 +16,7 @@ BRASS, SHINE = (150, 108, 36), (196, 156, 72)
 STEEL, EDGE, LIP = (20, 23, 28), (36, 41, 48), (78, 84, 90)
 CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
 ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
+RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
@@ -89,6 +90,15 @@ BULLETS = {
 }
 
 
+# How long the bullet sticks out, how wide its nose ends, and its colours: the jacket, and the tip for so many voxels.
+RIFLE_BULLETS = {
+    "5_56": (25, 0.7, COPPER, COPPER, 0),
+    "5_56_green_tip": (25, 0.7, COPPER, (52, 138, 56), 9),
+    "5_56_armour_piercing": (25, 0.6, (70, 74, 82), (196, 34, 28), 9),
+    "5_56_open_tip": (26, 1.6, COPPER, (226, 120, 30), 6),
+}
+
+
 def grain(color, *at):
     """A little uneven, always the same way."""
     return bright(color, 0.94 + 0.04 * (hash(at) % 4))
@@ -121,6 +131,38 @@ def nine(name):
         if is_open and y >= case + out - 7 and share < 0.8:
             return LEAD
         return grain(tip if y >= case + out - 6 else jacket, y // 2, round(angle * 2))
+
+    return (20, case + out, 20), turned(20, case + out, radius, color)
+
+
+def rifle(name):
+    """45 mm of brass with a shoulder and a neck, and a long pointed bullet."""
+    out, end, jacket, tip, tipped = RIFLE_BULLETS[name]
+    case, rim, body, neck = 90, 9.6, 9.4, 6.4
+
+    def radius(y):
+        if y < 3:
+            return 0, rim
+        if y < 6:
+            return 0, rim - 1.8  # the groove for the extractor
+        if y < 70:
+            return 0, body - 0.4 * y / 70
+        if y < 77:
+            return 0, body - 0.4 - (body - 0.4 - neck) * (y - 70) / 7
+        if y < case:
+            return 0, neck
+        along = (y - case + 0.5) / out
+        return (0.8 if name.endswith("open_tip") and along > 0.8 else 0), end + (5.4 - end) * (1 - along**1.7)
+
+    def color(y, share, angle):
+        if y == 0:
+            if share < 0.46:
+                return bright(NICKEL, 0.6) if share > 0.38 else NICKEL
+            return CASE if share < 0.93 else bright(CASE, 0.8)
+        if y < case:
+            by = 0.72 if y in (3, 4, 5) else 0.86 if 68 <= y < 78 else 0.8 if y == case - 1 else 1.0
+            return grain(bright(CASE, by), y // 4, round(angle * 2))
+        return grain(tip if y >= case + out - tipped else jacket, y // 2, round(angle * 2))
 
     return (20, case + out, 20), turned(20, case + out, radius, color)
 
@@ -161,16 +203,19 @@ def shell(name, hull):
 
 def main(pack):
     steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
-    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8)):
+    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10)):
         # The round lies on the lips, its middle over theirs.
         middle = 5.5 if bend else 4.5
         save(pack / "magazines" / name / "tile", magazine(high, bend), steel, {"round": [1, middle, high - 2]})
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
-    for name, tip in ROUNDS.items():
+    for name, tip in (ROUNDS | RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
-        save(pack / "ammo" / name / "tile", ["T.T.T.T.T", "t.t.t.t.t", "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
-        save(pack / "ammo" / name / "tile_round", ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 3.5, 0]})
-        write(pack / "ammo" / name / "round", *nine(name))
+        # Rifle rounds stand higher in their box, and the one on a magazine is longer and thinner.
+        is_long = name in RIFLE
+        rows = ["T.T.T.T.T", *(["t.t.t.t.t"] * (1 + is_long)), "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * (4 - is_long), "CCCCCCCCC"]
+        save(pack / "ammo" / name / "tile", rows, colors)
+        save(pack / "ammo" / name / "tile_round", ["BBBB....", "bbbbbttt"] if is_long else ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 4 if is_long else 3.5, 0]})
+        write(pack / "ammo" / name / "round", *(rifle if is_long else nine)(name))
     for name, hull in SHELLS.items():
         colors = {"h": hull, "H": bright(hull, 1.35), "d": bright(hull, 0.65), "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["HHhd.HHhd", *["Hhhd.Hhhd"] * 2, "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)

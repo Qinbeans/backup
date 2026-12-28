@@ -27,8 +27,8 @@ const HANDLING: (f32, f32) = (1.6, 0.4);
 /// Degrees that a shot throws it up, at the middle.
 const KICK: f32 = 7.0;
 const CAPACITY: f32 = 40.0;
-const PENETRATION: f32 = 45.0;
-const SPEED: f32 = 550.0;
+const PENETRATION: f32 = 55.0;
+const SPEED: f32 = 1000.0;
 /// Of what the gun kicks, at the middle and at the end.
 const ROUND_KICK: (f32, f32) = (1.3, 0.7);
 const LASTS: f32 = 180.0;
