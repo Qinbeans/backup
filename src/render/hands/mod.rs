@@ -1,7 +1,7 @@
 //! What the player holds, drawn by a camera of its own on top of the world, so that a
 //! gun never sticks into a wall. Where each gun is held is in its `weapon.json`.
 
-mod arms;
+pub mod arms;
 mod blend;
 mod carry;
 mod casings;
@@ -89,12 +89,17 @@ pub struct Hands {
 
 impl Hands {
     /// All of the guns is made here, so that changing weapons is not held up later.
-    pub fn new(guns: &[Option<kit::Gun>; 2], manager: &Manager) -> Result<Self> {
+    /// `gloves` is the folder of what is on the hands.
+    pub fn new(
+        guns: &[Option<kit::Gun>; 2],
+        gloves: Option<&str>,
+        manager: &Manager,
+    ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
         camera.set_clear_depth(true);
         let shader = WorldShader::new()?;
-        let arms = Arms::new(&camera, &shader, manager)?;
+        let arms = Arms::new(gloves, &camera, &shader, manager)?;
         let gun = |number: usize| {
             let gun = guns[number].as_ref();
             gun.map(|gun| Gun::new(number, gun, &camera, &shader, manager))
@@ -119,6 +124,11 @@ impl Hands {
         let gun = gun.map(|gun| Gun::new(place, gun, &self.camera, &self.shader, manager));
         self.guns[place] = gun.transpose()?;
         Ok(())
+    }
+
+    /// Have this on the hands from now on, or nothing.
+    pub fn wear(&mut self, gloves: Option<&str>, manager: &Manager) -> Result<()> {
+        self.arms.wear(gloves, &self.camera, &self.shader, manager)
     }
 
     /// To be added to the scene after the world's camera.

@@ -7,6 +7,7 @@ use backup_sim::utils::vec3::Vec3;
 use super::super::blend::Blend;
 use super::super::carry::{Carried, Moment, eased, in_hand};
 use super::super::plan::Plan;
+use super::reach::Side;
 use crate::content::models::Placed;
 
 /// What a hand is shaped for.
@@ -24,28 +25,38 @@ pub enum Pose {
     Hold,
     /// Over the back of a slide.
     Rack,
+    /// The left one around a grip, and the right one under a handguard.
+    LeftGrip,
+    RightGuard,
 }
 
 impl Pose {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Grip,
         Self::Switch,
         Self::Cup,
         Self::Guard,
         Self::Hold,
         Self::Rack,
+        Self::LeftGrip,
+        Self::RightGuard,
     ];
 
     /// Its folder among the hands.
     pub fn name(self) -> &'static str {
         match self {
-            Self::Grip => "grip",
+            Self::Grip | Self::LeftGrip => "grip",
             Self::Switch => "switch",
             Self::Cup => "cup",
-            Self::Guard => "guard",
+            Self::Guard | Self::RightGuard => "guard",
             Self::Hold => "hold",
             Self::Rack => "rack",
         }
+    }
+
+    /// Whether it is the model for the other hand, seen in a mirror.
+    pub fn is_mirrored(self) -> bool {
+        matches!(self, Self::LeftGrip | Self::RightGuard)
     }
 }
 
@@ -59,17 +70,18 @@ pub struct Hand {
     pub wrist: Placed,
 }
 
-/// Nearer to the grip than this, in metres, there is no room for the other hand: it goes
-/// around the first one.
-const NEAR: f32 = 0.09;
 /// Seconds from one thing to the next, and for each metre of a long way. A magazine that is
 /// fetched is far from the gun.
 const REACHES: f32 = 0.2;
 const REACHES_A_METRE_IN: f32 = 0.42;
 /// The part of closing a slide in which the hand is on it.
 const RACKS_UNTIL: f32 = 0.72;
-/// Where the left hand waits while the gun is looked over: below the view.
+/// Where the left hand waits while a short gun is looked over: below the view.
 const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
+/// A long gun is looked over in the other hands first, for its right side is seen when it
+/// points to the right. Parts of looking it over: when each hand goes to the other's place,
+/// and when each goes back. The gun is never without a hand.
+const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
 /// The part of turning a selector in which the thumb is up at it.
 const THUMB_UP: [f32; 2] = [0.12, 0.72];
 /// Where the next shell comes from, seen from where it goes in, and when it is there, let go
@@ -93,15 +105,20 @@ enum At {
     Magazine,
     Slide,
     Shells,
+    /// Where the other hand is at rest.
+    Other,
     Nothing,
 }
 
-/// Remembers where the left hand was, to go on from there. The right one never lets go.
+/// Remembers where the hands were, to go on from there.
 #[derive(Debug, Default)]
 pub struct Grasp {
     at: At,
     pose: Option<Pose>,
     left: Blend,
+    /// Whether the right one is where the left one is at rest.
+    swapped: bool,
+    right: Blend,
 }
 
 impl Grasp {
@@ -132,12 +149,20 @@ impl Grasp {
         let thumb = carried
             .switching
             .is_some_and(|part| part > from && part < to);
-        let pose = if thumb { Pose::Switch } else { Pose::Grip };
-        let right = hand(pose, piece("grip"), Vec3::ZERO);
+        let support = plan.point("support").unwrap_or_default();
+        let swapped = matches!(now.doing, Some((Stage::LookOver, part))
+            if !plan.is_short() && is_swapped(Side::Right, part));
+        let wanted = match (swapped, thumb) {
+            (true, _) => hand(Pose::RightGuard, piece("support"), support),
+            (false, true) => hand(Pose::Switch, piece("grip"), Vec3::ZERO),
+            (false, false) => hand(Pose::Grip, piece("grip"), Vec3::ZERO),
+        };
+        let changes = swapped != self.swapped;
+        let right = followed(&mut self.right, wanted, changes, carried.held, delta);
+        self.swapped = swapped;
 
         let at = at(plan, now.doing);
         let part = now.doing.map_or(1.0, |(_, part)| part);
-        let support = plan.point("support").unwrap_or_default();
         let wanted = match (at, plan.magazine, plan.slide) {
             (At::Magazine, Some((piece, under)), _) => hand(Pose::Hold, piece, under),
             (At::Slide, _, Some((piece, back))) => hand(Pose::Rack, piece, back),
@@ -147,6 +172,7 @@ impl Grasp {
                 let gate = plan.gate.unwrap_or_default();
                 hand(Pose::Hold, 0, gate + FETCHED * (1.0 - near))
             }
+            (At::Other, ..) => hand(Pose::LeftGrip, piece("grip"), Vec3::ZERO),
             (At::Nothing, ..) => Hand {
                 pose: self.pose.unwrap_or(Pose::Guard),
                 wrist: Placed {
@@ -154,22 +180,12 @@ impl Grasp {
                     ..Placed::AT_REST
                 },
             },
-            _ if support.length() < NEAR => hand(Pose::Cup, piece("grip"), Vec3::ZERO),
+            _ if plan.is_short() => hand(Pose::Cup, piece("grip"), Vec3::ZERO),
             _ => hand(Pose::Guard, piece("support"), support),
         };
-        // Seen from the gun, so that it goes with it, however fast that is moved.
-        let from_gun = seen_from(carried.held, wanted.wrist);
-        if at != self.at {
-            let way = self.left.way_to(from_gun);
-            self.left
-                .change(from_gun, REACHES.max(way * REACHES_A_METRE_IN));
-            self.at = at;
-        }
         self.pose = Some(wanted.pose);
-        let left = Hand {
-            wrist: self.left.follow(from_gun, delta).on(carried.held),
-            ..wanted
-        };
+        let left = followed(&mut self.left, wanted, at != self.at, carried.held, delta);
+        self.at = at;
         let shell = (at == At::Shells && part < LOADS[1]).then(|| Placed {
             turn: left.wrist.turn,
             by: left.wrist.put(Vec3::ZERO - wrists[Pose::Hold as usize]),
@@ -179,6 +195,25 @@ impl Grasp {
             shell,
         }
     }
+}
+
+/// Where a hand is on its way to where it is wanted. Seen from the gun, so that it goes with
+/// it, however fast that is moved.
+fn followed(way: &mut Blend, wanted: Hand, changes: bool, held: Placed, delta: f32) -> Hand {
+    let from_gun = seen_from(held, wanted.wrist);
+    if changes {
+        let far = way.way_to(from_gun);
+        way.change(from_gun, REACHES.max(far * REACHES_A_METRE_IN));
+    }
+    Hand {
+        wrist: way.follow(from_gun, delta).on(held),
+        ..wanted
+    }
+}
+
+fn is_swapped(side: Side, part: f32) -> bool {
+    let [from, to] = SWAPPED[usize::from(side == Side::Left)];
+    (from..to).contains(&part)
 }
 
 /// The opposite of [`Placed::on`].
@@ -201,7 +236,9 @@ fn at(plan: &Plan, doing: Option<(Stage, f32)>) -> At {
             At::Slide
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
-        Some((Stage::LookOver, _)) => At::Nothing,
+        // Nobody holds a long gun out with one arm.
+        Some((Stage::LookOver, _)) if plan.is_short() => At::Nothing,
+        Some((Stage::LookOver, part)) if is_swapped(Side::Left, part) => At::Other,
         _ => At::Gun,
     }
 }

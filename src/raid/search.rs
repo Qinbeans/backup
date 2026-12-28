@@ -1,5 +1,6 @@
 //! Going through bodies and one's own things. The raid goes on meanwhile.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow};
@@ -475,13 +476,23 @@ impl Search {
     fn body(&self, npc: &Npc, health: &Health, chance: u64) -> Result<Body> {
         let covers = npc.covers()?;
         let mut body = Body::empty();
-        for thing in npc.loot(chance) {
+        let loot = npc.loot(chance);
+        let loot = loot.map(|thing| Ok((placeholders::kind(&thing.item)?, thing)));
+        let mut loot = loot.collect::<Result<Vec<_>>>()?;
+        // The largest first, or small things would take the room of a long gun.
+        loot.sort_by_key(|(kind, _)| {
+            let size = self
+                .pack
+                .catalogue
+                .size(&self.pack.catalogue.new_item(kind));
+            Reverse(size.map(|size| u16::from(size.wide) * u16::from(size.high)))
+        });
+        for (kind, thing) in loot {
             let part = thing.part.as_deref();
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
             if covered.is_some_and(|(limb, _)| health.armour(*limb).holds == 0) {
                 continue;
             }
-            let kind = placeholders::kind(&thing.item)?;
             let mut item = self.pack.catalogue.new_item(kind);
             if item.count > 0 {
                 let chance = chance ^ u64::from(body.things.things().count() as u32) << 16;
@@ -844,19 +855,21 @@ mod tests {
         );
         let all = [
             "Backpack",
+            "Work gloves",
+            "Medkit",
             "G9",
             "9 mm ball",
             "G9 magazine, ball",
             "G9 magazine, hollow point",
             "G9 magazine, subsonic",
-            "Medkit",
             "Bandage",
         ];
         assert_eq!(find_all(&mut search), all);
         put(&mut search, "backpack", Place::Worn(Slot::Backpack));
+        put(&mut search, "work_gloves", Place::Worn(Slot::Gloves));
         put(&mut search, "g9_magazine", inside(0));
         let (who, seen) = search.seen().unwrap();
-        let expected = [("backpack", false), ("held", true)];
+        let expected = [("backpack", false), ("gloves", false), ("held", true)];
         assert_eq!((who, seen.collect::<Vec<_>>()), (1, expected.to_vec()));
         let found = search.close([None; 2]).unwrap();
         assert_eq!(search.stock().unwrap().magazines.len(), 1);
@@ -867,20 +880,21 @@ mod tests {
         for _ in 0..25 {
             search.update(&Input::default(), 0.1);
         }
-        assert_eq!(search.pack.unknown.len(), 6);
+        assert_eq!(search.pack.unknown.len(), 7);
         put(&mut search, "vest", Place::Worn(Slot::Vest));
         let found = search.close([None; 2]).unwrap().kit;
         assert_eq!(found.armour, ["items/vest"]);
 
         search.begin(0, &npcs[0], &holds(40, 45), chance).unwrap();
-        assert_eq!(search.pack.unknown.len(), 6);
+        assert_eq!(search.pack.unknown.len(), 7);
         assert_eq!(
             find_all(&mut search),
             [
+                "Wrench",
+                "Wiring",
                 "9 mm ball",
                 "Bandage",
                 "Scrap",
-                "Wiring",
                 "00 buck",
                 "Flechette"
             ]
@@ -889,6 +903,7 @@ mod tests {
             search.close([None; 2]).unwrap().kit,
             Kit {
                 weapons: search.pack.kit().weapons,
+                gloves: Some("items/work_gloves"),
                 ..Kit::default()
             }
         );
@@ -904,8 +919,8 @@ mod tests {
         let hands = Hands::new(&loadout);
         let home = search.into_pack(&hands).stash.things().count();
         assert_eq!(
-            home, 8,
-            "the pistol, its parts and magazine, a backpack, a magazine, a vest"
+            home, 9,
+            "the pistol, its parts and magazine, a backpack, gloves, a magazine, a vest"
         );
     }
 

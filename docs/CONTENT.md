@@ -40,7 +40,7 @@ packs/core/
   npcs/bandit_a.json   who somebody is; bandit_b.json is another with the same body
   npcs/bandit/         bandit.vox  bandit.rig.json  sounds/notice_1.wav
   items/bandage/       item.json    bandage.vox
-  arms/bare_hands/     the hands one sees, one folder for each pose, and the two sleeves
+  arms/bare_hands/     the hands one sees, one folder for each pose. work_gloves/ and dark_gloves/ are the same with something on. And the sleeves
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   traders/foreman.json
@@ -228,6 +228,15 @@ A file in `traders` for each trader, with as many as a pack likes:
 what a thing is worth, from 100 up and below 100, so that nothing is gained by buying and selling
 back. `place` is where on the list. A call sign has at most 12 letters, `deals_in` 15, and each line
 of `says` 30. A trader that the game has no picture of gets a plain one.
+
+### Gloves
+
+An item with `"hands": "work_gloves"` is worn on the hands, which then look
+like the ones in that folder of `arms/`. It has every pose that `bare_hands` has. Poses are only made
+for one side, and mirrored where the other hand takes them.
+
+An npc that `wears` gloves names them with `"part": "gloves"`. Its hands are at the points `hand` (at
+the gun, or a fist) and `loose` or `support` (the left one, hanging or at the gun) of its rig.
 
 ### Armour
 

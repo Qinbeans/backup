@@ -27,14 +27,17 @@ const WORKING_BEHIND: Vec3 = Vec3::new(-0.3, 0.9, -1.9);
 /// would only be its stock to see.
 const TIPPED: Vec3 = Vec3::new(0.0, 0.050, -0.080);
 const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
-/// Looking it over: how far to each side it is turned, how far its muzzle goes up, and how
-/// far it is rolled towards the eye, in degrees.
-const SHOWN: f32 = 68.0;
-const SHOWN_UP: f32 = 8.0;
-const SHOWN_ROLL: f32 = 12.0;
-/// How far below the middle of the view its own middle is then, and how many times its length
+/// Looking it over, its right side first and then its left one: how far its muzzle goes up and
+/// to the left and its top to the left, in degrees. The hand at the grip is always the one on
+/// its own side, so that no wrist bends too far: a long gun changes hands in between. A short
+/// one stays in the right hand, which cannot turn it as far to the right.
+const SHOWN_TURNS: [[f32; 3]; 2] = [[24.0, -62.0, 15.0], [24.0, 62.0, -15.0]];
+const SHOWN_SHORT_TURN: [f32; 3] = [30.0, -40.0, 10.0];
+/// How far to the right and up its middle is then, in metres, and how many times its length
 /// away from the eye.
-const SHOWN_DOWN: f32 = 0.015;
+const SHOWN_RIGHT: [f32; 2] = [0.01, -0.01];
+const SHOWN_SHORT_RIGHT: f32 = 0.03;
+const SHOWN_HIGH: f32 = -0.015;
 const SHOWN_AWAY: f32 = 0.72;
 /// The least of that, in metres: a short gun is nearly as high as it is long.
 const SHOWN_LEAST: f32 = 0.25;
@@ -326,12 +329,15 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
 fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
     let [here, goes, there, back] = SIDES;
     let up = eased(part / here) * (1.0 - eased((part - back) / (1.0 - back)));
-    let side = 1.0 - 2.0 * eased((part - goes) / (there - goes));
-    let turn = Rotation::about(2, SHOWN_ROLL * side * up)
-        .then(Rotation::about(1, -SHOWN * side * up))
-        .then(Rotation::about(0, SHOWN_UP * up));
+    let other = eased((part - goes) / (there - goes));
+    let between = |[right, left]: [f32; 2]| right + (left - right) * other;
+    let ([mut right, left], [mut near, far]) = (SHOWN_TURNS, SHOWN_RIGHT);
+    if plan.is_short() {
+        (right, near) = (SHOWN_SHORT_TURN, SHOWN_SHORT_RIGHT);
+    }
+    let turn = turned(std::array::from_fn(|i| between([right[i], left[i]])), up);
     let away = (plan.length() * SHOWN_AWAY).max(SHOWN_LEAST);
-    let middle = Vec3::new(0.0, -SHOWN_DOWN, -away);
+    let middle = Vec3::new(between([near, far]), SHOWN_HIGH, -away);
     let by = middle - turn.turn(plan.middle);
     Placed {
         turn,

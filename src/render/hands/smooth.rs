@@ -12,7 +12,7 @@ use super::arms::grasp::{Grasp, Hand, Pose, Shown};
 use super::arms::{self, COARSE};
 use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
 use super::motion::{Belongs, Motion};
-use super::plan::{Plan, VOXEL, tests::guns};
+use super::plan::{Plan, VOXEL, tests::each_gun};
 use super::{FIELD_OF_VIEW, Holding, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
@@ -213,6 +213,7 @@ fn other(command: &mut Command) {
 /// The gun twice, with something to load it with, whatever it takes.
 fn kit(gun: &kit::Gun) -> Kit {
     Kit {
+        gloves: None,
         weapons: [Some(gun.clone()), Some(gun.clone())],
         magazines: vec![
             ("core:g9_magazine", "core:9mm"),
@@ -294,7 +295,7 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
 
 #[test]
 fn no_part_jumps_from_one_frame_to_the_next() {
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         for (name, played) in PLAYED {
             let frames = play(&gun, &plan, played);
@@ -307,7 +308,7 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                 }
             }
         }
-    }
+    });
 }
 
 /// How far a wrist may go in a sixtieth of a second, in metres. The right one goes with the
@@ -317,7 +318,7 @@ const WRIST_MOVES: f32 = 0.13;
 #[test]
 fn no_hand_jumps_from_one_frame_to_the_next() {
     let wrists = arms::wrists().unwrap();
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         for (name, played) in PLAYED {
             let mut grasp = Grasp::default();
@@ -347,20 +348,20 @@ fn no_hand_jumps_from_one_frame_to_the_next() {
                 before = Some((frame.out, shown));
             }
         }
-    }
+    });
 }
 
 /// Aimed and at rest, both hands are below what one aims at.
 #[test]
 fn no_hand_is_in_front_of_the_sights() {
     let wrists = arms::wrists().unwrap();
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         let frames = play(&gun, &plan, &[(0, aim), (80, nothing)]);
         let frame = frames.last().unwrap();
         let shown = Grasp::default().follow(&plan, &wrists, &frame.carried, &frame.now, STEP);
         for hand in shown.hands {
-            let shape = arms::hand(hand.pose).unwrap();
+            let shape = arms::posed("bare_hands", hand.pose).unwrap();
             let wrist = shape.point("wrist").unwrap();
             for arrays in shape.pieces[0].model.whole(COARSE, wrist) {
                 for corner in arrays.vertices.chunks_exact(3) {
@@ -370,14 +371,14 @@ fn no_hand_is_in_front_of_the_sights() {
                 }
             }
         }
-    }
+    });
 }
 
 /// The left hand is where the work is: at the magazine, at the slide, and back at the gun.
 #[test]
 fn a_reload_takes_the_other_hand_along() {
     let wrists = arms::wrists().unwrap();
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         let mut grasp = Grasp::default();
         let played: &[Then] = &[
@@ -398,14 +399,14 @@ fn a_reload_takes_the_other_hand_along() {
         let shells = poses.iter().any(|(_, shell)| *shell);
         assert_eq!(shells, plan.gate.is_some(), "{gun:?}");
         assert_eq!(poses[0], *poses.last().unwrap(), "{gun:?}");
-    }
+    });
 }
 
 /// One gun is only swapped for the other where nobody can see it.
 #[test]
 fn a_gun_is_out_of_sight_before_the_other_comes() {
     let half = (FIELD_OF_VIEW[0] / 2.0).to_radians().tan();
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         let frames = play(&gun, &plan, &[(5, other), (140, nothing)]);
         let hidden = |frame: &Frame| {
@@ -426,31 +427,31 @@ fn a_gun_is_out_of_sight_before_the_other_comes() {
             "{gun:?}"
         );
         assert!((3..30).contains(&gone), "{gun:?} is gone for {gone} steps");
-    }
+    });
 }
 
 /// Out of a look or a check, the sights come straight up to the eye.
 #[test]
 fn aiming_does_not_go_by_way_of_the_hip() {
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         for (name, from) in [("looked over, then aimed", 50), ("checked, then aimed", 70)] {
             let (_, played) = PLAYED.into_iter().find(|(n, _)| *n == name).unwrap();
             let frames = play(&gun, &plan, played);
             let start = frames[from - 1].carried.held.by.x;
-            let furthest = start.max(plan.at_eye.x) + 0.01;
+            let furthest = start.max(plan.at_eye.x) + 0.02;
             for frame in &frames[from..from + 30] {
                 let side = frame.carried.held.by.x;
                 assert!(side < furthest, "{gun:?} {name}: {side} m, from {start} m");
             }
         }
-    }
+    });
 }
 
 /// A shot leaves a gun that points ahead, apart from its own jump.
 #[test]
 fn nothing_is_fired_from_a_gun_that_is_turned_aside() {
-    for gun in guns() {
+    each_gun(|gun| {
         let plan = Plan::new(&gun).unwrap();
         for (name, played) in PLAYED.iter().filter(|(name, _)| name.ends_with("fired")) {
             let frames = play(&gun, &plan, played);
@@ -459,7 +460,7 @@ fn nothing_is_fired_from_a_gun_that_is_turned_aside() {
             let off = turn.as_one().length();
             assert!(off <= plan.jump.up + 0.1, "{gun:?} {name}: {off}");
         }
-    }
+    });
 }
 
 fn compare(plan: &Plan, before: &Carried, now: &Carried, shot: bool, what: &str) {

@@ -9,7 +9,8 @@
   "tint": [0.8, 0.8, 0.78],
   "wears": [
     {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 50},
-    {"item": "core:heavy_suit", "part": "heavy_suit", "loot": 50}
+    {"item": "core:heavy_suit", "part": "heavy_suit", "loot": 50},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
   "equipped": {
     "item": "core:smg9",

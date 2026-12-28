@@ -495,7 +495,7 @@ pub(super) mod tests {
         for _ in 0..20_000 {
             let id = rng.below(7);
             let place = if rng.below(3) == 0 {
-                Place::Worn(Slot::ALL[rng.below(6) as usize])
+                Place::Worn(Slot::ALL[rng.below(Slot::ALL.len() as u32) as usize])
             } else if rng.below(3) == 0 {
                 moved += u32::from(stash.fit(id, rng.below(7), &all).is_ok());
                 Place::Fitted {

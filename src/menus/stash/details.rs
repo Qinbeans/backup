@@ -346,6 +346,9 @@ fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> 
 fn plain(item: Item, grams: u32, left: Option<u16>) -> Result<Details> {
     let mut numbers = Vec::new();
     let mut shape = None;
+    if item.hands.is_some() {
+        numbers.push(number("Worn on", "hands"));
+    }
     if let Some(armour) = item.armour {
         let (covers, heaviest) = match armour.limb {
             Limb::Head => ("head", HEAVIEST.0),

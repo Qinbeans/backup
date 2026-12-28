@@ -298,6 +298,19 @@ impl Shape {
         }
     }
 
+    /// Left and right changed over, for something of one piece that does not move.
+    pub fn mirrored(mut self) -> Self {
+        let wide = self.size[0];
+        for piece in &mut self.pieces {
+            piece.at[0] = wide - piece.at[0] - piece.model.size()[0];
+            piece.model = piece.model.mirrored();
+        }
+        for (_, point) in self.points.values_mut() {
+            point[0] = wide as f32 - point[0];
+        }
+        self
+    }
+
     /// All of it as one model, at rest.
     pub fn whole(&self) -> Model {
         Model::together(self.size, self.pieces.iter().map(|p| (&p.model, p.at)))

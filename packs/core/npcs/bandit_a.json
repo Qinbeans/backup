@@ -13,7 +13,8 @@
   ],
   "wears": [
     {"item": "core:helmet", "part": "helmet", "loot": 70},
-    {"item": "core:vest", "part": "vest", "loot": 60}
+    {"item": "core:vest", "part": "vest", "loot": 60},
+    {"item": "core:work_gloves", "part": "gloves", "loot": 35}
   ],
   "equipped": {"item": "core:wrench", "part": "wrench", "loot": 100},
   "inventory": [
@@ -33,7 +34,7 @@
   "limbs": {
     "head": ["head"],
     "torso": ["torso"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right", "hand_left", "hand_right"],
     "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
   },
   "moves": {

@@ -118,6 +118,15 @@ impl Model {
         all
     }
 
+    /// Left and right changed over.
+    pub fn mirrored(&self) -> Self {
+        let mut model = self.clone();
+        if let Ok(wide @ 1..) = usize::try_from(self.size[0]) {
+            model.voxels.chunks_exact_mut(wide).for_each(<[_]>::reverse);
+        }
+        model
+    }
+
     /// The same with nothing where this colour was.
     pub fn without(&self, shade: Shade) -> Self {
         let mut model = self.clone();
@@ -228,6 +237,14 @@ mod tests {
         assert_eq!(model.size, [3, 4, 5]);
         assert_eq!(model.at([2, 3, 0]), Some([0, 0, 0]), "right, top, front");
         assert_eq!(model.at([0, 0, 4]), Some([7, 0, 0]), "left, bottom, back");
+        assert_eq!(model.voxels.iter().flatten().count(), 2);
+    }
+
+    #[test]
+    fn a_mirror_changes_left_and_right_only() {
+        let model = read(&file([3, 5, 4], &[[2, 4, 3, 1], [0, 0, 0, 8]])).mirrored();
+        assert_eq!(model.at([0, 3, 0]), Some([0, 0, 0]));
+        assert_eq!(model.at([2, 0, 4]), Some([7, 0, 0]));
         assert_eq!(model.voxels.iter().flatten().count(), 2);
     }
 

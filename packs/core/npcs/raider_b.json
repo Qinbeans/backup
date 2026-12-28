@@ -9,7 +9,8 @@
   "tint": [0.82, 0.9, 1.0],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 70},
-    {"item": "core:soft_vest", "part": "soft_vest", "loot": 65}
+    {"item": "core:soft_vest", "part": "soft_vest", "loot": 65},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
   "equipped": {
     "item": "core:smg9",

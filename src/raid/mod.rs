@@ -2,6 +2,7 @@
 
 mod clock;
 mod effects;
+mod figure;
 mod input;
 mod pain;
 mod recoil;

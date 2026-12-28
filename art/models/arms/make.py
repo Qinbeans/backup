@@ -1,4 +1,4 @@
-"""The arms that hold the guns: hands in several poses, and sleeves. Run from this folder: make.py ../../../packs/core
+"""The arms that hold the guns: hands in several poses, sleeves, and gloves to be worn. Run from this folder: make.py ../../../packs/core
 
 Everything is measured in the voxels of the guns, 2.5 mm: x to the right, y towards the muzzle, z up. But
 the arms' own voxels are twice as big, and their limbs square, as they belong to the same people as the
@@ -37,6 +37,8 @@ LOOKS = {
     "bare_hands": Look(("#9a7658", "#8c6a4e"), ("#a87e62", "#92604a"), ("#a88468", "#9c7a5e"), "#50382a", ("#947054", "#886648")),
     # The bandits' gloves.
     "work_gloves": Look(("#604a2c", "#523e26"), ("#745a38", "#6a5232"), ("#3a2e1e", "#33281a"), "#241c12", ("#2c2822", "#34302a")),
+    # What the raiders wear.
+    "dark_gloves": Look(("#2a2c30", "#24262a"), ("#3c4046", "#34383e"), ("#1e2022", "#1a1c1e"), "#101214", ("#3a3e44", "#30343a")),
 }
 CLOTH = [ink("#3e4642"), ink("#363e3a"), ink("#464c46")]  # their overalls
 GRIME = [ink("#262824"), ink("#2e2a22")]
@@ -210,6 +212,34 @@ def upper_sleeve():
     return v, low
 
 
+# What a glove looks like that lies flat, from the wrist up: across, from and to, half as wide.
+FLAT = [((0, 0), (0, 14), 9), ((0, 14), (0, 28), 11), ((-8, 28), (-10, 46), 3), ((-2.5, 30), (-3, 51), 3),
+        ((3, 30), (4, 50), 3), ((8, 28), (10, 43), 2.8), ((9, 14), (19, 28), 3.6)]
+
+
+def pair(look):
+    """Both gloves, one half over the other, to be seen from the side."""
+    at, low = cells((-8, -30, -4), (8, 34, 66))
+    x, y, z = at[..., 0], at[..., 1], at[..., 2]
+    v = np.zeros(x.shape, np.uint8)
+    for deep, across, up, side in ((-4, 12, 8, -1), (3, -8, 0, 1)):
+        there = np.stack([(y - across) * side, z - up], -1)
+        far, seams = np.full(x.shape, 99.0), np.full(x.shape, 99.0)
+        for i, (a, b, r) in enumerate(FLAT):
+            this = rod(there, a, b, r, r)
+            if i > 1:
+                seams = np.where(this < 0, np.minimum(seams, -this), seams)
+            far = np.minimum(far, this)
+        solid = (far < 0) & (np.abs(x - deep) < 3.2)
+        noise = patches(x.shape, 3)
+        v[solid] = np.choose((noise * 2).astype(int), look.back)[solid]
+        up = there[..., 1]
+        v[solid & (up > 24) & (up < 29)] = look.knuckles[0]
+        v[solid & (up > 29) & (seams < 1.1)] = look.seam
+        v[solid & (up < 5)] = look.wrist[0]
+    return v, low
+
+
 def cut(v, low):
     at = np.argwhere(v > 0)
     a, b = at.min(0), at.max(0) + 1
@@ -244,6 +274,19 @@ def save(folder, name, cells, low, **points):
     (folder / f"{name}.points.json").write_text(json.dumps(whole, indent=2) + "\n")
 
 
+# The left hand of somebody else, hanging from its wrist at 0. The palm is towards the body, or, to hold
+# something up when the arm is bent, ahead. Their arms are thick, so it is bigger than a hand should be.
+def hanging(palm_ahead, big=1.4):
+    def at(x, y, z):
+        return tuple(big * n for n in ((-y, x, z) if palm_ahead else (x, y, z)))
+    hand = Hand((0, 0, 0))
+    for y, long in ((-10, 0), (-3, 2), (4, 3), (11, 1)):
+        hand.add(at(-1, y, -20), at(1, y, -30 - long), at(7, y, -37 - long), r=4.2 * big)
+    hand.add(at(1, 7, -7), at(4, 16, -16), at(7, 15, -26), r=4.6 * big)
+    heel = at(0, 0, -7)
+    return hand.palm(*((at(-1, y, -19), heel, r * big) for y, r in ((-9, 5.6), (-2, 6), (4, 6), (10, 5.6))), (heel, (0, 0, 2), 7.6 * big))
+
+
 HANDS = {
     # What faces the thing that is held is darker.
     "grip": (grip, lambda at: (abs(at[..., 0]) < 8) & (at[..., 1] < 12) & (at[..., 1] > -9)),
@@ -252,6 +295,8 @@ HANDS = {
     "hold": (hold, lambda at: (abs(at[..., 0]) < 8.6) & (at[..., 2] > -5)),
     "guard": (guard, lambda at: (abs(at[..., 0]) < 10.6) & (at[..., 2] > -5)),
     "rack": (rack, lambda at: (abs(at[..., 0]) < 8) & (at[..., 2] < 4)),
+    "loose": (hanging(False), lambda at: (at[..., 0] > 2) & (at[..., 2] < -8)),
+    "support": (hanging(True), lambda at: (at[..., 1] > 2) & (at[..., 2] < -8)),
 }
 
 if __name__ == "__main__":
@@ -259,5 +304,7 @@ if __name__ == "__main__":
     for look, colours in LOOKS.items():
         for name, (hand, inner) in HANDS.items():
             save(pack / look / name, name, *hand.cells(inner, colours), hold=(0, 0, 0), wrist=hand.wrist)
+    for look in ("work_gloves", "dark_gloves"):
+        save(pack.parent / "items" / look, look, *pair(LOOKS[look]))
     save(pack / "sleeve", "sleeve", *sleeve(), wrist=(0, 0, 0))
     save(pack / "upper_sleeve", "upper_sleeve", *upper_sleeve(), elbow=(0, 0, 0))

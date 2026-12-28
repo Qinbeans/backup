@@ -1,0 +1,9 @@
+{
+  "id": "work_gloves",
+  "name": "Work gloves",
+  "description": "Stiff leather, with somebody else's oil on it. They stop splinters and nothing else.",
+  "price": 40,
+  "tags": ["clothes"],
+  "model": "work_gloves.vox",
+  "hands": "work_gloves"
+}

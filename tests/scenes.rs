@@ -74,6 +74,7 @@ impl SceneBehavior for Ready {
             mode: "test",
             seed: 1,
             kit: Kit {
+                gloves: Some("items/work_gloves"),
                 weapons: WORN[self.raids]
                     .map(|folder| folder.map(|folder| placeholders::new_gun(folder).unwrap())),
                 magazines: vec![("core:g9_magazine", "core:9mm")],
