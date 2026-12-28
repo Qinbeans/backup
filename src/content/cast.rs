@@ -281,8 +281,11 @@ mod tests {
         for chance in 0..20 {
             let cast = Cast::of_raid(&raid, 0, chance).unwrap();
             let is_raider = |who: usize| cast.npc(who).id.starts_with("raider");
-            let raiders: Vec<_> = (0..14).filter(|who| is_raider(*who)).collect();
-            assert_eq!(raiders, [5, 6, 12, 13]);
+            // Five bandits, two raiders, and then as many of both, in turn so that they meet.
+            let raiders =
+                [0..5, 5..7, 7..14].map(|wave| wave.filter(|who| is_raider(*who)).count());
+            assert_eq!(raiders, [0, 2, 2]);
+            assert!((7..11).any(is_raider), "both are there from the start");
             // Some of them have a pistol, and its magazines.
             let shoot = (0..5).filter(|who| cast.npc(*who).id == "bandit_b").count();
             assert!((1..=3).contains(&shoot));
