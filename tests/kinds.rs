@@ -5,7 +5,7 @@ use backup::content::kit::Kit;
 use backup::content::maps;
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
-use backup_sim::health::Limb;
+use backup_sim::health::{Limb, Region};
 use backup_sim::protocol::{Command, Event, Harm};
 use backup_sim::raid::Raid;
 
@@ -67,7 +67,8 @@ fn a_crawler_is_low_and_bites_legs() {
             }
         }
     }
-    let legs = limbs.iter().filter(|limb| **limb == Limb::Legs).count();
+    let legs = limbs.iter().filter(|limb| limb.region() == Region::Legs);
+    let legs = legs.count();
     assert!(
         legs * 2 > limbs.len() && !limbs.contains(&Limb::Head),
         "{limbs:?}"

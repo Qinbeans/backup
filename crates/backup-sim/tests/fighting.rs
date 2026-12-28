@@ -34,12 +34,12 @@ fn bandit() -> Kind {
         boxes: HitBoxes::new([
             part(Limb::Head, 0.0, 1.5, 1.8),
             part(Limb::Torso, 0.0, 0.85, 1.5),
-            part(Limb::Arms, -0.2, 0.8, 1.4),
-            part(Limb::Arms, 0.2, 0.8, 1.4),
-            part(Limb::Legs, -0.1, 0.0, 0.85),
-            part(Limb::Legs, 0.1, 0.0, 0.85),
+            part(Limb::LeftArm, -0.2, 0.8, 1.4),
+            part(Limb::RightArm, 0.2, 0.8, 1.4),
+            part(Limb::LeftLeg, -0.1, 0.0, 0.85),
+            part(Limb::RightLeg, 0.1, 0.0, 0.85),
         ]),
-        health: Health::new([35, 80, 50, 60], armour),
+        health: Health::new([35, 80, 30, 30, 35, 35], armour),
         roams: 0.9,
         hunts: 2.4,
         turns: 730,
@@ -959,7 +959,7 @@ fn nobody_begins_to_shoot_with_a_friend_in_the_way() {
 fn whoever_walks_into_a_burst_is_hit_and_it_is_nobodys_kill() {
     let behind = Turn::from_degrees(180.0);
     let weak = Kind {
-        health: Health::new([1; 4], [Armour::default(); 4]),
+        health: Health::new([1; 6], [Armour::default(); 4]),
         hears: 0.0,
         ..bandit()
     };

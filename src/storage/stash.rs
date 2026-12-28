@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
-use backup_sim::health::{Health, Limb};
+use backup_sim::health::{Health, Region};
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
@@ -160,7 +160,7 @@ pub struct Stock {
 /// What a piece of armour is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Guard {
-    Limb(Limb),
+    Region(Region),
     /// By its number in [`SIDES`].
     Plate(usize),
 }
@@ -346,8 +346,8 @@ impl Locker {
     pub fn guards(&self) -> Vec<(Id, Guard)> {
         let guards = self.protects().filter_map(|(id, armour, place)| {
             let side = SIDES.iter().position(|side| Some(*side) == place);
-            let limb = || armour.limb.map(|limb| Guard::Limb(limb.rules()));
-            Some((id, side.map(Guard::Plate).or_else(limb)?))
+            let region = || armour.limb.map(|region| Guard::Region(region.rules()));
+            Some((id, side.map(Guard::Plate).or_else(region)?))
         });
         guards.collect()
     }
@@ -356,7 +356,7 @@ impl Locker {
     pub fn wear_down(&mut self, guards: &[(Id, Guard)], health: &Health) {
         for (id, guard) in guards {
             let left = match *guard {
-                Guard::Limb(limb) => health.armour(limb),
+                Guard::Region(region) => health.armour[region as usize],
                 Guard::Plate(side) => health.plates[side],
             };
             self.stash.set_left(*id, left.holds);

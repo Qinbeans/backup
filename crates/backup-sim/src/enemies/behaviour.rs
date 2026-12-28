@@ -2,7 +2,7 @@
 
 use super::{Attack, Enemy, Friends};
 use crate::STEP;
-use crate::health::Limb;
+use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
 use crate::player::Player;
 use crate::protocol::{Did, Event, Harm};
@@ -24,21 +24,27 @@ const GIVES_UP: u16 = 2400;
 pub(super) const REMEMBERS: u16 = 50;
 /// The least and the most it stands around.
 const STANDS: [u16; 2] = [70, 220];
-/// What is left of its speed with a broken leg.
-const LIMPS: f32 = 0.4;
-/// The share of its shots that still hit with broken arms, and with every breath hard; and how
-/// much further aside those of shaking arms go that miss.
-const SHAKES: f32 = 0.35;
+/// What is left of its speed, by how many legs are broken, and what every step does to it then
+/// with both of them. Whoever is as large as a boss hardly notices that.
+const LIMPS: [f32; 3] = [1.0, 0.65, 0.4];
+const HOBBLES: u16 = 2;
+/// How strongly its arms tremble, in percent, the share of its shots that still hit, and how much
+/// further aside the others go, by how many arms are broken.
+const TREMBLES: [u8; 3] = [0, 100, 220];
+const SHAKES: [f32; 3] = [1.0, 0.65, 0.3];
+const WILDER: [f32; 3] = [1.0, 1.6, 2.5];
+/// The share of its shots that still hit with every breath hard.
 const HEAVES: f32 = 0.75;
-const WILDER: f32 = 2.5;
 /// Steps for which it staggers from a blow, and in which its shots go wide. Until then another
 /// blow does not make it stagger again.
 const REELS: u16 = 30;
 pub(super) const SHAKEN: u16 = 100;
 /// The share of its shots that still hit then.
 const DAZES: f32 = 0.5;
-/// How many of a hundred blows of broken arms miss. Those that land do half as much.
-const FUMBLES: u32 = 35;
+/// How many of a hundred blows miss, by how many arms are broken, and how much is left of those
+/// that land, in percent.
+const FUMBLES: [u32; 3] = [0, 15, 40];
+const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 const LUNGES: f32 = 0.35;
@@ -88,7 +94,9 @@ fn aim(player: &Player) -> Vec3 {
 
 /// A hit on a player.
 pub(crate) struct Blow {
-    pub limb: Limb,
+    pub region: Region,
+    /// Which side of it, for [`Region::hit`].
+    pub chance: u32,
     pub damage: u16,
     pub penetration: u8,
     pub how: Harm,
@@ -113,8 +121,9 @@ impl Enemy {
         self.since_shot = self.since_shot.saturating_add(1);
         self.reeled = self.reeled.saturating_add(1);
         self.settle(around.level);
-        let much = |is_so| if is_so { 100 } else { 0 };
-        self.injuries.step(much(self.heaves()), much(self.shakes()));
+        let trembles = TREMBLES[self.broken_arms()];
+        self.injuries
+            .step(if self.heaves() { 100 } else { 0 }, trembles);
         if self.is_dead() {
             return None;
         }
@@ -222,7 +231,7 @@ impl Enemy {
                     let away = (player.position - self.position).length();
                     let lands = away <= self.kind.attack.reach + LUNGES
                         && self.sees(around.level, player)
-                        && !(self.shakes() && rng.below(100) < FUMBLES);
+                        && !(self.shakes() && rng.below(100) < FUMBLES[self.broken_arms()]);
                     return lands.then(|| self.blow(Harm::Blow, &mut rng));
                 }
             }
@@ -310,9 +319,8 @@ impl Enemy {
         if player.velocity.length() > 1.0 {
             chance *= 0.5;
         }
-        if self.shakes() {
-            chance *= SHAKES;
-        }
+        let arms = self.broken_arms();
+        chance *= SHAKES[arms];
         if self.heaves() {
             chance *= HEAVES;
         }
@@ -325,12 +333,13 @@ impl Enemy {
                 return None;
             }
             return Some(Blow {
-                limb: match rng.below(12) {
-                    0 => Limb::Head,
-                    1..=6 => Limb::Torso,
-                    7..=9 => Limb::Arms,
-                    _ => Limb::Legs,
+                region: match rng.below(12) {
+                    0 => Region::Head,
+                    1..=6 => Region::Torso,
+                    7..=9 => Region::Arms,
+                    _ => Region::Legs,
                 },
+                chance: rng.below(100),
                 damage: self.kind.attack.damage,
                 penetration: self.kind.attack.penetration,
                 how: Harm::Shot,
@@ -340,8 +349,8 @@ impl Enemy {
         let ahead = to.normalized();
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
-        let is_off = self.shakes() || self.is_shaken();
-        let aside = if is_off { aside * WILDER } else { aside };
+        let wilder = if self.is_shaken() { 2 } else { arms };
+        let aside = aside * WILDER[wilder];
         let aside = if rng.below(2) == 0 { aside } else { -aside };
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
@@ -353,20 +362,32 @@ impl Enemy {
         None
     }
 
+    /// Of a dead one it does not matter.
+    fn broken_arms(&self) -> usize {
+        match self.is_dead() {
+            true => 0,
+            false => self.health.broken(Limb::ARMS),
+        }
+    }
+
     fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
         // A flame is as hot from a broken arm.
-        let weak = how == Harm::Blow && self.shakes();
+        let left = match how {
+            Harm::Blow => WEAKENS[self.broken_arms()],
+            _ => 100,
+        };
         let limbs = self.kind.attack.limbs.map(u32::from);
         let mut drawn = rng.below(limbs.iter().sum::<u32>().max(1));
-        let limb = Limb::ALL.into_iter().zip(limbs).find(|(_, often)| {
+        let region = Region::ALL.into_iter().zip(limbs).find(|(_, often)| {
             let is_it = drawn < *often;
             drawn = drawn.saturating_sub(*often);
             is_it
         });
         Blow {
-            limb: limb.map_or(Limb::Torso, |(limb, _)| limb),
+            region: region.map_or(Region::Torso, |(region, _)| region),
+            chance: rng.below(100),
             how,
-            damage: self.kind.attack.damage / if weak { 2 } else { 1 },
+            damage: self.kind.attack.damage * left / 100,
             penetration: self.kind.attack.penetration,
         }
     }
@@ -444,7 +465,7 @@ impl Enemy {
         if self.flinching > 0 || !self.is_facing(next) {
             return false;
         }
-        let speed = speed * if self.limps() { LIMPS } else { 1.0 };
+        let speed = speed * LIMPS[self.health.broken(Limb::LEGS)];
         let step = way.normalized() * (speed * STEP).min(way.length());
         let stride = self.kind.strides[usize::from(self.mood != Mood::Roaming)];
         self.walk(around, step, stride, events);
@@ -479,6 +500,26 @@ impl Enemy {
                 at: self.position,
                 did: Did::Stepped { surface },
             });
+            self.hobble(events);
+        }
+    }
+
+    /// Take in what a step does to it with both legs broken.
+    fn hobble(&mut self, events: &mut Vec<Event>) {
+        if self.health.broken(Limb::LEGS) < Limb::LEGS.len() {
+            return;
+        }
+        let wound = self.health.hobble(HOBBLES);
+        events.push(Event::Wounded {
+            who: self.number,
+            at: self.position,
+            wound,
+            weak: false,
+            how: Harm::Walking,
+        });
+        if wound.killed {
+            events.push(self.did(Did::Died));
+            self.become_(Mood::Dead);
         }
     }
 }

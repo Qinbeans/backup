@@ -7,10 +7,13 @@ use crate::utils::angle::Turn;
 const UP: [(u16, u16, f32); 3] = [(983, 0, 0.60), (2621, 9000, 0.38), (5680, 21000, 0.20)];
 const RIGHT: [(u16, u16, f32); 3] = [(1201, 30000, 0.60), (3168, 0, 0.38), (5024, 14000, 0.20)];
 
+/// How much of its strength comes or goes in a step, in percent.
+const CHANGES: u8 = 4;
+
 /// Hands that cannot be held still.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Shaking {
-    /// In percent.
+    /// In percent. With both arms broken it is more than 100.
     much: u8,
     /// Steps since it began. The waves go on over its end.
     at: u16,
@@ -18,7 +21,7 @@ pub struct Shaking {
 
 impl Shaking {
     pub(super) fn step(&mut self, wanted: u8) {
-        self.much = nearer(self.much, wanted);
+        self.much = nearer(self.much, wanted, CHANGES);
         self.at = match self.much {
             0 => 0,
             _ => self.at.wrapping_add(1),

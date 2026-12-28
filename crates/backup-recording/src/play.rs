@@ -1,6 +1,6 @@
 //! What happens in a raid from outside: the commands of each step, and calls between them.
 
-use backup_sim::health::{Armour, Medicine};
+use backup_sim::health::{Armour, Limb, Medicine};
 use backup_sim::player::{KINDS, Loaded, Magazine, Posture};
 use backup_sim::protocol::Command;
 
@@ -272,7 +272,7 @@ fn read_end(from: &mut Reader) -> Result<Ending, Wrong> {
         _ => return Err(Wrong::Broken("no raid ends like this")),
     };
     let (steps, kills) = (from.number()?, from.number()?);
-    let mut health = [0; 4];
+    let mut health = [0; Limb::COUNT];
     for left in &mut health {
         *left = from.number()?;
     }

@@ -305,9 +305,15 @@ Pockets hold magazines and rounds first when things are picked up, and guns are 
 
 ### Injuries
 
-Tarkov's idea with less bookkeeping: head, torso, arms and legs.
+Tarkov's idea with less bookkeeping: a head (35), a torso (90), and two arms and two legs with 40 each. Every
+limb has health of its own, so one arm can be ruined while the other still works. What a limb can no longer take goes to
+the torso.
 
-In a raid an outline of your body at the top left shows it: every limb goes from green over yellow to
+Which one is hit goes by what is hit: enemies have a box for each part of their model. The player has none, so for
+them a shot, a blow or a bite finds the head, the torso, an arm or a leg by chance, and the side is the one that it comes from:
+somebody to your left hits your left arm, and somebody in front or behind either.
+
+In a raid an outline of your body at the top left shows it, seen from behind, with the left arm on the left: every limb goes from green over yellow to
 orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
 left, and lights up when it is hit.
 
@@ -316,18 +322,25 @@ left, and lights up when it is hit.
 | Head black | Death | A helmet, before |
 | Torso red | Heaving: laboured breath that is heard, and the view and the gun go up and down with it, by 1.2 degrees in all | Bandage or medkit |
 | Torso black | Death | A vest, before |
-| Arms black | The sights shake, by 0.7 degrees on average and 1.6 at most, and 1.6 times as much at the hip | Medkit, later a splint |
-| Legs black | Walking at 55% of the usual speed, no sprint and no jump, and a grunt at every step, which enemies hear half as far again as the step. Crawling is as fast as ever | Medkit, later a splint |
+| One arm black | It is red with blood. The sights shake a little, by 0.3 degrees on average and 0.7 at most, and 1.6 times as much at the hip. Aiming, loading and changing guns take 1.3 times as long | Medkit, later a splint |
+| Both arms black | The sights shake wildly, by 1.5 degrees on average and 3.5 at most. One still hits a chest at 5 metres and seldom at 25. All of that takes 1.75 times as long | Medkit, later a splint |
+| One leg black | A limp: walking at 70% of the usual speed, no sprint and no jump, and a grunt whenever that foot comes down, which enemies hear half as far again as the step | Medkit, later a splint |
+| Both legs black | Walking at 45%, a grunt at every step, and each takes 3 from the torso: whoever was whole gets 45 metres, and dies. From 12 metres before that the chest heaves. The game says once why. Standing still costs nothing, and crawling neither, which is as fast as ever and makes no grunts | Medkit, later a splint |
 | Bleeding, anywhere (later) | Health drains, leaves a trail | Bandage |
 
 Shots always go where the sights point, so whoever waits for the right moment still hits. Crouching and
 above all lying down steadies both. It all ends within a second once medicine has helped. A quarter is one
 number in the rules, `Health::WEAK`, and the outline is red by the same one.
 
+**Medicine** goes to the limb that is worst, until that is no longer red, and then to the next that is worst: a
+medkit mends one black limb after the other, as far as it reaches. One cannot choose which.
+
 **Enemies suffer the same.** With a red torso they bend over and heave, are heard doing so, and hit a
-quarter less often. With black legs they go at 40% of their speed and grunt at every step, which tells
-where they are. With black arms their arms tremble: only 35 of 100 shots that would have hit still do, and
-the others go further aside; a third of their blows miss, and the rest do half the damage.
+quarter less often. On one black leg they go at 65% of their speed, drag it and lurch over it with a grunt, which
+tells where they are. On two they go at 40%, bent over, and every step takes 2 from the torso: a bandit gets some 34 metres,
+which counts as the player's kill. Bosses have so much more that they hardly notice. A black arm trembles: with one,
+65 of 100 shots that would have hit still do, and with both 30, and the others go further aside. Of their
+blows 15 or 40 in 100 miss, and the rest do three quarters or half of the damage.
 
 ## Look
 

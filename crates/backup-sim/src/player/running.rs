@@ -4,7 +4,6 @@ use super::Player;
 use super::movement::WALK_SPEED;
 use crate::STEP_RATE;
 use crate::character::Stats;
-use crate::health::Limb;
 use crate::protocol::Command;
 
 /// What sprinting takes at every step, and a jump at once. How much there is depends on how long
@@ -16,8 +15,6 @@ const RETURNS: u16 = 600;
 const RESTS: u8 = 40;
 /// Out of breath, one cannot sprint again before there is this part of it.
 const ENOUGH: u16 = 4;
-/// How much of their weight has to be on their feet to strike.
-const UP: f32 = 0.5;
 
 /// How somebody moves beside walking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +86,7 @@ impl Player {
     /// Begin to sprint or stop, and return whether they jump now. Whoever wants to do something
     /// with a gun does not sprint.
     pub(crate) fn run(&mut self, command: &Command) -> bool {
-        let legs = !self.health.is_broken(Limb::Legs);
+        let legs = !self.limps();
         let busy = command.aiming || command.fire || self.hands.is_busy();
         let upright = self.is_upright();
         let running = &mut self.running;
@@ -127,8 +124,9 @@ impl Player {
 
     /// Know how they could strike now.
     pub(crate) fn gather_strength(&mut self) {
-        let lies = self.on_feet() < UP;
+        let (lies, takes) = (!self.is_on_feet(), self.fumbles());
         self.hands.feel(self.running.breath, lies);
+        self.hands.fumble(takes);
     }
 }
 
@@ -136,6 +134,7 @@ impl Player {
 mod tests {
     use super::*;
     use crate::character::Stat;
+    use crate::health::Limb;
     use crate::level::{Block, Level};
     use crate::player::Loadout;
     use crate::player::hands::range::PISTOL;
@@ -282,7 +281,7 @@ mod tests {
             step(&level, &mut player, command);
             assert!(!player.running.sprints, "{command:?}");
         }
-        player.health.left[Limb::Legs as usize] = 0;
+        player.health.left[Limb::RightLeg as usize] = 0;
         step(&level, &mut player, SPRINT);
         assert!(!player.running.sprints);
     }

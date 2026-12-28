@@ -17,14 +17,18 @@
   "health": {
     "head": 70,
     "torso": 260,
-    "arms": 140,
-    "legs": 140
+    "left_arm": 85,
+    "right_arm": 85,
+    "left_leg": 85,
+    "right_leg": 85
   },
   "limbs": {
     "head": ["head", "mask"],
     "torso": ["torso", "apron", "bottle"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
-    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+    "left_arm": ["arm_left", "forearm_left"],
+    "right_arm": ["arm_right", "forearm_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
   },
   "shown": ["lance"],
   "guards": {

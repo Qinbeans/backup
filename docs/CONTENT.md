@@ -99,7 +99,7 @@ gone from there once it is broken or taken.
     {"item": "core:g9_magazine", "loot": 90},
     {"item": "core:medkit", "loot": 30}
   ],
-  "health": {"head": 35, "torso": 70, "arms": 50, "legs": 60}
+  "health": {"head": 35, "torso": 70, "left_arm": 30, "right_arm": 30, "left_leg": 35, "right_leg": 35}
 }
 ```
 
@@ -130,7 +130,8 @@ An npc's body and how it moves:
 | Field | What it says |
 | --- | --- |
 | `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
-| `limbs` | Which parts of the model count as `head`, `torso`, `arms` and `legs`. Each part is a box that can be hit, as it is in the model at rest: 14 at most |
+| `health` | How much each limb takes: `head`, `torso`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. All six have to be there. Left is the body's own left. A file from before 0.5 with `arms` or `legs` is refused |
+| `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most |
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
@@ -143,7 +144,7 @@ And in its `attack`:
 
 | Field | What it says |
 | --- | --- |
-| `limbs` | Which limbs it hits, and how often each compared with the others |
+| `limbs` | Where it hits, `head`, `torso`, `arms` or `legs`, and how often each compared with the others. Which arm or leg depends on the side that it comes from |
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
@@ -408,7 +409,8 @@ the gun, or a fist) and `loose` or `support` (the left one, hanging or at the gu
 
 ### Armour
 
-An item with `armour` covers a `limb`, unless it is a plate. Its `level` is what it stops: `I`, `IIA`,
+An item with `armour` covers a `limb`, unless it is a plate: `head`, `torso`, `arms` or `legs`. What covers arms or legs
+covers both of them, and has one amount that hits on either wear. Its `level` is what it stops: `I`, `IIA`,
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 

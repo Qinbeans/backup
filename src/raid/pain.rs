@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(badly(&health), 0.0);
         health.left[Limb::Torso as usize] = 45;
         assert_eq!(badly(&health), 0.5);
-        health.left[Limb::Legs as usize] = 0;
+        health.left[Limb::LeftLeg as usize] = 0;
         assert_eq!(badly(&health), 0.5, "one can live with that");
     }
 

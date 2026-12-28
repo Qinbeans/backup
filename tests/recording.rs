@@ -119,15 +119,15 @@ fn what_is_said_of_the_end_has_to_be_so() {
         player.step(None);
     }
     let (bytes, _) = player.raid.finish().unwrap();
-    // Before the hash there are 8 bytes of the trail, and 4 numbers of health that need one
+    // Before the hash there are 8 bytes of the trail, and 6 numbers of health that need one
     // each. Before them are the kills.
     let end = bytes.len() - 16;
     for (at, bit, what) in [
         (end - 1, 1, "how the player is"),
-        (end - 5, 1, "who is killed"),
+        (end - 7, 1, "who is killed"),
         (end, 1, "what happens in it"),
-        (end - 6, 1, "how long it takes"),
-        (end - 8, 2, "how it ends"),
+        (end - 8, 1, "how long it takes"),
+        (end - 10, 2, "how it ends"),
     ] {
         let mut other = bytes.clone();
         other[at] ^= bit;

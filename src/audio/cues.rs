@@ -196,7 +196,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             Event::Enemy { who, at, did } => {
                 let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
                 let runs = enemy.is_some_and(|enemy| enemy.mood == Mood::Hunting);
-                if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::limps) {
+                if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::grunts) {
                     add(Source::Enemy(who), "grunt", mouth(who));
                 }
                 let (source, name) = match did {
@@ -224,6 +224,10 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                 };
                 add(source, name, Some(at));
             }
+            // It grunts already.
+            Event::Wounded {
+                how: Harm::Walking, ..
+            } => {}
             Event::Wounded {
                 who,
                 wound,
@@ -264,7 +268,7 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             Event::Hurt { who, how, .. } => {
                 let name = match how {
                     Harm::Blow => "hit",
-                    Harm::Shot => "flesh",
+                    Harm::Shot | Harm::Walking => "flesh",
                     Harm::Fire => "burn",
                 };
                 add(Source::Enemy(who), name, None);
@@ -325,8 +329,10 @@ impl Cues {
                     let step = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
                     let loud = if pace == Pace::Sneaks { SNEAKS } else { 1.0 };
                     cues.push(Cue { loud, ..step });
-                    if now.player.limps() {
-                        let foot = GRUNTS[usize::from(self.other_foot)];
+                    if now.player.grunts() {
+                        // With one good leg every other step is no worse than the lesser of two.
+                        let is_worse = now.player.hobbles() && !self.other_foot;
+                        let foot = GRUNTS[usize::from(!is_worse)];
                         self.other_foot = !self.other_foot;
                         let less = if pace == Pace::Sneaks {
                             GRUNTS_SNEAKING
@@ -383,6 +389,7 @@ impl Cues {
                 | Event::Wounded { .. }
                 | Event::FriendlyFire { .. }
                 | Event::Hurt { .. }
+                | Event::Hobbled { .. }
                 | Event::Swung
                 | Event::Knocked { .. }
                 | Event::PortalOpened
@@ -827,7 +834,7 @@ mod tests {
             let own = heard.iter().filter(|cue| cue.source == Source::Own);
             own.filter(|cue| cue.name == name).copied().collect()
         };
-        let legs = [(Limb::Legs, 0)];
+        let legs = Limb::LEGS.map(|leg| (leg, 0));
         let whole = hurt(walk, &[], &[]);
         assert!(
             !whole
@@ -841,6 +848,19 @@ mod tests {
         assert_eq!(steps.count(), grunts.len(), "one for every step");
         assert!(grunts.len() > 5, "{}", grunts.len());
         assert!(grunts.windows(2).all(|pair| pair[0].loud != pair[1].loud));
+        // On one leg it is every other step, and never as loud.
+        for leg in legs {
+            let some = of(&hurt(walk, &[leg], &[]), "grunt");
+            assert!(some.len() > 5 && some.iter().all(|cue| cue.loud < 0.7));
+        }
+        let crawl = Command {
+            posture: backup_sim::player::Posture::Prone,
+            ..walk
+        };
+        assert!(
+            of(&hurt(crawl, &legs, &[]), "grunt").len() <= 1,
+            "getting down"
+        );
         let quiet = of(&hurt(sneak, &legs, &[]), "grunt");
         assert!(!quiet.is_empty() && quiet.iter().all(|cue| cue.loud < 0.5));
         // A breath takes a little over two seconds, and nothing heaves with one point more.
@@ -853,7 +873,7 @@ mod tests {
 
     #[test]
     fn a_hurt_enemy_is_heard_where_it_is() {
-        let heard = hurt(NOTHING, &[], &[(Limb::Torso, 15), (Limb::Legs, 0)]);
+        let heard = hurt(NOTHING, &[], &[(Limb::Torso, 15), (Limb::LeftLeg, 0)]);
         for name in ["grunt", "heave"] {
             let mut its = heard.iter().filter(|cue| cue.name == name).peekable();
             assert!(its.peek().is_some(), "{name}");

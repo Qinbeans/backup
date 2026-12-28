@@ -17,6 +17,8 @@ const SLOWS: f32 = 9.0;
 /// How fast one gets along crouched and lying down, as parts of walking.
 const CROUCHED_SPEED: f32 = 0.55;
 const LYING_SPEED: f32 = 0.22;
+/// How much of their weight is on their feet, at least, of whoever walks.
+const UP: f32 = 0.5;
 /// How much less there is to see and to hit of somebody who lies down.
 const HIDES: f32 = 0.55;
 
@@ -79,6 +81,11 @@ impl Player {
     /// crouching up.
     pub(super) fn on_feet(&self) -> f32 {
         self.share(LYING, CROUCHED)
+    }
+
+    /// Whether they walk, and do not crawl.
+    pub(super) fn is_on_feet(&self) -> bool {
+        self.on_feet() >= UP
     }
 
     fn share(&self, low: f32, high: f32) -> f32 {

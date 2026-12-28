@@ -66,7 +66,8 @@ pub struct Cli {
     #[arg(long, value_name = "NAME", requires = "enemy")]
     who: Vec<String>,
     /// With --start or --screen room: begin hurt, with only so much left of a limb, such as
-    /// torso=20,legs=0. There are head, torso, arms and legs; whole ones have 35, 90, 60 and 60
+    /// torso=20,left_leg=0. There are head, torso, left_arm, right_arm, left_leg and right_leg, and
+    /// arms or legs for both; whole ones have 35, 90 and 40 each
     #[arg(long, value_name = "LIMB=LEFT,...")]
     hurt: Option<Hurt>,
     /// The same for every --enemy

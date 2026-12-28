@@ -18,6 +18,10 @@ const LANDING: f32 = 0.28;
 const HARD: f32 = 9.0;
 /// Seconds for which words stay.
 const SAID_FOR: f32 = 1.6;
+/// What whoever walks on two broken legs is told, once until they are mended, and for how long.
+/// The game puts in the key.
+const HOBBLES: &str = "Both legs are broken: walking hurts. [Lie down] to crawl";
+const HOBBLES_FOR: f32 = 5.0;
 
 #[derive(Clone, Copy, Debug)]
 struct Shot {
@@ -36,6 +40,8 @@ pub struct Effects {
     /// The same for coming down from a jump.
     landed: (f32, f32),
     said: Option<(Cow<'static, str>, f32)>,
+    /// They know why walking hurts.
+    has_hobbled: bool,
 }
 
 impl Effects {
@@ -133,11 +139,19 @@ impl Effects {
             Event::PortalCloses => self.say("The way out is closing"),
             Event::PortalClosed => self.say("The way out has closed"),
             Event::FloodComes => self.say("They are all coming"),
-            Event::Treated => self.say("That helped"),
+            Event::Treated => {
+                self.has_hobbled = false;
+                self.say("That helped");
+            }
+            Event::Hobbled { .. } if !self.has_hobbled => {
+                self.has_hobbled = true;
+                self.said = Some((HOBBLES.into(), HOBBLES_FOR));
+            }
             Event::Enemy { .. }
             | Event::Wounded { .. }
             | Event::FriendlyFire { .. }
             | Event::Hurt { .. }
+            | Event::Hobbled { .. }
             | Event::Escaped
             | Event::Swung
             | Event::Footstep { .. }

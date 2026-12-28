@@ -112,6 +112,11 @@ pub struct Hands {
 }
 
 impl Hands {
+    /// Which arms can be seen to be broken from now on, the left and the right one.
+    pub fn hurt(&mut self, arms: [bool; 2]) {
+        self.arms.hurt = arms;
+    }
+
     /// All of the guns is made here, so that changing weapons is not held up later.
     /// `gloves` is the folder of what is on the hands.
     pub fn new(

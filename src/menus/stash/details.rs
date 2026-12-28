@@ -9,7 +9,7 @@ use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
+    Again, Ammo, Changes, Dot, Item, Level, Magazine, POINT, Region, SIDES, Weapon, calibre_name,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -418,10 +418,10 @@ fn protects(
             number(
                 "Covers",
                 match armour.limb {
-                    Some(Limb::Head) => "head",
-                    Some(Limb::Torso) => "body",
-                    Some(Limb::Arms) => "arms",
-                    Some(Limb::Legs) => "legs",
+                    Some(Region::Head) => "head",
+                    Some(Region::Torso) => "body",
+                    Some(Region::Arms) => "arms",
+                    Some(Region::Legs) => "legs",
                     None => "one side",
                 },
             ),
@@ -475,7 +475,7 @@ fn protects(
     }
     let is_head = item
         .armour
-        .is_some_and(|armour| armour.limb == Some(Limb::Head));
+        .is_some_and(|armour| armour.limb == Some(Region::Head));
     let heaviest = if is_head { HEAVIEST.0 } else { HEAVIEST.1 };
     let middle = |of: fn((u8, u16)) -> f32| sides.into_iter().map(of).sum::<f32>() / 2.0;
     let pockets = pockets.map_or(0.0, |room| f32::from(room.wide) * f32::from(room.high));

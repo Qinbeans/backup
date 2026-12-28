@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use backup_sim::enemies::Enemy;
-use backup_sim::health::Limb;
+use backup_sim::health::Region;
 use backup_sim::protocol::Did;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -39,8 +39,8 @@ struct Part {
     piece: usize,
     /// Its middle, in metres from between the feet.
     middle: Vec3,
-    /// If it is armour, for which limb.
-    covers: Option<Limb>,
+    /// If it is armour, for what.
+    covers: Option<Region>,
 }
 
 /// A gun in a hand.
@@ -119,7 +119,7 @@ impl Creature {
                     mesh: add(format!("{} {} {i}", npc.model(), piece.name), arrays)?,
                     piece: number,
                     middle: Vec3::new(half(0), half(1), half(2)),
-                    covers: covers.map(|(limb, _)| *limb),
+                    covers: covers.map(|(region, _)| *region),
                 });
             }
         }
@@ -245,7 +245,7 @@ impl Creature {
             // Checked when it was loaded.
             Err(_) => vec![Placed::AT_REST; self.shape.pieces.len()],
         };
-        injuries::show(&self.shape, &now.injuries, &mut moved);
+        injuries::show(&self.shape, now, &mut moved);
         let placed = self.shape.placed(&moved);
         for part in &self.parts {
             let own = placed[part.piece];
@@ -258,7 +258,7 @@ impl Creature {
             part.mesh.set_euler(x, y, z);
             let middle = world.put(part.middle);
             part.mesh.set_tint(self.lit(middle, eye, lights));
-            let holds = |limb| now.health.armour(limb).holds > 0;
+            let holds = |region| now.health.armour[region as usize].holds > 0;
             let name = &self.shape.pieces[part.piece].name;
             let is_there = part.covers.is_none_or(holds) && !self.bare.contains(name);
             part.mesh.set_active(is_there);

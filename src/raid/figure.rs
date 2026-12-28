@@ -1,12 +1,14 @@
 //! How one's body is, at the top left: an outline of it in which every limb has the colour of
-//! what is left of it, as on a picture of warmth.
+//! what is left of it, as on a picture of warmth. It is seen from behind, as one is oneself: the
+//! left arm is on the left.
 
 use backup_sim::health::{Health, Limb};
 use beam::Color;
 
 use crate::menus::{Area, Boxes};
 
-/// The left half of a body, with the middle column last. Each letter is a limb.
+/// The left half of a body, with the middle column last. Each letter is a limb, and the right
+/// ones are on the other half.
 const HALF: [&str; 43] = [
     "..........HH",
     ".........HHH",
@@ -30,8 +32,8 @@ const HALF: [&str; 43] = [
     ".AAA..TTTTTT",
     ".AAA..TTTTTT",
     "AAAA..TTTTTT",
-    "AAA...LLLLLL",
-    "AAA...LLLLLL",
+    "AAA...LLLLLT",
+    "AAA...LLLLLT",
     "AAA...LLLLL.",
     "AAA...LLLLL.",
     "AA....LLLLL.",
@@ -79,16 +81,16 @@ struct Part {
 pub struct Figure {
     parts: Vec<Part>,
     /// Seconds for which each limb is still bright.
-    bright: [f32; 4],
+    bright: [f32; Limb::COUNT],
     /// The colours that it has now. It is only drawn again when they change.
-    shown: Option<[[Color; 2]; 4]>,
+    shown: Option<[[Color; 2]; Limb::COUNT]>,
 }
 
 impl Figure {
     pub fn new() -> Self {
         Self {
             parts: parts(),
-            bright: [0.0; 4],
+            bright: [0.0; Limb::COUNT],
             shown: None,
         }
     }
@@ -186,12 +188,13 @@ fn colors(state: &State, bright: f32) -> [Color; 2] {
     ]
 }
 
-fn limb(letter: u8) -> Option<Limb> {
+fn limb(letter: u8, is_right: bool) -> Option<Limb> {
+    let side = usize::from(is_right);
     match letter {
         b'H' => Some(Limb::Head),
         b'T' => Some(Limb::Torso),
-        b'A' => Some(Limb::Arms),
-        b'L' => Some(Limb::Legs),
+        b'A' => Some(Limb::ARMS[side]),
+        b'L' => Some(Limb::LEGS[side]),
         _ => None,
     }
 }
@@ -202,11 +205,13 @@ fn parts() -> Vec<Part> {
     let wide = half * 2 - 1;
     let at = |x: usize, y: usize| {
         let row = HALF.get(y)?.as_bytes();
-        limb(*row.get(if x < half {
-            x
-        } else {
+        let is_right = x >= half;
+        let from_side = if is_right {
             wide.checked_sub(x + 1)?
-        })?)
+        } else {
+            x
+        };
+        limb(*row.get(from_side)?, is_right)
     };
     let pixel = |x: usize, y: usize| {
         let own = at(x, y)?;
@@ -272,6 +277,24 @@ mod tests {
     }
 
     #[test]
+    fn each_side_is_a_limb_of_its_own_and_as_large_as_the_other() {
+        let all = parts();
+        let middle = AT.0 + (HALF[0].len() * 2 - 1) as f32 / 2.0;
+        let size = |limb: Limb| {
+            let own = all.iter().filter(move |part| part.limb == limb);
+            own.map(|part| part.area.wide * part.area.high).sum::<f32>()
+        };
+        for [left, right] in [Limb::ARMS, Limb::LEGS] {
+            assert!(size(left) > 50.0 && size(left) == size(right));
+            for part in &all {
+                let Area { x, wide, .. } = part.area;
+                assert!(part.limb != left || x + wide < middle);
+                assert!(part.limb != right || x > middle);
+            }
+        }
+    }
+
+    #[test]
     fn a_limb_goes_from_green_to_red_and_then_black() {
         let at = |left| {
             let mut health = Health::default();
@@ -299,9 +322,9 @@ mod tests {
     fn a_broken_limb_is_black_with_an_edge() {
         let (state, is_weak, [inside, edge]) = {
             let mut health = Health::default();
-            health.left[Limb::Legs as usize] = 0;
-            let state = State::of(&health, Limb::Legs);
-            let is_weak = health.is_weak(Limb::Legs, &Health::PERSON);
+            health.left[Limb::LeftLeg as usize] = 0;
+            let state = State::of(&health, Limb::LeftLeg);
+            let is_weak = health.is_weak(Limb::LeftLeg, &Health::PERSON);
             (state, is_weak, colors(&state, 0.0))
         };
         assert_eq!((state, is_weak), (State::Broken, false));
