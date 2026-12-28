@@ -38,7 +38,7 @@ impl Enemy {
         !player.health.is_dead()
             && away <= self.kind.sees * player.shows() * player.hands.seen()
             && (away < FELT || self.is_facing(player.position))
-            && level.is_open(self.eye(), player.eye())
+            && level.is_seen(self.eye(), player.eye())
     }
 
     /// Whether it hears any of what a player did in this step.

@@ -165,7 +165,7 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   in the factory.
 - A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, water and rock,
   which are drawn with slopes, and its trees are planted with `Level::plant`
-  (`crates/backup-sim/src/level/tree.rs`). `rooms/woods` is an example.
+  (`crates/backup-sim/src/level/tree/`). `rooms/woods` is an example.
 - Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:

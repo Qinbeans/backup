@@ -16,8 +16,21 @@ pub struct Hit {
 }
 
 impl Level {
-    /// Whether one can see from one place in the open to another.
+    /// Whether light gets from one place in the open to another. Trees are as wide as their
+    /// blocks to it, which is enough for shadows.
     pub fn is_open(&self, from: Vec3, to: Vec3) -> bool {
+        self.is_open_but(from, to, |_| false)
+    }
+
+    /// Whether one can see from one place in the open to another.
+    pub fn is_seen(&self, from: Vec3, to: Vec3) -> bool {
+        let away = to - from;
+        let (direction, most) = (away.normalized(), away.length());
+        self.is_open_but(from, to, Block::is_tree)
+            && (self.shapes.iter()).all(|tree| tree.first_hit(from, direction, most).is_none())
+    }
+
+    fn is_open_but(&self, from: Vec3, to: Vec3, but: impl Fn(Block) -> bool) -> bool {
         let away = to - from;
         let most = away.length();
         let mut ray = Ray::new(from, away.normalized());
@@ -25,25 +38,39 @@ impl Level {
             if ray.go_on() >= most {
                 return true;
             }
-            if self.block(ray.cell).stops_sight() {
+            let block = self.block(ray.cell);
+            if block.stops_sight() && !but(block) {
                 return false;
             }
         }
         true
     }
 
-    /// The first block that stops a shot from `from`, which has to be in the open, along
-    /// `direction`. A level is walled in by [`Level::block`], so there always is one, but for
-    /// the sky: what is hit there is air.
+    /// What stops a shot from `from`, which has to be in the open, along `direction`: the first
+    /// block, or a tree as it is drawn. A level is walled in by [`Level::block`], so there always
+    /// is one, but for the sky: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
         let mut ray = Ray::new(from, direction);
         let mut distance = 0.0;
         for _ in 0..MOST {
             distance = ray.go_on();
             let is_gone = direction.y >= 0.0 && self.is_sky(ray.cell);
-            if is_gone || self.block(ray.cell).stops_shots() {
+            let block = self.block(ray.cell);
+            if is_gone || (block.stops_shots() && !block.is_tree()) {
                 break;
             }
+        }
+        let mut tree = None;
+        let mut most = distance;
+        for shape in &self.shapes {
+            if let Some((away, normal, block)) = shape.first_hit(from, direction, most) {
+                most = away;
+                let at = from + direction * away;
+                tree = Some(Hit { at, normal, block });
+            }
+        }
+        if let Some(hit) = tree {
+            return hit;
         }
         let mut normal = Vec3::ZERO;
         normal[ray.axis] = if direction[ray.axis] > 0.0 { -1.0 } else { 1.0 };
@@ -165,5 +192,37 @@ mod tests {
     #[test]
     fn standing_still_ends_too() {
         room().first_hit(Vec3::new(1.0, 1.0, 1.0), Vec3::ZERO);
+    }
+
+    /// A trunk is thinner than the block that keeps bodies out of it.
+    #[test]
+    fn shots_and_eyes_pass_beside_a_trunk() {
+        use crate::level::{Tree, TreeKind};
+        let mut level = Level::filled([20, 8, 20], Block::Air);
+        for z in 0..20 {
+            for y in 0..8 {
+                level.set([19, y, z], Block::Concrete);
+            }
+        }
+        level.plant(Tree {
+            kind: TreeKind::Post,
+            foot: [10, 0, 10],
+            size: 8,
+        });
+        let ahead = Vec3::new(1.0, 0.0, 0.0);
+        for (aside, block) in [
+            (0.0, Block::Bark),
+            (0.19, Block::Bark),
+            (-0.28, Block::Concrete),
+        ] {
+            let from = Vec3::new(1.0, 1.5, 5.25 + aside);
+            assert_eq!(level.first_hit(from, ahead).block, block, "{aside}");
+            let is_seen = level.is_seen(from, from + ahead * 8.0);
+            assert_eq!(is_seen, block == Block::Concrete, "{aside}");
+        }
+        // The nearest counts, whichever it is.
+        level.set([5, 3, 10], Block::Crate);
+        let hit = level.first_hit(Vec3::new(1.0, 1.75, 5.25), ahead);
+        assert_eq!(hit.block, Block::Crate);
     }
 }

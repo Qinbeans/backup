@@ -76,6 +76,11 @@ impl Block {
         self.is_solid() && !self.has_holes() && self != Self::Fence
     }
 
+    /// Whether it only keeps bodies out of a tree, which is not as wide as its blocks.
+    pub fn is_tree(self) -> bool {
+        matches!(self, Self::Bark | Self::Needles)
+    }
+
     /// Whether there is more air in it than anything else.
     pub fn has_holes(self) -> bool {
         matches!(self, Self::Grating | Self::Rail)

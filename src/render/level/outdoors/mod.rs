@@ -1,6 +1,6 @@
 //! What is not made of straight blocks: the ground with its slopes, trees, fences and rocks.
 //! It is drawn from the same blocks that stop bodies and shots, and stays within about a
-//! third of a metre of them.
+//! third of a metre of them. Shots and sight are stopped by trees exactly as they are drawn.
 
 mod faces;
 mod fences;

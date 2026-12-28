@@ -12,4 +12,4 @@ pub use block::{Block, Surface};
 pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
 pub use ray::Hit;
-pub use tree::{Tree, TreeKind};
+pub use tree::{Prism, SIDES, Shape, TIPS, Tier, Tree, TreeKind};

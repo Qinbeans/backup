@@ -1,4 +1,4 @@
-use super::{Block, Tree};
+use super::{Block, Shape, Tree};
 use crate::utils::vec3::Vec3;
 
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
@@ -43,6 +43,8 @@ pub struct Level {
     pub has_sky: bool,
     /// What its blocks of bark and needles are parts of, to draw it.
     pub trees: Vec<Tree>,
+    /// What stops shots and sight in place of those blocks, for each tree.
+    pub(super) shapes: Vec<Shape>,
 }
 
 impl Level {
@@ -60,6 +62,7 @@ impl Level {
             arrivals: Arrivals::default(),
             has_sky: false,
             trees: Vec::new(),
+            shapes: Vec::new(),
         }
     }
 
@@ -102,6 +105,7 @@ impl Level {
                 self.blocks[i] = block;
             }
         }
+        self.shapes.push(Shape::of(&tree));
         self.trees.push(tree);
     }
 

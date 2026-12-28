@@ -389,7 +389,8 @@ get anywhere in it on foot.
 
 - **Always the same:** the ground, all of these, the rocks and most of the big trees. The seed chooses the other
   trees, small spruces, fallen logs and crates.
-- Trunks, rocks, fallen logs and the branches of spruces stop shots and sight. A small spruce is as good as a
+- Trunks, rocks, fallen logs and the branches of spruces stop shots and sight. Trees do so exactly
+  as they are drawn, so a shot just beside a trunk passes; only bodies go by blocks. A small spruce is as good as a
   rock to hide behind.
 - **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
   them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
