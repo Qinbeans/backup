@@ -13,6 +13,9 @@
         "height": 456,
         "minWidth": 854,
         "minHeight": 456,
+        "maxWidth": 854,
+        "maxHeight": 456,
+        "maximizable": false,
         "center": true,
         "theme": "Dark",
         "backgroundColor": "#0e1310"

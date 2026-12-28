@@ -5,7 +5,7 @@
 [package]
 name = "backup-launcher"
 description = "Installs Backup, keeps it up to date, signs in and starts it"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.92"
 license = "GPL-3.0-only"
