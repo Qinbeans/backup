@@ -3,6 +3,7 @@
 mod clock;
 mod effects;
 mod figure;
+mod floor;
 mod hurt;
 mod input;
 mod loading;

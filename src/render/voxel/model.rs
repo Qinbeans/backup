@@ -118,6 +118,13 @@ impl Model {
         all
     }
 
+    /// Put a voxel somewhere.
+    #[cfg(test)]
+    pub fn paint(&mut self, cell: Cell, shade: Shade) {
+        let index = self.index(cell).unwrap();
+        self.voxels[index] = Some(shade);
+    }
+
     /// Left and right changed over.
     pub fn mirrored(&self) -> Self {
         let mut model = self.clone();

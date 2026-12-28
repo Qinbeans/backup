@@ -179,6 +179,13 @@ part of the game. The sizes and the rest are a proposal.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
 - **Tiles and weight both limit you.** Tiles decide what fits, weight how fast and loud you are.
 - **In a raid** the grid opens without pausing, and found things are searched one by one.
+- **What you put down lies there**, decided: as its own model with the parts that are on it, as large
+  as it is, beside whatever lies there already, and on stairs and slopes too. Look at it from near and
+  press the key for searching to get at it. Of very many things the newest 96 are seen, and up to 40 that
+  look different; the others are still there.
+- **What you leave behind is lost**, decided. Within 15 m of you it stays for the whole raid. If you
+  are further away for three minutes on end it is gone, and it does not come back to the stash. Coming
+  near before that starts the time anew. Bodies, cars and crates keep what is in them.
 - **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
   click** lists what can be done with it: use it, put it on, put it down, fit it to a gun.
 - **A gun you find can be used at once**, with whatever its owner left in it, and so can its

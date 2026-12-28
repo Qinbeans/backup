@@ -17,7 +17,7 @@ use super::meshes::Meshes;
 use super::{CHUNK, Lights};
 pub(super) use beyond::beyond;
 use faces::Faces;
-pub use ground::lift;
+pub use ground::{lift, lift_by, lifts, sheet};
 pub use sky::Sky;
 
 /// Add all of it that is in one chunk, from the ground to the sky. `x` and `z` are its lowest.

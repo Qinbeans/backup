@@ -37,6 +37,8 @@ enum Act {
     Inventory,
     /// Take everything that was found, as far as there is room.
     Take,
+    /// Put down one thing in every step.
+    Drop,
     /// Look at the nearest enemy, or at the way out once they are dead.
     Follow,
     /// Shoot at the nearest enemy in sight.
@@ -46,7 +48,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 25] = [
+const ACTS: [(&str, Act, u64); 26] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -69,6 +71,7 @@ const ACTS: [(&str, Act, u64); 25] = [
     ("search", Act::Search, SHORT),
     ("inventory", Act::Inventory, SHORT),
     ("take", Act::Take, SHORT),
+    ("drop", Act::Drop, 1),
     ("follow", Act::Follow, LONG),
     ("fight", Act::Fight, LONG),
     ("proof", Act::Proof, LONG),
@@ -120,6 +123,7 @@ impl Script {
                 Act::Search
                 | Act::Inventory
                 | Act::Take
+                | Act::Drop
                 | Act::Follow
                 | Act::Fight
                 | Act::Proof => {}
@@ -163,6 +167,11 @@ impl Script {
     /// Whether to take what was found at `step`.
     pub fn takes(&self, step: u64) -> bool {
         self.goes_down(Act::Take, step)
+    }
+
+    /// Whether to put down something at `step`, while one looks at what one has.
+    pub fn drops(&self, step: u64) -> bool {
+        self.is_down(Act::Drop, step)
     }
 
     fn goes_down(&self, act: Act, step: u64) -> bool {
@@ -220,6 +229,9 @@ mod tests {
         script.press(24, &mut command);
         assert_eq!((command.fire, command.lean), (true, -1));
         script.press(25, &mut Command::default());
+        let script: Script = "5:drop*3".parse().unwrap();
+        let drops: Vec<u64> = (0..20).filter(|step| script.drops(*step)).collect();
+        assert_eq!(drops, [5, 6, 7]);
         for wrong in ["fire", "x:fire", "5:dance", "5:fire,", "5:fire*x"] {
             assert!(wrong.parse::<Script>().is_err(), "{wrong}");
         }

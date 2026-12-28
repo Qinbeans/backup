@@ -264,7 +264,7 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
 
 /// How high the water is drawn over a bed that is so high. The lake is as high everywhere, up to
 /// where nobody can wade any more.
-pub(super) fn sheet(level: &Level, bed: f32) -> f32 {
+pub fn sheet(level: &Level, bed: f32) -> f32 {
     let lake = level.lake.filter(|lake| (0.0..1.0).contains(&(lake - bed)));
     lake.unwrap_or(bed + DEEP)
 }
@@ -297,13 +297,32 @@ pub fn lift(level: &Level, at: Vec3) -> f32 {
     if !level.has_sky || !is_top(level, cell) {
         return 0.0;
     }
-    // From the middle towards the nearest corner.
-    let [x, z] = [(at.x, cell[0]), (at.z, cell[2])]
-        .map(|(at, cell)| (at / BLOCK_SIZE - cell as f32) * 2.0 - 1.0);
-    let (sx, sz) = (if x < 0.0 { -1 } else { 1 }, if z < 0.0 { -1 } else { 1 });
     let full = (cell[1] + 1) as f32 * BLOCK_SIZE;
-    let off = |sx, sz| height(level, cell, sx, sz) - full;
+    lift_by(at, |sx, sz| height(level, cell, sx, sz) - full)
+}
+
+/// The same for all of one block: how much higher its corners and the middles of its sides are
+/// drawn, by which side they are on. For [`lift_by`], if many places on it are asked for.
+pub fn lifts(level: &Level, cell: Cell) -> [[f32; 3]; 3] {
+    if !level.has_sky || !is_top(level, cell) {
+        return [[0.0; 3]; 3];
+    }
+    let full = (cell[1] + 1) as f32 * BLOCK_SIZE;
+    [-1, 0, 1].map(|sx| {
+        [-1, 0, 1].map(|sz| match (sx, sz) {
+            (0, 0) => 0.0,
+            _ => height(level, cell, sx, sz) - full,
+        })
+    })
+}
+
+/// How much higher a place on a block is drawn whose corners and sides are drawn so much higher.
+pub fn lift_by(at: Vec3, off: impl Fn(i32, i32) -> f32) -> f32 {
+    // From the middle towards the nearest corner.
+    let [x, z] = [at.x, at.z].map(|n| (n / BLOCK_SIZE - (n / BLOCK_SIZE).floor()) * 2.0 - 1.0);
+    let (sx, sz) = (if x < 0.0 { -1 } else { 1 }, if z < 0.0 { -1 } else { 1 });
+    // On the triangle that is drawn there, from the middle to that corner and the nearer side.
     let (x, z) = (x.abs(), z.abs());
-    let along_x = off(sx, 0) * x * (1.0 - z);
-    along_x + off(0, sz) * z * (1.0 - x) + off(sx, sz) * x * z
+    let side = if x > z { off(sx, 0) } else { off(0, sz) };
+    side * (x - z).abs() + off(sx, sz) * x.min(z)
 }

@@ -21,7 +21,7 @@ pub use light::{Lights, SODIUM, to_color};
 pub use marks::Marks;
 use material::Material;
 use meshes::{Meshes, tiles};
-pub use outdoors::Sky;
+pub use outdoors::{Sky, lift, lift_by, lifts, sheet};
 use shown::Chunk;
 pub use shown::{Shown, Sight};
 

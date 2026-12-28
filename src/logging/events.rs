@@ -74,6 +74,8 @@ pub const POINT_SPENT: &str = "point_spent";
 /// On a body.
 pub const CONTAINER_OPENED: &str = "container_opened";
 pub const THING_FOUND: &str = "thing_found";
+/// The player was away from what they had put down for too long: `count` things.
+pub const THINGS_LEFT_BEHIND: &str = "things_left_behind";
 pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
 /// What there is to know about something could not be read.
 pub const DETAILS_MISSING: &str = "details_missing";
