@@ -119,6 +119,8 @@ pub struct Hands {
     /// How they can strike now, and whether the strike that has begun lacks breath.
     strength: Strength,
     is_weak: bool,
+    /// How long everything takes them, in percent: more than 100 with an arm that is broken.
+    takes: u16,
     /// How many ways the sight is still to be set on, or back.
     turning: i8,
     /// Shots of a burst that are still to come from the last pull.
@@ -226,6 +228,7 @@ impl Hands {
             wound_up: false,
             strength: Strength::default(),
             is_weak: false,
+            takes: 100,
             turning: 0,
             held: 0,
             settling: 0,
@@ -235,14 +238,27 @@ impl Hands {
         }
     }
 
-    /// As its stock is set now.
+    /// As its stock is set now, and as slow as these hands are.
     fn weapon(&self, index: u8) -> Option<Weapon> {
         let index = usize::from(index);
         let weapon = (*self.weapons.get(index)?)?;
-        Some(match self.loaded[index].flipped {
+        let weapon = match self.loaded[index].flipped {
             true => weapon.flipped(),
             false => weapon,
-        })
+        };
+        Some(weapon.slowed(self.takes))
+    }
+
+    /// From now on everything takes so long, in percent. What has begun ends as it would have.
+    pub(super) fn fumble(&mut self, takes: u16) {
+        if self.takes == takes {
+            return;
+        }
+        // The eye stays where it is.
+        let aimed = self.aimed();
+        self.takes = takes;
+        let steps = self.weapon(self.out).map_or(1, |w| w.aim_steps.max(1));
+        self.aimed = (aimed * f32::from(steps)).round() as u16;
     }
 
     /// Whether the stock of the weapon that is out is set the other way.
@@ -470,6 +486,7 @@ impl Hands {
             wound_up,
             strength,
             is_weak,
+            takes,
             turning,
             held,
             settling,
@@ -522,7 +539,7 @@ impl Hands {
             .chain([*strength as u32, i32::from(*turning) as u32])
             .chain([u32::from(*out), u32::from(*burst), *shots])
             .chain([*raised, *lowered, *crowded, *returning, *aimed, *held].map(u32::from))
-            .chain([*settling, *cooling, *recovering].map(u32::from))
+            .chain([*settling, *cooling, *recovering, *takes].map(u32::from))
             .chain(shells.map(u32::from))
             .chain(doing)
             .chain(loaded)

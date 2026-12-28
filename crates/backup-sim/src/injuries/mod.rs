@@ -7,9 +7,8 @@ mod shaking;
 pub use heaving::Heaving;
 pub use shaking::Shaking;
 
-/// All of its strength, in percent, and how much of that comes or goes in a step.
+/// All of its strength, in percent.
 const FULL: u8 = 100;
-const CHANGES: u8 = 2;
 
 /// How far off somebody points who means to hold still, in degrees.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -52,12 +51,12 @@ impl Injuries {
     }
 }
 
-/// A little nearer to what it should be.
-fn nearer(much: u8, wanted: u8) -> u8 {
+/// A little nearer to what it should be: by so much in a step.
+fn nearer(much: u8, wanted: u8, changes: u8) -> u8 {
     if much < wanted {
-        (much + CHANGES).min(wanted)
+        much.saturating_add(changes).min(wanted)
     } else {
-        much.saturating_sub(CHANGES).max(wanted)
+        much.saturating_sub(changes).max(wanted)
     }
 }
 

@@ -298,13 +298,16 @@ impl Raid {
             enemies[i] = Some(enemy);
             if let Some(blow) = blow {
                 let Blow {
-                    limb,
+                    region,
+                    chance,
                     damage,
                     penetration,
                     how,
                 } = blow;
                 let (who, from) = (enemy.number(), enemy.position);
-                let side = Side::hit(player.position - from, command.yaw);
+                let direction = player.position - from;
+                let side = Side::hit(direction, command.yaw);
+                let limb = region.hit(direction, command.yaw, chance);
                 let wound = player.health.hurt(limb, side, damage, penetration);
                 events.push(Event::Hurt {
                     who,

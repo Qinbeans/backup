@@ -119,14 +119,24 @@ impl Enemy {
         !self.is_dead() && self.health.is_weak(Limb::Torso, &self.kind.health.left)
     }
 
-    /// Whether every step hurts.
+    /// Whether a leg is broken.
     pub fn limps(&self) -> bool {
-        self.health.is_broken(Limb::Legs)
+        self.health.broken(Limb::LEGS) > 0
     }
 
-    /// Whether it cannot hold its arms still.
+    /// The leg that came down last, and carries it.
+    pub fn foot(&self) -> Limb {
+        Limb::LEGS[usize::from(self.steps as u32 % 2 != 0)]
+    }
+
+    /// Whether that one is broken, which nobody puts down quietly.
+    pub fn grunts(&self) -> bool {
+        self.health.is_broken(self.foot())
+    }
+
+    /// Whether it cannot hold an arm still.
     pub fn shakes(&self) -> bool {
-        !self.is_dead() && self.health.is_broken(Limb::Arms)
+        !self.is_dead() && self.health.broken(Limb::ARMS) > 0
     }
 
     /// Between its feet as they are seen and hit, which on stairs is not quite where it

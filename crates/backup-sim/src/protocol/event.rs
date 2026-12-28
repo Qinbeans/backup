@@ -105,6 +105,10 @@ pub enum Event {
         how: Harm,
         wound: Wound,
     },
+    /// The player walked on two broken legs, and this is what it did.
+    Hobbled {
+        wound: Wound,
+    },
     /// The player has looked after themselves, and it helped.
     Treated,
     /// The next enemies come. The first wave has the number 1.
@@ -149,6 +153,8 @@ pub enum Harm {
     Blow,
     Shot,
     Fire,
+    /// By its own steps, on two broken legs.
+    Walking,
 }
 
 /// Why a weapon does not fire or is not reloaded.

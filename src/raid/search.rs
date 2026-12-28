@@ -30,11 +30,13 @@ const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
 const SAID_FOR: f32 = 2.5;
 /// Where the limbs are written, with what is left of each.
-const LIMBS: [(Limb, &str, (f32, f32)); 4] = [
+const LIMBS: [(Limb, &str, (f32, f32)); Limb::COUNT] = [
     (Limb::Head, "Head", (14.0, 176.0)),
     (Limb::Torso, "Body", (80.0, 176.0)),
-    (Limb::Arms, "Arms", (14.0, 188.0)),
-    (Limb::Legs, "Legs", (80.0, 188.0)),
+    (Limb::LeftArm, "L arm", (14.0, 187.0)),
+    (Limb::RightArm, "R arm", (80.0, 187.0)),
+    (Limb::LeftLeg, "L leg", (14.0, 198.0)),
+    (Limb::RightLeg, "R leg", (80.0, 198.0)),
 ];
 const WELL: Color = Color::rgb(168, 184, 152);
 const HURT: Color = Color::rgb(232, 176, 72);
@@ -722,7 +724,8 @@ impl Search {
             let worn_by = of.filter(|(npc, _)| npc.wears(thing));
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
             let covered = covered.zip(of);
-            let covered = covered.map(|((limb, _), (_, health))| health.armour(*limb).holds);
+            let covered =
+                covered.map(|((region, _), (_, health))| health.armour[*region as usize].holds);
             if covered == Some(0) {
                 continue;
             }

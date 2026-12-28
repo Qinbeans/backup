@@ -41,14 +41,18 @@
   "health": {
     "head": 35,
     "torso": 90,
-    "arms": 60,
-    "legs": 60
+    "left_arm": 35,
+    "right_arm": 35,
+    "left_leg": 35,
+    "right_leg": 35
   },
   "limbs": {
     "head": ["head"],
     "torso": ["torso"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right", "hand_left", "hand_right"],
-    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+    "left_arm": ["arm_left", "forearm_left", "hand_left"],
+    "right_arm": ["arm_right", "forearm_right", "hand_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
   },
   "moves": {
     "half_width": 0.3,

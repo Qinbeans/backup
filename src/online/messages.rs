@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
+use backup_sim::health::Limb;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -78,8 +79,8 @@ impl From<backup_recording::Outcome> for Outcome {
 pub struct End {
     pub outcome: Outcome,
     pub kills: u16,
-    /// What is left of each limb.
-    pub health: [u16; 4],
+    /// What is left of each limb, in the order of the rules.
+    pub health: [u16; Limb::COUNT],
     /// What came out with the player, if they did.
     pub things: Vec<Thing>,
 }
@@ -124,7 +125,7 @@ mod tests {
         let end = End {
             outcome: Outcome::Escaped,
             kills: 3,
-            health: [35, 1, 0, 60],
+            health: [35, 1, 0, 40, 40, 7],
             things: Vec::new(),
         };
         let recording = [b'\n', 0, 255, b'\n'];

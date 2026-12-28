@@ -21,14 +21,18 @@
   "health": {
     "head": 240,
     "torso": 760,
-    "arms": 380,
-    "legs": 440
+    "left_arm": 230,
+    "right_arm": 230,
+    "left_leg": 265,
+    "right_leg": 265
   },
   "limbs": {
     "head": ["head", "helmet"],
     "torso": ["torso", "coat", "box"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
-    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+    "left_arm": ["arm_left", "forearm_left"],
+    "right_arm": ["arm_right", "forearm_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
   },
   "shown": ["belt", "gun", "barrels"],
   "guards": {

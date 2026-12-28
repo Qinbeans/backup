@@ -3,17 +3,73 @@
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
-/// The parts of a body that can be hurt by themselves.
+/// The parts of a body that can be hurt by themselves. Left is the body's own left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Limb {
+    Head,
+    Torso,
+    LeftArm,
+    RightArm,
+    LeftLeg,
+    RightLeg,
+}
+
+impl Limb {
+    pub const COUNT: usize = 6;
+    pub const ALL: [Self; Self::COUNT] = [
+        Self::Head,
+        Self::Torso,
+        Self::LeftArm,
+        Self::RightArm,
+        Self::LeftLeg,
+        Self::RightLeg,
+    ];
+    pub const ARMS: [Self; 2] = [Self::LeftArm, Self::RightArm];
+    pub const LEGS: [Self; 2] = [Self::LeftLeg, Self::RightLeg];
+
+    pub fn region(self) -> Region {
+        match self {
+            Self::Head => Region::Head,
+            Self::Torso => Region::Torso,
+            Self::LeftArm | Self::RightArm => Region::Arms,
+            Self::LeftLeg | Self::RightLeg => Region::Legs,
+        }
+    }
+}
+
+/// Where a body can be hit, whichever side that is. What is worn covers one of these: both
+/// arms, or both legs, with one and the same armour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Region {
     Head,
     Torso,
     Arms,
     Legs,
 }
 
-impl Limb {
+impl Region {
     pub const ALL: [Self; 4] = [Self::Head, Self::Torso, Self::Arms, Self::Legs];
+
+    /// Which limb of somebody who looks there is hit by what flies this way. From one side it
+    /// is the one on that side, and from the front or from behind either: `chance`, which is
+    /// below 100, says which.
+    pub fn hit(self, direction: Vec3, yaw: Turn, chance: u32) -> Limb {
+        let [left, right] = match self {
+            Self::Head => return Limb::Head,
+            Self::Torso => return Limb::Torso,
+            Self::Arms => Limb::ARMS,
+            Self::Legs => Limb::LEGS,
+        };
+        let (sin, cos) = yaw.sin_cos();
+        let flat = Vec3::new(direction.x, 0.0, direction.z).normalized();
+        // What flies to their right comes from their left.
+        let to_right = flat.x * cos + flat.z * sin;
+        if (chance as f32) < 50.0 + 50.0 * to_right {
+            left
+        } else {
+            right
+        }
+    }
 }
 
 /// The sides of a body that a plate can be on.
@@ -88,10 +144,11 @@ pub struct Medicine {
     pub takes: u16,
 }
 
-/// By limb, in the order of [`Limb::ALL`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Health {
-    pub left: [u16; 4],
+    /// In the order of [`Limb::ALL`].
+    pub left: [u16; Limb::COUNT],
+    /// In the order of [`Region::ALL`].
     pub armour: [Armour; 4],
     /// In front of the torso and behind it, over the armour there. In the order of
     /// [`Side::ALL`].
@@ -115,11 +172,11 @@ pub struct Wound {
 
 impl Health {
     /// What a person has.
-    pub const PERSON: [u16; 4] = [35, 90, 60, 60];
+    pub const PERSON: [u16; Limb::COUNT] = [35, 90, 40, 40, 40, 40];
     /// A limb is weak with one part in so many left.
     pub const WEAK: u32 = 4;
 
-    pub fn new(left: [u16; 4], armour: [Armour; 4]) -> Self {
+    pub fn new(left: [u16; Limb::COUNT], armour: [Armour; 4]) -> Self {
         Self {
             left,
             armour,
@@ -136,7 +193,7 @@ impl Health {
     }
 
     pub fn armour(&self, limb: Limb) -> Armour {
-        self.armour[limb as usize]
+        self.armour[limb.region() as usize]
     }
 
     /// An arm or leg that has nothing left still hangs there, and can no longer be used.
@@ -144,9 +201,16 @@ impl Health {
         self.left(limb) == 0
     }
 
+    /// How many of these two are.
+    pub fn broken(&self, pair: [Limb; 2]) -> usize {
+        pair.into_iter()
+            .filter(|limb| self.is_broken(*limb))
+            .count()
+    }
+
     /// Whether there is so little left of this limb, of the `whole` that somebody like this has,
     /// that it is shown as red. One with nothing left is broken and not weak.
-    pub fn is_weak(&self, limb: Limb, whole: &[u16; 4]) -> bool {
+    pub fn is_weak(&self, limb: Limb, whole: &[u16; Limb::COUNT]) -> bool {
         let (left, whole) = (self.left(limb), whole[limb as usize]);
         left > 0 && u32::from(left) * Self::WEAK <= u32::from(whole)
     }
@@ -163,7 +227,7 @@ impl Health {
             _ => &mut plate,
         };
         let (mut through, mut broke) = (damage, false);
-        for armour in [plate, &mut self.armour[limb as usize]] {
+        for armour in [plate, &mut self.armour[limb.region() as usize]] {
             let was_whole = armour.holds > 0;
             through = armour.takes(through, penetration);
             broke |= was_whole && armour.holds == 0;
@@ -178,7 +242,7 @@ impl Health {
         let is_plated = limb == Limb::Torso && plate.holds > 0;
         let outermost = match is_plated {
             true => plate,
-            false => &mut self.armour[limb as usize],
+            false => &mut self.armour[limb.region() as usize],
         };
         if outermost.holds == 0 {
             return self.wound(limb, damage, damage, false);
@@ -186,6 +250,12 @@ impl Health {
         let through = outermost.pads(damage);
         let broke = outermost.holds == 0;
         self.wound(limb, damage, through, broke)
+    }
+
+    /// Be on one's feet for a step although both legs are broken, which goes to the rest of the
+    /// body.
+    pub(crate) fn hobble(&mut self, damage: u16) -> Wound {
+        self.wound(Limb::Torso, damage, damage, false)
     }
 
     /// So much of the damage got through what is worn there.
@@ -220,13 +290,18 @@ impl Health {
         !self.is_dead() && medicine.heals > 0 && self.worst(medicine).is_some()
     }
 
-    /// Point by point, always to what is worst then.
+    /// Point by point to what is worst, and only to the next when that is no longer weak: one
+    /// limb that can be used is better than two that nearly can.
     pub(crate) fn heal(&mut self, medicine: &Medicine) {
+        let mut on = None;
         for _ in 0..medicine.heals {
-            let Some(limb) = self.worst(medicine).filter(|_| !self.is_dead()) else {
+            let goes_on = on.filter(|i| self.is_weak(Limb::ALL[*i], &Self::PERSON));
+            let next = goes_on.or_else(|| self.worst(medicine));
+            let Some(limb) = next.filter(|_| !self.is_dead()) else {
                 return;
             };
             self.left[limb] += 1;
+            on = Some(limb);
         }
     }
 
@@ -252,7 +327,7 @@ mod tests {
 
     fn with(limb: Limb, holds: u16, rating: u8) -> Health {
         let mut health = Health::default();
-        health.armour[limb as usize] = Armour { holds, rating };
+        health.armour[limb.region() as usize] = Armour { holds, rating };
         health
     }
 
@@ -314,7 +389,7 @@ mod tests {
         assert_eq!((health.plates[0].holds, health.armour[1].holds), (0, 5));
         // And it does not cover arms.
         let mut health = Health::default().with_plates([plate; 2]);
-        assert_eq!(health.hurt(Limb::Arms, FRONT, 40, 0).damage, 40);
+        assert_eq!(health.hurt(Limb::LeftArm, FRONT, 40, 0).damage, 40);
     }
 
     #[test]
@@ -332,9 +407,47 @@ mod tests {
         // With nothing there, all of it is felt.
         let bare = health.club(Limb::Head, FRONT, 40);
         assert_eq!((bare.damage, bare.stopped, bare.killed), (40, 0, true));
-        let mut worn = with(Limb::Arms, 3, 50);
-        assert!(worn.club(Limb::Arms, FRONT, 30).broke);
-        assert_eq!(worn.club(Limb::Arms, FRONT, 30).damage, 30);
+        let mut worn = with(Limb::LeftArm, 3, 50);
+        assert!(worn.club(Limb::LeftArm, FRONT, 30).broke);
+        assert_eq!(worn.club(Limb::LeftArm, FRONT, 30).damage, 30);
+    }
+
+    #[test]
+    fn what_covers_arms_covers_both_and_wears_by_hits_on_either() {
+        let mut health = with(Limb::LeftArm, 50, 20);
+        for (limb, holds) in [(Limb::LeftArm, 30), (Limb::RightArm, 10)] {
+            assert_eq!(health.hurt(limb, FRONT, 20, 10).damage, 0);
+            assert_eq!(health.armour(Limb::LeftArm).holds, holds);
+        }
+        assert_eq!(health.hurt(Limb::LeftLeg, FRONT, 20, 10).damage, 20);
+    }
+
+    #[test]
+    fn a_limb_is_hit_on_the_side_that_it_comes_from() {
+        for degrees in [0.0, 90.0, 200.0, 315.0] {
+            let yaw = Turn::from_degrees(degrees);
+            let (sin, cos) = yaw.sin_cos();
+            let (ahead, right) = (Vec3::new(sin, 0.0, -cos), Vec3::new(cos, 0.0, sin));
+            let left_ones = |direction: Vec3, region: Region| {
+                let limbs = (0..100).map(|chance| region.hit(direction, yaw, chance));
+                let is_left = |limb: &Limb| matches!(limb, Limb::LeftArm | Limb::LeftLeg);
+                limbs.filter(is_left).count()
+            };
+            for region in [Region::Arms, Region::Legs] {
+                assert!(left_ones(right, region) >= 99, "from the left, {degrees}");
+                assert!(left_ones(right * -1.0, region) <= 1, "from the right");
+                for way in [ahead, ahead * -1.0] {
+                    assert!((49..=51).contains(&left_ones(way, region)), "{degrees}");
+                }
+                assert!((80..90).contains(&left_ones(ahead + right, region)));
+            }
+            assert_eq!(Region::Head.hit(right, yaw, 5), Limb::Head);
+            assert_eq!(Region::Torso.hit(right, yaw, 95), Limb::Torso);
+        }
+        // From above there is no side.
+        let down = Vec3::new(0.0, -1.0, 0.0);
+        assert_eq!(Region::Arms.hit(down, Turn(0), 49), Limb::LeftArm);
+        assert_eq!(Region::Arms.hit(down, Turn(0), 50), Limb::RightArm);
     }
 
     #[test]
@@ -357,13 +470,13 @@ mod tests {
         };
         let mut health = Health::default();
         assert!(!health.is_helped(&bandage), "nothing is wrong");
-        health.left = [35, 60, 0, 50];
+        health.left = [35, 60, 0, 40, 30, 40];
         assert!(health.is_helped(&bandage));
         health.heal(&bandage);
-        assert_eq!(health.left[0], 35);
+        assert_eq!((health.left[0], health.left[3]), (35, 40));
         assert_eq!(health.left[2], 0, "that takes more");
-        assert_eq!(health.left[1] + health.left[3], 140);
-        assert!(health.left[1] > 80 && health.left[3] > 50);
+        assert_eq!(health.left[1] + health.left[4], 120);
+        assert!(health.left[1] > 75 && health.left[4] > 32);
         let medkit = Medicine {
             heals: 500,
             mends: true,
@@ -376,14 +489,39 @@ mod tests {
     }
 
     #[test]
+    fn one_broken_limb_is_mended_after_the_other_as_far_as_it_goes() {
+        let mend = |heals| {
+            let mut health = Health {
+                left: [35, 90, 0, 0, 0, 0],
+                ..Health::default()
+            };
+            health.heal(&Medicine {
+                heals,
+                mends: true,
+                takes: 1,
+            });
+            assert_eq!(health.left[..2], [35, 90]);
+            [2, 3, 4, 5].map(|limb| health.left[limb])
+        };
+        assert_eq!(mend(5), [5, 0, 0, 0]);
+        // One is no longer weak with 11, and then it is the turn of the next.
+        assert_eq!(mend(15), [11, 4, 0, 0]);
+        assert_eq!(mend(44), [11, 11, 11, 11]);
+        assert_eq!(mend(48), [12, 12, 12, 12]);
+    }
+
+    #[test]
     fn a_broken_leg_does_not_protect_the_rest() {
         let mut health = Health::default();
         for _ in 0..2 {
-            assert!(!health.hurt(Limb::Legs, FRONT, 45, 0).killed);
+            assert!(!health.hurt(Limb::LeftLeg, FRONT, 35, 0).killed);
         }
-        assert!(health.is_broken(Limb::Legs) && !health.is_dead());
+        assert!(health.is_broken(Limb::LeftLeg) && !health.is_dead());
         assert_eq!(health.left(Limb::Torso), 60);
-        health.hurt(Limb::Legs, FRONT, 45, 0);
-        assert!(health.hurt(Limb::Legs, FRONT, 45, 0).killed);
+        assert_eq!(health.left(Limb::RightLeg), 40, "that is another one");
+        assert_eq!(health.broken(Limb::LEGS), 1);
+        assert_eq!(health.broken(Limb::ARMS), 0);
+        health.hurt(Limb::LeftLeg, FRONT, 35, 0);
+        assert!(health.hurt(Limb::LeftLeg, FRONT, 35, 0).killed);
     }
 }

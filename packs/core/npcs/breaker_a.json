@@ -19,14 +19,18 @@
   "health": {
     "head": 260,
     "torso": 620,
-    "arms": 300,
-    "legs": 380
+    "left_arm": 180,
+    "right_arm": 180,
+    "left_leg": 230,
+    "right_leg": 230
   },
   "limbs": {
     "head": ["head"],
     "torso": ["torso", "plate"],
-    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
-    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+    "left_arm": ["arm_left", "forearm_left"],
+    "right_arm": ["arm_right", "forearm_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
   },
   "shown": ["muzzle", "hammer"],
   "guards": {

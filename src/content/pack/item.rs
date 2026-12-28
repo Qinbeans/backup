@@ -163,8 +163,9 @@ impl Medicine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Armour {
-    /// Without one it is a plate, and covers the side of the torso that it is on.
-    pub limb: Option<Limb>,
+    /// Without one it is a plate, and covers the side of the torso that it is on. What covers
+    /// arms or legs covers both, and wears by hits on either.
+    pub limb: Option<Region>,
     pub level: Level,
     /// How many points it has. A hit that would do 60 damage takes 6 of them.
     pub lasts: u16,
@@ -255,7 +256,7 @@ impl Level {
     }
 }
 
-/// Everything that protects somebody. Two on one limb do not add up: the last one counts.
+/// Everything that protects somebody. Two in one place do not add up: the last one counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Protection {
     pub armour: [health::Armour; 4],
@@ -268,7 +269,7 @@ impl Protection {
     pub fn add(&mut self, armour: Armour, place: Option<&str>, left: u16) {
         let side = SIDES.iter().position(|side| Some(*side) == place);
         let there = match (armour.limb, side) {
-            (Some(limb), _) => &mut self.armour[limb.rules() as usize],
+            (Some(region), _) => &mut self.armour[region.rules() as usize],
             (None, Some(side)) => &mut self.plates[side],
             (None, None) => return,
         };
@@ -276,23 +277,69 @@ impl Protection {
     }
 }
 
+/// Where a body can be hit, whichever side that is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Limb {
+pub enum Region {
     Head,
     Torso,
     Arms,
     Legs,
 }
 
-impl Limb {
-    pub fn rules(self) -> health::Limb {
+impl Region {
+    pub const ALL: [Self; 4] = [Self::Head, Self::Torso, Self::Arms, Self::Legs];
+
+    pub fn rules(self) -> health::Region {
         match self {
-            Self::Head => health::Limb::Head,
-            Self::Torso => health::Limb::Torso,
-            Self::Arms => health::Limb::Arms,
-            Self::Legs => health::Limb::Legs,
+            Self::Head => health::Region::Head,
+            Self::Torso => health::Region::Torso,
+            Self::Arms => health::Region::Arms,
+            Self::Legs => health::Region::Legs,
         }
+    }
+}
+
+/// The names of the limbs, in the order of the rules.
+pub const LIMBS: [(&str, health::Limb); health::Limb::COUNT] = [
+    ("head", health::Limb::Head),
+    ("torso", health::Limb::Torso),
+    ("left_arm", health::Limb::LeftArm),
+    ("right_arm", health::Limb::RightArm),
+    ("left_leg", health::Limb::LeftLeg),
+    ("right_leg", health::Limb::RightLeg),
+];
+
+/// What there is for each limb, by its name. All six have to be there.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "BTreeMap<String, T>")]
+pub struct ByLimb<T>(pub [T; health::Limb::COUNT]);
+
+impl<T> ByLimb<T> {
+    pub fn iter(&self) -> impl Iterator<Item = (health::Limb, &T)> {
+        health::Limb::ALL.into_iter().zip(&self.0)
+    }
+}
+
+impl<T> TryFrom<BTreeMap<String, T>> for ByLimb<T> {
+    type Error = String;
+
+    fn try_from(mut all: BTreeMap<String, T>) -> Result<Self, String> {
+        for old in ["arms", "legs"] {
+            if all.contains_key(old) {
+                let one = old.trim_end_matches('s');
+                return Err(format!(
+                    "{old}: each side has its own now, left_{one} and right_{one}"
+                ));
+            }
+        }
+        let limbs = LIMBS.map(|(name, _)| all.remove(name).ok_or(name));
+        if let Some(wrong) = all.keys().next() {
+            return Err(format!("{wrong} is not a limb"));
+        }
+        let limbs: Result<Vec<T>, _> = limbs.into_iter().collect();
+        let limbs = limbs.map_err(|name| format!("{name} is missing"))?;
+        limbs.try_into().map(Self).map_err(|_| "limbs".into())
     }
 }
 

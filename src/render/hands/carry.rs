@@ -483,6 +483,16 @@ fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
     }
 }
 
+/// How much hands that shake are kept from bringing a gun up, from 0 to 1: wholly when one
+/// magazine takes the place of another, and less and less before and after that.
+fn hides(doing: Option<(Stage, f32)>) -> f32 {
+    match doing {
+        Some((Stage::MagazineOut, part)) => eased((part * 2.0).min(1.0)),
+        Some((Stage::MagazineIn, part)) => eased(((1.0 - part) * 2.0).min(1.0)),
+        _ => 0.0,
+    }
+}
+
 /// What happens to a gun wherever it is held: shots, the pump, walking and injuries.
 fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let Moment {
@@ -500,6 +510,13 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let either = |[hip, eye]: [f32; 2]| hip + (eye - hip) * aimed;
     let up = either([plan.jump.up * thrown, above]) + NUDGED * nudged;
     let pushed = plan.jump.back * either([1.0, PUSHED_AIMED]) * thrown;
+    // Or one would see how one magazine takes the place of another.
+    let hides = hides(now.doing);
+    let held_down = |up: f32| up - up.max(0.0) * hides;
+    let (off_up, moved) = (
+        held_down(off_up),
+        Vec3::new(moved.x, held_down(moved.y), moved.z),
+    );
     let pumped = match now.doing {
         Some((Stage::Pump, part)) => {
             let part = ((part - PUMPED_AFTER) / (1.0 - PUMPED_AFTER)).max(0.0);

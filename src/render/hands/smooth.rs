@@ -457,7 +457,8 @@ fn a_gun_in_hurt_hands_does_not_jump_either() {
         let hurt = || {
             let raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
             let raid = raid.with_hurt(Limb::Torso, 10);
-            raid.with_hurt(Limb::Arms, 0)
+            raid.with_hurt(Limb::LeftArm, 0)
+                .with_hurt(Limb::RightArm, 0)
         };
         let played: [&[Then]; 2] = [
             &[(20, aim), (60, nothing), (90, aim), (300, nothing)],
