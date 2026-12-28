@@ -1,4 +1,4 @@
-"""What the Mk7 and the Beret are made of. Both are in the coordinates of the AR-15s, so that grips, triggers and sights
+"""What the Mk7 and the HUNTX are made of. Both are in the coordinates of the AR-15s, so that grips, triggers and sights
 of those are where they belong. The rail is as high as that of the HYNA and the Canis."""
 import sys
 from pathlib import Path

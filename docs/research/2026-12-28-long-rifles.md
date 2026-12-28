@@ -1,4 +1,4 @@
-# The Mk7, the Beret, 6.8 Spicy and 7.62
+# The Mk7, the HUNTX, 6.8 Spicy and 7.62
 
 Research notes by an agent on 2026-12-28, on the M7 (the MCX Spear), on bolt rifles that take two calibres, and on what
 they fire. What the game makes of them is in [GUN_PARTS.md](../GUN_PARTS.md). Only about how finished rifles look, shoot and
@@ -62,7 +62,7 @@ the one of the other guns does not fit it.
 
 **What of the pack fits these two guns.** Most parts are made for one gun, so each of the others needed a source:
 
-| Part of the pack | Mk7 | Beret |
+| Part of the pack | Mk7 | HUNTX |
 | --- | --- | --- |
 | Sights, mounts, scopes, torch, laser, foregrips | yes: standard rails and slots | yes, the same |
 | Grips of an AR-15 | yes [m5] | yes [b2] |
@@ -97,7 +97,7 @@ the one of the other guns does not fit it.
 | Magazine | 10 [b1] | 5 [c1] | 10 | 5 or more |
 | Price | $4,500 to 7,000 [b5] | $1,975 [c1] | | |
 
-**The MRAD, in the game the Beret.** It is the only one of the four that has a barrel for both and lets its owner change them. It is
+**The MRAD, in the game the HUNTX.** It is the only one of the four that has a barrel for both and lets its owner change them. It is
 a rifle of the snipers of today, so it belongs beside an M7. It is heavy, which keeps it from being simply the better gun.
 The Cross is the runner-up: it is in both calibres today, but as two rifles, and is a light hunting rifle.
 

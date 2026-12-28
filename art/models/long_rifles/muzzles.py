@@ -22,7 +22,7 @@ def slacks_can():
     return s.wear([COYOTE], COYOTE_EDGE, 0.16, 91), 287
 
 
-def beret_brake():
+def huntx_brake():
     """Three pairs of wide mouths, slanted back: whoever lies beside it knows."""
     s = Solid().put(tube(5.4, (211, 220)), BLACK).put(box(8.4, (219, 252), (74.6, 85.4)) & (abs(X) + abs(Z - BORE) < 11.6), BLACK)
     for y in (223, 232, 241):
@@ -32,7 +32,7 @@ def beret_brake():
     return s.wear([BLACK], BLACK_EDGE, 0.3, 92), 252
 
 
-def beret_can():
+def huntx_can():
     """As long as a forearm, and it needs both hands to put on."""
     s = Solid().put(tube(8.8, (216, 302)), OLIVE).put(tube(7, (210, 217)), STEEL_DARK).put(tube(7.8, (301, 305)), STEEL_EDGE)
     for y in (224, 262, 294):
@@ -41,7 +41,7 @@ def beret_can():
     return s.wear([OLIVE], OLIVE_EDGE, 0.16, 93), 305
 
 
-MUZZLES = [mk7_hider, slacks_can, beret_brake, beret_can]
+MUZZLES = [mk7_hider, slacks_can, huntx_brake, huntx_can]
 
 
 def made(make):

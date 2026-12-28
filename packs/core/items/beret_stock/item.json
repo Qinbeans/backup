@@ -1,9 +1,0 @@
-{
-  "id": "beret_stock",
-  "name": "Beret stock",
-  "description": "Folds to the left. The cheek, the length and the foot can all be set, and all have been.",
-  "price": 480,
-  "tags": ["attachment"],
-  "part_of": {"gun": "core:beret", "piece": "stock"},
-  "folds": {"ms": 1300, "longer": -2, "changes": {"recoil": 1.8, "hip": 1.15, "aimed": 3.0, "raise_ms": 0.85, "draw_ms": 0.8}}
-}

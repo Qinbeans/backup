@@ -1,5 +1,5 @@
-"""What the Mk7 and the Beret sound like. Twice the powder of an AR-15, so the blast sits lower and lasts longer. The Mk7 is
-a heavy relative of those. On the Beret nothing moves by itself: after the shot there is only the hill, and then the bolt."""
+"""What the Mk7 and the HUNTX sound like. Twice the powder of an AR-15, so the blast sits lower and lasts longer. The Mk7 is
+a heavy relative of those. On the HUNTX nothing moves by itself: after the shot there is only the hill, and then the bolt."""
 import dna
 import rifles
 from guns import FEW, MANY, ONCE
@@ -7,10 +7,10 @@ from synth import Bench
 
 SHOT = {
     "mk7": dict(crack=1.55, mid=(330, 1900), decay=0.066, low=(138, 42), body=0.125, top=9500, tail=(0.86, 0.30)),
-    "beret": dict(crack=1.75, mid=(270, 1700), decay=0.082, low=(120, 36), body=0.160, top=9000, tail=(1.10, 0.36)),
+    "huntx": dict(crack=1.75, mid=(270, 1700), decay=0.082, low=(120, 36), body=0.160, top=9000, tail=(1.10, 0.36)),
 }
-PITCH = {"mk7": 0.84, "beret": 0.78}
-LOOSE = {"mk7": 0.05, "beret": 0.0}
+PITCH = {"mk7": 0.84, "huntx": 0.78}
+LOOSE = {"mk7": 0.05, "huntx": 0.0}
 rifles.PITCH.update(PITCH)
 rifles.LOOSE.update(LOOSE)
 dna.PITCH.update(PITCH)
@@ -19,7 +19,7 @@ dna.LOOSE.update(LOOSE)
 
 def fire(gun, seed, last=False):
     s = SHOT[gun]
-    b = Bench(2.6 if gun == "beret" else 2.1, seed)
+    b = Bench(2.6 if gun == "huntx" else 2.1, seed)
     d = b.vary(s["decay"])
     b.add(0, b.burst(2600, 16000, 0.0040, 0.00005), 1.5 * s["crack"])          # the bullet is faster than the sound of it
     b.add(0.0014, b.burst(s["mid"][0], s["mid"][1], d * 1.7, 0.0002), 2.6)     # the blast
@@ -75,7 +75,7 @@ def magazine_in(gun, seed):
     b, p = Bench(0.55, seed), PITCH[gun]
     b.add(0, b.clack(940 * p, 0.011, 0.4, 0.55), 0.42).add(0.022, b.scrape(0.120, 1100, 6200, 80, 0.3), 0.44)
     b.add(0.142, b.clack(720 * p, 0.024, 1.1, 0.62), 1.0).add(0.148, b.clack(2200 * p, 0.010, 0.1), 0.60)
-    return b.add(0.146, b.metal(900 if gun == "beret" else 1400, 5400, 0.045), 0.34 if gun == "beret" else 0.16).y
+    return b.add(0.146, b.metal(900 if gun == "huntx" else 1400, 5400, 0.045), 0.34 if gun == "huntx" else 0.16).y
 
 
 OWN = dna.OWN | {
@@ -84,4 +84,4 @@ OWN = dna.OWN | {
 SOUNDS = {
     "mk7": OWN | {"fire_last": (lambda gun, seed: fire(gun, seed, True), ONCE)},
     # Its last shot is like every other.
-    "beret": {name: made for name, made in OWN.items() if name != "fire_last"}}
+    "huntx": {name: made for name, made in OWN.items() if name != "fire_last"}}

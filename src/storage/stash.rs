@@ -1241,7 +1241,7 @@ pub(super) mod tests {
             ("canis", short),
             ("hyna", short),
             ("mk7", ["mk7_magazine_7_62", "mk7_7_62_barrel"]),
-            ("beret", ["beret_magazine_6_8_spicy", "beret_6_8_pipe"]),
+            ("huntx", ["huntx_magazine_6_8_spicy", "huntx_6_8_pipe"]),
         ] {
             let mut locker = Locker::unsaved().unwrap();
             locker.path = Some(folder.join("stash.json"));

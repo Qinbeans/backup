@@ -1,0 +1,8 @@
+{
+  "id": "huntx_bolt",
+  "name": "HUNTX bolt",
+  "description": "Sixty degrees up, a hand's width back, and home. Runs in a sleeve that keeps the dirt out.",
+  "price": 320,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:huntx", "piece": "bolt"}
+}

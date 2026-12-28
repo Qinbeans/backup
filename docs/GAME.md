@@ -491,7 +491,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. The NovaCain, the Giselle and the Beret are only sold.
+  Mk16 or a HYNA. The gunner very rarely has a Mk7. The NovaCain, the Giselle and the HUNTX are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -665,7 +665,7 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
 | Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
-| Beret (rifle) | Barrett MRAD, 20 in | 10, 7.62 or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
+| HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
 
 #### Optics
 
@@ -700,7 +700,7 @@ corner says so.
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `beret`. The real makers' names never appear in the game: where one
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many

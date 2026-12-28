@@ -4,7 +4,7 @@ from clips import NO, back, clip, ease, selector, track
 
 OUT, IN, CLOSED = ("magazine_out", 0.78), ("magazine_in", 1.83), ("slide_forward", 2.53)
 BACK, PULLED = -36, -38                                                              # how far the Mk7's bolt goes, and its handle
-OPENS, DRAWN = -60, -34                                                              # how far the Beret's is turned, and drawn back
+OPENS, DRAWN = -60, -34                                                              # how far the HUNTX's is turned, and drawn back
 
 
 def magazine(ahead):
@@ -32,7 +32,7 @@ MK7 = {
 }
 # The hand needs a moment to get to the knob. Then up, back, forward and down, and only the ends are slow.
 UP, SHUT = [0, OPENS, 0], back(DRAWN)
-BERET = {
+HUNTX = {
     # Nothing moves but the trigger: the case stays where it is until somebody works the bolt.
     "fire": clip(0.066, [TRIGGER]),
     "fire_last": clip(0.066, [TRIGGER]),
@@ -44,4 +44,4 @@ BERET = {
         ease((0, NO), (0.20, NO), (0.32, UP), (0.64, UP), (0.76, NO), (1, NO)))], ("back", 0.45)),
     "selector": clip(1, [track("selector", keys=[[0, NO], [1, [-90, 0, 0]]])]),
 }
-CLIPS = {"mk7": MK7, "beret": BERET}
+CLIPS = {"mk7": MK7, "huntx": HUNTX}

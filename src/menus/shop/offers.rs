@@ -299,7 +299,7 @@ mod tests {
     #[test]
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
-            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "beret",
+            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

@@ -1,0 +1,8 @@
+{
+  "id": "huntx_barrel",
+  "name": "HUNTX barrel",
+  "description": "Twenty inches for 7.62, with flutes. Two screws hold it, and two copper rings name it.",
+  "price": 620,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:huntx", "piece": "barrel"}
+}

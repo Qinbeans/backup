@@ -164,8 +164,13 @@ impl Fits {
     pub fn lines(&self) -> Vec<Line> {
         let mut lines = vec![(format!("Fits {}", self.hosts()), Tone::Plain)];
         if self.goes_on_yours() {
-            let yours = self.yours.join(", ");
-            lines.push((format!("You have: {yours}"), Tone::Better));
+            // A long list is not said twice.
+            let named = self.named();
+            let words = match named.len() > 3 && named.iter().all(|(_, is_yours)| *is_yours) {
+                true => "You have all of them".into(),
+                false => format!("You have: {}", self.yours.join(", ")),
+            };
+            lines.push((words, Tone::Better));
             if let Some(first) = self.first.first() {
                 // One that will do, since there is little room.
                 let words = match self.first.len() - 1 {

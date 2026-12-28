@@ -1,0 +1,10 @@
+{
+  "id": "huntx_magazine",
+  "name": "HUNTX magazine",
+  "description": "Ten rounds in a box of steel. If that is not enough, move.",
+  "tags": ["magazine"],
+  "price": 110,
+  "calibres": ["core:7_62", "core:6_8_spicy"],
+  "holds": 10,
+  "part_of": "core:huntx"
+}

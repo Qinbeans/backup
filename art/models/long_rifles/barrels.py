@@ -43,7 +43,7 @@ def mk7_7_62_long_barrel():
 
 
 def heavy(end, main, edge, mark, fluted):
-    """For the Beret: nothing on it at all, thick behind and thinner ahead."""
+    """For the HUNTX: nothing on it at all, thick behind and thinner ahead."""
     s = Solid().put(tube(6.4, (80, 98)), main)
     for y in range(98, end - 8):
         s.put(tube(5.9 - 1.3 * (y - 98) / (end - 106), (y, y + 1)), main)
@@ -55,21 +55,21 @@ def heavy(end, main, edge, mark, fluted):
     return rings(crown(s, end, 3.6), 5.4, end - 21, mark)
 
 
-def beret_barrel():
+def huntx_barrel():
     return heavy(284, BLACK, BLACK_EDGE, COPPER, True), 284
 
 
-def beret_long_barrel():
+def huntx_long_barrel():
     return heavy(324, BLACK, BLACK_EDGE, COPPER, False), 324
 
 
-def beret_6_8_pipe():
+def huntx_6_8_pipe():
     return heavy(284, STEEL_EDGE, GREY, SPICY, True), 284
 
 
-def beret_6_8_long_pipe():
+def huntx_6_8_long_pipe():
     return heavy(324, STEEL_EDGE, GREY, SPICY, False), 324
 
 
-OWN = {"mk7": mk7_barrel, "beret": beret_barrel}
-OTHERS = [mk7_long_barrel, mk7_7_62_barrel, mk7_7_62_long_barrel, beret_long_barrel, beret_6_8_pipe, beret_6_8_long_pipe]
+OWN = {"mk7": mk7_barrel, "huntx": huntx_barrel}
+OTHERS = [mk7_long_barrel, mk7_7_62_barrel, mk7_7_62_long_barrel, huntx_long_barrel, huntx_6_8_pipe, huntx_6_8_long_pipe]

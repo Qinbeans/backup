@@ -1883,7 +1883,7 @@ mod tests {
             assert_eq!(brought(gun, "scope"), is("sight", mounts), "{gun}");
         }
         let mounts = format!("{mounts} spurr_mount");
-        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "beret"] {
+        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "huntx"] {
             assert_eq!(brought(gun, "scope"), is("sight", &mounts), "{gun}");
         }
         assert_eq!(brought("smg9", "muzzle"), is("barrel", ""), "on any");
@@ -1908,7 +1908,7 @@ mod tests {
                 "placeholder:mk4" | "placeholder:mk16" => 13,
                 "placeholder:hyna" | "placeholder:canis" => 13,
                 "placeholder:mk7" => 13,
-                "placeholder:beret" => 12,
+                "placeholder:huntx" => 12,
                 "placeholder:saba" => 9,
                 "placeholder:bernard" => 12,
                 "placeholder:add" => 16,

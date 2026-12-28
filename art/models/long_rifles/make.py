@@ -1,4 +1,4 @@
-"""The Mk7 and the Beret, their magazines, and every part that is made for them. Run from this folder: make.py ../../../packs/core
+"""The Mk7 and the HUNTX, their magazines, and every part that is made for them. Run from this folder: make.py ../../../packs/core
 Then run ../folding/fold.py ../../../packs/core/weapons, which hangs their stocks on hinges.
 
 The scripts of the AR-15s have to be beside this folder."""
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import barrels
-import beret
+import huntx
 import mk7
 import muzzles
 from moves import CLIPS
@@ -34,12 +34,12 @@ def pieces(gun):
         return own(mk7, mk7.mk7_trigger) | {
             "handguard": (guard, mk7.HANDGUARD, places), "grip": (mk7.mk7_grip(), GRIP, {}), "bolt": (mk7.bolt(), mk7.BOLT, {}),
             "charging_handle": (mk7.mk7_handle(), mk7.HANDLE, mk7.PULL)}
-    return own(beret, beret.beret_trigger) | {"bolt": (beret.beret_bolt(), beret.BOLT, dict(bolt_knob=beret.KNOB))}
+    return own(huntx, huntx.huntx_trigger) | {"bolt": (huntx.huntx_bolt(), huntx.BOLT, dict(bolt_knob=huntx.KNOB))}
 
 
 def main(pack):
     weapons, items = Path(pack) / "weapons", Path(pack) / "items"
-    for gun, title in (("mk7", "Mk7"), ("beret", "Beret")):
+    for gun, title in (("mk7", "Mk7"), ("huntx", "HUNTX")):
         made = pieces(gun)
         on = {piece: "body" for piece in made if piece != "body"} | {"round": "magazine"}
         write_rig(weapons / gun, gun, title, made, on, CLIPS[gun])
@@ -52,8 +52,8 @@ def main(pack):
     write_part(items / "mk7_long_handguard", "mk7_long_handguard", guard, dict(handguard=mk7.HANDGUARD) | places)
     for make, points in (
             (mk7.mk7_dtt, dict(trigger=TRIGGER)), (mk7.mk7_backward_handle, dict(charging_handle=mk7.HANDLE) | mk7.PULL),
-            (beret.tuba_stage_trigger, dict(trigger=TRIGGER)), (beret.beret_fixed_stock, dict(stock=beret.STOCK)),
-            (beret.greased_bolt, dict(bolt=beret.BOLT, bolt_knob=beret.KNOB))):
+            (huntx.tuba_stage_trigger, dict(trigger=TRIGGER)), (huntx.huntx_fixed_stock, dict(stock=huntx.STOCK)),
+            (huntx.greased_bolt, dict(bolt=huntx.BOLT, bolt_knob=huntx.KNOB))):
         write_part(items / make.__name__, make.__name__, make(), points)
 
 

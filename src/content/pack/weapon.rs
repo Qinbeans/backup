@@ -631,7 +631,7 @@ mod tests {
     #[test]
     fn a_dtt_goes_on_the_guns_that_take_one_and_is_slower_than_they_are() {
         let takes = ["g9", "giselle", "hyna", "mk16", "mk4", "novacain", "smg9"];
-        for name in ["add", "bernard", "beret", "canis", "mk7", "saba"]
+        for name in ["add", "bernard", "huntx", "canis", "mk7", "saba"]
             .iter()
             .chain(&takes)
         {
@@ -663,9 +663,9 @@ mod tests {
     #[test]
     fn a_long_rifle_does_more_and_is_slower_to_use() {
         use player::Mode::{Auto, Bolt, Safe, Semi};
-        let [mk4, hyna, mk7, beret] = ["mk4", "hyna", "mk7", "beret"].map(|gun| rules(gun, &[]));
+        let [mk4, hyna, mk7, huntx] = ["mk4", "hyna", "mk7", "huntx"].map(|gun| rules(gun, &[]));
         for light in [mk4, hyna] {
-            for long in [mk7, beret] {
+            for long in [mk7, huntx] {
                 assert!(long.aim_steps > light.aim_steps && long.draw > light.draw);
                 assert!(long.recoil.up > light.recoil.up);
                 assert!(long.magazine.holds < light.magazine.holds);
@@ -673,15 +673,15 @@ mod tests {
                 assert!(does.damage > did.damage);
             }
         }
-        assert!(beret.aim_steps > mk7.aim_steps);
+        assert!(huntx.aim_steps > mk7.aim_steps);
         assert_eq!(mk7.selector, [Some(Safe), Some(Semi), Some(Auto), None]);
-        assert_eq!(beret.selector, [Some(Safe), Some(Bolt), None, None]);
-        assert!(beret.has_bolt() && !mk7.has_bolt());
+        assert_eq!(huntx.selector, [Some(Safe), Some(Bolt), None, None]);
+        assert!(huntx.has_bolt() && !mk7.has_bolt());
         let bolt = |gun: player::Weapon| match gun.loading {
             Loading::Magazines { slide_forward, .. } => slide_forward,
             Loading::Shells { .. } => panic!("it takes magazines"),
         };
-        assert!(bolt(rules("beret", &["greased_bolt"])) < bolt(beret));
+        assert!(bolt(rules("huntx", &["greased_bolt"])) < bolt(huntx));
     }
 
     #[test]
@@ -699,10 +699,10 @@ mod tests {
                 ["mk7_7_62_barrel", "mk7_7_62_long_barrel"],
             ),
             (
-                "beret",
+                "huntx",
                 &nato[..],
                 &spicy[..],
-                ["beret_6_8_pipe", "beret_6_8_long_pipe"],
+                ["huntx_6_8_pipe", "huntx_6_8_long_pipe"],
             ),
         ] {
             let fires = |gun: &player::Weapon, all: &[u8]| {
@@ -723,7 +723,7 @@ mod tests {
 
     #[test]
     fn there_are_two_parts_for_every_place_of_a_long_rifle() {
-        for gun in ["mk7", "beret"] {
+        for gun in ["mk7", "huntx"] {
             let weapon = Weapon::load(&format!("weapons/{gun}")).unwrap();
             for (place, takes) in &weapon.places {
                 // There is one torch and one laser for all guns.
@@ -763,10 +763,10 @@ mod tests {
         let guns = ["g9", "smg9", "mk4", "hyna", "canis", "saba"];
         // It clamps to an upright rail, which is what the Mk7 has at its back.
         assert_eq!(
-            shared("mk7", &[&guns[..], &["beret"]].concat()),
+            shared("mk7", &[&guns[..], &["huntx"]].concat()),
             ["midwife_stock"]
         );
-        assert!(shared("beret", &[&guns[..], &["mk7"]].concat()).is_empty());
+        assert!(shared("huntx", &[&guns[..], &["mk7"]].concat()).is_empty());
         let mk7 = rules("mk7", &["mk7_dtt"]);
         assert!(mk7.again.is_some(), "a trigger of its own does the same");
     }
@@ -777,10 +777,10 @@ mod tests {
         for (gun, ammo, drops) in [
             ("mk7", "6_8_spicy", [4, 68, 227]),
             ("mk7", "6_8_spicy_hybrid", [3, 52, 176]),
-            ("beret", "7_62", [4, 66, 227]),
-            ("beret", "7_62_match", [5, 75, 255]),
-            ("beret", "7_62_armour_piercing", [3, 57, 198]),
-            ("beret", "7_62_subsonic", [24, 370, 1080]),
+            ("huntx", "7_62", [4, 66, 227]),
+            ("huntx", "7_62_match", [5, 75, 255]),
+            ("huntx", "7_62_armour_piercing", [3, 57, 198]),
+            ("huntx", "7_62_subsonic", [24, 370, 1080]),
         ] {
             let round = round(gun, ammo, &[]);
             let flight = Flight {
@@ -802,11 +802,11 @@ mod tests {
     #[test]
     fn what_stops_a_long_rifle() {
         let through = |gun: &str, ammo: &str| round(gun, ammo, &[]).penetration;
-        assert!(through("beret", "7_62_armour_piercing") > 50);
+        assert!(through("huntx", "7_62_armour_piercing") > 50);
         for ammo in ["6_8_spicy", "6_8_spicy_hybrid"] {
             assert!((30..50).contains(&through("mk7", ammo)), "{ammo}");
         }
-        assert!(through("beret", "7_62") < 30, "a level III plate does");
+        assert!(through("huntx", "7_62") < 30, "a level III plate does");
         let [ball, hybrid] = ["6_8_spicy", "6_8_spicy_hybrid"].map(|ammo| round("mk7", ammo, &[]));
         assert!(hybrid.speed > ball.speed && hybrid.kick > ball.kick);
         assert!(hybrid.penetration > ball.penetration);

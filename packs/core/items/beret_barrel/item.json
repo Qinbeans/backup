@@ -1,8 +1,0 @@
-{
-  "id": "beret_barrel",
-  "name": "Beret barrel",
-  "description": "Twenty inches for 7.62, with flutes. Two screws hold it, and two copper rings name it.",
-  "price": 620,
-  "tags": ["attachment"],
-  "part_of": {"gun": "core:beret", "piece": "barrel"}
-}

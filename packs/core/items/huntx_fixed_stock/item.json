@@ -1,0 +1,9 @@
+{
+  "id": "huntx_fixed_stock",
+  "name": "HUNTX fixed stock",
+  "description": "No hinge and no screws. A pound lighter, and as long as it is.",
+  "price": 360,
+  "tags": ["attachment"],
+  "model": "huntx_fixed_stock.vox",
+  "changes": {"raise_ms": 0.92, "draw_ms": 0.96, "recoil": 1.06}
+}
