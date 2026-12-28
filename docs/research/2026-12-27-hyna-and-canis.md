@@ -118,13 +118,13 @@ too [j3].
 | --- | --- | --- | --- |
 | Bullet | 55 to 62 gr | 110 to 125 gr | 220 gr |
 | Speed | 2,983 ft/s, 909 m/s, 14.5 in [c2] | 2,215 ft/s, 675 m/s, 16 in [c1]; 2,030 to 2,175 from 9 in [c3] | 1,010 ft/s, 308 m/s [c1] |
-| Energy | about 1,360 ft-lb [c2] | about 1,100 to 1,360 [c1][c2] | about 500 [c1] |
-| Recoil in an AR-15 | 3 to 3.8 ft-lb [c4] | 4.3 to 5.5 [c4] | about 3.5 [c4] |
+| Energy | about 1,100 ft-lb [c4] | about 1,360 [c4] | about 500 [c1] |
+| Recoil of a 7 to 8 lb rifle, calculated | 3 to 3.8 ft-lb, sources disagree [c4] *(s)* | 4.3 to 5.5 [c4] *(s)* | about 3.5 *(s)* |
 
 - **Barnes 110 gr copper:** 2,300 to 2,350 ft/s from 9 in, and gets through barriers [c3].
 - **It loses little in a short barrel**, unlike 5.56: made for 9 in, says its history [c1].
 - **Slow rounds with a silencer** are the quiet choice. The bolt and the bullet hitting something are what is left [c1].
-- **Mixing them is dangerous:** a .300 round can go into a 5.56 rifle, with bad consequences [c1]. Magpul makes a magazine only for .300,
+- **Mixing them is dangerous:** a .300 round goes into a 5.56 barrel, and firing it can burst the gun [c2]. Magpul makes a magazine only for .300,
   so that people tell them apart [c5]; the ordinary one mostly works. *In the game a gun takes only what its barrel is for.*
 
 ## What stays open
