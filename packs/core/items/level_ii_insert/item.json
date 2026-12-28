@@ -1,0 +1,9 @@
+{
+  "id": "level_ii_insert",
+  "name": "Level II insert",
+  "description": "Thin and soft. Pistol rounds, and light enough to forget.",
+  "price": 180,
+  "tags": ["armour"],
+  "model": "level_ii_insert.vox",
+  "armour": {"level": "II", "lasts": 12}
+}

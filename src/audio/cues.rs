@@ -358,7 +358,7 @@ mod tests {
                 ("core:stanag_magazine", "core:5_56"),
             ],
             shells: vec!["core:00_buck"],
-            armour: Vec::new(),
+            armour: Default::default(),
         };
         let mut raid = Raid::new(test_room(1), 1, &kit.rules().unwrap());
         let sounding = guns.map(|gun| {

@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::item::Limb;
-use super::{Item, armour, file};
+use super::{Item, Protection, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
 use crate::content::models::Shape;
@@ -62,7 +62,8 @@ pub struct Carried {
     pub item: String,
     /// The part of the model that shows it.
     pub part: Option<String>,
-    /// If it is a gun: what is on it, by the names of the places.
+    /// If it is a gun, or carries plates: what is on it, by the names of the places, and not
+    /// what it comes with.
     #[serde(default)]
     pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
@@ -70,6 +71,13 @@ pub struct Carried {
     /// If it is rounds or a magazine: the least and the most there are of them. All that there
     /// can be, if it does not say.
     count: Option<[u16; 2]>,
+    /// If it is armour: how much of it is still good, in percent, with the plates in it.
+    #[serde(default = "all")]
+    left: u8,
+}
+
+fn all() -> u8 {
+    100
 }
 
 fn plain() -> [f32; 3] {
@@ -125,6 +133,18 @@ fn steps(ms: u32) -> u16 {
 }
 
 impl Carried {
+    /// How much armour that holds so much when it is new can still take.
+    pub fn left(&self, holds: u16) -> u16 {
+        (u32::from(holds) * u32::from(self.left.min(100)) / 100) as u16
+    }
+
+    /// What is on something other than a gun, by the names of the places.
+    pub fn parts(&self, item: &Item) -> BTreeMap<String, String> {
+        let mut parts = item.comes_with.clone();
+        parts.extend(self.fitted.clone());
+        parts
+    }
+
     /// How many there are, at most `most`, for this chance.
     pub fn count(&self, most: u16, chance: u64) -> u16 {
         let [least, up_to] = self.count.unwrap_or([most; 2]);
@@ -266,11 +286,38 @@ impl Npc {
         Ok(None)
     }
 
+    /// Whether it is this very thing that it wears.
+    pub fn wears(&self, thing: &Carried) -> bool {
+        self.wears.iter().any(|worn| std::ptr::eq(worn, thing))
+    }
+
+    /// What protects it.
+    fn protection(&self) -> Result<Protection> {
+        let mut all = Protection::default();
+        for (item, worn) in self.worn()?.iter().zip(&self.wears) {
+            if let Some(armour) = item.armour {
+                all.add(armour, None, worn.left(armour.holds()));
+            }
+            for (place, id) in worn.parts(item) {
+                let takes = item.places.get(&place);
+                ensure!(
+                    takes.is_some_and(|takes| takes.contains(&id)),
+                    "{id} does not go on {place} of {}",
+                    worn.item
+                );
+                if let Some(armour) = Item::load(&Item::folder(&id)?)?.armour {
+                    all.add(armour, Some(&place), worn.left(armour.holds()));
+                }
+            }
+        }
+        Ok(all)
+    }
+
     /// What can break: which limb it covers, and its part of the model.
     pub fn covers(&self) -> Result<Vec<(backup_sim::health::Limb, &str)>> {
         let worn = self.worn()?;
         let covers = worn.iter().zip(&self.wears).filter_map(|(item, worn)| {
-            let limb = item.armour?.limb.rules();
+            let limb = item.armour?.limb?.rules();
             Some((limb, worn.part.as_deref()?))
         });
         Ok(covers.collect())
@@ -300,6 +347,7 @@ impl Npc {
         ensure!(boxes.len() <= HitBoxes::MOST, "limbs: too many parts");
         let health = [Limb::Head, Limb::Torso, Limb::Arms, Limb::Legs];
         let turns = self.moves.turns_per_second / STEP_RATE as f32;
+        let Protection { armour, plates } = self.protection()?;
         Ok(Kind {
             body: Body {
                 half_width: self.moves.half_width,
@@ -307,7 +355,7 @@ impl Npc {
             },
             eyes: self.senses.eyes,
             boxes: HitBoxes::new(boxes),
-            health: Health::new(health.map(|limb| self.health[&limb]), armour(&self.worn()?)),
+            health: Health::new(health.map(|limb| self.health[&limb]), armour).with_plates(plates),
             roams: self.moves.roams,
             hunts: self.moves.hunts,
             turns: Turn::from_degrees(turns).0,

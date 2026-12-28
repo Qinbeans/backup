@@ -21,7 +21,6 @@ fn bandit() -> Kind {
     };
     let mut armour = [Armour::default(); 4];
     armour[Limb::Head as usize] = Armour {
-        stops: 100,
         holds: 40,
         rating: 22,
     };

@@ -1,0 +1,13 @@
+{
+  "id": "assault_carrier",
+  "name": "Assault carrier",
+  "description": "Soft armour all around, room for plates over it, and pouches for a long day.",
+  "price": 2600,
+  "tags": ["armour"],
+  "model": "assault_carrier.vox",
+  "armour": {"limb": "torso", "level": "IIIA", "lasts": 16},
+  "places": {
+    "front": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"],
+    "back": ["core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate", "core:level_iii_plus_plate", "core:level_iv_plate"]
+  }
+}

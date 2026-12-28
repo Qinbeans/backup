@@ -1,0 +1,8 @@
+{
+  "id": "day_pack",
+  "name": "Day pack",
+  "description": "Somebody went to school with it once. It does for a short raid.",
+  "price": 220,
+  "tags": ["backpack"],
+  "model": "day_pack.vox"
+}

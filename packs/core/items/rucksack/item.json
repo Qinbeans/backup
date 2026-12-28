@@ -1,0 +1,8 @@
+{
+  "id": "rucksack",
+  "name": "Rucksack",
+  "description": "As much as one can carry, and then you have to carry it.",
+  "price": 1200,
+  "tags": ["backpack"],
+  "model": "rucksack.vox"
+}

@@ -1,5 +1,5 @@
 {
-  "_": "loot: the chance, in percent, that a thing can be taken from the body. part: what shows it on the model, and is gone once it is broken or taken. experience: what killing one teaches. penetration: what its blows or shots get through armour with. health: by limb. limbs: the parts of the model that can be hit. tint: how much of red, green and blue light the clothes throw back. Lengths are in metres, speeds in metres a second. hits: only for guns, how many of a hundred shots hit somebody close by who stands still.",
+  "_": "loot: the chance, in percent, that a thing can be taken from the body. part: what shows it on the model, and is gone once it is broken or taken. left: how much of armour is still good, in percent, with the plates in it. experience: what killing one teaches. penetration: what its blows or shots get through armour with. health: by limb. limbs: the parts of the model that can be hit. tint: how much of red, green and blue light the clothes throw back. Lengths are in metres, speeds in metres a second. hits: only for guns, how many of a hundred shots hit somebody close by who stands still.",
   "id": "bandit_a",
   "name": "Bandit",
   "experience": 20,
@@ -12,8 +12,8 @@
     1.0
   ],
   "wears": [
-    {"item": "core:helmet", "part": "helmet", "loot": 70},
-    {"item": "core:vest", "part": "vest", "loot": 60},
+    {"item": "core:helmet", "part": "helmet", "left": 80, "loot": 70},
+    {"item": "core:vest", "part": "vest", "left": 40, "loot": 60},
     {"item": "core:work_gloves", "part": "gloves", "loot": 35}
   ],
   "equipped": {"item": "core:wrench", "part": "wrench", "loot": 100},

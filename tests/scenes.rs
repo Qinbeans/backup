@@ -80,7 +80,7 @@ impl SceneBehavior for Ready {
                     .map(|folder| folder.map(|folder| placeholders::new_gun(folder).unwrap())),
                 magazines: vec![("core:g9_magazine", "core:9mm")],
                 shells: Vec::new(),
-                armour: Vec::new(),
+                armour: Default::default(),
             },
             enemies: vec![Appears::Somewhere; 2],
             script: Some("10:inventory,12:inventory,14:fire".parse().unwrap()),

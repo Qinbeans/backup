@@ -5,5 +5,5 @@
   "price": 1800,
   "tags": ["armour"],
   "model": "heavy_helmet.vox",
-  "armour": {"limb": "head", "stops": 100, "holds": 120, "rating": 40}
+  "armour": {"limb": "head", "level": "III", "lasts": 14}
 }

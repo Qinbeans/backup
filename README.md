@@ -72,7 +72,9 @@ gun to swap it. A raid begins with what is in there. Turn things with R while yo
 
 Attachments are fitted there too. Drag a red dot, a shell holder or the folding irons onto a
 gun: the guns that take it have a green frame. Click a gun to see what is on it, below the
-backpack, and drag that back onto the tiles to take it off.
+backpack, and drag that back onto the tiles to take it off. Vests that have pockets show them
+under the vest. Click a plate carrier to see its plates, front and back, and drag others onto it. The
+number on armour is how many points it has left: a hit that would do 60 damage takes 6.
 
 **Traders** are on the computer: choose **Terminal** in the main menu, then somebody, then **Buy**
 or **Sell**. You begin with 500 CR. What you buy goes into the stash, and what you sell comes out

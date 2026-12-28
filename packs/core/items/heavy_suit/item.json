@@ -5,5 +5,5 @@
   "price": 4500,
   "tags": ["armour"],
   "model": "heavy_suit.vox",
-  "armour": {"limb": "torso", "stops": 80, "holds": 170, "rating": 40}
+  "armour": {"limb": "torso", "level": "III", "lasts": 45}
 }

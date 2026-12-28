@@ -3,15 +3,20 @@
 
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Size, Slot, Stash};
 
+use super::letters;
+use crate::content::pack::SIDES;
 pub use crate::menus::boxes::Area;
 
 pub const TILE: f32 = 13.0;
+
+pub const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
 
 /// The top left corner of a grid.
 pub fn grid(grid: Grid) -> (f32, f32) {
     match grid {
         Grid::Stash => (14.0, 48.0),
         Grid::Backpack => (252.0, 48.0),
+        Grid::Vest => (205.0, 206.0),
     }
 }
 
@@ -37,11 +42,12 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
 
 /// Where the name of the selected gun is, and under it its places in two columns, of so many
 /// each. Only the first of them fits on the narrowest screen.
-pub const SELECTED: (f32, f32) = (252.0, 117.0);
+pub const SELECTED: (f32, f32) = (252.0, 129.0);
 const MOUNTS: u8 = 6;
 pub const MOST_MOUNTS: usize = 2 * MOUNTS as usize;
 /// What there is room for on the screen.
-pub const LARGEST_PACK: Size = Size::new(5, 5);
+pub const LARGEST_PACK: Size = Size::new(5, 6);
+pub const LARGEST_POCKETS: Size = Size::new(3, 2);
 const MOUNT: (f32, f32) = (62.0, 15.0);
 
 /// One of the places on the selected gun.
@@ -55,6 +61,32 @@ pub fn mount(at: u8) -> Area {
     }
 }
 
+/// The place of a plate in what carries it, as large as the plate. Its name is over it, and the
+/// front is on the left.
+pub fn plate(at: u8) -> Area {
+    let size = 2.0 * TILE;
+    Area {
+        x: SELECTED.0 + f32::from(1 - at.min(1)) * (size + 6.0),
+        y: SELECTED.1 + 21.0,
+        wide: size,
+        high: size,
+    }
+}
+
+/// The place with this name and number on the selected thing.
+pub fn place_on(name: &str, at: u8) -> Area {
+    if SIDES.contains(&name) {
+        plate(at)
+    } else {
+        mount(at)
+    }
+}
+
+/// Where the small name of an area is.
+pub fn name_over(area: Area) -> (f32, f32) {
+    (area.x, area.y - letters::HIGH - 2.0)
+}
+
 /// What a thing covers on the screen. What is fitted to another is only seen by itself if
 /// that one is `selected`.
 pub fn area(
@@ -66,7 +98,11 @@ pub fn area(
     let size = catalogue.size(item)?;
     Some(match place {
         Place::Worn(place) => slot(place).0,
-        Place::Fitted { to, at } if selected == Some(to) => mount(at),
+        // What can be worn down and is on something is a plate.
+        Place::Fitted { to, at } if selected == Some(to) => match catalogue.lasts(item) {
+            Some(_) => plate(at),
+            None => mount(at),
+        },
         Place::Fitted { .. } => return None,
         Place::Tiles {
             grid: name,
@@ -110,7 +146,7 @@ pub fn place(
     if let Some(slot) = Slot::ALL.into_iter().find(|s| slot(*s).0.holds(point)) {
         return Some(Place::Worn(slot));
     }
-    [Grid::Stash, Grid::Backpack].into_iter().find_map(|grid| {
+    GRIDS.into_iter().find_map(|grid| {
         let (x, y) = tile(grid, stash.room(grid, catalogue), point)?;
         // Held near its end at the edge of the grid, it goes as far as there are tiles.
         Some(Place::Tiles {

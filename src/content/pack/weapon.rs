@@ -622,29 +622,35 @@ mod tests {
     /// Armour decides which round one wants.
     #[test]
     fn what_pierces_more_does_less_to_bare_skin() {
-        use backup_sim::health::{Health, Limb};
+        use crate::content::pack::Protection;
+        use backup_sim::health::{Health, Limb, Side};
         let [ball, hollow, piercing] =
             ["9mm", "9mm_hollow_point", "9mm_armour_piercing"].map(|ammo| round("g9", ammo, &[]));
         let worn = |item: &str| {
             let item = Item::load(&format!("items/{item}")).unwrap();
-            let mut health = Health::default();
-            health.wear(Limb::Torso, crate::content::pack::armour([&item])[1]);
-            health
+            let (armour, mut on) = (item.armour.unwrap(), Protection::default());
+            on.add(armour, Some("front"), armour.holds());
+            Health::new(Health::PERSON, on.armour).with_plates(on.plates)
         };
         // How many hits on the body it takes.
         let hits = |mut health: Health, round: player::Round| {
-            let mut hit = || health.hurt(Limb::Torso, round.damage, round.penetration);
+            let mut hit = || health.hurt(Limb::Torso, Side::Front, round.damage, round.penetration);
             (1..20).find(|_| hit().killed).unwrap()
         };
         let bare = Health::default();
         assert!(hits(bare, hollow) < hits(bare, ball));
-        assert!(hits(bare, ball) < hits(bare, piercing));
-        let carrier = worn("plate_carrier");
-        assert!(hits(carrier, piercing) < hits(carrier, ball));
-        assert!(hits(carrier, ball) < hits(carrier, hollow));
-        // Behind soft armour it is all the same which of the two, for the hollow one loses
-        // what it has on bare skin.
-        assert!(hits(worn("vest"), hollow) >= hits(worn("vest"), ball));
+        assert!(piercing.damage < ball.damage && hits(bare, ball) <= hits(bare, piercing));
+        let insert = worn("level_iiia_insert");
+        assert!(hits(insert, piercing) < hits(insert, ball));
+        assert!(hits(insert, piercing) < hits(insert, hollow));
+        // Hard plates stop everything that a pistol fires, and rifles want the right round.
+        let plate = worn("level_iii_plate");
+        assert!(hits(plate, piercing) > 6);
+        let [ball, green, piercing] =
+            ["5_56", "5_56_green_tip", "5_56_armour_piercing"].map(|ammo| round("mk4", ammo, &[]));
+        assert!(hits(plate, green) < hits(plate, ball));
+        let hard = worn("level_iii_plus_plate");
+        assert!(hits(hard, piercing) < hits(hard, green));
     }
 
     #[test]

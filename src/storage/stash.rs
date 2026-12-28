@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow};
+use backup_sim::health::Health;
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{Catalogue, Denied, Grid, Id, Item, Packed, Place, Size, Slot, Stash};
 use serde::{Deserialize, Serialize};
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::file;
 use crate::config::paths;
 use crate::content::kit::{Gun, Kit};
-use crate::content::pack;
+use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads};
 
 /// What things were called in stashes saved before the guns had their names.
@@ -60,11 +61,15 @@ struct Thing {
     /// could be fitted do not have it, and then it has on it what it comes with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fitted: Option<BTreeMap<String, String>>,
-    /// How many rounds it is or holds, or are in the magazine in it if it is a gun. Files from
+    /// How much it can still take if it is armour. Or how many rounds it is or holds, or are in the magazine in it if it is a gun. Files from
     /// before that was kept do not have it, and then it is all that it can: a gun had no
     /// magazine of its own, but was full.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     count: Option<u16>,
+    /// How much the armour that is on it can still take, by the names of the places. What is
+    /// new is not in here.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    left: BTreeMap<String, u16>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -72,6 +77,7 @@ struct Thing {
 enum SavedPlace {
     Stash { x: u8, y: u8, turned: bool },
     Backpack { x: u8, y: u8, turned: bool },
+    Vest { x: u8, y: u8, turned: bool },
     Worn { slot: usize },
 }
 
@@ -82,6 +88,7 @@ impl SavedPlace {
             Place::Tiles { grid, x, y, turned } => match grid {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
+                Grid::Vest => Self::Vest { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
                 slot: Slot::ALL.iter().position(|s| *s == slot).unwrap_or(0),
@@ -95,6 +102,7 @@ impl SavedPlace {
         match *self {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
+            Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(slot).copied().map(Place::Worn),
         }
     }
@@ -182,8 +190,11 @@ impl Locker {
     /// A gun as the core pack knows it, if that is what it is, or something else that has
     /// been modelled.
     pub fn gun(&self, id: Id) -> Option<Gun> {
-        let folder = placeholders::looks(&self.stash.get(id)?.item.kind).model?;
-        let parts = self.fitted(id).into_iter();
+        let kind = &self.stash.get(id)?.item.kind;
+        let folder = placeholders::looks(kind).model?;
+        // Plates are inside, and nobody sees them.
+        let is_gun = placeholders::is_gun(kind);
+        let parts = self.fitted(id).into_iter().filter(|_| is_gun);
         let fitted = parts
             .filter(|(place, _)| *place != placeholders::MAGAZINE)
             .filter_map(|(place, kind)| Some((place.to_owned(), placeholders::looks(kind).model?)));
@@ -233,11 +244,66 @@ impl Locker {
         }
     }
 
-    /// What guns can be loaded with from the backpack.
+    /// How much a thing can still take, and could when it was new, with the plates in it. None
+    /// if there is nothing of that kind to it.
+    pub fn left(&self, id: Id) -> Option<(u16, u16)> {
+        let own = self.stash.get(id).map(|packed| &packed.item);
+        let on = self.stash.fitted(id).map(|(_, _, on)| &on.item);
+        let all = own.into_iter().chain(on);
+        let all = all.filter_map(|item| Some((item.count, self.catalogue.lasts(item)?)));
+        all.reduce(|(left, new), (more, most)| (left + more, new + most))
+    }
+
+    /// What is worn that protects, and where it does.
+    fn protects(&self) -> impl Iterator<Item = (Id, pack::Armour, Option<&str>)> {
+        let worn = [Slot::Helmet, Slot::Vest].map(|slot| self.worn(slot));
+        let own = worn.into_iter().flatten();
+        own.flat_map(move |id| {
+            let host = self.stash.get(id);
+            let mounts = host.and_then(|packed| self.catalogue.kind(&packed.item));
+            let mounts = mounts.map_or(&[][..], |kind| &kind.mounts);
+            let on = self.stash.fitted(id).filter_map(|(at, on, _)| {
+                let mount = mounts.get(usize::from(at))?;
+                Some((on, Some(mount.name.as_str())))
+            });
+            std::iter::once((id, None)).chain(on)
+        })
+        .filter_map(|(id, place)| {
+            let armour = placeholders::armour(&self.stash.get(id)?.item.kind)?;
+            Some((id, armour, place))
+        })
+    }
+
+    fn protection(&self) -> Protection {
+        let mut all = Protection::default();
+        for (id, armour, place) in self.protects() {
+            let left = self.stash.get(id).map_or(0, |packed| packed.item.count);
+            all.add(armour, place, left);
+        }
+        all
+    }
+
+    /// What is worn has been hit since: this is what is left of it.
+    pub fn wear_down(&mut self, health: &Health) {
+        let now = self.protects().map(|(id, armour, place)| {
+            let left = match SIDES.iter().position(|side| Some(*side) == place) {
+                Some(side) => health.plates[side],
+                None => armour
+                    .limb
+                    .map_or(Default::default(), |limb| health.armour(limb.rules())),
+            };
+            (id, left.holds)
+        });
+        for (id, left) in now.collect::<Vec<_>>() {
+            self.stash.set_left(id, left);
+        }
+    }
+
+    /// What guns can be loaded with from the backpack and the pockets.
     pub fn stock(&self) -> Result<Stock> {
         let mut stock = Stock::default();
         for (id, Packed { item, place }) in self.stash.things() {
-            if !matches!(place, Place::Tiles { grid, .. } if *grid == Grid::Backpack) {
+            if !matches!(place, Place::Tiles { grid, .. } if *grid != Grid::Stash) {
                 continue;
             }
             match placeholders::loads(&item.kind) {
@@ -265,18 +331,9 @@ impl Locker {
     /// What comes along into a raid: the weapons and the armour that are worn. What they are
     /// loaded with is the [`Self::stock`].
     pub fn kit(&self) -> Kit {
-        self.kit_beside(&BTreeSet::new())
-    }
-
-    /// The same, but only the armour that is new.
-    pub fn kit_beside(&self, known: &BTreeSet<Id>) -> Kit {
         Kit {
             weapons: [Slot::FirstWeapon, Slot::SecondWeapon].map(|slot| self.gun(self.worn(slot)?)),
-            armour: [Slot::Helmet, Slot::Vest]
-                .into_iter()
-                .filter_map(|slot| self.worn(slot).filter(|id| !known.contains(id)))
-                .filter_map(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model)
-                .collect(),
+            armour: self.protection(),
             gloves: self
                 .worn(Slot::Gloves)
                 .and_then(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model),
@@ -284,7 +341,7 @@ impl Locker {
         }
     }
 
-    /// What goes along into a raid: what is worn and in the backpack. The tiles that are
+    /// What goes along into a raid: what is worn, in the backpack and in pockets. The tiles that are
     /// the stash at home are `room` there, for whatever is found.
     pub fn taken_along(&self, room: Size) -> Result<Self> {
         let mut stash = Stash::new(room);
@@ -367,8 +424,15 @@ impl Locker {
                     let magazine = self.stash.magazine_in(id, &self.catalogue);
                     Some(magazine.map_or(0, |(_, item)| item.count))
                 }
-                None => kind.rounds.is_some().then_some(packed.item.count),
+                None => {
+                    (kind.rounds.is_some() || kind.lasts.is_some()).then_some(packed.item.count)
+                }
             };
+            let left = self.stash.fitted(id).filter_map(|(at, _, on)| {
+                let is_used = self.catalogue.lasts(&on.item)? > on.item.count;
+                let mount = kind.mounts.get(usize::from(at)).filter(|_| is_used)?;
+                Some((mount.name.clone(), on.item.count))
+            });
             let fitted = self.fitted(id).into_iter();
             let fitted = fitted.map(|(place, kind)| (place.into(), kind.into()));
             Some(Thing {
@@ -376,6 +440,7 @@ impl Locker {
                 place: SavedPlace::of(packed.place)?,
                 fitted: (!kind.mounts.is_empty()).then(|| fitted.collect()),
                 count,
+                left: left.collect(),
             })
         });
         let things = things.collect();
@@ -429,6 +494,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
         place,
         fitted,
         count,
+        left,
     } in things
     {
         let kind = present_name(kind);
@@ -472,6 +538,9 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<(Stash, u32)>> {
             let mut item = catalogue.new_item(&present_name(on));
             if name == placeholders::MAGAZINE {
                 item.count = count.map_or(item.count, |count| count.min(item.count));
+            }
+            if let Some(left) = left.get(&name) {
+                item.count = item.count.min(*left);
             }
             placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
         }
@@ -647,7 +716,10 @@ mod tests {
         let after = locker.stash.things().count();
         assert_eq!(after, before, "one more and one less");
         assert!(find(&locker, "medkit").is_none());
-        assert_eq!(locker.kit().armour, ["items/vest"]);
+        assert_eq!(
+            locker.kit().armour.armour[backup_sim::health::Limb::Torso as usize].holds,
+            120
+        );
         assert_eq!(locker.kit().weapons, pack.kit().weapons);
     }
 
@@ -769,8 +841,53 @@ mod tests {
         let saved = fs::read_to_string(&path).unwrap();
         fs::write(&path, saved.replace("\"count\": 15", "\"count\": 900")).unwrap();
         let again = Locker::at(path.clone()).unwrap();
-        let most = |p: &Packed| again.catalogue.most(&p.item).unwrap_or(0);
+        let most = |p: &Packed| {
+            let rounds = again.catalogue.most(&p.item);
+            rounds.or(again.catalogue.lasts(&p.item)).unwrap_or(0)
+        };
         assert!(again.stash.things().all(|(_, p)| p.item.count <= most(p)));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn what_plates_can_still_take_is_saved_and_old_carriers_get_some() {
+        let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash.json");
+        fs::create_dir_all(&folder).unwrap();
+        // As it was written before there were plates.
+        let old = r#"{"things": [{"kind": "placeholder:plate_carrier", "in": "worn", "slot": 3}]}"#;
+        fs::write(&path, old).unwrap();
+        let mut locker = Locker::at(path.clone()).unwrap();
+        let vest = locker.worn(Slot::Vest).unwrap();
+        assert_eq!(locker.left(vest), Some((400, 400)));
+
+        let kit = locker.kit().armour;
+        let mut health = Health::new(Health::PERSON, kit.armour).with_plates(kit.plates);
+        let torso = backup_sim::health::Limb::Torso;
+        health.hurt(torso, backup_sim::health::Side::Back, 60, 20);
+        locker.wear_down(&health);
+        assert_eq!(locker.left(vest), Some((340, 400)), "6 points");
+        let pockets = Place::Tiles {
+            grid: Grid::Vest,
+            x: 1,
+            y: 1,
+            turned: false,
+        };
+        let bandage = locker.catalogue.new_item("placeholder:bandage");
+        locker
+            .stash
+            .add(bandage, pockets, &locker.catalogue)
+            .unwrap();
+        locker.save();
+        let again = Locker::at(path).unwrap();
+        assert_eq!(again.kit(), locker.kit());
+        assert_eq!(
+            again.kit().armour.plates.map(|plate| plate.holds),
+            [200, 140]
+        );
+        let mut things = again.stash.things();
+        assert!(things.any(|(_, packed)| packed.place == pockets));
+        drop(things);
         fs::remove_dir_all(folder).unwrap();
     }
 

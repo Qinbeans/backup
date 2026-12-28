@@ -191,24 +191,27 @@ numbers are a proposal. Armour decides which one wants.
 | --- | --- | --- | --- | --- |
 | 00 buck | 9 x 16 | 12 | 400 | The all-rounder |
 | No. 4 buck | 27 x 6 | 6 | 405 | Bare skin; wide |
-| Slug | 95 | 26 | 475 | One hit, through soft armour; kicks more |
-| Flechette | 18 x 7 | 34 | 410 | Through most armour |
+| Slug | 95 | 26 | 475 | One hit; kicks more |
+| Flechette | 18 x 7 | 28 | 410 | Through soft armour |
 | 9 mm ball | 40 | 20 | 360 | The usual one |
 | 9 mm hollow point | 55 | 7 | 350 | Bare skin |
-| 9 mm armour piercing | 29 | 38 | 440 | Armour |
+| 9 mm armour piercing | 34 | 28 | 440 | Through soft armour |
 | 9 mm subsonic | 36 | 14 | 300 | Quiet |
-| 5.56 ball | 50 | 29 | 910 | The usual one. A plate carrier stops it |
-| 5.56 green tip | 44 | 37 | 900 | Through a plate carrier |
-| 5.56 armour piercing | 38 | 49 | 955 | Through anything |
-| 5.56 open tip | 66 | 24 | 790 | Bare skin, kicks a little more |
-| .300 Blackout ball | 60 | 26 | 665 | Hits harder than 5.56, kicks more, and loses little in a short barrel |
-| .300 Blackout copper | 55 | 34 | 715 | Through most armour |
+| 5.56 ball | 50 | 29 | 910 | The usual one. A level III plate stops it |
+| 5.56 green tip | 44 | 37 | 900 | Through a level III plate |
+| 5.56 armour piercing | 38 | 49 | 955 | Through all but level IV |
+| 5.56 open tip | 66 | 27 | 790 | Bare skin, kicks a little more |
+| .300 Blackout ball | 60 | 28 | 665 | Hits harder than 5.56, kicks more, and loses little in a short barrel |
+| .300 Blackout copper | 55 | 34 | 715 | Through a level III plate |
 | .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
 
-- **Armour stops its share of a round up to its rating, and wears by what it stopped.** A round
-  that penetrates more goes through: the armour takes only a fifth of its share, and wears by no
-  more. One with less than half the rating is blunt: the armour stops half of the rest as well,
-  and wears only half as much.
+- **Armour goes by the levels of real plates**, decided. It stops everything up to its level. What
+  penetrates more goes through and loses a fifth on the way.
+- **Every hit wears it by a tenth of the damage it would have done**, decided: 60 damage takes 6
+  points, 40 takes 4. That is so whether the round goes through or not. At nothing it is broken.
+- **Plates only cover the side they are on**, front or back, and what is behind them, such as soft
+  armour, is hit by what comes through. What is left stays with each plate, also at home, and used armour is
+  worth less.
 - **Bullets travel.** They take a few steps to cross a room, and do not drop.
 - **The gun matters too.** A long pipe throws a round faster and so through more, a stub pipe
   slower. What is slower than sound is much quieter. A shot is heard 36 m off, a subsonic one 14,
@@ -219,17 +222,46 @@ numbers are a proposal. Armour decides which one wants.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
   that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
 
-| Armour | Covers | Stops | Holds | Rating | Who wears it |
+| Level | Stops, among others | Penetration up to |
+| --- | --- | --- |
+| I | 00 buck | 12 |
+| IIA | 9 mm ball | 20 |
+| II | 9 mm ball from a longer barrel | 22 |
+| IIIA | Slugs, every pistol round but armour piercing | 26 |
+| III | 5.56 ball, .300 Blackout ball, 9 mm armour piercing | 30 |
+| III+ | 5.56 green tip | 40 |
+| IV | 5.56 armour piercing | 50 |
+
+The real standard has no level I and no III+: the first is ours, the second what makers write on their plates.
+
+| Armour | Covers | Level | Points | Pockets | Who wears it |
 | --- | --- | --- | --- | --- | --- |
-| Hard hat | head | 60% | 30 | 12 | Bandits |
-| Helmet | head | 100% | 40 | 22 | Bandits |
-| Combat helmet | head | 100% | 70 | 26 | Raiders |
-| Heavy helmet, with a face shield | head | 100% | 120 | 40 | The heavy raider |
-| Padded jacket | body | 25% | 35 | 12 | Bandits |
-| Soft vest | body | 40% | 40 | 22 | Bandits, raiders |
-| Vest | body | 50% | 45 | 22 | Bandits |
-| Plate carrier | body | 70% | 110 | 32 | Raiders |
-| Heavy suit | body | 80% | 170 | 40 | The heavy raider |
+| Hard hat | head | I | 3 | | Bandits |
+| Helmet | head | IIA | 5 | | Bandits |
+| Combat helmet | head | IIIA | 8 | | Raiders |
+| Heavy helmet, with a face shield | head | III | 14 | | The heavy raider |
+| Padded jacket | body | I | 3 | | Bandits |
+| Soft vest | body | IIA | 8 | | Bandits, raiders |
+| Vest | body | II | 12 | | Bandits |
+| Heavy suit | body | III | 45 | | The heavy raider |
+| Slick carrier | by its plates, none at first | | | 2 x 1 | |
+| Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
+| Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | |
+| Chest rig | nothing | | | 3 x 2 | |
+| Level II, IIIA inserts | one side | II, IIIA | 12, 16 | | |
+| Level III, III+, IV plates | one side | III, III+, IV | 20, 26, 30 | | |
+
+Enemies wear used armour, so what is taken from them has fewer points.
+
+| Bag | Room | Weight |
+| --- | --- | --- |
+| Sling bag | 3 x 3 | 0.5 kg |
+| Day pack | 4 x 4 | 0.8 kg |
+| Backpack | 4 x 5 | 1.2 kg |
+| Hiking pack | 5 x 5 | 2.1 kg |
+| Rucksack | 5 x 6 | 3 kg |
+
+Pockets hold magazines and rounds first when things are picked up, and guns are loaded from there as from the bag.
 
 ### Injuries
 
@@ -506,8 +538,8 @@ rest the pointer on a thing for a second, or right-click it and choose "Details"
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
-- **Armour** has four axes: how much of a hit it stops, its rating, how long it lasts and how light it
-  is. In a raid it says what is left of the one that is worn.
+- **Armour** has four axes: its level, how long it lasts, how light it is, and its pockets. A carrier counts
+  with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
 - **Not for what has not been found yet**, on a body that is still being searched.

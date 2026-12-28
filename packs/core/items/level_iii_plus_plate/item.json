@@ -1,0 +1,9 @@
+{
+  "id": "level_iii_plus_plate",
+  "name": "Level III+ plate",
+  "description": "Harder steel with a coat against splinters. Stops green tip too.",
+  "price": 1100,
+  "tags": ["armour"],
+  "model": "level_iii_plus_plate.vox",
+  "armour": {"level": "III+", "lasts": 26}
+}

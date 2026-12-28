@@ -7,6 +7,22 @@ pub enum Grid {
     Stash,
     /// In the backpack that is worn. Without one there is no room in it.
     Backpack,
+    /// In the pockets of the vest that is worn, if it has any.
+    Vest,
+}
+
+impl Grid {
+    /// What goes along with its owner.
+    pub const CARRIED: [Self; 2] = [Self::Backpack, Self::Vest];
+
+    /// The place of what gives it its room, if it is worn.
+    pub fn given_by(self) -> Option<Slot> {
+        match self {
+            Self::Stash => None,
+            Self::Backpack => Some(Slot::Backpack),
+            Self::Vest => Some(Slot::Vest),
+        }
+    }
 }
 
 /// What a thing can be worn as.

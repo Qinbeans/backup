@@ -5,7 +5,7 @@ mod shooting;
 mod waves;
 
 use crate::enemies::{Around, Blow, Enemy, Kind};
-use crate::health::{Armour, Limb, Medicine};
+use crate::health::{Armour, Medicine, Side};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
 use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
@@ -245,8 +245,9 @@ impl Raid {
                     damage,
                     penetration,
                 } = blow;
-                let wound = player.health.hurt(limb, damage, penetration);
                 let from = enemy.position;
+                let side = Side::hit(player.position - from, command.yaw);
+                let wound = player.health.hurt(limb, side, damage, penetration);
                 events.push(Event::Hurt { from, wound });
             }
         }
@@ -262,13 +263,10 @@ impl Raid {
         events
     }
 
-    /// The player wears this armour from now on, by limb. Where it holds nothing, it stays.
-    pub fn wear(&mut self, armour: [Armour; 4]) {
-        for (limb, armour) in Limb::ALL.into_iter().zip(armour) {
-            if armour.holds > 0 {
-                self.state.player.health.wear(limb, armour);
-            }
-        }
+    /// The player wears this armour from now on, by limb, and these plates in front and behind.
+    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
+        let health = &mut self.state.player.health;
+        (health.armour, health.plates) = (armour, plates);
     }
 
     /// The player has these magazines and loose rounds in the backpack from now on, and these

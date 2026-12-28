@@ -1,0 +1,8 @@
+{
+  "id": "chest_rig",
+  "name": "Chest rig",
+  "description": "Pouches on two straps. It stops nothing, but everything is at hand.",
+  "price": 350,
+  "tags": ["backpack"],
+  "model": "chest_rig.vox"
+}
