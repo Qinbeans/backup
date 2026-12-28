@@ -10,6 +10,7 @@ pub mod cli;
 pub mod config;
 pub mod content;
 pub mod logging;
+pub mod loot;
 #[cfg(feature = "window")]
 pub mod menus;
 pub mod online;

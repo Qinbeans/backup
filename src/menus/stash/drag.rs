@@ -2,12 +2,13 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
-use super::context::{Choice, Context, choose};
+use super::context::{Choice, Context};
 use super::inspect::Inspect;
 use super::layout::{self, Seen, TILE};
-use super::swap::{Deed, Swap};
-use super::work::{self, Task, Work};
+use super::swap::Swap;
+use super::work::{self, Work};
 use crate::logging::events;
+use crate::loot::Deed;
 use crate::menus::input::Input;
 
 /// Seconds for which it says why something was refused.
@@ -83,6 +84,8 @@ pub struct Drag {
     pub work: Option<Work>,
     /// The magazine of a gun that is being changed by hand in a raid.
     pub swap: Option<Swap>,
+    /// What was done in a raid since the last time that this was taken from here.
+    pub deeds: Vec<Deed>,
     /// Why the last thing could not go there, and the seconds for which that is still said.
     refused: Option<(Target, Refusal, f32)>,
     /// What was let go of last.
@@ -276,17 +279,20 @@ impl Drag {
             };
             self.swap = None;
             // Meanwhile a reload that had begun may have changed what there is.
-            let done = deed.carry_out(stash, catalogue).is_ok();
+            let done = self.act(deed, stash, catalogue).is_ok();
             tracing::debug!(event = events::SWAP_DONE, done);
             return done;
         }
         if let Some(work) = &mut self.work {
-            let went = work.update(delta, &self.fixed, stash, catalogue);
-            if went.is_err() {
+            // Nothing else goes on meanwhile.
+            let Some(deed) = work.update(delta) else {
+                return false;
+            };
+            let went = self.act(deed, stash, catalogue).is_ok();
+            if !went {
                 self.work = None;
             }
-            // Nothing else goes on meanwhile.
-            return went == Ok(true);
+            return went;
         }
         if self.selected.is_none() {
             let worn = [Slot::FirstWeapon, Slot::SecondWeapon].map(Place::Worn);
@@ -332,10 +338,10 @@ impl Drag {
             let Some(id) = under.filter(|id| !self.fixed.contains(id)) else {
                 return false;
             };
-            if self.takes_time(Deed::Go(id, Target::Across), stash, catalogue) {
+            if self.takes_time(&Deed::Across(id), stash, catalogue) {
                 return false;
             }
-            let moved = go(id, Target::Across, stash, catalogue);
+            let moved = self.act(Deed::Across(id), stash, catalogue);
             self.go_to(id, stash, catalogue);
             self.refused = moved.err().map(|why| (Target::Across, why, SAID_FOR));
             return moved.is_ok();
@@ -356,7 +362,13 @@ impl Drag {
             held.by = (held.by.1, held.by.0);
         }
         let target = self.target(input.pointer, held, stash, catalogue);
-        held.over = target.map(|to| (to, go(held.id, to, &mut stash.clone(), catalogue)));
+        held.over = target.map(|to| {
+            let deed = moves(held.id, to, stash, catalogue);
+            (
+                to,
+                deed.carry_out(&self.fixed, &mut stash.clone(), catalogue),
+            )
+        });
         self.held = Some(held);
         if input.holding {
             return false;
@@ -374,14 +386,15 @@ impl Drag {
         if let Target::Thing(to) = to
             && work::is_loose(held.id, stash, catalogue)
         {
-            let from = held.id;
-            return self.work_on(Task::Fill { from, to }, stash, catalogue);
+            let (from, most) = (held.id, u16::MAX);
+            return self.work_on(Deed::Fill { from, to, most }, stash, catalogue);
         }
-        if self.takes_time(Deed::Go(held.id, to), stash, catalogue) {
+        let deed = moves(held.id, to, stash, catalogue);
+        if self.takes_time(&deed, stash, catalogue) {
             return false;
         }
         let before = stash.get(held.id).map(|packed| packed.place);
-        if go(held.id, to, stash, catalogue).is_err() {
+        if self.act(deed, stash, catalogue).is_err() {
             return false;
         }
         if let Target::Thing(gun) = to {
@@ -398,24 +411,57 @@ impl Drag {
     }
 
     /// Move rounds: at home all at once, and in a raid into magazines one after another.
-    fn work_on(&mut self, task: Task, stash: &mut Stash, catalogue: &Catalogue) -> bool {
-        let work = Work::new(task.clone());
-        if self.in_raid && work::is_magazine(work.on(), stash, catalogue) {
+    fn work_on(&mut self, deed: Deed, stash: &mut Stash, catalogue: &Catalogue) -> bool {
+        let work = Work::new(deed.clone());
+        let is_magazine = |id| work::is_magazine(id, stash, catalogue);
+        if self.in_raid && work.on().is_some_and(is_magazine) {
             self.work = Some(work);
             return false;
         }
-        let done = task.whole(&self.fixed, stash, catalogue);
+        let done = self.act(deed, stash, catalogue);
         self.refused = done.err().map(|why| (Target::Across, why, SAID_FOR));
         done.is_ok()
     }
 
+    /// What is not there any more, as somebody else took it, can not be held or worked on.
+    pub fn forget(&mut self, stash: &Stash) {
+        let is_there = |id: Id| stash.get(id).is_some();
+        self.held = self.held.filter(|held| is_there(held.id));
+        self.selected = self.selected.filter(|id| is_there(*id));
+        let asked = |subject: &Subject| match *subject {
+            Subject::Thing(id) | Subject::Place(id, _) => is_there(id),
+        };
+        self.asked = self.asked.filter(asked);
+        self.context.take_if(|context| !is_there(context.id));
+        self.uses = self.uses.filter(|id| is_there(*id));
+        let is_worked_on = |work: &mut Work| !work.on().is_some_and(is_there);
+        self.work.take_if(is_worked_on);
+        self.swap
+            .take_if(|swap| !swap.changes.iter().all(|change| is_there(change.gun)));
+    }
+
+    /// Do it, and remember it for whoever runs the raid.
+    pub fn act(
+        &mut self,
+        deed: Deed,
+        stash: &mut Stash,
+        catalogue: &Catalogue,
+    ) -> Result<(), Refusal> {
+        deed.carry_out(&self.fixed, stash, catalogue)?;
+        if self.in_raid {
+            self.deeds.push(deed);
+        }
+        Ok(())
+    }
+
     /// In a raid the magazine of a gun is not changed at once. Returns whether that is what
     /// this does, and has begun.
-    fn takes_time(&mut self, deed: Deed, stash: &Stash, catalogue: &Catalogue) -> bool {
+    fn takes_time(&mut self, deed: &Deed, stash: &Stash, catalogue: &Catalogue) -> bool {
         if !self.in_raid {
             return false;
         }
-        let Some(swap) = Swap::new(deed, stash, catalogue) else {
+        let swap = Swap::new(deed.clone(), &self.fixed, stash, catalogue);
+        let Some(swap) = swap else {
             return false;
         };
         self.selected = swap.changes.last().map(|change| change.gun);
@@ -437,15 +483,20 @@ impl Drag {
                 }
             }
             Choice::Inspect => self.inspected = Some(Inspect::new(id)),
-            Choice::Load(kind) => return self.work_on(Task::Load { kind, to: id }, stash, all),
-            Choice::Unload => return self.work_on(Task::Unload(id), stash, all),
             _ => {}
         }
-        if self.takes_time(Deed::Choose(choice.clone(), id), stash, all) {
+        let Some(deed) = choice.deed(id) else {
+            self.go_to(id, stash, all);
+            return false;
+        };
+        if matches!(choice, Choice::Load(_) | Choice::Unload) {
+            return self.work_on(deed, stash, all);
+        }
+        if self.takes_time(&deed, stash, all) {
             return false;
         }
         let kind = stash.get(id).map(|packed| packed.item.kind.clone());
-        if let Err(why) = choose(&choice, id, stash, all) {
+        if let Err(why) = self.act(deed, stash, all) {
             self.refused = Some((Target::Across, why, SAID_FOR));
             return false;
         }
@@ -457,10 +508,7 @@ impl Drag {
             self.selected = Some(gun);
         }
         self.go_to(id, stash, all);
-        !matches!(
-            choice,
-            Choice::Use | Choice::Look | Choice::Details | Choice::Others | Choice::Inspect
-        )
+        true
     }
 
     /// What the player has just chosen to use.
@@ -528,15 +576,18 @@ pub fn has_places(id: Id, stash: &Stash, catalogue: &Catalogue) -> bool {
     kind.is_some_and(|kind| !kind.mounts.is_empty())
 }
 
-pub fn go(id: Id, to: Target, stash: &mut Stash, catalogue: &Catalogue) -> Result<(), Refusal> {
+/// What it is to let go of something there.
+fn moves(id: Id, to: Target, stash: &Stash, catalogue: &Catalogue) -> Deed {
     match to {
-        Target::Thing(to) if work::is_loose(id, stash, catalogue) => {
-            stash.fill(id, to, u16::MAX, catalogue).map(|_| ())
-        }
-        Target::Thing(gun) => stash.fit(id, gun, catalogue),
-        Target::Place(place @ Place::Fitted { .. }) => stash.fit_at(id, place, catalogue),
-        Target::Place(place) => stash.put(id, place, catalogue),
-        Target::Across => stash.quick_move(id, catalogue),
+        Target::Thing(to) if work::is_loose(id, stash, catalogue) => Deed::Fill {
+            from: id,
+            to,
+            most: u16::MAX,
+        },
+        Target::Thing(on) => Deed::Fit { id, on },
+        Target::Place(place @ Place::Fitted { .. }) => Deed::FitAt { id, place },
+        Target::Place(place) => Deed::Put { id, place },
+        Target::Across => Deed::Across(id),
     }
 }
 

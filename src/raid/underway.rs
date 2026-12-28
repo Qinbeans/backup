@@ -3,12 +3,14 @@
 
 use std::ops::Deref;
 
-use backup_recording::{Ending, Gun, Recorded};
-use backup_sim::health::{Armour, Medicine};
-use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
-use backup_sim::protocol::{Commands, Told};
+use backup_recording::{Ending, Recorded};
+use backup_sim::health::Armour;
+use backup_sim::player::{KINDS, Magazine};
+use backup_sim::protocol::{Change, Commands, Told};
 use backup_sim::raid::Raid;
 
+use crate::content::kit::Gun;
+use crate::loot::Rules;
 use crate::online::live::Live;
 
 pub enum Underway {
@@ -23,6 +25,20 @@ impl Deref for Underway {
         match self {
             Self::Alone(raid) => raid,
             Self::Together(raid) => raid,
+        }
+    }
+}
+
+/// Of a raid with others, the server tells its own rules.
+impl Rules for Underway {
+    fn raid(&self) -> &Raid {
+        self
+    }
+
+    fn change(&mut self, who: u8, change: Change, gun: Option<&Gun>) -> bool {
+        match self {
+            Self::Alone(raid) => raid.as_mut().change(who, change, gun),
+            Self::Together(_) => false,
         }
     }
 }
@@ -66,14 +82,6 @@ impl Underway {
         }
     }
 
-    /// Use one of this kind. Returns whether they begin to.
-    pub fn treat(&mut self, kind: &str, medicine: Medicine) -> bool {
-        match self {
-            Self::Alone(raid) => raid.treat(medicine),
-            Self::Together(live) => live.treat(kind, medicine),
-        }
-    }
-
     /// Its end, once, as it is written down.
     pub fn finish(&mut self) -> Option<(Vec<u8>, Ending)> {
         match self {
@@ -98,16 +106,8 @@ impl Underway {
         self.alone(|raid| raid.restock(magazines, shells, inside));
     }
 
-    pub fn carry(&mut self, place: u8, carried: Option<(Gun, Weapon, Loaded)>) {
-        self.alone(|raid| raid.carry(place, carried));
-    }
-
     pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
         self.alone(|raid| raid.wear(armour, plates));
-    }
-
-    pub fn burden(&mut self, grams: u32) {
-        self.alone(|raid| raid.burden(grams));
     }
 
     pub fn search(&mut self, who: Option<u8>) {

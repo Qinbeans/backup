@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Slot, Stash};
 
 use super::drag::has_places;
 use super::layout::{self, Area};
 use super::pictures::Shown;
 use super::work;
 use crate::content::placeholders;
+use crate::loot::Deed;
 use crate::menus::fits::has_place;
 
 const ROW: f32 = 12.0;
@@ -219,27 +220,29 @@ fn beside(point: (f32, f32), width: f32, high: f32) -> (f32, f32) {
     (if right <= furthest { right } else { left }, lowest)
 }
 
-/// Do it, unless it is something that only the raid can do.
-pub fn choose(
-    choice: &Choice,
-    id: Id,
-    stash: &mut Stash,
-    catalogue: &Catalogue,
-) -> Result<(), Refusal> {
-    match choice {
-        Choice::Use
-        | Choice::Look
-        | Choice::Details
-        | Choice::Others
-        | Choice::Inspect
-        | Choice::Load(_)
-        | Choice::Unload
-        | Choice::Discard => Ok(()),
-        Choice::DiscardForGood => stash.throw_away(id, catalogue),
-        Choice::Across => stash.quick_move(id, catalogue),
-        Choice::Pack => stash.stow(id, catalogue),
-        Choice::Flip => stash.flip(id, catalogue),
-        Choice::Fit(gun) => stash.fit(id, *gun, catalogue),
+impl Choice {
+    /// What it does with a thing, if it does anything.
+    pub fn deed(&self, id: Id) -> Option<Deed> {
+        let most = u16::MAX;
+        Some(match self {
+            Self::Use
+            | Self::Look
+            | Self::Details
+            | Self::Others
+            | Self::Inspect
+            | Self::Discard => return None,
+            Self::Load(kind) => Deed::Load {
+                kind: kind.clone(),
+                to: id,
+                most,
+            },
+            Self::Unload => Deed::Unload { id, most },
+            Self::DiscardForGood => Deed::ThrowAway(id),
+            Self::Across => Deed::Across(id),
+            Self::Pack => Deed::Pack(id),
+            Self::Flip => Deed::Flip(id),
+            Self::Fit(gun) => Deed::Fit { id, on: *gun },
+        })
     }
 }
 

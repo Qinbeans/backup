@@ -49,9 +49,9 @@ pub struct Packed {
 /// Everything a player owns, each in its place. Nothing ever overlaps.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stash {
-    size: Size,
+    pub(super) size: Size,
     pub(super) things: BTreeMap<Id, Packed>,
-    next: Id,
+    pub(super) next: Id,
 }
 
 impl Stash {

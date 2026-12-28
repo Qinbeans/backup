@@ -1,0 +1,338 @@
+//! Things that belong to nobody: on a body, in a car, or on the floor. What is on a body and in a
+//! container goes by chance, and is the same for the same raid.
+
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+
+use anyhow::{Context, Result, bail};
+use backup_sim::health::Health;
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Slot, Stash};
+use serde::{Deserialize, Serialize};
+
+use super::inside::{Inside, Insides};
+use crate::content::pack::{Carried, Container, Npc, SIDES};
+use crate::content::placeholders;
+use crate::storage::keeping::ROOM;
+
+/// How full the gun of somebody dead is, at least, in percent.
+const LEFT_IN: u64 = 30;
+
+/// Whose things are in front of a player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Where {
+    /// By its number among the enemies, and how many had that before it.
+    Body(u8, u16),
+    /// Another player who is dead, by their number.
+    Friend(u8),
+    /// What was put down at a place, by its number.
+    Floor(u16),
+    /// By its number in the level.
+    Container(u16),
+}
+
+#[derive(Debug)]
+pub struct Pile {
+    pub things: Stash,
+    /// What of it the others were told.
+    pub told: Stash,
+    pub unknown: BTreeSet<Id>,
+    /// What can be seen on its model, and the part that shows it.
+    pub seen: Vec<(Id, String)>,
+    /// What a dead player had on.
+    pub worn: Vec<(Slot, Id)>,
+    /// What is written over it.
+    pub title: String,
+}
+
+/// What there can be, and where: out of `all` that it can have, this `loot` is there. `of` is
+/// whose body it is.
+struct Has<'a> {
+    loot: Vec<&'a Carried>,
+    all: Vec<&'a Carried>,
+    of: Option<(&'a Npc, &'a Health)>,
+    chance: u64,
+}
+
+impl Pile {
+    /// Things there have numbers from `next` on.
+    pub fn empty(title: &str, next: Id) -> Self {
+        Self {
+            things: Stash::numbered(ROOM, next),
+            told: Stash::new(ROOM),
+            unknown: BTreeSet::new(),
+            seen: Vec::new(),
+            worn: Vec::new(),
+            title: title.into(),
+        }
+    }
+
+    /// There is nothing new about it.
+    pub fn told(self) -> Self {
+        let told = self.things.clone();
+        Self { told, ..self }
+    }
+
+    /// A body that has not been searched yet. Broken armour is not worth finding.
+    pub fn body(
+        npc: &Npc,
+        health: &Health,
+        chance: u64,
+        next: Id,
+        (insides, catalogue): (&mut Insides, &Catalogue),
+    ) -> Result<Self> {
+        let has = Has {
+            loot: npc.loot(chance).collect(),
+            all: npc.things().collect(),
+            of: Some((npc, health)),
+            chance,
+        };
+        let mut pile = Self::empty("On the body", next);
+        pile.fill(&has, insides, catalogue)?;
+        Ok(pile)
+    }
+
+    /// A container that nobody has opened yet.
+    pub fn container(
+        one: &Container,
+        chance: u64,
+        next: Id,
+        (insides, catalogue): (&mut Insides, &Catalogue),
+    ) -> Result<Self> {
+        let has = Has {
+            loot: one.loot(chance).collect(),
+            all: one.things.iter().collect(),
+            of: None,
+            chance,
+        };
+        let mut pile = Self::empty(&one.says, next);
+        pile.fill(&has, insides, catalogue)?;
+        Ok(pile)
+    }
+
+    fn fill(&mut self, has: &Has, insides: &mut Insides, catalogue: &Catalogue) -> Result<()> {
+        let Has {
+            loot,
+            all,
+            of,
+            chance,
+        } = has;
+        let (of, chance) = (*of, *chance);
+        let covers = of.map_or_else(|| Ok(Vec::new()), |(npc, _)| npc.covers())?;
+        let loot = loot
+            .iter()
+            .map(|thing| Ok((placeholders::kind(&thing.item)?, *thing)));
+        let mut loot = loot.collect::<Result<Vec<_>>>()?;
+        // The largest first, or small things would take the room of a long gun.
+        loot.sort_by_key(|(kind, _)| {
+            let size = catalogue.size(&catalogue.new_item(kind));
+            Reverse(size.map(|size| u16::from(size.wide) * u16::from(size.high)))
+        });
+        for (kind, thing) in loot {
+            let part = thing.part.as_deref();
+            let worn_by = of.filter(|(npc, _)| npc.wears(thing));
+            let covered = covers.iter().find(|(_, own)| Some(*own) == part);
+            let covered = covered.zip(of);
+            let covered =
+                covered.map(|((region, _), (_, health))| health.armour[*region as usize].holds);
+            if covered == Some(0) {
+                continue;
+            }
+            let mut item = catalogue.new_item(kind);
+            if catalogue.lasts(&item).is_some() {
+                item.count = covered.unwrap_or(thing.left(item.count));
+            } else if item.count > 0 {
+                let chance = chance ^ u64::from(self.things.things().count() as u32) << 16;
+                item.count = thing.count(item.count, chance);
+            }
+            let id = match self.things.add_anywhere(&item, Grid::Stash, catalogue) {
+                Ok(id) => id,
+                // They hold what they hold.
+                Err(_) if of.is_none() => continue,
+                Err(_) => bail!("there is no room on the body for {kind}"),
+            };
+            let mut parts = placeholders::comes_with(kind)?;
+            parts.remove(placeholders::MAGAZINE);
+            for (place, on) in &thing.fitted {
+                parts.insert(place.clone(), placeholders::kind(on)?);
+            }
+            for (place, on) in &parts {
+                let mut on = catalogue.new_item(on);
+                if catalogue.lasts(&on).is_some() {
+                    let side = SIDES.iter().position(|side| side == place);
+                    let worn = side.zip(worn_by);
+                    let worn = worn.map(|(side, (_, health))| health.plates[side].holds);
+                    on.count = worn.unwrap_or(thing.left(on.count));
+                    if on.count == 0 {
+                        continue;
+                    }
+                }
+                placeholders::fit_item(&mut self.things, id, place, on, catalogue)?;
+            }
+            // What suits it with these parts on it.
+            let fed_by = self.things.fed_by(id, catalogue);
+            if placeholders::usual_magazine(kind).is_some() {
+                // Of the same kind as the others that they had, if they had any.
+                let mut own = all.iter().filter_map(|thing| {
+                    let kind = placeholders::kind(&thing.item).ok()?;
+                    fed_by.contains(&kind).then_some(kind)
+                });
+                let first = fed_by.first().copied();
+                let kind = own.next().or(first).context("nothing feeds it")?;
+                let percent = LEFT_IN + chance % (101 - LEFT_IN);
+                let full = catalogue.new_item(kind);
+                let left = u64::from(full.count) * percent / 100;
+                let magazine = Item {
+                    count: left as u16,
+                    ..full
+                };
+                self.things.set_magazine(id, Some(magazine), catalogue);
+            } else if placeholders::weapons().any(|gun| gun == kind) {
+                let percent = LEFT_IN + chance % (101 - LEFT_IN);
+                insides.insert(id, Inside::Percent(percent as u8));
+            }
+            self.unknown.insert(id);
+            self.seen.extend(part.map(|part| (id, part.to_owned())));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::health::Armour;
+
+    use super::*;
+    use crate::content::cast::Cast;
+    use crate::content::pack::Raid;
+    use crate::storage::stash::Locker;
+
+    fn holds(head: u16, torso: u16) -> Health {
+        let armour = |holds| Armour { holds, rating: 22 };
+        let none = Armour::default();
+        Health::new(Health::PERSON, [armour(head), armour(torso), none, none])
+    }
+
+    fn body(npc: &Npc, health: &Health, chance: u64) -> Pile {
+        let catalogue = placeholders::catalogue().unwrap();
+        let all = (&mut Insides::new(), &catalogue);
+        Pile::body(npc, health, chance, 1, all).unwrap()
+    }
+
+    fn kinds(pile: &Pile) -> Vec<(String, u16)> {
+        let there = pile.things.things();
+        let there = there.map(|(_, packed)| (packed.item.kind.clone(), packed.item.count));
+        there.collect()
+    }
+
+    fn has(pile: &Pile, name: &str) -> Option<Id> {
+        let mut things = pile.things.things();
+        let kind = format!("placeholder:{name}");
+        Some(things.find(|(_, packed)| packed.item.kind == kind)?.0)
+    }
+
+    #[test]
+    fn there_is_room_on_every_body_for_all_that_it_has() {
+        let casts = ["factory", "forest", "dam", "moor"].map(|id| {
+            let raid = Raid::load(id).unwrap();
+            Cast::of_raid(&raid, 0, 1).unwrap()
+        });
+        let npcs = || casts.iter().flat_map(|cast| &cast.npcs);
+        let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
+        let all = [
+            "bandit_a",
+            "bandit_b",
+            "bandit_c",
+            "breaker_a",
+            "breaker_b",
+            "crawler",
+            "gunner_a",
+            "gunner_b",
+            "hind",
+            "hunter",
+            "raider_a",
+            "raider_b",
+            "raider_c",
+            "sniper",
+            "stag",
+            "welder",
+            "worker_a",
+            "worker_b",
+        ];
+        assert_eq!(ids, BTreeSet::from(all));
+        for npc in npcs() {
+            body(&npc.clone().with_everything(), &holds(1, 1), 0);
+        }
+    }
+
+    /// However much there is by chance, it is no mistake, and the same for the same raid.
+    #[test]
+    fn a_container_has_what_there_is_room_for() {
+        let catalogue = placeholders::catalogue().unwrap();
+        for id in ["car", "van", "lorry"] {
+            let one = Container::load(id).unwrap();
+            let filled = |chance| {
+                let all = (&mut Insides::new(), &catalogue);
+                let pile = Pile::container(&one, chance, 1, all).unwrap();
+                assert!(pile.seen.is_empty(), "it has no model that shows it");
+                kinds(&pile)
+            };
+            let all: BTreeSet<_> = (0..400).map(filled).collect();
+            assert!(all.contains(&Vec::new()) && all.len() > 8, "{id}");
+            assert_eq!(filled(5), filled(5));
+            // Even with all of it, and then the rest is left out.
+            let things: Vec<_> = one.things.iter().chain(&one.things).collect();
+            let has = Has {
+                loot: things.clone(),
+                all: things,
+                of: None,
+                chance: 1,
+            };
+            let mut pile = Pile::empty("", 1);
+            pile.fill(&has, &mut Insides::new(), &catalogue).unwrap();
+            assert!(kinds(&pile).len() > 8, "{id}");
+        }
+    }
+
+    #[test]
+    fn somebody_new_with_the_same_number_has_things_of_their_own() {
+        let npc = Npc::load("hunter").unwrap();
+        let of = |before| kinds(&body(&npc, &holds(0, 0), Npc::chance((152, before), 3)));
+        let all: BTreeSet<_> = (0..6).map(of).collect();
+        assert!(all.len() > 1, "not all the same");
+        assert!(all.iter().all(|there| !there.is_empty()));
+        // The first with a number has what it always had.
+        assert_eq!(Npc::chance((3, 0), 7), 7 ^ 3 << 32);
+    }
+
+    #[test]
+    fn armour_is_as_it_was_on_them_and_broken_it_is_not_there() {
+        let npc = Npc::load("bandit_a").unwrap().with_everything();
+        let there = body(&npc, &holds(0, 45), 0);
+        assert_eq!(has(&there, "helmet"), None);
+        let vest = there.things.get(has(&there, "vest").unwrap()).unwrap();
+        assert_eq!(vest.item.count, 45);
+        assert!(there.seen.iter().any(|(_, part)| part == "vest"));
+    }
+
+    #[test]
+    fn raiders_have_guns_with_everything_on_them() {
+        for id in ["raider_a", "raider_b"] {
+            let npc = Npc::load(id).unwrap().with_everything();
+            let there = body(&npc, &holds(9, 9), 0);
+            let gun = has(&there, "smg9").unwrap();
+            let mut model = Locker::unsaved().unwrap();
+            model.stash = there.things;
+            assert_eq!(model.gun(gun), npc.gun().unwrap());
+        }
+    }
+
+    #[test]
+    fn a_raider_now_and_then_has_a_saba_and_there_is_room_for_all_of_it() {
+        let npc = Npc::load("raider_a").unwrap();
+        let has_one = |seed: &u64| npc.loot(*seed).any(|thing| thing.item == "core:saba");
+        let with = (0..1000).filter(has_one).count();
+        assert!((20..120).contains(&with), "{with} of 1000");
+        let there = body(&npc.with_everything(), &holds(9, 9), 0);
+        assert!(has(&there, "saba").is_some() && has(&there, "saba_magazine").is_some());
+    }
+}

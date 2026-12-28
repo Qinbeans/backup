@@ -486,7 +486,7 @@ impl Menu {
         let maps = maps::open()?;
         let map = maps.iter().position(|map| map.id == begins.map);
         let map = map.context("there is no such map")?;
-        let pack = live::pack::packed(&begins.things)?;
+        let pack = live::pack::taken(begins.me, &begins.things)?;
         let screen = Screen::Loading(map, begins.chance as usize);
         let others = (0..).zip(&begins.players);
         let others = others.filter(|(who, _)| *who != begins.me);
