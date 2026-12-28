@@ -8,9 +8,7 @@ use crate::content::kit;
 use crate::content::models::{Piece, Shape};
 use crate::content::pack::{Dot, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
-
-/// The edge of a voxel, in metres: the scale of all guns.
-pub const VOXEL: f32 = 0.0025;
+pub use crate::render::voxel::VOXEL;
 
 pub struct Planned {
     pub name: String,

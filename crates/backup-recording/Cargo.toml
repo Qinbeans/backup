@@ -1,0 +1,10 @@
+[package]
+name = "backup-recording"
+description = "Raids of Backup written down, to play them again exactly as they were"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+backup-sim = { path = "../backup-sim" }

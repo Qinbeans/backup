@@ -1,6 +1,3 @@
-use anyhow::Result;
-use beam::{Mesh, MeshData};
-
 use super::Tile;
 
 /// What beam wants to know about a mesh, in the lists it wants it in.
@@ -70,8 +67,9 @@ impl MeshArrays {
         self
     }
 
-    pub fn upload(&self) -> Result<Mesh> {
-        Ok(beam::upload_mesh(&MeshData {
+    #[cfg(feature = "window")]
+    pub fn upload(&self) -> anyhow::Result<beam::Mesh> {
+        Ok(beam::upload_mesh(&beam::MeshData {
             vertices: &self.vertices,
             indices: Some(&self.indices),
             normals: None,

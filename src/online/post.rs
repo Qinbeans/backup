@@ -1,0 +1,242 @@
+//! What the game says, without ever waiting for an answer.
+//!
+//! Two threads do the rest. One only writes files, and so is always quick: what it has been
+//! told is safe. The other talks to the server, which can take as long as it likes.
+
+use std::path::Path;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::{Builder, JoinHandle};
+
+use anyhow::Result;
+use backup_recording::Ending;
+use backup_sim::character::Character;
+use backup_sim::stash::Place as At;
+use uuid::Uuid;
+
+use super::book::Place;
+use super::messages::{Data, End, Start, Ticket};
+use super::sender::{self, Word};
+use super::server::Server;
+use super::things::{Person, things};
+use super::waiting::{Raid, Waiting};
+use super::{address, book};
+use crate::logging::events;
+use crate::storage::file;
+use crate::storage::stash::Locker;
+
+enum Said {
+    Has(Data),
+    Began(Uuid, Start),
+    Over {
+        raid: Uuid,
+        end: End,
+        recording: Vec<u8>,
+    },
+    /// Nothing more comes.
+    Stop,
+}
+
+/// For whoever has something to say. Cloning it is cheap. Without a server, it does nothing.
+#[derive(Clone, Default)]
+pub struct Online(Option<Inside>);
+
+#[derive(Clone)]
+struct Inside {
+    say: Sender<Said>,
+    ticket: Arc<Mutex<Option<Ticket>>>,
+}
+
+/// Keeps what is said, for as long as the game runs. When dropped, everything is in files.
+#[must_use = "nothing is kept when this is dropped"]
+#[derive(Default)]
+pub struct Keeper {
+    online: Online,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Drop for Keeper {
+    fn drop(&mut self) {
+        if let Some(Inside { say, .. }) = &self.online.0 {
+            // If nobody listens, there is nothing to wait for either.
+            let _ = say.send(Said::Stop);
+        }
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Keeper {
+    /// Talk to the server that the game was built for, if there is one. `folder` is where the
+    /// player's files are. This is not worth not playing for, so if it fails it is only logged.
+    pub fn open(folder: &Path) -> Self {
+        let Some(address) = address::ADDRESS else {
+            return Self::default();
+        };
+        Self::start(address, folder).unwrap_or_else(|error| {
+            file::failed(&error);
+            Self::default()
+        })
+    }
+
+    fn start(address: &str, folder: &Path) -> Result<Self> {
+        let waiting = Waiting::new(folder.join("raids"));
+        let ticket = Arc::default();
+        let sender = sender::Sender {
+            server: Server::new(address, folder.join("account.json")),
+            waiting: waiting.clone(),
+            ticket: Arc::clone(&ticket),
+            has: None,
+            began: None,
+            differs: None,
+        };
+        let (tell, words) = channel();
+        // Nobody waits for this one. Whatever it was doing is still in a file the next time.
+        let name = |name: &str| Builder::new().name(name.into());
+        name("online").spawn(move || sender.run(&words))?;
+        let (say, said) = channel();
+        let thread = name("raids").spawn(move || {
+            let mut began: Option<(Uuid, Start)> = None;
+            for said in said {
+                let word = match said {
+                    Said::Has(data) => Word::Has(data),
+                    Said::Began(raid, start) => {
+                        began = Some((raid, start.clone()));
+                        Word::Began(raid, start)
+                    }
+                    Said::Over {
+                        raid,
+                        end,
+                        recording,
+                    } => {
+                        let Some((_, start)) = began.take().filter(|(id, _)| *id == raid) else {
+                            continue;
+                        };
+                        let bytes = recording.len();
+                        let kept = waiting.keep(&Raid { raid, start, end }, &recording);
+                        match kept {
+                            Ok(()) => tracing::info!(event = events::RAID_KEPT, id = %raid, bytes),
+                            Err(error) => file::failed(&error),
+                        }
+                        Word::Kept
+                    }
+                    Said::Stop => return,
+                };
+                // The files are written, whoever else listens.
+                let _ = tell.send(word);
+            }
+        })?;
+        Ok(Self {
+            online: Online(Some(Inside { say, ticket })),
+            thread: Some(thread),
+        })
+    }
+
+    pub fn online(&self) -> Online {
+        self.online.clone()
+    }
+}
+
+/// A raid that is about to begin, and what the player has before it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Going {
+    pub raid: Uuid,
+    pub data: Data,
+}
+
+/// Everything that the player has now.
+fn data(locker: &Locker, character: &Character) -> Data {
+    Data {
+        money: locker.money,
+        things: things(locker, |_| true),
+        person: Person::of(character),
+    }
+}
+
+/// The hash of the pack, worked out once.
+pub fn pack() -> Result<u64> {
+    static PACK: OnceLock<u64> = OnceLock::new();
+    if let Some(pack) = PACK.get() {
+        return Ok(*pack);
+    }
+    let pack = book::numbers()?;
+    Ok(*PACK.get_or_init(|| pack))
+}
+
+/// Tells of one raid.
+pub struct Report {
+    online: Online,
+    raid: Uuid,
+    /// Until it has been said.
+    start: Option<Start>,
+}
+
+impl Report {
+    pub fn new(online: Online, going: Going, place: Place) -> Self {
+        let Going { raid, data } = going;
+        let Place { map, seed, chance } = place;
+        let start = Some(Start {
+            map: map.into(),
+            seed,
+            chance,
+            data,
+        });
+        Self {
+            online,
+            raid,
+            start,
+        }
+    }
+
+    /// It begins. Returns its id.
+    pub fn began(&mut self) -> Uuid {
+        if let Some(start) = self.start.take() {
+            self.online.say(|| Said::Began(self.raid, start));
+        }
+        self.raid
+    }
+
+    /// It is over. `pack` is what comes out of it.
+    pub fn over(&self, (recording, ending): (Vec<u8>, Ending), pack: Option<&Locker>) {
+        let things = pack.map_or_else(Vec::new, |pack| things(pack, At::goes_along));
+        let end = End {
+            outcome: ending.outcome.into(),
+            kills: ending.kills,
+            health: ending.health,
+            things,
+        };
+        let raid = self.raid;
+        self.online.say(|| Said::Over {
+            raid,
+            end,
+            recording,
+        });
+    }
+}
+
+impl Online {
+    /// The next raid, if one has been handed out. Only once each.
+    pub fn ticket(&self) -> Option<Ticket> {
+        // The other thread holds it no longer than it takes to put one there.
+        self.0.as_ref()?.ticket.lock().ok()?.take()
+    }
+
+    fn say(&self, said: impl FnOnce() -> Said) {
+        if let Some(Inside { say, .. }) = &self.0 {
+            // There is nobody to tell if that thread has gone.
+            let _ = say.send(said());
+        }
+    }
+
+    /// The player goes into this raid. None if nobody wants to know.
+    pub fn going(&self, raid: Uuid, locker: &Locker, character: &Character) -> Option<Going> {
+        let data = self.0.as_ref().map(|_| data(locker, character))?;
+        Some(Going { raid, data })
+    }
+
+    /// The player has this now.
+    pub fn has(&self, locker: &Locker, character: &Character) {
+        self.say(|| Said::Has(data(locker, character)));
+    }
+}

@@ -8,7 +8,7 @@ use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
 use super::models::Shape;
 use super::pack;
-use crate::render::hands::VOXEL;
+use crate::render::voxel::VOXEL;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Kit {

@@ -75,3 +75,15 @@ pub const THING_SOLD: &str = "thing_sold";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";
+
+/// The server answers, or no longer does.
+pub const SERVER_REACHED: &str = "server_reached";
+pub const SERVER_LOST: &str = "server_lost";
+/// A raid that is over was written to a file, to be sent.
+pub const RAID_KEPT: &str = "raid_kept";
+/// What became of it: `state`.
+pub const RAID_ANSWERED: &str = "raid_answered";
+/// It cannot be sent, and `why`. Its file is still there.
+pub const RAID_SET_ASIDE: &str = "raid_set_aside";
+/// The server knows of other things than there are here: `more` and `less`. Nothing is changed.
+pub const DATA_DIFFERS: &str = "data_differs";

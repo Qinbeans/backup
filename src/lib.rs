@@ -1,13 +1,22 @@
 //! Backup: shows the rules in `backup-sim` through the beam engine, and feeds them input.
+//!
+//! Without the feature `window`, only what needs no engine is there: what is in the game, and
+//! how it is kept.
 
+#[cfg(feature = "window")]
 pub mod audio;
+#[cfg(feature = "window")]
 pub mod cli;
 pub mod config;
 pub mod content;
 pub mod logging;
+#[cfg(feature = "window")]
 pub mod menus;
+pub mod online;
+#[cfg(feature = "window")]
 pub mod raid;
 pub mod render;
+#[cfg(feature = "window")]
 pub mod stage;
 pub mod storage;
 pub mod utils;

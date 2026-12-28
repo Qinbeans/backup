@@ -1,0 +1,348 @@
+//! What somebody owns, as it is sent.
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result, anyhow, ensure};
+use backup_sim::character::{Character, Record, Stat, Stats};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash};
+use serde::{Deserialize, Serialize};
+
+use crate::content::placeholders::{self, Loads};
+use crate::storage::stash::Locker;
+
+/// The most things that anybody has at once. There are not even as many tiles.
+const MOST: usize = 256;
+
+/// One thing with everything that is on it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thing {
+    pub kind: String,
+    /// How many rounds it is or holds.
+    #[serde(default)]
+    pub count: u16,
+    pub at: At,
+    /// By the names of the places on it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub on: BTreeMap<String, Part>,
+}
+
+/// Something that is on another thing.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub kind: String,
+    #[serde(default)]
+    pub count: u16,
+}
+
+/// Where it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum At {
+    Stash {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
+    Backpack {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
+    /// By its number in `Slot::ALL`.
+    Worn {
+        slot: u8,
+    },
+}
+
+impl At {
+    /// None for what is on another thing.
+    fn of(place: Place) -> Option<Self> {
+        Some(match place {
+            Place::Tiles { grid, x, y, turned } => match grid {
+                Grid::Stash => Self::Stash { x, y, turned },
+                Grid::Backpack => Self::Backpack { x, y, turned },
+            },
+            Place::Worn(slot) => Self::Worn {
+                slot: Slot::ALL.iter().position(|s| *s == slot)? as u8,
+            },
+            Place::Fitted { .. } => return None,
+        })
+    }
+
+    fn place(self) -> Option<Place> {
+        let tiles = |grid, x, y, turned| Some(Place::Tiles { grid, x, y, turned });
+        match self {
+            Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
+            Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
+            Self::Worn { slot } => Slot::ALL.get(usize::from(slot)).copied().map(Place::Worn),
+        }
+    }
+
+    /// Whether it goes into a raid with its owner.
+    pub fn goes_along(self) -> bool {
+        self.place().is_some_and(Place::goes_along)
+    }
+}
+
+/// Everything in it that `there` says.
+pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
+    let Locker {
+        stash, catalogue, ..
+    } = locker;
+    let things = stash.things().filter(|(_, packed)| there(packed.place));
+    let things = things.filter_map(|(id, packed)| {
+        let mounts = &catalogue.kind(&packed.item)?.mounts;
+        let on = stash.fitted(id).filter_map(|(at, _, on)| {
+            let part = Part {
+                kind: on.item.kind.clone(),
+                count: on.item.count,
+            };
+            Some((mounts.get(usize::from(at))?.name.clone(), part))
+        });
+        Some(Thing {
+            kind: packed.item.kind.clone(),
+            count: packed.item.count,
+            at: At::of(packed.place)?,
+            on: on.collect(),
+        })
+    });
+    things.collect()
+}
+
+/// How much there is of everything, wherever it is and whatever it is on. Magazines count by
+/// their family and rounds one by one, so that loading one with others changes nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Contents(pub BTreeMap<String, u64>);
+
+impl Contents {
+    pub fn of(things: &[Thing]) -> Self {
+        let mut all = Self::default();
+        for Thing {
+            kind, count, on, ..
+        } in things
+        {
+            all.add(kind, *count);
+            for Part { kind, count } in on.values() {
+                all.add(kind, *count);
+            }
+        }
+        all
+    }
+
+    /// One more thing of a kind, with so many rounds.
+    pub fn add(&mut self, kind: &str, count: u16) {
+        let mut more = |name: &str, many: u64| {
+            if many > 0 {
+                *self.0.entry(name.into()).or_default() += many;
+            }
+        };
+        match placeholders::loads(kind) {
+            None => more(kind, 1),
+            Some(Loads::Rounds(round)) => more(round, count.into()),
+            Some(Loads::Magazine(family, round)) => {
+                more(family, 1);
+                more(round, count.into());
+            }
+        }
+    }
+
+    pub fn get(&self, name: &str) -> u64 {
+        self.0.get(name).copied().unwrap_or(0)
+    }
+
+    /// What there is more of than in another, and less.
+    pub fn beyond(&self, other: &Self) -> BTreeMap<String, i64> {
+        let names = self.0.keys().chain(other.0.keys());
+        let more = |name: &String| self.get(name) as i64 - other.get(name) as i64;
+        let all = names.map(|name| (name.clone(), more(name)));
+        all.filter(|(_, more)| *more != 0).collect()
+    }
+}
+
+/// A stash with these in it. Everything goes through the rules, so that no more fits than
+/// fits.
+pub fn stash(things: &[Thing], catalogue: &Catalogue) -> Result<Stash> {
+    ensure!(things.len() <= MOST, "there are too many things");
+    let mut stash = Stash::new(placeholders::STASH_SIZE);
+    // Worn things first: without the backpack there is no room in it.
+    let (worn, others): (Vec<_>, Vec<_>) =
+        (things.iter()).partition(|thing| matches!(thing.at, At::Worn { .. }));
+    for thing in worn.into_iter().chain(others) {
+        let kind = &thing.kind;
+        let place = thing.at.place();
+        let place = place.with_context(|| format!("{kind} is worn nowhere"))?;
+        let item = item(kind, thing.count, catalogue)?;
+        let id = stash.add(item, place, catalogue);
+        let id = id.map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
+        fit(&mut stash, id, &thing.on, catalogue)?;
+    }
+    Ok(stash)
+}
+
+fn item(kind: &str, count: u16, catalogue: &Catalogue) -> Result<Item> {
+    let most = catalogue.new_item(kind);
+    ensure!(catalogue.kind(&most).is_some(), "there is no {kind}");
+    ensure!(count <= most.count, "there cannot be {count} of {kind}");
+    Ok(Item { count, ..most })
+}
+
+fn fit(
+    stash: &mut Stash,
+    to: Id,
+    on: &BTreeMap<String, Part>,
+    catalogue: &Catalogue,
+) -> Result<()> {
+    // First what gives it another calibre, which tells what suits it, and the magazine last.
+    let mut on: Vec<_> = on.iter().collect();
+    on.sort_by_key(|(name, part)| {
+        let kind = catalogue.new_item(&part.kind);
+        let calibre = catalogue.kind(&kind).and_then(|k| k.calibre.as_ref());
+        (*name == placeholders::MAGAZINE, calibre.is_none())
+    });
+    for (name, Part { kind, count }) in on {
+        let item = item(kind, *count, catalogue)?;
+        placeholders::fit_item(stash, to, name, item, catalogue)?;
+    }
+    Ok(())
+}
+
+/// Who somebody is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Person {
+    pub experience: u32,
+    /// In the order of `Stat::ALL`.
+    pub stats: [u8; 4],
+    pub raids: u32,
+    pub escapes: u32,
+    pub deaths: u32,
+    pub kills: u32,
+    pub looted: u32,
+    pub metres: f64,
+    pub seconds: f64,
+}
+
+impl Person {
+    pub fn of(character: &Character) -> Self {
+        let Record {
+            raids,
+            escapes,
+            deaths,
+            kills,
+            looted,
+            metres,
+            seconds,
+        } = character.record;
+        Self {
+            experience: character.experience(),
+            stats: Stat::ALL.map(|stat| character.stats().get(stat)),
+            raids,
+            escapes,
+            deaths,
+            kills,
+            looted,
+            metres,
+            seconds,
+        }
+    }
+
+    /// None if nobody can be like that.
+    pub fn character(&self) -> Option<Character> {
+        let record = Record {
+            raids: self.raids,
+            escapes: self.escapes,
+            deaths: self.deaths,
+            kills: self.kills,
+            looted: self.looted,
+            metres: self.metres,
+            seconds: self.seconds,
+        };
+        let counted = [self.metres, self.seconds];
+        let counted = counted.iter().all(|n| n.is_finite() && *n >= 0.0);
+        Character::restore(Stats::new(self.stats)?, self.experience, record).filter(|_| counted)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_comes_back_as_it_was_sent() {
+        let locker = Locker::with_everything().unwrap();
+        let sent = things(&locker, |_| true);
+        assert!(sent.len() > 40);
+        let text = serde_json::to_string(&sent).unwrap();
+        let read: Vec<Thing> = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, sent);
+        let mut again = Locker::unsaved().unwrap();
+        again.stash = stash(&read, &again.catalogue).unwrap();
+        let order = |mut things: Vec<Thing>| {
+            things.sort();
+            things
+        };
+        assert_eq!(order(things(&again, |_| true)), order(sent));
+    }
+
+    #[test]
+    fn rounds_count_wherever_they_are() {
+        let thing = |kind: &str, count| Thing {
+            kind: format!("placeholder:{kind}"),
+            count,
+            at: At::Worn { slot: 0 },
+            on: BTreeMap::new(),
+        };
+        let before = [thing("9mm", 30), thing("g9_magazine_subsonic", 0)];
+        let after = [thing("9mm", 20), thing("g9_magazine", 10)];
+        let [before, after] = [before, after].map(|things| Contents::of(&things));
+        assert_eq!(before, after);
+        let more = Contents::of(&[thing("9mm", 31), thing("bandage", 0)]).beyond(&after);
+        let expected = [
+            ("core:9mm", 1),
+            ("core:g9_magazine", -1),
+            ("placeholder:bandage", 1),
+        ];
+        let expected = expected.map(|(name, more)| (name.to_owned(), more));
+        assert_eq!(more, BTreeMap::from(expected));
+    }
+
+    #[test]
+    fn nothing_is_packed_that_cannot_be() {
+        let locker = Locker::unsaved().unwrap();
+        let good = things(&locker, |_| true);
+        let wrong = |change: &dyn Fn(&mut Thing)| {
+            let mut things = good.clone();
+            change(&mut things[0]);
+            stash(&things, &locker.catalogue).is_err()
+        };
+        assert!(!wrong(&|_| {}));
+        assert!(wrong(&|thing| thing.kind = "placeholder:cannon".into()));
+        assert!(wrong(&|thing| thing.at = At::Worn { slot: 99 }));
+        assert!(wrong(&|thing| thing.at = At::Worn { slot: 2 }));
+        assert!(wrong(&|thing| {
+            thing.on.get_mut("magazine").unwrap().count = 200;
+        }));
+        let twice = [good.clone(), good.clone()].concat();
+        assert!(stash(&twice, &locker.catalogue).is_err());
+    }
+
+    #[test]
+    fn a_person_stays_the_same() {
+        let mut character = Character::default();
+        character.earn(350);
+        assert!(character.spend(Stat::Agility));
+        character.record.metres = 12.5;
+        let person = Person::of(&character);
+        assert_eq!(person.character(), Some(character));
+        let mut strong = person;
+        strong.stats = [9; 4];
+        assert_eq!(strong.character(), None);
+        let endless = Person {
+            seconds: f64::NAN,
+            ..person
+        };
+        assert_eq!(endless.character(), None);
+    }
+}

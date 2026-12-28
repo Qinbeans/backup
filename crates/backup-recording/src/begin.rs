@@ -1,0 +1,252 @@
+//! How a raid begins.
+
+use backup_sim::character::Stats;
+use backup_sim::health::Armour;
+use backup_sim::player::{Begins, KINDS, Loaded, Loadout, Magazine, Magazines};
+
+use crate::bytes::{Reader, name, number};
+use crate::{FORMAT, RULES, Wrong};
+
+const MARK: [u8; 4] = *b"BKRC";
+/// How much can be on a gun.
+const MOST_FITTED: usize = 32;
+/// The most magazines at once, with the ones in the guns.
+const MOST_MAGAZINES: usize = Magazines::MOST + 2;
+
+/// A gun and what is on it, by their names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gun {
+    pub name: String,
+    /// What is at each named place.
+    pub fitted: Vec<(String, String)>,
+}
+
+/// Everything that a raid depends on before its first step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Begin {
+    /// A hash over the numbers of the pack.
+    pub pack: u64,
+    pub map: String,
+    /// What the level is made from, and what happens by chance.
+    pub seed: u64,
+    pub chance: u64,
+    /// How many waves are left out.
+    pub skipped: u8,
+    /// The weapons in the loadout.
+    pub guns: [Option<Gun>; 2],
+    /// Its weapons are not written down.
+    pub loadout: Loadout,
+}
+
+impl Begin {
+    pub(crate) fn write(&self, to: &mut Vec<u8>) {
+        let Self {
+            pack,
+            map,
+            seed,
+            chance,
+            skipped,
+            guns,
+            loadout,
+        } = self;
+        let Loadout {
+            weapons: _,
+            begins,
+            magazines,
+            shells,
+            armour,
+            stats,
+            grams,
+        } = loadout;
+        to.extend(MARK);
+        to.push(FORMAT);
+        for number in [RULES, *pack] {
+            to.extend(number.to_le_bytes());
+        }
+        name(to, map);
+        for number in [seed, chance] {
+            to.extend(number.to_le_bytes());
+        }
+        to.push(*skipped);
+        for one in guns {
+            gun(to, one.as_ref());
+        }
+        for one in begins {
+            match one {
+                Begins::Full => to.push(0),
+                Begins::With(magazine) => {
+                    to.push(1);
+                    in_a_gun(to, *magazine);
+                }
+            }
+        }
+        write_magazines(to, magazines.iter());
+        write_shells(to, shells);
+        write_armour(to, armour);
+        to.extend(stats.all());
+        number(to, u64::from(*grams));
+    }
+
+    pub(crate) fn read(from: &mut Reader) -> Result<Self, Wrong> {
+        if from.array()? != MARK {
+            return Err(Wrong::Broken("it is no recording"));
+        }
+        if from.byte()? != FORMAT || from.u64()? != RULES {
+            return Err(Wrong::OtherVersion);
+        }
+        let (pack, map) = (from.u64()?, from.name()?);
+        let (seed, chance) = (from.u64()?, from.u64()?);
+        let skipped = from.byte()?;
+        let guns = [read_gun(from)?, read_gun(from)?];
+        let mut begins = [Begins::Full; 2];
+        for one in &mut begins {
+            if from.is()? {
+                *one = Begins::With(read_in_a_gun(from)?);
+            }
+        }
+        let loadout = Loadout {
+            weapons: [None; 2],
+            begins,
+            magazines: Magazines::new(read_magazines(from)?),
+            shells: read_shells(from)?,
+            armour: read_armour(from)?,
+            stats: Stats::new(from.array()?).ok_or(Wrong::Broken("nobody has such stats"))?,
+            grams: from.number()?,
+        };
+        Ok(Self {
+            pack,
+            map,
+            seed,
+            chance,
+            skipped,
+            guns,
+            loadout,
+        })
+    }
+}
+
+pub fn gun(to: &mut Vec<u8>, gun: Option<&Gun>) {
+    to.push(gun.is_some().into());
+    if let Some(gun) = gun {
+        name(to, &gun.name);
+        let fitted = &gun.fitted[..gun.fitted.len().min(MOST_FITTED)];
+        number(to, fitted.len() as u64);
+        for (place, on) in fitted {
+            name(to, place);
+            name(to, on);
+        }
+    }
+}
+
+pub fn read_gun(from: &mut Reader) -> Result<Option<Gun>, Wrong> {
+    if !from.is()? {
+        return Ok(None);
+    }
+    let name = from.name()?;
+    let fitted = (0..from.count(MOST_FITTED)?).map(|_| Ok((from.name()?, from.name()?)));
+    let fitted = fitted.collect::<Result<_, _>>()?;
+    Ok(Some(Gun { name, fitted }))
+}
+
+fn magazine(to: &mut Vec<u8>, magazine: Magazine) {
+    let Magazine {
+        kind,
+        holds,
+        rounds,
+        round,
+        id,
+    } = magazine;
+    to.extend([kind, holds, rounds, round]);
+    number(to, id.map_or(0, |id| u64::from(id) + 1));
+}
+
+fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
+    let [kind, holds, rounds, round] = from.array()?;
+    if rounds > holds {
+        return Err(Wrong::Broken("a magazine holds more than it can"));
+    }
+    let id = from.number::<u64>()?.checked_sub(1);
+    let id = id.map(u32::try_from).transpose();
+    Ok(Magazine {
+        kind,
+        holds,
+        rounds,
+        round,
+        id: id.map_err(|_| Wrong::Broken("a number is too large"))?,
+    })
+}
+
+pub fn in_a_gun(to: &mut Vec<u8>, inside: Option<Magazine>) {
+    to.push(inside.is_some().into());
+    if let Some(inside) = inside {
+        magazine(to, inside);
+    }
+}
+
+pub fn read_in_a_gun(from: &mut Reader) -> Result<Option<Magazine>, Wrong> {
+    from.is()?.then(|| read_magazine(from)).transpose()
+}
+
+pub fn write_magazines(to: &mut Vec<u8>, all: impl Iterator<Item = Magazine>) {
+    let all: Vec<_> = all.take(MOST_MAGAZINES).collect();
+    number(to, all.len() as u64);
+    for one in all {
+        magazine(to, one);
+    }
+}
+
+pub fn read_magazines(from: &mut Reader) -> Result<Vec<Magazine>, Wrong> {
+    let count = from.count(MOST_MAGAZINES)?;
+    (0..count).map(|_| read_magazine(from)).collect()
+}
+
+pub fn write_shells(to: &mut Vec<u8>, shells: &[u16; KINDS]) {
+    for shells in shells {
+        number(to, u64::from(*shells));
+    }
+}
+
+pub fn read_shells(from: &mut Reader) -> Result<[u16; KINDS], Wrong> {
+    let mut shells = [0; KINDS];
+    for shells in &mut shells {
+        *shells = from.number()?;
+    }
+    Ok(shells)
+}
+
+pub fn write_armour(to: &mut Vec<u8>, armour: &[Armour; 4]) {
+    for one in armour {
+        let Armour {
+            stops,
+            holds,
+            rating,
+        } = *one;
+        to.extend([stops, rating]);
+        number(to, u64::from(holds));
+    }
+}
+
+pub fn read_armour(from: &mut Reader) -> Result<[Armour; 4], Wrong> {
+    let mut armour = [Armour::default(); 4];
+    for one in &mut armour {
+        let [stops, rating] = from.array()?;
+        let holds = from.number()?;
+        *one = Armour {
+            stops,
+            holds,
+            rating,
+        };
+    }
+    Ok(armour)
+}
+
+pub fn loaded(to: &mut Vec<u8>, loaded: Loaded) {
+    to.extend(loaded.to_bytes());
+    in_a_gun(to, loaded.magazine);
+}
+
+pub fn read_loaded(from: &mut Reader) -> Result<Loaded, Wrong> {
+    let bytes = from.array()?;
+    let inside = read_in_a_gun(from)?;
+    Loaded::from_bytes(bytes, inside).ok_or(Wrong::Broken("nothing is loaded like this"))
+}

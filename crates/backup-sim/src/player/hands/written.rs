@@ -1,0 +1,37 @@
+//! What is in a weapon as bytes, for a recording of the raid.
+
+use super::{Loaded, Magazine, TUBE};
+
+impl Loaded {
+    /// Everything but the magazine.
+    pub fn to_bytes(self) -> [u8; 4 + TUBE] {
+        let Self {
+            chambered,
+            spent,
+            magazine: _,
+            round,
+            last,
+            under,
+            turned,
+        } = self;
+        let mut bytes = [0; 4 + TUBE];
+        let is = u8::from(chambered) | u8::from(spent) << 1;
+        bytes[..4].copy_from_slice(&[is, round, last, turned]);
+        bytes[4..].copy_from_slice(&under);
+        bytes
+    }
+
+    /// The same again. None if there is no such thing.
+    pub fn from_bytes(bytes: [u8; 4 + TUBE], magazine: Option<Magazine>) -> Option<Self> {
+        let [is, round, last, turned, under @ ..] = bytes;
+        (is < 4).then_some(Self {
+            chambered: is & 1 != 0,
+            spent: is & 2 != 0,
+            magazine,
+            round,
+            last,
+            under,
+            turned,
+        })
+    }
+}

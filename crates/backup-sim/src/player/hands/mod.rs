@@ -7,6 +7,7 @@ mod magazines;
 pub(super) mod range;
 pub mod room;
 mod weapon;
+mod written;
 
 use crate::character::Stats;
 use crate::health::Armour;
