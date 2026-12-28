@@ -4,7 +4,10 @@ mod light;
 mod marks;
 mod material;
 mod meshes;
+mod outdoors;
 mod shown;
+
+use std::thread;
 
 use anyhow::Result;
 use backup_sim::level::{BLOCK_SIZE, Cell, Level};
@@ -15,6 +18,7 @@ pub use light::{Lights, SODIUM, to_color};
 pub use marks::Marks;
 use material::Material;
 use meshes::{Meshes, tiles};
+pub use outdoors::Sky;
 use shown::Chunk;
 pub use shown::{Shown, Sight};
 
@@ -25,6 +29,7 @@ use super::voxel::Tile;
 /// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
 /// meshes.
 const CHUNK: i32 = 16;
+const THREADS: usize = 8;
 
 /// Add the whole level to `camera`. All of it is drawn until [`Shown::see`] is told otherwise.
 ///
@@ -42,11 +47,7 @@ pub fn show(
         lamps: light::dying(level),
         ..Shown::default()
     };
-    for corner in chunks(level.size()) {
-        let meshes = chunk(level, lights, corner);
-        if meshes.0.is_empty() {
-            continue;
-        }
+    for (corner, meshes) in all(level, lights) {
         let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
         let mut nodes = Vec::new();
         for (i, (material, arrays)) in meshes.0.iter().enumerate() {
@@ -80,11 +81,38 @@ fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
     steps(0).flat_map(move |x| steps(1).flat_map(move |y| steps(2).map(move |z| [x, y, z])))
 }
 
+/// The meshes of all chunks that have any. Several threads work them out.
+fn all(level: &Level, lights: &Lights) -> Vec<(Cell, Meshes)> {
+    let corners: Vec<Cell> = chunks(level.size()).collect();
+    let each = corners.len().div_ceil(THREADS).max(1);
+    let mut all: Vec<_> = thread::scope(|scope| {
+        let work = |corners: &'_ [Cell]| {
+            let corners = corners.to_vec();
+            scope.spawn(move || {
+                let made = corners
+                    .into_iter()
+                    .map(|low| (low, chunk(level, lights, low)));
+                made.collect::<Vec<_>>()
+            })
+        };
+        let working: Vec<_> = corners.chunks(each).map(work).collect();
+        let done = working.into_iter().map(|one| one.join());
+        // A panic there is one here too.
+        done.flat_map(|part| part.unwrap_or_else(|why| std::panic::resume_unwind(why)))
+            .collect()
+    });
+    all.retain(|(_, meshes)| !meshes.0.is_empty());
+    all
+}
+
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let high = std::array::from_fn(|axis| (low[axis] + CHUNK).min(level.size()[axis]));
     let mut meshes = Meshes::default();
     for tile in tiles(low, high, |cell| Material::of(level.block(cell))) {
         push(&mut meshes, &tile, lights);
+    }
+    if level.has_sky && low[1] == 0 {
+        outdoors::add(&mut meshes, level, lights, [low[0], low[2]]);
     }
     meshes
 }

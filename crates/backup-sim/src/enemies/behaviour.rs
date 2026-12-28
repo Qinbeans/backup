@@ -118,7 +118,7 @@ impl Enemy {
                 // Each its own time, and the same for as long as it stands there.
                 let stands = least + (self.steps.to_bits() % u32::from(most - least)) as u16;
                 if self.since > stands {
-                    self.goal = self.searches(around.paths, player, &mut rng);
+                    self.goal = self.searches(around, player, &mut rng);
                     self.become_(Mood::Roaming);
                 }
             }
@@ -233,7 +233,9 @@ impl Enemy {
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
         let hit = around.level.first_hit(from, past);
-        events.push(Event::Struck { hit });
+        if hit.block.is_solid() {
+            events.push(Event::Struck { hit });
+        }
         None
     }
 
@@ -261,8 +263,12 @@ impl Enemy {
     }
 
     /// Where to look next: anywhere, but it comes closer to the player with time.
-    fn searches(&self, paths: &Paths, player: &Player, rng: &mut Rng) -> Vec3 {
-        let places = (0..LOOKS_IN).filter_map(|_| paths.anywhere(rng));
+    fn searches(&self, around: &Around, player: &Player, rng: &mut Rng) -> Vec3 {
+        let paths = &*around.paths;
+        let places = (0..LOOKS_IN).filter_map(|_| match around.level.arrivals.around {
+            Some(far) => paths.anywhere_near(player.position, far, rng),
+            None => paths.anywhere(rng),
+        });
         let away = |at: &Vec3| (*at - player.position).length();
         let nearest = places.min_by(|a, b| away(a).total_cmp(&away(b)));
         nearest.unwrap_or(self.position)

@@ -1,4 +1,5 @@
 use anyhow::{Context, Result, ensure};
+use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -45,6 +46,9 @@ pub struct Air {
     pub moon: Option<Moon>,
     /// Without one, there is a ceiling.
     pub sky: Option<Sky>,
+    /// How loud the wind is, from 0, not to be heard, to 1.
+    #[serde(default)]
+    pub wind: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -62,6 +66,14 @@ pub struct Moon {
     pub color: [f32; 3],
     /// The way to it: right, up and back.
     pub from: [f32; 3],
+}
+
+impl Moon {
+    /// The same way, one long.
+    pub fn towards(&self) -> Vec3 {
+        let [x, y, z] = self.from;
+        Vec3::new(x, y, z).normalized()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -85,6 +97,7 @@ impl Default for Air {
             },
             moon: None,
             sky: None,
+            wind: 0.0,
         }
     }
 }
@@ -93,6 +106,10 @@ impl Air {
     fn check(&self) -> Result<()> {
         let bright = |light: [f32; 3]| light.iter().all(|n| (0.0..=2.0).contains(n));
         ensure!(bright(self.light), "light has to be from 0 to 2");
+        ensure!(
+            (0.0..=1.0).contains(&self.wind),
+            "wind has to be from 0 to 1"
+        );
         let Fog { from, to, .. } = self.fog;
         ensure!(
             0.0 <= from && from < to && to <= 200.0,

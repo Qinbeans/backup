@@ -6,7 +6,7 @@ use std::thread;
 use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
-use crate::content::pack::Air;
+use crate::content::pack::{Air, Moon};
 
 /// Light has no upper end, but textures at most double in brightness.
 pub const SODIUM: [f32; 3] = [2.0, 1.25, 0.5];
@@ -18,6 +18,9 @@ const HALF: f32 = 2.2;
 const ENDS: f32 = 14.0;
 /// How many threads look for what the lamps reach.
 const THREADS: i32 = 8;
+
+/// Nothing that throws a shadow is further off than this, in metres.
+const MOON_FAR: f32 = 26.0;
 
 struct Lamp {
     position: Vec3,
@@ -51,6 +54,8 @@ pub struct Lights {
     solid: Vec<bool>,
     /// What comes from everywhere.
     around: [f32; 3],
+    /// What comes from the sky, and what stands in its way.
+    moon: Option<(Moon, Level)>,
 }
 
 impl Lights {
@@ -63,6 +68,10 @@ impl Lights {
             first: vec![0],
             seen: Vec::new(),
             around: air.light,
+            moon: air
+                .moon
+                .filter(|_| level.has_sky)
+                .map(|moon| (moon, level.clone())),
             solid: level.blocks().map(|(_, b)| b.stops_sight()).collect(),
         };
         // Layer by layer, as that is how the cells are counted.
@@ -88,8 +97,29 @@ impl Lights {
 
     /// The light on a surface at `point`.
     pub fn at(&self, point: Vec3, normal: Vec3) -> [f32; 3] {
+        self.lit(point, normal, true)
+    }
+
+    /// The same as if nothing stood between it and the moon.
+    pub fn without_shadows(&self, point: Vec3, normal: Vec3) -> [f32; 3] {
+        self.lit(point, normal, false)
+    }
+
+    fn lit(&self, point: Vec3, normal: Vec3, has_shadows: bool) -> [f32; 3] {
         let lamps = self.lamps(point, normal);
-        std::array::from_fn(|i| self.around[i] + lamps[i])
+        let Some((moon, level)) = &self.moon else {
+            return std::array::from_fn(|i| self.around[i] + lamps[i]);
+        };
+        let from = moon.towards();
+        let facing = from.dot(normal);
+        // What it lies on is no shadow.
+        let start = point + normal * 0.06;
+        let is_lit =
+            facing > 0.0 && (!has_shadows || level.is_open(start, start + from * MOON_FAR));
+        let strength = if is_lit { facing } else { 0.0 };
+        // There is more light above than below.
+        let open = 0.8 + 0.2 * normal.y;
+        std::array::from_fn(|i| self.around[i] * open + moon.color[i] * strength + lamps[i])
     }
 
     /// The part of it that comes from lamps. What each of the open cells around the point sees

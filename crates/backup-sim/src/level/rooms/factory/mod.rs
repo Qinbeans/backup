@@ -60,6 +60,7 @@ pub fn factory(seed: u64) -> Level {
         places: ARRIVALS.map(place).to_vec(),
         near: NEAR,
         far: FAR,
+        around: None,
     };
     level
 }

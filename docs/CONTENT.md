@@ -144,10 +144,11 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   "level": "woods",
   "raid": "core:woods",
   "air": {
-    "light": [0.17, 0.21, 0.27],
-    "fog": {"color": [30, 38, 46], "from": 6, "to": 44},
-    "moon": {"color": [0.42, 0.52, 0.66], "from": [0.55, 0.72, -0.42]},
-    "sky": {"top": [6, 9, 18], "stars": 260}
+    "light": [0.31, 0.37, 0.44],
+    "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
+    "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
+    "sky": {"top": [18, 26, 50], "stars": 260},
+    "wind": 0.3
   }
 }
 ```
@@ -157,8 +158,13 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - Without `level` and `raid`, a map is shown with a lock.
 - `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
   painted. `fog` starts at `from` and hides everything at `to`, in metres. `moon` shines along one
-  direction, `from`: right, up and back. Without `sky` there is a ceiling. Without `air` it is as in the
-  factory.
+  direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
+  colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
+  in the factory.
+- A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, water and rock,
+  which are drawn with slopes, and its trees are planted with `Level::plant`
+  (`crates/backup-sim/src/level/tree.rs`). `rooms/woods` is an example.
+- Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 

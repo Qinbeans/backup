@@ -21,10 +21,21 @@ pub enum Material {
     Tile,
     Hazard,
     WetFloor,
+    Planks,
+    Earth,
+    Grass,
+    Gravel,
+    Water,
+    Rock,
+    Roof,
+    Bark,
+    /// Where a trunk was cut.
+    Stump,
+    Needles,
 }
 
 impl Material {
-    /// The material of a block, or none for air.
+    /// The material of a block, or none for air and for what is drawn by [`super::outdoors`].
     pub fn of(block: Block) -> Option<Self> {
         Some(match block {
             Block::Air => return None,
@@ -43,6 +54,11 @@ impl Material {
             Block::Tile => Self::Tile,
             Block::Hazard => Self::Hazard,
             Block::WetFloor => Self::WetFloor,
+            Block::Planks => Self::Planks,
+            Block::Earth | Block::Grass | Block::Gravel | Block::Water | Block::Rock => {
+                return None;
+            }
+            Block::Roof | Block::Bark | Block::Needles | Block::Fence => return None,
         })
     }
 
@@ -66,21 +82,33 @@ impl Material {
             Self::Tile => "tile",
             Self::Hazard => "hazard",
             Self::WetFloor => "wet_floor",
+            Self::Planks => "planks",
+            Self::Earth => "earth",
+            Self::Grass => "grass",
+            Self::Gravel => "gravel",
+            Self::Water => "water",
+            Self::Rock => "rock",
+            Self::Roof => "roof",
+            Self::Bark => "bark",
+            Self::Stump => "stump",
+            Self::Needles => "needles",
         }
     }
 
     /// The edge of its texture, in texels.
-    fn texels(self) -> f32 {
+    pub fn texels(self) -> f32 {
         match self {
-            Self::Concrete
-            | Self::Floor
-            | Self::Rust
-            | Self::Machine
-            | Self::Pipe
-            | Self::Tile
-            | Self::WetFloor => 64.0,
-            Self::Crate | Self::Grating | Self::Rail | Self::Hazard => 32.0,
-            Self::SodiumLamp | Self::GreenLamp | Self::DyingLamp | Self::DeadLamp => 16.0,
+            Self::Crate
+            | Self::Grating
+            | Self::Rail
+            | Self::Hazard
+            | Self::Bark
+            | Self::Needles
+            | Self::Roof => 32.0,
+            Self::SodiumLamp | Self::GreenLamp | Self::DyingLamp | Self::DeadLamp | Self::Stump => {
+                16.0
+            }
+            _ => 64.0,
         }
     }
 

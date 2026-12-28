@@ -18,6 +18,7 @@ type Builder = fn(u64) -> Level;
 fn builder(name: &str) -> Option<Builder> {
     match name {
         "factory" => Some(rooms::factory),
+        "woods" => Some(rooms::woods),
         _ => None,
     }
 }

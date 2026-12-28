@@ -10,6 +10,11 @@ FLOOR = {
     "tile": dict(low=1500, high=4200, heel=0.012, sole=0.30, fade=0.042, grit=0.30, grains=90, weight=0.22, plate=(0.10, 1900, 5200, 0.016, 18), hall=(0.30, 0.20, 4200)),
     "wet": dict(low=520, high=1700, heel=0.030, sole=0.42, fade=0.080, grit=0.10, grains=130, weight=0.14, plate=(0.0, 300, 900, 0.02, 10), hall=(0.18, 0.13, 2400), water=0.85),
     "wood": dict(low=150, high=2070, heel=0.012, sole=0.37, fade=0.038, grit=1.16, grains=150, weight=0.59, plate=(0.24, 174, 348, 0.057, 26), hall=(0.12, 0.08, 1800)),
+    # Outdoors, where nothing answers: soil below needles, long grass, loose stones, and a stream over them.
+    "earth": dict(low=210, high=1250, heel=0.036, sole=0.60, fade=0.075, grit=0.70, grains=190, weight=0.34, plate=(0.0, 300, 900, 0.02, 10), hall=(0.03, 0.05, 1600)),
+    "grass": dict(low=900, high=3400, heel=0.045, sole=0.62, fade=0.100, grit=0.55, grains=340, weight=0.42, plate=(0.0, 300, 900, 0.02, 10), hall=(0.03, 0.05, 2200)),
+    "gravel": dict(low=1100, high=4600, heel=0.034, sole=0.75, fade=0.095, grit=1.30, grains=95, weight=0.30, plate=(0.05, 2300, 6200, 0.007, 30), hall=(0.04, 0.05, 3000)),
+    "water": dict(low=600, high=2400, heel=0.050, sole=0.35, fade=0.120, grit=0.20, grains=260, weight=0.08, plate=(0.0, 300, 900, 0.02, 10), hall=(0.04, 0.05, 3000), water=2.4),
 }
 
 

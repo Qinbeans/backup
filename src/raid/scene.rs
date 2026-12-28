@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
+use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
+use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
@@ -37,7 +39,7 @@ use crate::menus::{self, Boxes, Writing};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion};
-use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight};
+use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
@@ -159,16 +161,10 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
-        let mut spawn = room.spawn;
-        (spawn.x, spawn.z) = (start.x, start.z);
-        ensure!(
-            !BODY.is_stuck(&room, spawn),
-            "there is no room to stand at {start:?}"
-        );
-        room.spawn = spawn;
+        let spawn = stands(&room, BODY, [start.x, start.z]);
+        room.spawn = spawn.with_context(|| format!("there is no room to stand at {start:?}"))?;
         aim = Aim::new(start.yaw, start.pitch);
     }
-    let floor = room.spawn.y;
     let stats = stage.character().stats();
     let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
     let mut loadout = Loadout {
@@ -201,9 +197,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             raid = match appears {
                 Appears::Somewhere => raid.with_enemy(kind),
                 Appears::At { x, z, yaw } => {
-                    let at = Vec3::new(x, floor, z);
-                    let stuck = kind.body.is_stuck(raid.level(), at);
-                    ensure!(!stuck, "there is no room for an enemy at {x},{z}");
+                    let at = stands(raid.level(), kind.body, [x, z])
+                        .with_context(|| format!("there is no room for an enemy at {x},{z}"))?;
                     raid.with_enemy_at(kind, at, Turn::from_degrees(yaw))
                 }
             };
@@ -216,6 +211,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
     let name = format!("{place} {seed}");
     let shown = level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
+    let sky = Sky::new(&name, &air, &camera, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;
@@ -227,7 +223,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     });
     let creatures = creatures.collect::<Result<Vec<_>>>()?;
     let hands = Hands::new(&kit.weapons, manager)?;
-    let sounds = Sounds::new(&kit.weapons, cast.as_ref(), stage.sound())?;
+    let sounds = Sounds::new(&kit.weapons, cast.as_ref(), air.wind, stage.sound())?;
 
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
@@ -246,6 +242,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             recoil: Recoil::default(),
             effects: Effects::default(),
             casing: false,
+            sky,
             marks,
             splashes,
             gate,
@@ -283,6 +280,18 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     Ok(scene)
 }
 
+/// The floor at a place that is the nearest to the one where the player starts.
+fn stands(level: &Level, body: Body, [x, z]: [f32; 2]) -> Option<Vec3> {
+    let floors = (0..level.size()[1]).map(|y| Vec3::new(x, y as f32 * BLOCK_SIZE, z));
+    let floors = floors.filter(|at| {
+        // Nobody gets up onto a tree.
+        let under = level.block_at(*at - Vec3::new(0.0, BLOCK_SIZE / 2.0, 0.0));
+        !body.is_stuck(level, *at) && body.is_held(level, *at) && under != Block::Needles
+    });
+    let away = |at: &Vec3| (at.y - level.spawn.y).abs();
+    floors.min_by(|a, b| away(a).total_cmp(&away(b)))
+}
+
 /// While there is one of these, a raid is being played. Its end is logged however it ends.
 struct UnderWay {
     outcome: &'static str,
@@ -314,6 +323,7 @@ struct Playing {
     effects: Effects,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
+    sky: Option<Sky>,
     marks: Marks,
     splashes: Splashes,
     gate: Gate,
@@ -772,7 +782,9 @@ impl Playing {
                     tracing::debug!(event = events::SHOT_FIRED, weapon, last);
                 }
                 Event::Struck { hit } => {
-                    let marked = self.marks.add(&hit, &self.lights, &self.stage.manager);
+                    let marked =
+                        self.marks
+                            .add(&hit, self.raid.level(), &self.lights, &self.stage.manager);
                     if let Err(error) = marked {
                         self.stage.fail(error);
                     }
@@ -870,6 +882,9 @@ impl Playing {
             roll,
         };
         view::aim(&self.camera, head);
+        if let Some(sky) = &self.sky {
+            sky.follow(head.eye);
+        }
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let sight = Sight::new(

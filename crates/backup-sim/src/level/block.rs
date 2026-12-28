@@ -27,6 +27,22 @@ pub enum Block {
     Hazard,
     /// Concrete under a little water.
     WetFloor,
+    /// The forest floor.
+    Earth,
+    Grass,
+    Gravel,
+    /// The bed of a shallow stream.
+    Water,
+    Rock,
+    /// What trees are made of, standing or not.
+    Bark,
+    Needles,
+    /// Sawn boards.
+    Planks,
+    /// Shingles.
+    Roof,
+    /// Two rails between posts.
+    Fence,
 }
 
 /// What something sounds like when stepped on.
@@ -38,6 +54,10 @@ pub enum Surface {
     Grating,
     Tile,
     Wet,
+    Earth,
+    Grass,
+    Gravel,
+    Water,
 }
 
 impl Block {
@@ -48,12 +68,12 @@ impl Block {
 
     /// Whether nothing that is fired gets through it.
     pub fn stops_shots(self) -> bool {
-        self.is_solid() && !self.has_holes()
+        self.is_solid() && !self.has_holes() && self != Self::Fence
     }
 
     /// Whether nobody can see through it.
     pub fn stops_sight(self) -> bool {
-        self.is_solid() && !self.has_holes()
+        self.is_solid() && !self.has_holes() && self != Self::Fence
     }
 
     /// Whether there is more air in it than anything else.
@@ -61,9 +81,18 @@ impl Block {
         matches!(self, Self::Grating | Self::Rail)
     }
 
+    /// Whether it is a part of the ground outdoors, or a roof. Where that is one block higher
+    /// beside it, there is a slope and no step to be seen.
+    pub fn is_sloped(self) -> bool {
+        matches!(
+            self,
+            Self::Earth | Self::Grass | Self::Gravel | Self::Water | Self::Rock | Self::Roof
+        )
+    }
+
     pub fn surface(self) -> Surface {
         match self {
-            Self::Air | Self::Concrete | Self::Floor => Surface::Concrete,
+            Self::Air | Self::Concrete | Self::Floor | Self::Rock => Surface::Concrete,
             Self::Rust
             | Self::SodiumLamp
             | Self::GreenLamp
@@ -72,10 +101,14 @@ impl Block {
             | Self::Machine
             | Self::Pipe
             | Self::Hazard => Surface::Metal,
-            Self::Crate => Surface::Wood,
+            Self::Crate | Self::Bark | Self::Planks | Self::Roof | Self::Fence => Surface::Wood,
             Self::Grating | Self::Rail => Surface::Grating,
             Self::Tile => Surface::Tile,
             Self::WetFloor => Surface::Wet,
+            Self::Earth | Self::Needles => Surface::Earth,
+            Self::Grass => Surface::Grass,
+            Self::Gravel => Surface::Gravel,
+            Self::Water => Surface::Water,
         }
     }
 }

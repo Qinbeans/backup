@@ -27,6 +27,8 @@ const AHEAD: [usize; 7] = [24, 16, 10, 6, 3, 2, 1];
 const IN_REACH: f32 = 12.0;
 /// How far around somebody a place is looked for, in corners.
 const AROUND: i32 = 12;
+/// So many corners near somebody are tried until there is a place at one.
+const TRIES: usize = 24;
 /// The ways to so many places are remembered, for all who go there.
 const FIELDS: usize = 12;
 
@@ -192,6 +194,19 @@ impl Paths {
     pub fn anywhere(&self, rng: &mut Rng) -> Option<Vec3> {
         let any = rng.below(self.places.len() as u32) as usize;
         self.places.get(any).map(Place::at)
+    }
+
+    /// Any place at most so many metres to each side of somebody.
+    pub fn anywhere_near(&self, near: Vec3, far: f32, rng: &mut Rng) -> Option<Vec3> {
+        let far = (far / BLOCK_SIZE) as i32;
+        let middle = [near.x, near.z].map(|n| (n / BLOCK_SIZE).round() as i32);
+        (0..TRIES).find_map(|_| {
+            let [x, z] = middle.map(|n| n - far + rng.below(far as u32 * 2 + 1) as i32);
+            self.places.get(self.at_corner(x, z)).and_then(|all| {
+                let any = rng.below(all.len().max(1) as u32) as usize;
+                all.get(any).map(Place::at)
+            })
+        })
     }
 
     /// Whether one can walk straight there.

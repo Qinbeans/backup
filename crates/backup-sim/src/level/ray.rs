@@ -33,13 +33,15 @@ impl Level {
     }
 
     /// The first block that stops a shot from `from`, which has to be in the open, along
-    /// `direction`. There always is one, as a level is walled in by [`Level::block`].
+    /// `direction`. A level is walled in by [`Level::block`], so there always is one, but for
+    /// the sky: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
         let mut ray = Ray::new(from, direction);
         let mut distance = 0.0;
         for _ in 0..MOST {
             distance = ray.go_on();
-            if self.block(ray.cell).stops_shots() {
+            let is_gone = direction.y >= 0.0 && self.is_sky(ray.cell);
+            if is_gone || self.block(ray.cell).stops_shots() {
                 break;
             }
         }
@@ -147,6 +149,17 @@ mod tests {
             assert!((0..100).all(|i| open((away - 0.002) * i as f32 / 100.0)));
             assert!(!open(away + 0.002) || hit.block == Block::Crate, "{hit:?}");
         }
+    }
+
+    #[test]
+    fn a_shot_into_the_sky_hits_nothing() {
+        let mut level = room();
+        level.has_sky = true;
+        let from = Vec3::new(1.0, 3.0, 1.0);
+        let up = level.first_hit(from, Vec3::new(0.6, 0.8, 0.0));
+        assert_eq!((up.block, up.at.y), (Block::Air, 4.0));
+        let wall = level.first_hit(from, Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(wall.block, Block::Concrete);
     }
 
     #[test]

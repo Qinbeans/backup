@@ -19,14 +19,29 @@ impl Meshes {
         uv: [[f32; 2]; 4],
         colors: [[u8; 3]; 4],
     ) {
-        let mut all = self.0.iter_mut();
-        let room = all.find(|(one, arrays)| *one == material && !arrays.is_full());
-        if let Some((_, arrays)) = room {
-            return arrays.push(tile, at, uv, colors);
-        }
-        let mut arrays = MeshArrays::default();
-        arrays.push(tile, at, uv, colors);
-        self.0.push((material, arrays));
+        self.room(material).push(tile, at, uv, colors);
+    }
+
+    /// Add a triangle. See [`MeshArrays::triangle`].
+    pub fn triangle(
+        &mut self,
+        material: Material,
+        at: [[f32; 3]; 3],
+        uv: [[f32; 2]; 3],
+        colors: [[u8; 3]; 3],
+    ) {
+        self.room(material).triangle(at, uv, colors);
+    }
+
+    /// One of that material that is not full.
+    fn room(&mut self, material: Material) -> &mut MeshArrays {
+        let mut all = self.0.iter();
+        let room = all.position(|(one, arrays)| *one == material && !arrays.is_full());
+        let room = room.unwrap_or_else(|| {
+            self.0.push((material, MeshArrays::default()));
+            self.0.len() - 1
+        });
+        &mut self.0[room].1
     }
 
     /// The lowest and the highest corner of all of them, in metres.
