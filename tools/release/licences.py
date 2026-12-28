@@ -4,8 +4,9 @@
 Reads them from the sources that the build has fetched, so it is run after it, in the same place.
 It puts LICENCES.txt and LICENCES-rust.html into a folder:
 
-    python3 tools/release/licences.py TARGET_FOLDER OUT_FOLDER [TRIPLE]
+    python3 tools/release/licences.py [--launcher] TARGET_FOLDER OUT_FOLDER [TRIPLE]
 
+With --launcher they are those of the launcher, which has no engine in it.
 Fails if something has no licence, so that nothing gets in unnoticed.
 """
 
@@ -42,6 +43,15 @@ not in this package.
 ON_WINDOWS = """
 msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll are the Visual C++ runtime. It is by Microsoft,
 who let it be passed on with programs that need it.
+"""
+
+LAUNCHER = """\
+The licences of what the launcher of Backup is built from. Its own are in LICENSE and LICENSE-ART.
+Those of the standard library of Rust are in LICENCES-rust.html. The source of each of these, as it
+was used, is at https://crates.io/crates/NAME/VERSION.
+"""
+LAUNCHER_ON_LINUX = """
+WebKitGTK and what else shows the window are those of your system. They are not in this package.
 """
 
 # Its older releases have no file that says so.
@@ -100,16 +110,26 @@ def native(target):
         yield f"{name}, in raylib", [in_comments(path)]
 
 
-def run(*command):
-    return subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
+def run(*command, at=None):
+    return subprocess.run(command, check=True, capture_output=True, encoding="utf-8", cwd=at).stdout
 
 
-def crates(packages, triple):
+def around(triple):
+    """What is in the launcher besides crates: name and texts."""
+    here = Path(__file__).parent / "launcher"
+    # As art/launcher/font.py has made them.
+    yield "The letters of raylib, changed into a font", [read(here / "raylib-LICENSE.txt")]
+    if "windows" in triple:
+        yield "The loader of WebView2, by Microsoft", [read(here / "WebView2-LICENSE.txt")]
+
+
+def crates(packages, triple, name, at):
     """Those that end up in the program: name, licence and texts."""
     tree = run(
-        *("cargo", "tree", "--locked", "--package", "backup", "--target", triple),
+        *("cargo", "tree", "--locked", "--package", name, "--target", triple),
         *("--edges", "normal,no-proc-macro", "--prefix", "none", "--no-dedupe"),
         *("--format", "{p}"),
+        at=at,
     )
     linked = {tuple(line.split()[:2]) for line in tree.splitlines() if line}
     for package in sorted(packages, key=lambda p: (p["name"], p["version"])):
@@ -122,13 +142,17 @@ def crates(packages, triple):
 
 
 def main():
-    target, out = Path(sys.argv[1]), Path(sys.argv[2])
-    triple = sys.argv[3] if len(sys.argv) > 3 else "x86_64-unknown-linux-gnu"
-    metadata = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1"))
+    given = sys.argv[1:]
+    is_launcher = given[0] == "--launcher"
+    target, out, *triple = given[is_launcher:]
+    target, out = Path(target), Path(out)
+    triple = triple[0] if triple else "x86_64-unknown-linux-gnu"
+    program, at = ("backup-launcher", "launcher") if is_launcher else ("backup", ".")
+    metadata = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1", at=at))
     packages = metadata["packages"]
     # The names of everything that has this very text.
     texts = {}
-    lines = [f"  {BEAM}"]
+    lines = [] if is_launcher else [f"  {BEAM}"]
     without = []
 
     def add(name, found):
@@ -137,21 +161,27 @@ def main():
             texts.setdefault(text, []).append(name)
         return bool(found)
 
-    engine = next(p for p in packages if p["name"] == "beam-engine")
-    add("beam", in_files(Path(engine["manifest_path"]).parents[1]))
-    for name, found in native(target):
+    if not is_launcher:
+        engine = next(p for p in packages if p["name"] == "beam-engine")
+        add("beam", in_files(Path(engine["manifest_path"]).parents[1]))
+    for name, found in around(triple) if is_launcher else native(target):
         lines.append(f"  {name}")
         if not add(name, found):
             without.append(name)
     bare = []
-    for name, licence, found in crates(packages, triple):
+    for name, licence, found in crates(packages, triple, program, at):
         lines.append(f"  {name}: {licence}")
         if not add(name, found):
             bare.append(f"  {name}: {licence}")
     if without:
         sys.exit("no licence was found for " + ", ".join(without))
 
-    parts = [HEAD + (ON_WINDOWS if "windows" in triple else ON_LINUX), "\n".join(lines)]
+    is_windows = "windows" in triple
+    if is_launcher:
+        head = LAUNCHER + ("" if is_windows else LAUNCHER_ON_LINUX)
+    else:
+        head = HEAD + (ON_WINDOWS if is_windows else ON_LINUX)
+    parts = [head, "\n".join(lines)]
     if bare:
         parts.append("\nThese come without a text of their own. It is that of the licence they name:\n")
         parts.extend(bare)

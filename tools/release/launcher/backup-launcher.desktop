@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Backup Launcher
+Comment=Installs Backup, keeps it up to date and starts it
+Exec=backup-launcher
+Icon=backup-launcher
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=shooter;fps;voxel;raid;
+StartupWMClass=backup-launcher

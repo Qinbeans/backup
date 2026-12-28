@@ -1,0 +1,11 @@
+Package: backup-launcher
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Qinbeans <qinbeans@users.noreply.github.com>
+Section: games
+Priority: optional
+Homepage: https://github.com/Qinbeans/backup
+Depends: libc6 (>= 2.35), libwebkit2gtk-4.1-0, libgtk-3-0 | libgtk-3-0t64, libgl1, xdg-utils
+Description: Installs the game Backup, keeps it up to date and starts it
+ A small window with one button. It signs in, installs the game Backup into your
+ home folder, keeps it up to date and starts it.
