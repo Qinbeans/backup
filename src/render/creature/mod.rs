@@ -1,6 +1,7 @@
 //! Whoever else is in the raid, as the rules say they are.
 
 mod hands;
+mod injuries;
 mod pose;
 mod splashes;
 
@@ -208,7 +209,7 @@ impl Creature {
         // The rules count to the right, and turning around y goes to the left.
         let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
         let (clip, seconds) = pose::of(now, self.has_struck, part, time);
-        let moved: Vec<Placed> = match self.shape.clip(clip) {
+        let mut moved: Vec<Placed> = match self.shape.clip(clip) {
             Ok(clip) => {
                 let pieces = self.shape.pieces.iter();
                 let moved = pieces.map(|piece| clip.moved(&piece.name, seconds));
@@ -219,6 +220,7 @@ impl Creature {
             // Checked when it was loaded.
             Err(_) => vec![Placed::AT_REST; self.shape.pieces.len()],
         };
+        injuries::show(&self.shape, &now.injuries, &mut moved);
         let placed = self.shape.placed(&moved);
         for part in &self.parts {
             let own = placed[part.piece];

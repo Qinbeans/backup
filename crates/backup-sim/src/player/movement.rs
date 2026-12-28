@@ -54,7 +54,8 @@ impl Player {
             WALK_SPEED
         };
         let able = self.stats.speed(self.grams) as f32 / 100.0;
-        let speed = usual * able * self.pace() * (1.0 - AIMING_SLOWS * self.hands.aimed());
+        let speed =
+            usual * able * self.pace() * self.limping() * (1.0 - AIMING_SLOWS * self.hands.aimed());
         let ahead = direction(command);
         let wanted = ahead * speed;
         let rate = if !self.stands {

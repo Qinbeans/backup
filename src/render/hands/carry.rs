@@ -105,8 +105,10 @@ pub struct Moment {
     pub aimed: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
-    /// How far from there it is by walking, in metres.
+    /// How far from there it is by walking and breathing, in metres.
     pub moved: Vec3,
+    /// How many degrees up and to the right injuries turn it.
+    pub off: [f32; 2],
     /// How far it has been taken out, from 0 to 1.
     pub raised: f32,
     /// How far it is lowered to sprint, from 0 to 1.
@@ -353,7 +355,7 @@ fn shown(plan: &Plan, ready: Placed, part: f32) -> Placed {
     }
 }
 
-/// What happens to a gun wherever it is held: shots, the pump, and walking.
+/// What happens to a gun wherever it is held: shots, the pump, walking and injuries.
 fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let Moment {
         aimed,
@@ -361,6 +363,7 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
         above,
         nudged,
         moved,
+        off: [off_up, off_right],
         raised,
         lowered: runs,
         crowded,
@@ -389,7 +392,8 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
     Placed {
-        turn: Rotation::about(0, up + room::tipped(crowded))
+        turn: Rotation::about(0, up + off_up + room::tipped(crowded))
+            .then(Rotation::about(1, -off_right))
             .then(gun.turn)
             .then(across)
             .then(stowed)

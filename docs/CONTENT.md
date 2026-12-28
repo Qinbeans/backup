@@ -345,7 +345,9 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   `shell_in`, `pump`, `selector`. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
   One that is left out is silent. One that comes from somewhere is mixed to mono. Steps and cases
   are in the pack's own `sounds`, and every `.ogg`
-  in `music` is played in the menus. The core pack's are made by `art/sounds/source/make.py`.
+  in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
+  `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
+  ones in `sounds/injuries`, which are the player's. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

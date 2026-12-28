@@ -82,6 +82,8 @@ pub struct Wound {
 impl Health {
     /// What a person has.
     pub const PERSON: [u16; 4] = [35, 90, 60, 60];
+    /// A limb is weak with one part in so many left.
+    pub const WEAK: u32 = 4;
 
     pub fn new(left: [u16; 4], armour: [Armour; 4]) -> Self {
         Self { left, armour }
@@ -103,6 +105,13 @@ impl Health {
     /// An arm or leg that has nothing left still hangs there, and can no longer be used.
     pub fn is_broken(&self, limb: Limb) -> bool {
         self.left(limb) == 0
+    }
+
+    /// Whether there is so little left of this limb, of the `whole` that somebody like this has,
+    /// that it is shown as red. One with nothing left is broken and not weak.
+    pub fn is_weak(&self, limb: Limb, whole: &[u16; 4]) -> bool {
+        let (left, whole) = (self.left(limb), whole[limb as usize]);
+        left > 0 && u32::from(left) * Self::WEAK <= u32::from(whole)
     }
 
     pub fn is_dead(&self) -> bool {

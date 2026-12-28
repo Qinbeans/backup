@@ -47,6 +47,7 @@ impl Snapshot {
             running,
             hands,
             health,
+            injuries,
             treating,
             stats,
             grams,
@@ -70,6 +71,7 @@ impl Snapshot {
             .chain(running.numbers().into_iter().flat_map(u32::to_le_bytes))
             .chain(hands.numbers().flat_map(u32::to_le_bytes))
             .chain(health.numbers().flat_map(u32::to_le_bytes))
+            .chain(injuries.numbers().into_iter().flat_map(u32::to_le_bytes))
             .chain(treating.flat_map(u32::to_le_bytes))
             .chain(
                 enemies

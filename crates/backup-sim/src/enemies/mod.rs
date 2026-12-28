@@ -11,7 +11,8 @@ pub(crate) use behaviour::{Around, Blow};
 pub use hit_boxes::{HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 
-use crate::health::{Health, Wound};
+use crate::health::{Health, Limb, Wound};
+use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
@@ -35,6 +36,8 @@ pub struct Enemy {
     /// Footsteps it has made in all, and how much of the next.
     pub steps: f32,
     pub health: Health,
+    /// What that does to it.
+    pub injuries: Injuries,
     pub mood: Mood,
     /// Steps since it came into this mood.
     pub since: u16,
@@ -62,6 +65,7 @@ impl Enemy {
             facing,
             steps: 0.0,
             health: kind.health,
+            injuries: Injuries::default(),
             mood: Mood::Standing,
             since: 0,
             goal: position,
@@ -96,6 +100,21 @@ impl Enemy {
         self.mood == Mood::Dead
     }
 
+    /// Whether there is so little left of its chest that every breath is hard.
+    pub fn heaves(&self) -> bool {
+        !self.is_dead() && self.health.is_weak(Limb::Torso, &self.kind.health.left)
+    }
+
+    /// Whether every step hurts.
+    pub fn limps(&self) -> bool {
+        self.health.is_broken(Limb::Legs)
+    }
+
+    /// Whether it cannot hold its arms still.
+    pub fn shakes(&self) -> bool {
+        !self.is_dead() && self.health.is_broken(Limb::Arms)
+    }
+
     /// Between its feet as they are seen and hit, which on stairs is not quite where it
     /// stands.
     pub fn feet(&self) -> Vec3 {
@@ -113,11 +132,7 @@ impl Enemy {
 
     /// How far away what flies along `direction` hits it, and where. The dead are in nobody's
     /// way.
-    pub(crate) fn first_hit(
-        &self,
-        from: Vec3,
-        direction: Vec3,
-    ) -> Option<(f32, crate::health::Limb)> {
+    pub(crate) fn first_hit(&self, from: Vec3, direction: Vec3) -> Option<(f32, Limb)> {
         if self.is_dead() {
             return None;
         }
@@ -173,6 +188,7 @@ impl Enemy {
             facing,
             steps,
             health,
+            injuries,
             mood,
             since,
             goal,
@@ -192,5 +208,6 @@ impl Enemy {
             .map(f32::to_bits)
             .chain(small.map(u32::from))
             .chain(health.numbers())
+            .chain(injuries.numbers())
     }
 }
