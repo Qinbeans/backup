@@ -12,6 +12,7 @@ friends or against rivals.
 | [EDITOR.md](EDITOR.md) | VoxEd, the voxel editor, and its MCP server |
 | [LOGGING.md](LOGGING.md) | Logging that never holds up the game |
 | [LAUNCHER.md](LAUNCHER.md) | The launcher, and what a release contains |
+| [RELEASES.md](RELEASES.md) | How a release is built, tried and published |
 
 ## Phases
 

@@ -1,0 +1,82 @@
+# Builds the packages of the version in the root Cargo.toml, and leaves them as a draft release
+# that only the owner sees until they publish it. Started by hand only: Actions, Release, Run
+# workflow. The packing itself is tools/release/build.sh, which also runs on any computer.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look whether this version can be released
+        id: version
+        run: |
+          version=$(tools/release/version.sh)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || found=$?
+          case $found in
+            0) echo "::error::v$version exists already: raise the version in Cargo.toml"; exit 1 ;;
+            2) ;;
+            *) exit "$found" ;;
+          esac
+          notes=docs/releases/$version.md
+          test -f "$notes" || { echo "::error::$notes is missing"; exit 1; }
+          if grep -q 'TO BE CHECKED' "$notes"; then
+            echo "::warning::$notes still has something in it that is to be checked"
+          fi
+      - name: Run the fast tests
+        run: tools/release/build.sh test
+      - name: Build and pack
+        run: tools/release/build.sh
+      - name: Add the notes
+        run: cp "docs/releases/${{ steps.version.outputs.version }}.md" target/packages/notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: target/packages/
+          if-no-files-found: error
+          retention-days: 1
+
+  # By itself, as it is the only one that may write, and it runs nothing that was built.
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - name: Make the draft. The tag comes when it is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          cd packages
+          sha256sum -c SHA256SUMS
+          # Drafts have no tag yet, so the first job cannot see them.
+          drafts=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if grep -qxF "$TAG" <<<"$drafts"; then
+            echo "::error::there is a release or a draft for $TAG already"
+            exit 1
+          fi
+          gh release create "$TAG" ./*.tar.zst ./*.rpm SHA256SUMS --draft \
+            --target "$GITHUB_SHA" --title "$(cat title)" --notes-file notes.md
