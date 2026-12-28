@@ -1056,7 +1056,7 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
   the skin of your face on your bare hands.
 - **To come** (decided): looks that are earned, such as by getting out ten times, boots, and single pieces
   of what bandits and raiders wear, but never a whole outfit of theirs. So far all there are are free.
-  Carriers, the small vest, the chest rig and the bags are not seen on the figure yet, nor is the second gun.
+  The slick and the assault carrier, the chest rig and the other bags are not seen on the figure yet, nor is the second gun.
 
 ## How it is built
 

@@ -141,6 +141,26 @@ def long_hair(x, y, z):
     return strand(x, y, z) if z >= low else 0
 
 
+def small_vest(x, y, z):
+    """The fisherman's vest: open down the front, cut out for neck and arms, with a pocket on each side."""
+    cloth = [of("68624e"), of("615b48"), of("6f6954")]
+    seam, dark, buckle = of("4e4834"), of("1a1c1c"), ink(176, 150, 84)
+    side = abs(x + 0.5)
+    if 46 <= z < 49 and 2.6 < side < 5 and -5 <= y < 5 and not (z < 48 and abs(y + 0.5) < 4):
+        return seam if side > 4 else pick(cloth)                      # over the shoulders
+    if y >= 5:                                                        # the pockets
+        if not (35 <= z < 40 and 1.6 < side < 5.6 and y == 5):
+            return 0
+        return buckle if z == 38 and int(side) == 3 else seam if z == 39 else pick(cloth)
+    if not 34 <= z < 47 or not rounded(x, y, 0, 0, 7.2, 5.0) or rounded(x, y, 0, 0, 6.1, 3.9):
+        return 0
+    if z > 41 and side > 5.4 or y > 0 and side < 1 + max(0, z - 42) * 0.5:
+        return 0                                                      # the arms, and the front
+    if y > 0 and side < 2 and z < 42:
+        return dark if z % 3 == 0 else seam
+    return seam if z in (34, 46) else pick(cloth)
+
+
 def theirs(whose, name):
     parts, colours = THEIRS[whose]
     part = next(p for p in parts if p.name == name)
@@ -162,6 +182,7 @@ parts = [
     *(theirs("raider", name) for name in ("combat_helmet", "heavy_helmet", "plate_carrier", "heavy_suit")),
 ]
 parts = b.with_hands(parts, "loose")
+parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").fill(small_vest))
 # With a gun, the left hand is below it.
 left = next(p for p in parts if p.name == "hand_left")
 left.points["support"] = left.points["loose"]
