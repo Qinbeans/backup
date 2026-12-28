@@ -82,7 +82,7 @@ impl Portal {
             apart,
             stays,
         } = ways_out;
-        let more = Rng::new(seed ^ 0x4d_414e_59).below((most - least + 1) as u32);
+        let more = Rng::new(seed ^ 0x4d41_4e59).below((most - least + 1) as u32);
         let count = least + more as usize;
         let mut open = [None; MOST_PORTALS];
         let mut rng = Rng::new(seed ^ 0x45_5849_5245);
