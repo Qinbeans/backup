@@ -22,6 +22,11 @@ pub const TAB_RIGHT: i32 = 69; // E
 /// All that there is to know about what a trader offers.
 pub const DETAILS: i32 = 70; // F
 
+/// From what a trader sells to what they take, and back.
+pub const ACROSS: i32 = 258; // Tab
+/// Only what goes on the player's own gun, or everything again.
+pub const OWN: i32 = 71; // G
+
 /// Turns a thing on its side in the stash.
 pub const TURN: i32 = 82; // R
 

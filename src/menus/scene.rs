@@ -181,8 +181,8 @@ impl Menu {
                     self.stage.save_character();
                 }
             }
-            Outcome::Deal(row) => {
-                let heard = self.counter.choose(row, &mut self.locker);
+            Outcome::Deal(row, all) => {
+                let heard = self.counter.choose(row, all, &mut self.locker);
                 self.hear(heard);
             }
             Outcome::Make(row) => {
@@ -198,6 +198,16 @@ impl Menu {
 }
 
 impl Menu {
+    /// What decides what is on the computer's glass.
+    fn seen(&self) -> terminal::Seen<'_> {
+        terminal::Seen {
+            pages: &self.pages,
+            session: &self.session,
+            counter: &self.counter,
+            closely: &self.closely,
+        }
+    }
+
     /// Say on the main menu that the server does not go with the game, once, and no longer than
     /// that is so.
     fn check_version(&mut self) {
@@ -246,26 +256,15 @@ impl Menu {
         view.show(sheet.as_ref(), &self.pages, &self.locker, level, width)
     }
 
-    /// What a trader's pages show of the money and of the list, which changes with every
-    /// deal.
+    /// What a trader's list shows, which changes with every deal.
     fn deal(&mut self) {
         let screen = self.pages.screen();
         if self.counter.look(screen, &self.locker) {
-            self.pages.restart();
+            self.pages.restart(0);
         }
-        match screen {
-            Screen::Trader(_) => {
-                let mut lines = self.pages.page().lines.clone();
-                if let Some(line) = lines.get_mut(1) {
-                    *line = format!("YOU HAVE {} {MONEY}", self.locker.money);
-                }
-                self.pages.say(lines);
-            }
-            Screen::Buy(_) | Screen::Sell(_) => {
-                self.pages.list(self.counter.offers().len());
-                self.counter.at(self.pages.selected());
-            }
-            _ => {}
+        if matches!(screen, Screen::Buy(_) | Screen::Sell(_)) {
+            self.pages.list(self.counter.offers().len());
+            self.counter.at(self.pages.selected());
         }
     }
 
@@ -434,11 +433,12 @@ impl SceneBehavior for Menu {
         self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
+        let clicked = terminal::clicks(self.seen(), &mut input);
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input);
-        if self.counter.turn(&input, &self.locker) {
-            self.pages.restart();
+        if let Some(row) = self.counter.turn(&input, clicked) {
             self.pages.list(self.counter.offers().len());
+            self.pages.restart(row);
         }
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
@@ -469,10 +469,20 @@ impl SceneBehavior for Menu {
                 self.session
                     .update(self.pages.screen(), Input::default(), 0.0);
                 let character = self.stage.character();
-                let seen = (&self.pages, &self.session, &self.counter, &self.closely);
-                let money = self.locker.money;
-                let seen = (seen, &character, money);
-                terminal.show(seen, writing, width, self.time);
+                let who = self.pages.selected();
+                let has_one = self.pages.screen() == Screen::Terminal(Tab::Traders);
+                let help = match has_one {
+                    true => self.counter.help(who, &self.locker).to_vec(),
+                    false => Vec::new(),
+                };
+                let seen = terminal::Seen {
+                    pages: &self.pages,
+                    session: &self.session,
+                    counter: &self.counter,
+                    closely: &self.closely,
+                };
+                let about = (&character, self.locker.money, &*help);
+                terminal.show(seen, about, writing, width, self.time);
             } else {
                 terminal.clear();
                 writing.show(&self.pages, &self.stage.settings(), self.time);
@@ -481,7 +491,12 @@ impl SceneBehavior for Menu {
                 }
             }
         }
-        let seen = (&self.pages, &self.session, &self.counter, &self.closely);
+        let seen = terminal::Seen {
+            pages: &self.pages,
+            session: &self.session,
+            counter: &self.counter,
+            closely: &self.closely,
+        };
         if let Err(error) = self.pictures.update(seen, self.time, manager) {
             self.stage.fail(error);
         }

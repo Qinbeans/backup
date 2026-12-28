@@ -4,6 +4,7 @@ mod booth;
 mod boxes;
 mod fits;
 pub mod input;
+mod letters;
 pub mod pages;
 mod radar;
 mod region;

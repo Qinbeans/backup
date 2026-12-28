@@ -853,33 +853,45 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **It has a rhythm:** a short start-up of scrolling lines the first time, skipped by any key; text
   that types itself in quickly; a blinking cursor; clicks and a hum. It never makes you wait, but until
   the camera is there and something can be read, only Escape does anything.
-- **Pictures, not only text**, decided: you always see what you are buying. The list has a small picture
-  of each thing, and the chosen one is shown large beside it, turning slowly, with its size in tiles
-  and its price; magazines and rounds are their still pictures. The details that the stash shows are
+- **A desk** (decided by Ryan): what a trader sells is one page. Their types are on the left, twelve
+  things at once are in the middle, and the chosen one is beside them: large, turning slowly, with its
+  size in tiles, what matters most about it, what it fits, how many of it you have, and a button with its
+  price. No page comes before that. How much money you have is always at the top right.
+- **Pictures, not only text**, decided: you always see what you are buying. Everything on the list has a
+  small picture; magazines and rounds are their still pictures. The details that the stash shows are
   here too, on the whole glass: right-click a row, or press F.
+- **What fits your own gun**: G lists only what goes on the gun that you wear, then on the second one, then
+  everything again. It stays so with every trader who has something for it. In every list a full mark is
+  beside what goes on something that you wear, and an empty one if you only own that. What fits nothing of
+  yours is dim. A part that needs another one first is there too, and says so. The page of the traders
+  says how many of their things go on your guns.
+- **A click only chooses**, decided. A second click on the same row, its button, or Enter buys or sells.
 - **Pictures come from the real models**, drawn by the game, so a gun shows the parts it has and things
   from other packs get a picture too. They belong to the screen: few colours, dithered, and drawn in
   line by line, quickly. Things keep enough of their own colour to be told apart.
 - **Traders have a picture too:** a bad, frozen camera image that never quite shows a face.
 - **Tabs are part of the text**, such as `[ TRADERS ]  MARKET`, and change with a click, Q and E.
-- **Types on a list**, decided: below the trader's name are ALL and the types of things that are on
-  the list, such as GUNS, AMMO, MAGS, SIGHTS, MUZZLES, BARRELS and GRIPS, for buying and for selling.
-  A and D, the arrow keys or a click choose one. More of them are behind the arrows at the ends. A list
-  with a single type has no such row, and after the last of a type is sold everything is shown again.
+- **Types on a list**, decided: beside it are ALL and the types of things that are on it, such as GUNS,
+  AMMO, MAGS, SIGHTS, MUZZLES, BARRELS and GRIPS, for buying and for selling. A and D, the arrow keys or
+  a click choose one. If there are more than have room, the last line leads to them. A type that has been
+  sold out stays open and empty (decided), so that nothing else comes under the hand of whoever goes on.
 - **A list is found as it was left:** what each trader sells and takes keeps its type, its place and what
   was chosen for as long as the game runs, whatever was opened in between.
+- **Tab goes from buying to selling and back**, and Escape leads to the traders.
 - **Keys go along a long list:** up and down, on and on while they are held; Page Up and Page Down, at last
-  to the first and the last row; Home and End. A pointer that lies still chooses nothing meanwhile.
-- **Mouse and keyboard both work**, as in the other menus. There are no commands to type.
+  to the first and the last row; Home and End. The pointer alone chooses nothing.
+- **Mouse and keyboard both work**, as in the other menus. What the keys do is at the foot, and can be
+  clicked. There are no commands to type.
 - **Traders** are strangers: a call sign, what they deal in, and a line or two of talk. Each
   buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.
 - **Buying and selling** (decided by Ryan) is for money, called CR, which is kept with the stash. A
-  new player has 500. A trader's page has Buy and Sell. What is bought goes into the stash at once:
+  new player has 500. What is bought goes into the stash at once:
   magazines full of ball, guns with a full magazine and the parts they come with, and loose rounds onto tiles that have
   room first. The list stays open, to buy again. Sell lists only what lies on the tiles of the stash
   and what that trader takes, with things that are the same on one row. Guns, and things with
   something on them, are chosen twice. So is whatever comes to the chosen row when the last of a thing is
-  sold: who goes on pressing sells nothing else. The numbers below are a proposal.
+  sold: who goes on pressing sells nothing else. Shift with Enter, or a button of its own, sells all that
+  is the same at once. The numbers below are a proposal.
 - **A thing is worth** what it costs new, and its rounds in proportion, and everything fitted to it.
 
   | Trader | Sells | Buys | Asks | Pays |
@@ -890,9 +902,8 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | ACTUARY | insurance, which is WIP | nothing | | |
 
 - **Market** is players selling to each other. It is WIP until phase 6. Until
-  then the tab says NO CARRIER, with Back, which is the WIP screen in the terminal's own words.
-- **Your stash is beside the list**, in the same tiles, so you see what you own and whether a thing fits.
-  Still to come.
+  then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.
+- **Whether it fits into your stash** is not seen beside the list yet. Still to come.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;
 a hold-to-check for the magazine; the lift's countdown on the lift itself.

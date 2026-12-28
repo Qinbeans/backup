@@ -33,6 +33,10 @@ pub struct Input {
     pub context: bool,
     /// Tell more about the chosen row.
     pub details: bool,
+    /// From what is bought to what is sold, or back.
+    pub across: bool,
+    /// Only what goes on the player's own gun, or everything.
+    pub own: bool,
     /// How wide the picture is.
     pub width: f32,
     /// Whether the button is still down.
@@ -96,6 +100,8 @@ impl Input {
             click,
             context: manager.is_mouse_button_pressed(keys::RIGHT_BUTTON),
             details: pressed(&[keys::DETAILS]),
+            across: pressed(&[keys::ACROSS]),
+            own: pressed(&[keys::OWN]),
             width: manager.get_screen_width() as f32,
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),
             shoving: (keys::SHOVING.iter()).any(|&button| manager.is_mouse_button_down(button)),

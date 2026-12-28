@@ -43,14 +43,14 @@ const DESK: &[Part] = &[
 ];
 /// Around the glass, which is a model of its own because it shines.
 const MONITOR: &[Part] = &[
-    ([-12, 0, -14], [12, 20, 0], PALE),
-    ([-12, 0, 0], [12, 2, 2], PALE),
-    ([-12, 18, 0], [12, 20, 2], PALE),
-    ([-12, 0, 0], [-10, 20, 2], PALE),
-    ([10, 0, 0], [12, 20, 2], PALE),
-    ([7, 0, 2], [9, 1, 3], RED),
+    ([-13, 0, -14], [13, 20, 0], PALE),
+    ([-13, 0, 0], [13, 2, 2], PALE),
+    ([-13, 18, 0], [13, 20, 2], PALE),
+    ([-13, 0, 0], [-11, 20, 2], PALE),
+    ([11, 0, 0], [13, 20, 2], PALE),
+    ([8, 0, 2], [10, 1, 3], RED),
 ];
-const GLASS: &[Part] = &[([-10, 2, 0], [10, 18, 1], [36, 60, 44])];
+const GLASS: &[Part] = &[([-11, 2, 0], [11, 18, 1], [36, 60, 44])];
 /// Just in front of the glass.
 const GLASS_WORDS: &[Part] = &[
     ([-8, 14, 0], [2, 15, 1], GLOW),

@@ -6,7 +6,7 @@ const ARRIVAL: f32 = 0.7;
 /// Between two lines of the start-up.
 const LINE_EVERY: f32 = 0.16;
 /// Letters that appear in a second.
-const LETTERS: f32 = 420.0;
+const LETTERS: f32 = 1200.0;
 
 pub const START_UP: [&str; 9] = [
     "PUMPCTL 2.11   640K OK",
@@ -148,7 +148,7 @@ mod tests {
             assert_eq!(session.update(TRADERS, pressed, 0.3), pointer);
             assert_eq!(session.update(TRADERS, pressed, 0.5), pressed);
             // From one page to another there is nothing to wait for.
-            assert_eq!(session.update(Screen::Trader(1), pressed, 0.01), pressed);
+            assert_eq!(session.update(Screen::Buy(1), pressed, 0.01), pressed);
         }
     }
 

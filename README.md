@@ -61,6 +61,8 @@ unless you put things on other keys:
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
 | Wheel, W and S, Page Up and Page Down, Home and End | on the computer: go along a long list. W and S, or the arrows, go on while they are held. The bar beside it can be dragged, too |
 | Click, or right click | on an empty place on a gun: what you have for it, and what the traders sell |
+| Click | on what a trader offers: chooses it. Another click there, its button or Enter buys or sells it, and Shift with Enter sells all that is the same |
+| Q and E, Tab, A and D, G | on the computer: the next tab, from buying to selling, the next type of things, and only what goes on the gun you wear |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
 | Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
@@ -94,12 +96,12 @@ backpack, and drag that back onto the tiles to take it off. Vests that have pock
 under the vest. Click a plate carrier to see its plates, front and back, and drag others onto it. The
 number on armour is how many points it has left: a hit that would do 60 damage takes 6.
 
-**Traders** are on the computer: choose **Terminal** in the main menu, then somebody, then **Buy**
-or **Sell**. You begin with 500 CR. What you buy goes into the stash, and what you sell comes out
-of its tiles, never from what you wear or have in the backpack. A gun, or a thing with something
-on it, is chosen a second time before it is sold. Long lists go on: walk on with the arrows, or
-click where it says more. The row above the list shows only one type of thing, such as AMMO or
-SIGHTS: change it with A and D, or click it.
+**Traders** are on the computer: choose **Terminal** in the main menu, then somebody. You see what they
+sell, and Tab goes to what they take. You begin with 500 CR. What you buy goes into the stash, and what
+you sell comes out of its tiles, never from what you wear or have in the backpack. A gun, or a thing with
+something on it, is chosen a second time before it is sold. The types beside the list show only one kind
+of thing, such as AMMO or SIGHTS: change it with A and D, or click it. A full mark is beside what goes on
+something you wear, and **G** lists only what goes on your gun.
 
 The stash can be made larger: choose **Workshop** in the main menu, then **Workbench**. Each upgrade
 uses up materials that are found on bodies, such as scrap, nuts and bolts and welding rods, comes after

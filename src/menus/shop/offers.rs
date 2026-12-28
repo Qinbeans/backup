@@ -1,0 +1,340 @@
+//! What is on a trader's list: each thing with its name, its price, and what it goes on.
+
+use anyhow::Result;
+use backup_sim::stash::{Grid, Id, Item, Place, Rounds, paid};
+
+use super::types::{self, Type};
+use crate::content::placeholders::{self, looks};
+use crate::content::traders::Trader;
+use crate::menus::fits::{self, Fits};
+use crate::menus::letters::{cut, width};
+use crate::menus::stash::{Details, Other, Shown};
+use crate::storage::stash::Locker;
+
+/// One row of the list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Offer {
+    pub kind: String,
+    pub(super) type_: Type,
+    /// Which one is sold.
+    pub id: Option<Id>,
+    pub name: String,
+    /// How many there are of it to sell.
+    pub many: u16,
+    pub price: u32,
+    /// What it holds, or what is on it.
+    pub holds: String,
+    /// In a few letters, what it goes on. Nothing if that is nothing at all.
+    pub fits: Option<String>,
+    /// Everything that the player has and that takes it.
+    pub takers: Vec<Id>,
+    /// Whether one of those is worn.
+    pub on_worn: bool,
+    /// How many of its kind the player has.
+    pub owned: usize,
+    /// If it has been modelled.
+    pub picture: Option<Shown>,
+    /// Guns, and what has something on it, are not sold by mistake.
+    pub(super) asks_twice: bool,
+}
+
+impl Offer {
+    /// The name with how many there are. Where there is no room for all of it, that still ends it.
+    pub fn label(&self, room: f32) -> String {
+        let many = match self.many {
+            1 => String::new(),
+            many => format!(" x{many}"),
+        };
+        let (name, tail) = match self.name.rfind([' ', ',']) {
+            // How full it is, or how much is on it.
+            Some(at)
+                if self
+                    .name
+                    .ends_with(|c: char| c.is_ascii_digit() || c == ')') =>
+            {
+                self.name.split_at(at)
+            }
+            _ => (self.name.as_str(), ""),
+        };
+        let whole = format!("{}{many}", self.name);
+        // Its picture says that it is a magazine.
+        let short = whole.replace(" mag, ", " ");
+        if let Some(whole) = [whole, short].into_iter().find(|w| width(w) <= room) {
+            return whole;
+        }
+        let end = format!("{tail}{many}");
+        format!("{}{end}", cut(name, room - width(&end) - 1.0))
+    }
+
+    /// Whether it goes on nothing that the player has, though it belongs on something.
+    pub fn is_useless(&self) -> bool {
+        self.fits.is_some() && self.takers.is_empty()
+    }
+
+    /// All that there is to know about it, and what is worn in its place.
+    pub fn details(&self, locker: &Locker) -> Result<Option<(Details, Option<Other>)>> {
+        let Some(id) = self.id else {
+            return Details::of_new(locker, &self.kind);
+        };
+        let Some(details) = Details::of(locker, id)? else {
+            return Ok(None);
+        };
+        let other = details.beside(locker, Details::rival(locker, id))?;
+        Ok(Some((details, other)))
+    }
+}
+
+/// A name as it is on the list, where there is not much room.
+pub(super) fn short(name: &str) -> String {
+    if let Some((magazine, round)) = name.split_once(" magazine, ") {
+        let round = match round {
+            "armour piercing" => "AP",
+            "hollow point" => "HP",
+            "subsonic" => "sub",
+            "00 buck" => "00",
+            "No. 4 buck" => "#4",
+            "flechette" => "flch",
+            "green tip" => "green",
+            "open tip" => "open",
+            // Nothing else for it is called that.
+            "300 BLK ball" => "300",
+            "300 BLK copper" => "copper",
+            "300 BLK subsonic" => "sub",
+            round => round,
+        };
+        // How full it is comes after that, and tells what it is too.
+        let is_long = magazine.len() > 5;
+        let mag = if is_long { "" } else { " mag" };
+        return format!("{magazine}{mag}, {round}");
+    }
+    let name = name.replace("armour piercing", "AP");
+    let name = name.replace("hollow point", "HP");
+    let name = name.replace("choke barrel", "choke brl");
+    name.replace("subsonic", "sub")
+}
+
+/// How many of the things on a gun are worth telling of: every gun has a magazine and the parts
+/// that it comes with.
+fn more<'a>(gun: &str, on: impl Iterator<Item = &'a str>) -> usize {
+    let own = placeholders::comes_with(gun).unwrap_or_default();
+    let is_more = |part: &&str| {
+        let is_own = own.values().any(|own| own == part);
+        placeholders::loads(part).is_none() && !is_own
+    };
+    on.filter(is_more).count()
+}
+
+/// So many rounds.
+fn rounds(count: u16) -> String {
+    let s = if count == 1 { "" } else { "s" };
+    format!("{count} round{s}")
+}
+
+/// What is on a gun with a magazine in it.
+fn loaded(count: u16, parts: usize) -> String {
+    match parts {
+        0 => rounds(count),
+        parts if count == 1 => format!("1 rd +{parts}"),
+        parts => format!("{count} rds +{parts}"),
+    }
+}
+
+/// An offer of a thing, with so many parts on it.
+fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
+    let catalogue = &locker.catalogue;
+    let kind = catalogue.kind(item);
+    let holds = kind.and_then(|kind| kind.rounds.as_ref());
+    let most = holds.map_or(0, Rounds::most);
+    let count = item.count;
+    let mut name = short(looks(&item.kind).name);
+    let holds = match holds {
+        Some(Rounds::Magazine { .. }) => {
+            if count == 0 {
+                let magazine = name.split(", ").next().unwrap_or_default();
+                name = format!("{magazine}, empty");
+            } else if count < most {
+                name = format!("{name} {count}/{most}");
+            }
+            format!("{count} of {most}")
+        }
+        Some(Rounds::Loose { .. }) => {
+            if count < most {
+                name = format!("{name} ({count})");
+            }
+            rounds(count)
+        }
+        None => match parts {
+            0 => String::new(),
+            1 => "1 part".into(),
+            parts => format!("{parts} parts"),
+        },
+    };
+    let is_gun = kind.is_some_and(|kind| !kind.fed_by.is_empty());
+    let fits = Fits::of(locker, item);
+    let things = locker.stash.things();
+    let is_worn = |id: &Id| {
+        let packed = locker.stash.get(*id);
+        packed.is_some_and(|packed| matches!(packed.place, Place::Worn(_)))
+    };
+    let takers = fits.as_ref().map_or(&[][..], Fits::takers);
+    Offer {
+        kind: item.kind.clone(),
+        type_: types::of(&item.kind, catalogue),
+        id: None,
+        name,
+        many: 1,
+        price,
+        holds,
+        fits: fits.as_ref().map(Fits::short),
+        takers: takers.to_vec(),
+        on_worn: takers.iter().any(is_worn),
+        owned: things
+            .filter(|(_, other)| other.item.kind == item.kind)
+            .count(),
+        picture: None,
+        asks_twice: is_gun || parts > 0,
+    }
+}
+
+/// What a trader has for sale, by type and then in their own order.
+pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    let catalogue = &locker.catalogue;
+    let offers = trader.sells.iter().map(|&kind| {
+        let with = placeholders::comes_with(kind).unwrap_or_default();
+        let item = catalogue.new_item(kind);
+        let price = fits::price(locker, kind, trader);
+        let magazine = with.get(placeholders::MAGAZINE).copied();
+        let mut offer = offer(&item, 0, price, locker);
+        if let Some(magazine) = magazine {
+            offer.holds = loaded(catalogue.new_item(magazine).count, 0);
+        }
+        Offer {
+            picture: Shown::new_of(kind),
+            ..offer
+        }
+    });
+    let mut offers: Vec<_> = offers.collect();
+    offers.sort_by_key(|offer| offer.type_);
+    offers
+}
+
+/// What a trader takes of what lies in the stash. Things that are the same are one row.
+pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+    let mut offers = Vec::new();
+    for (id, many) in stash.alike(catalogue) {
+        let Some(packed) = stash.get(id) else {
+            continue;
+        };
+        let price = paid(stash.value(id, catalogue), trader.pays);
+        // Nothing is given away.
+        if price == 0 || !trader.takes.contains(packed.item.kind.as_str()) {
+            continue;
+        }
+        let parts = stash.fitted(id);
+        let parts = more(
+            &packed.item.kind,
+            parts.map(|(_, _, on)| on.item.kind.as_str()),
+        );
+        let magazine = stash.magazine_in(id, catalogue);
+        let mut new = offer(&packed.item, parts, price, locker);
+        if let Some((_, inside)) = magazine {
+            new.holds = loaded(inside.count, parts);
+        }
+        if parts > 0 {
+            new.name = format!("{} +{parts}", new.name);
+        }
+        new.many = many;
+        new.id = Some(id);
+        new.picture = Shown::of(id, locker);
+        offers.push(new);
+    }
+    // By name, and of one name the fullest first.
+    offers.sort_by_key(|o| {
+        let count = o.id.and_then(|id| stash.get(id)).map(|p| p.item.count);
+        (looks(&o.kind).name, std::cmp::Reverse(count))
+    });
+    offers
+}
+
+/// All that lies in the stash and is the same as this one, which comes first.
+pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
+    let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+    let looks = |id: Id| {
+        let Item { kind, count, .. } = &stash.get(id)?.item;
+        let rounds = catalogue.kind(&stash.get(id)?.item)?.rounds.as_ref();
+        let kind = match rounds {
+            // Empty, it is the same magazine whatever was in it.
+            Some(Rounds::Magazine { family, .. }) if *count == 0 => family,
+            _ => kind,
+        };
+        let on = stash.fitted(id);
+        let mut on: Vec<_> = on
+            .map(|(at, _, on)| (at, on.item.kind.as_str(), on.item.count))
+            .collect();
+        on.sort_unstable();
+        Some((kind.as_str(), *count, on))
+    };
+    let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
+    let this = looks(id);
+    let others = stash
+        .things()
+        .filter(|(other, packed)| *other != id && lies(packed.place) && looks(*other) == this);
+    [id].into_iter()
+        .chain(others.map(|(other, _)| other))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::menus::terminal::desk;
+
+    #[test]
+    fn only_parts_that_a_gun_does_not_come_with_are_told() {
+        for gun in [
+            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis",
+        ] {
+            let gun = format!("placeholder:{gun}");
+            let with = placeholders::comes_with(&gun).unwrap();
+            assert_eq!(more(&gun, with.values().copied()), 0, "{gun}");
+        }
+        let on = ["placeholder:mk16_barrel", "placeholder:red_dot"];
+        assert_eq!(more("placeholder:mk4", on.into_iter()), 2);
+        assert_eq!(loaded(30, 0), "30 rounds");
+        assert_eq!(loaded(1, 0), "1 round");
+        assert_eq!(loaded(1, 2), "1 rd +2");
+        assert!(loaded(100, 11).len() <= 11);
+    }
+
+    /// Everything there can be, however much there is of it. What is for sale has its whole name.
+    #[test]
+    fn every_name_fits_beside_its_price() {
+        let locker = Locker::with_everything().unwrap();
+        for trader in crate::content::traders::all() {
+            for offer in buying(trader, &locker) {
+                assert_eq!(
+                    offer.label(desk::room(&offer)),
+                    offer.name,
+                    "{}",
+                    offer.kind
+                );
+            }
+            for mut offer in selling(trader, &locker) {
+                (offer.many, offer.price) = (12, 9_999);
+                let (label, room) = (offer.label(desk::room(&offer)), desk::room(&offer));
+                assert!(width(&label) <= room && label.ends_with(" x12"), "{label}");
+            }
+        }
+        let item = locker.catalogue.new_item("placeholder:smg9_magazine");
+        let mut offer = offer(&item, 0, 146, &locker);
+        (offer.name, offer.many) = ("SMG9 mag, hollow point 28/30".into(), 3);
+        let label = offer.label(desk::room(&offer));
+        assert!(
+            label.starts_with("SMG9 mag") && label.ends_with(" 28/30 x3"),
+            "{label}"
+        );
+        offer.name = "SMG9 mag, ball 28/30".into();
+        assert_eq!(offer.label(desk::room(&offer)), "SMG9 ball 28/30 x3");
+    }
+}

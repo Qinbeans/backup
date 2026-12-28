@@ -80,7 +80,7 @@ pub const THING_FOUND: &str = "thing_found";
 pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
 /// What there is to know about something could not be read.
 pub const DETAILS_MISSING: &str = "details_missing";
-/// From a trader, and to one: `kind`, `price`, and the `money` that is left.
+/// From a trader, and to one: `kind`, `price`, how many were `sold`, and the `money` that is left.
 pub const THING_BOUGHT: &str = "thing_bought";
 pub const THING_SOLD: &str = "thing_sold";
 /// Something was made at the workbench: the `recipe`, and the `rows` that the stash has now.

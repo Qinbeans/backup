@@ -17,8 +17,6 @@ pub const LINE: f32 = 14.0;
 pub const VALUES: f32 = LEFT + 100.0;
 /// How long a slider is, from there.
 pub const SLIDER: f32 = 100.0;
-/// How high the edge of a long list is, that says there is more.
-const EDGE: f32 = 11.0;
 
 /// What the scene has to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,8 +34,8 @@ pub enum Outcome {
     Spend(Stat),
     /// Make something at the workbench, by its number.
     Make(usize),
-    /// Buy or sell what is on this row.
-    Deal(usize),
+    /// Buy or sell what is on this row, and all of the same if that is set.
+    Deal(usize, bool),
     Resume,
     Abandon,
     Exit,
@@ -50,9 +48,9 @@ pub struct Pages {
     open: Vec<(Screen, usize)>,
     /// The first row that is seen of a list that is too long for the glass.
     scroll: usize,
-    /// The row of a trader's list that was chosen last, which is not the way back.
-    thing: usize,
-    /// Where each of those lists was left: that row, and the first that was seen.
+    /// The row of a trader's list that was chosen with a click. Another one there is meant.
+    clicked: Option<usize>,
+    /// Where each of those lists was left: the chosen row, and the first that was seen.
     left: Vec<(Screen, usize, usize)>,
     page: Page,
     pointer: Option<(f32, f32)>,
@@ -81,7 +79,7 @@ impl Pages {
             open: path.iter().map(|&screen| (screen, 0)).collect(),
             page: top.page(),
             scroll: 0,
-            thing: 0,
+            clicked: None,
             left: Vec::new(),
             pointer: None,
             dragged: None,
@@ -153,25 +151,16 @@ impl Pages {
         self.page.lines = lines;
     }
 
-    /// Give a long list so many rows, which come before the last one. The same row stays
-    /// chosen, or else the last there is.
+    /// Give a trader's list so many rows. The same one stays chosen, or else the last there is.
     pub fn list(&mut self, count: usize) {
-        let before = self.page.rows.len() - 1;
-        if before != count {
-            let selected = self.selected();
-            let on_last = before > 0 && selected == before;
-            let back = self.page.rows[before];
-            self.page.rows = (0..count).map(Row::Deal).chain([back]).collect();
-            self.select(if on_last {
-                count
-            } else {
-                selected.min(count.saturating_sub(1))
-            });
-        } else if self.selected() > count {
-            self.select(count);
+        if self.page.rows.len() != count {
+            self.page.rows = (0..count).map(Row::Deal).collect();
         }
-        let window = self.page.window;
-        self.scroll = self.scroll.min(count.saturating_sub(window));
+        let row = self.selected().min(count.saturating_sub(1));
+        // It is the same place for whoever goes on clicking there.
+        let top = self.open.len() - 1;
+        self.open[top].1 = row;
+        self.scroll = self.scroll.min(count.saturating_sub(self.page.window));
     }
 
     /// Whether there may be more rows than are seen at once.
@@ -179,10 +168,12 @@ impl Pages {
         self.page.window > 0
     }
 
-    /// Go to the first row of a list that is another now.
-    pub fn restart(&mut self) {
+    /// Go to a row of a list that is another now.
+    pub fn restart(&mut self, row: usize) {
         self.scroll = 0;
-        self.select(0);
+        self.clicked = None;
+        self.select(row);
+        self.follow();
     }
 
     /// The first row of a long list that is seen.
@@ -193,14 +184,12 @@ impl Pages {
     /// Whether a row is on the glass.
     pub fn shows(&self, row: usize) -> bool {
         let window = self.page.window;
-        window == 0
-            || row + 1 == self.page.rows.len()
-            || (self.scroll..self.scroll + window).contains(&row)
+        window == 0 || (self.scroll..self.scroll + window).contains(&row)
     }
 
     /// How many more rows there are above those that are seen, and below them.
     pub fn more(&self) -> [usize; 2] {
-        let count = self.page.rows.len() - 1;
+        let count = self.page.rows.len();
         match self.page.window {
             0 => [0, 0],
             window => [self.scroll, count.saturating_sub(self.scroll + window)],
@@ -212,8 +201,8 @@ impl Pages {
         if !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_)) {
             return None;
         }
-        let (count, window) = (self.page.rows.len() - 1, self.page.window);
-        let bar = layout::bar(count, window, self.scroll, self.page.body.1)?;
+        let (count, window) = (self.page.rows.len(), self.page.window);
+        let bar = layout::bar(count, window, self.scroll)?;
         let shift = layout::shift(self.width);
         Some(bar.map(|area| Area {
             x: area.x + shift,
@@ -224,9 +213,9 @@ impl Pages {
     /// Show the rows from this one on, or as far down as there are any. What is chosen stays
     /// among those that are seen.
     fn scroll_to(&mut self, first: usize) {
-        let (window, count) = (self.page.window, self.page.rows.len() - 1);
+        let (window, count) = (self.page.window, self.page.rows.len());
         self.scroll = first.min(count.saturating_sub(window));
-        let last = (self.scroll + window).min(count) - 1;
+        let last = (self.scroll + window).min(count).saturating_sub(1);
         self.select(self.selected().clamp(self.scroll, last));
     }
 
@@ -267,26 +256,10 @@ impl Pages {
         self.turned -= rows;
         let moved = |from: usize| from.saturating_add_signed(-(rows as isize));
         if self.more() == [0, 0] {
-            self.select(moved(self.selected()).min(self.page.rows.len() - 1));
+            self.select(moved(self.selected()).min(self.page.rows.len().saturating_sub(1)));
             return;
         }
         self.scroll_to(moved(self.scroll));
-        if let Some(row) = self.offer_at(input.pointer) {
-            self.select(row);
-        }
-    }
-
-    /// The edge of a long list, above it or below, that says there is more, and shows it
-    /// when clicked.
-    pub fn edge(&self, below: bool) -> Area {
-        let rows = if below { self.page.window as f32 } else { 0.0 };
-        let y = self.page.body.1 + rows * LINE - if below { 0.0 } else { EDGE };
-        Area {
-            x: layout::LEFT + layout::shift(self.width),
-            y,
-            wide: 146.0,
-            high: EDGE,
-        }
     }
 
     /// Where the dot of a row is that is a place in the region.
@@ -300,12 +273,7 @@ impl Pages {
         if let Some((x, _)) = self.dot(row) {
             return x + region::BESIDE;
         }
-        if self.page.window > 0 && row + 1 == self.page.rows.len() {
-            // Beside the prompt.
-            layout::LEFT + 24.0 + layout::shift(self.width)
-        } else {
-            self.left()
-        }
+        self.left()
     }
 
     /// Where lines and rows start.
@@ -332,28 +300,24 @@ impl Pages {
             return region::FOOT + (row - self.page.places.len()) as f32 * LINE;
         }
         if self.page.window > 0 {
-            return match row + 1 == self.page.rows.len() {
-                true => layout::PROMPT - 2.0,
-                false => self.page.body.1 + (row as f32 - self.scroll as f32) * LINE,
-            };
+            return self.page.body.1 + (row as f32 - self.scroll as f32) * self.page.pitch;
         }
         let gap = if self.page.lines.is_empty() { 0.0 } else { 8.0 };
-        self.line_top(self.page.lines.len() + row) + gap
+        self.line_top(self.page.lines.len()) + row as f32 * self.page.pitch + gap
     }
 
     fn row_at(&self, (x, y): (f32, f32)) -> Option<usize> {
         let inside = |&row: &usize| {
             let across = match self.page.rows[row] {
                 // With its picture.
-                Row::Deal(_) => layout::LEFT - 2.0 + layout::shift(self.width),
+                Row::Deal(_) => layout::PICTURE + layout::shift(self.width),
                 _ => self.row_left(row) - 12.0,
             };
             let reach = match self.page.rows[row] {
-                Row::Choice(..) if self.page.window > 0 => 40.0,
                 Row::Choice(label, _) if !self.page.places.is_empty() => region::wide(label),
                 _ => self.page.reach,
             };
-            (0.0..LINE).contains(&(y - self.row_top(row)))
+            (0.0..self.page.pitch).contains(&(y - self.row_top(row)))
                 && (across..self.row_left(row) + reach).contains(&x)
         };
         (0..self.page.rows.len()).find(|row| self.shows(*row) && inside(row))
@@ -362,7 +326,7 @@ impl Pages {
     /// Scroll as far as the chosen row needs.
     fn follow(&mut self) {
         let (row, window) = (self.selected(), self.page.window);
-        if window == 0 || row + 1 == self.page.rows.len() {
+        if window == 0 {
             return;
         }
         self.scroll = self.scroll.min(row);
@@ -371,7 +335,7 @@ impl Pages {
 
     /// Show the next rows on that side.
     fn turn_the_page(&mut self, below: bool) {
-        let (window, count) = (self.page.window, self.page.rows.len() - 1);
+        let (window, count) = (self.page.window, self.page.rows.len());
         self.scroll = match below {
             true => (self.scroll + window).min(count.saturating_sub(window)),
             false => self.scroll.saturating_sub(window),
@@ -379,12 +343,11 @@ impl Pages {
         self.select(self.scroll);
     }
 
-    /// Choose the first or the last row of a long list. The way back is not one of them.
+    /// Choose the first or the last row of a long list.
     fn go_to_end(&mut self, last: bool) {
-        let count = self.page.rows.len() - 1;
-        let is_back = self.selected() == count;
-        if self.is_long() && count > 0 && !(last && is_back) {
-            self.select(if last { count - 1 } else { 0 });
+        let end = self.page.rows.len().saturating_sub(1);
+        if self.is_long() {
+            self.select(if last { end } else { 0 });
         }
     }
 
@@ -397,9 +360,17 @@ impl Pages {
     pub fn select(&mut self, row: usize) {
         let top = self.open.len() - 1;
         self.open[top].1 = row;
-        if matches!(self.page.rows.get(row), Some(Row::Deal(_))) {
-            self.thing = row;
-        }
+        self.clicked = self.clicked.filter(|clicked| *clicked == row);
+    }
+
+    /// Choose a row with a click. Returns whether that is meant: on a trader's list, only if it was
+    /// chosen with a click before.
+    fn click(&mut self, row: usize) -> bool {
+        let is_deal = matches!(self.page.rows.get(row), Some(Row::Deal(_)));
+        let again = self.clicked == Some(row);
+        self.select(row);
+        self.clicked = Some(row);
+        !is_deal || again
     }
 
     /// The pointer is there now, and chooses nothing until it moves on.
@@ -409,11 +380,12 @@ impl Pages {
 
     /// Remember where the trader's list is left, if one is open.
     fn leave(&mut self) {
-        let Some((list @ (Screen::Buy(_) | Screen::Sell(_)), _)) = self.open.last().copied() else {
+        let Some((list @ (Screen::Buy(_) | Screen::Sell(_)), row)) = self.open.last().copied()
+        else {
             return;
         };
         self.left.retain(|(left, ..)| *left != list);
-        self.left.push((list, self.thing, self.scroll));
+        self.left.push((list, row, self.scroll));
     }
 
     pub fn update(&mut self, input: &Input) -> Option<Outcome> {
@@ -426,6 +398,12 @@ impl Pages {
         if let Some(tab) = self.tab_wanted(input) {
             return self.turn_to(tab);
         }
+        if let Some(list) = self.screen().across().filter(|_| input.across) {
+            // Each takes the place of the other, so that going back leaves both.
+            self.leave();
+            self.open.pop();
+            return Some(self.open(list));
+        }
         let count = self.page.rows.len();
         // Only a pointer that moves selects, or one lying still would fight the keys.
         let moved = self.pointer.replace(input.pointer) != Some(input.pointer);
@@ -437,17 +415,22 @@ impl Pages {
             return None;
         }
         let under = self.row_at(input.pointer);
-        if let Some(row) = under.filter(|_| moved || input.click) {
-            self.select(row);
+        let mut clicked = false;
+        if let Some(row) = under {
+            if input.click {
+                clicked = self.click(row);
+            } else if moved && !matches!(self.page.rows[row], Row::Deal(_)) {
+                self.select(row);
+            }
         }
         self.wheel(input);
         let is_long = self.page.window > 0;
-        let (first, last) = (self.selected() == 0, self.selected() + 1 == count);
+        let (first, last) = (self.selected() == 0, self.selected() + 1 >= count);
         // A long list ends there: one would not notice being back at its start.
-        if input.up && !(is_long && first) {
+        if input.up && !(is_long && first) && count > 0 {
             self.select((self.selected() + count - 1) % count);
         }
-        if input.down && !(is_long && last) {
+        if input.down && !(is_long && last) && count > 0 {
             self.select((self.selected() + 1) % count);
         }
         if input.page_up || input.page_down {
@@ -477,18 +460,9 @@ impl Pages {
         if input.inventory && near {
             return Some(self.open(Screen::Stash));
         }
-        let edge = [false, true]
-            .into_iter()
-            .zip(self.more())
-            .find(|&(below, more)| more > 0 && self.edge(below).holds(input.pointer));
-        if let Some((below, _)) = edge.filter(|_| input.click) {
-            self.turn_the_page(below);
-            return None;
-        }
-        let clicked = input.click && under.is_some();
-        match self.page.rows[self.selected()] {
+        match *self.page.rows.get(self.selected())? {
             Row::Choice(_, act) if input.choose || clicked => self.act(act),
-            Row::Deal(row) if input.choose || clicked => Some(Outcome::Deal(row)),
+            Row::Deal(row) if input.choose || clicked => Some(Outcome::Deal(row, input.quick)),
             Row::Bind(action) if input.choose || clicked => {
                 (self.waiting, self.moved) = (Some((action, None)), None);
                 None
@@ -579,7 +553,7 @@ impl Pages {
         let (row, scroll) = left.map_or((0, 0), |&(_, row, scroll)| (row, scroll));
         self.open.push((screen, row));
         self.page = screen.page();
-        (self.thing, self.scroll) = (row, scroll);
+        (self.clicked, self.scroll) = (None, scroll);
         self.turned = 0.0;
         self.moved = None;
         Outcome::Opened(screen)
@@ -595,7 +569,7 @@ impl Pages {
         self.leave();
         self.open.pop();
         self.page = self.screen().page();
-        self.scroll = 0;
+        (self.clicked, self.scroll) = (None, 0);
         self.follow();
         Some(Outcome::Opened(self.screen()))
     }
@@ -670,7 +644,9 @@ mod tests {
                     if by_key {
                         visit(pages, seen);
                     }
-                    let left = if by_key {
+                    // The computer has its way back at the foot, which is no row.
+                    let has_row = pages.page().rows.iter().any(|row| row.label() == "Back");
+                    let left = if by_key || !has_row {
                         let back = true;
                         pages.update(&Input {
                             back,
@@ -705,9 +681,7 @@ mod tests {
             Screen::Workbench,
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
-            Screen::Trader(3),
             Screen::Buy(1),
-            Screen::Sell(1),
         ] {
             assert!(seen.contains(&screen), "{screen:?} in {seen:?}");
         }
@@ -942,8 +916,11 @@ mod tests {
                 };
                 assert_eq!(list.update(&right), None);
                 assert_eq!(list.update(&key(false)), Some(Outcome::Opened(market)));
-                // From a trader, too.
-                choose(&mut pages, "MAGPIE");
+                // Also out of a list that was opened there.
+                assert_eq!(
+                    choose(&mut pages, "MAGPIE"),
+                    Some(Outcome::Opened(Screen::Buy(2)))
+                );
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
                 assert_eq!(pages.update(&to_traders), Some(Outcome::Opened(traders)));
             }
@@ -963,12 +940,25 @@ mod tests {
         }
     }
 
+    /// The list of what one trader sells, this long.
+    fn deals(count: usize) -> Pages {
+        let traders = Screen::Terminal(Tab::Traders);
+        let mut pages = Pages::new(&[Screen::Main, traders, Screen::Buy(1)]);
+        pages.list(count);
+        pages
+    }
+
+    fn press(change: impl Fn(&mut Input)) -> Input {
+        let mut input = Input::default();
+        change(&mut input);
+        input
+    }
+
     #[test]
     fn a_long_list_goes_up_and_down_with_wheel_bar_and_pages() {
         for width in [320.0, 427.0] {
-            let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
+            let mut pages = deals(40);
             pages.fit(width);
-            pages.list(20);
             let away = Input::default();
             let wheel = |wheel| Input { wheel, ..away };
             pages.update(&wheel(-1.0));
@@ -978,33 +968,23 @@ mod tests {
                 pages.update(&wheel(-0.25));
             }
             assert_eq!((pages.scroll(), pages.selected()), (2, 2));
-            // What is under the pointer is chosen, though that lies still.
+            // What is under the pointer is not chosen by that.
             let pointer = (pages.left() + 20.0, pages.row_top(4) + 3.0);
             pages.update(&Input { pointer, ..away });
-            assert_eq!(pages.selected(), 4);
             pages.update(&Input {
                 pointer,
                 ..wheel(-3.0)
             });
-            assert_eq!((pages.scroll(), pages.selected()), (5, 7));
-            pages.update(&wheel(-90.0));
-            assert_eq!((pages.scroll(), pages.more()), (15, [15, 0]));
-            pages.update(&wheel(90.0));
-            assert_eq!(pages.scroll(), 0);
-
-            let key = |page_down: bool| Input {
-                page_up: !page_down,
-                page_down,
-                ..away
-            };
-            pages.update(&key(true));
             assert_eq!((pages.scroll(), pages.selected()), (5, 5));
-            pages.update(&key(false));
-            assert_eq!((pages.scroll(), pages.selected()), (0, 0));
+            pages.update(&wheel(-90.0));
+            assert_eq!((pages.scroll(), pages.more()), (28, [28, 0]));
+            pages.update(&wheel(90.0));
+            assert_eq!((pages.scroll(), pages.selected()), (0, 11));
 
             // The bar, however far the pointer strays from it, until it is let go.
             let [groove, knob] = pages.bar().unwrap();
             assert!(knob.high < groove.high);
+            let x = groove.x;
             let hold = |x, y, click| Input {
                 pointer: (x, y),
                 click,
@@ -1012,76 +992,48 @@ mod tests {
                 ..away
             };
             let foot = groove.y + groove.high;
-            assert_eq!(pages.update(&hold(groove.x, foot - 1.0, true)), None);
-            assert_eq!(pages.scroll(), 15);
+            assert_eq!(pages.update(&hold(x, foot - 1.0, true)), None);
+            assert_eq!(pages.scroll(), 28);
             assert_eq!(pages.update(&hold(3.0, groove.y - 40.0, false)), None);
-            assert_eq!((pages.scroll(), pages.selected()), (0, 4));
+            assert_eq!((pages.scroll(), pages.selected()), (0, 11));
             pages.update(&away);
-            pages.update(&hold(groove.x, foot, false));
+            pages.update(&hold(x, foot, false));
             assert_eq!(pages.scroll(), 0);
         }
         // All of a short one is seen, and the wheel goes from row to row.
-        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
-        pages.list(3);
+        let mut pages = deals(3);
         assert!(pages.bar().is_none());
-        for (wheel, row) in [(-1.0, 1), (-9.0, 3), (1.0, 2), (9.0, 0)] {
-            pages.update(&Input {
-                wheel,
-                ..Input::default()
-            });
+        for (wheel, row) in [(-1.0, 1), (-9.0, 2), (1.0, 1), (9.0, 0)] {
+            pages.update(&press(|input| input.wheel = wheel));
             assert_eq!(pages.selected(), row);
         }
-        // An empty one does not mind.
-        pages.list(0);
-        pages.update(&Input {
-            wheel: -1.0,
-            ..Input::default()
-        });
-        assert_eq!(pages.selected(), 0);
     }
 
     #[test]
     fn pages_and_keys_reach_both_ends() {
-        let key = |change: fn(&mut Input)| {
-            let mut input = Input::default();
-            change(&mut input);
-            input
-        };
-        let [down, up] = [key(|i| i.page_down = true), key(|i| i.page_up = true)];
-        let [home, end] = [key(|i| i.home = true), key(|i| i.end = true)];
-        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
-        pages.list(12);
-        for (scroll, row) in [(5, 5), (7, 7), (7, 11), (7, 11)] {
+        let [down, up] = [press(|i| i.page_down = true), press(|i| i.page_up = true)];
+        let [home, end] = [press(|i| i.home = true), press(|i| i.end = true)];
+        let mut pages = deals(30);
+        for (scroll, row) in [(12, 12), (18, 18), (18, 29), (18, 29)] {
             assert_eq!(pages.update(&down), None);
             assert_eq!((pages.scroll(), pages.selected()), (scroll, row));
         }
-        // From the way back there is nothing further down.
-        pages.update(&key(|input| input.down = true));
-        for key in [&down, &end] {
-            pages.update(key);
-            assert_eq!(pages.selected(), 12);
-        }
-        for (scroll, row) in [(2, 2), (0, 0), (0, 0)] {
+        for (scroll, row) in [(6, 6), (0, 0), (0, 0)] {
             pages.update(&up);
             assert_eq!((pages.scroll(), pages.selected()), (scroll, row));
         }
-        pages.update(&key(|input| input.down = true));
+        pages.update(&press(|input| input.down = true));
         pages.update(&up);
         assert_eq!(pages.selected(), 0, "it was the second");
         pages.update(&end);
-        assert_eq!((pages.scroll(), pages.selected()), (7, 11));
+        assert_eq!((pages.scroll(), pages.selected()), (18, 29));
         pages.update(&home);
         assert_eq!((pages.scroll(), pages.selected()), (0, 0));
-        // One that is all seen, and one with nothing in it.
+        // One that is all seen.
         pages.list(3);
         for (key, row) in [(&down, 2), (&up, 0), (&end, 2), (&home, 0)] {
             pages.update(key);
             assert_eq!(pages.selected(), row);
-        }
-        pages.list(0);
-        for key in [&down, &up, &end, &home] {
-            assert_eq!(pages.update(key), None);
-            assert_eq!(pages.selected(), 0);
         }
         // Everywhere else they do what they did: nothing.
         let mut pages = Pages::new(&[Screen::Main]);
@@ -1092,31 +1044,51 @@ mod tests {
     }
 
     #[test]
+    fn a_page_with_nothing_to_choose_minds_no_key() {
+        let market = Pages::new(&[Screen::Main, Screen::Terminal(Tab::Market)]);
+        for mut pages in [deals(0), market] {
+            for key in [
+                press(|i| i.up = true),
+                press(|i| i.down = true),
+                press(|i| i.page_up = true),
+                press(|i| i.page_down = true),
+                press(|i| i.home = true),
+                press(|i| i.end = true),
+                press(|i| i.wheel = -1.0),
+                press(|i| i.choose = true),
+                press(|i| (i.click, i.pointer) = (true, (150.0, 55.0))),
+            ] {
+                assert_eq!(pages.update(&key), None);
+                assert_eq!((pages.selected(), pages.scroll()), (0, 0));
+            }
+            let back = pages.update(&press(|input| input.back = true));
+            assert!(matches!(back, Some(Outcome::Opened(_))));
+        }
+    }
+
+    #[test]
     fn a_list_is_found_again_as_it_was_left() {
         let (buy, sell) = (Screen::Buy(1), Screen::Sell(1));
-        let back = Input {
-            back: true,
-            ..Input::default()
-        };
-        let tab = Input {
-            tab_right: true,
-            ..Input::default()
-        };
+        let back = press(|input| input.back = true);
+        let across = press(|input| input.across = true);
+        let tab = press(|input| input.tab_right = true);
         let at = |pages: &Pages| (pages.scroll(), pages.selected());
-        let traders = Screen::Terminal(Tab::Traders);
-        let mut pages = Pages::new(&[Screen::Main, traders, Screen::Trader(1), buy]);
-        pages.list(40);
+        let mut pages = deals(40);
         pages.scroll_to(20);
         pages.select(23);
 
-        // Escape, and the other list in between.
-        pages.update(&back);
-        assert_eq!(choose(&mut pages, "Sell"), Some(Outcome::Opened(sell)));
-        pages.list(9);
+        // From one list to the other and back.
+        assert_eq!(pages.update(&across), Some(Outcome::Opened(sell)));
+        pages.list(19);
         assert_eq!(at(&pages), (0, 0), "that is another one");
         pages.scroll_to(3);
-        pages.update(&back);
-        pages.open(buy);
+        assert_eq!(pages.update(&across), Some(Outcome::Opened(buy)));
+        pages.list(40);
+        assert_eq!(at(&pages), (20, 23));
+        // Escape leaves both, and the trader is still chosen.
+        let traders = Screen::Terminal(Tab::Traders);
+        assert_eq!(pages.update(&back), Some(Outcome::Opened(traders)));
+        assert_eq!(choose(&mut pages, "FOREMAN"), Some(Outcome::Opened(buy)));
         pages.list(40);
         assert_eq!(at(&pages), (20, 23));
         // Another tab, and out of the computer.
@@ -1124,25 +1096,15 @@ mod tests {
         pages.update(&back);
         assert_eq!(pages.screen(), Screen::Main);
         pages.open(sell);
-        pages.list(9);
+        pages.list(19);
         assert_eq!(at(&pages), (3, 3));
-        pages.open(buy);
-        pages.list(40);
-        assert_eq!(at(&pages), (20, 23));
-        // A click on the way back, which is a row, too.
-        let last = pages.page().rows.len() - 1;
-        let click = Input {
-            pointer: (pages.row_left(last) + 5.0, pages.row_top(last) + 3.0),
-            click: true,
-            ..Input::default()
-        };
-        assert_eq!(pages.update(&click), Some(Outcome::Opened(sell)));
-        pages.open(buy);
-        pages.list(40);
-        assert_eq!(at(&pages), (20, 23));
 
         // There may be fewer by now, or none.
-        for (count, now) in [(8, (3, 7)), (0, (0, 0))] {
+        for (count, now) in [(14, (2, 13)), (8, (0, 7)), (0, (0, 0))] {
+            pages.open(buy);
+            pages.list(40);
+            pages.scroll_to(20);
+            pages.select(23);
             pages.update(&back);
             pages.open(buy);
             pages.list(count);
@@ -1156,8 +1118,7 @@ mod tests {
 
     #[test]
     fn a_list_longer_than_the_glass_can_be_walked_to_its_end() {
-        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
-        pages.list(20);
+        let mut pages = deals(20);
         let key = |down: bool| Input {
             up: !down,
             down,
@@ -1168,63 +1129,95 @@ mod tests {
             assert_eq!(pages.selected(), row);
             assert!(pages.shows(row), "{row}");
         }
-        assert_eq!((pages.scroll(), pages.more()), (15, [15, 0]));
-        assert!(!pages.shows(14) && pages.shows(20), "Back stays");
-        let choose = Input {
-            choose: true,
-            ..Input::default()
-        };
-        assert_eq!(pages.update(&choose), Some(Outcome::Deal(19)));
-        // On to Back, where it ends, and the same way back up to the first.
-        for _ in 0..2 {
-            pages.update(&key(true));
-            assert_eq!((pages.selected(), pages.scroll()), (20, 15));
-        }
-        for row in (0..20).rev() {
+        assert_eq!((pages.scroll(), pages.more()), (8, [8, 0]));
+        assert!(!pages.shows(7));
+        let choose = press(|input| input.choose = true);
+        assert_eq!(pages.update(&choose), Some(Outcome::Deal(19, false)));
+        let all = press(|input| (input.choose, input.quick) = (true, true));
+        assert_eq!(pages.update(&all), Some(Outcome::Deal(19, true)));
+        // There it ends, and the same way back up to the first.
+        pages.update(&key(true));
+        assert_eq!((pages.selected(), pages.scroll()), (19, 8));
+        for row in (0..19).rev() {
             pages.update(&key(false));
             assert_eq!(pages.selected(), row);
         }
         pages.update(&key(false));
-        assert_eq!((pages.selected(), pages.more()), (0, [0, 15]));
+        assert_eq!((pages.selected(), pages.more()), (0, [0, 8]));
         for _ in 0..19 {
             pages.update(&key(true));
         }
         // Selling the last one leaves the new last one chosen.
         pages.list(19);
-        assert_eq!((pages.selected(), pages.scroll()), (18, 14));
+        assert_eq!((pages.selected(), pages.scroll()), (18, 7));
+    }
 
-        // And with the mouse, by the edges.
-        let click = |pages: &Pages, below: bool| {
-            let edge = pages.edge(below);
-            Input {
-                pointer: (edge.x + 20.0, edge.y + 2.0),
+    #[test]
+    fn a_click_chooses_and_a_second_one_there_is_meant() {
+        for width in [320.0, 427.0] {
+            let mut pages = deals(20);
+            pages.fit(width);
+            let click = |pages: &Pages, row| Input {
+                pointer: (pages.left() + 20.0, pages.row_top(row) + 3.0),
                 click: true,
                 ..Input::default()
+            };
+            let deal = |row| Some(Outcome::Deal(row, false));
+            // To point at one does nothing.
+            let points = Input {
+                click: false,
+                ..click(&pages, 3)
+            };
+            assert_eq!(pages.update(&points), None);
+            assert_eq!(pages.selected(), 0);
+            // Not even the one that is chosen already is meant at once.
+            for row in [0, 3] {
+                assert_eq!(pages.update(&click(&pages, row)), None);
+                assert_eq!(pages.selected(), row);
             }
-        };
-        for scroll in [9, 4, 0] {
-            assert_eq!(pages.update(&click(&pages, false)), None);
-            assert_eq!((pages.scroll(), pages.selected()), (scroll, scroll));
+            // And as often as one likes.
+            for _ in 0..2 {
+                assert_eq!(pages.update(&click(&pages, 3)), deal(3));
+            }
+            // It takes two anew after the keys, and after another one.
+            pages.update(&press(|input| input.down = true));
+            pages.update(&press(|input| input.up = true));
+            for row in [3, 4, 3] {
+                assert_eq!(pages.update(&click(&pages, row)), None);
+            }
+            assert_eq!(pages.update(&click(&pages, 3)), deal(3));
+            // On the picture, too, but not beside the row.
+            let mut input = click(&pages, 3);
+            input.pointer.0 = layout::PICTURE + layout::shift(width) + 1.0;
+            assert_eq!(pages.update(&input), deal(3));
+            input.pointer.0 = layout::ABOUT.0 + layout::shift(width);
+            assert_eq!(pages.update(&input), None);
+            // Another list, where the same row is something else.
+            pages.restart(3);
+            assert_eq!(pages.update(&click(&pages, 3)), None);
         }
-        for scroll in [5, 10, 14] {
-            assert_eq!(pages.update(&click(&pages, true)), None);
-            assert_eq!(pages.scroll(), scroll);
-        }
-        // A row is clicked where it is now.
+        // Traders are opened at once, as every other row is.
+        let mut pages = Pages::new(&[Screen::Terminal(Tab::Traders)]);
+        let pointer = (pages.left() + 20.0, pages.row_top(1) + 3.0);
         let click = Input {
-            pointer: (pages.left() + 20.0, pages.row_top(15) + 3.0),
+            pointer,
             click: true,
             ..Input::default()
         };
-        assert_eq!(pages.update(&click), Some(Outcome::Deal(15)));
-        let back = pages.page().rows.len() - 1;
-        let click = Input {
-            pointer: (pages.row_left(back) + 5.0, pages.row_top(back) + 3.0),
-            click: true,
-            ..Input::default()
-        };
-        let trader = Some(Outcome::Opened(Screen::Trader(1)));
-        assert_eq!(pages.update(&click), trader);
+        let foreman = Some(Outcome::Opened(Screen::Buy(1)));
+        assert_eq!(pages.update(&click), foreman);
+        assert_eq!(pages.update(&click), None, "it only chooses there");
+    }
+
+    #[test]
+    fn only_a_trader_who_does_both_has_another_list() {
+        for (at, trader) in crate::content::traders::all().iter().enumerate() {
+            let has_both = !trader.sells.is_empty() && !trader.takes.is_empty();
+            assert_eq!(Screen::Buy(at).across().is_some(), has_both);
+        }
+        assert_eq!(Screen::Buy(1).across(), Some(Screen::Sell(1)));
+        assert_eq!(Screen::Sell(1).across(), Some(Screen::Buy(1)));
+        assert_eq!(Screen::Main.across(), None);
     }
 
     #[test]

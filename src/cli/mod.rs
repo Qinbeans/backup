@@ -117,9 +117,7 @@ enum Opening {
     Workbench,
     Stash,
     Terminal,
-    /// One of the traders in it
-    Trader,
-    /// What that one sells
+    /// What one of the traders in it sells
     Buy,
     /// What that one takes of the stash
     Sell,
@@ -165,14 +163,8 @@ impl Opening {
             Self::Workshop => path.push(Screen::Workshop),
             Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
-            Self::Trader | Self::Buy | Self::Sell => {
-                path.extend([Screen::Terminal(Tab::Traders), Screen::Trader(1)]);
-                path.extend(match self {
-                    Self::Buy => Some(Screen::Buy(1)),
-                    Self::Sell => Some(Screen::Sell(1)),
-                    _ => None,
-                });
-            }
+            Self::Buy => path.extend([Screen::Terminal(Tab::Traders), Screen::Buy(1)]),
+            Self::Sell => path.extend([Screen::Terminal(Tab::Traders), Screen::Sell(1)]),
             Self::Market => path.push(Screen::Terminal(Tab::Market)),
             Self::Character => path.push(Screen::Terminal(Tab::Character)),
             Self::Records => {

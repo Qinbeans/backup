@@ -1,59 +1,91 @@
 //! Where everything on the glass is, for a picture 320 pixels wide.
 
 pub use crate::menus::boxes::Area;
-use crate::menus::pages::LINE;
+use crate::menus::letters::width as wide;
 use crate::menus::screens::Tab;
 
 /// The narrowest picture there is, and what these places are for.
 pub const NARROWEST: f32 = 320.0;
-pub const LEFT: f32 = 52.0;
-/// The second column of a list.
-pub const COLUMN: f32 = 158.0;
-pub const TABS_TOP: f32 = 34.0;
-pub const RULE: f32 = 49.0;
-/// What is said about the chosen row.
-pub const DETAILS: f32 = 140.0;
-pub const PROMPT: f32 = 191.0;
-pub const WIDE: f32 = 216.0;
+
+/// The tabs, between the letters of the keys that change them, and the money at the end.
+pub const TABS_TOP: f32 = 21.0;
+const TABS: f32 = 39.0;
+pub const BEFORE_TABS: f32 = 30.0;
+pub const MONEY: f32 = 290.0;
+/// Below them a line goes across, as far as there is glass.
+pub const RULE: f32 = 33.0;
+pub const LEFT: f32 = 20.0;
+pub const WIDE: f32 = 280.0;
+/// Whose list it is, whether they sell or buy, and for which gun.
+pub const HEADER: f32 = 37.0;
+pub const HEADER_LEFT: f32 = 22.0;
+pub const HEADER_END: f32 = 300.0;
+/// What the keys do, at the bottom.
+pub const FOOT: f32 = 211.0;
+pub const FOOT_LEFT: f32 = 36.0;
+
+/// Where lists begin, how far their rows are apart, and how many there are at once.
+pub const TOP: f32 = 50.0;
+pub const PITCH: f32 = 12.0;
+pub const WINDOW: usize = 12;
+/// In a row: the small picture, the mark of what goes on the player's things, the name, and
+/// where the price ends.
+pub const PICTURE: f32 = 77.0;
+pub const MARK: f32 = 101.0;
+pub const LIT: (f32, f32) = (106.0, 128.0);
+pub const NAME: f32 = 108.0;
+pub const PRICE: f32 = 231.0;
+/// Below a list: what was said last, or how much of it is seen.
+pub const SAID: (f32, f32) = (84.0, 197.0);
+pub const COUNT: f32 = 232.0;
+
+/// The types beside a list.
+const RAIL: f32 = 17.0;
+const RAIL_WIDE: f32 = 57.0;
+const RAIL_PITCH: f32 = 10.0;
+/// So many of them have room below each other.
+const RAIL_ROWS: usize = 16;
 
 /// How far apart two pixels are where the pictures hang, in metres.
-pub const METRES: f32 = 0.001_87;
+pub const METRES: f32 = 0.001_657;
 /// Of the chosen thing. All pictures start and end between two strips.
 pub const LARGE: Area = Area {
-    x: 202.0,
-    y: 80.0,
+    x: 242.0,
+    y: 50.0,
     wide: 66.0,
     high: 48.0,
 };
-/// What is said about it, below.
-pub const ABOUT: f32 = 131.0;
-/// Whose list it is, and how much money there is.
-pub const HEADER: f32 = 54.0;
-/// The types of things on the list, to choose one.
-pub const TYPES: f32 = 67.0;
-/// What happened last, at the foot of a list.
-pub const SAID: f32 = 177.0;
-/// How wide a name of the list is lit.
-pub const NAMES: f32 = 117.0;
+/// What is said about it, below: from the left to the right, and how far lines are apart.
+pub const ABOUT: (f32, f32) = (242.0, 308.0);
+pub const ABOUT_TOP: f32 = 101.0;
+pub const ABOUT_PITCH: f32 = 11.0;
 /// Of the chosen trader.
 pub const FACE: Area = Area {
-    x: LEFT,
-    y: 138.0,
+    x: 24.0,
+    y: 150.0,
     wide: 52.0,
     high: 48.0,
 };
-/// How wide the rows of a trader's page are.
-pub const LIST: f32 = 68.0;
+
+/// What buys or sells the chosen thing.
+pub const BUTTON: Area = Area {
+    x: 242.0,
+    y: 184.0,
+    wide: 64.0,
+    high: 13.0,
+};
+/// The same, when another one below it sells all that is alike.
+pub const FIRST_BUTTON: Area = Area { y: 168.0, ..BUTTON };
 
 /// The bar beside a list with more rows than are seen at once, and the part of it that tells
 /// which those are.
-pub fn bar(rows: usize, seen: usize, first: usize, top: f32) -> Option<[Area; 2]> {
+pub fn bar(rows: usize, seen: usize, first: usize) -> Option<[Area; 2]> {
     let last = rows.checked_sub(seen).filter(|last| *last > 0)?;
     let groove = Area {
-        x: 194.0,
-        y: top,
-        wide: 4.0,
-        high: seen as f32 * LINE - 1.0,
+        x: 236.0,
+        y: TOP,
+        wide: 3.0,
+        high: seen as f32 * PITCH - 1.0,
     };
     // Long lists would leave too little of it to take hold of.
     let high = (groove.high * seen as f32 / rows as f32).round().max(8.0);
@@ -69,7 +101,7 @@ pub fn bar(rows: usize, seen: usize, first: usize, top: f32) -> Option<[Area; 2]
 /// The small picture in a row of a list.
 pub fn small(row_top: f32) -> Area {
     Area {
-        x: LEFT,
+        x: PICTURE,
         y: row_top,
         wide: 22.0,
         high: 12.0,
@@ -78,97 +110,72 @@ pub fn small(row_top: f32) -> Area {
 
 /// The middle of the glass, and how far its picture reaches from there.
 const MIDDLE: (f32, f32) = (160.0, 120.0);
-const REACH: (f32, f32) = (119.0, 94.0);
+const REACH: (f32, f32) = (149.0, 106.0);
 
 /// How far everything moves to the right in a picture this wide.
 pub fn shift(width: f32) -> f32 {
     ((width - NARROWEST) / 2.0).floor()
 }
 
-/// Where a tab can be clicked. Its name starts at the left of it.
+/// Where a tab can be clicked. There is room for the brackets of the open one around its name,
+/// some of it where those beside it have none.
 pub fn tab(tab: Tab) -> Area {
-    let (x, wide) = match tab {
-        Tab::Traders => (LEFT, 68.0),
-        Tab::Market => (LEFT + 68.0, 62.0),
-        Tab::Character => (LEFT + 130.0, 84.0),
-    };
+    let room = |tab: Tab| wide(&open_tab(tab)) - 2.0;
+    let before = Tab::ALL.into_iter().take_while(|other| *other != tab);
     Area {
-        x,
-        y: TABS_TOP - 4.0,
-        wide,
+        x: TABS + before.map(room).sum::<f32>(),
+        y: TABS_TOP - 5.0,
+        wide: room(tab),
         high: 18.0,
     }
 }
 
-/// How far types are apart, and how wide the arrows at both ends are.
-pub const APART: f32 = 7.0;
-const ARROW: f32 = 10.0;
+pub fn open_tab(tab: Tab) -> String {
+    format!("[ {} ]", tab.name())
+}
 
-/// How wide a word in capitals is, at most.
-fn word(word: &str) -> f32 {
-    let letter = |letter| match letter {
-        'M' | 'W' => 9.0,
-        _ => 6.5,
+/// Where the letter of the key is that goes to the next tab.
+pub fn after_tabs() -> f32 {
+    let last = tab(Tab::Character);
+    last.x + last.wide + 3.0
+}
+
+/// One line of the types beside a list.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rung {
+    /// The type that a click on it chooses.
+    pub to: usize,
+    /// How many more there are above or below, if that is what it says.
+    pub more: Option<usize>,
+    pub area: Area,
+}
+
+/// So many types, one below the other. If there is no room for all of them, the last line leads to
+/// the others, and the first one there leads back.
+pub fn rail(count: usize, chosen: usize) -> Vec<Rung> {
+    let page = RAIL_ROWS - 1;
+    let lines: Vec<(usize, Option<usize>)> = match () {
+        () if count <= RAIL_ROWS => (0..count).map(|to| (to, None)).collect(),
+        () if chosen < page => (0..page)
+            .map(|to| (to, None))
+            .chain([(page, Some(count - page))])
+            .collect(),
+        () => [(page - 1, Some(page))]
+            .into_iter()
+            .chain((page..count).map(|to| (to, None)))
+            .collect(),
     };
-    word.chars().map(letter).sum()
-}
-
-/// The types that are seen at once: as many as there is room for.
-pub struct Types {
-    /// Which, and where each can be clicked. Its name starts at the left of it.
-    pub names: Vec<(usize, Area)>,
-    /// Where arrows lead to those before and after.
-    pub before: Option<Area>,
-    pub next: Option<Area>,
-}
-
-/// Where the names of the types are while one is chosen. They stay where they are until that is
-/// one out of sight.
-pub fn types(names: &[&str], chosen: usize) -> Types {
-    let area = |x, wide| Area {
-        x,
-        y: TYPES - 2.0,
-        wide,
-        high: 13.0,
-    };
-    let end = LEFT + WIDE - ARROW;
-    let mut seen = Vec::new();
-    let mut x = LEFT + ARROW;
-    for (i, name) in names.iter().enumerate() {
-        let wide = word(name) + APART;
-        if x + wide > end {
-            if i > chosen {
-                break;
-            }
-            seen.clear();
-            x = LEFT + ARROW;
-        }
-        seen.push((i, area(x, wide)));
-        x += wide;
-    }
-    let first = seen.first().map_or(0, |(i, _)| *i);
-    let after = seen.last().map_or(0, |(i, _)| i + 1);
-    Types {
-        before: (first > 0).then(|| area(LEFT - 4.0, ARROW + 2.0)),
-        next: (after < names.len()).then(|| area(end, ARROW)),
-        names: seen,
-    }
-}
-
-/// The type at a point, or the nearest one out of sight if that is on an arrow.
-pub fn type_at(names: &[&str], chosen: usize, point: (f32, f32)) -> Option<usize> {
-    let types = types(names, chosen);
-    let on = |area: Option<Area>| area.is_some_and(|area| area.holds(point));
-    let first = types.names.first()?.0;
-    let last = types.names.last()?.0;
-    if on(types.before) {
-        return first.checked_sub(1);
-    }
-    if on(types.next) {
-        return Some(last + 1);
-    }
-    let mut names = types.names.into_iter();
-    names.find(|(_, area)| area.holds(point)).map(|(i, _)| i)
+    let rungs = (0u8..).zip(lines).map(|(line, (to, more))| Rung {
+        to,
+        more,
+        area: Area {
+            x: RAIL,
+            y: TOP + f32::from(line) * RAIL_PITCH,
+            wide: RAIL_WIDE,
+            high: RAIL_PITCH,
+        },
+    });
+    rungs.collect()
 }
 
 /// What is left of a strip beside these places, which do not overlap.
@@ -213,12 +220,54 @@ pub fn strips(high: f32) -> impl Iterator<Item = Area> {
 mod tests {
     use super::*;
 
+    fn on_glass(area: Area) -> bool {
+        let on = |x, y| strips(2.0).any(|strip| strip.holds((x, y)));
+        let (right, bottom) = (area.x + area.wide - 1.0, area.y + area.high - 1.0);
+        [area.x, right]
+            .into_iter()
+            .all(|x| on(x, area.y) && on(x, bottom))
+    }
+
     #[test]
     fn all_text_is_on_the_glass() {
-        for (top, right) in [(TABS_TOP, LEFT + 212.0), (PROMPT, LEFT + 208.0)] {
-            for y in [top, top + 10.0] {
-                let on = |x| strips(2.0).any(|strip| strip.holds((x, y)));
-                assert!(on(LEFT) && on(right), "at {y}");
+        let line = |x, end: f32, y| Area {
+            x,
+            y,
+            wide: end - x,
+            high: 10.0,
+        };
+        assert!(on_glass(line(BEFORE_TABS, MONEY, TABS_TOP)));
+        assert!(on_glass(line(HEADER_LEFT, HEADER_END, HEADER)));
+        assert!(on_glass(line(FOOT_LEFT, 285.0, FOOT)));
+        assert!(on_glass(BUTTON) && on_glass(FACE) && on_glass(LARGE));
+        let names = rail(16, 0).into_iter().map(|rung| rung.area);
+        let mut names = names.map(|area| line(area.x + 2.0, area.x + area.wide, area.y));
+        assert!(names.all(on_glass));
+        assert!(after_tabs() + wide("E") <= MONEY - wide("100000 CR"));
+    }
+
+    #[test]
+    fn every_type_is_a_click_or_two_away() {
+        for count in 1..=30 {
+            for chosen in 0..count {
+                let rungs = rail(count, chosen);
+                assert!(rungs.len() <= RAIL_ROWS);
+                let is_seen = |to| {
+                    rungs
+                        .iter()
+                        .any(|rung| rung.to == to && rung.more.is_none())
+                };
+                assert!(is_seen(chosen), "{chosen} of {count}");
+                for to in (0..count).filter(|to| !is_seen(*to)) {
+                    let mut others = rungs.iter().filter(|rung| rung.more.is_some());
+                    let other = others.next().unwrap();
+                    let there = rail(count, other.to);
+                    assert!(
+                        there
+                            .iter()
+                            .any(|rung| rung.to == to && rung.more.is_none())
+                    );
+                }
             }
         }
     }

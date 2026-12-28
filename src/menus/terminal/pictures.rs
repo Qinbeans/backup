@@ -1,15 +1,15 @@
+use std::time::Instant;
+
 use anyhow::Result;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Mesh3D};
 
-use super::closely::Closely;
 use super::faces;
-use super::layout::{self, Area};
-use super::session::Session;
+use super::layout::{self, Area, WINDOW};
+use super::view::Seen;
 use crate::content::traders;
 use crate::menus::booth::{COMPUTER, FIELD_OF_VIEW};
 use crate::menus::pages::Pages;
-use crate::menus::screens::terminal::WINDOW;
 use crate::menus::screens::{Screen, Tab};
 use crate::menus::shop::{Counter, Offer};
 use crate::menus::stash::Shown;
@@ -19,7 +19,7 @@ use crate::render::voxel::{Fit, MeshArrays, boxes};
 use crate::stage::Stage;
 
 /// How far from the eye they hang, just in front of the glass, in metres.
-const AWAY: f32 = 0.431;
+const AWAY: f32 = 0.382;
 /// How finely the large and the small ones are made, in voxels along their length.
 const FINE: i32 = 130;
 const COARSE: i32 = 34;
@@ -40,6 +40,11 @@ const TURNING_ROUND: Fit = Fit::Turning { lean: LEAN };
 const DRAWING: f32 = 260.0;
 /// Degrees that the large one turns in a second.
 const TURNING: f32 = 32.0;
+/// How long a thing stays chosen until its large picture is made, in seconds. While a key goes along
+/// the list, none has to be.
+const SETTLED: f32 = 0.09;
+/// How long making small ones may take before the others wait for the next frame, in seconds.
+const MAKING: f32 = 0.004;
 /// From the side, with the front to the right.
 const SIDEWAYS: f32 = -90.0;
 
@@ -52,16 +57,17 @@ pub struct Pictures {
     camera: PictureShader,
     /// One for each row of a list that is on the glass.
     small: Vec<Picture>,
+    /// Every small one that was made. They are all kept, since whoever goes along a list comes back.
+    made: Vec<Shown>,
     chosen: Picture,
     faces: Vec<Mesh3D>,
-    /// When the large one was chosen.
-    since: f32,
+    /// What is chosen, and since when.
+    since: (Option<Shown>, f32),
 }
 
-/// A node that shows a thing, or nothing yet. Its mesh is kept under `key`.
+/// A node that shows a thing, or nothing yet.
 struct Picture {
     node: Mesh3D,
-    key: String,
     shows: Option<Shown>,
 }
 
@@ -86,17 +92,24 @@ fn listed<'a>(pages: &Pages, counter: &'a Counter) -> Vec<(usize, usize, &'a Sho
 
 /// Whether the face of a trader is on the glass, and whose.
 fn face(pages: &Pages) -> Option<usize> {
-    let who = match pages.screen() {
-        Screen::Terminal(Tab::Traders) => pages.selected(),
-        Screen::Trader(index) => index,
-        _ => return None,
-    };
-    (who < traders::all().len()).then_some(who)
+    let is_open = pages.screen() == Screen::Terminal(Tab::Traders);
+    let who = pages.selected();
+    (is_open && who < traders::all().len()).then_some(who)
 }
 
 /// Where words and glass leave room for pictures.
-pub fn places(pages: &Pages, counter: &Counter) -> Vec<Area> {
+pub fn places(
+    Seen {
+        pages,
+        counter,
+        closely,
+        ..
+    }: Seen,
+) -> Vec<Area> {
     let mut places = Vec::new();
+    if closely.is_open() {
+        return places;
+    }
     if face(pages).is_some() {
         places.push(layout::FACE);
     }
@@ -134,16 +147,35 @@ fn arrays(thing: &Shown, large: bool) -> Result<MeshArrays> {
     })
 }
 
-impl Picture {
-    /// Make its mesh anew if it is to show something else.
-    fn show(&mut self, thing: &Shown, large: bool, manager: &Manager) -> Result<()> {
-        if self.shows.as_ref() != Some(thing) {
-            let mesh = arrays(thing, large)?.upload()?;
-            self.node.set_mesh(manager, &self.key, mesh)?;
-            self.shows = Some(thing.clone());
+/// Under which the mesh of the large picture is kept.
+const LARGEST: &str = "chosen";
+
+impl Pictures {
+    /// Show a small picture in this place among those on the glass. It is made if that never was,
+    /// for which there may be no `time` left. Returns whether it is there.
+    fn show(
+        &mut self,
+        slot: usize,
+        thing: &Shown,
+        may_make: bool,
+        manager: &Manager,
+    ) -> Result<bool> {
+        let node = &self.small[slot].node;
+        if self.small[slot].shows.as_ref() != Some(thing) {
+            let key = |at: usize| format!("small picture {at}");
+            if let Some(at) = self.made.iter().position(|made| made == thing) {
+                node.use_mesh(manager, &key(at))?;
+            } else if may_make {
+                let mesh = arrays(thing, false)?.upload()?;
+                node.set_mesh(manager, &key(self.made.len()), mesh)?;
+                self.made.push(thing.clone());
+            } else {
+                return Ok(false);
+            }
+            self.small[slot].shows = Some(thing.clone());
         }
-        self.node.set_active(true);
-        Ok(())
+        self.small[slot].node.set_active(true);
+        Ok(true)
     }
 }
 
@@ -164,14 +196,13 @@ impl Pictures {
         let spare = |key: String, shader: &PictureShader| -> Result<Picture> {
             Ok(Picture {
                 node: node(&key, &nothing, shader)?,
-                key,
                 shows: None,
             })
         };
         let small = (0..WINDOW)
             .map(|slot| spare(format!("for sale {slot}"), &clean))
             .collect::<Result<_>>()?;
-        let chosen = spare("chosen".into(), &large)?;
+        let chosen = spare(LARGEST.into(), &large)?;
         chosen.node.set_position(vector(behind(layout::LARGE)));
         let mut frozen = Vec::new();
         for trader in traders::all() {
@@ -191,54 +222,67 @@ impl Pictures {
             large,
             camera: bad,
             small,
+            made: Vec::new(),
             chosen,
             faces: frozen,
-            since: 0.0,
+            since: (None, 0.0),
         })
     }
 
     /// Call every frame. `time` is in seconds.
-    pub fn update(
-        &mut self,
-        (pages, session, counter, closely): (&Pages, &Session, &Counter, &Closely),
-        time: f32,
-        manager: &Manager,
-    ) -> Result<()> {
+    pub fn update(&mut self, seen: Seen, time: f32, manager: &Manager) -> Result<()> {
+        let Seen {
+            pages,
+            session,
+            counter,
+            closely,
+        } = seen;
         // Details take up all of the glass.
         let ready = session.here() && session.starting().is_none() && !closely.is_open();
         for picture in &self.small {
             picture.node.set_active(false);
         }
         if ready {
+            let began = Instant::now();
             for (row, slot, thing) in listed(pages, counter) {
-                let picture = &mut self.small[slot];
-                picture.show(thing, false, manager)?;
-                picture.node.set_euler(0.0, SIDEWAYS, 0.0);
-                let place = layout::small(pages.row_top(row));
-                picture.node.set_position(vector(behind(place)));
+                let may_make = began.elapsed().as_secs_f32() < MAKING;
+                if self.show(slot, thing, may_make, manager)? {
+                    let node = &self.small[slot].node;
+                    node.set_euler(0.0, SIDEWAYS, 0.0);
+                    let place = layout::small(pages.row_top(row));
+                    node.set_position(vector(behind(place)));
+                }
             }
         }
         let thing = chosen(pages, counter).and_then(|offer| offer.picture.as_ref());
-        match thing.filter(|_| ready) {
+        let thing = thing.filter(|_| ready);
+        if self.since.0.as_ref() != thing {
+            self.since = (thing.cloned(), time);
+        }
+        let for_so_long = time - self.since.1;
+        let is_there = self.chosen.shows.as_ref() == thing;
+        match thing.filter(|_| is_there || for_so_long >= SETTLED) {
             Some(thing) => {
-                if self.chosen.shows.as_ref() != Some(thing) {
-                    self.since = time;
+                let node = &self.chosen.node;
+                if !is_there {
+                    let mesh = arrays(thing, true)?.upload()?;
+                    node.set_mesh(manager, LARGEST, mesh)?;
+                    self.chosen.shows = Some(thing.clone());
                 }
-                self.chosen.show(thing, true, manager)?;
                 let turned = if turns(thing) {
-                    (time - self.since) * TURNING
+                    for_so_long * TURNING
                 } else {
                     0.0
                 };
-                self.chosen.node.set_euler(0.0, SIDEWAYS + turned, 0.0);
+                node.set_euler(0.0, SIDEWAYS + turned, 0.0);
+                node.set_active(true);
             }
             None => self.chosen.node.set_active(false),
         }
         self.clean.draw_to(session.time() * DRAWING);
         self.camera
             .draw_to(layout::FACE.y + session.time() * DRAWING / 3.0);
-        self.large
-            .draw_to(layout::LARGE.y + (time - self.since) * DRAWING);
+        self.large.draw_to(layout::LARGE.y + for_so_long * DRAWING);
 
         let shown = face(pages).filter(|_| ready);
         for (i, face) in self.faces.iter().enumerate() {

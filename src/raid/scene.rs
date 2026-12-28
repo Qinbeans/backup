@@ -994,7 +994,7 @@ impl Playing {
             }
             Outcome::Exit => manager.close(),
             // Those are in the main menu.
-            Outcome::Start(..) | Outcome::Spend(_) | Outcome::Deal(_) | Outcome::Make(_) => {}
+            Outcome::Start(..) | Outcome::Spend(_) | Outcome::Deal(..) | Outcome::Make(_) => {}
         }
     }
 

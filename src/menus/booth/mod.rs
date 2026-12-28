@@ -19,8 +19,8 @@ use crate::render::view::{self, Head};
 use crate::stage::Stage;
 
 pub const FIELD_OF_VIEW: f32 = 55.0;
-/// Where the eye is before the computer: so near that its glass is 200 pixels high.
-pub const COMPUTER: Vec3 = Vec3::new(4.9, 4.03, 8.846);
+/// Where the eye is before the computer: so near that its glass is 212 pixels high.
+pub const COMPUTER: Vec3 = Vec3::new(4.9, 4.03, 8.797);
 /// How fast the camera gets where it is going: the share of the way left after a second.
 const LEFT_AFTER_A_SECOND: f32 = 0.02;
 /// To the computer it hurries, because its text waits for that, and to the map, whose names
@@ -51,11 +51,9 @@ fn place(screen: Screen) -> Place {
         Screen::Settings | Screen::Interface | Screen::Sound | Screen::Keys | Screen::Binds(_) => {
             (4.6, 4.55, 9.9, -108.0, -3.0)
         }
-        Screen::Terminal(_)
-        | Screen::Records
-        | Screen::Trader(_)
-        | Screen::Buy(_)
-        | Screen::Sell(_) => (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0),
+        Screen::Terminal(_) | Screen::Records | Screen::Buy(_) | Screen::Sell(_) => {
+            (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0)
+        }
         Screen::Workshop | Screen::Workbench | Screen::Wip(_) | Screen::Apart(_) => {
             (5.2, 4.6, 10.4, 68.0, -12.0)
         }

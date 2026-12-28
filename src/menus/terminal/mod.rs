@@ -2,9 +2,14 @@
 
 mod character;
 mod closely;
+pub mod desk;
 mod faces;
+mod foot;
 mod held;
+mod known;
 pub mod layout;
+mod pen;
+mod people;
 mod pictures;
 mod points;
 mod session;
@@ -15,4 +20,4 @@ pub use held::Held;
 pub use pictures::Pictures;
 pub use points::Points;
 pub use session::Session;
-pub use view::View;
+pub use view::{Seen, View, clicks};

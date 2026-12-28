@@ -482,12 +482,18 @@ impl Locker {
         Ok(price)
     }
 
-    /// Sell what lies in the stash for `pays` percent of its value. Returns what was paid.
-    pub fn sell(&mut self, id: Id, pays: u16) -> Result<u32, Denied> {
-        let (money, catalogue) = (&mut self.money, &self.catalogue);
-        let price = self.stash.sell(money, id, pays, catalogue)?;
+    /// Sell these things that lie in the stash for `pays` percent of their value. Returns what was
+    /// paid for all of them.
+    pub fn sell(&mut self, ids: &[Id], pays: u16) -> Result<u32, Denied> {
+        let (mut stash, mut money) = (self.stash.clone(), self.money);
+        let mut sum = 0u32;
+        for &id in ids {
+            let price = stash.sell(&mut money, id, pays, &self.catalogue)?;
+            sum = sum.saturating_add(price);
+        }
+        (self.stash, self.money) = (stash, money);
         self.save();
-        Ok(price)
+        Ok(sum)
     }
 
     /// Whether somebody with this crafting level can make something now, or why not.
@@ -854,7 +860,7 @@ pub(super) mod tests {
         let refused = locker.buy("placeholder:bandage", 100);
         assert_eq!(refused, Err(Denied::NotEnough));
         let (id, _) = locker.stash.things().next().unwrap();
-        assert_eq!(locker.sell(id, 40), Ok(199));
+        assert_eq!(locker.sell(&[id], 40), Ok(199));
         let again = Locker::at(path.clone()).unwrap();
         assert_eq!((again.money, again.stash.things().count()), (199, 0));
         fs::remove_dir_all(folder).unwrap();
@@ -973,7 +979,7 @@ pub(super) mod tests {
                 .grow(recipes::rows(&[entry.recipe.id.clone()].into()));
             let (y, id) = fill(&mut locker);
             assert!(y + 3 >= locker.rows(), "{y} of {}", locker.rows());
-            assert!(locker.sell(id, 50).is_ok());
+            assert!(locker.sell(&[id], 50).is_ok());
         }
     }
 

@@ -24,6 +24,7 @@ pub struct Fits {
     places: Vec<(String, Vec<&'static str>)>,
     /// Those that the player has and that take it.
     yours: Vec<&'static str>,
+    takers: Vec<Id>,
     /// Those that would take it if they had another calibre, and the one that they have.
     others: Vec<(&'static str, String)>,
     /// What has to go on those that the player has first, if none has a place for it yet.
@@ -83,14 +84,11 @@ impl Fits {
             if locker.unknown.contains(&id) {
                 continue;
             }
-            let answer = if is_loose {
-                fires(locker, id, item)
-            } else {
-                locker.stash.takes(id, item, None, catalogue)
-            };
+            let answer = answer(locker, id, item, is_loose);
             let name = looks(&packed.item.kind).name;
             if has_place(answer) {
                 fits.yours.push(name);
+                fits.takers.push(id);
                 is_ready |= answer != Err(Refusal::NothingToBeOn);
                 let mounts = catalogue.kind(&packed.item).map(|kind| &kind.mounts);
                 let mounts = mounts.into_iter().flatten();
@@ -124,6 +122,11 @@ impl Fits {
     /// Whether something that the player has takes it as it is.
     pub fn goes_on_yours(&self) -> bool {
         !self.yours.is_empty()
+    }
+
+    /// Those of the player's things.
+    pub fn takers(&self) -> &[Id] {
+        &self.takers
     }
 
     /// Everything that it goes on.
@@ -177,6 +180,58 @@ impl Fits {
             (many, _) => format!("Fits {}", many.len()),
         }
     }
+}
+
+/// Where on a thing of the player's something goes, or why it does not.
+fn answer(locker: &Locker, on: Id, item: &Item, is_loose: bool) -> Result<u8, Refusal> {
+    match is_loose {
+        true => fires(locker, on, item),
+        false => locker.stash.takes(on, item, None, &locker.catalogue),
+    }
+}
+
+/// Whether something goes on this thing of the player's, though something may have to go on or come
+/// off first.
+pub fn goes_on(locker: &Locker, item: &Item, on: Id) -> bool {
+    let is_loose = is_loose(&item.kind, &locker.catalogue);
+    has_place(answer(locker, on, item, is_loose))
+}
+
+/// What is in the way of something on a thing that takes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum There {
+    /// The same is on it already.
+    Same,
+    /// This would make room for it.
+    Other(&'static str),
+    /// One of these has to go on first.
+    Needs(&'static str, usize),
+}
+
+/// What is where a part would go, if there is no other place for it on that thing.
+pub fn there(locker: &Locker, item: &Item, on: Id) -> Option<There> {
+    let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+    let mounts = &catalogue.kind(&stash.get(on)?.item)?.mounts;
+    let takes = (0..)
+        .zip(mounts)
+        .filter(|(_, m)| m.takes.contains(&item.kind));
+    let mut found = None;
+    for (at, mount) in takes {
+        if !stash.has_place(on, at, catalogue) {
+            let first = needs(mount).next()?;
+            found = found.or(Some(There::Needs(first, needs(mount).count() - 1)));
+            continue;
+        }
+        let mut fitted = stash.fitted(on);
+        let (_, _, other) = fitted.find(|(taken, ..)| *taken == at)?;
+        if other.item.kind == item.kind {
+            return Some(There::Same);
+        }
+        if !matches!(found, Some(There::Other(_))) {
+            found = Some(There::Other(looks(&other.item.kind).name));
+        }
+    }
+    found
 }
 
 /// Whether a gun fires these rounds as it is now.

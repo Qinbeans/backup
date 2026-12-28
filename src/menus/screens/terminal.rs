@@ -5,14 +5,15 @@ use backup_sim::character::{Character, Record, Stat, Stats};
 
 use super::{Act, Page, Row, Screen};
 use crate::content::traders::{self, Trader};
+use crate::menus::terminal::layout::{LIT, NAME, PITCH, TOP, WINDOW};
 
 /// Longer lines would run off the glass.
 #[cfg(test)]
 pub const LONGEST: usize = 32;
-/// Rows of things to buy or sell that are on the glass at once.
-pub const WINDOW: usize = 5;
 /// More traders than this scroll, so that there is room below them.
-const TRADERS_AT_ONCE: usize = 4;
+const TRADERS_AT_ONCE: usize = 7;
+/// Where the names of the traders start.
+pub const WHO: f32 = 26.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -58,19 +59,26 @@ pub fn page(tab: Tab) -> Page {
     match tab {
         Tab::Traders => {
             let open = |(i, trader): (usize, &Trader)| {
-                Row::Choice(trader.call_sign, Act::Open(Screen::Trader(i)))
+                // Who only buys has nothing else to show.
+                let screen = match trader.sells.is_empty() && !trader.takes.is_empty() {
+                    true => Screen::Sell(i),
+                    false => Screen::Buy(i),
+                };
+                Row::Choice(trader.call_sign, Act::Open(screen))
             };
-            let mut rows: Vec<Row> = traders::all().iter().enumerate().map(open).collect();
-            rows.push(back);
-            let page = on_the_glass(Vec::new(), rows);
-            if page.rows.len() <= TRADERS_AT_ONCE + 1 {
-                return page;
-            }
+            let rows: Vec<Row> = traders::all().iter().enumerate().map(open).collect();
+            let window = if rows.len() > TRADERS_AT_ONCE {
+                TRADERS_AT_ONCE
+            } else {
+                0
+            };
             Page {
-                window: TRADERS_AT_ONCE,
-                // Below the rule, with room to say that there is more above.
-                body: (page.body.0, 62.0),
-                ..page
+                rows,
+                window,
+                body: (WHO, TOP),
+                pitch: PITCH,
+                reach: 270.0,
+                ..Page::default()
             }
         }
         Tab::Market => {
@@ -80,7 +88,10 @@ pub fn page(tab: Tab) -> Page {
                 "",
                 "Nobody else is on the line yet.",
             ];
-            on_the_glass(lines.map(String::from).into(), vec![back])
+            Page {
+                body: (WHO, TOP),
+                ..on_the_glass(lines.map(String::from).into(), Vec::new())
+            }
         }
         Tab::Character => {
             let spend = |stat| Row::Choice(stat_name(stat), Act::Spend(stat));
@@ -185,41 +196,13 @@ pub fn record(record: &Record) -> [(&'static str, String); 7] {
     ]
 }
 
-/// One of the traders, by its place in the list. How much money there is goes below the
-/// first line.
-pub fn trader(index: usize) -> Page {
-    let back = Row::Choice("Back", Act::Back);
-    let Some(trader) = traders::all().get(index) else {
-        return on_the_glass(Vec::new(), vec![back]);
-    };
-    let mut lines = vec![
-        format!("{}: {}", trader.call_sign, trader.deals_in),
-        String::new(),
-    ];
-    let mut rows = Vec::new();
-    if !trader.sells.is_empty() {
-        rows.push(Row::Choice("Buy", Act::Open(Screen::Buy(index))));
-    }
-    if !trader.takes.is_empty() {
-        rows.push(Row::Choice("Sell", Act::Open(Screen::Sell(index))));
-    }
-    if rows.is_empty() {
-        lines.push("WIP: NOTHING FOR SALE YET".into());
-    }
-    rows.push(back);
-    Page {
-        reach: 100.0,
-        ..on_the_glass(lines, rows)
-    }
-}
-
 /// The list of what can be bought or sold. Its rows are given to it when it is open.
 pub fn deals() -> Page {
     Page {
-        rows: vec![Row::Choice("Back", Act::Back)],
-        // Beside the small pictures, and as far as the large one.
-        body: (78.0, 91.0),
-        reach: 120.0,
+        body: (NAME, TOP),
+        // As far as the price.
+        reach: LIT.0 + LIT.1 - NAME,
+        pitch: PITCH,
         window: WINDOW,
         ..Page::default()
     }
@@ -271,8 +254,7 @@ mod tests {
 
     #[test]
     fn every_line_fits_on_the_glass() {
-        let traders = (0..traders::all().len()).map(trader);
-        for page in Tab::ALL.map(page).into_iter().chain(traders) {
+        for page in Tab::ALL.map(page) {
             for line in page.lines {
                 assert!(line.len() <= LONGEST, "{line}");
             }

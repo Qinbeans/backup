@@ -23,6 +23,7 @@ use backup_sim::character::Stat;
 
 use crate::config::bindings::Action;
 use crate::config::settings::Settings;
+use crate::content::traders;
 use crate::online::version::Version;
 pub use earned::Earned;
 pub use keys::Group;
@@ -65,9 +66,7 @@ pub enum Screen {
     Terminal(Tab),
     /// In it, what the player has done so far.
     Records,
-    /// A trader in it, by its place in the list.
-    Trader(usize),
-    /// What that one sells.
+    /// What a trader in it sells, by their place in the list.
     Buy(usize),
     /// What that one takes of what lies in the stash.
     Sell(usize),
@@ -135,11 +134,13 @@ pub struct Page {
     pub body: (f32, f32),
     /// How far a row can be clicked, from its start.
     pub reach: f32,
+    /// From one row to the next.
+    pub pitch: f32,
     /// Where the rows are that are places in the region, from its left and its top, from 0 to 1.
     /// Those after them are at the foot of the picture.
     pub places: Vec<[f32; 2]>,
-    /// How many of the rows before the last are there at once, where they are too many for
-    /// the glass. The last one then stays at the bottom. 0 is all of them.
+    /// How many of the rows are there at once, where they may be too many for the glass. 0 is all
+    /// of them.
     pub window: usize,
 }
 
@@ -152,6 +153,7 @@ impl Default for Page {
             title_top: 24.0,
             body: (24.0, 60.0),
             reach: 190.0,
+            pitch: super::pages::LINE,
             places: Vec::new(),
             window: 0,
         }
@@ -163,7 +165,7 @@ impl Screen {
     pub fn tab(self) -> Option<Tab> {
         match self {
             Self::Terminal(tab) => Some(tab),
-            Self::Trader(_) | Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
+            Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
             Self::Records => Some(Tab::Character),
             _ => None,
         }
@@ -171,6 +173,17 @@ impl Screen {
 
     pub fn in_terminal(self) -> bool {
         self.tab().is_some()
+    }
+
+    /// The other list of a trader who both sells and buys.
+    pub fn across(self) -> Option<Self> {
+        let (index, other) = match self {
+            Self::Buy(index) => (index, Self::Sell(index)),
+            Self::Sell(index) => (index, Self::Buy(index)),
+            _ => return None,
+        };
+        let trader = traders::all().get(index)?;
+        (!trader.sells.is_empty() && !trader.takes.is_empty()).then_some(other)
     }
 
     pub fn page(self) -> Page {
@@ -186,7 +199,6 @@ impl Screen {
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
             Self::Records => terminal::records(),
-            Self::Trader(index) => terminal::trader(index),
             Self::Buy(_) | Self::Sell(_) => terminal::deals(),
             Self::Settings => settings::page(),
             Self::Interface => settings::interface_page(),
@@ -219,7 +231,6 @@ impl Screen {
             Self::Terminal(Tab::Market) => "terminal_market",
             Self::Terminal(Tab::Character) => "terminal_character",
             Self::Records => "terminal_records",
-            Self::Trader(_) => "terminal_trader",
             Self::Buy(_) => "terminal_buy",
             Self::Sell(_) => "terminal_sell",
             Self::Settings => "settings",

@@ -3,51 +3,44 @@
 
 use beam::Color;
 
-use super::layout::{HEADER, LEFT, PROMPT};
+use super::known::Known;
+use super::layout::{HEADER, HEADER_END};
+use super::pen::{AMBER, FAINT, GREEN, Pen, SHADE, of_number};
 use super::pictures;
-use super::view::{AMBER, FAINT, GREEN, SHADE};
 use crate::content::traders::MONEY;
-use crate::logging::events;
-use crate::menus::boxes::Boxes;
 use crate::menus::input::Input;
+use crate::menus::letters::width;
 use crate::menus::pages::Pages;
 use crate::menus::radar::{Colors, Radar};
 use crate::menus::screens::Screen;
 use crate::menus::shop::{Counter, Offer};
-use crate::menus::stash::{Details, Other, Tone, lines};
-use crate::menus::writing::Writing;
+use crate::menus::stash::{Details, Tone, lines};
 use crate::storage::stash::Locker;
 
+const LEFT: f32 = 22.0;
 /// The numbers, one below the other.
-const NUMBERS: f32 = 66.0;
+const NUMBERS: f32 = 52.0;
 const NUMBER: f32 = 8.0;
 const LINE: f32 = 9.0;
 /// Where their values start.
 const VALUES: f32 = LEFT + 66.0;
 const RADAR: Radar = Radar {
-    middle: (216.0, 101.0),
+    middle: (236.0, 92.0),
     radius: 26.0,
 };
 /// What is worn, below the diagram.
-const OTHER: (f32, f32) = (170.0, 146.0);
+const OTHER: (f32, f32) = (190.0, 137.0);
 /// The description ends here.
-const FOOT: f32 = 187.0;
-const WIDE: f32 = 212.0;
-const RED: Color = Color::rgb(255, 112, 80);
-
-/// What is known about an offer.
-struct Seen {
-    offer: Offer,
-    /// Nothing if it could not be read.
-    known: Option<(Details, Option<Other>)>,
-}
+const FOOT: f32 = 206.0;
+const WIDE: f32 = 270.0;
 
 #[derive(Default)]
 pub struct Closely {
     /// Until something is pressed.
     is_open: bool,
     screen: Option<Screen>,
-    seen: Option<Seen>,
+    /// About what is chosen, whether it is open or not.
+    known: Option<Known>,
 }
 
 impl Closely {
@@ -82,66 +75,51 @@ impl Closely {
         only(pages, input, false)
     }
 
-    /// Look up what is chosen now, if it is to be shown.
+    /// Look up what is chosen now.
     pub fn look(&mut self, pages: &Pages, counter: &Counter, locker: &Locker) {
-        if !self.is_open {
-            return;
-        }
         let Some(offer) = pictures::chosen(pages, counter) else {
-            // The way back is not for sale.
-            self.is_open = false;
+            (self.is_open, self.known) = (false, None);
             return;
         };
-        if self.seen.as_ref().is_some_and(|seen| seen.offer == *offer) {
-            return;
+        let is_known = |known: &Known| known.is_of(offer, counter);
+        if !self.known.as_ref().is_some_and(is_known) {
+            self.known = Some(Known::new(offer, counter, locker));
         }
-        let known = offer.details(locker).unwrap_or_else(|error| {
-            let error = format!("{error:#}");
-            tracing::warn!(event = events::DETAILS_MISSING, error);
-            None
-        });
-        self.seen = Some(Seen {
-            offer: offer.clone(),
-            known,
-        });
+    }
+
+    pub fn known(&self) -> Option<&Known> {
+        self.known.as_ref()
     }
 
     pub fn is_open(&self) -> bool {
         self.is_open
     }
 
-    /// Everything moves to the right by `shift`.
-    pub fn show(&self, boxes: &mut Boxes, writing: &mut Writing, shift: f32) {
-        let Some(Seen { offer, known }) = &self.seen else {
+    pub fn show(&self, pen: &mut Pen) {
+        let Some(Known { offer, details, .. }) = &self.known else {
             return;
         };
-        let left = LEFT + shift;
         let price = format!("{} {MONEY}", offer.price);
-        writing.plain(&price, left + 60.0, PROMPT, AMBER);
-        // As in the list, since whole names can be too long.
-        writing.plain(&offer.label, left, HEADER, GREEN);
-        let Some((details, other)) = known else {
-            writing.plain("NOTHING IS KNOWN ABOUT IT", left, NUMBERS, AMBER);
+        pen.write_to(&price, HEADER_END, HEADER, AMBER);
+        pen.write(&offer.label(200.0), LEFT, HEADER, GREEN);
+        let Some((details, other)) = details else {
+            pen.write("NOTHING IS KNOWN ABOUT IT", LEFT, NUMBERS, AMBER);
             return;
         };
         for (i, number) in details.numbers.iter().enumerate() {
             let y = NUMBERS + i as f32 * NUMBER;
-            let color = match number.tone {
-                Tone::Plain | Tone::Better => GREEN,
-                Tone::Worse => RED,
-            };
-            writing.plain(number.what, left, y, FAINT);
-            writing.plain(&number.value, VALUES + shift, y, color);
+            pen.write(number.what, LEFT, y, FAINT);
+            pen.write(&number.value, VALUES, y, of_number(number.tone));
         }
         let about = below(details);
         let first = FOOT - about.len() as f32 * LINE;
         for (i, (line, color)) in about.iter().enumerate() {
-            writing.plain(line, left, first + i as f32 * LINE, *color);
+            pen.write(line, LEFT, first + i as f32 * LINE, *color);
         }
         let Some(shape) = &details.shape else { return };
         let (x, y) = RADAR.middle;
         let radar = Radar {
-            middle: (x + shift, y),
+            middle: (x + pen.shift, y),
             ..RADAR
         };
         let colors = Colors {
@@ -149,21 +127,21 @@ impl Closely {
             fill: SHADE,
             edge: GREEN,
         };
-        radar.draw(boxes, &shape.shares, colors);
+        radar.draw(pen.boxes, &shape.shares, colors);
         if let Some((name, shares)) = other {
-            radar.outline(boxes, shares, AMBER);
+            radar.outline(pen.boxes, shares, AMBER);
             let (x, y) = OTHER;
-            writing.plain(&format!("- {name}, worn"), x + shift, y, AMBER);
+            pen.write(&format!("- {name}, worn"), x, y, AMBER);
         }
         let of = shape.axes.len();
-        for (name, (at, middle)) in shape.axes.iter().zip(radar.names(of, 9.0)) {
-            let wide = name.len() as f32 * LETTER;
-            let x = match at - radar.middle.0 {
+        for (name, (at, middle)) in shape.axes.iter().zip(RADAR.names(of, 9.0)) {
+            let wide = width(name);
+            let x = match at - x {
                 ..-5.0 => at + 6.0 - wide,
                 5.0.. => at - 6.0,
                 _ => at - wide / 2.0,
             };
-            writing.plain(name, x.round(), middle - 5.0, FAINT);
+            pen.write(name, x.round(), middle - 5.0, FAINT);
         }
     }
 }
@@ -202,9 +180,6 @@ fn below(details: &Details) -> Vec<(String, Color)> {
     });
     broken.collect()
 }
-
-/// How wide one is, at most.
-const LETTER: f32 = 6.5;
 
 #[cfg(test)]
 mod tests {
@@ -245,17 +220,17 @@ mod tests {
             let input = self.closely.update(&mut self.pages, offers, &input);
             let outcome = self.pages.update(&input);
             self.closely.look(&self.pages, &self.counter, &self.locker);
-            matches!(outcome, Some(crate::menus::pages::Outcome::Deal(_)))
+            matches!(outcome, Some(crate::menus::pages::Outcome::Deal(..)))
         }
 
         fn point_at(&mut self, row: usize) {
-            let at = (100.0, self.pages.row_top(row) + 4.0);
-            assert!(!self.step(|input| input.pointer = at));
+            let at = (120.0, self.pages.row_top(row) + 4.0);
+            let at = |input: &mut Input| (input.pointer, input.click) = (at, true);
+            assert!(!self.step(at), "it only chooses");
         }
 
         fn name(&self) -> Option<&str> {
-            let seen = self.closely.seen.as_ref()?;
-            let (details, _) = seen.known.as_ref()?;
+            let (details, _) = self.closely.known()?.details.as_ref()?;
             self.closely.is_open().then_some(details.name.as_str())
         }
     }
@@ -297,13 +272,11 @@ mod tests {
         assert_eq!(shop.pages.screen(), Screen::Buy(foreman()), "still there");
         shop.step(|input| input.details = true);
         assert!(shop.name().is_some());
-        // Below the last row is the way back, about which there is nothing to say.
-        let back = shop.pages.page().rows.len() - 1;
-        while shop.pages.selected() < back {
-            assert!(shop.name().is_some());
+        // To the last one, and no further.
+        for _ in 0..shop.counter.offers().len() {
             shop.step(|input| input.down = true);
+            assert!(shop.name().is_some());
         }
-        assert_eq!(shop.name(), None);
     }
 
     #[test]
@@ -313,7 +286,7 @@ mod tests {
         shop.step(|input| input.details = true);
         shop.step(|input| input.end = true);
         let last = shop.counter.offers().len() - 1;
-        let at = (100.0, shop.pages.row_top(last - 2) + 4.0);
+        let at = (120.0, shop.pages.row_top(last - 2) + 4.0);
         shop.step(|input| input.pointer = at);
         shop.step(|input| input.click = true);
         shop.step(|_| {});
@@ -344,18 +317,6 @@ mod tests {
             }
             if placeholders::weapons().any(|gun| gun == kind) {
                 assert_eq!(other.unwrap().0, "G9", "which is worn");
-            }
-        }
-    }
-
-    #[test]
-    fn labels_end_before_the_diagram() {
-        for trader in 0..traders::all().len() {
-            let mut shop = Shop::open(Screen::Buy(trader));
-            shop.step(|_| {});
-            for Offer { label, .. } in shop.counter.offers() {
-                let end = LEFT + label.len() as f32 * LETTER;
-                assert!(end < RADAR.middle.0 - 10.0, "{label}: {end}");
             }
         }
     }
