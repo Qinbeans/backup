@@ -8,3 +8,6 @@
 
 # Pictures for reviews stay on this computer: they would only fill up the repository
 /art/review/
+
+# What Python leaves behind
+__pycache__/
