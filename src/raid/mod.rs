@@ -5,6 +5,7 @@ mod effects;
 mod figure;
 mod hurt;
 mod input;
+mod loading;
 mod pain;
 mod recoil;
 mod scene;
@@ -12,6 +13,7 @@ mod script;
 mod search;
 
 pub use hurt::Hurt;
-pub use scene::{Appears, NAME, Setup, Start, new};
+pub use loading::Loading;
+pub use scene::{Appears, NAME, Setup, Start};
 pub use script::Script;
 pub use search::ROOM;

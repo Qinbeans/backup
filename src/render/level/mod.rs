@@ -9,7 +9,7 @@ mod meshes;
 mod outdoors;
 mod shown;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::thread;
 
 use anyhow::Result;
@@ -34,28 +34,63 @@ use super::voxel::{Tile, node};
 const CHUNK: i32 = 16;
 const THREADS: usize = 8;
 
-/// Add the whole level to `camera`. All of it is drawn until [`Shown::see`] is told otherwise.
-///
-/// A level of the same `name` that was shown before must be gone: this takes the place of its
-/// meshes. With a name for every raid, those of all raids would be kept.
-pub fn show(
-    name: &str,
-    level: &Level,
-    lights: &Lights,
-    camera: &Camera3D,
-    shader: &WorldShader,
-    manager: &Manager,
-) -> Result<Shown> {
-    let mut shown = Shown {
-        lamps: light::dying(level),
-        ..Shown::default()
-    };
-    let mut count = 0;
-    let mut parts: Vec<Meshes> = all(level, lights).into_iter().map(|(_, one)| one).collect();
-    parts.extend(outdoors::beyond(level, lights));
-    let first_car = parts.len();
-    parts.extend(cars::all(level, lights)?);
-    for (i, mut meshes) in parts.into_iter().enumerate() {
+/// A level as it is worked out, which any thread can do. It is then added a chunk at a time, so
+/// that something can be drawn meanwhile.
+pub struct Building {
+    parts: VecDeque<Meshes>,
+    /// The numbers of the next chunk and mesh, and of the first car.
+    chunk: usize,
+    mesh: usize,
+    first_car: usize,
+    lamps: Vec<Vec3>,
+}
+
+impl Building {
+    pub fn new(level: &Level, lights: &Lights) -> Result<Self> {
+        let mut parts: VecDeque<_> = all(level, lights).into_iter().map(|(_, one)| one).collect();
+        parts.extend(outdoors::beyond(level, lights));
+        let first_car = parts.len();
+        parts.extend(cars::all(level, lights)?);
+        Ok(Self {
+            parts,
+            chunk: 0,
+            mesh: 0,
+            first_car,
+            lamps: light::dying(level),
+        })
+    }
+
+    /// How many chunks are left.
+    pub fn left(&self) -> usize {
+        self.parts.len()
+    }
+
+    /// Nothing of it yet.
+    pub fn shown(&self) -> Shown {
+        Shown {
+            lamps: self.lamps.clone(),
+            ..Shown::default()
+        }
+    }
+
+    /// Add the next chunk to `camera`. All that is there is drawn until [`Shown::see`] is told
+    /// otherwise.
+    ///
+    /// A level of the same `name` that was shown before must be gone: this takes the place of
+    /// its meshes. With a name for every raid, those of all raids would be kept.
+    pub fn add_next(
+        &mut self,
+        name: &str,
+        shown: &mut Shown,
+        camera: &Camera3D,
+        shader: &WorldShader,
+        manager: &Manager,
+    ) -> Result<()> {
+        let Some(mut meshes) = self.parts.pop_front() else {
+            return Ok(());
+        };
+        let i = self.chunk;
+        self.chunk += 1;
         let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
         let mut nodes = Vec::new();
         for (material, arrays) in std::mem::take(&mut meshes.0) {
@@ -63,8 +98,8 @@ pub fn show(
                 Material::Water => arrays.flowing(),
                 _ => arrays,
             };
-            let name = format!("{name} {count}");
-            count += 1;
+            let name = format!("{name} {}", self.mesh);
+            self.mesh += 1;
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
             let node = node(&name, arrays.upload()?, manager)?;
@@ -79,7 +114,7 @@ pub fn show(
             }
             if material == Material::Pane {
                 node.set_tint(shown::DARK);
-                shown.panes.push((i - first_car, node.clone()));
+                shown.panes.push((i - self.first_car, node.clone()));
             }
             nodes.push(node);
         }
@@ -89,6 +124,23 @@ pub fn show(
             reach: (high - low).length() / 2.0,
             is_shown: true,
         });
+        Ok(())
+    }
+}
+
+/// The same at once, for a level that is small.
+pub fn show(
+    name: &str,
+    level: &Level,
+    lights: &Lights,
+    camera: &Camera3D,
+    shader: &WorldShader,
+    manager: &Manager,
+) -> Result<Shown> {
+    let mut building = Building::new(level, lights)?;
+    let mut shown = building.shown();
+    while building.left() > 0 {
+        building.add_next(name, &mut shown, camera, shader, manager)?;
     }
     Ok(shown)
 }

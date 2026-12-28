@@ -6,5 +6,6 @@ pub const WINDOW_SIZE: (i32, i32) = (1280, 720);
 /// Lines in the small picture everything is drawn at.
 pub const PICTURE_HEIGHT: i32 = 240;
 
-/// Frames a second at most. The rules run at their own pace.
-pub const FRAME_LIMIT: i32 = 120;
+/// Frames a second at most that the player can choose, besides no limit. The rules run at their
+/// own pace.
+pub const FRAME_LIMITS: [u32; 5] = [60, 120, 144, 165, 240];

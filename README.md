@@ -66,6 +66,9 @@ Aiming, firing, reloading or changing weapons breaks off a look or a check. When
 nothing, the corner of the screen says why. The view tilts when you lean, which **Lean tilt**
 in the settings turns off.
 
+The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that
+from the next start on: 60, 120, 144, 165, 240 or none.
+
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
 through the portal, and all of it already helps in the raid you find it in, as soon as you stop
 searching. A gun has to be on a weapon's place, and the magazine in it is as full as its owner left

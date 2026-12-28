@@ -21,6 +21,7 @@ pub struct Bank {
     sounds: BTreeMap<String, Takes>,
 }
 
+#[derive(Default)]
 struct Takes {
     sources: Vec<AudioSource>,
     next: Cell<usize>,
@@ -29,21 +30,25 @@ struct Takes {
 impl Bank {
     /// Without the folder, nothing is heard.
     pub fn load(folder: &Path, manager: &Manager) -> Result<Self> {
-        let mut sounds = BTreeMap::new();
+        let mut bank = Self::default();
         for (name, files) in files(folder)? {
-            let mut sources = Vec::new();
             for file in files {
-                let path = file.to_str().context("a sound's path is not UTF-8")?;
-                let source = AudioSource::new(manager, &name, path)?;
-                source.set_voices(manager, VOICES)?;
-                // How loud it is from how far is worked out here, so beam is to leave that be.
-                source.set_reference_distance(FAR);
-                sources.push(source);
+                bank.add(&name, &file, manager)?;
             }
-            let next = Cell::new(0);
-            sounds.insert(name, Takes { sources, next });
         }
-        Ok(Self { sounds })
+        Ok(bank)
+    }
+
+    /// One more recording of a sound.
+    pub fn add(&mut self, name: &str, file: &Path, manager: &Manager) -> Result<()> {
+        let path = file.to_str().context("a sound's path is not UTF-8")?;
+        let source = AudioSource::new(manager, name, path)?;
+        source.set_voices(manager, VOICES)?;
+        // How loud it is from how far is worked out here, so beam is to leave that be.
+        source.set_reference_distance(FAR);
+        let takes = self.sounds.entry(name.to_owned()).or_default();
+        takes.sources.push(source);
+        Ok(())
     }
 
     /// Whether there is such a sound. What a pack leaves out is silent.

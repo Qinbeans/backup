@@ -13,7 +13,7 @@ mod turns;
 
 pub use bank::Bank;
 pub use music::Music;
-pub use raid::Sounds;
+pub use raid::{Loading, Sounds};
 
 /// The manager, if sound can be played here at all. A computer without a sound card, or with
 /// one that is taken, is no reason not to play.

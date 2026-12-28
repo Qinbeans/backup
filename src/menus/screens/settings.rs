@@ -1,11 +1,14 @@
 use super::{Act, Page, Row, Screen};
+use crate::config::constants::FRAME_LIMITS;
 use crate::config::settings::Settings;
 use crate::menus::pages::{LEFT, SLIDER, VALUES};
+use crate::render::window;
 
 /// Something the player can change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     Borderless,
+    FrameLimit,
     Fps,
     FieldOfView,
     Sensitivity,
@@ -66,12 +69,13 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 2] = [Self::Borderless, Self::Fps];
+    pub const SHOWN: [Self; 3] = [Self::Borderless, Self::FrameLimit, Self::Fps];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Borderless => "Window",
+            Self::FrameLimit => "FPS limit",
             Self::Fps => "Show FPS",
             Self::FieldOfView => "Field of view",
             Self::Sensitivity => "Mouse speed",
@@ -94,6 +98,16 @@ impl Setting {
         match self {
             Self::Borderless if settings.borderless => "borderless".into(),
             Self::Borderless => "windowed".into(),
+            Self::FrameLimit => {
+                let limit = match settings.frame_limit {
+                    0 => "none".into(),
+                    limit => limit.to_string(),
+                };
+                match window::frame_limit() {
+                    Some(now) if now != settings.frame_limit => format!("{limit}, next start"),
+                    _ => limit,
+                }
+            }
             Self::Fps if settings.show_fps => "on".into(),
             Self::Fps => "off".into(),
             Self::FieldOfView => format!("{:.0}", settings.field_of_view),
@@ -121,6 +135,17 @@ impl Setting {
         };
         match self {
             Self::Borderless => settings.borderless = !settings.borderless,
+            Self::FrameLimit => {
+                // None is the highest.
+                let all = FRAME_LIMITS.into_iter();
+                let next = match (settings.frame_limit, up) {
+                    (0, true) => None,
+                    (0, false) => all.max(),
+                    (now, true) => all.filter(|limit| *limit > now).min().or(Some(0)),
+                    (now, false) => all.filter(|limit| *limit < now).max(),
+                };
+                settings.frame_limit = next.unwrap_or(settings.frame_limit);
+            }
             Self::Fps => settings.show_fps = !settings.show_fps,
             Self::FieldOfView => settings.field_of_view = step(settings.field_of_view, 5.0),
             Self::Sensitivity => settings.sensitivity = step(settings.sensitivity, 0.01),

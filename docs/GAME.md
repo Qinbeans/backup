@@ -730,7 +730,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, interface (window, FPS counter), sound (sliders for Master, Music and SFX), controls, comfort |
+| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), controls, comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
@@ -761,6 +761,9 @@ in it is a proposal:
 - **Insurance**, and warnings such as "no magazines for this gun".
 - **Who is coming:** you, and later the Org members you invite, each marked ready or not.
 - **Ready**, which starts the raid, and **Back**, which returns to the maps.
+
+Decided: **a loading screen follows Ready**: the name of the map, a tip, and a bar that keeps moving,
+with the lockers behind it.
 
 Both modes use the same maps and the same lounge. Ready in The Tunnels goes to the chosen map, and in
 The Arena it opens the WIP screen. Org is WIP until phase 6.

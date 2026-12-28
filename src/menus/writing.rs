@@ -109,6 +109,17 @@ impl Writing {
         fill(VALUES + along - 2.0, y, 4.0, 10.0, color);
     }
 
+    /// A bar near the foot of a picture this wide, filled as far as `share`.
+    pub fn progress(&mut self, share: f32, width: f32) {
+        let (y, wide) = (PICTURE_HEIGHT as f32 - 14.0, width - 2.0 * LEFT);
+        let mut fill = |x, y, wide, high, color| {
+            self.sliders.fill(Area { x, y, wide, high }, color);
+        };
+        fill(LEFT - 1.0, y - 1.0, wide + 2.0, 5.0, SHADOW);
+        fill(LEFT, y, wide, 3.0, GROOVE);
+        fill(LEFT, y, (wide * share).round().max(1.0), 3.0, CHOSEN);
+    }
+
     /// Write down what is open. `time`, in seconds, makes things blink.
     pub fn show(&mut self, pages: &Pages, settings: &Settings, time: f32) {
         self.clear();

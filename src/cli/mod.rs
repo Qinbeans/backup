@@ -12,7 +12,7 @@ use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::online::Keeper;
-use crate::raid::{self, Appears, Hurt, Script, Setup, Start};
+use crate::raid::{self, Appears, Hurt, Loading, Script, Setup, Start};
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
@@ -273,8 +273,7 @@ impl Cli {
             music = settings.music,
             sfx = settings.sfx,
         );
-        let (app, screen) =
-            render::window::open(&settings.look(&Air::default()), settings.borderless)?;
+        let (app, screen) = render::window::open(&settings.look(&Air::default()), &settings)?;
         let manager = app.get_manager();
         let card = manager.get_graphics_card_name();
         tracing::info!(
@@ -336,7 +335,7 @@ impl Cli {
                 aiming: self.aim,
                 script: self.act.clone(),
             };
-            stage.show_new(&raid::new(&stage, setup)?);
+            stage.show_new(&Loading::at_once(&stage, setup)?);
         } else {
             stage.show_new(&menu);
         }

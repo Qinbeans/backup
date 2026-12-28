@@ -1,3 +1,6 @@
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::HEARD;
@@ -5,7 +8,7 @@ use backup_sim::protocol::{Event, Snapshot};
 use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
-use super::Bank;
+use super::bank::{self, Bank};
 use super::cues::{Cues, Sounding, Source};
 use crate::config::paths;
 use crate::content::cast::Cast;
@@ -40,10 +43,10 @@ struct Heard {
 }
 
 impl Heard {
-    fn new(gun: &Gun, manager: &Manager) -> Result<Self> {
+    fn new(gun: &Gun, bank: &mut Load) -> Result<Self> {
         let folder = paths::core_pack()?.join(gun.folder).join("sounds");
         Ok(Self {
-            bank: Bank::load(&folder, manager)?,
+            bank: bank(&folder)?,
             sounding: {
                 let weapon = Weapon::load(gun.folder)?;
                 Sounding {
@@ -51,6 +54,61 @@ impl Heard {
                     shells: weapon.throws_shells(),
                 }
             },
+        })
+    }
+}
+
+/// Gives the sounds that are in a folder.
+type Load<'a> = dyn FnMut(&Path) -> Result<Bank> + 'a;
+
+/// All sounds of a raid while they are loaded, a file at a time. That way something can be drawn
+/// meanwhile, and the first shot does not hold up the game.
+pub struct Loading {
+    files: VecDeque<(usize, String, PathBuf)>,
+    banks: Vec<Bank>,
+}
+
+impl Loading {
+    pub fn new(weapons: &[Option<Gun>; 2], cast: Option<&Cast>, wind: f32) -> Result<Self> {
+        let mut folders = Vec::new();
+        Sounds::with(weapons, cast, wind, &mut |folder| {
+            folders.push(folder.to_owned());
+            Ok(Bank::default())
+        })?;
+        let mut all = VecDeque::new();
+        for (number, folder) in folders.iter().enumerate() {
+            for (name, files) in bank::files(folder)? {
+                all.extend(files.into_iter().map(|file| (number, name.clone(), file)));
+            }
+        }
+        Ok(Self {
+            files: all,
+            banks: folders.iter().map(|_| Bank::default()).collect(),
+        })
+    }
+
+    /// How many files are left.
+    pub fn left(&self) -> usize {
+        self.files.len()
+    }
+
+    pub fn load_next(&mut self, manager: &Manager) -> Result<()> {
+        match self.files.pop_front() {
+            Some((number, name, file)) => self.banks[number].add(&name, &file, manager),
+            None => Ok(()),
+        }
+    }
+
+    /// Once nothing is left, for the same as in the beginning.
+    pub fn done(
+        self,
+        weapons: &[Option<Gun>; 2],
+        cast: Option<&Cast>,
+        wind: f32,
+    ) -> Result<Sounds> {
+        let mut banks = self.banks.into_iter();
+        Sounds::with(weapons, cast, wind, &mut |_| {
+            Ok(banks.next().unwrap_or_default())
         })
     }
 }
@@ -77,47 +135,45 @@ pub struct Sounds {
 }
 
 impl Sounds {
-    /// All of them are loaded here, so that the first shot does not hold up the game.
-    pub fn new(
+    /// `bank` is asked for each folder, always in the same order.
+    fn with(
         weapons: &[Option<Gun>; 2],
         cast: Option<&Cast>,
         wind: f32,
-        manager: Option<&Manager>,
+        bank: &mut Load,
     ) -> Result<Self> {
-        let Some(manager) = manager else {
-            return Ok(Self::default());
-        };
         let pack = paths::core_pack()?;
         let mut guns = <[Heard; 2]>::default();
         for (heard, gun) in guns.iter_mut().zip(weapons) {
             if let Some(gun) = gun {
-                *heard = Heard::new(gun, manager)?;
+                *heard = Heard::new(gun, bank)?;
             }
         }
         let mut voices = Vec::new();
         for npc in cast.iter().flat_map(|cast| &cast.npcs) {
             let gun = npc.gun()?;
             let own = gun.as_ref().map(loud).transpose()?;
-            let folder = gun.map(|gun| pack.join(gun.folder).join("sounds"));
-            let gun = folder.map(|folder| Bank::load(&folder, manager));
-            let gun = gun.transpose()?;
-            let voice = Bank::load(&pack.join(npc.sounds()), manager)?;
-            voices.push((voice, gun.unwrap_or_default(), own.unwrap_or(1.0)));
+            let gun = match gun {
+                Some(gun) => bank(&pack.join(gun.folder).join("sounds"))?,
+                None => Bank::default(),
+            };
+            let voice = bank(&pack.join(npc.sounds()))?;
+            voices.push((voice, gun, own.unwrap_or(1.0)));
         }
         let gusts = match wind > 0.0 {
-            true => Bank::load(&pack.join("sounds/wind"), manager)?,
+            true => bank(&pack.join("sounds/wind"))?,
             false => Bank::default(),
         };
         Ok(Self {
             wind: (gusts, wind),
             voices,
             cast: cast.cloned(),
-            portal: Bank::load(&pack.join("sounds/portal"), manager)?,
-            search: Bank::load(&pack.join("sounds/search"), manager)?,
-            injuries: Bank::load(&pack.join("sounds/injuries"), manager)?,
+            portal: bank(&pack.join("sounds/portal"))?,
+            search: bank(&pack.join("sounds/search"))?,
+            injuries: bank(&pack.join("sounds/injuries"))?,
             guns,
-            cases: Bank::load(&pack.join("sounds/cases"), manager)?,
-            steps: Bank::load(&pack.join("sounds/steps"), manager)?,
+            cases: bank(&pack.join("sounds/cases"))?,
+            steps: bank(&pack.join("sounds/steps"))?,
             cues: Cues::default(),
         })
     }
@@ -131,7 +187,7 @@ impl Sounds {
     ) -> Result<()> {
         let heard = gun
             .zip(manager)
-            .map(|(gun, manager)| Heard::new(gun, manager));
+            .map(|(gun, manager)| Heard::new(gun, &mut |folder| Bank::load(folder, manager)));
         self.guns[place] = heard.transpose()?.unwrap_or_default();
         Ok(())
     }

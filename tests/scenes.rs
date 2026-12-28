@@ -12,7 +12,7 @@ use backup::content::placeholders;
 use backup::logging::context;
 use backup::menus::scene as menu;
 use backup::menus::screens::Screen;
-use backup::raid::{self, Appears, Setup};
+use backup::raid::{self, Appears, Loading, Setup};
 use backup::render::window;
 use backup::stage::Stage;
 use backup::storage::character::Sheet;
@@ -87,7 +87,7 @@ impl SceneBehavior for Ready {
             ..Setup::default()
         };
         self.raids += 1;
-        let raid = raid::new(&self.stage, setup).unwrap();
+        let raid = Loading::at_once(&self.stage, setup).unwrap();
         self.stage.show_new(&raid);
     }
 }
@@ -95,7 +95,12 @@ impl SceneBehavior for Ready {
 #[test]
 #[ignore = "opens a window"]
 fn raids_can_be_entered_again_and_again() {
-    let (app, screen) = window::open(&Settings::default().look(&Air::default()), false).unwrap();
+    let windowed = Settings {
+        borderless: false,
+        ..Settings::default()
+    };
+    let (app, screen) =
+        window::open(&Settings::default().look(&Air::default()), &windowed).unwrap();
     let mut store = Store::unsaved();
     store.override_with(|settings| settings.master = 0.0);
     let stage = Stage::new(

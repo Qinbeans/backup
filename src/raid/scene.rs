@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use anyhow::{Context, Result};
-use backup_recording::Recorded;
+use backup_recording::{Begin, Recorded};
+use backup_sim::character::Stats;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::injuries::Sway;
@@ -10,12 +11,12 @@ use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
-use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
+use backup_sim::protocol::{Did, Event, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::{STEP, STEP_RATE};
-use beam::{Camera3D, Manager, Scene, SceneBehavior, Vector3};
+use beam::{Camera3D, Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
 use super::clock::Clock;
@@ -31,7 +32,7 @@ use crate::audio::Sounds;
 use crate::config::keys;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
-use crate::content::maps;
+use crate::content::maps::{self, Map};
 use crate::content::pack::{Air, Container};
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
@@ -44,7 +45,7 @@ use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
-use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight, Sky};
+use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
@@ -158,68 +159,91 @@ pub struct Setup {
     pub script: Option<Script>,
 }
 
-/// A raid on a map. Without one, it is in the test room, to try things in.
-pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
-    let Setup {
-        mode,
-        map,
-        seed,
-        chance,
-        kit,
-        pack,
-        going,
-        enemies,
-        who,
-        waves,
-        start,
-        hurt,
-        hurt_enemies,
-        paused,
-        aiming,
-        script,
-    } = setup;
-    let map = match map.or(waves.map(|_| maps::Id::FIRST)) {
-        Some(map) => {
-            let all = maps::open()?;
-            Some(all.get(map.number()).context("there are no maps")?)
-        }
-        None => None,
+/// A raid before any of it is drawn or heard.
+pub struct Prepared {
+    pub raid: Raid,
+    pub building: Building,
+    pub lights: Lights,
+    pub air: Air,
+    pub kit: Kit,
+    pub cast: Option<Cast>,
+    mode: &'static str,
+    /// The name of the level.
+    place: &'static str,
+    seed: u64,
+    chance: u64,
+    /// Waves that were left out.
+    skipped: u8,
+    containers: BTreeMap<&'static str, Container>,
+    begin: Option<Begin>,
+    going: Option<(Going, book::Place<'static>)>,
+    aim: Aim,
+    aiming: bool,
+    paused: bool,
+    script: Option<Script>,
+}
+
+/// All that is drawn and heard in it.
+pub struct Added {
+    pub camera: Camera3D,
+    pub shown: Shown,
+    pub sky: Option<Sky>,
+    pub marks: Marks,
+    pub splashes: Splashes,
+    pub gate: Gate,
+    /// By their numbers in the rules.
+    pub creatures: Vec<Creature>,
+    pub hands: Hands,
+    pub beams: Beams,
+    pub sounds: Sounds,
+    pub search: Option<Search>,
+}
+
+/// The map to go to. Without one, a raid is in the test room, to try things in.
+fn chosen(map: Option<maps::Id>, waves: Option<usize>) -> Result<Option<&'static Map>> {
+    let Some(map) = map.or(waves.map(|_| maps::Id::FIRST)) else {
+        return Ok(None);
     };
-    let mut room = map.map_or_else(|| Ok(test_room(seed)), |map| map.build(seed))?;
-    let (place, air) = map.map_or(("test_room", Air::default()), |map| (map.id, map.air));
-    // The room is long in x, so look along it.
-    let mut aim = Aim::new(90.0, 0.0);
-    if let Some(start) = start {
-        let near = start.y.unwrap_or(room.spawn.y);
-        let spawn = stands(&room, BODY, [start.x, near, start.z]);
-        room.spawn = spawn.with_context(|| format!("there is no room to stand at {start:?}"))?;
-        aim = Aim::new(start.yaw, start.pitch);
-    }
-    let stats = stage.character().stats();
+    let map = maps::open()?.get(map.number());
+    map.context("there are no maps").map(Some)
+}
+
+/// What the player takes along, as the rules know it.
+pub struct Packed {
+    loadout: Loadout,
+    begin: Option<Begin>,
+    /// Who is told of the raid, and where it is then.
+    going: Option<(Going, book::Place<'static>)>,
+}
+
+/// The first part, which is quick: take what is packed out of `setup`. `stats` are the player's.
+pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)> {
+    let (pack, going) = (setup.pack.take(), setup.going.take());
+    let place = chosen(setup.map, setup.waves)?.map_or("test_room", |map| map.id);
     // Only what can be had from the menus: the whole raid, from its beginning.
-    let is_hurt = hurt.limbs().chain(hurt_enemies.limbs()).next().is_some();
-    let is_whole = waves == Some(0) && start.is_none() && enemies.is_empty() && !is_hurt;
+    let is_hurt = setup
+        .hurt
+        .limbs()
+        .chain(setup.hurt_enemies.limbs())
+        .next()
+        .is_some();
+    let is_whole =
+        setup.waves == Some(0) && setup.start.is_none() && setup.enemies.is_empty() && !is_hurt;
     let going = going.filter(|_| is_whole);
     let which = book::Place {
         map: place,
-        seed,
-        chance,
+        seed: setup.seed,
+        chance: setup.chance,
     };
     let begin = going.is_some().then(|| {
         let pack = pack.as_ref().context("nothing is taken along")?;
         book::begin(online::pack()?, which, pack, stats)
     });
     let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
-    let mut containers = BTreeMap::new();
-    for one in &room.containers {
-        if !containers.contains_key(one.kind) {
-            containers.insert(one.kind, Container::load(one.kind)?);
-        }
-    }
     let mut loadout = Loadout {
         stats,
         grams: search.as_ref().map_or(0, Search::grams),
-        ..kit.rules()?
+        ..setup.kit.rules()?
     };
     if let Some(search) = &search {
         let Stock { magazines, shells } = search.stock()?;
@@ -238,7 +262,56 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         );
     }
     let going = going.filter(|_| begin.is_some());
-    let report = going.map(|going| Report::new(stage.online().clone(), going, which));
+    let packed = Packed {
+        loadout,
+        begin,
+        going: going.map(|going| (going, which)),
+    };
+    Ok((packed, search))
+}
+
+/// What can be worked out before any of it is drawn or heard, on any thread.
+pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
+    let Setup {
+        mode,
+        map,
+        seed,
+        chance,
+        kit,
+        pack: _,
+        going: _,
+        enemies,
+        who,
+        waves,
+        start,
+        hurt,
+        hurt_enemies,
+        paused,
+        aiming,
+        script,
+    } = setup;
+    let map = chosen(map, waves)?;
+    let mut room = map.map_or_else(|| Ok(test_room(seed)), |map| map.build(seed))?;
+    let (place, air) = map.map_or(("test_room", Air::default()), |map| (map.id, map.air));
+    // The room is long in x, so look along it.
+    let mut aim = Aim::new(90.0, 0.0);
+    if let Some(start) = start {
+        let near = start.y.unwrap_or(room.spawn.y);
+        let spawn = stands(&room, BODY, [start.x, near, start.z]);
+        room.spawn = spawn.with_context(|| format!("there is no room to stand at {start:?}"))?;
+        aim = Aim::new(start.yaw, start.pitch);
+    }
+    let mut containers = BTreeMap::new();
+    for one in &room.containers {
+        if !containers.contains_key(one.kind) {
+            containers.insert(one.kind, Container::load(one.kind)?);
+        }
+    }
+    let Packed {
+        loadout,
+        begin,
+        going,
+    } = packed;
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => Some(Cast::of_raid(
@@ -273,31 +346,70 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         raid = raid.with_hurt_enemies(limb, left);
     }
 
-    let (shader, manager) = (&stage.shader, &stage.manager);
     let lights = Lights::of(raid.level(), &air);
-    let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
-    let shown = level::show(NAME, raid.level(), &lights, &camera, shader, manager)?;
-    let sky = Sky::new(NAME, &air, &camera, manager)?;
-    let marks = Marks::new(&camera, shader, manager)?;
-    let splashes = Splashes::new(&camera, shader, manager)?;
-    let gate = Gate::new(&camera, shader, manager)?;
-    // All that can ever come, as nothing can be added later.
-    let creatures = cast.iter().flat_map(|cast| {
-        let new = |who| Creature::new(who, cast.npc(who), &camera, shader, manager);
-        (0..MOST_ENEMIES).map(new)
-    });
-    let creatures = creatures.collect::<Result<Vec<_>>>()?;
-    let hands = Hands::new(&kit.weapons, kit.gloves, manager)?;
-    // One sees all of the others through them.
-    let beams = Beams::new(&air, &camera, hands.camera(), manager)?;
-    let sounds = Sounds::new(&kit.weapons, cast.as_ref(), air.wind, stage.sound())?;
+    Ok(Prepared {
+        building: Building::new(raid.level(), &lights)?,
+        lights,
+        raid,
+        mode,
+        place,
+        air,
+        seed,
+        chance,
+        kit,
+        cast,
+        skipped: waves.unwrap_or(0) as u8,
+        containers,
+        begin,
+        going,
+        aim,
+        aiming,
+        paused,
+        script,
+    })
+}
 
+/// Begin it, once all of it is there.
+pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
+    let Prepared {
+        building: _,
+        lights,
+        raid,
+        mode,
+        place,
+        air,
+        seed,
+        chance,
+        kit: _,
+        cast,
+        skipped,
+        containers,
+        begin,
+        going,
+        aim,
+        aiming,
+        paused,
+        script,
+    } = prepared;
+    let Added {
+        camera,
+        shown,
+        sky,
+        marks,
+        splashes,
+        gate,
+        creatures,
+        hands,
+        beams,
+        sounds,
+        search,
+    } = added;
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
         NAME,
         Playing {
             stage: stage.clone(),
-            report,
+            report: going.map(|(going, which)| Report::new(stage.online().clone(), going, which)),
             under_way: None,
             mode,
             air,
@@ -318,7 +430,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             glow: [0.0; 3],
             can_shine: false,
             cast,
-            skipped: waves.unwrap_or(0) as u8,
+            skipped,
             creatures,
             pain: Pain::default(),
             rim: None,
@@ -350,7 +462,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     for camera in &cameras {
         scene.add(camera);
     }
-    Ok(scene)
+    scene
 }
 
 /// The floor at a place that is the nearest to `near` in height.

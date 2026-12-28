@@ -16,6 +16,8 @@ pub struct Settings {
     pub borderless: bool,
     /// Whether a corner tells how many pictures there are in a second.
     pub show_fps: bool,
+    /// The most pictures in a second, from the next start on. 0 is no limit.
+    pub frame_limit: u32,
     /// The grid vertices jump on, in pixels of the small picture. 0 is off.
     pub wobble: f32,
     /// How much textures swim, from 0 to 1.
@@ -41,6 +43,7 @@ impl Default for Settings {
             field_of_view: 60.0,
             borderless: true,
             show_fps: false,
+            frame_limit: 240,
             wobble: 1.0,
             swim: 1.0,
             bob: 1.0,
@@ -62,6 +65,10 @@ impl Settings {
             field_of_view: self.field_of_view.clamp(50.0, 90.0),
             borderless: self.borderless,
             show_fps: self.show_fps,
+            frame_limit: match self.frame_limit {
+                0 => 0,
+                limit => limit.clamp(30, 1000),
+            },
             wobble: self.wobble.clamp(0.0, 6.0),
             swim: self.swim.clamp(0.0, 1.0),
             bob: self.bob.clamp(0.0, 1.0),

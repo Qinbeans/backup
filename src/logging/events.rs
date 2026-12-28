@@ -23,6 +23,7 @@ pub const SONG_STARTED: &str = "song_started";
 pub const BOXES_RAN_OUT: &str = "boxes_ran_out";
 pub const NO_ROOM: &str = "no_room_in_stash";
 
+pub const RAID_LOADED: &str = "raid_loaded";
 pub const RAID_STARTED: &str = "raid_started";
 pub const RAID_ENDED: &str = "raid_ended";
 pub const PLAYER_BUMPED: &str = "player_bumped";

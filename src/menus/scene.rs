@@ -18,7 +18,7 @@ use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
 use crate::online::messages::Ticket;
-use crate::raid::{self, Setup};
+use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -62,6 +62,7 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             closely: Closely::default(),
             writing: None,
             region: None,
+            loading: None,
             time: 0.0,
         },
     );
@@ -87,6 +88,8 @@ struct Menu {
     closely: Closely,
     writing: Option<Writing>,
     region: Option<Region>,
+    /// The raid that is getting ready, and what is seen meanwhile.
+    loading: Option<(Loading, Pages)>,
     /// Seconds since the menu was first shown.
     time: f32,
 }
@@ -142,10 +145,13 @@ impl Menu {
                         waves: Some(0),
                         ..Setup::default()
                     };
-                    raid::new(&self.stage, setup)
+                    Loading::new(&self.stage, setup)
                 });
                 match raid {
-                    Ok(raid) => self.stage.show_new(&raid),
+                    Ok(raid) => {
+                        let screen = Screen::Loading(map, ticket.chance as usize);
+                        self.loading = Some((raid, Pages::new(&[screen])));
+                    }
                     Err(error) => self.stage.fail(error),
                 }
             }
@@ -296,6 +302,38 @@ impl Menu {
 }
 
 impl Menu {
+    /// Go on with the raid that is getting ready, and show that. Returns whether there is one.
+    fn wait(&mut self, width: f32, delta: f32) -> bool {
+        let Some((raid, pages)) = &mut self.loading else {
+            return false;
+        };
+        let ready = raid.go_on(&self.stage);
+        let share = raid.share();
+        self.booth.update(self.pages.screen(), self.time, delta);
+        if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
+            terminal.clear();
+            writing.fps(self.stage.fps(), width);
+            writing.show(pages, &self.stage.settings(), self.time);
+            writing.progress(share, width);
+        }
+        if let Some(view) = &mut self.view {
+            view.clear();
+        }
+        match ready {
+            Ok(None) => {}
+            Ok(Some(raid)) => {
+                self.loading = None;
+                self.stage.show_new(&raid);
+            }
+            Err(error) => {
+                self.loading = None;
+                self.stage.fail(error);
+            }
+        }
+        self.stage.frame(delta, false);
+        true
+    }
+
     /// Put away what came out of a raid.
     fn come_home(&mut self, manager: &Manager) {
         let Some(pack) = self.stage.brought_home() else {
@@ -342,6 +380,9 @@ impl SceneBehavior for Menu {
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
         self.time += delta;
         let width = manager.get_screen_width() as f32;
+        if self.wait(width, delta) {
+            return scene.update_children(delta, manager);
+        }
         self.pages.fit(width);
         let input = Input::read(manager);
         let input = self.session.update(self.pages.screen(), input, delta);

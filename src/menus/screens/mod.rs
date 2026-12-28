@@ -3,6 +3,7 @@
 mod died;
 mod earned;
 mod escaped;
+mod loading;
 pub mod lounge;
 mod main_menu;
 pub mod maps;
@@ -48,6 +49,9 @@ pub enum Screen {
     Maps(Mode),
     /// Getting ready to go to one of the maps, by its number.
     Lounge(Mode, usize),
+    /// While a raid on one of the maps, by its number, is getting ready. The second number picks
+    /// what is said meanwhile.
+    Loading(usize, usize),
     Workshop,
     /// What can be made.
     Workbench,
@@ -162,6 +166,7 @@ impl Screen {
             Self::Play => play::page(),
             Self::Maps(mode) => maps::page(mode),
             Self::Lounge(mode, map) => lounge::page(mode, map),
+            Self::Loading(map, chance) => loading::page(map, chance),
             Self::Workshop => workshop::page(),
             Self::Workbench => workbench::page(),
             Self::Stash => stash::page(),
@@ -189,6 +194,7 @@ impl Screen {
             Self::Maps(Mode::Arena) => "maps_arena",
             Self::Lounge(Mode::Tunnels, _) => "lounge_tunnels",
             Self::Lounge(Mode::Arena, _) => "lounge_arena",
+            Self::Loading(..) => "loading",
             Self::Workshop => "workshop",
             Self::Workbench => "workbench",
             Self::Stash => "stash",
