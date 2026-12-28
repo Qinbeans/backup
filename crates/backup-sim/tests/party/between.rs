@@ -37,7 +37,7 @@ fn between_two_moments_everybody_is_on_their_way() {
         assert!(off.length() < 0.02, "{off:?}");
         // The short way round.
         let yaw = shown.players.get(1).unwrap().wants.yaw.0;
-        assert!(yaw > 65_000 || yaw < 500, "{yaw}");
+        assert!(!(500..=65_000).contains(&yaw), "{yaw}");
     }
     let start = before.players[1].position;
     raid.put_player(1, at(20.0, 40.0));

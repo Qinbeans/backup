@@ -8,29 +8,28 @@ use backup_sim::character::Stats;
 use backup_sim::health::Health;
 use backup_sim::level::Level;
 use backup_sim::player::{Begins, Hands, Loaded, Loading, Magazine, Weapon};
-use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
+use backup_sim::stash::{Grid, Id, Item, Place, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Scene};
 
 use super::floor::{Floors, Giver};
 use crate::content::kit::{Gun, Kit};
-use crate::content::pack::{self, Carried, Container, Medicine, Npc, SIDES};
-use crate::content::placeholders::{self, Loads};
+use crate::content::pack::{Carried, Container, Medicine, Npc, SIDES};
+use crate::content::placeholders;
 use crate::logging::events;
 use crate::menus::input::Input;
 use crate::menus::stash::{Drag, SAID, SPARE, Shown, View, Words};
 use crate::render::floor::{Lies, Look};
 use crate::stage::Stage;
+use crate::storage::keeping::{self, Kinds, WEAPONS, weapons};
 use crate::storage::stash::{Guard, Locker, Stock};
 
-/// The tiles of a body, and of whatever else can be searched.
-pub const ROOM: Size = Size::new(7, 9);
+pub use crate::storage::keeping::ROOM;
+
 /// Seconds to find one thing.
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
 const SAID_FOR: f32 = 2.5;
-/// Where the weapons are worn, in the order of the rules.
-const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
 /// How full the gun of somebody dead is, at least, in percent.
 const LEFT_IN: u64 = 30;
 
@@ -152,52 +151,6 @@ pub struct Search {
     /// The player's, on which it depends how quickly a magazine is changed.
     stats: Stats,
     view: Option<View>,
-}
-
-/// The kinds of things that the rules only know by numbers.
-#[derive(Default)]
-struct Kinds {
-    /// By the kind of magazine and that of the round in it.
-    magazines: BTreeMap<(u8, u8), &'static str>,
-    rounds: BTreeMap<usize, &'static str>,
-}
-
-impl Kinds {
-    fn load() -> Result<Self> {
-        let mut all = Self::default();
-        for (kind, loads) in placeholders::loading() {
-            match loads {
-                Loads::Magazine(magazine, round) => {
-                    let magazine = pack::number("magazines", magazine)?;
-                    let round = pack::number("ammo", round)?;
-                    all.magazines.insert((magazine, round), kind);
-                }
-                Loads::Rounds(round) => {
-                    let round = usize::from(pack::number("ammo", round)?);
-                    all.rounds.insert(round, kind);
-                }
-            }
-        }
-        Ok(all)
-    }
-
-    /// The thing that a magazine is.
-    fn item(&self, magazine: Magazine) -> Option<Item> {
-        let kind = self.magazines.get(&(magazine.kind, magazine.round))?;
-        Some(Item {
-            kind: (*kind).into(),
-            count: magazine.rounds.into(),
-            dials: [0; 3],
-        })
-    }
-}
-
-/// The weapons that are worn, with everything on them.
-fn weapons(pack: &Locker) -> [Option<(Id, Gun)>; 2] {
-    WEAPONS.map(|slot| {
-        let id = pack.worn(slot)?;
-        Some((id, pack.gun(id)?))
-    })
 }
 
 impl Search {
@@ -359,73 +312,14 @@ impl Search {
 
     /// Write down what the player has fired and loaded since.
     pub fn keep_count(&mut self, hands: &Hands) {
-        let flips = self.flips.iter_mut();
-        for ((weapon, worn), flip) in (0u8..).zip(&mut self.weapons).zip(flips) {
-            let (Some((gun, looks)), Some(loaded)) = (worn, hands.loaded(weapon)) else {
-                continue;
-            };
-            let item = loaded.magazine.and_then(|m| self.kinds.item(m));
-            let Locker {
-                stash, catalogue, ..
-            } = &mut self.pack;
-            self.has_changed |= stash.set_magazine(*gun, item, catalogue);
-            let [turned, set, flipped] = loaded.dials();
-            let now = flipped != 0;
-            // In the inventory a stock is folded here, and the hands do not know it yet.
-            if std::mem::replace(flip, now) != now {
-                stash.set_dials(*gun, [turned, set, flipped]);
-                looks.flipped = now;
-                self.has_changed = true;
-            } else if let Some([.., own]) = stash.get(*gun).map(|packed| packed.item.dials) {
-                stash.set_dials(*gun, [turned, set, own]);
-            }
-        }
-        let stash = &mut self.pack.stash;
-        let known: BTreeMap<u32, Magazine> =
-            (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
-        let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid != Grid::Stash);
-        let there: Vec<(Id, Option<Loads>)> = stash
-            .things()
-            .filter(|(_, packed)| in_pack(packed.place))
-            .map(|(id, packed)| (id, placeholders::loads(&packed.item.kind)))
-            .collect();
-        for (id, loads) in there {
-            if !matches!(loads, Some(Loads::Magazine(..))) {
-                continue;
-            }
-            let Some(magazine) = known.get(&id) else {
-                // It is in a gun, and nothing came out for it.
-                self.has_changed |= stash.use_up(id, &self.pack.catalogue).is_ok();
-                continue;
-            };
-            if let Some(now) = self.kinds.item(*magazine) {
-                let before = stash.get(id).map(|packed| packed.item.clone());
-                // The pictures tell the kind, and whether there is anything in it.
-                self.has_changed |= before
-                    .is_some_and(|b| b.kind != now.kind || (b.count == 0) != (now.count == 0));
-                stash.set_rounds(id, &now.kind, now.count);
-            }
-        }
-        for (number, kind) in &self.kinds.rounds {
-            let loose = stash.things().filter(|(_, p)| in_pack(p.place));
-            let loose = loose.filter(|(_, p)| p.item.kind == *kind);
-            let count: u16 = loose.map(|(_, p)| p.item.count).sum();
-            let gone = count.saturating_sub(hands.shells(*number as u8));
-            stash.use_rounds(kind, &Grid::CARRIED, gone);
-        }
+        let guns = (&mut self.weapons, &mut self.flips);
+        self.has_changed |= keeping::count(&mut self.pack, &self.kinds, guns, hands);
         // What came out of a gun when none went in lies in the hands until there is room for it.
         if hands.doing().is_some() {
             return;
         }
         self.lay_down_shells(self.is_open());
-        let stash = &mut self.pack.stash;
-        for magazine in hands.magazines().iter().filter(|m| m.id.is_none()) {
-            let Some(item) = self.kinds.item(magazine) else {
-                continue;
-            };
-            let added = stash.add_along(&item, &self.pack.catalogue);
-            self.has_restocked |= added.is_ok();
-        }
+        self.has_restocked |= keeping::take_in(&mut self.pack, &self.kinds, hands);
     }
 
     /// Before the words are, which go over it.
@@ -448,22 +342,9 @@ impl Search {
             Some((*id, Inside::Left(hands.loaded(weapon)?)))
         });
         self.inside.extend(worn);
-        let Locker {
-            stash, catalogue, ..
-        } = &mut self.pack;
         for (gun, inside) in self.inside {
-            let Inside::Left(loaded) = inside else {
-                continue;
-            };
-            let [turned, set, _] = loaded.dials();
-            if let Some([.., own]) = stash.get(gun).map(|packed| packed.item.dials) {
-                stash.set_dials(gun, [turned, set, own]);
-            }
-            let round = self.kinds.rounds.get(&usize::from(loaded.round));
-            if let Some(round) = round.filter(|_| loaded.chambered)
-                && stash.magazine_place(gun, catalogue).is_some()
-            {
-                stash.unchamber(gun, round, catalogue);
+            if let Inside::Left(loaded) = inside {
+                keeping::make_safe(&mut self.pack, &self.kinds, gun, &loaded);
             }
         }
         self.pack
@@ -1009,6 +890,8 @@ mod tests {
     use backup_sim::utils::angle::Turn;
 
     use super::*;
+    use crate::content::pack;
+    use crate::content::placeholders::Loads;
     use crate::raid::floor::GONE_AFTER;
 
     fn search() -> Search {
