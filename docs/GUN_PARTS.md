@@ -196,7 +196,7 @@ after it is still a proposal. The first part in a place is what the gun comes wi
 | | Hula hoop stock | Folds over the top, and is a tile shorter then. One aims through it, and it kicks | 560 g |
 | Rail | Eww rail | Takes the red dot and the tube dots | 90 g |
 | | Aimless rail | The same. Raised a little faster, a little less steady | 110 g |
-| Sight | Bernard sight, and with a rail the red dot or a tube dot | As on the submachine gun | 30 g |
+| Sight | Bernard sight, which stays where it is with a rail too, and on a rail the red dot or a tube dot | As on the submachine gun | 30 g |
 | Side | Shell holder | Quicker reloads | 120 g |
 
 The gun without them weighs 1,480 g. The holo sight and the cheek rest do not fit it yet: its sights are so
@@ -272,7 +272,7 @@ submachine gun, on one of two rails.
 
 | Place | Parts | What the others do |
 | --- | --- | --- |
-| Rail | None / Hind leg rail (180 g) / Side saddle mount (200 g) | Either takes a sight. The second is quicker off and slower to raise |
+| Rail | None / Hind leg rail (180 g) / Side saddle mount (200 g) | Either takes a sight, and without one the gun's own sights can be used. The second is quicker off and slower to raise |
 | Sight | Irons on a raised rib / red dot / holo / tube dot | With one of the rails. The dots as on the submachine gun |
 | Barrel | Factory / long | Steadier aim, slower to raise |
 | Muzzle | Bare / brake | Less recoil; louder, brighter, slower to raise |

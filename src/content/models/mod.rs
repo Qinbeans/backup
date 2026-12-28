@@ -21,6 +21,7 @@ pub use clip::{Clip, Placed};
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
 const STOCK: &str = "stock";
+const SIGHT: &str = "sight";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
 /// points begin that it can go on.
 const FRONT: &str = "front";
@@ -215,6 +216,7 @@ impl Shape {
             Ok((place.clone(), *folder, own))
         };
         let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
+        let on_the_gun = shape.points.get(SIGHT).copied();
         // What others go on comes before them.
         while !left.is_empty() {
             let waits = |place: &str| {
@@ -223,6 +225,10 @@ impl Shape {
             };
             let next = left.iter().position(|(place, ..)| !waits(place));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
+            if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
+                // The gun's own stays where it is, and a rail does not lift it.
+                shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
+            }
             shape
                 .fit(&place, folder, own)
                 .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
@@ -648,6 +654,22 @@ mod tests {
         let mut bare = Gun::bare("weapons/mk4");
         bare.fitted.insert("sight".into(), "items/mk4_irons");
         assert!(stands_on(bare).is_none(), "there is nothing to stand on");
+    }
+
+    #[test]
+    fn a_rail_does_not_lift_the_gun_s_own_sight() {
+        let bernard = Gun::new("weapons/bernard");
+        let railed = bernard.clone().with("rail", "items/aimless_rail");
+        let at = |gun: &Gun| {
+            let shape = Shape::of_gun(gun).unwrap();
+            let [body, sight] = ["body", "sight"].map(|name| {
+                let piece = shape.pieces.iter().find(|piece| piece.name == name);
+                piece.unwrap().at
+            });
+            [0, 1, 2].map(|i| sight[i] - body[i])
+        };
+        assert_eq!(at(&bernard), at(&railed));
+        assert_ne!(at(&bernard), at(&railed.with("sight", "items/red_dot")));
     }
 
     #[test]

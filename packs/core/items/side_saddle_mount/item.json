@@ -1,7 +1,7 @@
 {
   "id": "side_saddle_mount",
   "name": "Side saddle mount",
-  "description": "Clamps to the side of the receiver and reaches over the top. High, but quickly off.",
+  "description": "Clamps to the side and reaches over the top. The gun's own sights work below it.",
   "price": 130,
   "tags": ["attachment"],
   "model": "side_saddle_mount.vox",

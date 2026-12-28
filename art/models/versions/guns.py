@@ -122,6 +122,7 @@ eww_rail = bernard_rail("eww_rail", (24, 71), 62, STEEL)
 eww_rail.paint((Z < 59), PART)
 for y in (30, 65):
     eww_rail.paint((X ** 2 + (Y - y) ** 2 < 3) & (Z > 60), GROOVE)
+eww_rail.put(box(2, (24, 71), (59, 62)), 0)          # a channel for the gun's own sights
 aimless_rail = bernard_rail("aimless_rail", (4, 72), 66, SILVER_DARK)
 aimless_rail.put(box(2, (3, 73), (59, 64)), 0).paint((abs(X) > 3) & (Z > 61) & (Z < 62), GOLD)
 for y in (14, 28, 42, 56):
@@ -132,13 +133,15 @@ SABA_RAIL = (0, 46, 86)
 hind_leg_rail = Part("hind_leg_rail", "rail", SABA_RAIL, sight=(0, 52, 89))
 hind_leg_rail.put((abs(X) < 6) & (Y > 0) & (Y < 95) & (Z > 73 + np.minimum(Y, 24) * 0.5) & (Z < 75.5 + np.minimum(Y, 24) * 0.5), PART)
 hind_leg_rail.put(box(4, (24, 95), (85, 89)), PART).put(box(4, (24, 95), (88, 89)) & every(4, 2), 0).paint((Z > 85) & (Z < 86), EDGE)
+hind_leg_rail.put(box(2, (24, 95), (86, 89)), 0)       # a channel for the gun's own sights
 hind_leg_rail.put(box(2, (-3, 4), (72, 78)), STEEL)                   # it turns up on this
 
-side_saddle_mount = Part("side_saddle_mount", "rail", SABA_RAIL, sight=(0, 52, 94))
-side_saddle_mount.put(block((-11, -9), (40, 78), (62, 72)), SILVER_DARK).put(block((-11, -9), (46, 72), (72, 90)), SILVER_DARK)
+side_saddle_mount = Part("side_saddle_mount", "rail", SABA_RAIL, sight=(0, 52, 97))
+side_saddle_mount.put(block((-11, -9), (40, 78), (62, 72)), SILVER_DARK).put(block((-11, -9), (46, 72), (72, 93)), SILVER_DARK)
 side_saddle_mount.put(block((-11, -8), (52, 66), (75, 84)), 0)
-side_saddle_mount.put(block((-11, 4), (30, 88), (90, 92)), SILVER_DARK).put(box(4, (30, 88), (92, 94)), PART)
-side_saddle_mount.put(box(4, (30, 88), (93, 94)) & every(4, 2), 0)
+# High enough to look through below it: the line over the gun's own sights is at 91.
+side_saddle_mount.put(block((-11, 4), (30, 88), (93, 95)), SILVER_DARK).put(box(4, (30, 88), (95, 97)), PART)
+side_saddle_mount.put(box(4, (30, 88), (96, 97)) & every(4, 2), 0)
 side_saddle_mount.put(cross(3, (-13, -11), 59, 67), STEEL).put(block((-13, -11), (59, 74), (66, 68)), STEEL)              # its lever
 
 
