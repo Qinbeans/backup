@@ -138,4 +138,15 @@ mod tests {
             assert!(!calibre_name(&calibre).contains(':'), "{calibre} has none");
         }
     }
+
+    /// Those of pistols and shotguns are not used from so far away.
+    #[test]
+    fn the_air_slows_every_round_of_a_rifle() {
+        for entry in fs::read_dir(paths::core_pack().unwrap().join("ammo")).unwrap() {
+            let id = format!("core:{}", entry.unwrap().file_name().to_string_lossy());
+            let ammo = Ammo::load(&id).unwrap();
+            let is_for_rifles = !matches!(ammo.calibre.as_str(), "core:9mm" | "core:12g");
+            assert_eq!(ammo.slows > 0.0, is_for_rifles, "{id}");
+        }
+    }
 }
