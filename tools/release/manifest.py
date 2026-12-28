@@ -9,6 +9,7 @@ in docs/releases. This makes FOLDER/manifest.json, which still has to be signed.
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -40,6 +41,14 @@ def build(archive, version):
     }
 
 
+def launcher(folder):
+    """The version of the launcher, if the release has it for everybody. Those who have an older one are
+    sent to its page, and should find it there."""
+    version = subprocess.check_output([ROOT / "tools/release/launcher/version.sh"], text=True).strip()
+    names = (f"backup-launcher-{version}-{kind}.{end}" for kind, end in BUILDS.items())
+    return version if all((folder / name).is_file() for name in names) else None
+
+
 def main():
     folder = Path(sys.argv[1])
     version, _, name = (folder / "title").read_text(encoding="utf-8").strip().partition(" ")
@@ -52,6 +61,7 @@ def main():
         "released": date.today().isoformat(),
         "notes": f"{RELEASES}/tag/v{version}",
         "changes": changes(notes),
+        "launcher": launcher(folder),
         # One whose build has failed is left out, and the launcher says that there is none.
         "builds": {kind: build(path, version) for kind, path in archives.items() if path.is_file()},
     }

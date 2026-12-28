@@ -1,7 +1,10 @@
 # Backup
 
-A small first-person extraction shooter, built from voxels and drawn like a PS1 game. This is a
-demo that you play alone.
+A small first-person extraction shooter, built from voxels and drawn like a PS1 game.
+
+**Alone or together:** started by itself, it is played alone, and needs no account and no internet. With the **Backup
+Launcher**, which is on the page of the same release, you sign in and can also go with up to three friends. If there is no
+launcher on that page, this version is only played alone.
 
 **Start it** with `./backup` in this folder, on Windows with `backup.exe`, or with **Backup** in the menu of your
 desktop if you installed the RPM. The folder can be anywhere, but everything in it has to stay together.

@@ -7,12 +7,12 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use backup_launcher::release::{Far, Installed, Latest, Manifest, Stopped, install, look};
-use world::Scratch;
+use backup_launcher::release::{Far, Installed, Latest, Stopped, install, look};
 use world::releases::{Releases, pressed, tar, zip};
 use world::web::Reply;
+use world::{PROGRAM, Scratch};
 
-const GAME: [(&str, &str); 2] = [("backup", "the game"), ("packs/core/a.json", "{}")];
+const GAME: [(&str, &str); 2] = [(PROGRAM, "the game"), ("packs/core/a.json", "{}")];
 
 fn try_it(releases: &Releases, folder: &Path) -> Result<(), String> {
     let latest = look(&releases.address, &releases.key).map_err(|error| format!("{error:#}"))?;
@@ -208,7 +208,8 @@ fn only_what_we_have_signed_is_believed() {
         releases.publish(&manifest);
     };
     with("schema", 2.into());
-    fails("needs a newer launcher");
+    let beyond = look(&releases.address, &releases.key);
+    assert_eq!(beyond.unwrap(), Latest::Beyond);
     with("version", "../../0".into());
     fails("is no version");
     with("notes", "https://example.org/".into());
@@ -268,7 +269,10 @@ fn a_real_release_is_installed() {
     });
     let text = text.to_string();
     let signature = releases.sign(&text);
-    let manifest = Manifest::read(&text, &signature, &releases.key, REAL).unwrap();
+    let latest = Latest::read(&text, &signature, &releases.key, REAL).unwrap();
+    let Latest::Release(manifest) = latest else {
+        panic!("{latest:?}");
+    };
     let mut installed = Installed::open(&folder.0);
     install(&manifest, &mut installed, &AtomicBool::new(false), |_| {}).unwrap();
     let said = std::process::Command::new(installed.program().unwrap())

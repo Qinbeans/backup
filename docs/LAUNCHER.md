@@ -21,6 +21,7 @@ It says what comes next, and starts nothing by itself.
   (`--messages`).
 - Whoever has a game but has not signed in or updated can still play it offline, with the small line below.
 - The window is away while the game runs, and comes back after it.
+- A small line says when there is a newer launcher. A click opens the page of the newest release.
 
 ## Signing in
 
@@ -76,6 +77,7 @@ elsewhere, and no update touches them.
   "released": "2027-01-31",
   "notes": "https://github.com/Qinbeans/backup/releases/tag/v0.6.0",
   "changes": ["A line for each thing that is new."],
+  "launcher": "0.1.0",
   "builds": {
     "linux-x86_64": {
       "url": "https://github.com/Qinbeans/backup/releases/download/v0.6.0/backup-0.6.0-linux-x86_64.tar.zst",
@@ -87,7 +89,9 @@ elsewhere, and no update touches them.
 ```
 
 - `tools/release/manifest.py` writes it. `changes` is the list under "What is new" in the notes of the release.
-- `schema` lets an old launcher recognise a manifest that it cannot read, and say so.
+- `launcher` is the version of the launcher on the same page, or null if it is not there for both systems.
+- `schema` lets an old launcher recognise a manifest that it cannot read. It then asks for a newer launcher, and still
+  plays what is here.
 - Releases before 0.6.0 have none. As long as one of those is the newest, the launcher says that it cannot be installed from
   there yet, and plays what is here.
 
@@ -112,10 +116,23 @@ issuer is written exactly as the provider calls itself. Without a server or a pr
 At the provider it is a public client (no secret) for the authorization code with PKCE, with the scopes `openid` and
 `profile`, and these redirect addresses, exactly: `http://127.0.0.1:47810/signed-in`, and the same with 47811 and 47812.
 
+`BACKUP_SERVER=... tools/release/build.sh launcher`, with the same four, makes its packages in a container: an RPM, a
+package for Debian and Ubuntu, and an archive. The release does that too, and also the archive for Windows
+([RELEASES.md](RELEASES.md)). Whoever has the launcher can read the addresses in it, as it could not call them otherwise.
+
+It has a version of its own, in `launcher/Cargo.toml`. **Raise it with every change** that players should get: the launchers
+that are out there only tell of a higher one.
+
+It uses the WebKitGTK of the system (4.1, in Fedora, Debian 12, Ubuntu 22.04 and Arch, and later ones). An AppImage would
+bring its own: many times as large, and without the system's updates for a part that shows pages of the web.
+On Windows it is one program, which needs WebView2: Windows 11 has it, and Windows 10 nearly always.
+
 To try all of it on this computer, `cargo run --example world` in `launcher/` is a provider and a page of releases. Say what it
 prints when you build the launcher. `cargo test` there goes the whole way without a window.
 
 ## Not yet
 
-- It does not update itself, and is not built by the release workflow.
-- Nobody has tried it on Windows.
+- It does not update itself. An RPM or a package for Debian could not do that anyway, without the password of the system.
+- Nobody has used it on Windows. `tools/check-windows.ps1` runs its tests there and opens its window
+  ([RELEASES.md](RELEASES.md)).
+- It is not signed for Windows, which warns of that.

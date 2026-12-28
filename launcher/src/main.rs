@@ -37,11 +37,40 @@ fn play_offline(desk: Known) {
 }
 
 #[tauri::command]
+fn newer_launcher(desk: Known) {
+    desk.newer_launcher();
+}
+
+#[tauri::command]
 fn sign_out(desk: Known) {
     desk.sign_out();
 }
 
+/// Windows has nowhere else to say it, and otherwise nothing at all would happen.
+#[cfg(windows)]
+fn complain(why: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (why, title) = (wide(why), wide("Backup"));
+    // SAFETY: both end with a zero, and are there until it returns.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            why.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
 fn run() -> anyhow::Result<()> {
+    // Windows 11 has it, and Windows 10 nearly always. Without it, tauri would just end.
+    #[cfg(windows)]
+    anyhow::Context::context(
+        tauri::webview_version(),
+        "The launcher needs WebView2 by Microsoft, which this computer does not have. It is at \
+         https://developer.microsoft.com/microsoft-edge/webview2",
+    )?;
     let config = Config::built();
     let folder = Folder::usual()?;
     let server = config.online.as_ref().map(|online| online.server.clone());
@@ -79,6 +108,7 @@ fn run() -> anyhow::Result<()> {
             press,
             messages,
             play_offline,
+            newer_launcher,
             sign_out
         ])
         .run(tauri::generate_context!())?;
@@ -92,6 +122,8 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error:#}");
+            #[cfg(windows)]
+            complain(&error.to_string());
             tracing::error!(event = "launcher_failed", reason = format!("{error:#}"));
             ExitCode::FAILURE
         }

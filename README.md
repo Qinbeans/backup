@@ -124,14 +124,11 @@ in `~/.local/share/backup/`; on Windows in `%APPDATA%\backup` and `%LOCALAPPDATA
 
 ### A build for Windows
 
-On GitHub, choose **Actions**, **Windows**, then **Run workflow**. The game is then at the bottom of
-the page of that run, under **Artifacts**: unpack it and start `backup.exe`. It only runs when it is
-started by hand. To make the same yourself, on Windows, in PowerShell and with Python installed:
+On Windows, with Python installed too. This tests, builds and packs the game and its launcher, and says at the end how
+that went ([more](docs/RELEASES.md)). The game is then in `target\packages`:
 
 ```powershell
-$env:CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only'   # for the backtraces in crash reports
-cargo build --release
-./tools/package-windows.ps1   # makes target/packages/backup-VERSION-windows-x86_64.zip
+powershell -ExecutionPolicy Bypass -File tools\check-windows.ps1
 ```
 
 ## Plans

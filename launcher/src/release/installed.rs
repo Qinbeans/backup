@@ -2,8 +2,9 @@
 //! played: writing that is all that switching over takes, so it happens at once or not at all.
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use backup::online::version::Version;
@@ -15,11 +16,32 @@ const PROGRAM: &str = if cfg!(windows) {
     "backup"
 };
 
+/// For how long somebody else may hold on to a file.
+const WAITS: Duration = Duration::from_secs(10);
+
 #[derive(Default, Serialize, Deserialize)]
 struct Written {
     now: Option<String>,
     /// The one before, to go back to.
     before: Option<String>,
+}
+
+/// On Windows, whatever looks for viruses may have a new file open for a moment, and then neither it
+/// nor its folder can be moved.
+fn put(from: &Path, to: &Path) -> io::Result<()> {
+    let since = Instant::now();
+    loop {
+        match fs::rename(from, to) {
+            Err(error)
+                if cfg!(windows)
+                    && error.kind() == io::ErrorKind::PermissionDenied
+                    && since.elapsed() < WAITS =>
+            {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
 }
 
 pub struct Installed {
@@ -85,7 +107,7 @@ impl Installed {
             // It was left there half way, or is to be mended.
             fs::remove_dir_all(&place).context("The old files cannot be removed")?;
         }
-        fs::rename(from, &place).context("The game could not be put in its place")?;
+        put(from, &place).context("The game could not be put in its place")?;
         let before = self.now.filter(|now| *now != version).or(self.before);
         self.write(version, before)?;
         (self.now, self.before) = (Some(version), before);
@@ -102,7 +124,7 @@ impl Installed {
         let mut file = fs::File::create(&new)?;
         file.write_all(&serde_json::to_vec_pretty(&written)?)?;
         file.sync_all()?;
-        fs::rename(&new, self.folder.join("installed.json"))
+        put(&new, &self.folder.join("installed.json"))
             .context("The new version could not be made the current one")
     }
 

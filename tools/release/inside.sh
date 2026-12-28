@@ -3,14 +3,16 @@
 set -euo pipefail
 cd /build/backup
 
-# A release is played alone.
-export BACKUP_SERVER=
 export CARGO_TERM_COLOR=never
 
 if [ "$1" = test ]; then
-    exec cargo test --workspace --release --locked
+    # Tests never talk to the real one.
+    BACKUP_SERVER='' exec cargo test --workspace --release --locked
 fi
 
+# Without an address, or with an empty one, it is played alone.
+[ -n "${BACKUP_SERVER:-}" ] || echo "warning: BACKUP_SERVER is not set, so this game is only played alone" >&2
+export BACKUP_SERVER=${BACKUP_SERVER:-}
 cargo build --release --locked --bin backup
 program=$CARGO_TARGET_DIR/release/backup
 version=$(tools/release/version.sh)

@@ -1,5 +1,4 @@
-//! The whole way of somebody new: sign in, install, play, update. The game is a script.
-#![cfg(unix)]
+//! The whole way of somebody new: sign in, install, play, update. The game is a small one.
 
 mod world;
 
@@ -21,20 +20,7 @@ use serde_json::json;
 use uuid::Uuid;
 use world::releases::{Releases, tar};
 use world::web::{Reply, serve};
-use world::{Scratch, provider};
-
-/// Asks for two sessions, with the noise of the engine around that, and writes down what it is
-/// told and all that others could see.
-const GAME: &str = r#"#!/bin/sh
-env > env
-echo "$@" > flags
-for _ in 1 2; do
-  printf 'INFO: half a li\n{"backup":"session"}\n'
-  read -r told
-  echo "$told" >> told
-done
-"#;
-const CRASHES: &str = "#!/bin/sh\nexit 3\n";
+use world::{PROGRAM, Scratch, game, provider};
 
 /// The game's server, as much of it as is asked here.
 #[derive(Default)]
@@ -159,7 +145,8 @@ fn from_signing_in_to_an_update() {
             client_id: provider::CLIENT.into(),
         }),
     };
-    releases.release("0.6.0", tar("0.6.0", &[("backup", GAME)]));
+    let built = game(&folder.0, false);
+    releases.release("0.6.0", tar("0.6.0", &[(PROGRAM, built)]));
     // Somebody has played before, without signing in.
     let (account, token) = (Uuid::new_v4(), "the old key".into());
     let path = folder.0.join("share").join(FILE);
@@ -197,8 +184,8 @@ fn from_signing_in_to_an_update() {
     let downloaded = |view: &View| view.progress.is_some();
     assert!(launcher.shown.lock().unwrap().iter().any(downloaded));
     // It starts nothing by itself.
-    let game = folder.0.join("launcher/games/0.6.0");
-    assert!(!game.join("flags").exists());
+    let at = folder.0.join("launcher/games/0.6.0");
+    assert!(!at.join("flags").exists());
     let view = launcher.wait("news", |view| view.news.is_some());
     assert_eq!(
         view.news.as_deref(),
@@ -206,10 +193,10 @@ fn from_signing_in_to_an_update() {
     );
 
     launcher.desk.messages();
-    launcher.wait("game", |_| game.join("told").exists());
+    launcher.wait("game", |_| at.join("told").exists());
     let view = launcher.until("PLAY");
     assert_eq!(view.note, None);
-    let read = |name: &str| fs::read_to_string(game.join(name)).unwrap();
+    let read = |name: &str| fs::read_to_string(at.join(name)).unwrap();
     assert_eq!(read("flags").trim(), "--messages --from-launcher");
     let told = read("told");
     let told: Vec<_> = told.lines().collect();
@@ -224,7 +211,7 @@ fn from_signing_in_to_an_update() {
     }
 
     // A newer one comes out, and the download fails at first.
-    releases.release("0.6.1", tar("0.6.1", &[("backup", CRASHES)]));
+    releases.release("0.6.1", tar("0.6.1", &[(PROGRAM, game(&folder.0, true))]));
     *releases.how.lock().unwrap() = |file| Reply {
         cut: Some(9),
         ..Reply::ok(file)
@@ -262,4 +249,44 @@ fn from_signing_in_to_an_update() {
     launcher.desk.sign_out();
     launcher.until("SIGN IN");
     launcher.wait("end", |_| *there.is_out.lock().unwrap());
+}
+
+#[test]
+fn a_newer_launcher_is_on_the_page_of_the_newest_release() {
+    let folder = Scratch::new();
+    let releases = Releases::start(0);
+    *releases.launcher.lock().unwrap() = Some("99.0.0".into());
+    let mut manifest = releases.manifest("0.6.0", b"", "zip");
+    manifest["builds"] = json!({});
+    releases.publish(&manifest);
+    let config = Config {
+        releases: releases.address.clone(),
+        key: releases.key.clone(),
+        online: None,
+    };
+    let opened: Arc<Mutex<Vec<String>>> = Arc::default();
+    let open = Arc::clone(&opened);
+    let doors = Doors {
+        browser: Box::new(move |address| {
+            open.lock().unwrap().push(address.into());
+            anyhow::bail!("there is none")
+        }),
+        changed: Box::new(|_| {}),
+        share: None,
+    };
+    let at = Folder::open(folder.0.join("launcher")).unwrap();
+    let desk = Desk::new(config, at, Keep::Nowhere, doors);
+    desk.newer_launcher();
+    assert!(opened.lock().unwrap().is_empty(), "nobody knows of one yet");
+    desk.open();
+    let since = Instant::now();
+    while desk.view().launcher.is_none() {
+        assert!(since.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    desk.newer_launcher();
+    let page = format!("{}/latest", releases.address);
+    assert_eq!(*opened.lock().unwrap(), [page.as_str()]);
+    // Then they can at least read where it is.
+    assert_eq!(desk.view().note, Some(format!("It is at {page}")));
 }
