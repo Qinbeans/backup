@@ -5,7 +5,7 @@ use crate::enemies::Enemy;
 use crate::health::Side;
 use crate::level::Level;
 use crate::player::Strike;
-use crate::protocol::{Command, Did, Event, Harm};
+use crate::protocol::{Command, Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
@@ -25,14 +25,15 @@ const WIDE: [(f32, f32); 9] = [
     (0.0, 10.0),
 ];
 
-/// Let it land.
+/// Let it land. `by` is the player who strikes. Whoever fights beside them is not struck.
 pub fn land(
     level: &Level,
+    by: u8,
     enemies: &mut [Option<Enemy>],
     eye: Vec3,
     command: &Command,
     strike: Strike,
-    events: &mut Vec<Event>,
+    events: &mut Events,
 ) {
     let ways = WIDE.map(|(right, up)| {
         let turned = |turn: Turn, by| turn.turned(Turn::from_degrees(by).0 as i16 as i32);
@@ -56,13 +57,14 @@ pub fn land(
         let side = Side::hit(way, enemy.facing);
         let wound = part.club(&mut enemy.health, side, strike.damage);
         let who = who as u8;
-        events.push(Event::Wounded {
+        let event = Event::Wounded {
             who,
             at: eye + way * away,
             wound,
             weak: part.is_weak(),
             how: Harm::Blow,
-        });
+        };
+        events.tell(by, event);
         if wound.killed {
             events.push(Event::Enemy {
                 who,
@@ -70,11 +72,11 @@ pub fn land(
                 did: Did::Died,
             });
         }
-        enemy.reel(strike.pushes);
+        enemy.reel(strike.pushes, by);
         return;
     }
     let hit = level.first_hit(eye, ways[0]);
     if hit.block.is_solid() && (hit.at - eye).length() <= REACH {
-        events.push(Event::Knocked { hit });
+        events.tell(by, Event::Knocked { hit });
     }
 }

@@ -1,6 +1,7 @@
 //! The way out. It is only open for a while.
 
 use crate::STEP_RATE;
+use crate::enemies::nearest;
 use crate::level::{Level, Paths};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
@@ -62,17 +63,18 @@ pub struct Portal {
     /// Steps since it opened, and until it closes.
     pub since: u32,
     pub left: u32,
-    /// Somebody has gone through.
+    /// Somebody has gone through. It stays open for the others.
     pub is_taken: bool,
 }
 
 impl Portal {
-    /// Anywhere with room for all of it, and the first not too long a way from the player. More
-    /// than one are far from each other, wherever that is.
+    /// Anywhere with room for all of it, and the first not too long a way from every player, or from
+    /// the first of them if they are too far from each other. More than one are far from each other,
+    /// wherever that is.
     pub(super) fn open(
         level: &Level,
         paths: &mut Paths,
-        player: Vec3,
+        players: &[Vec3],
         ways_out: WaysOut,
         seed: u64,
     ) -> [Option<Self>; MOST_PORTALS] {
@@ -103,7 +105,7 @@ impl Portal {
             });
             way.map(|(facing, _)| (at, facing))
         };
-        let away = |at: Vec3| (at - player).length() > AWAY;
+        let away = |at: Vec3| nearest(players, at) > AWAY;
         let mut any = Rng::new(seed ^ 0x4f_5554);
         let tried: Vec<Vec3> = (0..TRIES * count * count.min(3))
             .filter_map(|_| paths.anywhere(&mut any))
@@ -127,10 +129,17 @@ impl Portal {
             1 => WALKS,
             _ => WALKS.max((stays / STEP_RATE) as f32 * WALKS_A_SECOND),
         };
-        let near = good.iter().copied().find(|(at, _)| {
-            paths
-                .far(level, *at, player)
-                .is_some_and(|far| far <= walks)
+        let mut is_near = |at: Vec3, player: &Vec3| {
+            let far = paths.far(level, at, *player);
+            far.is_some_and(|far| far <= walks)
+        };
+        let mut all = good.iter().copied();
+        let near = all.find(|(at, _)| players.iter().all(|player| is_near(*at, player)));
+        // Alone it would be the same once more.
+        let first = players.first().filter(|_| players.len() > 1);
+        let near = near.or_else(|| {
+            let mut all = good.iter().copied();
+            first.and_then(|first| all.find(|(at, _)| is_near(*at, first)))
         });
         let mut next = Some(near.unwrap_or(found));
         for i in 0..count {

@@ -1,12 +1,18 @@
 //! The player's body.
 
+mod acting;
+mod changing;
 mod hands;
+mod hit_boxes;
 mod injured;
 mod leaning;
 mod movement;
+mod numbers;
 mod posture;
 mod running;
 mod treating;
+
+pub(crate) use acting::InTheWay;
 
 use crate::character::Stats;
 use crate::health::Health;

@@ -248,7 +248,7 @@ impl Sounds {
         if now.step % GUSTS == 1 {
             gusts.play("gust", volume * loud);
         }
-        let ears = now.player.eye();
+        let ears = now.players[self.cues.me].eye();
         let guns = [0, 1].map(|i: usize| self.guns[i].sounding);
         for cue in self.cues.step(before, now, events, fire, guns) {
             let voices = |who: u8| {

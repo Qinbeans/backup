@@ -4,16 +4,19 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 use ureq::http::{Method, Request};
 use uuid::Uuid;
 
 use super::account::Known;
+use super::connection::WebSocket;
 use super::launcher::Launcher;
 use super::messages::{
     self, Account, Data, End, MOST_BYTES, Session, Stands, Start, State, Ticket,
 };
+use super::people::{Answer as Told, Found, Wish, goes_in_a_name};
 use super::version::Version;
 
 /// How long anything may take.
@@ -34,7 +37,7 @@ pub enum Failed {
     Apart(Version),
 }
 
-type Answer<T> = std::result::Result<T, Failed>;
+pub type Answer<T> = std::result::Result<T, Failed>;
 
 /// Something about this computer is in the way, which may change.
 fn here(error: anyhow::Error) -> Failed {
@@ -98,6 +101,20 @@ impl Who {
 fn lasts((session, since): &(Session, Instant)) -> bool {
     let all = Duration::from_secs(session.lasts.into());
     since.elapsed() + EARLY.min(all / 2) < all
+}
+
+/// The server, once one is signed in there, for the others who talk to it as the same player.
+#[derive(Clone, Default)]
+pub struct SignedIn(Shared<Option<Server>>);
+
+impl SignedIn {
+    pub fn get(&self) -> Option<Server> {
+        lock(&self.0).clone()
+    }
+
+    pub fn set(&self, server: Option<Server>) {
+        *lock(&self.0) = server;
+    }
 }
 
 #[derive(Clone)]
@@ -224,6 +241,25 @@ impl Server {
         let body = messages::write_end(end, recording).map_err(here)?;
         let stands: Stands = self.post(&format!("raids/{raid}/end"), body)?;
         Ok(stands.state)
+    }
+
+    /// Something about other people.
+    pub fn wish(&self, wish: &Wish) -> Answer<Told> {
+        let body = serde_json::to_vec(wish).map_err(|error| here(error.into()))?;
+        self.post("people", body)
+    }
+
+    /// Those who are online and have this in their names.
+    pub fn online(&self, name: &str) -> Answer<Vec<Found>> {
+        let name: String = name.chars().filter(|one| goes_in_a_name(*one)).collect();
+        self.get(&format!("people/online?name={name}"))
+    }
+
+    /// Open the lasting connection.
+    pub fn connect(&self) -> Result<WebSocket> {
+        let token = self.who.token().context("nobody is signed in")?;
+        let address = format!("{}/{}/live", self.address, messages::VERSION);
+        WebSocket::open(&address, &token)
     }
 
     pub fn stands(&self, raid: Uuid) -> Answer<State> {

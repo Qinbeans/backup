@@ -55,7 +55,7 @@ impl Player {
     /// The nearest one that a shot would get to, and where to aim.
     fn target(&self) -> Option<Vec3> {
         let now = self.raid.state();
-        let eye = now.player.eye();
+        let eye = now.players[0].eye();
         let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
         // The body, or else the head that looks over something.
         let seen = alive.filter_map(|one| {
@@ -82,10 +82,13 @@ impl Player {
             command.pitch = Turn::towards(to.y, -flat).unwrap_or_default();
         };
         if let Some(at) = self.target() {
-            look(&mut command, at - now.player.eye());
+            look(&mut command, at - now.players[0].eye());
             command.fire = now.step % 20 == 0;
-        } else if let Some(portal) = now.nearest_portal(now.player.position).filter(|_| leaves) {
-            let from = now.player.position;
+        } else if let Some(portal) = now
+            .nearest_portal(now.players[0].position)
+            .filter(|_| leaves)
+        {
+            let from = now.players[0].position;
             let next = self.ways.next(self.raid.level(), from, portal.position);
             let mut to = next.unwrap_or(portal.position) - from;
             to.y = 0.0;
@@ -99,7 +102,7 @@ impl Player {
         self.raid.wear(PROOF, [Armour::default(); 2]);
         if self.raid.state().step % 600 == 1 {
             let new = self.kit.rules().unwrap();
-            let now = self.raid.state().player.hands.loaded(0);
+            let now = self.raid.state().players[0].hands.loaded(0);
             let inside = [now.and_then(|loaded| loaded.magazine), None];
             self.raid.restock(new.magazines.iter(), new.shells, inside);
         }
@@ -110,7 +113,7 @@ impl Player {
 
 /// Whether the gun has nothing left to fire.
 fn is_empty(now: &Snapshot) -> bool {
-    let loaded = now.player.hands.loaded(0);
+    let loaded = now.players[0].hands.loaded(0);
     loaded.is_some_and(|loaded| loaded.magazine.is_none_or(|magazine| magazine.rounds == 0))
 }
 

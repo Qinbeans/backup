@@ -228,7 +228,7 @@ fn go_round(raid: &mut Raid, sprint: bool) {
     let corner = Vec3::new(85.0, 0.5, 148.0);
     for to in [corner, Vec3::new(50.0, 0.5, 130.0)] {
         for _ in 0..STEP_RATE * 200 {
-            let way = to - raid.state().player.position;
+            let way = to - raid.state().players[0].position;
             if Vec3::new(way.x, 0.0, way.z).length() < 1.0 {
                 break;
             }
@@ -252,7 +252,7 @@ fn a_hunter_follows_footprints_to_whoever_made_them() {
     raid.put_enemy(who, HOME + Vec3::new(3.0, 0.0, -20.0));
     let away = |raid: &Raid| {
         let now = raid.state();
-        (now.enemies[who].unwrap().position - now.player.position).length()
+        (now.enemies[who].unwrap().position - now.players[0].position).length()
     };
     let from = away(&raid);
     let found = when(&mut raid, &Command::default(), STEP_RATE * 60, noticed);
@@ -310,7 +310,10 @@ fn a_hunt_is_the_same_everywhere() {
         });
     }
     let now = raid.snapshot();
-    assert!(now.player.health.left != Health::PERSON, "nobody was hit");
+    assert!(
+        now.players[0].health.left != Health::PERSON,
+        "nobody was hit"
+    );
     assert_eq!(
         now.checksum(),
         0xbc86_b692_b2ef_6fb3,

@@ -1,12 +1,13 @@
-//! Those who hunt the player, and animals: there from the beginning, and between the waves too.
+//! Those who hunt the players, and animals: there from the beginning, and between the waves too.
 
 use super::Raid;
-use crate::enemies::{Enemy, Kind};
+use crate::enemies::{Enemy, Kind, nearest};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
 use crate::protocol::{MOST_ENEMIES, Snapshot};
+use crate::utils::vec3::Vec3;
 
-/// The body of one lies there until the player is so far from it, in metres.
+/// The body of one lies there until every player is so far from it, in metres.
 const LEFT_ALONE: f32 = 70.0;
 
 /// Whoever hunts, and with whom.
@@ -46,13 +47,14 @@ impl Roamers {
         self.who.iter().any(|roamer| roamer.kind.stalks.is_some())
     }
 
-    /// One of them somewhere, far from the player.
+    /// One of them somewhere, far from all players. `whom` is the one it comes for.
     fn place(
         &self,
         i: usize,
         level: &Level,
         paths: &[(Body, Paths)],
         state: &Snapshot,
+        whom: &[(u8, Vec3)],
         seed: u64,
     ) -> Option<Enemy> {
         let Roamer { kind, party } = self.who[i];
@@ -69,17 +71,18 @@ impl Roamers {
         }
         let number = self.first + i;
         let seed = seed ^ (number as u64) << 24 ^ state.step << 32;
-        let player = state.player.position;
-        // Nobody appears next to the player, whoever is there already.
+        let players: Vec<Vec3> = whom.iter().map(|(_, at)| *at).collect();
+        // Nobody appears next to a player, whoever is there already.
         let is_game = kind.flees.is_some();
-        let beside = beside.filter(|at| is_game || (*at - player).length() > LEFT_ALONE);
-        let new = Enemy::who_hunts(kind, level, paths, player, &others, beside, seed);
-        new.map(|new| new.of_party(party).numbered(number as u8))
+        let beside = beside.filter(|at| is_game || nearest(&players, *at) > LEFT_ALONE);
+        let new = Enemy::who_hunts(kind, level, paths, &players, &others, beside, seed);
+        let who = whom.first().map_or(0, |(who, _)| *who);
+        new.map(|new| new.of_party(party).numbered(number as u8).sent_for(who))
     }
 }
 
 impl Raid {
-    /// With others who hunt the player all the time. Only once the waves and the flood are known.
+    /// With others who hunt the players all the time. Only once the waves and the flood are known.
     ///
     /// # Panics
     /// If there are too many.
@@ -91,7 +94,8 @@ impl Raid {
             "too many enemies"
         );
         for i in 0..roamers.who.len() {
-            let new = roamers.place(i, &self.level, &self.paths, &self.state, self.seed);
+            let whom = self.whom_for(roamers.first + i);
+            let new = roamers.place(i, &self.level, &self.paths, &self.state, &whom, self.seed);
             self.put(roamers.first + i, new);
         }
         self.roamers = roamers;
@@ -112,16 +116,20 @@ impl Raid {
         if roamers.again == 0 || count == 0 {
             return;
         }
+        if self.state.step % 30 >= count {
+            return;
+        }
         let i = (self.state.step % count) as usize;
-        let player = self.state.player.position;
+        let whom = self.whom_for(roamers.first + i);
+        let players: Vec<Vec3> = whom.iter().map(|(_, at)| *at).collect();
         let is_gone = |one: &Enemy| {
             one.is_dead()
                 && u32::from(one.since) >= roamers.again.min(u32::from(u16::MAX))
-                && (one.position - player).length() > LEFT_ALONE
+                && nearest(&players, one.position) > LEFT_ALONE
         };
         let one = self.state.enemies[roamers.first + i].as_ref();
-        if one.is_none_or(is_gone) && self.state.step % 30 < count {
-            let new = roamers.place(i, &self.level, &self.paths, &self.state, self.seed);
+        if one.is_none_or(is_gone) {
+            let new = roamers.place(i, &self.level, &self.paths, &self.state, &whom, self.seed);
             let number = roamers.first + i;
             if new.is_some() {
                 self.put(number, new);

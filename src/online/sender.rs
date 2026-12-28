@@ -8,7 +8,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use super::messages::{Data, Start, State, Ticket};
-use super::server::{Failed, Server};
+use super::server::{Failed, Server, SignedIn};
 use super::things::Contents;
 use super::version::Version;
 use super::waiting::{Raid, Waiting};
@@ -34,6 +34,8 @@ pub enum Word {
 
 pub struct Sender {
     pub server: Server,
+    /// The same, for the others who talk to it.
+    pub signed_in: SignedIn,
     pub waiting: Waiting,
     pub ticket: Arc<Mutex<Option<Ticket>>>,
     /// The server's version, while it does not go with this one.
@@ -86,6 +88,7 @@ impl Sender {
                     if self.is_apart(Some(version)) {
                         tracing::warn!(event = events::SERVER_APART, server = %version);
                     }
+                    self.signed_in.set(None);
                     (wait, answered) = (UPDATED, Some(false));
                 }
                 Err(Failed::No(code)) => {
@@ -121,6 +124,7 @@ impl Sender {
         // Whatever else it says to this game, it goes with it.
         self.is_apart(None);
         self.server.sign_in()?;
+        self.signed_in.set(Some(self.server.clone()));
         let files = self.waiting.all();
         for path in files.map_err(|error| Failed::Later(format!("{error:#}")))? {
             self.send(&path)?;

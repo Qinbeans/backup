@@ -112,7 +112,16 @@ fn raids_can_be_entered_again_and_again() {
         Frames::new(None, None),
     )
     .unwrap();
-    stage.show_new(&menu::new(&stage, &[Screen::Title], None, Locker::unsaved().unwrap()).unwrap());
+    stage.show_new(
+        &menu::new(
+            &stage,
+            &[Screen::Title],
+            None,
+            Locker::unsaved().unwrap(),
+            false,
+        )
+        .unwrap(),
+    );
     let ready = Ready {
         stage: stage.clone(),
         raids: 0,

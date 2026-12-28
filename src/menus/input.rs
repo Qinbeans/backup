@@ -116,3 +116,26 @@ impl Input {
         }
     }
 }
+
+/// What was typed since the last frame, for where letters are written.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Typed {
+    pub letters: Vec<char>,
+    pub erase: bool,
+    pub enter: bool,
+    /// The arrows alone: W and S are letters.
+    pub up: bool,
+    pub down: bool,
+}
+
+impl Typed {
+    pub fn read(manager: &Manager) -> Self {
+        Self {
+            letters: std::iter::from_fn(|| manager.get_char_pressed()).collect(),
+            erase: manager.is_key_pressed(keys::ERASE),
+            enter: manager.is_key_pressed(keys::ENTER),
+            up: manager.is_key_pressed(keys::ARROW_UP),
+            down: manager.is_key_pressed(keys::ARROW_DOWN),
+        }
+    }
+}

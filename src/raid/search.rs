@@ -1812,7 +1812,7 @@ mod tests {
             for _ in 0..steps {
                 raid.step(&command);
             }
-            search.keep_count(&raid.snapshot().player.hands);
+            search.keep_count(&raid.snapshot().players[0].hands);
         };
         let (fire, reload) = (
             Command {
@@ -1831,7 +1831,7 @@ mod tests {
         }
         wait(&mut raid, reload, 3);
         wait(&mut raid, Command::default(), 300);
-        let loaded = raid.snapshot().player.hands.loaded(0).unwrap();
+        let loaded = raid.snapshot().players[0].hands.loaded(0).unwrap();
         assert_eq!(u16::from(loaded.magazine.unwrap().rounds), carried);
         let used = there(&search);
         assert_eq!(
@@ -1858,7 +1858,7 @@ mod tests {
             things.map(|(_, p)| p.item.count).sum()
         };
         let before = rounds(&search.pack);
-        let pack = search.into_pack(&raid.snapshot().player.hands);
+        let pack = search.into_pack(&raid.snapshot().players[0].hands);
         assert_eq!(rounds(&pack), before + 1, "not one is lost");
     }
 
@@ -1883,7 +1883,7 @@ mod tests {
                 ..search.pack.kit().rules().unwrap()
             };
             let mut raid = Raid::new(test_room(1), 1, &loadout);
-            modes.push(raid.snapshot().player.hands.mode().unwrap());
+            modes.push(raid.snapshot().players[0].hands.mode().unwrap());
             // To the next one, once it is out.
             for step in 0..200 {
                 raid.step(&Command {
@@ -1891,7 +1891,7 @@ mod tests {
                     ..Command::default()
                 });
             }
-            locker = search.into_pack(&raid.snapshot().player.hands);
+            locker = search.into_pack(&raid.snapshot().players[0].hands);
         }
         // Whoever left it on safe finds it ready to fire.
         assert_eq!(modes, [Mode::Semi, Mode::Auto, Mode::Semi, Mode::Auto]);
@@ -1932,8 +1932,8 @@ mod tests {
             search.pack.stash.get(gun).unwrap().item.is_flipped()
         };
         folds(&mut raid);
-        assert!(raid.snapshot().player.hands.is_flipped());
-        search.keep_count(&raid.snapshot().player.hands);
+        assert!(raid.snapshot().players[0].hands.is_flipped());
+        search.keep_count(&raid.snapshot().players[0].hands);
         assert!(is_flipped(&search), "folded in the hands");
 
         // Opened in the inventory: the hands hear of it, and do not fold it again.
@@ -1942,9 +1942,9 @@ mod tests {
             stash, catalogue, ..
         } = &mut search.pack;
         stash.flip(gun, catalogue).unwrap();
-        search.keep_count(&raid.snapshot().player.hands);
+        search.keep_count(&raid.snapshot().players[0].hands);
         assert!(!is_flipped(&search));
-        let pack = search.into_pack(&raid.snapshot().player.hands);
+        let pack = search.into_pack(&raid.snapshot().players[0].hands);
         let gun = pack.worn(Slot::FirstWeapon).unwrap();
         assert!(!pack.stash.get(gun).unwrap().item.is_flipped());
     }
@@ -1985,7 +1985,7 @@ mod tests {
             },
         );
         raid.restock([], Default::default(), inside);
-        hands = raid.snapshot().player.hands;
+        hands = raid.snapshot().players[0].hands;
         search.keep_count(&hands);
         assert_eq!(left(&search), None);
         let count = search.pack.stash.things().count();

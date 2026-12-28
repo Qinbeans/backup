@@ -90,13 +90,13 @@ impl Player {
     }
 
     pub fn is_over(&self) -> bool {
-        self.raid.is_over() || self.raid.snapshot().player.health.is_dead()
+        self.raid.is_over()
     }
 
     /// One step of a fight, or on the way to somewhere if nobody is to be seen.
     pub fn step(&mut self, goal: Option<Vec3>) {
         let now = self.raid.snapshot();
-        let (eye, at) = (now.player.eye(), now.player.position);
+        let (eye, at) = (now.players[0].eye(), now.players[0].position);
         let seen = now
             .enemies
             .iter()
@@ -146,7 +146,7 @@ impl Player {
             if self.is_over() {
                 return false;
             }
-            if (self.raid.snapshot().player.position - to).length() < near {
+            if (self.raid.snapshot().players[0].position - to).length() < near {
                 return true;
             }
             self.step(Some(to));
@@ -158,7 +158,7 @@ impl Player {
     /// what was taken.
     pub fn loot(&mut self) -> Vec<String> {
         let now = self.raid.snapshot();
-        let at = now.player.position;
+        let at = now.players[0].position;
         let bodies = (0u8..).zip(&now.enemies);
         let bodies = bodies.filter_map(|(who, enemy)| Some((who, enemy.as_ref()?.position)));
         let new = bodies.filter(|(who, _)| !self.searched.contains(who));
@@ -208,7 +208,7 @@ impl Player {
 
     /// Tell the rules what there is now.
     fn restock(&mut self) {
-        let hands = self.raid.snapshot().player.hands;
+        let hands = self.raid.snapshot().players[0].hands;
         let Stock { magazines, shells } = self.pack.stock().unwrap();
         let used = |id| hands.magazines().iter().find(|m| m.id == id);
         let magazines = magazines.into_iter().map(|m| used(m.id).unwrap_or(m));

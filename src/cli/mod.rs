@@ -89,7 +89,8 @@ pub struct Cli {
     /// everything, it is a beginner without this
     #[arg(long, value_name = "N")]
     experience: Option<u32>,
-    /// Go to the main menu at once, with Messages open
+    /// Open the messages over the menu at once: friends, notifications and the party. Without a
+    /// server there are none
     #[arg(long)]
     messages: bool,
     /// The launcher does this: signing in is up to it, and it is asked on the standard output and
@@ -324,13 +325,9 @@ impl Cli {
         let (online, character) = (stage.online(), stage.character());
         let going = online.going(Uuid::new_v4(), &locker, &character);
         let pack = locker.taken_along(raid::ROOM)?;
-        let menu = menus::scene::new(
-            &stage,
-            &self.opening().path(settings.map.number()),
-            self.seed,
-            locker,
-        )?;
         let opening = self.opening();
+        let path = opening.path(settings.map.number());
+        let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
         let paused = opening == Opening::Paused;
         if paused || opening == Opening::Room || self.start.is_some() {
             stage.add(&menu);

@@ -2,6 +2,7 @@ use std::ops::Deref;
 
 use backup_sim::STEP_RATE;
 use backup_sim::health::{Armour, Medicine};
+use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
@@ -45,9 +46,11 @@ impl Progress {
 
     pub fn end(mut self, raid: &Raid) -> Ending {
         self.look(raid);
-        let health = raid.snapshot().player.health;
-        let outcome = match (raid.is_over(), health.is_dead()) {
-            (true, _) => Outcome::Escaped,
+        let players = &raid.state().players;
+        let health = players[0].health;
+        let out = players.get(0).and_then(|member| member.out);
+        let outcome = match (out, health.is_dead()) {
+            (Some(Out::Escaped), _) => Outcome::Escaped,
             (_, true) => Outcome::Died,
             _ => Outcome::Left,
         };
@@ -97,8 +100,10 @@ impl Deref for Recorded {
 }
 
 impl Recorded {
-    /// Without a beginning, nothing is written down.
+    /// Without a beginning, nothing is written down. Nor are raids with several players yet: a
+    /// recording has the commands of one.
     pub fn new(raid: Raid, begin: Option<&Begin>) -> Self {
+        let begin = begin.filter(|_| raid.state().players.count() == 1);
         let notes = begin.map(|begin| {
             let mut bytes = Vec::new();
             begin.write(&mut bytes);
@@ -135,7 +140,7 @@ impl Recorded {
             notes.last = command;
         }
         notes.progress.follow(&self.raid, &events);
-        if self.raid.is_over() || self.raid.snapshot().player.health.is_dead() {
+        if self.raid.is_over() {
             self.end();
         } else if notes.progress.steps >= MOST_STEPS || notes.bytes.len() > MOST_BYTES / 2 {
             // Nobody plays for this long.

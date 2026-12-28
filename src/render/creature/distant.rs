@@ -125,7 +125,7 @@ impl Distant {
                 Some(Event::Crossfire { at, .. }) => *at,
                 _ => match enemy.foe() {
                     // Past the ear, or it would only be a dot.
-                    Foe::Player => now.player.eye() + Vec3::new(0.12, -0.3, 0.12),
+                    Foe::Player(who) => now.players[who].eye() + Vec3::new(0.12, -0.3, 0.12),
                     Foe::Enemy { who, .. } => {
                         let other = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
                         other.map_or(glass(enemy), Enemy::middle)

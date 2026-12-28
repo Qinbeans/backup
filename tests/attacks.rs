@@ -67,8 +67,8 @@ fn fire_burns_whoever_stays_in_it_and_walls_stop_it() {
             right: if hides { -1 } else { 0 },
             ..Command::default()
         };
-        let eye = raid.state().player.eye();
-        let knees = raid.state().player.position + Vec3::new(0.0, 0.4, 0.0);
+        let eye = raid.state().players[0].eye();
+        let knees = raid.state().players[0].position + Vec3::new(0.0, 0.4, 0.0);
         let mut both = [eye, knees].into_iter();
         let is_hidden = both.all(|at| !raid.level().is_seen(enemy.nozzle(), at));
         let events = raid.step(&command);
@@ -91,7 +91,7 @@ fn whoever_keeps_away_from_a_welder_is_not_burnt() {
     let mut raid = raid(hall(), "welder", 9.0, true);
     for _ in 0..STEP_RATE * 12 {
         let now = raid.state();
-        let away = (now.enemies[0].unwrap().position - now.player.position).length();
+        let away = (now.enemies[0].unwrap().position - now.players[0].position).length();
         let command = Command {
             forward: if away < 7.0 { -1 } else { 0 },
             ..Command::default()
@@ -106,7 +106,8 @@ fn shot(id: &str, height: f32, looks: bool) -> (Wound, bool) {
     let mut raid = raid(hall(), id, 5.0, looks);
     for step in 0..STEP_RATE {
         let now = raid.state();
-        let to = now.enemies[0].unwrap().position + Vec3::new(0.0, height, 0.0) - now.player.eye();
+        let to =
+            now.enemies[0].unwrap().position + Vec3::new(0.0, height, 0.0) - now.players[0].eye();
         let command = Command {
             pitch: Turn::towards(to.y, to.z).unwrap(),
             aiming: true,

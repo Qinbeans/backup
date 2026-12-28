@@ -5,7 +5,7 @@ use super::{Stalks, eye};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
 use crate::enemies::{Enemy, Mood, Whom};
-use crate::protocol::{Did, Event};
+use crate::protocol::{Did, Event, Events};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
@@ -32,7 +32,7 @@ impl Enemy {
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
         let away = (whom.position - self.position).length();
         let knows = self.stalk.knows();
@@ -125,7 +125,7 @@ impl Enemy {
         }
     }
 
-    pub(super) fn warn(&self, events: &mut Vec<Event>) {
+    pub(super) fn warn(&self, events: &mut Events) {
         let (who, at, did) = (self.number, self.position, Did::WoundUp);
         events.push(Event::Enemy { who, at, did });
     }

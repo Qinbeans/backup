@@ -1,5 +1,5 @@
-use crate::enemies::{Enemy, Trail};
-use crate::player::{Player, Treating};
+use crate::enemies::Enemy;
+use crate::party::Party;
 use crate::raid::{FLYING, MOST_PORTALS, Portal, Volley};
 use crate::utils::vec3::Vec3;
 
@@ -10,20 +10,20 @@ pub const MOST_ENEMIES: usize = 220;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Snapshot {
     pub step: u64,
-    pub player: Player,
+    /// Everybody who is in it together. In a raid alone that is `players[0]`.
+    pub players: Party,
     /// Each keeps its place, by which events call it.
     pub enemies: [Option<Enemy>; MOST_ENEMIES],
     /// How many waves are over, and how many steps ago this one began.
     pub wave: u8,
     pub wave_since: u32,
-    /// How many the player still has to kill in this wave, if it is over by that.
+    /// How many the players still have to kill in this wave together, if it is over by that.
     pub kills_left: Option<u16>,
     /// The ways out, while they are open: one, or several that open and close together.
     pub portals: [Option<Portal>; MOST_PORTALS],
     /// Shots that have not arrived yet.
+    /// Each player has places of their own for them, [`Volley::by`] says which.
     pub flying: [Option<Volley>; FLYING],
-    /// Where the player has gone, if there is anybody who follows that.
-    pub(crate) trail: Trail,
 }
 
 impl Snapshot {
@@ -32,13 +32,14 @@ impl Snapshot {
         self.portals.iter().any(Option::is_some)
     }
 
-    /// The number of the nearest body that the player can search from where they are, and how far
+    /// The number of the nearest body that this player can search from where they are, and how far
     /// away it is.
-    pub fn body_near(&self, within: f32) -> Option<(u8, f32)> {
+    pub fn body_near(&self, who: u8, within: f32) -> Option<(u8, f32)> {
+        let from = self.players.get(who)?.player.position;
         let bodies = (0u8..).zip(&self.enemies);
         let bodies = bodies.filter_map(|(who, one)| Some((who, one.as_ref()?)));
         let bodies = bodies.filter(|(_, one)| one.is_searchable());
-        let away = bodies.map(|(who, one)| (who, (one.position - self.player.position).length()));
+        let away = bodies.map(|(who, one)| (who, (one.position - from).length()));
         let near = away.filter(|(_, away)| *away < within);
         near.min_by(|(_, a), (_, b)| a.total_cmp(b))
     }
@@ -55,62 +56,35 @@ impl Snapshot {
     pub fn checksum(&self) -> u64 {
         let Self {
             step,
-            player,
+            players,
             enemies,
             wave,
             wave_since,
             kills_left,
             portals,
             flying,
-            trail,
         } = self;
-        let Player {
-            position,
-            velocity,
-            rising,
-            stands,
-            walked,
-            touching,
-            eyes,
-            lifted,
-            leaning,
-            running,
-            hands,
-            health,
-            injuries,
-            treating,
-            stats,
-            grams,
-        } = player;
-        let floats = [
-            position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, *walked,
-            *rising, *eyes, *lifted,
-        ];
-        let floats = floats.into_iter().chain(leaning.numbers());
+        let little = |numbers: u32| numbers.to_le_bytes();
+        let first = &players[0];
+        let others = || players.iter().skip(1);
+        let bodies = others().map(|(_, member)| &member.player);
         let enemies = enemies.iter().flatten().flat_map(Enemy::numbers);
-        let treating = treating.iter().flat_map(Treating::numbers);
         let portals = portals.iter().flatten().flat_map(Portal::numbers);
         let flying = flying.iter().flatten().flat_map(Volley::numbers);
+        let trails = players
+            .iter()
+            .flat_map(|(_, member)| member.trail.numbers());
+        let rest = enemies.chain(portals).chain(flying).chain(trails);
         step.to_le_bytes()
             .into_iter()
-            .chain(floats.flat_map(|f| f.to_bits().to_le_bytes()))
-            .chain([u8::from(*touching), u8::from(*stands), *wave])
+            .chain(first.where_it_is())
+            .chain([*wave])
             .chain(wave_since.to_le_bytes())
             .chain(kills_left.iter().flat_map(|left| left.to_le_bytes()))
-            .chain(stats.all())
-            .chain(grams.to_le_bytes())
-            .chain(running.numbers().into_iter().flat_map(u32::to_le_bytes))
-            .chain(hands.numbers().flat_map(u32::to_le_bytes))
-            .chain(health.numbers().flat_map(u32::to_le_bytes))
-            .chain(injuries.numbers().into_iter().flat_map(u32::to_le_bytes))
-            .chain(treating.flat_map(u32::to_le_bytes))
-            .chain(
-                enemies
-                    .chain(portals)
-                    .chain(flying)
-                    .chain(trail.numbers())
-                    .flat_map(u32::to_le_bytes),
-            )
+            .chain(first.how_it_is())
+            .chain(rest.flat_map(little))
+            .chain(bodies.flat_map(|body| body.where_it_is().chain(body.how_it_is())))
+            .chain(players.more_numbers().flat_map(little))
             .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
             })

@@ -63,7 +63,7 @@ impl Player {
     /// The nearest enemy who can be seen and hit from here.
     fn target(&self, within: f32) -> Option<Vec3> {
         let now = self.raid.state();
-        let eye = now.player.eye();
+        let eye = now.players[0].eye();
         let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
         let near = alive.map(|one| one.middle());
         let near = near.filter(|at| (*at - eye).length() < within);
@@ -76,12 +76,12 @@ impl Player {
     fn fight(&mut self, within: f32, goes: bool) -> Vec<Event> {
         if self.raid.state().step % 600 == 1 {
             let new = self.kit.rules().unwrap();
-            let now = self.raid.state().player.hands.loaded(0);
+            let now = self.raid.state().players[0].hands.loaded(0);
             let inside = [now.and_then(|loaded| loaded.magazine), None];
             self.raid.restock(new.magazines.iter(), new.shells, inside);
         }
-        let (step, eye) = (self.raid.state().step, self.raid.state().player.eye());
-        let loaded = self.raid.state().player.hands.loaded(0);
+        let (step, eye) = (self.raid.state().step, self.raid.state().players[0].eye());
+        let loaded = self.raid.state().players[0].hands.loaded(0);
         let magazine = loaded.and_then(|loaded| loaded.magazine);
         if magazine.is_none_or(|magazine| magazine.rounds == 0) {
             self.raid.wear(PROOF, [Armour::default(); 2]);
@@ -126,7 +126,7 @@ impl Player {
     }
 
     fn go(&mut self, to: Option<Vec3>, posture: Posture, runs: bool) -> Vec<Event> {
-        let from = self.raid.state().player.position;
+        let from = self.raid.state().players[0].position;
         let mut command = Command {
             posture,
             sprint: runs,
@@ -141,7 +141,7 @@ impl Player {
     }
 
     fn away(&self, to: Vec3) -> f32 {
-        (self.raid.state().player.position - to).length()
+        (self.raid.state().players[0].position - to).length()
     }
 }
 
@@ -167,7 +167,7 @@ fn ways_out(player: &Player) -> Vec<Vec3> {
 
 /// How far it is to walk to each of them.
 fn walks(player: &mut Player) -> Vec<f32> {
-    let from = player.raid.state().player.position;
+    let from = player.raid.state().players[0].position;
     let all = ways_out(player).into_iter();
     all.map(|to| {
         let far = player.ways.far(player.raid.level(), from, to);
@@ -323,8 +323,11 @@ fn every_body_but_those_of_the_flood_can_be_searched() {
     let lie = lie.filter(|(_, one)| one.is_some_and(|one| one.is_searchable()));
     for (who, _) in lie {
         let mut near = player.raid.clone();
-        near.put_enemy(who.into(), now.player.position);
-        assert_eq!(near.state().body_near(2.0).map(|(who, _)| who), Some(who));
+        near.put_enemy(who.into(), now.players[0].position);
+        assert_eq!(
+            near.state().body_near(0, 2.0).map(|(who, _)| who),
+            Some(who)
+        );
     }
     // After the last wave only the flood comes.
     let mut late = Player::new("moor", 4, 99);
@@ -338,7 +341,7 @@ fn every_body_but_those_of_the_flood_can_be_searched() {
             assert!(!one.is_searchable());
             dead += 1;
         }
-        let near = now.body_near(1000.0);
+        let near = now.body_near(0, 1000.0);
         let near = near.and_then(|(who, _)| now.enemies[usize::from(who)]);
         if let Some(one) = near {
             assert!(one.kind().stalks.is_some());
@@ -367,7 +370,7 @@ fn nobody_dies_of_the_first_shot_that_hits() {
             if let Some(wound) = hurt {
                 hits += 1;
                 assert!(!wound.killed, "{chance}: {wound:?}");
-                assert!(!player.raid.state().player.health.is_dead());
+                assert!(!player.raid.state().players[0].health.is_dead());
                 break;
             }
         }
@@ -588,7 +591,7 @@ fn faction_raid(map: &str, goes: bool, chance: u64, fights: bool) -> String {
             .enemies
             .iter()
             .flatten()
-            .filter(|one| !one.is_dead() && one.foe() != Foe::Player)
+            .filter(|one| !one.is_dead() && one.foe() != Foe::Player(0))
             .map(|one| player.away(one.position))
             .fold(f32::MAX, f32::min);
         if fighting == f32::MAX {

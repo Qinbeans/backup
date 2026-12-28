@@ -51,7 +51,8 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
   welder's fire and a boss who runs somebody down. `Noticed`, `WoundUp` and `Fired` are also how one follows a hunt: when a
   sniper was sure, aimed and shot. `enemy_wounded` has `weak`, whether it was in a weak part, and
   like `player_hurt` it has `how`: `Shot` or, for a strike with a gun, `Blow`. `Walking` is what a step on two
-  broken legs does, to an enemy or, without a `who`, to the player. The `limb` in `wound` has its side, such as `LeftArm`. `crossfire` says that another
+  broken legs does, to an enemy or, without a `who`, to the player. If another player's shot did it, `player_hurt` has `player`
+  instead of `who`. The `limb` in `wound` has its side, such as `LeftArm`. `crossfire` says that another
   enemy, `by`, hit `who`: a friend in the way, or somebody of another faction. All of them are `debug`.
 - **A strike** is `strike_swung` when the gun goes ahead, and then `enemy_wounded`, or `strike_knocked` with the
   `block` if a wall was in the way, or nothing if there was only air. Both are `debug`.
@@ -59,6 +60,8 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **The free kit** is `kit_given`, when the lounge opens for somebody without a gun who cannot pay for one.
 - **A large level** is drawn in parts that are made on the way. If one cannot be, that is `ground_missing`, a `warn` with the
   `error`, and the simple one that is seen from afar stays.
+- **The lasting connection** to the server is `connection_up` and `connection_lost`, with `why`. That it cannot be opened again
+  is only `debug`. `people_unanswered` is something about friends or the party that was asked in vain.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a
   raid also `raid_id` and `step`, which lead straight to the moment in its recording.
 - **Units are in the name**, such as `frame_ms`, and numbers stay numbers.

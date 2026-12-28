@@ -1,13 +1,13 @@
-//! Where whoever hunts begins: all over the level, far from the player and from each other.
+//! Where whoever hunts begins: all over the level, far from the players and from each other.
 
 use super::{Role, eye};
-use crate::enemies::{Enemy, Kind};
+use crate::enemies::{Enemy, Kind, nearest};
 use crate::level::{Level, Paths};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// How far from the player at least, in metres, and from others who hunt.
+/// How far from every player at least, in metres, and from others who hunt.
 const AWAY: f32 = 130.0;
 const APART: f32 = 95.0;
 /// Whoever is further than this may be seen from where the player is, if there is no other place.
@@ -26,12 +26,16 @@ impl Enemy {
         kind: Kind,
         level: &Level,
         paths: &Paths,
-        player: Vec3,
+        players: &[Vec3],
         others: &[Vec3],
         beside: Option<Vec3>,
         seed: u64,
     ) -> Option<Self> {
         let mut rng = Rng::new(seed ^ 0x48_554e_5453);
+        let is_hidden = |at: Vec3| {
+            let mut players = players.iter();
+            players.all(|player| !level.is_seen(eye(*player), eye(at)))
+        };
         let place = match beside {
             Some(beside) => paths.anywhere_near(beside, TOGETHER, &mut rng),
             None if kind.flees.is_some() => {
@@ -39,10 +43,10 @@ impl Enemy {
                 // Under the sky, and not on a roof or in a house.
                 let up = Vec3::new(0.0, 1.0, 0.0);
                 let is_outside = |at: &Vec3| !level.first_hit(eye(*at), up).block.is_solid();
-                let away = |at: &Vec3| (*at - player).length();
+                let away = |at: &Vec3| nearest(players, *at);
                 let drawn = drawn.filter(is_outside);
                 let mut drawn = drawn.filter(|at| away(at) > GAME_AWAY);
-                let hidden = |at: &Vec3| !level.is_seen(eye(player), eye(*at));
+                let hidden = |at: &Vec3| is_hidden(*at);
                 drawn.find(|at| away(at) > AWAY || hidden(at))
             }
             None => {
@@ -58,11 +62,10 @@ impl Enemy {
                     paths.stands(*places.get(any)?, 1.2)
                 });
                 let drawn: Vec<Vec3> = drawn.collect();
-                let away = |at: Vec3| (at - player).length();
+                let away = |at: Vec3| nearest(players, at);
                 let is_free = |at: Vec3, apart: f32| {
                     others.iter().all(|other| (*other - at).length() > apart)
                 };
-                let is_hidden = |at: Vec3| !level.is_seen(eye(player), eye(at));
                 let fits = |at: Vec3, apart: f32, from: f32| {
                     away(at) > AWAY && is_free(at, apart) && (away(at) > from || is_hidden(at))
                 };
