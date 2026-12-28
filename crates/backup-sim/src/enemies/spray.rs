@@ -1,7 +1,8 @@
 //! Fire that is sprayed over a short way: it burns whoever stands in it, again and again, and
 //! nothing that stops sight lets it through.
 
-use super::Enemy;
+use super::behaviour::Around;
+use super::{Enemy, Friends};
 use crate::level::Level;
 use crate::player::Player;
 use crate::utils::vec3::Vec3;
@@ -25,26 +26,64 @@ const NOZZLE: f32 = 0.65;
 /// Whoever is as near as this to it, in metres, cannot be beside it.
 const UPON: f32 = 0.8;
 
+/// Whoever may stand in it.
+pub(super) struct Target {
+    /// Between the feet, and the head.
+    feet: Vec3,
+    head: Vec3,
+}
+
+impl From<&Player> for Target {
+    fn from(player: &Player) -> Self {
+        Self {
+            feet: player.position,
+            head: player.eye(),
+        }
+    }
+}
+
+impl From<&Enemy> for Target {
+    fn from(enemy: &Enemy) -> Self {
+        let feet = enemy.feet();
+        Self {
+            feet,
+            head: feet + Vec3::new(0.0, enemy.kind.eyes, 0.0),
+        }
+    }
+}
+
 impl Enemy {
     /// Where the fire comes from, before the arms that hold it are thought of.
     pub fn nozzle(&self) -> Vec3 {
         self.feet() + Vec3::new(0.0, self.kind.eyes * NOZZLE, 0.0)
     }
 
-    /// Whether its fire gets to a player.
-    pub(super) fn burns(&self, level: &Level, player: &Player, spray: &Spray) -> bool {
+    /// Whether its fire gets to somebody.
+    pub(super) fn burns(&self, level: &Level, whom: &Target, spray: &Spray) -> bool {
         let from = self.nozzle();
-        let to = player.eye() - from;
+        let to = whom.head - from;
         let mut flat = Vec3::new(to.x, 0.0, to.z);
         let away = flat.length();
         flat = flat.normalized();
         // It is enough if it gets at the head or at the knees.
-        let knees = player.position + Vec3::new(0.0, 0.4, 0.0);
+        let knees = whom.feet + Vec3::new(0.0, 0.4, 0.0);
         away <= spray.reach
             && to.y.abs() <= spray.reach
             && (away < UPON || flat.dot(self.ahead()) >= spray.wide)
-            && [player.eye(), knees]
+            && [whom.head, knees]
                 .into_iter()
                 .any(|at| (at - from).length() <= spray.reach && level.is_seen(from, at))
+    }
+    /// Burn the friends who are in it.
+    pub(super) fn burns_friends(&self, around: &mut Around, spray: &Spray) {
+        let level = around.level;
+        let Friends { all, struck } = &mut around.friends;
+        for (who, friend) in all.iter().enumerate() {
+            let friend = friend.as_ref().filter(|friend| !friend.is_dead());
+            let Some(friend) = friend else { continue };
+            if self.burns(level, &friend.into(), spray) {
+                struck.extend(self.strikes(who, friend));
+            }
+        }
     }
 }

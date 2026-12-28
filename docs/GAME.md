@@ -469,6 +469,13 @@ All of them are people, or were. Each is told apart by its outline and by what o
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
 - **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
 
+**Friendly fire** (decided): shots and flames hurt whoever is in the way.
+
+- **Nobody begins to shoot with a friend in front of them.** They come closer first. But who walks into a burst
+  is hit, and so is who stands where a shot goes that misses you. Get them into each other's way.
+- **It is nobody's kill:** no experience, but what they had can be taken.
+- **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
+
 ### The Forest
 
 A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can

@@ -79,6 +79,13 @@ pub enum Event {
         /// It was somewhere that hurts it more than anywhere else.
         weak: bool,
     },
+    /// An enemy hit another one, who was in the way.
+    FriendlyFire {
+        who: u8,
+        by: u8,
+        at: Vec3,
+        wound: Wound,
+    },
     /// The sight of the weapon that is out is set in this way now, from 0.
     SightSet {
         setting: u8,

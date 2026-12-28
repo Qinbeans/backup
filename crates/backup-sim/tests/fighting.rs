@@ -1,13 +1,13 @@
 //! One enemy and one player in a room: finding each other, and fighting.
 
-use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::protocol::{Command, Did, Event};
+use backup_sim::protocol::{Command, Did, Event, Harm};
 use backup_sim::raid::{Flood, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
@@ -882,4 +882,191 @@ fn one_can_walk_out_of_every_map_in_time() {
             assert!(has_left, "{name} {seed}: still there");
         }
     }
+}
+
+/// One who shoots, never misses and begins at once.
+fn quick_shot() -> Kind {
+    let attack = Attack {
+        reach: 20.0,
+        wind_up: 1,
+        hits: Some(200),
+        shots: 3,
+        between: 6,
+        ..bandit().attack
+    };
+    Kind {
+        startled: 1,
+        attack,
+        ..bandit()
+    }
+}
+
+/// With a player who does nothing in the hall, for so many steps.
+fn watch(raid: &mut Raid, steps: u32) -> Vec<Event> {
+    (0..steps)
+        .flat_map(|_| raid.step(&Command::default()))
+        .collect()
+}
+
+fn hits_friend(event: &&Event) -> bool {
+    matches!(event, Event::FriendlyFire { .. })
+}
+
+#[test]
+fn nobody_begins_to_shoot_with_a_friend_in_the_way() {
+    let behind = Turn::from_degrees(180.0);
+    let ahead = Vec3::new(5.0, 0.0, 8.0);
+    // He sees nobody, as he looks the other way, and does not hear a thing.
+    let deaf = Kind {
+        hears: 0.0,
+        ..bandit()
+    };
+    let mut raid = Raid::new(hall(), 1, &loadout(10))
+        .with_enemy_at(deaf, ahead, Turn(0))
+        .with_enemy_at(quick_shot(), Vec3::new(5.0, 0.0, 4.0), behind);
+    let events = watch(&mut raid, 40);
+    let acts = |event: &&Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                who: 1,
+                did: Did::Noticed,
+                ..
+            }
+        )
+    };
+    assert!(events.iter().any(|event| acts(&event)), "{events:?}");
+    assert_eq!(events.iter().filter(hits_friend).count(), 0);
+    let fires = |event: &Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                did: Did::Fired,
+                ..
+            }
+        )
+    };
+    assert!(!events.iter().any(fires), "{events:?}");
+    let now = raid.snapshot().enemies[1].unwrap().position;
+    assert!(now.z > 4.2, "he comes closer meanwhile: {now:?}");
+}
+
+#[test]
+fn whoever_walks_into_a_burst_is_hit_and_it_is_nobodys_kill() {
+    let behind = Turn::from_degrees(180.0);
+    let weak = Kind {
+        health: Health::new([1; 4], [Armour::default(); 4]),
+        hears: 0.0,
+        ..bandit()
+    };
+    let slow = Kind {
+        attack: Attack {
+            wind_up: 30,
+            ..quick_shot().attack
+        },
+        ..quick_shot()
+    };
+    let place = Vec3::new(5.0, 0.0, 8.0);
+    let from = Vec3::new(5.0, 0.0, 4.0);
+    // Winding up already when the other one gets there.
+    let mut raid = Raid::new(hall(), 1, &loadout(10))
+        .with_enemy_at(slow, from, behind)
+        .with_enemy_at(weak, Vec3::new(9.0, 0.0, 8.0), Turn(0));
+    let winds = |event: &Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                did: Did::WoundUp,
+                ..
+            }
+        )
+    };
+    let steps = (0..200).find(|_| watch(&mut raid, 1).iter().any(winds));
+    assert!(steps.is_some());
+    raid.put_enemy(1, place);
+    let events = watch(&mut raid, 40);
+    let hit = events.iter().find(hits_friend);
+    let Some(Event::FriendlyFire { who, by, wound, .. }) = hit else {
+        panic!("{events:?}");
+    };
+    assert_eq!((*who, *by, wound.killed), (1, 0, true));
+    let died = |event: &&Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                who: 1,
+                did: Did::Died,
+                ..
+            }
+        )
+    };
+    assert_eq!(events.iter().filter(died).count(), 1);
+    assert!(raid.snapshot().enemies[1].unwrap().is_dead());
+    // The dead are in nobody's way: the next ones get to the player.
+    let is_wounded = |event: &Event| matches!(event, Event::Wounded { .. });
+    assert!(!events.iter().any(is_wounded), "it is not the player's");
+    let hurts = |event: &Event| {
+        matches!(
+            event,
+            Event::Hurt {
+                how: Harm::Shot,
+                ..
+            }
+        )
+    };
+    assert!(events.iter().any(hurts), "{events:?}");
+}
+
+#[test]
+fn fire_burns_everybody_who_stands_in_it() {
+    let spray = Spray {
+        reach: 6.0,
+        lasts: 60,
+        every: 10,
+        wide: 0.9,
+        turns: 100,
+    };
+    let burner = Kind {
+        startled: 1,
+        attack: Attack {
+            reach: 5.0,
+            wind_up: 20,
+            spray: Some(spray),
+            damage: 5,
+            ..bandit().attack
+        },
+        ..bandit()
+    };
+    let deaf = Kind {
+        hears: 0.0,
+        ..bandit()
+    };
+    let mut raid = Raid::new(hall(), 1, &loadout(10))
+        .with_enemy_at(burner, Vec3::new(5.0, 0.0, 7.5), Turn::from_degrees(180.0))
+        .with_enemy_at(deaf, Vec3::new(9.0, 0.0, 9.0), Turn(0));
+    let winds = |event: &Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                did: Did::WoundUp,
+                ..
+            }
+        )
+    };
+    assert!((0..200).any(|_| watch(&mut raid, 1).iter().any(winds)));
+    // Beside the way to the player, but in the flames.
+    raid.put_enemy(1, Vec3::new(5.6, 0.0, 10.0));
+    let events = watch(&mut raid, 80);
+    let burnt = events.iter().filter(hits_friend).count();
+    assert!((2..=6).contains(&burnt), "{burnt}");
+    let hurts = |event: &Event| {
+        matches!(
+            event,
+            Event::Hurt {
+                how: Harm::Fire,
+                ..
+            }
+        )
+    };
+    assert!(events.iter().any(hurts), "and the player too");
 }
