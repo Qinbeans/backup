@@ -1,14 +1,15 @@
 //! Where people sat and watched: concrete, with a slit to one side and a way in on the other.
 
-use super::{BUNKERS, Land};
+use super::Land;
+use super::lay::BUNKERS;
 use crate::level::Block;
 
-/// Whether each of them looks to the south, and whether there is still light in it.
-const LOOKS: [(bool, bool); 3] = [(true, true), (false, false), (false, false)];
+/// There is still light in every so many of them.
+const LIT: usize = 4;
 const SIZE: [i32; 2] = [10, 8];
 
 pub fn build(land: &mut Land) {
-    for (spot, (looks_south, is_lit)) in BUNKERS.into_iter().zip(LOOKS) {
+    for (i, (spot, looks_south)) in BUNKERS.into_iter().enumerate() {
         let [x, y, z] = land.corner(spot, SIZE);
         let [to_x, to_z] = [x + SIZE[0], z + SIZE[1]];
         let level = &mut land.level;
@@ -28,7 +29,7 @@ pub fn build(land: &mut Land) {
         // One also sees a little to the side.
         let aside = (front + back) / 2;
         level.fill([x, y + 2, aside], [x + 1, y + 4, aside + 2], Block::Air);
-        let lamp = if is_lit {
+        let lamp = if i % LIT == 0 {
             Block::SodiumLamp
         } else {
             Block::DeadLamp

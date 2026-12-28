@@ -210,6 +210,11 @@ impl Shape {
         }
     }
 
+    /// Its middle, and nothing of it is further from there than so much, along x and z.
+    pub(in crate::level) fn around(&self) -> (Vec3, f32) {
+        (self.middle, self.wide)
+    }
+
     /// Whether a line from here so many metres in this direction comes near it at all.
     fn is_near(&self, from: Vec3, direction: Vec3, most: f32) -> bool {
         let (x, z) = (self.middle.x - from.x, self.middle.z - from.z);

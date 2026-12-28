@@ -1,6 +1,7 @@
 //! How much of the light outdoors gets into rooms. It gets around corners, but not far.
 
-use backup_sim::level::{BLOCK_SIZE, Cell, Level};
+use backup_sim::level::cells::{CUBE, Cells};
+use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
 /// So many blocks from the open it is still as bright as there, and so many from it there is
@@ -10,27 +11,50 @@ const FAR: i32 = 18;
 
 pub struct Daylight {
     size: Cell,
-    /// For each cell, from 0 to 255. Where nobody can see through, there is none.
-    cells: Vec<u8>,
+    /// For each column how high the lowest cell is that has only the sky above it.
+    open: Vec<i32>,
+    /// For each cell below that, from 0 to 255. Where nobody can see through, there is none.
+    cells: Cells<u8>,
 }
 
 impl Daylight {
     pub fn of(level: &Level) -> Self {
         let size = level.size();
         let [wide, high, long] = size;
-        let mut all = Self {
-            size,
-            cells: vec![0; level.blocks().count()],
-        };
         let is_open = |cell: Cell| {
             let block = level.block(cell);
             level.is_inside(cell) && (block.is_tree() || !block.stops_sight())
         };
+        // Nothing but air is above that, over so many columns.
+        let squares = wide.div_euclid(CUBE) + 1;
+        let mut tops = vec![0; (squares * (long.div_euclid(CUBE) + 1)) as usize];
+        for (low, end, same) in level.cubes() {
+            if same != Some(Block::Air) {
+                let square = low[2] / CUBE * squares + low[0] / CUBE;
+                tops[square as usize] = tops[square as usize].max(end[1]);
+            }
+        }
+        let columns = (0..long).flat_map(|z| (0..wide).map(move |x| (x, z)));
+        let open = columns.clone().map(|(x, z)| {
+            let top = tops[(z / CUBE * squares + x / CUBE) as usize];
+            let mut down = (0..top).rev();
+            down.find(|y| !is_open([x, *y, z])).map_or(0, |y| y + 1)
+        });
+        let mut all = Self {
+            size,
+            open: open.collect(),
+            cells: Cells::filled(size, 0),
+        };
+        // Where it gets in: beside whatever has no sky above it.
         let mut edge = Vec::new();
-        for (x, z) in (0..wide).flat_map(|x| (0..long).map(move |z| (x, z))) {
-            for y in (0..high).rev().take_while(|y| is_open([x, *y, z])) {
-                all.set([x, y, z], 255);
-                edge.push([x, y, z]);
+        for (x, z) in columns {
+            let here = all.open[(z * wide + x) as usize];
+            for [dx, dz] in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
+                let beside = [x + dx, 0, z + dz];
+                if level.is_inside(beside) {
+                    let there = all.open[(beside[2] * wide + beside[0]) as usize];
+                    edge.extend((here..there.min(high)).map(|y| [x, y, z]));
+                }
             }
         }
         // From there on, one block further each time.
@@ -48,7 +72,7 @@ impl Daylight {
                 ] {
                     let cell = [x + dx, y + dy, z + dz];
                     if is_open(cell) && all.get(cell) == Some(0) {
-                        all.set(cell, left as u8);
+                        all.cells.set(cell, left as u8);
                         next.push(cell);
                     }
                 }
@@ -58,20 +82,11 @@ impl Daylight {
         all
     }
 
-    fn index(&self, [x, y, z]: Cell) -> Option<usize> {
-        let [wide, high, long] = self.size;
-        let inside = (0..wide).contains(&x) && (0..high).contains(&y) && (0..long).contains(&z);
-        inside.then(|| ((y * long + z) * wide + x) as usize)
-    }
-
     fn get(&self, cell: Cell) -> Option<u8> {
-        self.cells.get(self.index(cell)?).copied()
-    }
-
-    fn set(&mut self, cell: Cell, much: u8) {
-        if let Some(index) = self.index(cell) {
-            self.cells[index] = much;
-        }
+        let below = self.cells.get(cell)?;
+        let [x, y, z] = cell;
+        let open = self.open[(z * self.size[0] + x) as usize];
+        Some(if y >= open { 255 } else { below })
     }
 
     /// How much there is at a place, from 0 to 1. On a wall it is that of the room before it.
@@ -100,8 +115,6 @@ impl Daylight {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::level::Block;
-
     use super::*;
 
     #[test]

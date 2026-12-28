@@ -10,48 +10,80 @@ use crate::utils::vec3::Vec3;
 const CHEST: &str = "chest";
 const CASE: &str = "gun_case";
 /// In how many of the places for them there is one.
-const CHESTS: usize = 13;
-const CASES: usize = 5;
+const CHESTS: usize = 28;
+const CASES: usize = 9;
 
 /// Whether it is long along x, too.
-const FOR_CHESTS: [(Spot, bool); 20] = [
+const FOR_CHESTS: [(Spot, bool); 42] = [
     // The shelter, and the butts.
-    ([28.8, 71.0], false),
-    ([28.8, 80.0], false),
-    ([206.0, 72.0], false),
-    ([206.0, 86.0], false),
+    ([209.8, 133.0], false),
+    ([209.8, 142.0], false),
+    ([385.0, 134.0], false),
+    ([385.0, 148.0], false),
     // The bunkers, and the hut at the mast.
-    ([122.3, 36.8], false),
-    ([84.3, 111.7], false),
-    ([48.3, 169.2], false),
-    ([188.8, 38.0], false),
-    // The village.
-    ([143.8, 120.5], true),
-    ([153.0, 121.0], false),
-    ([164.8, 121.0], true),
-    ([145.0, 136.5], true),
-    ([156.0, 136.0], true),
-    ([164.5, 136.6], true),
-    // The fold, and in the dug ways.
-    ([63.0, 152.0], true),
-    ([74.0, 95.9], true),
-    ([163.0, 94.4], true),
-    ([71.0, 62.6], true),
-    ([168.0, 60.2], true),
-    ([98.0, 128.0], true),
+    ([228.3, 58.8], false),
+    ([476.3, 60.8], false),
+    ([816.3, 58.8], false),
+    ([416.3, 247.2], false),
+    ([196.3, 262.8], false),
+    ([726.3, 254.8], false),
+    ([526.3, 467.2], false),
+    ([776.3, 475.2], false),
+    ([88.3, 481.2], false),
+    ([646.8, 53.0], false),
+    // The houses of boards.
+    ([837.8, 193.5], true),
+    ([847.0, 194.0], false),
+    ([858.8, 194.0], true),
+    ([839.0, 209.5], true),
+    ([850.0, 209.0], true),
+    ([858.5, 209.6], true),
+    // The houses of the town.
+    ([533.5, 350.0], false),
+    ([529.0, 386.5], true),
+    ([507.0, 384.0], true),
+    ([513.5, 404.5], false),
+    // The folds.
+    ([109.0, 202.0], true),
+    ([259.0, 430.0], true),
+    // In the dug ways.
+    ([85.0, 105.0], true),
+    ([275.0, 104.0], true),
+    ([505.0, 111.0], true),
+    ([770.0, 107.0], true),
+    ([90.0, 217.0], true),
+    ([410.0, 208.0], true),
+    ([755.0, 220.0], true),
+    ([105.0, 283.0], true),
+    ([365.0, 289.0], true),
+    ([710.0, 294.0], true),
+    ([905.0, 299.0], true),
+    ([90.0, 426.0], true),
+    ([280.0, 443.0], true),
+    ([530.0, 440.0], true),
+    ([820.0, 443.0], true),
+    ([388.0, 412.0], false),
 ];
-const FOR_CASES: [(Spot, bool); 8] = [
+const FOR_CASES: [(Spot, bool); 16] = [
     // The tops, in the wind.
-    ([67.5, 38.0], true),
-    ([197.0, 39.0], true),
-    ([184.0, 166.0], true),
+    ([313.5, 49.0], true),
+    ([353.5, 471.0], true),
+    ([655.0, 54.0], true),
+    ([560.0, 175.0], true),
+    ([860.0, 395.0], true),
+    ([330.0, 400.0], true),
+    ([96.0, 362.0], true),
     // In the middle of the lane.
-    ([136.5, 80.0], false),
-    ([110.5, 76.0], false),
-    ([186.5, 76.0], false),
-    // On the spine.
-    ([160.0, 102.5], true),
-    ([74.0, 115.0], true),
+    ([317.5, 142.0], false),
+    ([291.5, 138.0], false),
+    ([367.5, 139.0], false),
+    // On the ridges.
+    ([150.0, 40.0], true),
+    ([910.0, 44.0], true),
+    ([650.0, 250.0], true),
+    ([130.0, 252.0], true),
+    ([190.0, 466.0], true),
+    ([880.0, 466.0], true),
 ];
 
 pub fn build(land: &mut Land, rng: &mut Rng) {

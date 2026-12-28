@@ -59,6 +59,21 @@ impl MeshArrays {
         self.indices.extend([0, 1, 2].map(|i| (first + i) as u16));
     }
 
+    /// Add a square of two triangles, anticlockwise seen from outside.
+    ///
+    /// # Panics
+    /// If the mesh is full.
+    pub fn square(&mut self, at: [[f32; 3]; 4], uv: [[f32; 2]; 4], colors: [[u8; 3]; 4]) {
+        let first = self.vertices.len() / 3;
+        assert!(!self.is_full(), "too much for one mesh, split it up");
+        self.vertices.extend(at.as_flattened());
+        self.texcoords.extend(uv.as_flattened());
+        self.colors
+            .extend(colors.iter().flat_map(|&[r, g, b]| [r, g, b, 255]));
+        let order = [0, 1, 2, 0, 2, 3];
+        self.indices.extend(order.map(|i| (first + i) as u16));
+    }
+
     /// The same model turned so that its right side faces +z, and its front +x.
     pub fn facing_sideways(mut self) -> Self {
         for at in self.vertices.chunks_exact_mut(3) {

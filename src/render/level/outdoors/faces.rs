@@ -60,6 +60,20 @@ impl Faces<'_> {
         self.meshes.triangle(material, at, uv, colors);
     }
 
+    /// A square of the ground, lit as if it were flat. Its two halves share what they can.
+    pub fn slope(&mut self, material: Material, mut at: [Vec3; 4], out: Vec3) {
+        let mut normal = cross(at[2] - at[0], at[3] - at[1]).normalized();
+        if normal.dot(out) < 0.0 {
+            at.swap(1, 3);
+            normal = normal * -1.0;
+        }
+        let uv = at.map(|at| across(material, at, normal));
+        let lights = self.lights;
+        let colors = at.map(|at| lights.at(at, normal).map(to_color));
+        self.meshes
+            .square(material, at.map(|at| [at.x, at.y, at.z]), uv, colors);
+    }
+
     /// The same with four corners, one after the other around it.
     pub fn quad(
         &mut self,

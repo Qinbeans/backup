@@ -791,9 +791,13 @@ mod tests {
         assert_eq!(pages.update(&key(true)), None);
         assert_eq!(pages.selected(), row("forest"));
         pages.update(&key(true));
-        assert_eq!(pages.selected(), row("forest"), "nothing is further west");
-        pages.update(&key(false));
-        assert_eq!(pages.selected(), row("factory"));
+        assert_eq!(pages.selected(), row("moor"));
+        pages.update(&key(true));
+        assert_eq!(pages.selected(), row("moor"), "nothing is further west");
+        for id in ["forest", "factory"] {
+            pages.update(&key(false));
+            assert_eq!(pages.selected(), row(id));
+        }
         // In a picture of any shape, all of them can be clicked, and Back below them.
         for width in [320.0, 427.0, 560.0] {
             for number in 0..pages.page().rows.len() {

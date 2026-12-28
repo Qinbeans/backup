@@ -23,7 +23,7 @@ impl Drawn {
         let mut over = vec![Vec::new(); wide * long];
         // How they are lit does not matter.
         let lights = Lights::of(&Level::filled([1; 3], Block::Air), &Air::default());
-        for (_, meshes) in crate::render::level::all(level, &lights) {
+        for meshes in crate::render::level::all(level, &lights) {
             for (_, arrays) in &meshes.0 {
                 let at = |i: &u16| {
                     let at = &arrays.vertices[usize::from(*i) * 3..][..3];

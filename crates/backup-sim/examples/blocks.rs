@@ -1,6 +1,6 @@
 //! Every block of a level as text, for `tools/levels/plan.py`: its size, where one starts and
 //! where enemies come from, the corners of its cars and what one can reach on foot, and then a line
-//! for each block that is not air.
+//! for each block that is not air, or of the moor for the uppermost in each column.
 //!
 //!     cargo run -p backup-sim --example blocks -- SEED [factory | dam | moor]
 
@@ -44,7 +44,22 @@ fn print(level: &Level) {
     for one in &level.containers {
         println!("container {} {} {}", one.at().x, one.at().y, one.at().z);
     }
+    if level.goes_on {
+        return from_above(level);
+    }
     for ([x, y, z], block) in level.blocks().filter(|(_, block)| *block != Block::Air) {
         println!("{block:?} {x} {y} {z}");
+    }
+}
+
+/// Only the uppermost of each column, as nothing else is seen from there.
+fn from_above(level: &Level) {
+    let [wide, high, long] = level.size();
+    for (z, x) in (0..long).flat_map(|z| (0..wide).map(move |x| (z, x))) {
+        let mut down = (0..high).rev().map(|y| (y, level.block([x, y, z])));
+        let is_seen = |block| !matches!(block, Block::Air | Block::Brink);
+        if let Some((y, block)) = down.find(|(_, block)| is_seen(*block)) {
+            println!("{block:?} {x} {y} {z}");
+        }
     }
 }

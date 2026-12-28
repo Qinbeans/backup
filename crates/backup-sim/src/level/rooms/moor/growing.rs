@@ -1,23 +1,16 @@
 //! What grows and lies around. There is not much of it, as the wind takes the rest.
 
 use super::ground::is_inside;
-use super::{Land, SIZE, Spot, between, middle};
+use super::lay::COPSES;
+use super::{Land, SIZE, between, middle};
 use crate::level::rooms::terrain::noise;
 use crate::level::{Block, Tree, TreeKind};
 use crate::utils::rng::Rng;
 
 /// Tries for each kind of thing.
-const BOULDERS: usize = 420;
-const BUSHES: usize = 1500;
-const DEAD: usize = 90;
-/// Where trees have held out, how far around, and how many are tried there.
-const COPSES: [(Spot, f32, usize); 5] = [
-    ([36.0, 116.0], 10.0, 60),
-    ([98.0, 158.0], 8.0, 40),
-    ([150.0, 176.0], 10.0, 50),
-    ([216.0, 132.0], 8.0, 36),
-    ([222.0, 48.0], 8.0, 34),
-];
+const BOULDERS: usize = 3800;
+const BUSHES: usize = 9000;
+const DEAD: usize = 500;
 
 fn somewhere(rng: &mut Rng) -> [i32; 2] {
     [0, 2].map(|axis: usize| rng.below(SIZE[axis] as u32) as i32)

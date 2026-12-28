@@ -27,8 +27,27 @@ impl Level {
         let away = to - from;
         let (direction, most) = (away.normalized(), away.length());
         self.is_open_but(from, to, Block::is_tree)
-            && (self.shapes.iter()).all(|tree| tree.first_hit(from, direction, most).is_none())
+            && self.first_tree(from, direction, most).is_none()
             && (self.hulls.iter()).all(|car| car.first_hit(from, direction, most).is_none())
+    }
+
+    /// The first tree within so many metres: how far away it is hit, and where and what that is.
+    fn first_tree(&self, from: Vec3, direction: Vec3, most: f32) -> Option<(f32, Vec3, Block)> {
+        let mut most = most;
+        let mut nearest = None;
+        for (away, trees) in self.scattered.along(from, direction) {
+            if away > most {
+                break;
+            }
+            for tree in trees {
+                let met = self.shapes[usize::from(*tree)].first_hit(from, direction, most);
+                if let Some(met) = met {
+                    most = met.0;
+                    nearest = Some(met);
+                }
+            }
+        }
+        nearest
     }
 
     fn is_open_but(&self, from: Vec3, to: Vec3, but: impl Fn(Block) -> bool) -> bool {
@@ -63,12 +82,10 @@ impl Level {
         }
         let mut met = None;
         let mut most = distance;
-        for shape in &self.shapes {
-            if let Some((away, normal, block)) = shape.first_hit(from, direction, most) {
-                most = away;
-                let at = from + direction * away;
-                met = Some(Hit { at, normal, block });
-            }
+        if let Some((away, normal, block)) = self.first_tree(from, direction, most) {
+            most = away;
+            let at = from + direction * away;
+            met = Some(Hit { at, normal, block });
         }
         for car in &self.hulls {
             if let Some((away, normal)) = car.first_hit(from, direction, most) {

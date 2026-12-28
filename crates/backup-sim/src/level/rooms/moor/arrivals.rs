@@ -8,10 +8,10 @@ use crate::utils::vec3::Vec3;
 /// Enemies come from no nearer than this to the player, and by ways no longer than this, in
 /// metres.
 const NEAR: f32 = 45.0;
-const FAR: f32 = 135.0;
+const FAR: f32 = 150.0;
 const LOOKS_AROUND: f32 = 38.0;
 /// There is a place for it in every square this wide, in blocks.
-const APART: i32 = 44;
+const APART: i32 = 48;
 /// How far around the middle of it one is looked for.
 const AROUND: i32 = 12;
 
@@ -35,6 +35,10 @@ pub fn build(level: &mut Level, ground: &Ground) {
 /// Whether somebody large can stand there and walk away.
 fn is_open(level: &Level, ground: &Ground, [x, z]: [i32; 2]) -> bool {
     let high = ground.high([x, z]);
+    // Not in a house.
+    if (high..high + 20).any(|y| level.block([x, y, z]).is_solid()) {
+        return false;
+    }
     let mut around = (-3..=3).flat_map(|dz| (-3..=3).map(move |dx| [x + dx, z + dz]));
     around.all(|at| {
         let here = ground.high(at);

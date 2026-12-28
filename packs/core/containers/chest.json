@@ -1,0 +1,22 @@
+{
+  "_": "See car.json for what everything means. They stand below roofs and in the dug ways of the moor.",
+  "id": "chest",
+  "says": "In the chest",
+  "full": 80,
+  "things": [
+    {"item": "core:5_56", "loot": 55, "count": [20, 60]},
+    {"item": "core:9mm", "loot": 35, "count": [20, 50]},
+    {"item": "core:300_blk", "loot": 18, "count": [10, 30]},
+    {"item": "core:bandage", "loot": 60},
+    {"item": "core:medkit", "loot": 22},
+    {"item": "core:stanag_magazine", "loot": 25},
+    {"item": "core:nuts_and_bolts", "loot": 40},
+    {"item": "core:wiring", "loot": 30},
+    {"item": "core:scrap", "loot": 55},
+    {"item": "core:level_ii_insert", "loot": 10, "left": 90},
+    {"item": "core:scalawag_leap", "loot": 5},
+    {"item": "core:red_dot", "loot": 5},
+    {"item": "core:slanted_foregrip", "loot": 6},
+    {"item": "core:hiking_pack", "loot": 5}
+  ]
+}

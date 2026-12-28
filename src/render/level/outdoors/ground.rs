@@ -98,7 +98,7 @@ pub(super) fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
 
 /// Where a place is drawn that is so many half blocks along x and z. Between two rows of blocks
 /// it is on a straight line from one to the other, as sides are, so that no cracks open there.
-fn place(level: &Level, half: [i32; 2], y: f32) -> Vec3 {
+pub(super) fn place(level: &Level, half: [i32; 2], y: f32) -> Vec3 {
     let row = (y / BLOCK_SIZE).floor();
     let part = y / BLOCK_SIZE - row;
     let mut at = bent(level, half, row as i32);
@@ -130,6 +130,29 @@ fn bent(level: &Level, [x, z]: [i32; 2], row: i32) -> Vec3 {
     }
     let bend = |a: f32, b: f32| ((a * 2.9 + y * 2.3).sin() + (b * 4.7 - y * 3.9).sin()) * BENDS;
     at + Vec3::new(bend(at.z, at.x), 0.0, bend(at.x + 7.0, at.z))
+}
+
+/// Whether the middle one of three places is just between the others.
+pub(super) fn is_straight([from, middle, to]: [Vec3; 3]) -> bool {
+    (from.lerp(to, 0.5) - middle).length() < 1e-4
+}
+
+/// Add all of one column. Most of it is below the ground, where nothing is drawn.
+pub(super) fn column(faces: &mut Faces, level: &Level, [x, z]: [i32; 2]) {
+    let is_sloped = |x, y, z| level.block([x, y, z]).is_sloped();
+    let top = (0..level.size()[1])
+        .rev()
+        .find(|y| is_sloped(x, *y, z))
+        .map_or(0, |y| y + 1);
+    for y in 0..top {
+        let is_below = SIDES
+            .into_iter()
+            .all(|[dx, dz]| is_sloped(x + dx, y, z + dz) && is_sloped(x + dx, y + 1, z + dz));
+        let is_roof = level.block([x, y, z]) == Block::Roof;
+        if !is_below || is_roof || !is_sloped(x, y + 1, z) {
+            add(faces, level, [x, y, z]);
+        }
+    }
 }
 
 pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
@@ -173,8 +196,7 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             edge(i + 1, high[i + 1]),
             edge(i + 2, high[(i + 2) % 8]),
         ];
-        let off = ends[0].lerp(ends[2], 0.5) - ends[1];
-        (ends, off.length() < 1e-4)
+        (ends, is_straight(ends))
     });
     if is_top {
         let material = material(block);

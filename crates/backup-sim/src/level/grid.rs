@@ -1,4 +1,6 @@
 use super::car::Hull;
+use super::cells::Cells;
+use super::scattered::Scattered;
 use super::{Block, Car, Container, Shape, Surface, Tree, TreeKind, Upright, Uprights};
 use crate::utils::vec3::Vec3;
 
@@ -38,8 +40,7 @@ impl Default for Arrivals {
 /// A level: a box of blocks with one corner at the origin.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Level {
-    size: Cell,
-    blocks: Vec<Block>,
+    cells: Cells<Block>,
     /// Where a player's feet start.
     pub spawn: Vec3,
     pub arrivals: Arrivals,
@@ -57,6 +58,7 @@ pub struct Level {
     pub lake: Option<f32>,
     /// What stops shots and sight in place of those blocks, for each tree.
     pub(super) shapes: Vec<Shape>,
+    pub(super) scattered: Scattered,
     /// The same for each car.
     pub(super) hulls: Vec<Hull>,
     /// And what keeps bodies out in place of trees, but for logs, and of cars.
@@ -70,10 +72,8 @@ impl Level {
             size.iter().all(|&n| n > 0),
             "a level needs a size: {size:?}"
         );
-        let count = size.iter().map(|&n| n as usize).product();
         Self {
-            size,
-            blocks: vec![block; count],
+            cells: Cells::filled(size, block),
             spawn: Vec3::ZERO,
             arrivals: Arrivals::default(),
             has_sky: false,
@@ -83,63 +83,56 @@ impl Level {
             containers: Vec::new(),
             lake: None,
             shapes: Vec::new(),
+            scattered: Scattered::new(size),
             hulls: Vec::new(),
             uprights: Uprights::new(size),
         }
     }
 
     pub fn size(&self) -> Cell {
-        self.size
+        self.cells.size()
     }
 
     pub fn is_inside(&self, cell: Cell) -> bool {
-        self.index(cell).is_some()
-    }
-
-    fn index(&self, [x, y, z]: Cell) -> Option<usize> {
-        let [sx, sy, sz] = self.size;
-        let inside = (0..sx).contains(&x) && (0..sy).contains(&y) && (0..sz).contains(&z);
-        inside.then(|| ((y * sz + z) * sx + x) as usize)
+        self.cells.is_inside(cell)
     }
 
     /// The block in a cell. Around the level there is solid concrete, but for the sky and for
     /// land that goes on.
     pub fn block(&self, cell: Cell) -> Block {
-        self.index(cell).map_or_else(
-            || match cell {
-                _ if self.is_sky(cell) => Block::Air,
-                [x, y, z] if self.goes_on && y >= 0 => {
-                    let [sx, _, sz] = self.size;
-                    self.block([x.clamp(0, sx - 1), y, z.clamp(0, sz - 1)])
-                }
-                _ => Block::Concrete,
-            },
-            |i| self.blocks[i],
-        )
+        self.cells.get(cell).unwrap_or_else(|| match cell {
+            _ if self.is_sky(cell) => Block::Air,
+            [x, y, z] if self.goes_on && y >= 0 => {
+                let [sx, _, sz] = self.size();
+                self.block([x.clamp(0, sx - 1), y, z.clamp(0, sz - 1)])
+            }
+            _ => Block::Concrete,
+        })
     }
 
     /// Whether a cell is so far out on the land around it that nothing there matters.
     pub(super) fn is_beyond(&self, [x, _, z]: Cell) -> bool {
-        let [sx, _, sz] = self.size;
+        let [sx, _, sz] = self.size();
         let out = |n: i32, size: i32| (-n).max(n - size) > BEYOND;
         self.goes_on && (out(x, sx) || out(z, sz))
     }
 
     /// Whether there is only sky from here on up.
     pub fn is_sky(&self, cell: Cell) -> bool {
-        self.has_sky && cell[1] >= self.size[1]
+        self.has_sky && cell[1] >= self.size()[1]
     }
 
     /// Put a tree where nothing else is.
     pub fn plant(&mut self, tree: Tree) {
         for (cell, block) in tree.blocks() {
-            if let Some(i) = self.index(cell)
-                && self.blocks[i] == Block::Air
-            {
-                self.blocks[i] = block;
+            if self.cells.get(cell) == Some(Block::Air) {
+                self.cells.set(cell, block);
             }
         }
-        self.shapes.push(Shape::of(&tree));
+        let shape = Shape::of(&tree);
+        let (middle, wide) = shape.around();
+        self.scattered.add(self.shapes.len() as u16, middle, wide);
+        self.shapes.push(shape);
         for one in tree.uprights() {
             self.uprights.add(one);
         }
@@ -192,20 +185,44 @@ impl Level {
     /// # Panics
     /// If the cell is outside the level.
     pub fn set(&mut self, cell: Cell, block: Block) {
-        let index = self.index(cell);
-        self.blocks[index.unwrap_or_else(|| panic!("{cell:?} is outside the level"))] = block;
+        assert!(self.cells.set(cell, block), "{cell:?} is outside the level");
     }
 
     /// Fill the cells from `low` up to, but not including, `high`.
+    ///
+    /// # Panics
+    /// If any is outside the level.
     pub fn fill(&mut self, low: Cell, high: Cell, block: Block) {
-        for cell in cells(low, high) {
-            self.set(cell, block);
-        }
+        let is_none = (0..3).any(|axis| low[axis] >= high[axis]);
+        let is_inside = self.is_inside(low) && self.is_inside(high.map(|n| n - 1));
+        assert!(
+            is_none || is_inside,
+            "{low:?} to {high:?} is outside the level"
+        );
+        self.cells.fill(low, high, block);
     }
 
     /// Every cell and what is in it.
     pub fn blocks(&self) -> impl Iterator<Item = (Cell, Block)> + '_ {
-        cells([0; 3], self.size).map(|cell| (cell, self.block(cell)))
+        cells([0; 3], self.size()).map(|cell| (cell, self.block(cell)))
+    }
+
+    /// The same without those of large cubes that are nothing but air, in some other order.
+    pub fn filled_blocks(&self) -> impl Iterator<Item = (Cell, Block)> + '_ {
+        let cubes = self.cells.cubes();
+        let cubes = cubes.filter(|(_, _, same)| *same != Some(Block::Air));
+        cubes.flat_map(|(low, end, _)| cells(low, end).map(|cell| (cell, self.block(cell))))
+    }
+
+    /// What is in the cube that begins at a cell, if that is the same all over.
+    pub fn same(&self, corner: Cell) -> Option<Block> {
+        self.cells.same(corner)
+    }
+
+    /// Cubes of cells from their lowest up to their end, and what is in each if that is the same
+    /// all over.
+    pub fn cubes(&self) -> impl Iterator<Item = (Cell, Cell, Option<Block>)> + '_ {
+        self.cells.cubes()
     }
 }
 

@@ -1,167 +1,215 @@
-use super::ground::{FENCE, cuts};
+use std::sync::OnceLock;
+
+use super::ground::{FENCE, is_within};
+use super::lay::*;
 use super::*;
 use crate::level::Paths;
 use crate::player::{BODY, EYE_HEIGHT};
 use crate::utils::angle::Turn;
 
-const SEEDS: u64 = 3;
+/// One of them, as each takes a while.
+fn one() -> &'static Level {
+    static ONE: OnceLock<Level> = OnceLock::new();
+    ONE.get_or_init(|| moor(1))
+}
+
+fn land() -> &'static Ground {
+    static LAND: OnceLock<Ground> = OnceLock::new();
+    LAND.get_or_init(Ground::new)
+}
+
+fn stand(spot: Spot) -> Vec3 {
+    land().stand(cell(spot))
+}
 
 fn eye(at: Vec3) -> Vec3 {
     at + Vec3::new(0.0, EYE_HEIGHT, 0.0)
 }
 
+fn high(spot: Spot) -> f32 {
+    land().high(cell(spot)) as f32 * BLOCK_SIZE
+}
+
 #[test]
 fn it_is_the_same_for_a_seed_and_different_for_others() {
     // Never written out: they are too long for that.
-    let (one, other) = (moor(1), moor(2));
-    assert!(one == moor(1));
-    assert!(one != other);
+    let (one, other) = (one(), moor(2));
+    assert!(*one == moor(1));
+    assert!(*one != other);
     assert_eq!(one.cars, other.cars, "the cars never move");
-    assert_eq!(one.spawn, other.spawn);
+    assert_ne!(one.spawn, other.spawn, "one starts at another gate");
     let chests = |level: &Level| {
         let all = level.containers.iter().map(|one| one.at());
         all.collect::<Vec<_>>()
     };
-    assert_ne!(chests(&one), chests(&other));
+    assert_ne!(chests(one), chests(&other));
 }
 
-/// It is larger than any other, and goes up and down.
 #[test]
 fn it_is_vast_and_not_flat() {
-    let ground = Ground::new();
-    let within = |spot: Spot| ground.high(cell(spot)) as f32 * BLOCK_SIZE;
-    for top in [CAIRN, MAST, TOR] {
-        assert!(within(top) > 16.0, "{top:?}: {}", within(top));
+    for top in CAIRNS.into_iter().chain([MAST]).chain(TORS) {
+        assert!(high(top) > 16.0, "{top:?}: {}", high(top));
     }
-    assert!(within([121.0, 78.0]) < 13.0, "the lane");
-    assert!(within([60.0, 137.0]) < 7.0, "the valley");
+    assert!(high(MAST) > 40.0, "the mast: {}", high(MAST));
+    assert!(high(TOWN) < 14.0, "the town: {}", high(TOWN));
 }
 
 /// Everything on the ground inside the fence, and every place where something is.
 #[test]
 fn all_of_it_can_be_reached_and_nobody_gets_out() {
-    for seed in 0..SEEDS {
-        let level = moor(seed);
-        assert!(!BODY.is_stuck(&level, level.spawn), "seed {seed}");
-        assert!(BODY.is_held(&level, level.spawn), "seed {seed}");
-        let mut paths = Paths::new(&level, BODY);
+    for seed in [1, 2] {
+        let level = if seed == 1 { one() } else { &moor(seed) };
+        assert!(!BODY.is_stuck(level, level.spawn), "seed {seed}");
+        assert!(BODY.is_held(level, level.spawn), "seed {seed}");
+        let paths = Paths::new(level, BODY);
         let edge = FENCE as f32 * BLOCK_SIZE;
         let [wide, _, long] = SIZE.map(|n| n as f32 * BLOCK_SIZE);
-        for at in paths.places() {
+        let places: Vec<Vec3> = paths.places().collect();
+        for at in &places {
             let is_in = (edge..wide - edge).contains(&at.x) && (edge..long - edge).contains(&at.z);
             assert!(is_in, "seed {seed}: got out to {at:?}");
         }
-        let places = paths.places().count();
-        assert!(places > 120_000, "seed {seed}: {places}");
-        for spot in [
-            GATE, SHELTER, BUTTS, CAIRN, MAST, VILLAGE, FOLD, TOR, BUNKERS[0], BUNKERS[1],
-            BUNKERS[2],
-        ] {
-            let ground = Ground::new();
-            let at = ground.stand(cell(spot));
-            assert!(paths.stands(at, 3.0).is_some(), "seed {seed}: {spot:?}");
+        assert!(places.len() > 1_500_000, "seed {seed}: {}", places.len());
+        let spots = GATES.into_iter().chain([TOWN, VILLAGE, SHELTER, BUTTS]);
+        let spots = spots.chain(CAIRNS).chain([MAST]).chain(TORS).chain(FOLDS);
+        for spot in spots.chain(BUNKERS.map(|(spot, _)| spot)) {
+            let at = paths.stands(stand(spot), 4.0);
+            assert!(at.is_some(), "seed {seed}: {spot:?}");
         }
         for at in &level.arrivals.places {
-            assert!(!BODY.is_stuck(&level, *at), "seed {seed}: {at:?}");
-            let far = paths.far(&level, *at, level.spawn);
-            assert!(far.is_some(), "seed {seed}: {at:?}");
+            assert!(!BODY.is_stuck(level, *at), "seed {seed}: {at:?}");
+            assert!(paths.stands(*at, 0.6).is_some(), "seed {seed}: {at:?}");
         }
-        assert!(level.arrivals.places.len() > 40, "seed {seed}");
+        assert!(level.arrivals.places.len() > 600, "seed {seed}");
         for one in &level.containers {
-            let mut all = paths.places();
-            let is_near = all.any(|at| one.away(at).is_some_and(|away| away < 1.2));
+            let is_near = places
+                .iter()
+                .any(|at| one.away(*at).is_some_and(|away| away < 1.2));
             assert!(is_near, "seed {seed}: {} at {:?}", one.kind, one.at());
         }
         let count = |kind| {
             let all = level.containers.iter();
             all.filter(|one| one.kind == kind).count()
         };
-        assert_eq!((count("chest"), count("gun_case")), (13, 5), "seed {seed}");
+        assert_eq!((count("chest"), count("gun_case")), (28, 10), "seed {seed}");
+        assert!(count("locker") >= 5 && count("shelf") >= 6, "seed {seed}");
     }
 }
 
-/// Whoever is in a dug way is not seen from beside it, and gets along it from end to end.
+/// Whoever goes from one gate to the next, or into the town, finds a way that is not much longer
+/// than the road.
 #[test]
-fn the_dug_ways_are_deep_and_lead_through() {
-    let level = moor(1);
-    let ground = Ground::new();
-    let mut paths = Paths::new(&level, BODY);
-    for cut in cuts() {
-        let ends = [cut[0], cut[cut.len() - 1]].map(|spot| ground.stand(cell(spot)));
-        let straight = (ends[0] - ends[1]).length();
-        let far = paths.far(&level, ends[0], ends[1]);
+fn one_gets_from_everywhere_to_everywhere() {
+    let level = one();
+    let mut paths = Paths::new(level, BODY);
+    let ends = [
+        GATES[0], GATES[1], GATES[2], GATES[3], TOWN, MAST, CAIRNS[1],
+    ];
+    for from in ends {
+        for to in ends {
+            let (from, to) = (stand(from), stand(to));
+            let [from, to] = [from, to].map(|at| paths.stands(at, 4.0).unwrap_or(at));
+            let far = paths.far(level, from, to);
+            let straight = (from - to).length();
+            assert!(
+                far.is_some_and(|far| far < straight * 1.7 + 12.0),
+                "{from:?} to {to:?}: {far:?} for {straight}"
+            );
+        }
+    }
+}
+
+#[test]
+fn one_gets_into_the_rooms_of_the_town_and_onto_its_roofs() {
+    let level = one();
+    let paths = Paths::new(level, BODY);
+    let [x, z] = TOWN;
+    let y = high(TOWN);
+    // In the hall of the station, on its upper floor, on its roof, in the grocery and its store.
+    for (dx, dz, up) in [
+        (-18.0, -9.0, 0.0),
+        (-26.0, -9.0, 3.5),
+        (-24.0, -14.0, 7.0),
+        (16.0, -9.5, 0.0),
+        (11.0, -18.0, 0.0),
+        (16.0, -14.0, 4.0),
+        (9.0, 13.5, 3.0),
+    ] {
+        let at = Vec3::new(x + dx, y + up, z + dz);
+        let stands = paths.stands(at, 1.6);
         assert!(
-            far.is_some_and(|far| far < straight * 1.4),
-            "{cut:?}: {far:?}"
+            stands.is_some_and(|stands| (stands.y - at.y).abs() < 0.3),
+            "{at:?}: {stands:?}"
         );
     }
 }
 
-/// From no place one can see most of the others, not even from the tops.
+/// Whoever is in a dug way gets along it from end to end.
 #[test]
-fn nobody_sees_all_of_it() {
-    let level = moor(1);
-    let paths = Paths::new(&level, BODY);
-    let all: Vec<Vec3> = paths.places().step_by(331).collect();
-    let mut most: (f32, Vec3) = (0.0, Vec3::ZERO);
-    let mut shares = Vec::new();
-    let tops = [CAIRN, MAST, TOR, BUNKERS[2], [166.0, 102.0], [92.0, 114.0]];
-    let tops = tops.map(|spot| paths.stands(Ground::new().stand(cell(spot)), 4.0));
-    for from in tops
-        .into_iter()
-        .flatten()
-        .chain(all.iter().copied().step_by(7))
-    {
-        let seen = all
-            .iter()
-            .filter(|to| level.is_seen(eye(from), eye(**to)))
-            .count();
-        let share = seen as f32 / all.len() as f32;
-        shares.push(share);
-        if share > most.0 {
-            most = (share, from);
+fn the_dug_ways_lead_through() {
+    let level = one();
+    let mut paths = Paths::new(level, BODY);
+    for cut in CUTS {
+        for two in cut.windows(2) {
+            let ends = [two[0], two[1]].map(stand);
+            let straight = (ends[0] - ends[1]).length();
+            let far = paths.far(level, ends[0], ends[1]);
+            assert!(
+                far.is_some_and(|far| far < straight * 1.4),
+                "{two:?}: {far:?}"
+            );
         }
     }
-    shares.sort_by(f32::total_cmp);
-    println!("in the middle {:.0}%", shares[shares.len() / 2] * 100.0);
-    println!("at most {:.0}% from {:?}", most.0 * 100.0, most.1);
-    assert!(most.0 < 0.55, "{most:?}");
-    // And yet there are long lines of sight.
-    let ground = Ground::new();
-    let ends = |z: f32| [[38.0, z], [200.0, z]].map(|spot| eye(ground.stand(cell(spot))));
-    let lines = (67..90).filter(|z| {
-        let [from, to] = ends(*z as f32);
-        level.is_open(from, to)
-    });
-    let lines: Vec<i32> = lines.collect();
-    println!("along the lane at {lines:?}");
-    assert!(lines.len() >= 4, "along the lane at {lines:?}");
+}
+
+/// From no place one can see most of the others, not even from the tops, and yet there are long
+/// lines of sight, and tops that face each other.
+#[test]
+fn one_sees_far_and_never_all_of_it() {
+    let level = one();
+    let paths = Paths::new(level, BODY);
+    let all: Vec<Vec3> = paths.places().step_by(1933).collect();
+    let tops = CAIRNS.into_iter().chain([MAST]).chain(TORS);
+    let tops: Vec<Vec3> = tops
+        .filter_map(|spot| paths.stands(stand(spot), 5.0))
+        .collect();
+    let mut furthest = 0.0f32;
+    for from in tops.iter().chain(all.iter().step_by(23)) {
+        let seen = all.iter().filter(|to| level.is_seen(eye(*from), eye(**to)));
+        let far: Vec<f32> = seen.map(|to| (*to - *from).length()).collect();
+        let share = far.len() as f32 / all.len() as f32;
+        assert!(share < 0.5, "{share} from {from:?}");
+        furthest = far.into_iter().fold(furthest, f32::max);
+    }
+    assert!(furthest > 350.0, "{furthest}");
 }
 
 /// Pushing on wherever one happens to look, and jumping: nobody gets stuck, falls through the
 /// ground or gets over the fence.
 #[test]
 fn nobody_gets_stuck_or_falls_through() {
-    let level = moor(3);
+    let level = one();
     let mut rng = Rng::new(5);
-    for &start in &level.arrivals.places {
+    let town = stand(TOWN);
+    let from = level.arrivals.places.iter().copied();
+    for start in from.chain(std::iter::repeat_n(town, 60)) {
         let mut at = start;
-        for _ in 0..40 {
+        for _ in 0..24 {
             let (sin, cos) = Turn(rng.below(65536) as u16).sin_cos();
             let jumps = rng.below(3) == 0;
             for step in 0..50 {
                 for (axis, way) in [(0, sin), (2, cos)] {
-                    (at, _) = BODY.stride(&level, at, axis, way * 0.09);
+                    (at, _) = BODY.stride(level, at, axis, way * 0.09);
                 }
                 if jumps && step % 20 < 8 {
-                    (at, _) = BODY.slide(&level, at, 1, 0.1);
-                } else if !BODY.is_held(&level, at) {
-                    (at, _) = BODY.slide(&level, at, 1, -0.08);
+                    (at, _) = BODY.slide(level, at, 1, 0.1);
+                } else if !BODY.is_held(level, at) {
+                    (at, _) = BODY.slide(level, at, 1, -0.08);
                 }
-                assert!(!BODY.is_stuck(&level, at), "stuck at {at:?}");
+                assert!(!BODY.is_stuck(level, at), "stuck at {at:?}");
                 assert!(at.y >= STREAM as f32 * BLOCK_SIZE - 0.01, "fell to {at:?}");
                 let column = [at.x, at.z].map(|n| (n / BLOCK_SIZE) as i32);
-                assert!(ground::is_within(column), "got out to {at:?}");
+                assert!(is_within(column), "got out to {at:?}");
             }
         }
     }
@@ -169,7 +217,7 @@ fn nobody_gets_stuck_or_falls_through() {
 
 #[test]
 fn the_cars_stand_on_the_ground() {
-    let level = moor(0);
+    let level = one();
     for car in &level.cars {
         for part in car.uprights() {
             for (x, z) in [(0.0, 0.0), (0.4, 0.4), (-0.4, -0.4)] {
@@ -185,8 +233,7 @@ fn the_cars_stand_on_the_ground() {
 /// A shot that leaves the moor does not leave a mark in the air.
 #[test]
 fn a_shot_over_the_fence_hits_nothing() {
-    let level = moor(1);
-    let from = eye(Ground::new().stand(cell([64.0, 24.0])));
-    let hit = level.first_hit(from, Vec3::new(0.02, 0.05, -1.0).normalized());
+    let from = eye(stand([64.0, 24.0]));
+    let hit = one().first_hit(from, Vec3::new(0.02, 0.09, -1.0).normalized());
     assert!(!hit.block.is_solid(), "{hit:?}");
 }

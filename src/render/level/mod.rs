@@ -10,9 +10,11 @@ mod outdoors;
 mod shown;
 
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 use std::thread;
 
 use anyhow::Result;
+use backup_sim::level::cells::CUBE;
 use backup_sim::level::{BLOCK_SIZE, Car, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager};
@@ -22,6 +24,7 @@ pub use marks::Marks;
 use material::Material;
 use meshes::{Meshes, tiles};
 pub use outdoors::Sky;
+use outdoors::land::{self, Near};
 use shown::Chunk;
 pub use shown::{Shown, Sight};
 
@@ -32,8 +35,8 @@ use super::voxel::{Tile, node};
 /// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
 /// meshes.
 const CHUNK: i32 = 16;
-/// The same for a level that is longer than so many blocks: from afar one sees so many of them.
-const LARGE_CHUNK: i32 = 32;
+/// In a level that is longer than so many blocks one sees so many of them that they are as wide as
+/// the squares of its ground, and as high as all of it.
 const LARGE: i32 = 300;
 const THREADS: usize = 8;
 
@@ -46,11 +49,28 @@ pub struct Building {
     mesh: usize,
     first_car: usize,
     lamps: Vec<Vec3>,
+    /// The squares of a large level as they are seen from afar, which come first, and those where
+    /// one begins as they are.
+    squares: Vec<[i32; 2]>,
+    near: Vec<([i32; 2], Meshes)>,
 }
 
 impl Building {
     pub fn new(level: &Level, lights: &Lights) -> Result<Self> {
-        let mut parts: VecDeque<_> = all(level, lights).into_iter().map(|(_, one)| one).collect();
+        let (mut squares, mut near) = (Vec::new(), Vec::new());
+        let mut parts = VecDeque::new();
+        if is_large(level.size()) {
+            squares = land::squares(level);
+            parts.extend(each(&squares, |square| {
+                let mut meshes = Meshes::default();
+                land::far::add(&mut meshes, level, lights, square);
+                meshes
+            }));
+            let first = land::near::first(level, level.spawn);
+            let made = each(&first, |square| land::near::square(level, lights, square));
+            near = first.into_iter().zip(made).collect();
+        }
+        parts.extend(all(level, lights));
         parts.extend(outdoors::beyond(level, lights));
         parts.extend(outdoors::around(level, lights));
         let first_car = parts.len();
@@ -61,7 +81,33 @@ impl Building {
             mesh: 0,
             first_car,
             lamps: light::dying(level),
+            squares,
+            near,
         })
+    }
+
+    /// Let the ground around whoever looks be drawn as it is from now on, in a large level. All parts
+    /// have to be added before that.
+    pub fn follow(
+        &mut self,
+        name: &str,
+        shown: &mut Shown,
+        (level, lights): (&Level, &Arc<Lights>),
+        camera: &Camera3D,
+        shader: &WorldShader,
+        manager: &Manager,
+    ) -> Result<()> {
+        if self.squares.is_empty() {
+            return Ok(());
+        }
+        let level = Arc::new(level.clone());
+        let mut near = Near::new(name, level, lights.clone(), camera, shader, manager)?;
+        for (square, meshes) in self.near.drain(..) {
+            near.put(square, meshes, manager)?;
+        }
+        shown.land = Some((near, std::mem::take(&mut self.squares)));
+        shown.leave_out_what_is_near();
+        Ok(())
     }
 
     /// How many chunks are left.
@@ -127,6 +173,7 @@ impl Building {
             middle: low.lerp(high, 0.5),
             reach: (high - low).length() / 2.0,
             is_shown: true,
+            is_near: false,
         });
         Ok(())
     }
@@ -149,51 +196,83 @@ pub fn show(
     Ok(shown)
 }
 
-fn chunk_of(size: Cell) -> i32 {
-    match size[0].max(size[2]) > LARGE {
-        true => LARGE_CHUNK,
-        false => CHUNK,
+fn is_large(size: Cell) -> bool {
+    size[0].max(size[2]) > LARGE
+}
+
+/// How large the chunks of a level of this size are.
+fn chunk_of(size: Cell) -> Cell {
+    match is_large(size) {
+        true => [land::SQUARE, size[1], land::SQUARE],
+        false => [CHUNK; 3],
     }
 }
 
 fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
-    let steps = move |axis: usize| (0..size[axis]).step_by(chunk_of(size) as usize);
+    let steps = move |axis: usize| (0..size[axis]).step_by(chunk_of(size)[axis] as usize);
     steps(0).flat_map(move |x| steps(1).flat_map(move |y| steps(2).map(move |z| [x, y, z])))
 }
 
-/// The meshes of all chunks that have any. Several threads work them out.
-fn all(level: &Level, lights: &Lights) -> Vec<(Cell, Meshes)> {
-    let corners: Vec<Cell> = chunks(level.size()).collect();
-    let each = corners.len().div_ceil(THREADS).max(1);
-    let mut all: Vec<_> = thread::scope(|scope| {
-        let work = |corners: &'_ [Cell]| {
-            let corners = corners.to_vec();
-            scope.spawn(move || {
-                let made = corners
-                    .into_iter()
-                    .map(|low| (low, chunk(level, lights, low)));
-                made.collect::<Vec<_>>()
-            })
-        };
-        let working: Vec<_> = corners.chunks(each).map(work).collect();
+/// Work something out for each of these. Several threads do that, and it comes back in order.
+fn each<A: Copy + Sync, B: Send>(of: &[A], work: impl Fn(A) -> B + Sync) -> Vec<B> {
+    let work = &work;
+    // Those beside each other take about as long, so every thread gets some from everywhere.
+    let threads = THREADS.min(of.len()).max(1);
+    let mut parts: Vec<_> = thread::scope(|scope| {
+        let some = |i: usize| of.iter().skip(i).step_by(threads);
+        let working: Vec<_> = (0..threads)
+            .map(|i| scope.spawn(move || some(i).map(|one| work(*one)).collect::<Vec<B>>()))
+            .collect();
         let done = working.into_iter().map(|one| one.join());
         // A panic there is one here too.
-        done.flat_map(|part| part.unwrap_or_else(|why| std::panic::resume_unwind(why)))
+        done.map(|part| part.unwrap_or_else(|why| std::panic::resume_unwind(why)))
+            .map(Vec::into_iter)
             .collect()
     });
-    all.retain(|(_, meshes)| !meshes.0.is_empty());
+    let turns = (0..of.len()).map(|i| i % threads);
+    turns.filter_map(|turn| parts[turn].next()).collect()
+}
+
+/// The meshes of all chunks that have any.
+fn all(level: &Level, lights: &Lights) -> Vec<Meshes> {
+    let corners: Vec<Cell> = chunks(level.size()).collect();
+    let mut all = each(&corners, |low| chunk(level, lights, low));
+    all.retain(|meshes| !meshes.0.is_empty());
     all
 }
+
+/// How high the lowest and the highest of the blocks in a chunk are that are drawn as such.
+fn rows(level: &Level, low: Cell, end: Cell) -> Option<[i32; 2]> {
+    let steps = |axis: usize| (low[axis]..end[axis]).step_by(CUBE as usize);
+    let cubes = steps(1).flat_map(|y| steps(2).flat_map(move |z| steps(0).map(move |x| [x, y, z])));
+    let is_drawn = |block| Material::of(block).is_some();
+    let full = cubes.filter(|corner| match level.same(*corner) {
+        Some(block) => is_drawn(block),
+        None => (0..CUBE * CUBE * CUBE).any(|i| {
+            let [x, y, z] = [i % CUBE, i / CUBE % CUBE, i / CUBE / CUBE];
+            is_drawn(level.block([corner[0] + x, corner[1] + y, corner[2] + z]))
+        }),
+    });
+    let ends = full.map(|corner| [corner[1], (corner[1] + CUBE).min(end[1])]);
+    ends.reduce(|all, one| [all[0].min(one[0]), all[1].max(one[1])])
+}
+
 /// The light at each corner and normal so far, as mostly four tiles share one.
 type Lit = HashMap<(Cell, Cell), [f32; 3]>;
 
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let long = chunk_of(level.size());
-    let high = std::array::from_fn(|axis| (low[axis] + long).min(level.size()[axis]));
+    let mut high: Cell =
+        std::array::from_fn(|axis| (low[axis] + long[axis]).min(level.size()[axis]));
     let mut meshes = Meshes::default();
     let mut lit = Lit::new();
     let cars = cars::near(level, low, high);
-    for tile in tiles(low, high, |cell| Material::of(level.block(cell))) {
+    let mut from = low;
+    if is_large(level.size()) {
+        // Most of it is only air, and ground that is drawn by something else.
+        [from[1], high[1]] = rows(level, low, high).unwrap_or([0; 2]);
+    }
+    for tile in tiles(from, high, |cell| Material::of(level.block(cell))) {
         push(&mut meshes, &tile, &cars, lights, &mut lit);
     }
     if level.has_sky && low[1] == 0 {
@@ -297,5 +376,61 @@ mod tests {
             meshes < 700 && tiles < 60_000,
             "{meshes} meshes, {tiles} tiles"
         );
+    }
+}
+
+#[cfg(test)]
+mod counting {
+    use super::*;
+    /// How much there is to draw, to look at by hand.
+    #[test]
+    #[ignore = "it only prints"]
+    fn what_is_there_to_draw() {
+        for (name, level) in [
+            ("dam", backup_sim::level::rooms::dam(3)),
+            ("moor", backup_sim::level::rooms::moor(3)),
+        ] {
+            let since = std::time::Instant::now();
+            let air = &crate::content::maps::open()
+                .unwrap()
+                .iter()
+                .find(|m| m.id == name)
+                .unwrap()
+                .air;
+            let lights = Lights::of(&level, air);
+            println!("{name}: lights {:?}", since.elapsed());
+            let since = std::time::Instant::now();
+            let b = Building::new(&level, &lights).unwrap();
+            println!("building {:?}", since.elapsed());
+            let count = |parts: &mut dyn Iterator<Item = &Meshes>| {
+                let (mut p, mut m, mut v, mut i) = (0, 0, 0, 0);
+                for one in parts {
+                    p += 1;
+                    for (_, a) in &one.0 {
+                        m += 1;
+                        v += a.vertices.len() / 3;
+                        i += a.indices.len() / 3;
+                    }
+                }
+                format!("{p} parts, {m} meshes, {v} corners, {i} triangles")
+            };
+            let n = b.squares.len();
+            println!("far: {}", count(&mut b.parts.iter().take(n)));
+            println!("else: {}", count(&mut b.parts.iter().skip(n)));
+            println!("near: {}", count(&mut b.near.iter().map(|(_, m)| m)));
+            println!(
+                "most in one near square: {:?}",
+                b.near.iter().map(|(_, m)| m.0.len()).max()
+            );
+            let mut by: std::collections::BTreeMap<String, (usize, usize)> = Default::default();
+            for one in b.parts.iter() {
+                for (k, a) in &one.0 {
+                    let e = by.entry(format!("{k:?}")).or_default();
+                    e.0 += 1;
+                    e.1 += a.indices.len() / 3;
+                }
+            }
+            println!("{by:?}");
+        }
     }
 }

@@ -1,7 +1,8 @@
 //! Houses of boards that nobody ever lived in, to practise in, along one street. And the fold: a
 //! ring of stones where there used to be sheep.
 
-use super::{FOLD, Land, VILLAGE, cell};
+use super::lay::{FOLDS, VILLAGE};
+use super::{Land, Spot, cell};
 use crate::level::Block;
 
 /// Each house from the middle of the village on, in blocks: along x and z, its size, and whether
@@ -35,7 +36,7 @@ pub fn build(land: &mut Land) {
         land.take([x, z], [wide, deep]);
     }
     land.keep(VILLAGE, 16.0);
-    fold(land);
+    FOLDS.into_iter().for_each(|spot| fold(land, spot));
 }
 
 /// A front to the street with a door and windows, and a way out at the back.
@@ -84,9 +85,9 @@ fn house(
     land.take([x - 1, z - 1], [wide + 2, deep + 2]);
 }
 
-fn fold(land: &mut Land) {
+fn fold(land: &mut Land, spot: Spot) {
     let size = 18;
-    let [x, y, z] = land.corner(FOLD, [size; 2]);
+    let [x, y, z] = land.corner(spot, [size; 2]);
     let [to_x, to_z] = [x + size, z + size];
     let level = &mut land.level;
     for (low, high) in [

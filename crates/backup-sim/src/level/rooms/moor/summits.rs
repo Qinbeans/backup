@@ -1,20 +1,21 @@
-//! What stands on the three tops, to be seen from all around.
+//! What stands on the tops, to be seen from all around.
 
-use super::{CAIRN, Land, MAST, TOR, cell};
+use super::lay::{CAIRNS, MAST, TORS};
+use super::{Land, Spot, cell};
 use crate::level::Block;
 
 /// How high the mast is, in blocks.
 const MAST_HIGH: i32 = 26;
 
 pub fn build(land: &mut Land) {
-    cairn(land);
+    CAIRNS.into_iter().for_each(|spot| cairn(land, spot));
     mast(land);
-    tor(land);
+    TORS.into_iter().for_each(|spot| tor(land, spot));
 }
 
 /// Stones that somebody has piled up, and a low wall against the wind.
-fn cairn(land: &mut Land) {
-    let [x, y, z] = land.corner(CAIRN, [5, 5]);
+fn cairn(land: &mut Land, spot: Spot) {
+    let [x, y, z] = land.corner(spot, [5, 5]);
     for (inset, high) in [(0, 2), (1, 4), (2, 6)] {
         let to = [x + 5 - inset, y + high, z + 5 - inset];
         land.level.fill([x + inset, y, z + inset], to, Block::Rock);
@@ -26,7 +27,7 @@ fn cairn(land: &mut Land) {
         land.take([x, z], [wide, deep]);
     }
     land.take([x, z], [5, 5]);
-    land.keep(CAIRN, 6.0);
+    land.keep(spot, 6.0);
 }
 
 /// A mast with a lamp that still comes on now and then, and the hut that belongs to it.
@@ -66,8 +67,8 @@ fn mast(land: &mut Land) {
 }
 
 /// Rocks that stand close together.
-fn tor(land: &mut Land) {
-    let [x, z] = cell(TOR);
+fn tor(land: &mut Land, spot: Spot) {
+    let [x, z] = cell(spot);
     let y = land.ground.high([x, z]);
     for (dx, dz, wide, deep, high) in [
         (-7, -5, 5, 4, 6),
@@ -85,5 +86,5 @@ fn tor(land: &mut Land) {
         );
         land.take([x, z], [wide, deep]);
     }
-    land.keep(TOR, 6.0);
+    land.keep(spot, 6.0);
 }

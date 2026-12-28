@@ -35,6 +35,17 @@ impl Meshes {
         self.room(material).triangle(at, uv, colors);
     }
 
+    /// Add a square, anticlockwise. See [`MeshArrays::square`].
+    pub fn square(
+        &mut self,
+        material: Material,
+        at: [[f32; 3]; 4],
+        uv: [[f32; 2]; 4],
+        colors: [[u8; 3]; 4],
+    ) {
+        self.room(material).square(at, uv, colors);
+    }
+
     /// One of that material that is not full.
     fn room(&mut self, material: Material) -> &mut MeshArrays {
         let mut all = self.0.iter();

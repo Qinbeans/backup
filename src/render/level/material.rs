@@ -35,6 +35,10 @@ pub enum Material {
     Asphalt,
     RoadLine,
     Sand,
+    Brick,
+    Plaster,
+    PoliceSign,
+    GrocerySign,
     /// Voxels, whose colours are not from a picture.
     Painted,
     /// The windows of a car.
@@ -64,6 +68,10 @@ impl Material {
             Block::Planks => Self::Planks,
             Block::Asphalt => Self::Asphalt,
             Block::RoadLine => Self::RoadLine,
+            Block::Brick => Self::Brick,
+            Block::Plaster => Self::Plaster,
+            Block::PoliceSign => Self::PoliceSign,
+            Block::GrocerySign => Self::GrocerySign,
             Block::Earth | Block::Grass | Block::Gravel | Block::Water | Block::Rock => {
                 return None;
             }
@@ -106,6 +114,10 @@ impl Material {
             Self::Asphalt => "asphalt",
             Self::RoadLine => "road_line",
             Self::Sand => "sand",
+            Self::Brick => "brick",
+            Self::Plaster => "plaster",
+            Self::PoliceSign => "police_sign",
+            Self::GrocerySign => "grocery_sign",
             Self::Painted | Self::Pane => return None,
         })
     }
@@ -123,6 +135,8 @@ impl Material {
             Self::SodiumLamp | Self::GreenLamp | Self::DyingLamp | Self::DeadLamp | Self::Stump => {
                 16.0
             }
+            // One sign is 4 m wide, and there are four above each other in the picture.
+            Self::PoliceSign | Self::GrocerySign => 128.0,
             _ => 64.0,
         }
     }

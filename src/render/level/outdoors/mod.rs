@@ -9,35 +9,40 @@ mod fences;
 mod ground;
 #[cfg(test)]
 mod holes;
+pub(super) mod land;
 mod sky;
 mod trees;
 
 use backup_sim::level::Level;
 
 use super::meshes::Meshes;
-use super::{Lights, chunk_of};
+use super::{Lights, chunk_of, is_large};
 pub(super) use around::around;
 pub(super) use beyond::beyond;
 use faces::Faces;
 pub use ground::lift;
 pub use sky::Sky;
 
-/// Add all of it that is in one chunk, from the ground to the sky. `x` and `z` are its lowest.
+/// Add all of it that is in one chunk, from the ground to the sky. `x` and `z` are its lowest. The
+/// ground of a large level is not a part of it.
 pub(super) fn add(meshes: &mut Meshes, level: &Level, lights: &Lights, [x, z]: [i32; 2]) {
     let mut faces = Faces { lights, meshes };
     let [wide, high, long] = level.size();
-    let chunk = chunk_of(level.size());
-    for z in z..(z + chunk).min(long) {
-        for x in x..(x + chunk).min(wide) {
+    let [along_x, _, along_z] = chunk_of(level.size());
+    for z in z..(z + along_z).min(long) {
+        for x in x..(x + along_x).min(wide) {
+            if is_large(level.size()) {
+                continue;
+            }
             for y in 0..high {
                 ground::add(&mut faces, level, [x, y, z]);
                 fences::add(&mut faces, level, [x, y, z]);
             }
         }
     }
-    let mine = |n: i32, from: i32| (from..from + chunk).contains(&n);
+    let mine = |n: i32, from: i32, long: i32| (from..from + long).contains(&n);
     for tree in &level.trees {
-        if mine(tree.foot[0], x) && mine(tree.foot[2], z) {
+        if mine(tree.foot[0], x, along_x) && mine(tree.foot[2], z, along_z) {
             trees::add(&mut faces, tree);
         }
     }

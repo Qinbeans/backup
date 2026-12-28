@@ -1,19 +1,20 @@
-//! A moor in the hills where people used to learn to shoot, with a lane of 180 m for that.
+//! A moor in the hills where people used to learn to shoot: a kilometre from one end to the other.
 //!
 //! ```text
-//!     the cairn ~~~~~ saddle ~~~~~ the mast      a ridge, with a pass in it
-//!  shelter ............ the lane ........... butts
-//!      ~~~~~~ spine ~~~~ pass ~~~~ spine ~~~~~    a lower ridge
-//!   fold ========== stream ===== village =====
-//!      hill             gate            hill
+//!   ~~~~ cairn ~~~~~ saddle ~~~~~ mast ~~~~ saddle ~~~~   the ridge in the north
+//!   gate == the lane ==== knoll ======= houses ==== gate  a valley with a road
+//!     ~~~~~~~ pass ~~~~~~~~~~~~ pass ~~~~~~~~~~~~         the ridge in the middle
+//!   gate ============== stream ======================     a valley with a road and a stream
+//!       knoll       knoll    town          knoll == gate
+//!   ~~~~~~~~~~ cairn ~~~~~ saddle ~~~~~ saddle ~~~~~~~    the ridge in the south
 //! ```
 //!
-//! North is -z, and x goes east. One sees far, but from nowhere all of it: the ridges lie between
-//! the lane, the valley of the stream and the gate. Sunken ways lead along below each open slope,
-//! so that nobody has to cross one.
+//! North is -z, and x goes east. One sees far, but from nowhere all of it: ridges and the spurs that
+//! run down from them lie across every view, and the tops face each other over the valleys. Sunken
+//! ways lead along below each open slope and across, so that nobody has to be seen.
 //!
-//! The land is always the same, with all that people built on it. What grows and lies around, and
-//! in which of the places for them there are chests, comes from the seed.
+//! The land is always the same, with all that people built on it. What grows and lies around, in
+//! which of the places for them there are chests, and where one starts comes from the seed.
 
 mod arrivals;
 mod bunkers;
@@ -21,37 +22,28 @@ mod chests;
 mod fences;
 mod ground;
 mod growing;
+mod lay;
 mod lines;
 mod range;
 mod summits;
+mod town;
 mod village;
 mod wrecks;
 
 use ground::Ground;
+use lay::GATES;
 
 use crate::level::{BLOCK_SIZE, Block, Cell, Level};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// 240 m by 48 m by 192 m.
-const SIZE: Cell = [480, 96, 384];
+/// 1000 m by 64 m by 520 m.
+const SIZE: Cell = [2000, 128, 1040];
 /// How high the water of the stream is, in blocks.
 const STREAM: i32 = 6;
 
 /// A place on the ground, in metres along x and z.
 type Spot = [f32; 2];
-
-/// What is on even ground, and how far around it is even.
-const GATE: Spot = [121.0, 177.0];
-const SHELTER: Spot = [31.0, 78.0];
-const BUTTS: Spot = [207.0, 78.0];
-const CAIRN: Spot = [64.0, 35.0];
-const MAST: Spot = [194.0, 37.0];
-const VILLAGE: Spot = [156.0, 129.0];
-const FOLD: Spot = [66.0, 146.0];
-const TOR: Spot = [184.0, 166.0];
-/// On the saddle of the ridge, on the spine, and on the hill in the south-west.
-const BUNKERS: [Spot; 3] = [[126.0, 38.0], [88.0, 110.5], [52.0, 168.0]];
 
 /// A raid on the moor.
 pub fn moor(seed: u64) -> Level {
@@ -60,11 +52,13 @@ pub fn moor(seed: u64) -> Level {
     range::build(&mut land);
     bunkers::build(&mut land);
     summits::build(&mut land);
+    town::build(&mut land);
     village::build(&mut land);
     crossing(&mut land);
     wrecks::build(&mut land);
-    let [x, z] = GATE;
-    land.keep([x, z + 1.0], 4.0);
+    for gate in GATES {
+        land.keep(gate, 4.0);
+    }
     // What one finds one's way by is always the same.
     growing::boulders(&mut land, &mut Rng::new(0x4d_4f_4f_52));
     let mut rng = Rng::new(seed ^ 0x4d_4f_4f_52);
@@ -73,14 +67,14 @@ pub fn moor(seed: u64) -> Level {
     let Land {
         ground, mut level, ..
     } = land;
-    level.spawn = ground.stand(cell(GATE));
+    level.spawn = ground.stand(cell(GATES[(seed % GATES.len() as u64) as usize]));
     arrivals::build(&mut level, &ground);
     level
 }
 
 /// Where the road goes over the stream: the pipe below it, and low walls beside it.
 fn crossing(land: &mut Land) {
-    let ([x, z], y) = (cell([121.8, 146.0]), STREAM);
+    let ([x, z], y) = (cell([518.0, 316.0]), STREAM);
     for (from, side) in [(x - 6, -1), (x + 5, 1)] {
         let mouth = [from, y, z - 2];
         land.level
@@ -142,7 +136,7 @@ impl Land {
                 .all(|x| ground::is_within([x, z]) && !self.taken[(z * SIZE[0] + x) as usize])
         });
         free && kept.all(|(at, around)| between(*at, spot) > around + half)
-            && !self.ground.is_way(spot, half + 0.6)
+            && !self.ground.is_way(cell(spot), half + 0.6)
     }
 
     /// How high the ground is if it is even there.

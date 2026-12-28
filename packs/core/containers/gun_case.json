@@ -1,0 +1,27 @@
+{
+  "_": "See car.json for what everything means. They lie where whoever goes there is seen from afar, and are worth it.",
+  "id": "gun_case",
+  "says": "In the gun case",
+  "full": 100,
+  "things": [
+    {"item": "core:5_56_green_tip", "loot": 50, "count": [20, 40]},
+    {"item": "core:5_56_armour_piercing", "loot": 30, "count": [10, 30]},
+    {"item": "core:300_blk_copper", "loot": 22, "count": [10, 20]},
+    {"item": "core:stanag_magazine", "loot": 45},
+    {"item": "core:scalawag_leap", "loot": 24},
+    {"item": "core:bodger_mount", "loot": 18},
+    {"item": "core:nosebleed_mount", "loot": 12},
+    {"item": "core:maelstrom_hit_eagle", "loot": 11},
+    {"item": "core:maelstrom_rasor", "loot": 9},
+    {"item": "core:maelstrom_sparq", "loot": 12},
+    {"item": "core:mk16_barrel", "loot": 9},
+    {"item": "core:dna_long_barrel", "loot": 9},
+    {"item": "core:sandbag_can", "loot": 6},
+    {"item": "core:shurfire_hush", "loot": 6},
+    {"item": "core:jaymack_brake", "loot": 8},
+    {"item": "core:mission_thirst_stock", "loot": 8},
+    {"item": "core:mk16", "loot": 5},
+    {"item": "core:mk4", "loot": 4},
+    {"item": "core:canis", "loot": 3}
+  ]
+}

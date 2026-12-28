@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
@@ -169,7 +170,7 @@ pub struct Setup {
 pub struct Prepared {
     pub raid: Raid,
     pub building: Building,
-    pub lights: Lights,
+    pub lights: Arc<Lights>,
     pub air: Air,
     pub kit: Kit,
     pub cast: Option<Cast>,
@@ -356,7 +357,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         raid = raid.with_hurt_enemies(limb, left);
     }
 
-    let lights = Lights::of(raid.level(), &air);
+    let lights = Arc::new(Lights::of(raid.level(), &air));
     Ok(Prepared {
         building: Building::new(raid.level(), &lights)?,
         lights,
@@ -565,7 +566,7 @@ struct Playing {
     /// Seconds since the player went through the portal.
     gone: Option<f32>,
     pointer: (f32, f32),
-    lights: Lights,
+    lights: Arc<Lights>,
     camera: Camera3D,
     hands: Hands,
     sounds: Sounds,
@@ -1315,6 +1316,9 @@ impl Playing {
             picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
             look.fog_range[1],
         );
+        if let Err(error) = self.shown.follow(eye, &self.stage.manager) {
+            tracing::warn!(event = events::GROUND_MISSING, error = %format!("{error:#}"));
+        }
         self.shown.see(&sight);
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();

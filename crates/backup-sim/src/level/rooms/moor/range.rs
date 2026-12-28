@@ -1,22 +1,23 @@
 //! The lane: a shelter to shoot from at its west end, the butts at its east end, and between them
 //! boards to shoot at and posts that say how far it is.
 
-use super::{BUTTS, Land, SHELTER, Spot, cell};
+use super::lay::{BUTTS, SHELTER};
+use super::{Land, Spot, cell};
 use crate::level::{Block, Cell};
 
 /// From here distances are counted, along x in metres.
-const LINE: f32 = 34.0;
+const LINE: f32 = 215.0;
 /// How far out there are posts, in metres. They have one stripe for each fifty.
 const FAR: [i32; 3] = [50, 100, 150];
-const POSTS: [f32; 2] = [71.0, 88.5];
+const POSTS: [f32; 2] = [133.0, 150.5];
 const BOARDS: [Spot; 7] = [
-    [58.0, 74.0],
-    [59.5, 82.0],
-    [84.5, 79.0],
-    [109.0, 73.0],
-    [134.5, 78.0],
-    [160.0, 82.0],
-    [184.5, 75.0],
+    [239.0, 136.0],
+    [240.5, 144.0],
+    [265.5, 141.0],
+    [290.0, 135.0],
+    [315.5, 140.0],
+    [341.0, 144.0],
+    [365.5, 137.0],
 ];
 
 pub fn build(land: &mut Land) {
