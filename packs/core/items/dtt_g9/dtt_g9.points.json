@@ -1,15 +1,15 @@
 {
-  "model": "dtt.vox",
+  "model": "dtt_g9.vox",
   "size": [
     4,
-    7,
-    9
+    8,
+    10
   ],
   "points": {
     "trigger": [
       2.0,
       3.0,
-      9.0
+      10.0
     ]
   }
 }

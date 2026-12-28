@@ -1,0 +1,15 @@
+{
+  "model": "luther_stock.vox",
+  "size": [
+    18,
+    103,
+    55
+  ],
+  "points": {
+    "stock": [
+      9.0,
+      107.0,
+      42.0
+    ]
+  }
+}

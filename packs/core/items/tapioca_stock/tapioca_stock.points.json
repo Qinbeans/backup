@@ -1,0 +1,15 @@
+{
+  "model": "tapioca_stock.vox",
+  "size": [
+    14,
+    79,
+    45
+  ],
+  "points": {
+    "stock": [
+      7.0,
+      79.0,
+      35.0
+    ]
+  }
+}

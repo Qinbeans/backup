@@ -208,12 +208,6 @@ timmy_trigger = Part("timmy_trigger", "trigger", TRIGGER)
 timmy_trigger.put(box(2, (43, 46), (21, 30)), RED).paint((Y > 45), RED_LIGHT).put(box(2, (41, 45), (28, 30)), RED_DARK)
 timmy_trigger.put(box(2, (45, 47), (21, 22)), RED_LIGHT).put(box(2.5, (43, 45), (24, 25)) & (abs(X) < 1), GOLD)
 
-# Two pads with a gap between them, and the block that the bolt pushes above.
-dtt = Part("dtt", "trigger", TRIGGER)
-dtt.put(box(2, (40, 46), (28, 30)), STEEL).put(box(2, (43, 45), (21, 30)), GOLD_DARK)
-dtt.put(box(2, (45, 47), (21, 24)), GOLD).put(box(2, (45, 47), (25, 28)), GOLD)
-dtt.paint((Y > 46) & (Z < 28), GOLD_LIGHT).paint((Y < 41), GROOVE)
-
 big_mouth_funnel = Part("big_mouth_funnel", "well", WELL)
 for z in range(9, 19):
     out = round((19 - z) * 0.42)
@@ -297,7 +291,7 @@ for y in (22, 26):
     maelstrom_hughie.put(block((-3, 3), (y, y + 2), (74, 75)), RUBBER_LIGHT)
 
 PARTS = [long_shroud, short_shroud, long_pipe, stub_pipe, hush_can, cheeky_stock, trombone_stock, hoagie_grip, skinny_grip,
-         timmy_trigger, dtt, big_mouth_funnel, slanted_foregrip, finger_stop, shurfire_torch, lazer_box, eyeotek_holo, maelstrom_sparq,
+         timmy_trigger, big_mouth_funnel, slanted_foregrip, finger_stop, shurfire_torch, lazer_box, eyeotek_holo, maelstrom_sparq,
          maelstrom_venim, maelstrom_hughie]
 
 if __name__ == "__main__":

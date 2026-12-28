@@ -1,0 +1,10 @@
+{
+  "_": "See dtt_ar15. The real ones are the least reliable, so it is the slowest and the wildest.",
+  "id": "dtt_g9",
+  "name": "DTT G9",
+  "description": "Double tap trigger for the pistol. The cheapest and roughest of them: it often waits a moment.",
+  "price": 180,
+  "tags": ["attachment"],
+  "model": "dtt_g9.vox",
+  "again": {"rate": 0.65, "recoil": 1.4, "hip": 1.4, "aimed": 2.1}
+}

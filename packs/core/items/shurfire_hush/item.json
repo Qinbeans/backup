@@ -1,7 +1,8 @@
 {
   "id": "shurfire_hush",
   "name": "Shurfire hush",
-  "description": "A rifle silencer. Still loud, but nobody knows from where.",
+  "description": "A rifle silencer. It only locks onto the Shurfire prong.",
+  "needs": [["core:shurfire_prong"]],
   "price": 1150,
   "tags": ["attachment"],
   "model": "shurfire_hush.vox",

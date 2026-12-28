@@ -75,13 +75,7 @@ mod tests {
     use super::*;
 
     fn catalogue() -> Catalogue {
-        let stock = Mount {
-            name: "stock".into(),
-            takes: vec!["folding".into(), "fixed".into()],
-            is_needed: false,
-            on: None,
-            only_on: Vec::new(),
-        };
+        let stock = Mount::new("stock", vec!["folding".into(), "fixed".into()]);
         let gun = Kind {
             flipped: Some(Size::new(3, 2)),
             worn: Some(Worn::Weapon),

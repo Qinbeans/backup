@@ -1,0 +1,15 @@
+{
+  "model": "dtt_hyna.vox",
+  "size": [
+    6,
+    8,
+    10
+  ],
+  "points": {
+    "trigger": [
+      3.0,
+      4.0,
+      10.0
+    ]
+  }
+}

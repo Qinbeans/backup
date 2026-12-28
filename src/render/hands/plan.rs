@@ -285,19 +285,38 @@ pub mod tests {
             guns.push(npc.gun().unwrap().expect("a gun"));
         }
         guns.extend(loaded_with_parts());
-        guns
+        // What needs two others can be reached in several ways.
+        let mut each: Vec<kit::Gun> = Vec::new();
+        for gun in guns {
+            if !each.contains(&gun) {
+                each.push(gun);
+            }
+        }
+        each
     }
 
     /// With that at this place, and with whatever there is that brings the place.
     fn ways(gun: &kit::Gun, place: &str, item: &str, mounts: &[Mount]) -> Vec<kit::Gun> {
         let mount = mounts.iter().find(|mount| mount.name == place).unwrap();
-        let below = mount.on.iter().flat_map(|on| {
-            let items = mount.only_on.iter();
-            items.flat_map(move |item| ways(gun, on, item, mounts))
-        });
-        let mut below: Vec<_> = below.collect();
-        if mount.only_on.is_empty() {
-            below.push(gun.clone());
+        let own = mount.parts.get(item).into_iter();
+        let needs = [&mount.terms].into_iter().chain(own);
+        let mut below = vec![gun.clone()];
+        for kinds in needs.flat_map(|terms| &terms.needs) {
+            let with = |gun: &kit::Gun| {
+                let is_there = gun.fitted.values().any(|on| {
+                    let looks = kinds.iter().map(|kind| placeholders::looks(kind).model);
+                    looks.flatten().any(|model| model == *on)
+                });
+                if is_there {
+                    return vec![gun.clone()];
+                }
+                let on = kinds.iter().flat_map(|kind| {
+                    let place = mounts.iter().find(|mount| mount.takes(kind)).unwrap();
+                    ways(gun, &place.name, kind, mounts)
+                });
+                on.collect()
+            };
+            below = below.iter().flat_map(with).collect();
         }
         let item = placeholders::looks(item).model.unwrap();
         below.into_iter().map(|gun| gun.with(place, item)).collect()
@@ -336,6 +355,7 @@ pub mod tests {
         };
         let mut folded = bernard(&[
             ("stock", "items/hula_hoop_stock"),
+            ("rail", "items/eww_rail"),
             ("sight", "items/maelstrom_sparq"),
         ]);
         folded.flipped = true;

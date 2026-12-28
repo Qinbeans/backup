@@ -1,11 +1,12 @@
 //! What fits what, in words: on which guns a part goes, whether the player has one of those, and
 //! what there is for a place on a gun.
 
-use backup_sim::stash::{Catalogue, Id, Item, Kind, Mount, Packed, Place, Refusal, asked};
+use backup_sim::stash::{Catalogue, Id, Item, Kind, Packed, Place, Refusal, asked};
 
 use crate::content::pack::calibre_name;
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY};
+use crate::menus::needs::{Needs, one_of};
 use crate::menus::stash::Tone;
 use crate::storage::stash::Locker;
 
@@ -13,7 +14,7 @@ use crate::storage::stash::Locker;
 const LISTED: usize = 6;
 
 /// As long as a line under the stash can be on the narrowest screen.
-const LONGEST: usize = 52;
+pub(super) const LONGEST: usize = 52;
 
 pub type Line = (String, Tone);
 
@@ -26,8 +27,8 @@ pub struct Fits {
     yours: Vec<&'static str>,
     /// Those that would take it if they had another calibre, and the one that they have.
     others: Vec<(&'static str, String)>,
-    /// What has to go on those that the player has first, if none has a place for it yet.
-    first: Vec<&'static str>,
+    /// What it takes to have it on one of those that the player has, if it cannot go on any yet.
+    needs: Option<Needs>,
 }
 
 /// What a place is called. Those on a rail are all alike.
@@ -45,11 +46,6 @@ pub fn has_place(answer: Result<u8, Refusal>) -> bool {
         answer,
         Err(Refusal::DoesNotFit | Refusal::OtherCalibre | Refusal::Unknown)
     )
-}
-
-/// The parts one of which has to be there for a place to be there.
-fn needs(mount: &Mount) -> impl Iterator<Item = &'static str> {
-    mount.only_on.iter().map(|kind| looks(kind).name)
 }
 
 fn is_loose(kind: &str, catalogue: &Catalogue) -> bool {
@@ -78,7 +74,7 @@ impl Fits {
         if fits.places.is_empty() {
             return None;
         }
-        let mut is_ready = false;
+        let (mut is_ready, mut needs) = (false, Vec::new());
         for (id, packed) in locker.stash.things() {
             if locker.unknown.contains(&id) {
                 continue;
@@ -91,21 +87,17 @@ impl Fits {
             let name = looks(&packed.item.kind).name;
             if has_place(answer) {
                 fits.yours.push(name);
-                is_ready |= answer != Err(Refusal::NothingToBeOn);
-                let mounts = catalogue.kind(&packed.item).map(|kind| &kind.mounts);
-                let mounts = mounts.into_iter().flatten();
-                let takes = mounts.filter(|mount| mount.takes.contains(&item.kind));
-                fits.first.extend(takes.flat_map(needs));
+                match answer {
+                    Ok(_) | Err(Refusal::LoadedWithOther) => is_ready = true,
+                    Err(_) => needs.extend(Needs::of(locker, id, item, None)),
+                }
             } else if answer == Err(Refusal::OtherCalibre) {
                 let calibre = locker.stash.calibre(id, catalogue).unwrap_or_default();
                 fits.others.push((name, calibre_name(calibre).into()));
             }
         }
-        if is_ready {
-            fits.first.clear();
-        }
-        fits.first.sort_unstable();
-        fits.first.dedup();
+        needs.retain(|_| !is_ready);
+        fits.needs = needs.into_iter().min_by_key(Needs::effort);
         fits.yours.sort_unstable();
         fits.yours.dedup();
         fits.others.sort_unstable();
@@ -149,15 +141,8 @@ impl Fits {
         if self.goes_on_yours() {
             let yours = self.yours.join(", ");
             lines.push((format!("You have: {yours}"), Tone::Better));
-            if let Some(first) = self.first.first() {
-                // One that will do, since there is little room.
-                let words = match self.first.len() - 1 {
-                    0 => format!("Needs first: {first}"),
-                    1 => format!("Needs first: {first} or another"),
-                    more => format!("Needs first: {first} or {more} others"),
-                };
-                lines.push((words, Tone::Worse));
-            }
+            let needs = self.needs.iter().flat_map(Needs::lines);
+            lines.extend(needs.map(|words| (words, Tone::Worse)));
         } else if let Some((gun, calibre)) = self.others.first() {
             let words = format!("Your {gun} is {calibre} now");
             lines.push((words, Tone::Worse));
@@ -170,6 +155,7 @@ impl Fits {
     /// In a few letters, for the list of a trader.
     pub fn short(&self) -> String {
         match (self.yours.as_slice(), self.others.is_empty()) {
+            _ if self.needs.is_some() => "Needs first".into(),
             ([one], _) if one.len() <= 8 => format!("Fits {one}"),
             ([_], _) => "Fits yours".into(),
             ([], true) => "Fits none".into(),
@@ -196,10 +182,22 @@ fn fires(locker: &Locker, gun: Id, rounds: &Item) -> Result<u8, Refusal> {
     })
 }
 
-/// Why something of this kind does not go on that, in a line.
-pub fn refusal(locker: &Locker, item: &Item, on: Id, why: Refusal) -> Option<String> {
+/// Why something of this kind does not go on that, in a line. `itself` is that thing.
+pub fn refusal(
+    locker: &Locker,
+    item: &Item,
+    itself: Option<Id>,
+    on: Id,
+    why: Refusal,
+) -> Option<String> {
     let host = looks(&locker.stash.get(on)?.item.kind).name;
     let catalogue = &locker.catalogue;
+    if matches!(
+        why,
+        Refusal::NothingToBeOn | Refusal::NotTogether | Refusal::HoldsOther
+    ) {
+        return Needs::of(locker, on, item, itself)?.refusal();
+    }
     if why == Refusal::OtherCalibre {
         let suits = |kind: &Kind| {
             let suits: Vec<_> = kind.suits.iter().map(|c| calibre_name(c)).collect();
@@ -281,9 +279,12 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
     } else {
         (format!("You have: {}", named(fits)), Tone::Better)
     }];
-    if !locker.stash.has_place(gun, at, catalogue) && !mount.only_on.is_empty() {
-        let first = needs(mount).collect::<Vec<_>>().join(" or ");
-        lines.push((format!("Needs first: {first}"), Tone::Worse));
+    if !locker.stash.has_place(gun, at, catalogue) {
+        let kind = catalogue.kind(host)?;
+        for first in &mount.terms.needs {
+            let words = format!("Needs first: {}", one_of(first, kind));
+            lines.push((words, Tone::Worse));
+        }
     }
     if !others.is_empty() {
         let words = format!("Other calibre: {}", named(others));
@@ -405,8 +406,10 @@ mod tests {
                 let place = Place::Fitted { to: gun, at };
                 let went = with.fit_at(id, place, &all);
                 let says = locker.stash.takes_at(gun, at, &item, None, &all);
+                // Some only once something else is there, which it says as well.
+                let later = [Refusal::NothingToBeOn, Refusal::NotTogether].map(Err);
                 assert_eq!(
-                    went.is_ok(),
+                    went.is_ok() || later.contains(&went),
                     has_place(says.map(|()| at)),
                     "{kind} {}: {went:?}",
                     mount.name
@@ -470,11 +473,11 @@ mod tests {
         let all = locker.catalogue.clone();
         let gun = locker.stash.things().next().unwrap().0;
         let can = all.new_item(placeholders::kind("core:sandbag_can").unwrap());
-        let why = refusal(&locker, &can, gun, Refusal::DoesNotFit).unwrap();
+        let why = refusal(&locker, &can, None, gun, Refusal::DoesNotFit).unwrap();
         assert!(why.starts_with("Not for the G9, but for "), "{why}");
         for (kind, _) in placeholders::tagged().unwrap() {
             let item = all.new_item(kind);
-            let why = refusal(&locker, &item, gun, Refusal::DoesNotFit).unwrap_or_default();
+            let why = refusal(&locker, &item, None, gun, Refusal::DoesNotFit).unwrap_or_default();
             assert!(why.len() <= LONGEST, "{why}");
         }
         let mk4 = all.new_item(placeholders::kind("core:mk4").unwrap());

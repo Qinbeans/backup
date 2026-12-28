@@ -1,0 +1,15 @@
+{
+  "model": "skinny_grip_saba.vox",
+  "size": [
+    12,
+    25,
+    39
+  ],
+  "points": {
+    "grip": [
+      6.0,
+      14.0,
+      20.0
+    ]
+  }
+}

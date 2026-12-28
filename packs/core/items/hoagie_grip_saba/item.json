@@ -1,0 +1,9 @@
+{
+  "id": "hoagie_grip_saba",
+  "name": "Hoagie grip Saba",
+  "description": "The fat, soft one, for a gun that takes no rifle grips.",
+  "price": 140,
+  "tags": ["attachment"],
+  "model": "hoagie_grip_saba.vox",
+  "changes": {"recoil": 0.93, "hip": 0.92}
+}

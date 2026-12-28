@@ -20,7 +20,7 @@
       "barrel": "core:stub_pipe",
       "stock": "core:trombone_stock",
       "grip": "core:skinny_grip",
-      "trigger": "core:timmy_trigger",
+      "trigger": "core:giselle_trigger_smg9",
       "well": "core:big_mouth_funnel",
       "under": "core:finger_stop",
       "right": "core:lazer_box"
@@ -35,7 +35,7 @@
     {"item": "core:bandage", "loot": 60},
     {"item": "core:stanag_magazine", "loot": 10},
     {"item": "core:giselle_trigger", "loot": 6},
-    {"item": "core:dtt", "loot": 3},
+    {"item": "core:dtt_smg9", "loot": 3},
     {"item": "core:mk4", "loot": 5},
     {"item": "core:dna_300_barrel", "loot": 4},
     {"item": "core:canis", "loot": 4}

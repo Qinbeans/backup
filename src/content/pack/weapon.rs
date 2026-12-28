@@ -8,7 +8,7 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Again, Ammo, Changes, Item, Magazine, extends, file};
+use super::{Again, Ammo, Changes, Item, Magazine, Terms, extends, file};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -48,6 +48,10 @@ pub struct Weapon {
     /// The full ids of the items that go on each named point of the model.
     #[serde(default)]
     pub places: BTreeMap<String, Vec<String>>,
+    /// What some of those need first or cannot be with on this gun, besides what their own files
+    /// say, by their ids.
+    #[serde(default)]
+    pub parts: BTreeMap<String, Terms>,
     /// What is on them to begin with.
     #[serde(default)]
     pub comes_with: BTreeMap<String, String>,
@@ -376,6 +380,10 @@ impl Weapon {
             !self.places.contains_key("magazine"),
             "places: magazine is there by itself"
         );
+        for id in self.parts.keys() {
+            let mut all = self.places.values().flatten();
+            ensure!(all.any(|part| part == id), "parts: {id} goes nowhere on it");
+        }
         for (place, item) in &self.comes_with {
             let takes = self.places.get(place);
             ensure!(
@@ -541,13 +549,26 @@ mod tests {
     fn rifles_share_their_parts_and_differ_by_them() {
         let load = |name| Weapon::load(&format!("weapons/{name}")).unwrap();
         let all = ["novacain", "giselle", "mk4", "mk16"].map(load);
+        // A stock for a rifle tube goes on no carbine tube, and a burst group in no plain receiver.
+        let own = ["trigger", "stock"];
         for weapon in &all {
             for other in &all {
-                assert_eq!(weapon.places, other.places);
-                assert_eq!(weapon.takes(), other.takes());
+                let shared = |weapon: &Weapon| {
+                    let mut places = weapon.places.clone();
+                    places.retain(|place, _| !own.contains(&place.as_str()));
+                    places
+                };
+                assert_eq!(shared(weapon), shared(other));
+                assert!(weapon.places.keys().eq(other.places.keys()));
                 let swapped = with(weapon, &[])
-                    .into_keys()
-                    .zip(with(other, &[]).into_values());
+                    .into_iter()
+                    .zip(with(other, &[]).into_values())
+                    .map(
+                        |((place, kept), other)| match own.contains(&place.as_str()) {
+                            true => (place, kept),
+                            false => (place, other),
+                        },
+                    );
                 let rules = weapon.rules(&swapped.collect()).unwrap();
                 assert!(rules.is_whole, "{} with all of {}", weapon.id, other.id);
             }
@@ -607,21 +628,31 @@ mod tests {
 
     /// docs/research/2026-12-28-double-tap-triggers.md says why these.
     #[test]
-    fn a_dtt_goes_on_the_guns_that_take_one_and_is_slower_than_they_are() {
-        let takes = ["g9", "giselle", "hyna", "mk16", "mk4", "novacain", "smg9"];
-        for name in ["add", "bernard", "canis", "saba"].iter().chain(&takes) {
+    fn every_dtt_goes_on_its_own_guns_and_is_slower_than_they_are() {
+        let takes = [
+            ("g9", "dtt_g9"),
+            ("giselle", "dtt_ar15"),
+            ("hyna", "dtt_hyna"),
+            ("mk16", "dtt_ar15"),
+            ("mk4", "dtt_ar15"),
+            ("novacain", "dtt_ar15"),
+            ("smg9", "dtt_smg9"),
+        ];
+        let none = ["add", "bernard", "canis", "saba"].map(|name| (name, ""));
+        for (name, own) in none.iter().chain(&takes) {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
-            let mut fits = weapon.places.iter();
-            let place = fits.find(|(_, all)| all.iter().any(|id| id == "core:dtt"));
-            let place = place.map(|(place, _)| place.as_str());
-            let expected = takes.contains(name).then_some("trigger");
-            assert_eq!(place, expected, "{name}");
+            let all = weapon.places.iter();
+            let all = all.flat_map(|(place, all)| all.iter().map(move |id| (place.as_str(), id)));
+            let there: Vec<_> = all.filter(|(_, id)| id.contains("dtt")).collect();
+            let own = format!("core:{own}");
+            let expected = [("trigger", &own)];
+            assert_eq!(there, expected[..usize::from(own != "core:")], "{name}");
         }
-        for name in takes {
-            let (plain, with) = (rules(name, &[]), rules(name, &["dtt"]));
+        for (name, own) in takes {
+            let (plain, with) = (rules(name, &[]), rules(name, &[own]));
             let again = with.again.unwrap();
             let slower = f32::from(again.between_shots) / f32::from(with.between_shots);
-            assert!((1.15..1.4).contains(&slower), "{name}: {slower}");
+            assert!((1.15..1.6).contains(&slower), "{name}: {slower}");
             assert!(again.recoil > 100 && again.spread.iter().all(|by| *by > 100));
             // One shot at a time, it is a trigger like the one that comes with most guns.
             assert_eq!(plain.again, None);
@@ -629,8 +660,12 @@ mod tests {
             assert_eq!(with.between_shots, plain.between_shots);
             assert!(with.selector.contains(&Some(player::Mode::Semi)));
         }
-        let short = rules("hyna", &["dna_300_barrel", "dtt"]);
-        assert_eq!(short.again, rules("hyna", &["dtt"]).again, "in any calibre");
+        let short = rules("hyna", &["dna_300_barrel", "dtt_hyna"]);
+        assert_eq!(
+            short.again,
+            rules("hyna", &["dtt_hyna"]).again,
+            "in any calibre"
+        );
         assert_ne!(short.magazine.round, rules("hyna", &[]).magazine.round);
     }
 

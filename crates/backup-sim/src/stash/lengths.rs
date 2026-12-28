@@ -92,13 +92,7 @@ mod tests {
 
     /// A gun with a place for a can, one of which makes it longer.
     fn catalogue() -> Catalogue {
-        let muzzle = Mount {
-            name: "muzzle".into(),
-            takes: vec!["long can".into(), "short can".into()],
-            is_needed: false,
-            on: None,
-            only_on: Vec::new(),
-        };
+        let muzzle = Mount::new("muzzle", vec!["long can".into(), "short can".into()]);
         let gun = Kind {
             worn: Some(Worn::Weapon),
             ..of(Size::new(3, 1), vec![muzzle])

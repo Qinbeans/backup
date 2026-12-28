@@ -485,13 +485,16 @@ mod tests {
             ("support", [7, 24, 18]),
             ("muzzle", [7, 79, 46]),
             ("aim", [7, 12, 52]),
-            ("sight", [7, 16, 50]),
         ] {
             let expected = [x, z, 79 - y].map(|n| n as f32);
             assert_eq!(g9.point(name), Some(expected), "{name}");
         }
-        let slide = g9.piece_with("sight").unwrap();
-        assert_eq!(g9.pieces[slide].name, "slide");
+        assert_eq!(g9.point("sight"), None, "that takes another slide");
+        let other = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
+        let other = Shape::of_gun(&other).unwrap();
+        assert_eq!(other.size, g9.size);
+        let slide = other.piece_with("sight").unwrap();
+        assert_eq!(other.pieces[slide].name, "slide");
     }
 
     #[test]
@@ -528,12 +531,21 @@ mod tests {
     /// What takes the place of the trigger moves as that one does with each shot.
     #[test]
     fn a_dtt_goes_back_and_forth_on_every_gun_that_takes_one() {
-        for name in ["g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna"] {
+        let guns = [
+            ("g9", "items/dtt_g9"),
+            ("smg9", "items/dtt_smg9"),
+            ("mk4", "items/dtt_ar15"),
+            ("mk16", "items/dtt_ar15"),
+            ("novacain", "items/dtt_ar15"),
+            ("giselle", "items/dtt_ar15"),
+            ("hyna", "items/dtt_hyna"),
+        ];
+        for (name, dtt) in guns {
             let folder: &str = &format!("weapons/{name}");
-            let gun = Gun::new(folder.to_owned().leak()).with("trigger", "items/dtt");
+            let gun = Gun::new(folder.to_owned().leak()).with("trigger", dtt);
             let shape = Shape::of_gun(&gun).unwrap();
             let trigger = shape.pieces.iter().find(|piece| piece.name == "trigger");
-            let own = Shape::load("items/dtt").unwrap();
+            let own = Shape::load(dtt).unwrap();
             assert_eq!(trigger.unwrap().model.size(), own.whole().size(), "{name}");
             let clip = shape.clip("fire").unwrap();
             let end = |seconds: f32| {
@@ -563,7 +575,9 @@ mod tests {
 
     #[test]
     fn a_sight_is_seen_on_top_of_its_gun() {
-        let plain = Gun::new("weapons/g9");
+        // The slide it comes with has no place for one.
+        assert!(with_fitted(&Gun::new("weapons/g9").with("sight", "items/red_dot"), true).is_err());
+        let plain = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
         let with = plain.clone().with("sight", "items/red_dot");
         let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();

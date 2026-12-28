@@ -1,0 +1,9 @@
+{
+  "id": "side_saddle_mount",
+  "name": "Side saddle mount",
+  "description": "Clamps to the side of the receiver and reaches over the top. High, but quickly off.",
+  "price": 130,
+  "tags": ["attachment"],
+  "model": "side_saddle_mount.vox",
+  "changes": {"raise_ms": 1.03}
+}

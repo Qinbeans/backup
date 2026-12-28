@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::health::{Health, Limb};
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{
@@ -11,15 +11,16 @@ use backup_sim::stash::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{file, scopes};
+use super::{file, fitting, scopes};
 use crate::config::paths;
 use crate::content::kit::{Gun, Kit};
 use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
 use crate::content::recipes;
 
-/// What things were called in stashes saved before the guns had their names.
-const RENAMED: [(&str, &str); 7] = [
+/// What things were called in stashes saved before the guns had their names, and before there was a DTT
+/// for each gun.
+const RENAMED: [(&str, &str); 8] = [
     ("placeholder:shells", "placeholder:00_buck"),
     ("placeholder:pistol", "placeholder:g9"),
     ("placeholder:pistol_magazine", "placeholder:g9_magazine"),
@@ -27,6 +28,7 @@ const RENAMED: [(&str, &str); 7] = [
     ("placeholder:shotgun_s", "placeholder:add"),
     ("placeholder:smg", "placeholder:smg9"),
     ("placeholder:smg_magazine", "placeholder:smg9_magazine"),
+    ("placeholder:dtt", "placeholder:dtt_ar15"),
 ];
 
 fn present_name(kind: String) -> String {
@@ -39,8 +41,9 @@ const FIRST_MONEY: u32 = 500;
 
 /// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
 /// a gun comes with can be taken off, so that it is only missing if it is not in the file. Since
-/// [`scopes::IN_TWO_PARTS`], a scope needs a mount.
-const VERSION: u32 = scopes::IN_TWO_PARTS;
+/// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
+/// go where the real ones do.
+const VERSION: u32 = fitting::LIKE_REAL_ONES;
 
 /// The first version in which what this gun comes with could be taken off.
 fn in_parts_since(kind: &str) -> u32 {
@@ -593,6 +596,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     stash.grow(rows.min(MOST_ROWS));
     // The pack may give more for it now.
     stash.grow(recipes::rows(&made));
+    let mut off = Vec::new();
     for Thing {
         kind,
         place,
@@ -629,6 +633,9 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
                 if version < scopes::IN_TWO_PARTS {
                     scopes::put_on_a_mount(&mut fitted);
                 }
+                if version < fitting::LIKE_REAL_ONES {
+                    fitted = fitting::renamed(&kind, fitted, catalogue);
+                }
                 fitted
             }
             None => {
@@ -636,24 +643,27 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
                 new.map(|(name, kind)| (name, kind.into())).collect()
             }
         };
-        // First what gives it another calibre, which tells what suits it, and the magazine last.
-        let mut fitted: Vec<_> = fitted.into_iter().collect();
-        fitted.sort_by_key(|(name, on)| {
-            let on = catalogue.new_item(&present_name(on.clone()));
-            let calibre = catalogue.kind(&on).and_then(|kind| kind.calibre.as_ref());
-            (name == placeholders::MAGAZINE, calibre.is_none())
-        });
+        let mut wanted = Vec::new();
         for (name, on) in fitted {
             let mut item = catalogue.new_item(&present_name(on));
+            ensure!(catalogue.kind(&item).is_some(), "there is no {}", item.kind);
             if name == placeholders::MAGAZINE {
                 item.count = count.map_or(item.count, |count| count.min(item.count));
             }
             if let Some(left) = left.get(&name) {
                 item.count = item.count.min(*left);
             }
-            placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
+            wanted.push((name, item));
         }
+        let gives = version < fitting::LIKE_REAL_ONES;
+        let gun = catalogue.new_item(&kind);
+        let mut built = fitting::build(&gun, wanted, gives, catalogue)?;
+        fitting::put_on(&mut stash, id, &mut built.on, catalogue);
+        off.extend(built.off);
+        off.extend(built.on.into_iter().map(|(_, item)| item));
     }
+    // Only now, or it would lie where something else was.
+    money = money.saturating_add(fitting::lay_down(&mut stash, off, catalogue));
     if version < scopes::IN_TWO_PARTS {
         money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
     }
@@ -1046,8 +1056,9 @@ pub(super) mod tests {
                 added.unwrap()
             };
             let magazine = add("stanag_magazine_300_blk_subsonic");
-            let [can, id, barrel] = ["sandbag_can", gun, "dna_300_barrel"].map(add);
-            for on in [barrel, can, magazine] {
+            let parts = ["sandbag_can", "jaymack_brake_300", gun, "dna_300_barrel"];
+            let [can, brake, id, barrel] = parts.map(add);
+            for on in [barrel, brake, can, magazine] {
                 locker.stash.fit(on, id, &catalogue).unwrap();
             }
             let worn = Place::Worn(Slot::FirstWeapon);
@@ -1301,6 +1312,9 @@ pub(super) mod tests {
         }
         let (gun, barrel) = (find(&locker, "canis"), find(&locker, "dna_300_barrel"));
         locker.stash.set_magazine(gun, None, &catalogue);
+        // Its brake is for the other calibre.
+        let brake = find(&locker, "jaymack_brake");
+        locker.stash.throw_away(brake, &catalogue).unwrap();
         locker.stash.fit(barrel, gun, &catalogue).unwrap();
         let of = |kind: &str, count| Item {
             dials: [0; 3],

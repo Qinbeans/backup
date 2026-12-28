@@ -243,7 +243,7 @@ mod tests {
     use backup_sim::player::Weapon;
     use backup_sim::stash::{Grid, Id, Refusal, Stash};
 
-    use super::super::{catalogue, comes_with, fit};
+    use super::super::{catalogue, fit_usual};
     use crate::content::kit::Gun;
     use crate::content::pack;
     use crate::content::placeholders::STASH_SIZE;
@@ -296,9 +296,7 @@ mod tests {
         };
         let id = add(gun);
         let others = others.iter().map(|kind| add(kind)).collect();
-        for (place, part) in comes_with(&format!("placeholder:{gun}")).unwrap() {
-            fit(&mut stash, id, &place, part, &catalogue).unwrap();
-        }
+        fit_usual(&mut stash, id, &catalogue).unwrap();
         (stash, id, others)
     }
 
@@ -311,10 +309,11 @@ mod tests {
             "dna_300_barrel",
             "gate_birdcage",
             "sandbag_can",
+            "jaymack_brake_300",
         ];
         for gun in ["hyna", "canis"] {
             let (mut stash, id, others) = bench(gun, &others);
-            let [ball, blk, barrel, cage, can] = others[..] else {
+            let [ball, blk, barrel, cage, can, brake] = others[..] else {
                 unreachable!()
             };
             assert_eq!(stash.fit(blk, id, &catalogue), Err(Refusal::OtherCalibre));
@@ -325,8 +324,23 @@ mod tests {
                 Err(Refusal::LoadedWithOther)
             );
             stash.set_rounds(ball, "placeholder:stanag_magazine", 0);
+            // Nor through what is on the muzzle of the one it has.
+            let fitted = stash.fit(barrel, id, &catalogue);
+            assert_eq!(fitted, Err(Refusal::HoldsOther));
+            let on_muzzle = |stash: &Stash| {
+                let mut on = stash.fitted(id);
+                let is_it = |p: &&backup_sim::stash::Packed| p.item.kind.contains("aymack_brake");
+                let hides = |p: &&backup_sim::stash::Packed| p.item.kind.contains("silentco");
+                on.find(|(_, _, p)| is_it(p) || hides(p))
+                    .map(|(_, id, _)| id)
+            };
+            let own = on_muzzle(&stash).unwrap();
+            stash.lay_down(own, Grid::Stash, &catalogue).unwrap();
             stash.fit(barrel, id, &catalogue).unwrap();
             assert_eq!(stash.fit(cage, id, &catalogue), Err(Refusal::OtherCalibre));
+            // A can locks onto a brake.
+            assert_eq!(stash.fit(can, id, &catalogue), Err(Refusal::NothingToBeOn));
+            stash.fit(brake, id, &catalogue).unwrap();
             stash.fit(can, id, &catalogue).unwrap();
             stash.fit(blk, id, &catalogue).unwrap();
             assert_eq!(stash.calibre(id, &catalogue), Some("core:300_blk"));
@@ -339,6 +353,13 @@ mod tests {
         let refused = |gun, part| {
             let (mut stash, id, others) = bench(gun, &[part]);
             stash.set_magazine(id, None, &catalogue);
+            // What it has on the muzzle is only for the calibre it comes in.
+            let is_hider =
+                |on: &&backup_sim::stash::Packed| on.item.kind.ends_with("silentco_hider");
+            let muzzle = stash.fitted(id).find(|(_, _, on)| is_hider(on));
+            if let Some(muzzle) = muzzle.map(|(_, id, _)| id) {
+                stash.throw_away(muzzle, &catalogue).unwrap();
+            }
             stash.fit(others[0], id, &catalogue).is_err()
         };
         for part in [

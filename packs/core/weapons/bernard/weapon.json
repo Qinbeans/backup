@@ -10,11 +10,12 @@
   "selector": ["safe", "pump", "semi"],
   "handling": {"held": [0.109, -0.157, -0.300], "eye": 0.34, "raise_ms": 330, "draw_ms": 700, "stow_ms": 500},
   "places": {
+    "rail": ["core:eww_rail", "core:aimless_rail"],
     "sight": ["core:bernard_sight", "core:red_dot", "core:maelstrom_sparq", "core:maelstrom_venim"],
     "barrel": ["core:bernard_barrel", "core:bernard_choke_barrel"],
     "pump": ["core:bernard_pump", "core:tony_slots"],
     "stock": ["core:bernard_stock", "core:slide_whistle_stock", "core:hula_hoop_stock"],
-    "grip": ["core:bernard_grip", "core:hoagie_grip", "core:skinny_grip"],
+    "grip": ["core:bernard_grip", "core:bernard_rubber_grip"],
     "trigger": ["core:bernard_trigger"],
     "side": ["core:shell_holder"],
     "tube": ["core:bernard_long_tube", "core:tony_tube"],
@@ -22,6 +23,11 @@
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
+  "parts": {
+    "core:red_dot": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:maelstrom_sparq": {"needs": [["core:eww_rail", "core:aimless_rail"]]},
+    "core:maelstrom_venim": {"needs": [["core:eww_rail", "core:aimless_rail"]]}
   },
   "comes_with": {
     "sight": "core:bernard_sight", "barrel": "core:bernard_barrel", "pump": "core:bernard_pump",

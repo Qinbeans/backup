@@ -27,12 +27,18 @@
     "muzzle": ["core:hush_can"],
     "handguard": ["core:smg9_handguard", "core:long_shroud", "core:short_shroud"],
     "stock": ["core:smg9_stock", "core:cheeky_stock", "core:trombone_stock"],
+    "adapter": ["core:rear_rail"],
     "grip": ["core:smg9_grip", "core:hoagie_grip", "core:skinny_grip"],
-    "trigger": ["core:smg9_trigger", "core:timmy_trigger", "core:dtt"],
+    "trigger": ["core:smg9_trigger", "core:giselle_trigger_smg9", "core:dtt_smg9"],
     "well": ["core:big_mouth_funnel"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
+  "parts": {
+    "core:cheeky_stock": {"needs": [["core:rear_rail"]]},
+    "core:smg9_stock": {"not_with": ["core:rear_rail"]},
+    "core:trombone_stock": {"not_with": ["core:rear_rail"]}
   },
   "comes_with": {
     "sight": "core:smg9_irons", "barrel": "core:smg9_barrel", "handguard": "core:smg9_handguard",

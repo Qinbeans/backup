@@ -1,0 +1,10 @@
+{
+  "id": "jaymack_brake_300",
+  "name": "Jaymack brake 300",
+  "description": "The two mouths once more, for 300 BLK. A Sandbag can locks onto it.",
+  "price": 200,
+  "tags": ["attachment"],
+  "model": "jaymack_brake_300.vox",
+  "calibres": ["core:300_blk"],
+  "changes": {"recoil": 0.78, "loud": 1.2, "flash": 1.2, "raise_ms": 1.02}
+}

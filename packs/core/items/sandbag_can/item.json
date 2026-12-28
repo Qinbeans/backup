@@ -1,9 +1,10 @@
 {
   "id": "sandbag_can",
   "name": "Sandbag can",
-  "description": "A silencer as wide as 300 BLK needs, and good enough for 5.56. Heavy as its name.",
+  "description": "A silencer for 300 BLK and 5.56. It locks onto a Jaymack brake.",
+  "needs": [["core:jaymack_brake", "core:jaymack_brake_300"]],
   "price": 1050,
   "tags": ["attachment"],
   "model": "sandbag_can.vox",
-  "changes": {"loud": 0.45, "flash": 0.0, "recoil": 0.88, "raise_ms": 1.15, "draw_ms": 1.1}
+  "changes": {"loud": 0.38, "flash": 0.0, "recoil": 0.98, "raise_ms": 1.15, "draw_ms": 1.1}
 }

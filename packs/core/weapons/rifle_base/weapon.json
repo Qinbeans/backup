@@ -25,11 +25,12 @@
     ],
     "muzzle": [
       "core:gate_birdcage", "core:novacain_pig", "core:shurfire_prong", "core:titanic_brake",
-      "core:shurfire_hush", "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can"
+      "core:silentco_hider", "core:jaymack_brake"
     ],
+    "silencer": ["core:shurfire_hush", "core:sandbag_can"],
     "handguard": ["core:mk4_handguard", "core:mk16_handguard", "core:novacain_handguard", "core:giselle_handguard"],
     "stock": [
-      "core:mk4_stock", "core:mk16_stock", "core:novacain_stock", "core:giselle_stock",
+      "core:mk4_stock", "core:novacain_stock", "core:giselle_stock",
       "core:mission_thirst_stock"
     ],
     "grip": [
@@ -37,8 +38,8 @@
       "core:kung_foo_grip"
     ],
     "trigger": [
-      "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger", "core:giselle_trigger",
-      "core:timmy_trigger", "core:dtt"
+      "core:mk4_trigger", "core:novacain_trigger", "core:giselle_trigger",
+      "core:timmy_trigger", "core:dtt_ar15"
     ],
     "bolt": ["core:gate_bolt", "core:novacain_bolt", "core:giselle_bolt", "core:feather_bolt"],
     "charging_handle": ["core:gate_handle", "core:novacain_handle", "core:giselle_handle", "core:rapture_handle"],

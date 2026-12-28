@@ -1,0 +1,11 @@
+{
+  "_": "See dtt_ar15. The real one is a kit that gives another bolt something to push, and a selector that is bought besides.",
+  "id": "dtt_hyna",
+  "name": "DTT HYNA",
+  "description": "Double tap parts and a selector for the HYNA. Only the Second cut bolt works them.",
+  "price": 300,
+  "tags": ["attachment"],
+  "model": "dtt_hyna.vox",
+  "needs": [["core:second_cut_bolt"]],
+  "again": {"rate": 0.75, "recoil": 1.35, "hip": 1.35, "aimed": 1.9}
+}

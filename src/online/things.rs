@@ -222,18 +222,12 @@ fn fit(
     on: &BTreeMap<String, Part>,
     catalogue: &Catalogue,
 ) -> Result<()> {
-    // First what gives it another calibre, which tells what suits it, and the magazine last.
-    let mut on: Vec<_> = on.iter().collect();
-    on.sort_by_key(|(name, part)| {
-        let kind = catalogue.new_item(&part.kind);
-        let calibre = catalogue.kind(&kind).and_then(|k| k.calibre.as_ref());
-        (*name == placeholders::MAGAZINE, calibre.is_none())
-    });
-    for (name, Part { kind, count }) in on {
+    let on = on.iter().map(|(name, Part { kind, count })| {
         let item = item(kind, *count, catalogue)?;
-        placeholders::fit_item(stash, to, name, item, catalogue)?;
-    }
-    Ok(())
+        Ok((name.as_str(), item))
+    });
+    let on = on.collect::<Result<Vec<_>>>()?;
+    placeholders::fit_all(stash, to, on, catalogue)
 }
 
 /// Who somebody is.

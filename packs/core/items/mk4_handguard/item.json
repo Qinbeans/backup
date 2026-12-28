@@ -2,6 +2,7 @@
   "id": "mk4_handguard",
   "name": "Mk4 handguard",
   "description": "Four rails around the barrel. Something fits on every side, and all of it bites.",
+  "needs": [["core:mk4_barrel", "core:faxxon_stub"]],
   "price": 240,
   "tags": ["attachment"],
   "part_of": {"gun": "core:mk4", "piece": "handguard"}

@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn a_dtt_clicks_with_every_shot() {
         let held = [(NOTHING, 60), (FIRE, 11), (NOTHING, 3)];
-        let gun = Gun::new("weapons/smg9").with("trigger", "items/dtt");
+        let gun = Gun::new("weapons/smg9").with("trigger", "items/dtt_smg9");
         let heard = hear_with([gun, Gun::new("weapons/g9")], &held);
         let one = ["fire", "trigger"];
         assert_eq!(names(&heard), [one, one, one].concat());

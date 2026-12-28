@@ -740,6 +740,7 @@ impl Search {
             for (place, on) in &thing.fitted {
                 parts.insert(place.clone(), placeholders::kind(on)?);
             }
+            let mut worn_on = Vec::new();
             for (place, on) in &parts {
                 let mut on = self.pack.catalogue.new_item(on);
                 if self.pack.catalogue.lasts(&on).is_some() {
@@ -751,8 +752,9 @@ impl Search {
                         continue;
                     }
                 }
-                placeholders::fit_item(&mut body.things, id, place, on, &self.pack.catalogue)?;
+                worn_on.push((place.as_str(), on));
             }
+            placeholders::fit_all(&mut body.things, id, worn_on, &self.pack.catalogue)?;
             // What suits it with these parts on it.
             let fed_by = body.things.fed_by(id, &self.pack.catalogue);
             if placeholders::usual_magazine(kind).is_some() {
@@ -1023,6 +1025,7 @@ mod tests {
     use backup_sim::health::Armour;
     use backup_sim::level::Block;
     use backup_sim::player::{Loadout, Magazines};
+    use backup_sim::stash::Packed;
 
     use backup_sim::utils::angle::Turn;
 
@@ -1398,9 +1401,11 @@ mod tests {
             stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap()
         };
         let [backpack, gun, barrel] = ["backpack", "hyna", "dna_300_barrel"].map(&mut add);
-        for (place, part) in placeholders::comes_with("placeholder:hyna").unwrap() {
-            placeholders::fit(stash, gun, &place, part, catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, gun, catalogue).unwrap();
+        // What it has on the muzzle is too narrow for the other rounds.
+        let hider = |(_, p): &(Id, &Packed)| p.item.kind == "placeholder:silentco_hider";
+        let hider = stash.things().find(hider).unwrap().0;
+        stash.throw_away(hider, catalogue).unwrap();
         stash.quick_move(backpack, catalogue).unwrap();
         stash.put(gun, second, catalogue).unwrap();
         let mut found = search.close([None; 2]).unwrap();
@@ -1441,9 +1446,7 @@ mod tests {
         } = &mut search.pack;
         let item = catalogue.new_item("placeholder:bernard");
         let gun = stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap();
-        for (place, part) in placeholders::comes_with("placeholder:bernard").unwrap() {
-            placeholders::fit(stash, gun, &place, part, catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, gun, catalogue).unwrap();
         placeholders::fit(stash, gun, "tube", "placeholder:tony_tube", catalogue).unwrap();
         let second = Place::Worn(Slot::SecondWeapon);
         stash.put(gun, second, catalogue).unwrap();
@@ -1877,9 +1880,7 @@ mod tests {
         let smg = locker.catalogue.new_item("placeholder:smg9");
         let place = Place::Worn(Slot::FirstWeapon);
         let gun = locker.stash.add(smg, place, &locker.catalogue).unwrap();
-        for (place, on) in placeholders::comes_with("placeholder:smg9").unwrap() {
-            placeholders::fit(&mut locker.stash, gun, &place, on, &locker.catalogue).unwrap();
-        }
+        placeholders::fit_usual(&mut locker.stash, gun, &locker.catalogue).unwrap();
         let mut search = Search::new(locker, Stats::default()).unwrap();
         search.begin_at(Vec3::ZERO).unwrap();
         let loadout = Loadout {

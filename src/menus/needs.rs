@@ -1,0 +1,213 @@
+//! What a part needs first on a gun, what is in its way, and what comes off with it: for the pages of
+//! the stash and of the traders, which only have to ask.
+
+use backup_sim::stash::{Id, Item, Kind, Place};
+
+use super::fits::LONGEST;
+use crate::content::placeholders::looks;
+use crate::storage::stash::Locker;
+
+/// A part that has to go on first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct First {
+    pub kind: String,
+    pub name: &'static str,
+    /// Whether the player has one that is on nothing, and does not have to buy it.
+    pub is_there: bool,
+}
+
+/// What it takes to have a part on a gun of the player's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// What has to go on before it, in the order in which to buy and fit it.
+    pub first: Vec<First>,
+    /// What would do instead of the last of those, for each thing that it needs itself.
+    any: Vec<String>,
+    /// What has to come off before, since it cannot be together with it, or is for another calibre.
+    pub off: Vec<&'static str>,
+}
+
+/// The parts of a list, one of which is needed, as short as it can be said.
+pub fn one_of(kinds: &[String], gun: &Kind) -> String {
+    let mut mounts = gun.mounts.iter();
+    let whole = mounts.find(|mount| kinds.len() > 1 && mount.takes == kinds);
+    if let Some(mount) = whole {
+        return format!("any {}", mount.name.replace('_', " "));
+    }
+    let names: Vec<_> = kinds.iter().map(|kind| looks(kind).name).collect();
+    match names.as_slice() {
+        [] => "what nobody has".into(),
+        [one] => (*one).into(),
+        [one, other] => format!("{one} or {other}"),
+        [one, more @ ..] => format!("{one} or {} others", more.len()),
+    }
+}
+
+/// As many of these names as there is room for after the first words.
+fn listed(words: &str, names: &[&str]) -> String {
+    let mut line = words.to_owned();
+    for (i, name) in names.iter().enumerate() {
+        let left = names.len() - i;
+        if i > 0 && line.len() + 2 + name.len() + 4 > LONGEST {
+            return format!("{line} +{left}");
+        }
+        line += if i > 0 { ", " } else { " " };
+        line += name;
+    }
+    line
+}
+
+impl Needs {
+    /// For something of this kind on that gun. `itself` is that thing, if the player has it. None if
+    /// it does not go there at all, or never can.
+    pub fn of(locker: &Locker, gun: Id, item: &Item, itself: Option<Id>) -> Option<Self> {
+        let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+        let kind = catalogue.kind(&stash.get(gun)?.item)?;
+        let mut mounts = (0..).zip(&kind.mounts);
+        let (at, _) = mounts.find(|(_, mount)| mount.takes(&item.kind))?;
+        let steps = stash.steps(gun, at, &item.kind, catalogue)?;
+        let first = steps.first.into_iter().map(|(_, kind)| {
+            let mut things = stash.things();
+            let is_there = things.any(|(id, packed)| {
+                let is_on = matches!(packed.place, Place::Fitted { .. });
+                packed.item.kind == kind && !is_on && !locker.unknown.contains(&id)
+            });
+            let name = looks(&kind).name;
+            First {
+                kind,
+                name,
+                is_there,
+            }
+        });
+        let any = stash.needs_first(gun, at, item, itself, catalogue);
+        // A place that comes with several parts, of which it says itself that only some will do.
+        let is_narrower =
+            |a: &[String], b: &[String]| a.len() < b.len() && a.iter().all(|kind| b.contains(kind));
+        let widest = |kinds: &&&[String]| !any.iter().any(|other| is_narrower(other, kinds));
+        let any: Vec<_> = any.iter().filter(widest).copied().collect();
+        // Those for another calibre would do as well, but not with the barrel that is on it.
+        let calibre = stash.calibre(gun, catalogue);
+        let suits = |other: &&String| {
+            let suits = catalogue.kind(&catalogue.new_item(other)).map(|k| &k.suits);
+            suits.is_none_or(|all| all.is_empty() || all.iter().any(|one| Some(&**one) == calibre))
+        };
+        let said = |kinds: &[String]| {
+            let now: Vec<_> = kinds.iter().filter(suits).cloned().collect();
+            one_of(if now.is_empty() { kinds } else { &now }, kind)
+        };
+        let mut off: Vec<_> = steps.off.iter().map(|(_, kind)| looks(kind).name).collect();
+        let now = stash.in_the_way(gun, at, item, itself, catalogue);
+        let now = now.into_iter().filter_map(|id| stash.get(id));
+        off.extend(now.map(|packed| looks(&packed.item.kind).name));
+        off.sort_unstable();
+        off.dedup();
+        Some(Self {
+            first: first.collect(),
+            any: any.into_iter().map(said).collect(),
+            off,
+        })
+    }
+
+    /// How much there is to do.
+    pub fn effort(&self) -> usize {
+        self.first.len() + self.off.len()
+    }
+
+    /// For the details of a part.
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        if !self.off.is_empty() {
+            lines.push(listed("Take off first:", &self.off));
+        }
+        if let [first] = self.any.as_slice() {
+            lines.push(format!("Needs first: {first}"));
+        }
+        // One after the other, if that is more than one step.
+        let names: Vec<_> = self.first.iter().map(|first| first.name).collect();
+        if names.len() > 1 {
+            lines.push(listed("In this order:", &names));
+        } else if lines.len() == usize::from(!self.off.is_empty()) && !names.is_empty() {
+            lines.push(listed("Needs first:", &names));
+        }
+        lines
+    }
+
+    /// Why it does not go on now, in a line.
+    pub fn refusal(&self) -> Option<String> {
+        // What is missing itself comes before what is in the way of that.
+        if let Some(first) = self.any.first() {
+            return Some(format!("Needs first: {first}"));
+        }
+        (!self.off.is_empty()).then(|| listed("Not together with:", &self.off))
+    }
+}
+
+/// What is said of things that come off with another one.
+pub fn comes_off(locker: &Locker, off: &[Id]) -> Option<String> {
+    let things = off.iter().filter_map(|id| locker.stash.get(*id));
+    let names: Vec<_> = things.map(|on| looks(&on.item.kind).name).collect();
+    (!names.is_empty()).then(|| listed("Comes off with it:", &names))
+}
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::stash::Grid;
+
+    use super::*;
+    use crate::content::placeholders;
+
+    /// A new gun in the stash, and what it takes to have a part on it.
+    fn says(gun: &str, part: &str) -> (Vec<String>, Option<String>) {
+        let mut locker = Locker::unsaved().unwrap();
+        let all = locker.catalogue.clone();
+        let item = |kind: &str| all.new_item(placeholders::kind(kind).unwrap());
+        let gun = locker.stash.add_anywhere(&item(gun), Grid::Stash, &all);
+        let gun = gun.unwrap();
+        placeholders::fit_usual(&mut locker.stash, gun, &all).unwrap();
+        let needs = Needs::of(&locker, gun, &item(part), None).unwrap();
+        (needs.lines(), needs.refusal())
+    }
+
+    #[test]
+    fn it_says_what_is_missing_and_what_is_in_the_way() {
+        for (gun, part, lines, refusal) in [
+            ("core:mk4", "core:red_dot", vec![], None),
+            (
+                "core:hyna",
+                "core:dtt_hyna",
+                vec!["Needs first: Second cut bolt"],
+                Some("Needs first: Second cut bolt"),
+            ),
+            // The one for the other calibre would not help.
+            (
+                "core:hyna",
+                "core:sandbag_can",
+                vec!["Needs first: Jaymack brake"],
+                Some("Needs first: Jaymack brake"),
+            ),
+            (
+                "core:smg9",
+                "core:cheeky_stock",
+                vec!["Take off first: SMG9 stock", "Needs first: Rear rail"],
+                Some("Needs first: Rear rail"),
+            ),
+            (
+                "core:smg9",
+                "core:rear_rail",
+                vec!["Take off first: SMG9 stock"],
+                Some("Not together with: SMG9 stock"),
+            ),
+        ] {
+            let (now, why) = says(gun, part);
+            assert_eq!(now, lines, "{part} on {gun}");
+            assert_eq!(why.as_deref(), refusal, "{part} on {gun}");
+        }
+        // A scope on a Saba: first a rail, and then a mount on that.
+        let (lines, _) = says("core:saba", "core:maelstrom_rasor");
+        assert!(
+            lines.iter().any(|line| line.starts_with("In this order: ")),
+            "{lines:?}"
+        );
+        assert!(lines.iter().all(|line| line.len() <= LONGEST));
+    }
+}

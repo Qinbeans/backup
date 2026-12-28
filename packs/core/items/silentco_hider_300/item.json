@@ -1,0 +1,10 @@
+{
+  "id": "silentco_hider_300",
+  "name": "Silentco hider 300",
+  "description": "The three prongs once more, with the wider bore and the threads of 300 BLK.",
+  "price": 140,
+  "tags": ["attachment"],
+  "model": "silentco_hider_300.vox",
+  "calibres": ["core:300_blk"],
+  "changes": {"flash": 0.2, "recoil": 0.98}
+}

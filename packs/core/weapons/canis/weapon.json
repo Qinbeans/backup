@@ -25,9 +25,10 @@
       "core:hyna_barrel", "core:canis_barrel", "core:dna_stub", "core:dna_long_barrel", "core:dna_300_barrel"
     ],
     "muzzle": [
-      "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can", "core:gate_birdcage", "core:novacain_pig",
-      "core:shurfire_prong", "core:titanic_brake", "core:shurfire_hush"
+      "core:silentco_hider", "core:jaymack_brake", "core:gate_birdcage", "core:novacain_pig",
+      "core:shurfire_prong", "core:titanic_brake", "core:silentco_hider_300", "core:jaymack_brake_300"
     ],
+    "silencer": ["core:sandbag_can", "core:shurfire_hush"],
     "cheek": ["core:canis_cheek", "core:mutton_chop"],
     "grip": [
       "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip", "core:hoagie_grip",

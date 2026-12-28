@@ -1,0 +1,9 @@
+{
+  "id": "zebra_slide",
+  "name": "Zebra slide",
+  "description": "Striped, lighter, and with a flat cut into it for a sight.",
+  "price": 330,
+  "tags": ["attachment"],
+  "model": "zebra_slide.vox",
+  "changes": {"recoil": 1.03, "slide_ms": 0.95}
+}

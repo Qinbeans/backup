@@ -12,7 +12,7 @@ use super::pictures::Pictures;
 use crate::content::pack::{POINT, SIDES};
 use crate::content::placeholders::{self, Looks, looks};
 use crate::menus::boxes::Boxes;
-use crate::menus::fits;
+use crate::menus::{fits, needs};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -571,9 +571,17 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         };
         let better = match target {
             Target::Thing(gun) | Target::Place(Place::Fitted { to: gun, .. }) => {
-                let what = drag.refused_what().and_then(|id| locker.stash.get(id));
-                what.filter(|_| matches!(why, Refusal::DoesNotFit | Refusal::OtherCalibre))
-                    .and_then(|what| fits::refusal(locker, &what.item, gun, why))
+                let is_told = matches!(
+                    why,
+                    Refusal::DoesNotFit
+                        | Refusal::OtherCalibre
+                        | Refusal::NothingToBeOn
+                        | Refusal::NotTogether
+                        | Refusal::HoldsOther
+                );
+                let what = drag.refused_what().filter(|_| is_told);
+                what.and_then(|id| Some((id, locker.stash.get(id)?)))
+                    .and_then(|(id, what)| fits::refusal(locker, &what.item, Some(id), gun, why))
             }
             _ => None,
         };
@@ -591,7 +599,8 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::Full => "It is full".into(),
             Refusal::OtherRounds => "Other rounds are in it: unload it first".into(),
             Refusal::NothingToBeOn => "What it goes on is missing".into(),
-            Refusal::HoldsOther => "Take off what is on it first".into(),
+            Refusal::NotTogether => "Something on it cannot be with that".into(),
+            Refusal::HoldsOther => "Something on it is for another calibre".into(),
             Refusal::OtherCalibre => "It is for another calibre".into(),
             Refusal::DoesNotFold => "Its stock does not fold".into(),
             Refusal::TooLong => "No room for a gun that long there".into(),
@@ -599,6 +608,10 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::Unknown => return None,
         };
         return Some((words, REFUSAL));
+    }
+    let off = drag.takes_off(pointer, &locker.stash, &locker.catalogue);
+    if let Some(words) = needs::comes_off(locker, &off) {
+        return Some((words, NOT_WORN));
     }
     let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
     if let Some((gun, at)) = drag.looks_for(pointer, &locker.stash, &locker.catalogue) {
