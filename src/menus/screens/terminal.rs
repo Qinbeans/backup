@@ -107,6 +107,7 @@ pub fn stat_name(stat: Stat) -> &'static str {
         Stat::Strength => "STRENGTH",
         Stat::Dexterity => "DEXTERITY",
         Stat::Agility => "AGILITY",
+        Stat::Stamina => "STAMINA",
         Stat::Intelligence => "INTELLIGENCE",
     }
 }
@@ -137,6 +138,9 @@ pub fn effect(character: &Character, stat: Stat) -> [String; 3] {
             format!("{}%", Stats::handling(stats))
         }),
         Stat::Agility => ("SPEED", |stats| format!("{}%", Stats::speed(stats, 0))),
+        Stat::Stamina => ("SPRINTS FOR", |stats| {
+            format!("{} S", Stats::sprints(stats))
+        }),
         Stat::Intelligence => ("WORKBENCH", |stats| {
             format!("LEVEL {}", Stats::crafts(stats))
         }),
@@ -250,6 +254,7 @@ mod tests {
         assert_eq!(effect(Stat::Strength)[1..], ["NOW  13 KG", "NEXT 15 KG"]);
         assert_eq!(effect(Stat::Dexterity)[1..], ["NOW  100%", "NEXT 96%"]);
         assert_eq!(effect(Stat::Agility)[1..], ["NOW  100%", "NEXT 103%"]);
+        assert_eq!(effect(Stat::Stamina)[1..], ["NOW  9 S", "NEXT 10 S"]);
         let done = record(&Record {
             metres: 12_340.0,
             seconds: 3_900.0,

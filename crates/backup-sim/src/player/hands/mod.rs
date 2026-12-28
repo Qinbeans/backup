@@ -543,7 +543,7 @@ mod tests {
     #[test]
     fn handy_people_are_quicker_and_steadier() {
         let hands = |points| {
-            let stats = Stats::new([3, points, 3, 3]).unwrap();
+            let stats = Stats::new([3, points, 3, 3, 3]).unwrap();
             let weapons = [HEAVY, None];
             Hands::new(&Loadout {
                 weapons,

@@ -54,7 +54,7 @@ to 10.
 ## Feel
 
 - **Heavy, not slow.** A little weight in starting and stopping. Sprinting is loud,
-  lowers the gun and lasts six seconds; a click or R brings the gun up again first. A jump gets you
+  lowers the gun and lasts nine seconds, longer with Stamina; a click or R brings the gun up again first. A jump gets you
   onto a crate a metre high, and shots from the air go wide. Steps half a metre high are simply walked up and down. Control crouches and Z lies down: lower is slower, quieter,
   steadier to shoot from, and harder to see and to hit. Hold Q or E to lean: shots come from the leaned eye, and walls stop you. No double jump, no sliding.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
@@ -779,13 +779,14 @@ a hold-to-check for the magazine; the lift's countdown on the lift itself.
 
 ### Character
 
-Decided: a tab in the terminal, "think RPG", with a radar diagram of four stats.
+Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 
 | Stat | Each point |
 | --- | --- |
 | **Strength** | 2 kg more without being slowed. The first three give 13 kg |
 | **Dexterity** | Guns come up, aim and reload 4% faster, and kick and spread less |
 | **Agility** | Walks and runs 3% faster |
+| **Stamina** | Sprints a second longer. The first three give 9 seconds. All breath comes back in about 10, however much it is |
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
