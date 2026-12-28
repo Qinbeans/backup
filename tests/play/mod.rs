@@ -11,7 +11,7 @@ use backup_sim::level::{Level, Paths};
 use backup_sim::player::{BODY, Loadout};
 use backup_sim::protocol::Command;
 use backup_sim::raid::Raid;
-use backup_sim::stash::{Grid, Item, Place as At, Slot};
+use backup_sim::stash::{Grid, Item, Packed, Place as At, Slot, Stash};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -30,9 +30,18 @@ pub fn armed() -> Locker {
     let mut locker = Locker::unsaved().unwrap();
     let catalogue = locker.catalogue.clone();
     let stash = &mut locker.stash;
-    let first = stash.things().next().unwrap().0;
+    let loose = |stash: &Stash, kind: &str| {
+        let is_it = |p: &Packed| p.item.kind == kind && !matches!(p.place, At::Fitted { .. });
+        stash.things().find(|(_, p)| is_it(p)).unwrap().0
+    };
+    // Of the free kit only the pistol. What is in the pockets goes before what they are on.
+    for kind in ["placeholder:g9_magazine", "placeholder:small_vest"] {
+        let id = loose(stash, kind);
+        stash.throw_away(id, &catalogue).unwrap();
+    }
+    let pistol = loose(stash, "placeholder:g9");
     let second = At::Worn(Slot::SecondWeapon);
-    stash.put(first, second, &catalogue).unwrap();
+    stash.put(pistol, second, &catalogue).unwrap();
     for (kind, slot) in [
         ("smg9", Slot::FirstWeapon),
         ("backpack", Slot::Backpack),
