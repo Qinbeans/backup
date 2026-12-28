@@ -57,6 +57,8 @@ pub struct Start {
     pub z: f32,
     pub yaw: f32,
     pub pitch: f32,
+    /// How high up, if it is not on the same floor.
+    pub y: Option<f32>,
 }
 
 /// Metres from which a body can be searched, and steps until it lies still.
@@ -151,7 +153,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
         let mut spawn = room.spawn;
-        (spawn.x, spawn.z) = (start.x, start.z);
+        spawn = Vec3::new(start.x, start.y.unwrap_or(spawn.y), start.z);
         ensure!(
             !BODY.is_stuck(&room, spawn),
             "there is no room to stand at {start:?}"
@@ -934,8 +936,8 @@ impl Playing {
         let flash = self.effects.light(step);
         self.stage.shader.flash(flash);
         // The gun is behind its own flash, and only catches some of it.
-        let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
-        let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
+        let [above, below] = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
+        let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         self.can_shine = !beams.is_empty();
@@ -1014,7 +1016,7 @@ impl SceneBehavior for Playing {
         tracing::info!(
             event = events::RAID_STARTED,
             mode,
-            level = self.place,
+            map = self.place,
             seed,
             chance = self.chance
         );

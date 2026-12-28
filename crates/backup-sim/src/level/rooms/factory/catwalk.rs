@@ -58,15 +58,22 @@ fn post(level: &mut Level, x: i32, z: i32) {
     level.fill([x, GROUND, z], [x + 1, UPPER - 1, z + 1], Block::Rust);
 }
 
+/// What a step is made of: the first and the last are marked.
+pub fn step_block(step: i32, steps: i32, usual: Block) -> Block {
+    match step {
+        0 => Block::Hazard,
+        n if n == steps - 1 => Block::Hazard,
+        _ => usual,
+    }
+}
+
 /// From `x` on, which way `along` says, beside a catwalk whose rail is at `opens`.
 fn stairs(level: &mut Level, x: i32, along: i32, z: i32, opens: i32) {
     for step in 0..STEPS {
         let at = x + along * step * 2;
         let at = if along > 0 { at } else { at - 2 };
         let high = [at + 2, GROUND + step + 1, z + STAIRS];
-        level.fill([at, GROUND, z], high, Block::Rust);
-        // The edge of each, to see where one steps.
-        level.fill([at, GROUND + step, z], high, Block::Hazard);
+        level.fill([at, GROUND, z], high, step_block(step, STEPS, Block::Rust));
     }
     // At the top one turns to the catwalk.
     let top = x + along * STEPS * 2;
