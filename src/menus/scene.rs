@@ -15,6 +15,7 @@ use crate::content::maps;
 use crate::content::placeholders::looks;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
+use crate::online::messages::Ticket;
 use crate::raid::{self, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
@@ -107,15 +108,27 @@ impl Menu {
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
                 let pack = self.locker.taken_along(raid::ROOM);
+                // One that has been handed out, or else any.
+                let online = self.stage.online();
+                let any = self.seed.is_none();
+                let ticket = any.then(|| online.ticket()).flatten();
                 let (chance, seed) = Uuid::new_v4().as_u64_pair();
+                let ticket = ticket.unwrap_or_else(|| Ticket {
+                    raid: Uuid::new_v4(),
+                    seed: self.seed.unwrap_or(seed),
+                    chance,
+                });
+                let character = self.stage.character();
+                let going = online.going(ticket.raid, &self.locker, &character);
                 let raid = pack.and_then(|pack| {
                     let setup = Setup {
                         mode: mode.name(),
-                        seed: self.seed.unwrap_or(seed),
+                        seed: ticket.seed,
+                        going,
                         map: Some(maps::Id::of_number(map)),
                         kit: self.locker.kit(),
                         pack: Some(pack),
-                        chance,
+                        chance: ticket.chance,
                         waves: Some(0),
                         ..Setup::default()
                     };
@@ -245,6 +258,23 @@ impl Menu {
     }
 }
 
+impl Menu {
+    /// Put away what came out of a raid.
+    fn come_home(&mut self, manager: &Manager) {
+        let Some(pack) = self.stage.brought_home() else {
+            return;
+        };
+        let view = self.view.as_mut();
+        let home = self.locker.bring_home(&pack).and_then(|()| {
+            let made = view.map(|view| view.refresh(&self.locker, manager));
+            made.unwrap_or(Ok(()))
+        });
+        if let Err(error) = home {
+            self.stage.fail(error);
+        }
+    }
+}
+
 impl SceneBehavior for Menu {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // Boxes first, so that words are drawn over them.
@@ -263,17 +293,9 @@ impl SceneBehavior for Menu {
         // Two raids cannot have the same meshes. The next one is made during an update, and
         // the last would only go after that.
         self.stage.forget(raid::NAME);
-        let Some(pack) = self.stage.brought_home() else {
-            return;
-        };
-        let view = self.view.as_mut();
-        let home = self.locker.bring_home(&pack).and_then(|()| {
-            let made = view.map(|view| view.refresh(&self.locker, manager));
-            made.unwrap_or(Ok(()))
-        });
-        if let Err(error) = home {
-            self.stage.fail(error);
-        }
+        self.come_home(manager);
+        let (online, character) = (self.stage.online(), self.stage.character());
+        online.has(&self.locker, &character);
     }
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {

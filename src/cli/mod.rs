@@ -5,10 +5,13 @@ use std::time::SystemTime;
 
 use anyhow::{Result, ensure};
 use clap::{Parser, ValueEnum};
+use uuid::Uuid;
 
+use crate::config::paths;
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
+use crate::online::Keeper;
 use crate::raid::{self, Appears, Script, Setup, Start};
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
@@ -274,12 +277,17 @@ impl Cli {
             (None, Owned::Saved) => Sheet::open(),
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
         };
+        // Only what is kept here is worth telling anybody. Dropped last, when all is said.
+        let is_kept = self.stash == Owned::Saved && self.experience.is_none();
+        let folder = is_kept.then(paths::share).transpose().unwrap_or_default();
+        let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder));
         let stage = Stage::new(
             &app,
             store,
             sheet,
             Frames::new(self.frames, self.shot.clone()),
-        )?;
+        )?
+        .with_online(keeper.online());
         // The menu is there from the start, for the raid to go back to.
         let locker = match self.stash {
             Owned::Saved => Locker::open()?,
@@ -287,6 +295,8 @@ impl Cli {
             Owned::Everything => Locker::with_everything()?,
         };
         let kit = locker.kit();
+        let (online, character) = (stage.online(), stage.character());
+        let going = online.going(Uuid::new_v4(), &locker, &character);
         let pack = locker.taken_along(raid::ROOM)?;
         let menu = menus::scene::new(
             &stage,
@@ -303,6 +313,7 @@ impl Cli {
                 seed: self.seed.unwrap_or(1),
                 kit,
                 pack: Some(pack),
+                going,
                 chance: self.chance,
                 enemies: self.enemy.clone(),
                 who: self.who.clone(),

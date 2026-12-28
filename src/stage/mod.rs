@@ -12,6 +12,7 @@ use crate::config::paths;
 use crate::config::settings::Settings;
 use crate::content::pack::Air;
 use crate::menus::screens::Setting;
+use crate::online::Online;
 use crate::render::shaders::{Look, WorldShader};
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
@@ -40,6 +41,7 @@ pub struct Stage {
     shop: Rc<Bank>,
     /// What somebody had with them when they got out of a raid.
     pack: Rc<RefCell<Option<Locker>>>,
+    online: Online,
     failure: Rc<RefCell<Option<Error>>>,
 }
 
@@ -64,8 +66,18 @@ impl Stage {
             frames: Rc::new(RefCell::new(frames)),
             air: Rc::default(),
             pack: Rc::default(),
+            online: Online::default(),
             failure: Rc::default(),
         })
+    }
+
+    /// The same, and what happens in it is told to somebody.
+    pub fn with_online(self, online: Online) -> Self {
+        Self { online, ..self }
+    }
+
+    pub fn online(&self) -> &Online {
+        &self.online
     }
 
     /// What plays sounds, if anything can.

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use anyhow::{Context, Result};
+use backup_recording::Recorded;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -37,6 +38,7 @@ use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::{Earned, Screen};
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
+use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion};
@@ -121,6 +123,8 @@ pub struct Setup {
     pub kit: Kit,
     /// Everything that is taken along. Without it, nothing can be taken home.
     pub pack: Option<Locker>,
+    /// Without it, nobody is told of the raid.
+    pub going: Option<Going>,
     pub enemies: Vec<Appears>,
     /// Who they are, in turns. The plain ones if it is empty.
     pub who: Vec<String>,
@@ -144,6 +148,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         chance,
         kit,
         pack,
+        going,
         enemies,
         who,
         waves,
@@ -170,6 +175,18 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aim = Aim::new(start.yaw, start.pitch);
     }
     let stats = stage.character().stats();
+    // Only what can be had from the menus: the whole raid, from its beginning.
+    let is_whole = waves == Some(0) && start.is_none() && enemies.is_empty();
+    let going = going.filter(|_| is_whole);
+    let which = book::Place {
+        map: place,
+        seed,
+        chance,
+    };
+    let begin = going.is_some().then(|| {
+        let pack = pack.as_ref().context("nothing is taken along")?;
+        book::begin(online::pack()?, which, pack, stats)
+    });
     let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
     let mut loadout = Loadout {
         stats,
@@ -182,6 +199,17 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         loadout.magazines = Magazines::new(magazines);
         loadout.shells = shells;
     }
+    // If it is not as it would be from the same things again, it is of no use to anybody.
+    let begin = begin.and_then(Result::ok);
+    let begin = begin.filter(|begin| begin.loadout == loadout);
+    if going.is_some() && begin.is_none() {
+        tracing::warn!(
+            event = events::RAID_SET_ASIDE,
+            why = "it begins in another way"
+        );
+    }
+    let going = going.filter(|_| begin.is_some());
+    let report = going.map(|going| Report::new(stage.online().clone(), going, which));
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
         Some(skipped) => Some(Cast::of_raid(
@@ -233,6 +261,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         NAME,
         Playing {
             stage: stage.clone(),
+            report,
             under_way: None,
             mode,
             air,
@@ -267,7 +296,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             shown,
             gone: None,
             pointer: (0.0, 0.0),
-            raid,
+            raid: Recorded::new(raid, begin.as_ref()),
             clock: Clock::default(),
             aim,
             lights,
@@ -311,11 +340,12 @@ impl Drop for UnderWay {
 
 struct Playing {
     stage: Stage,
+    report: Option<Report>,
     under_way: Option<UnderWay>,
     mode: &'static str,
     air: Air,
     seed: u64,
-    raid: Raid,
+    raid: Recorded,
     /// The state one step ago: what is shown lies between that and the present one.
     before: Snapshot,
     clock: Clock,
@@ -401,6 +431,7 @@ impl Playing {
             if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
                 return self.stage.fail(error);
             }
+            self.raid.search(Some(who));
             self.weapons.let_go();
             manager.set_mouse_captured(false);
         }
@@ -417,6 +448,7 @@ impl Playing {
         if let Err(error) = search.look(at, manager) {
             return self.stage.fail(error);
         }
+        self.raid.search(None);
         self.weapons.let_go();
         manager.set_mouse_captured(false);
     }
@@ -466,6 +498,7 @@ impl Playing {
             self.raid.burden(grams);
             self.carry(found.weapons, manager)
         });
+        self.raid.close();
         if let Err(error) = taken {
             self.stage.fail(error);
         }
@@ -483,7 +516,7 @@ impl Playing {
             self.sounds.carry(place.into(), gun, self.stage.sound())?;
             let weapon = gun.map_or("none", |gun| gun.folder);
             tracing::info!(event = events::WEAPON_CARRIED, place, weapon);
-            let armed = armed.map(|armed| (armed.weapon, armed.loaded));
+            let armed = armed.map(|armed| (book::named(&armed.gun), armed.weapon, armed.loaded));
             self.raid.carry(place, armed);
         }
         // Nothing of the one before is left to be seen.
@@ -599,6 +632,7 @@ impl Playing {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
             };
             looted = pack.carried().into_iter().map(new).sum();
+            self.report(Some(&pack));
             self.stage.bring_home(pack);
         }
         self.stage.change_character(|one| {
@@ -606,6 +640,13 @@ impl Playing {
             one.record.looted += looted as u32;
         });
         self.stage.save_character();
+    }
+
+    /// Tell of the raid, now that it is over. `pack` is what comes out of it.
+    fn report(&mut self, pack: Option<&Locker>) {
+        if let (Some(report), Some(end)) = (&self.report, self.raid.finish()) {
+            report.over(end, pack);
+        }
     }
 
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
@@ -838,6 +879,7 @@ impl Playing {
                         tracing::info!(event = events::PLAYER_DIED);
                         self.stage.change_character(|one| one.record.deaths += 1);
                         self.stage.save_character();
+                        self.report(None);
                     }
                 }
                 Event::PortalOpened => {
@@ -1053,9 +1095,11 @@ impl SceneBehavior for Playing {
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
         self.stage.set_air(self.air);
+        let id = self.report.as_mut().map(Report::began);
+        let id = id.unwrap_or_else(Uuid::new_v4);
         self.under_way = Some(UnderWay {
             outcome: "closed",
-            _in_raid: context::enter_raid(Uuid::new_v4()),
+            _in_raid: context::enter_raid(id),
         });
         self.earned = Earned::new(&self.stage.character());
         self.stage.change_character(|one| one.record.raids += 1);
@@ -1102,6 +1146,7 @@ impl SceneBehavior for Playing {
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
         self.stage.set_air(Air::default());
+        self.report(None);
         self.under_way = None;
         self.stage.save_character();
     }
