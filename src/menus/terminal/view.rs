@@ -38,12 +38,16 @@ pub struct View {
 /// that was clicked.
 pub fn clicks(seen: Seen, input: &mut Input) -> Option<usize> {
     let Seen { pages, counter, .. } = seen;
-    if !input.click || !pages.screen().in_terminal() || seen.closely.is_open() {
+    if !input.click || !pages.screen().in_terminal() {
         return None;
     }
     let (x, y) = input.pointer;
     let at = (x - layout::shift(input.width), y);
-    foot::click(&foot::hints(pages, counter, false), at, input);
+    let in_details = seen.closely.is_open();
+    foot::click(&foot::hints(pages, counter, in_details), at, input);
+    if in_details {
+        return None;
+    }
     desk::click(pages, counter, at, input)
 }
 
@@ -116,7 +120,7 @@ impl View {
         } else {
             tabs(&mut pen, pages, money);
             match pages.screen() {
-                _ if closely.is_open() => closely.show(&mut pen),
+                _ if closely.is_open() => closely.show(&mut pen, pages, counter),
                 Screen::Terminal(Tab::Traders) => people::show(&mut pen, pages, help),
                 Screen::Buy(_) | Screen::Sell(_) => {
                     desk::show(&mut pen, pages, counter, closely.known(), money);

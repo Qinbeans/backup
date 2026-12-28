@@ -8,7 +8,7 @@ use crate::content::placeholders::{self, looks};
 use crate::content::traders::Trader;
 use crate::menus::fits::{self, Fits};
 use crate::menus::letters::{cut, width};
-use crate::menus::stash::{Details, Other, Shown};
+use crate::menus::stash::{Details, Shown};
 use crate::storage::stash::Locker;
 
 /// One row of the list.
@@ -71,21 +71,17 @@ impl Offer {
         self.fits.is_some() && self.takers.is_empty()
     }
 
-    /// All that there is to know about it, and what is worn in its place.
-    pub fn details(&self, locker: &Locker) -> Result<Option<(Details, Option<Other>)>> {
-        let Some(id) = self.id else {
-            return Details::of_new(locker, &self.kind);
-        };
-        let Some(details) = Details::of(locker, id)? else {
-            return Ok(None);
-        };
-        let other = details.beside(locker, Details::rival(locker, id))?;
-        Ok(Some((details, other)))
+    /// All that there is to know about it.
+    pub fn details(&self, locker: &Locker) -> Result<Option<Details>> {
+        match self.id {
+            Some(id) => Details::of(locker, id),
+            None => Details::of_new(locker, &self.kind),
+        }
     }
 }
 
 /// A name as it is on the list, where there is not much room.
-pub(super) fn short(name: &str) -> String {
+pub fn short(name: &str) -> String {
     if let Some((magazine, round)) = name.split_once(" magazine, ") {
         let round = match round {
             "armour piercing" => "AP",

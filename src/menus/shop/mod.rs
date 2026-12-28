@@ -13,7 +13,7 @@ use crate::content::placeholders::looks;
 use crate::content::traders::{self, MONEY, Trader};
 use crate::logging::events;
 use crate::storage::stash::Locker;
-pub use offers::Offer;
+pub use offers::{Offer, short};
 use types::Type;
 
 /// How a deal ended.

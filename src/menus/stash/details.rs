@@ -185,7 +185,7 @@ impl Details {
     }
 
     /// The first thing that is worn where something of this kind would be.
-    fn worn_like(locker: &Locker, kind: &str) -> Option<Id> {
+    pub fn worn_like(locker: &Locker, kind: &str) -> Option<Id> {
         let item = locker.catalogue.new_item(kind);
         let worn = locker.catalogue.kind(&item)?.worn?;
         let mut others = locker
@@ -195,8 +195,8 @@ impl Details {
         others.next().map(|(id, _)| id)
     }
 
-    /// Of something new, as a trader sells it, and what is worn in its place.
-    pub fn of_new(locker: &Locker, kind: &str) -> Result<Option<(Self, Option<Other>)>> {
+    /// Of something new, as a trader sells it.
+    pub fn of_new(locker: &Locker, kind: &str) -> Result<Option<Self>> {
         // Laid down among the worn things, and nothing else.
         let mut with = locker.clone();
         let mut worn = Stash::new(placeholders::STASH_SIZE);
@@ -214,9 +214,7 @@ impl Details {
         };
         // Among what the player has, and not where it was laid down.
         details.fits = fits(locker, &item);
-        let rival = Self::worn_like(locker, kind);
-        let other = details.beside(locker, rival)?;
-        Ok(Some((details, other)))
+        Ok(Some(details))
     }
 
     /// The name and the shape of another thing, if the two can be compared.

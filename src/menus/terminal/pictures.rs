@@ -60,6 +60,8 @@ pub struct Pictures {
     /// Every small one that was made. They are all kept, since whoever goes along a list comes back.
     made: Vec<Shown>,
     chosen: Picture,
+    /// What it is compared with in its details.
+    beside: Picture,
     faces: Vec<Mesh3D>,
     /// What is chosen, and since when.
     since: (Option<Shown>, f32),
@@ -107,7 +109,10 @@ pub fn places(
     }: Seen,
 ) -> Vec<Area> {
     let mut places = Vec::new();
-    if closely.is_open() {
+    if let Some((first, other)) = closely.pictures() {
+        let is_there = chosen(pages, counter).is_some_and(|offer| offer.picture.is_some());
+        places.extend(is_there.then_some(first));
+        places.extend(other.map(|_| layout::SECOND));
         return places;
     }
     if face(pages).is_some() {
@@ -147,8 +152,32 @@ fn arrays(thing: &Shown, large: bool) -> Result<MeshArrays> {
     })
 }
 
-/// Under which the mesh of the large picture is kept.
+/// Under which the meshes of the large pictures are kept.
 const LARGEST: &str = "chosen";
+const OTHER: &str = "compared";
+
+impl Picture {
+    /// Show it large, turned as far as it is after so many seconds.
+    fn show(
+        &mut self,
+        thing: &Shown,
+        place: Area,
+        time: f32,
+        key: &str,
+        manager: &Manager,
+    ) -> Result<()> {
+        if self.shows.as_ref() != Some(thing) {
+            let mesh = arrays(thing, true)?.upload()?;
+            self.node.set_mesh(manager, key, mesh)?;
+            self.shows = Some(thing.clone());
+        }
+        let turned = if turns(thing) { time * TURNING } else { 0.0 };
+        self.node.set_euler(0.0, SIDEWAYS + turned, 0.0);
+        self.node.set_position(vector(behind(place)));
+        self.node.set_active(true);
+        Ok(())
+    }
+}
 
 impl Pictures {
     /// Show a small picture in this place among those on the glass. It is made if that never was,
@@ -203,7 +232,7 @@ impl Pictures {
             .map(|slot| spare(format!("for sale {slot}"), &clean))
             .collect::<Result<_>>()?;
         let chosen = spare(LARGEST.into(), &large)?;
-        chosen.node.set_position(vector(behind(layout::LARGE)));
+        let beside = spare(OTHER.into(), &large)?;
         let mut frozen = Vec::new();
         for trader in traders::all() {
             let voxel = layout::FACE.wide * layout::METRES / faces::SIZE[0] as f32;
@@ -224,6 +253,7 @@ impl Pictures {
             small,
             made: Vec::new(),
             chosen,
+            beside,
             faces: frozen,
             since: (None, 0.0),
         })
@@ -237,12 +267,12 @@ impl Pictures {
             counter,
             closely,
         } = seen;
-        // Details take up all of the glass.
-        let ready = session.here() && session.starting().is_none() && !closely.is_open();
+        let ready = session.here() && session.starting().is_none();
+        let details = closely.pictures().filter(|_| ready);
         for picture in &self.small {
             picture.node.set_active(false);
         }
-        if ready {
+        if ready && details.is_none() {
             let began = Instant::now();
             for (row, slot, thing) in listed(pages, counter) {
                 let may_make = began.elapsed().as_secs_f32() < MAKING;
@@ -263,21 +293,21 @@ impl Pictures {
         let is_there = self.chosen.shows.as_ref() == thing;
         match thing.filter(|_| is_there || for_so_long >= SETTLED) {
             Some(thing) => {
-                let node = &self.chosen.node;
-                if !is_there {
-                    let mesh = arrays(thing, true)?.upload()?;
-                    node.set_mesh(manager, LARGEST, mesh)?;
-                    self.chosen.shows = Some(thing.clone());
-                }
-                let turned = if turns(thing) {
-                    for_so_long * TURNING
-                } else {
-                    0.0
-                };
-                node.set_euler(0.0, SIDEWAYS + turned, 0.0);
-                node.set_active(true);
+                let place = details.map_or(layout::LARGE, |(place, _)| place);
+                self.chosen
+                    .show(thing, place, for_so_long, LARGEST, manager)?;
             }
             None => self.chosen.node.set_active(false),
+        }
+        // Not both in the same frame.
+        let other = details.and_then(|(_, other)| other);
+        let is_made = |other: &&Shown| is_there || self.beside.shows.as_ref() == Some(*other);
+        match other.filter(is_made) {
+            Some(other) => {
+                self.beside
+                    .show(other, layout::SECOND, for_so_long, OTHER, manager)?;
+            }
+            None => self.beside.node.set_active(false),
         }
         self.clean.draw_to(session.time() * DRAWING);
         self.camera

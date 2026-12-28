@@ -129,6 +129,17 @@ impl Fits {
         &self.takers
     }
 
+    /// The names of everything that it goes on, and whether the player has one that takes it.
+    pub fn named(&self) -> Vec<(&'static str, bool)> {
+        let mut names: Vec<_> = self.places.iter().flat_map(|(_, hosts)| hosts).collect();
+        names.sort_unstable();
+        names.dedup();
+        let named = names.into_iter();
+        named
+            .map(|name| (*name, self.yours.contains(name)))
+            .collect()
+    }
+
     /// Everything that it goes on.
     pub fn hosts(&self) -> String {
         let guns = placeholders::weapons().count();
@@ -201,9 +212,9 @@ pub fn goes_on(locker: &Locker, item: &Item, on: Id) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum There {
     /// The same is on it already.
-    Same,
+    Same(Id),
     /// This would make room for it.
-    Other(&'static str),
+    Other(Id),
     /// One of these has to go on first.
     Needs(&'static str, usize),
 }
@@ -223,12 +234,12 @@ pub fn there(locker: &Locker, item: &Item, on: Id) -> Option<There> {
             continue;
         }
         let mut fitted = stash.fitted(on);
-        let (_, _, other) = fitted.find(|(taken, ..)| *taken == at)?;
+        let (_, id, other) = fitted.find(|(taken, ..)| *taken == at)?;
         if other.item.kind == item.kind {
-            return Some(There::Same);
+            return Some(There::Same(id));
         }
         if !matches!(found, Some(There::Other(_))) {
-            found = Some(There::Other(looks(&other.item.kind).name));
+            found = Some(There::Other(id));
         }
     }
     found

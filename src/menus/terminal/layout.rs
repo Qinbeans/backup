@@ -55,6 +55,10 @@ pub const LARGE: Area = Area {
     wide: 66.0,
     high: 48.0,
 };
+/// On the page of its details: at the left, and at the right, where another one is that it is
+/// compared with.
+pub const FIRST: Area = Area { x: 22.0, ..LARGE };
+pub const SECOND: Area = Area { x: 232.0, ..LARGE };
 /// What is said about it, below: from the left to the right, and how far lines are apart.
 pub const ABOUT: (f32, f32) = (242.0, 308.0);
 pub const ABOUT_TOP: f32 = 101.0;

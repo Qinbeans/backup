@@ -63,7 +63,7 @@ unless you put things on other keys:
 | Click, or right click | on an empty place on a gun: what you have for it, and what the traders sell |
 | Click | on what a trader offers: chooses it. Another click there, its button or Enter buys or sells it, and Shift with Enter sells all that is the same |
 | Q and E, Tab, A and D, G | on the computer: the next tab, from buying to selling, the next type of things, and only what goes on the gun you wear |
-| F, or a right click | on what a trader offers: its details, compared with what you are wearing |
+| F, or a right click | on what a trader offers: its details, beside what you wear in its place or have on your gun |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
 | Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
 | Escape | menu |

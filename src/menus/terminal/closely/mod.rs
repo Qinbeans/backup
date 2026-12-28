@@ -1,38 +1,21 @@
-//! All that there is to know about what a trader offers, before any money is gone. It takes up
-//! the whole glass, and what is done there only closes it: nothing is bought by mistake.
+//! All that there is to know about a thing on a trader's list, beside what the player has in its
+//! place. It takes up the whole glass, and one can go along the list and deal there too.
 
-use beam::Color;
+mod compared;
+mod page;
 
 use super::known::Known;
-use super::layout::{HEADER, HEADER_END};
-use super::pen::{AMBER, FAINT, GREEN, Pen, SHADE, of_number};
+use super::layout::{self, Area};
+use super::pen::Pen;
 use super::pictures;
-use crate::content::traders::MONEY;
+use crate::logging::events;
 use crate::menus::input::Input;
-use crate::menus::letters::width;
 use crate::menus::pages::Pages;
-use crate::menus::radar::{Colors, Radar};
 use crate::menus::screens::Screen;
 use crate::menus::shop::{Counter, Offer};
-use crate::menus::stash::{Details, Tone, lines};
+use crate::menus::stash::Shown;
 use crate::storage::stash::Locker;
-
-const LEFT: f32 = 22.0;
-/// The numbers, one below the other.
-const NUMBERS: f32 = 52.0;
-const NUMBER: f32 = 8.0;
-const LINE: f32 = 9.0;
-/// Where their values start.
-const VALUES: f32 = LEFT + 66.0;
-const RADAR: Radar = Radar {
-    middle: (236.0, 92.0),
-    radius: 26.0,
-};
-/// What is worn, below the diagram.
-const OTHER: (f32, f32) = (190.0, 137.0);
-/// The description ends here.
-const FOOT: f32 = 206.0;
-const WIDE: f32 = 270.0;
+use compared::{Beside, Compared};
 
 #[derive(Default)]
 pub struct Closely {
@@ -41,6 +24,8 @@ pub struct Closely {
     screen: Option<Screen>,
     /// About what is chosen, whether it is open or not.
     known: Option<Known>,
+    /// Only looked up while it is open.
+    compared: Option<Compared>,
 }
 
 impl Closely {
@@ -55,10 +40,10 @@ impl Closely {
             self.is_open = false;
         }
         if self.is_open {
-            let ends = input.click || input.choose || input.back || input.context || input.details;
+            let ends = input.click || input.back || input.context || input.details;
             let turns = input.left || input.right || input.tab_left || input.tab_right;
             self.is_open = !(ends || turns);
-            // Nothing else comes of it.
+            // Nothing else comes of what closes it.
             return only(pages, input, self.is_open);
         }
         let asked = if input.context {
@@ -78,12 +63,26 @@ impl Closely {
     /// Look up what is chosen now.
     pub fn look(&mut self, pages: &Pages, counter: &Counter, locker: &Locker) {
         let Some(offer) = pictures::chosen(pages, counter) else {
-            (self.is_open, self.known) = (false, None);
+            (self.is_open, self.known, self.compared) = (false, None, None);
             return;
         };
         let is_known = |known: &Known| known.is_of(offer, counter);
         if !self.known.as_ref().is_some_and(is_known) {
             self.known = Some(Known::new(offer, counter, locker));
+            self.compared = None;
+        }
+        let Some(known) = self.known.as_ref().filter(|_| self.is_open) else {
+            return;
+        };
+        if let (Some(details), None) = (&known.details, &self.compared) {
+            match Compared::new(offer, details, known.gun, locker) {
+                Ok(compared) => self.compared = Some(compared),
+                Err(error) => {
+                    let error = format!("{error:#}");
+                    tracing::warn!(event = events::DETAILS_MISSING, error);
+                    self.is_open = false;
+                }
+            }
         }
     }
 
@@ -95,59 +94,28 @@ impl Closely {
         self.is_open
     }
 
-    pub fn show(&self, pen: &mut Pen) {
-        let Some(Known { offer, details, .. }) = &self.known else {
-            return;
-        };
-        let price = format!("{} {MONEY}", offer.price);
-        pen.write_to(&price, HEADER_END, HEADER, AMBER);
-        pen.write(&offer.label(200.0), LEFT, HEADER, GREEN);
-        let Some((details, other)) = details else {
-            pen.write("NOTHING IS KNOWN ABOUT IT", LEFT, NUMBERS, AMBER);
-            return;
-        };
-        for (i, number) in details.numbers.iter().enumerate() {
-            let y = NUMBERS + i as f32 * NUMBER;
-            pen.write(number.what, LEFT, y, FAINT);
-            pen.write(&number.value, VALUES, y, of_number(number.tone));
-        }
-        let about = below(details);
-        let first = FOOT - about.len() as f32 * LINE;
-        for (i, (line, color)) in about.iter().enumerate() {
-            pen.write(line, LEFT, first + i as f32 * LINE, *color);
-        }
-        let Some(shape) = &details.shape else { return };
-        let (x, y) = RADAR.middle;
-        let radar = Radar {
-            middle: (x + pen.shift, y),
-            ..RADAR
-        };
-        let colors = Colors {
-            grid: FAINT,
-            fill: SHADE,
-            edge: GREEN,
-        };
-        radar.draw(pen.boxes, &shape.shares, colors);
-        if let Some((name, shares)) = other {
-            radar.outline(pen.boxes, shares, AMBER);
-            let (x, y) = OTHER;
-            pen.write(&format!("- {name}, worn"), x, y, AMBER);
-        }
-        let of = shape.axes.len();
-        for (name, (at, middle)) in shape.axes.iter().zip(RADAR.names(of, 9.0)) {
-            let wide = width(name);
-            let x = match at - x {
-                ..-5.0 => at + 6.0 - wide,
-                5.0.. => at - 6.0,
-                _ => at - wide / 2.0,
-            };
-            pen.write(name, x.round(), middle - 5.0, FAINT);
+    /// Where the picture of the thing goes while the details are open, and that of the other one, if
+    /// it has any. A diagram takes the place of the second picture.
+    pub fn pictures(&self) -> Option<(Area, Option<&Shown>)> {
+        let known = self.known.as_ref().filter(|_| self.is_open)?;
+        let has_diagram = known.details.as_ref().is_some_and(|it| it.shape.is_some());
+        Some(match self.compared.as_ref().map(|it| &it.beside) {
+            _ if has_diagram => (layout::SECOND, None),
+            Some(Beside::Rival(rival)) => (layout::FIRST, rival.picture.as_ref()),
+            _ => (layout::FIRST, None),
+        })
+    }
+
+    pub fn show(&self, pen: &mut Pen, pages: &Pages, counter: &Counter) {
+        page::header(pen, pages, counter);
+        if let Some(known) = &self.known {
+            page::show(pen, known, self.compared.as_ref());
         }
     }
 }
 
 /// The pointer chooses no row that it comes to lie on behind the details, and only the keys that go
-/// along the rows may still count.
+/// along the rows or deal may still count.
 fn only(pages: &mut Pages, input: &Input, walks: bool) -> Input {
     pages.point(input.pointer);
     Input {
@@ -157,34 +125,18 @@ fn only(pages: &mut Pages, input: &Input, walks: bool) -> Input {
         page_down: input.page_down && walks,
         home: input.home && walks,
         end: input.end && walks,
+        choose: input.choose && walks,
+        quick: input.quick && walks,
         pointer: input.pointer,
         width: input.width,
         ..Input::default()
     }
 }
 
-/// What stands under the numbers: what it fits, and its description.
-fn below(details: &Details) -> Vec<(String, Color)> {
-    // There is no room for lines of their own.
-    let words: Vec<_> = details
-        .fits
-        .iter()
-        .map(|(words, _)| words.as_str())
-        .collect();
-    let is_worse = details.fits.iter().any(|(_, tone)| *tone == Tone::Worse);
-    let fits = (words.join(". "), if is_worse { AMBER } else { GREEN });
-    let all = [fits, (details.about.clone(), FAINT)].into_iter();
-    let broken = all.flat_map(|(words, color)| {
-        let lines = lines(&words, WIDE).into_iter();
-        lines.map(move |line| (line, color))
-    });
-    broken.collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::{placeholders, traders};
+    use crate::content::traders;
 
     const WIDTH: f32 = 320.0;
 
@@ -230,7 +182,7 @@ mod tests {
         }
 
         fn name(&self) -> Option<&str> {
-            let (details, _) = self.closely.known()?.details.as_ref()?;
+            let details = self.closely.known()?.details.as_ref()?;
             self.closely.is_open().then_some(details.name.as_str())
         }
     }
@@ -254,6 +206,24 @@ mod tests {
         assert_eq!(shop.name(), None);
         assert!(shop.step(|input| input.click = true));
         assert_eq!(shop.name(), None);
+    }
+
+    #[test]
+    fn one_can_buy_there_and_see_what_the_player_has_in_its_place() {
+        let mut shop = Shop::open(Screen::Buy(foreman()));
+        shop.step(|input| input.details = true);
+        shop.step(|input| input.down = true);
+        assert_eq!(shop.name(), Some("SMG9"));
+        let rival = |shop: &Shop| match &shop.closely.compared.as_ref()?.beside {
+            Beside::Rival(rival) => Some(rival.name.clone()),
+            _ => None,
+        };
+        assert_eq!(rival(&shop).as_deref(), Some("G9"));
+        assert!(shop.step(|input| input.choose = true), "it is bought");
+        assert_eq!(shop.name(), Some("SMG9"), "and still open");
+        assert!(!shop.step(|input| input.back = true));
+        assert_eq!(shop.name(), None);
+        assert!(shop.closely.pictures().is_none());
     }
 
     #[test]
@@ -291,33 +261,5 @@ mod tests {
         shop.step(|input| input.click = true);
         shop.step(|_| {});
         assert_eq!((shop.name(), shop.pages.selected()), (None, last));
-    }
-
-    /// Whatever is for sale: known, and with room for its numbers, description and diagram.
-    #[test]
-    fn everything_for_sale_fits_on_the_glass() {
-        let locker = Locker::unsaved().unwrap();
-        for (kind, _) in placeholders::tagged().unwrap() {
-            let (details, other) = Details::of_new(&locker, kind).unwrap().unwrap();
-            let about = below(&details).len() as f32;
-            let numbers = NUMBERS + details.numbers.len() as f32 * NUMBER;
-            let first = FOOT - about * LINE;
-            assert!(numbers <= first, "{kind}: {numbers} {first}");
-            if details.shape.is_some() {
-                // What is worn stands under the diagram, if there is anything like it.
-                let end = match &other {
-                    Some(_) => OTHER.1 + LINE,
-                    None => RADAR.middle.1 + RADAR.radius + 14.0,
-                };
-                assert!(end <= first, "{kind}: {end} {first}");
-                for number in &details.numbers {
-                    let end = VALUES + number.value.len() as f32 * 5.0;
-                    assert!(end < RADAR.middle.0 - RADAR.radius, "{number:?}");
-                }
-            }
-            if placeholders::weapons().any(|gun| gun == kind) {
-                assert_eq!(other.unwrap().0, "G9", "which is worn");
-            }
-        }
     }
 }

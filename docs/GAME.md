@@ -858,8 +858,13 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   size in tiles, what matters most about it, what it fits, how many of it you have, and a button with its
   price. No page comes before that. How much money you have is always at the top right.
 - **Pictures, not only text**, decided: you always see what you are buying. Everything on the list has a
-  small picture; magazines and rounds are their still pictures. The details that the stash shows are
-  here too, on the whole glass: right-click a row, or press F.
+  small picture; magazines and rounds are their still pictures.
+- **Details stand side by side** (decided by Ryan): right-click a row or press F, and the thing is shown
+  beside what is in its place now: a sight beside the one on your gun, a magazine beside the one in it, a
+  helmet beside the one that you wear. Every number is there for both. Guns, rounds and armour have their
+  diagram in place of the second picture, with the outline of the other one. Below is every gun that a part
+  fits, and yours are lit. A part that needs another one first says which. One goes along the list and
+  buys or sells there too, and Escape, F or a click closes it.
 - **What fits your own gun**: G lists only what goes on the gun that you wear, then on the second one, then
   everything again. It stays so with every trader who has something for it. In every list a full mark is
   beside what goes on something that you wear, and an empty one if you only own that. What fits nothing of

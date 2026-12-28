@@ -4,13 +4,13 @@
 use backup_sim::stash::Id;
 
 use super::layout::ABOUT;
-use crate::content::placeholders;
+use crate::content::placeholders::{self, looks};
 use crate::content::traders::MONEY;
 use crate::logging::events;
 use crate::menus::fits::{self, There};
 use crate::menus::letters::{cut, end, width};
 use crate::menus::shop::{Counter, Offer};
-use crate::menus::stash::{Details, Other, Tone};
+use crate::menus::stash::{Details, Tone};
 use crate::storage::stash::Locker;
 
 /// So many lines have room above the buttons, and fewer above two of them.
@@ -30,9 +30,9 @@ pub enum Fact {
 pub struct Known {
     pub offer: Offer,
     /// Which gun things are looked for, if any.
-    gun: Option<Id>,
-    /// Nothing if it could not be read. With it goes what is worn in its place.
-    pub details: Option<(Details, Option<Other>)>,
+    pub gun: Option<Id>,
+    /// Nothing if it could not be read.
+    pub details: Option<Details>,
     pub facts: Vec<Fact>,
 }
 
@@ -44,9 +44,8 @@ impl Known {
             None
         });
         let gun = counter.gun().map(|(id, _)| id);
-        let numbers = details.as_ref().map(|(details, _)| details);
         Self {
-            facts: facts(offer, numbers, gun, locker),
+            facts: facts(offer, details.as_ref(), gun, locker),
             offer: offer.clone(),
             gun,
             details,
@@ -98,7 +97,11 @@ fn facts(offer: &Offer, details: Option<&Details>, gun: Option<Id>, locker: &Loc
         let on = taker(offer, gun, locker).filter(|_| is_part);
         let item = locker.catalogue.new_item(&offer.kind);
         let there = on.and_then(|on| fits::there(locker, &item, on));
-        last.extend(there.into_iter().flat_map(in_the_way));
+        last.extend(
+            there
+                .into_iter()
+                .flat_map(|there| in_the_way(there, locker)),
+        );
         if offer.owned > 0 {
             last.push(plain(format!("You have {}", offer.owned)));
         }
@@ -131,11 +134,13 @@ fn facts(offer: &Offer, details: Option<&Details>, gun: Option<Id>, locker: &Loc
     first
 }
 
-fn in_the_way(there: There) -> Vec<Fact> {
+fn in_the_way(there: There, locker: &Locker) -> Vec<Fact> {
     let warns = |words: String| Fact::Words(words, Tone::Worse);
     match there {
-        There::Same => vec![warns("It is on it".into())],
-        There::Other(name) => {
+        There::Same(_) => vec![warns("It is on it".into())],
+        There::Other(id) => {
+            let other = locker.stash.get(id);
+            let name = other.map_or("", |other| looks(&other.item.kind).name);
             let now = "Now: ";
             let name = end(name, ROOM - width(now) - 1.0);
             vec![warns(format!("{now}{name}"))]
@@ -190,7 +195,7 @@ mod tests {
                         facts.any(|fact| matches!(fact, Fact::Words(w, _) if w.contains(words)))
                     };
                     assert!(says("tiles"));
-                    if known.details.as_ref().is_some_and(|(d, _)| {
+                    if known.details.as_ref().is_some_and(|d| {
                         d.shape.is_none() && d.numbers.iter().any(|n| n.what == "Zooms")
                     }) {
                         let is_said = |fact: &Fact| matches!(fact, Fact::Number("Zooms", ..));

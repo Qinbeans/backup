@@ -31,6 +31,19 @@ pub fn cut(words: &str, room: f32) -> &str {
     words
 }
 
+/// Lines of whole words that are no wider than that.
+pub fn lines(words: &str, room: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in words.split_whitespace() {
+        let longer = lines.last().map(|line| format!("{line} {word}"));
+        match (lines.last_mut(), longer) {
+            (Some(line), Some(longer)) if width(&longer) <= room => *line = longer,
+            _ => lines.push(word.into()),
+        }
+    }
+    lines
+}
+
 /// Whole words from the end that there is room for, or else as much of the last one as there is:
 /// the end of a name tells it from others of the same maker.
 pub fn end(words: &str, room: f32) -> &str {
@@ -56,5 +69,8 @@ mod tests {
         assert_eq!(end("Maelstrom hit eagle", 200.0), "Maelstrom hit eagle");
         assert_eq!(end("Maelstrom hit eagle", 65.0), "hit eagle");
         assert_eq!(end("Maelstrom hit eagle", 10.0), "e");
+        assert_eq!(lines("Red dot", 99.0), ["Red dot"]);
+        assert_eq!(lines("Red dot", 22.0), ["Red", "dot"]);
+        assert!(lines("", 22.0).is_empty());
     }
 }

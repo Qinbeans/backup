@@ -1,0 +1,351 @@
+//! The details of a thing on the glass, beside those of the other one.
+
+use super::compared::{Beside, Compared, Host, Rival, Row};
+use crate::content::traders::{self, MONEY};
+use crate::menus::letters::{cut, end, lines, width};
+use crate::menus::pages::Pages;
+use crate::menus::radar::{Colors, Radar};
+use crate::menus::screens::{Screen, terminal};
+use crate::menus::shop::Counter;
+use crate::menus::stash::Details;
+use crate::menus::terminal::known::Known;
+use crate::menus::terminal::layout::{
+    Area, FIRST, HEADER, HEADER_END, HEADER_LEFT as LEFT, SECOND,
+};
+use crate::menus::terminal::pen::{
+    AMBER, DARK, DIM, FAINT, GREEN, Pen, SHADE, of_number, of_words,
+};
+
+/// Beside the first picture: the name and the price of the thing, and what the other one is.
+const NAME: (f32, f32) = (94.0, 51.0);
+const PRICE: f32 = 63.0;
+const OTHER: (f32, f32) = (227.0, 75.0);
+const LINE: f32 = 12.0;
+/// The end of all that is on the right.
+const RIGHT: f32 = 298.0;
+/// The numbers, and where they are if there is a diagram beside them.
+const NUMBERS: Column = Column {
+    top: 104.0,
+    values: 94.0,
+    end: RIGHT,
+};
+const NARROW: Column = Column {
+    top: 74.0,
+    values: 82.0,
+    end: 204.0,
+};
+/// How far they are apart, if there is room, and if there is not.
+const PITCH: (f32, f32) = (12.0, 8.0);
+const RADAR: Radar = Radar {
+    middle: (254.0, 137.0),
+    radius: 23.0,
+};
+/// What is below ends here, above what the keys do.
+const FOOT: f32 = 208.0;
+const ABOUT: f32 = 9.0;
+/// Around the line above it.
+const APART: f32 = 5.0;
+/// Between the names of what it goes on.
+const HOSTS: f32 = 7.0;
+
+#[derive(Clone, Copy)]
+struct Column {
+    top: f32,
+    values: f32,
+    end: f32,
+}
+
+/// Where everything is, for so much of it.
+struct Places {
+    column: Column,
+    pitch: f32,
+    /// The names of what it goes on, each with its place.
+    hosts: Vec<(&'static str, Host, (f32, f32))>,
+    about: Vec<String>,
+    /// Where those begin.
+    below: f32,
+    about_top: f32,
+}
+
+impl Places {
+    fn new(details: &Details, compared: &Compared) -> Self {
+        let has_diagram = details.shape.is_some();
+        let column = if has_diagram { NARROW } else { NUMBERS };
+        let about = lines(&details.about, RIGHT - LEFT);
+        let mut hosts = Vec::new();
+        let start = LEFT + width(FITS) + HOSTS;
+        let (mut x, mut y) = (start, 0.0);
+        for (name, host) in &compared.hosts {
+            if x + width(name) > RIGHT {
+                (x, y) = (start, y + LINE);
+            }
+            hosts.push((*name, *host, (x, y)));
+            x += width(name) + HOSTS;
+        }
+        let high = if hosts.is_empty() { 0.0 } else { y + LINE };
+        let high = high + about.len() as f32 * ABOUT;
+        let rows = compared.rows.len().max(1) as f32;
+        let room = FOOT - high - APART - column.top;
+        let pitch = (room / rows).floor().clamp(PITCH.1, PITCH.0);
+        // Below the numbers and below the diagram.
+        let mut below = column.top + rows * pitch + APART;
+        if has_diagram {
+            below = below.max(RADAR.middle.1 + RADAR.radius + 17.0);
+        }
+        let about_top = below + high - about.len() as f32 * ABOUT;
+        Self {
+            column,
+            pitch,
+            hosts,
+            about,
+            below,
+            about_top,
+        }
+    }
+
+    #[cfg(test)]
+    fn end(&self) -> f32 {
+        self.about_top + self.about.len() as f32 * ABOUT
+    }
+}
+
+const FITS: &str = "Fits";
+
+/// Which list this is of, and where in it, or what was said last.
+pub fn header(pen: &mut Pen, pages: &Pages, counter: &Counter) {
+    let (index, does) = match pages.screen() {
+        Screen::Buy(index) => (index, "BUY"),
+        Screen::Sell(index) => (index, "SELL"),
+        _ => return,
+    };
+    let who = traders::all().get(index).map_or("", |one| one.call_sign);
+    let (names, chosen) = counter.types();
+    let type_ = names.get(chosen).copied().unwrap_or_default();
+    let words = format!("{who}  {does}  {type_}");
+    pen.write(&words, LEFT, HEADER, FAINT);
+    let said = counter.said();
+    if said.is_empty() {
+        let at = format!("{} of {}", pages.selected() + 1, counter.offers().len());
+        pen.write_to(&at, HEADER_END, HEADER, FAINT);
+    } else {
+        let color = if terminal::warns(said) { AMBER } else { GREEN };
+        let room = HEADER_END - LEFT - width(&words) - HOSTS;
+        // What it was is right below.
+        let said = match said.split_once(':') {
+            Some((done, _)) if width(said) > room => done,
+            _ => cut(said, room),
+        };
+        pen.write_to(said, HEADER_END, HEADER, color);
+    }
+}
+
+pub fn show(pen: &mut Pen, known: &Known, compared: Option<&Compared>) {
+    let Known { offer, details, .. } = known;
+    let (Some(details), Some(compared)) = (details, compared) else {
+        pen.write("NOTHING IS KNOWN ABOUT IT", LEFT, NAME.1, AMBER);
+        return;
+    };
+    let price = format!("{} {MONEY}", offer.price);
+    let places = Places::new(details, compared);
+    if let Some(shape) = &details.shape {
+        let top = NAME.1;
+        let room = NARROW.end - LEFT - width(&price) - 6.0;
+        pen.write(&offer.label(room), LEFT, top, GREEN);
+        pen.write_to(&price, NARROW.end, top, AMBER);
+        let shares = match &compared.beside {
+            Beside::Rival(Rival {
+                at, name, shares, ..
+            }) => {
+                pen.write(at, LEFT, PRICE, FAINT);
+                let room = NARROW.end - LEFT - width(at) - 6.0;
+                pen.write_to(end(name, room), NARROW.end, PRICE, AMBER);
+                shares.as_ref()
+            }
+            Beside::Words(words, tone) => {
+                let words = cut(words, NARROW.end - LEFT);
+                pen.write(words, LEFT, PRICE, of_words(*tone));
+                None
+            }
+            Beside::Nothing => None,
+        };
+        diagram(pen, shape.axes, &shape.shares, shares);
+        if offer.picture.is_none() {
+            pen.tiles(&offer.kind, SECOND);
+        }
+    } else {
+        let (x, y) = NAME;
+        let has_other = matches!(compared.beside, Beside::Rival(_));
+        let right = if has_other { OTHER.0 } else { RIGHT };
+        pen.write(&offer.label(right - x), x, y, GREEN);
+        pen.write(&price, x, PRICE, AMBER);
+        if offer.picture.is_none() {
+            pen.tiles(&offer.kind, FIRST);
+        }
+        beside(pen, &compared.beside);
+    }
+    numbers(pen, &places, &compared.rows);
+    if details.shape.is_none() {
+        pen.rule(places.below - 3.0, DIM);
+    }
+    if !places.hosts.is_empty() {
+        pen.write(FITS, LEFT, places.below, FAINT);
+    }
+    for (name, host, (x, y)) in &places.hosts {
+        let y = places.below + y;
+        let color = match host {
+            Host::Chosen => {
+                let lit = Area {
+                    x: x - 3.0,
+                    y: y - 1.0,
+                    wide: width(name) + 6.0,
+                    high: 11.0,
+                };
+                pen.fill(lit, GREEN);
+                DARK
+            }
+            Host::Yours => GREEN,
+            Host::NotYours => DIM,
+        };
+        pen.write(name, *x, y, color);
+    }
+    for (i, line) in places.about.iter().enumerate() {
+        pen.write(line, LEFT, places.about_top + i as f32 * ABOUT, FAINT);
+    }
+}
+
+/// What the other thing is, or why there is none, between the pictures.
+fn beside(pen: &mut Pen, beside: &Beside) {
+    let (right, y) = OTHER;
+    match beside {
+        Beside::Rival(Rival {
+            at,
+            name,
+            kind,
+            picture,
+            ..
+        }) => {
+            pen.write_to(at, right, y, FAINT);
+            pen.write_to(end(name, right - NAME.0), right, y + LINE, AMBER);
+            if picture.is_none() {
+                pen.tiles(kind, SECOND);
+            }
+        }
+        Beside::Words(words, tone) => {
+            for (i, line) in lines(words, RIGHT - NAME.0).iter().take(2).enumerate() {
+                pen.write(line, NAME.0, y + i as f32 * LINE, of_words(*tone));
+            }
+        }
+        Beside::Nothing => {}
+    }
+}
+
+fn numbers(pen: &mut Pen, places: &Places, rows: &[Row]) {
+    let Column { top, values, end } = places.column;
+    for (i, row) in rows.iter().enumerate() {
+        let y = top + i as f32 * places.pitch;
+        pen.write(row.what, LEFT, y, FAINT);
+        pen.write(&row.value, values, y, of_number(row.tone));
+        let Some(other) = &row.other else { continue };
+        // Where there is no room for the same twice.
+        let other = match end - values - width(&row.value) - width(other) {
+            ..4.0 if *other == row.value => "same",
+            _ => other,
+        };
+        pen.write_to(other, end, y, AMBER);
+    }
+}
+
+fn diagram(pen: &mut Pen, axes: &[&str], shares: &[f32], other: Option<&Vec<f32>>) {
+    let (x, y) = RADAR.middle;
+    let radar = Radar {
+        middle: (x + pen.shift, y),
+        ..RADAR
+    };
+    let colors = Colors {
+        grid: FAINT,
+        fill: SHADE,
+        edge: GREEN,
+    };
+    radar.draw(pen.boxes, shares, colors);
+    if let Some(shares) = other {
+        radar.outline(pen.boxes, shares, AMBER);
+    }
+    for (name, (at, middle)) in axes.iter().zip(RADAR.names(axes.len(), 9.0)) {
+        let wide = width(name);
+        let x = match at - x {
+            ..-5.0 => at + 6.0 - wide,
+            5.0.. => at - 6.0,
+            _ => at - wide / 2.0,
+        };
+        pen.write(name, x.round(), middle - 5.0, FAINT);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use backup_sim::stash::{Grid, Place, Slot};
+
+    use super::*;
+    use crate::content::placeholders;
+    use crate::menus::shop::Offer;
+    use crate::storage::stash::Locker;
+
+    /// Whoever starts, but with another gun.
+    fn with(gun: &str) -> Locker {
+        let mut locker = Locker::unsaved().unwrap();
+        let all = locker.catalogue.clone();
+        let stash = &mut locker.stash;
+        let worn = Place::Worn(Slot::FirstWeapon);
+        let (old, _) = stash.things().find(|(_, it)| it.place == worn).unwrap();
+        stash.throw_away(old, &all).unwrap();
+        let new = stash
+            .add_anywhere(&all.new_item(gun), Grid::Stash, &all)
+            .unwrap();
+        for (name, on) in placeholders::comes_with(gun).unwrap() {
+            placeholders::fit(stash, new, &name, on, &all).unwrap();
+        }
+        stash.put(new, worn, &all).unwrap();
+        locker
+    }
+
+    /// Whatever is for sale or can be sold, beside whatever is worn: known, and with room for all
+    /// that is said about it.
+    #[test]
+    fn everything_fits_on_the_glass() {
+        let lockers = placeholders::weapons().map(with);
+        for locker in lockers.chain([Locker::with_everything().unwrap()]) {
+            for index in 0..traders::all().len() {
+                for screen in [Screen::Buy(index), Screen::Sell(index)] {
+                    let mut counter = Counter::default();
+                    counter.look(screen, &locker);
+                    for offer in counter.offers() {
+                        fits(offer, &Known::new(offer, &counter, &locker), &locker);
+                    }
+                }
+            }
+        }
+    }
+
+    fn fits(offer: &Offer, known: &Known, locker: &Locker) {
+        let kind = &offer.kind;
+        let details = known.details.as_ref().unwrap();
+        let compared = Compared::new(offer, details, None, locker).unwrap();
+        let places = Places::new(details, &compared);
+        assert!(places.end() <= FOOT, "{kind}: {}", places.end());
+        let Column { values, end, .. } = places.column;
+        for row in &compared.rows {
+            assert!(LEFT + width(row.what) < values, "{kind}: {row:?}");
+            let other = row.other.as_deref().unwrap_or_default();
+            let both = width(&row.value) + width(other) + 4.0;
+            let is_same = other == row.value;
+            assert!(both <= end - values || is_same, "{kind}: {row:?}");
+        }
+        if let Beside::Words(words, _) = &compared.beside {
+            let is_there = match details.shape {
+                Some(_) => width(words) <= NARROW.end - LEFT,
+                None => lines(words, RIGHT - NAME.0).len() <= 2,
+            };
+            assert!(is_there, "{kind}: {words}");
+        }
+    }
+}

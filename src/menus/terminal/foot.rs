@@ -20,6 +20,8 @@ pub enum Does {
     /// To all that is the same.
     ChooseAll,
     Details,
+    /// To the next row.
+    Next,
 }
 
 pub struct Hint {
@@ -32,9 +34,10 @@ pub struct Hint {
 pub fn hints(pages: &Pages, counter: &Counter, in_details: bool) -> Vec<Hint> {
     let hint = |key, words, does| Hint { key, words, does };
     let mut hints = vec![hint("ESC", "back", Does::Back)];
-    if in_details {
-        return hints;
-    }
+    let more = match in_details {
+        true => hint("W S", "next one", Does::Next),
+        false => hint("F", "details", Does::Details),
+    };
     let chosen = counter.offers().get(pages.selected());
     match (pages.screen(), chosen) {
         (Screen::Terminal(Tab::Traders), _) => hints.push(hint("ENTER", "open", Does::Choose)),
@@ -47,14 +50,14 @@ pub fn hints(pages: &Pages, counter: &Counter, in_details: bool) -> Vec<Hint> {
         }
         (Screen::Buy(_), Some(_)) => {
             hints.push(hint("ENTER", "buy", Does::Choose));
-            hints.push(hint("F", "details", Does::Details));
+            hints.push(more);
         }
         (Screen::Sell(_), Some(offer)) => {
             hints.push(hint("ENTER", "sell", Does::Choose));
             if offer.many > 1 {
                 hints.push(hint("SHIFT", "all of it", Does::ChooseAll));
             }
-            hints.push(hint("F", "details", Does::Details));
+            hints.push(more);
         }
         _ => {}
     }
@@ -100,6 +103,7 @@ pub fn click(hints: &[Hint], at: (f32, f32), input: &mut Input) {
         Does::Choose => input.choose = true,
         Does::ChooseAll => (input.choose, input.quick) = (true, true),
         Does::Details => input.details = true,
+        Does::Next => input.down = true,
     }
 }
 
