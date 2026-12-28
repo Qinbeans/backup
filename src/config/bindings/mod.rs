@@ -31,6 +31,7 @@ pub enum Action {
     Chamber,
     FireMode,
     Sight,
+    Fold,
     Light,
     FirstGun,
     SecondGun,
@@ -84,7 +85,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -103,6 +104,7 @@ impl Action {
         Self::Chamber,
         Self::FireMode,
         Self::Sight,
+        Self::Fold,
         Self::Light,
         Self::FirstGun,
         Self::SecondGun,
@@ -131,6 +133,7 @@ impl Action {
             Self::Chamber => "Open chamber",
             Self::FireMode => "Fire mode",
             Self::Sight => "Set sight",
+            Self::Fold => "Fold stock",
             Self::Light => "Light or laser",
             Self::FirstGun => "First gun",
             Self::SecondGun => "Second gun",
@@ -157,8 +160,9 @@ impl Action {
             Self::Count => Bind::with_control(82),
             Self::LookOver => Bind::key(84), // T
             Self::Chamber => Bind::with_control(84),
-            Self::FireMode => Bind::key(66),   // B
-            Self::Sight => Bind::key(86),      // V
+            Self::FireMode => Bind::key(66), // B
+            Self::Sight => Bind::key(86),    // V
+            Self::Fold => Bind::with_control(70),
             Self::Light => Bind::key(67),      // C
             Self::FirstGun => Bind::key(49),   // 1
             Self::SecondGun => Bind::key(50),  // 2

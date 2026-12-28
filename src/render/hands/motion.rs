@@ -41,6 +41,8 @@ pub struct Motion {
     pub magazine: Option<Magazine>,
     /// The number of the position that the selector is in.
     pub position: usize,
+    /// Its stock is set the other way than it comes.
+    pub flipped: bool,
 }
 
 /// A moment in a clip.
@@ -88,6 +90,7 @@ impl Motion {
                 .or_else(|| firing(fired?, mode)),
             magazine: hands.magazine(),
             position: hands.position(),
+            flipped: hands.is_flipped(),
         }
     }
 
@@ -204,7 +207,7 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
         Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
-        Stage::Shell | Stage::LookOver | Stage::Adjust => return None,
+        Stage::Shell | Stage::LookOver | Stage::Adjust | Stage::Fold => return None,
     };
     Some(Moment {
         clip,
@@ -373,6 +376,7 @@ mod tests {
                 mode: None,
                 magazine: None,
                 position: 0,
+                flipped: false,
             })
         };
         let near = |a: f32, b: f32| assert!((a - b).abs() < 0.01, "{a} {b}");
@@ -438,6 +442,7 @@ mod tests {
                 }),
                 magazine: None,
                 position: 0,
+                flipped: false,
             })
         };
         assert_eq!((at(MAGAZINE_OUT, 1.0), at(MAGAZINE_IN, 1.0)), (16.0, 16.0));

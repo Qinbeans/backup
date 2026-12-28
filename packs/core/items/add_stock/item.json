@@ -1,8 +1,9 @@
 {
   "id": "add_stock",
   "name": "ADD stock",
-  "description": "The folding stock that the ADD comes with, folded.",
+  "description": "It comes folded over the top. Opened, its plate swings down and finally meets a shoulder.",
   "price": 130,
   "tags": ["attachment"],
-  "part_of": {"gun": "core:add", "piece": "stock"}
+  "part_of": {"gun": "core:add", "piece": "stock"},
+  "folds": {"ms": 1100, "longer": 1, "changes": {"recoil": 0.8, "hip": 0.95, "aimed": 0.75, "raise_ms": 1.1, "draw_ms": 1.1}}
 }

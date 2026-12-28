@@ -34,6 +34,8 @@ pub enum Refusal {
     OtherCalibre,
     /// The magazine in the weapon would not suit it any more, and has to come out first.
     LoadedWithOther,
+    /// It has no stock that folds.
+    DoesNotFold,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,7 +173,15 @@ impl Stash {
     pub fn put(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         self.check(id, place, catalogue)?;
         let packed = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
-        packed.place = place;
+        let before = std::mem::replace(&mut packed.place, place);
+        if before != place
+            && let Err(why) = self.without_stock(id, before, catalogue)
+        {
+            if let Some(packed) = self.things.get_mut(&id) {
+                packed.place = before;
+            }
+            return Err(why);
+        }
         Ok(())
     }
 
@@ -194,6 +204,8 @@ impl Stash {
             return Err(Refusal::NotEmpty);
         }
         self.keeps_together(id, catalogue)?;
+        let place = packed.place;
+        self.without_stock(id, place, catalogue)?;
         self.remove(id);
         Ok(())
     }
@@ -228,14 +240,14 @@ impl Stash {
         missing
     }
 
-    fn in_grid(&self, wanted: Grid) -> impl Iterator<Item = &Packed> {
+    pub(super) fn in_grid(&self, wanted: Grid) -> impl Iterator<Item = &Packed> {
         self.things
             .values()
             .filter(move |p| matches!(p.place, Place::Tiles { grid, .. } if grid == wanted))
     }
 
     /// Whether `item` fits there, if `itself` were not in the way.
-    fn fits(
+    pub(super) fn fits(
         &self,
         item: &Item,
         itself: Option<Id>,
@@ -326,6 +338,8 @@ pub(super) mod tests {
     pub fn catalogue() -> Catalogue {
         let kind = |size: Size, worn, holds, fed_by: Option<&str>| Kind {
             size,
+            flipped: None,
+            folds: false,
             grams: 100 * u32::from(size.wide) * u32::from(size.high),
             price: 100 * u32::from(size.wide) * u32::from(size.high),
             rounds: None,
@@ -405,6 +419,8 @@ pub(super) mod tests {
     pub fn of(size: Size, mounts: Vec<Mount>) -> Kind {
         Kind {
             size,
+            flipped: None,
+            folds: false,
             grams: 100,
             price: 100,
             rounds: None,

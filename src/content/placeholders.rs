@@ -1484,8 +1484,11 @@ pub fn catalogue() -> Result<Catalogue> {
             })
         });
         let mounts = magazine.into_iter().chain(mounts);
+        let mounts = mounts.collect::<Result<Vec<Mount>>>()?;
         let kind = Kind {
             size: thing.size,
+            flipped: flipped(thing, &mounts)?,
+            folds: part(thing)?.is_some_and(|part| part.folds.is_some()),
             grams: thing.grams,
             price: sheet(thing)?.0,
             rounds: rounds(thing)?,
@@ -1495,11 +1498,23 @@ pub fn catalogue() -> Result<Catalogue> {
             fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
             calibre,
             suits: suits(thing)?,
-            mounts: mounts.collect::<Result<_>>()?,
+            mounts,
         };
         Ok((thing.id.into(), kind))
     });
     Ok(Catalogue::new(kinds.collect::<Result<Vec<_>>>()?))
+}
+
+/// How big a gun is with a stock on it that is set the other way, if one of them folds.
+fn flipped(gun: &Thing, mounts: &[Mount]) -> Result<Option<Size>> {
+    for kind in mounts.iter().flat_map(|mount| &mount.takes) {
+        let part = thing(kind).map(part).transpose()?.flatten();
+        if let Some(folds) = part.and_then(|part| part.folds) {
+            let wide = gun.size.wide.saturating_add_signed(folds.longer);
+            return Ok(Some(Size::new(wide, gun.size.high)));
+        }
+    }
+    Ok(None)
 }
 
 /// The magazine that a gun comes with, if it takes any.
@@ -1666,7 +1681,33 @@ pub fn looks(kind: &str) -> Looks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::content::models::{self, Shape};
     use crate::content::pack::{Ammo, Item, Magazine};
+
+    #[test]
+    fn a_stock_that_folds_has_a_clip_for_it_on_every_gun_it_fits() {
+        let catalogue = catalogue().unwrap();
+        let folds = |id: &&str| {
+            let item = catalogue.new_item(id);
+            catalogue.kind(&item).is_some_and(|kind| kind.folds)
+        };
+        let stocks: Vec<_> = things().map(|thing| thing.id).filter(folds).collect();
+        assert!(stocks.len() >= 4, "{stocks:?}");
+        let mut seen = Vec::new();
+        for kind in weapons() {
+            for stock in &stocks {
+                let mut stash = Stash::new(STASH_SIZE);
+                let item = catalogue.new_item(kind);
+                let id = stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap();
+                if fit(&mut stash, id, "stock", stock, &catalogue).is_ok() {
+                    let shape = Shape::load(thing(kind).unwrap().model.unwrap()).unwrap();
+                    assert!(shape.clip(models::FOLD).is_ok(), "{stock} on {kind}");
+                    seen.push(*stock);
+                }
+            }
+        }
+        assert!(stocks.iter().all(|stock| seen.contains(stock)), "{seen:?}");
+    }
 
     #[test]
     fn magazines_weigh_something_without_rounds() {

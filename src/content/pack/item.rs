@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::{STEP_RATE, health};
+use backup_sim::{STEP_RATE, health, player};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -29,6 +29,8 @@ pub struct Item {
     /// If a gun comes with it: which piece of that one's model it is, instead of a model of its
     /// own.
     pub part_of: Option<PartOf>,
+    /// If it is a stock that folds.
+    pub folds: Option<Folds>,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
     /// If it can be switched on.
@@ -60,6 +62,40 @@ pub struct PartOf {
     /// Its full id.
     pub gun: String,
     pub piece: String,
+}
+
+/// What is different when a stock is set the other way than it comes. How it moves is the clip
+/// `fold` of its gun.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Folds {
+    pub ms: u32,
+    /// How many tiles longer the gun is then. Fewer than none if it is folded.
+    pub longer: i8,
+    /// Only times, kick and spread.
+    #[serde(default)]
+    pub changes: Changes,
+}
+
+impl Folds {
+    pub fn rules(self) -> player::Fold {
+        let percent = |by: f32| (by * 100.0).round() as u16;
+        let Changes {
+            raise_ms,
+            draw_ms,
+            recoil,
+            hip,
+            aimed,
+            ..
+        } = self.changes;
+        player::Fold {
+            takes: (self.ms * STEP_RATE).div_ceil(1000) as u16,
+            aim: percent(raise_ms),
+            draw: percent(draw_ms),
+            recoil: percent(recoil),
+            spread: [hip, aimed].map(percent),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

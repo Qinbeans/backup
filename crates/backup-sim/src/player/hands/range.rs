@@ -46,6 +46,7 @@ pub const PISTOL: Weapon = Weapon {
     grip: 0,
     barrel: 0,
     is_whole: true,
+    fold: None,
 };
 pub const AUTOMATIC: Weapon = Weapon {
     selector: [Some(Mode::Auto), Some(Mode::Semi), None, None],
@@ -98,6 +99,7 @@ pub const NOTHING: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    fold: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

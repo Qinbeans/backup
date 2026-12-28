@@ -75,7 +75,7 @@ pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Beg
             begins,
             dials: slots.map(|slot| {
                 let gun = taken.worn(slot).and_then(|id| taken.stash.get(id));
-                gun.map_or([0; 2], |packed| packed.item.dials)
+                gun.map_or([0; 3], |packed| packed.item.dials)
             }),
             magazines: Magazines::new(magazines),
             shells,

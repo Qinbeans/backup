@@ -28,6 +28,8 @@ pub enum Choice {
     Pack,
     /// Onto this gun.
     Fit(Id),
+    /// Fold its stock, or open it.
+    Flip,
     /// Show what is on it.
     Look,
     /// Show all that there is to know about it.
@@ -121,6 +123,15 @@ impl Context {
             let name = placeholders::looks(&host.item.kind).name;
             add(Choice::Fit(gun), &format!("Fit to the {name}"));
         }
+        if stash.can_flip(id, catalogue) {
+            let is_open = stash.is_open(id, catalogue);
+            let words = if is_open {
+                "Fold the stock"
+            } else {
+                "Open the stock"
+            };
+            add(Choice::Flip, words);
+        }
         if has_places(id, stash, catalogue) {
             add(Choice::Look, "See what is on it");
         }
@@ -205,6 +216,7 @@ pub fn choose(
         Choice::DiscardForGood => stash.throw_away(id, catalogue),
         Choice::Across => stash.quick_move(id, catalogue),
         Choice::Pack => stash.stow(id, catalogue),
+        Choice::Flip => stash.flip(id, catalogue),
         Choice::Fit(gun) => stash.fit(id, *gun, catalogue),
     }
 }

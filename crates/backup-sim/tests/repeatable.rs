@@ -60,6 +60,13 @@ fn loadout() -> Loadout {
         grip: 0,
         barrel: 0,
         is_whole: true,
+        fold: Some(backup_sim::player::Fold {
+            takes: 40,
+            aim: 80,
+            draw: 75,
+            recoil: 160,
+            spread: [110, 190],
+        }),
     };
     let pump = Weapon {
         aim_steps: 24,
@@ -114,6 +121,7 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.count = rng.below(3) == 0;
                 command.chamber = rng.below(8) == 0;
                 command.adjust = sight.below(8) == 0;
+                command.fold = sight.below(12) == 0;
                 command.lean = rng.below(3) as i8 - 1;
                 command.posture = match rng.below(6) {
                     0 => Posture::Prone,
@@ -158,7 +166,7 @@ fn play(seed: u64, commands: &[Command]) -> (Vec<u64>, Vec<Event>) {
 #[test]
 fn same_seed_and_commands_give_the_same_raid() {
     // It takes so long that something mostly breaks it off.
-    let mut counted = false;
+    let (mut counted, mut folded) = (false, false);
     for seed in 0..5 {
         let commands = commands(seed);
         let (sums, events) = play(seed, &commands);
@@ -194,8 +202,10 @@ fn same_seed_and_commands_give_the_same_raid() {
             assert!(events.iter().any(|e| done(&e)), "seed {seed}: {wanted:?}");
         }
         counted |= events.iter().any(|e| matches!(e, Event::Counted { .. }));
+        let folds = |e: &Event| matches!(e, Event::Handled { stage } if *stage == Stage::Fold);
+        folded |= events.iter().any(folds);
     }
-    assert!(counted);
+    assert!(counted && folded);
 }
 
 #[test]
@@ -225,7 +235,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&10_759_052_906_802_715_879), 9_349_070_335_280_124_046)
+        (Some(&4_665_107_675_231_992_092), 9_223_495_979_428_760_244)
     );
 }
 

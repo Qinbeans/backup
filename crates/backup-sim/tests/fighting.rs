@@ -104,6 +104,7 @@ fn loadout(damage: u16) -> Loadout {
         grip: 0,
         barrel: 0,
         is_whole: true,
+        fold: None,
         check: 60,
         settings: 1,
     };

@@ -28,6 +28,10 @@ impl Size {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kind {
     pub size: Size,
+    /// How big a gun is with its stock set the other way: folded, or open if it comes folded.
+    pub flipped: Option<Size>,
+    /// Whether it is a stock that folds.
+    pub folds: bool,
     /// What it weighs, without anything that is on it, and with all the rounds that it can be
     /// or hold.
     pub grams: u32,
@@ -97,9 +101,20 @@ pub struct Item {
     /// How many rounds it is or holds, or how much it can still take if it is armour. 0 for
     /// what has nothing to do with either.
     pub count: u16,
-    /// How many positions the selector and the sight of a gun were turned on, which it keeps from
-    /// one raid to the next.
-    pub dials: [u8; 2],
+    /// How many positions the selector and the sight of a gun were turned on, and 1 if its stock is
+    /// set the other way than it comes. It keeps that from one raid to the next.
+    pub dials: [u8; 3],
+}
+
+impl Item {
+    /// Whether its stock is set the other way: folded, or open if it comes folded.
+    pub fn is_flipped(&self) -> bool {
+        self.dials[2] != 0
+    }
+
+    pub(super) fn flip(&mut self, flipped: bool) {
+        self.dials[2] = flipped.into();
+    }
 }
 
 /// Every kind of thing there is, by its id.
@@ -123,7 +138,7 @@ impl Catalogue {
         Item {
             kind: kind.into(),
             count: rounds.map(Rounds::most).or(lasts).unwrap_or(0),
-            dials: [0; 2],
+            dials: [0; 3],
         }
     }
 
@@ -167,9 +182,13 @@ impl Catalogue {
         mounts.any(|mount| mount.takes.contains(&item.kind))
     }
 
-    /// How much room a thing takes. Always ask here and not its kind: a folded stock or a
-    /// longer barrel will change it.
+    /// How much room a thing takes. Always ask here and not its kind: a folded stock
+    /// changes it.
     pub fn size(&self, item: &Item) -> Option<Size> {
-        self.kind(item).map(|kind| kind.size)
+        let kind = self.kind(item)?;
+        Some(match kind.flipped {
+            Some(flipped) if item.is_flipped() => flipped,
+            _ => kind.size,
+        })
     }
 }

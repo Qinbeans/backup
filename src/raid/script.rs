@@ -22,6 +22,7 @@ enum Act {
     Count,
     Chamber,
     Sight,
+    Fold,
     /// The other weapon comes out.
     Change,
     /// Ahead.
@@ -41,7 +42,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 22] = [
+const ACTS: [(&str, Act, u64); 23] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -51,6 +52,7 @@ const ACTS: [(&str, Act, u64); 22] = [
     ("count", Act::Count, SHORT),
     ("chamber", Act::Chamber, SHORT),
     ("sight", Act::Sight, SHORT),
+    ("fold", Act::Fold, SHORT),
     ("light", Act::Light, SHORT),
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
@@ -94,6 +96,7 @@ impl Script {
                 Act::Count => command.count |= on,
                 Act::Chamber => command.chamber |= on,
                 Act::Sight => command.adjust |= on,
+                Act::Fold => command.fold |= on,
                 Act::LeanLeft => command.lean -= i8::from(on),
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,

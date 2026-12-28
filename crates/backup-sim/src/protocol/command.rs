@@ -38,6 +38,8 @@ pub struct Command {
     pub chamber: bool,
     /// The key to set the sight in the next way is held.
     pub adjust: bool,
+    /// The key to fold the stock, or to open it, is held.
+    pub fold: bool,
     /// Whatever shines on the gun is switched on.
     pub light: bool,
     /// The weapon to have out: 0 or 1.

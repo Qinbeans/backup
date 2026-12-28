@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use backup_sim::stash::Id;
+use backup_sim::stash::{Id, Size};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
 use super::layout::{Area, TILE};
@@ -71,6 +71,7 @@ impl Shown {
             let gun = Gun {
                 folder,
                 fitted: fitted.collect(),
+                flipped: false,
             };
             Some(Self::Model(gun, true))
         })
@@ -114,7 +115,7 @@ pub struct Pictures {
     camera: Camera3D,
     shader: PictureShader,
     /// Each with what it shows.
-    shown: HashMap<Id, (Picture, Shown)>,
+    shown: HashMap<Id, (Picture, Shown, Size)>,
     spare: Vec<Picture>,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
@@ -177,10 +178,10 @@ impl Pictures {
         let gone: Vec<Id> = self
             .shown
             .iter()
-            .filter(|(id, (_, shown))| Shown::of(**id, locker).as_ref() != Some(shown))
+            .filter(|(id, (_, shown, _))| Shown::of(**id, locker).as_ref() != Some(shown))
             .map(|(id, _)| *id)
             .collect();
-        for (picture, _) in gone.iter().filter_map(|id| self.shown.remove(id)) {
+        for (picture, ..) in gone.iter().filter_map(|id| self.shown.remove(id)) {
             picture.node.set_active(false);
             self.spare.push(picture);
         }
@@ -198,35 +199,42 @@ impl Pictures {
                 break;
             };
             let kind = &*packed.item.kind;
+            let size = locker.catalogue.size(&packed.item);
+            let size = size.unwrap_or(Size::new(1, 1));
             let same = |(other, of, _): &(Shown, &str, _)| *other == thing && *of == kind;
             let at = match made.iter().position(same) {
                 Some(at) => at,
                 None => {
-                    let side = side(&thing, kind, self.pixel)?;
+                    let side = side(&thing, size, self.pixel)?;
                     made.push((thing.clone(), kind, side));
                     made.len() - 1
                 }
             };
             let mesh = made[at].2.upload()?;
             picture.node.set_mesh(manager, &picture.key, mesh)?;
-            self.shown.insert(id, (picture, thing));
+            self.shown.insert(id, (picture, thing, size));
         }
         Ok(())
     }
 
     pub fn clear(&self) {
         self.camera.set_active(false);
-        for (picture, _) in self.shown.values() {
+        for (picture, ..) in self.shown.values() {
             picture.node.set_active(false);
         }
     }
 
     /// Show a thing in the middle of an area, `scale` times as large as on its tiles, in a
-    /// picture this wide. Returns whether there is a picture of it.
+    /// picture this wide, or as large as fits there. Returns whether there is a picture of it.
     pub fn show(&self, id: Id, area: Area, turned: bool, scale: f32, width: f32) -> bool {
-        let Some((Picture { node, .. }, _)) = self.shown.get(&id) else {
+        let Some((Picture { node, .. }, _, size)) = self.shown.get(&id) else {
             return false;
         };
+        let on = size.turned(turned);
+        let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * EDGE);
+        let scale = scale
+            .min(fits(area.wide, on.wide))
+            .min(fits(area.high, on.high));
         let x = area.x + area.wide / 2.0 - width / 2.0;
         let y = area.y + area.high / 2.0 - PICTURE_HEIGHT as f32 / 2.0;
         node.set_position(Vector3::new(x * self.pixel, -y * self.pixel, -AWAY));
@@ -239,8 +247,7 @@ impl Pictures {
 }
 
 /// A thing with what is on it, as large as fits on its tiles.
-fn side(thing: &Shown, kind: &str, pixel: f32) -> Result<MeshArrays> {
-    let size = placeholders::size(kind);
+fn side(thing: &Shown, size: Size, pixel: f32) -> Result<MeshArrays> {
     let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
     let room = [half(size.wide), half(size.high)];
     let side = thing.model()?.arrays(room, Fit::Sideways, FINE);

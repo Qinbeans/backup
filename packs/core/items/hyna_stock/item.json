@@ -1,8 +1,9 @@
 {
   "id": "hyna_stock",
   "name": "HYNA stock",
-  "description": "Folds, slides and tilts, and is never quite still. For now it stays open.",
+  "description": "Folds, slides and tilts, and is never quite still.",
   "price": 220,
   "tags": ["attachment"],
-  "part_of": {"gun": "core:hyna", "piece": "stock"}
+  "part_of": {"gun": "core:hyna", "piece": "stock"},
+  "folds": {"ms": 1100, "longer": -1, "changes": {"recoil": 1.6, "hip": 1.1, "aimed": 1.9, "raise_ms": 0.8, "draw_ms": 0.75}}
 }

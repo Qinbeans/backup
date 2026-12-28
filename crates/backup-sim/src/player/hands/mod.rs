@@ -16,7 +16,7 @@ use crate::utils::angle::Turn;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
-pub use weapon::{HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
+pub use weapon::{Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
@@ -43,8 +43,9 @@ pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// What is in them.
     pub begins: [Begins; 2],
-    /// How many positions the selector and the sight of each were turned on before.
-    pub dials: [[u8; 2]; 2],
+    /// How many positions the selector and the sight of each were turned on before, and whether
+    /// its stock was set the other way.
+    pub dials: [[u8; 3]; 2],
     /// Beside the ones in the weapons.
     pub magazines: Magazines,
     /// Loose shells of each kind.
@@ -82,6 +83,8 @@ pub struct Loaded {
     turned: u8,
     /// The same for how its sight is set.
     set: u8,
+    /// Its stock is set the other way than it comes.
+    flipped: bool,
 }
 
 /// Everything is counted in steps, so that nothing is ever rounded.
@@ -132,6 +135,7 @@ struct Pressed {
     count: bool,
     chamber: bool,
     adjust: bool,
+    fold: bool,
 }
 
 /// A shot that has just been fired: what the raid needs to work out where it went.
@@ -213,8 +217,19 @@ impl Hands {
         }
     }
 
+    /// As its stock is set now.
     fn weapon(&self, index: u8) -> Option<Weapon> {
-        *self.weapons.get(usize::from(index))?
+        let index = usize::from(index);
+        let weapon = (*self.weapons.get(index)?)?;
+        Some(match self.loaded[index].flipped {
+            true => weapon.flipped(),
+            false => weapon,
+        })
+    }
+
+    /// Whether the stock of the weapon that is out is set the other way.
+    pub fn is_flipped(&self) -> bool {
+        self.loaded[usize::from(self.out)].flipped
     }
 
     /// The weapon that is out, or is being put away.
@@ -442,6 +457,7 @@ impl Hands {
             count,
             chamber,
             adjust,
+            fold,
         } = before;
         let weapons = weapons
             .iter()
@@ -453,7 +469,7 @@ impl Hands {
             [
                 is[0],
                 is[1],
-                u32::from(loaded.turned),
+                u32::from(loaded.turned) | u32::from(loaded.flipped) << 8,
                 u32::from(loaded.set),
                 magazine,
                 u32::from(loaded.round),
@@ -463,7 +479,7 @@ impl Hands {
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        let looks = [look_over, count, chamber, adjust];
+        let looks = [look_over, count, chamber, adjust, fold];
         let looks = looks
             .into_iter()
             .zip(0..)

@@ -116,6 +116,8 @@ fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, 
         ],
         Stage::LookOver => &[("look_over", AfterStart(50))],
         Stage::Adjust => &[("optic", AfterStart(210))],
+        // The latch gives way, and holds again.
+        Stage::Fold => &[("look_over", AfterStart(50)), ("selector", BeforeEnd(250))],
     }
 }
 
@@ -447,6 +449,7 @@ mod tests {
         count: false,
         chamber: false,
         adjust: false,
+        fold: false,
         weapon: 0,
     };
     const FIRE: Command = Command {

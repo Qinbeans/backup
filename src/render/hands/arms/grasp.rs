@@ -86,6 +86,8 @@ const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
 const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
 /// The part of setting a sight in which the other hand is at it.
 const SETS_UNTIL: f32 = 0.62;
+/// The same for folding a stock.
+const FOLDS_UNTIL: f32 = 0.72;
 /// The part of turning a selector in which the thumb is up at it, or the other hand around it.
 const THUMB_UP: [f32; 2] = [0.12, 0.72];
 const TWISTS_UNTIL: f32 = 0.72;
@@ -114,6 +116,8 @@ enum At {
     Ring,
     /// The sight, to set it.
     Knob,
+    /// The stock, to fold it.
+    Stock,
     /// Where the other hand is at rest.
     Other,
     Nothing,
@@ -195,6 +199,17 @@ impl Grasp {
                 let (piece, at) = plan.knob.unwrap_or_default();
                 hand(Pose::Rack, piece, at)
             }
+            (At::Stock, ..) => {
+                let (piece, middle) = plan.stock.unwrap_or_default();
+                let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
+                // It goes with the stock, but does not turn over with it.
+                let turn = carried.held.turn;
+                let by = on.put(middle) + turn.turn(wrists[Pose::Hold as usize]);
+                Hand {
+                    pose: Pose::Hold,
+                    wrist: Placed { turn, by },
+                }
+            }
             (At::Other, ..) => hand(Pose::LeftGrip, piece("grip"), Vec3::ZERO),
             (At::Nothing, ..) => Hand {
                 pose: self.pose.unwrap_or(Pose::Guard),
@@ -269,6 +284,7 @@ fn at(plan: &Plan, now: &Moment) -> At {
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
         Some((Stage::Adjust, part)) if plan.knob.is_some() && part < SETS_UNTIL => At::Knob,
+        Some((Stage::Fold, part)) if plan.stock.is_some() && part < FOLDS_UNTIL => At::Stock,
         // Nobody holds a long gun out with one arm.
         Some((Stage::LookOver, _)) if plan.is_short() => At::Nothing,
         Some((Stage::LookOver, part)) if is_swapped(Side::Left, part) => At::Other,

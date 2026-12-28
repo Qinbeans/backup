@@ -516,6 +516,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NothingToBeOn => "What it goes on is missing".into(),
             Refusal::HoldsOther => "Take off what is on it first".into(),
             Refusal::OtherCalibre => "It is for another calibre".into(),
+            Refusal::DoesNotFold => "Its stock does not fold".into(),
             Refusal::LoadedWithOther => "Other calibre: take the magazine out first".into(),
             Refusal::Unknown => return None,
         };

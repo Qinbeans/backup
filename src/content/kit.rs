@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
 use super::models::Shape;
-use super::pack::{self, Protection};
+use super::pack::{self, Changes, Protection};
 use crate::render::voxel::VOXEL;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -29,6 +29,8 @@ pub struct Gun {
     pub folder: &'static str,
     /// The folder of what is fitted at each named place.
     pub fitted: BTreeMap<String, &'static str>,
+    /// Its stock is set the other way than it comes: folded, or open if it comes folded.
+    pub flipped: bool,
 }
 
 impl Gun {
@@ -37,6 +39,7 @@ impl Gun {
         Self {
             folder,
             fitted: BTreeMap::new(),
+            flipped: false,
         }
     }
 
@@ -51,8 +54,19 @@ impl Gun {
         self
     }
 
-    /// What the rules have to know about it.
+    /// With its stock as it comes.
+    pub fn at_rest(&self) -> Self {
+        Self {
+            flipped: false,
+            ..self.clone()
+        }
+    }
+
+    /// What the rules have to know about it. They know themselves how its stock is set.
     pub fn rules(&self) -> Result<Weapon> {
+        if self.flipped {
+            return self.at_rest().rules();
+        }
         let weapon = pack::Weapon::load(self.folder)?;
         let [grip, barrel] = [-weapon.handling.held[2], self.barrel()?].map(|m| m * 1000.0);
         Ok(Weapon {
@@ -80,10 +94,15 @@ impl Gun {
         Ok(long)
     }
 
-    /// The files of what is on it.
+    /// The files of what is on it. A stock that is set the other way changes what it does then.
     pub fn items(&self) -> Result<pack::Fitted> {
-        let items = self.fitted.iter();
-        let items = items.map(|(place, item)| Ok((place.clone(), pack::Item::load(item)?)));
+        let items = self.fitted.iter().map(|(place, item)| {
+            let mut item = pack::Item::load(item)?;
+            if let Some(folds) = item.folds.filter(|_| self.flipped) {
+                item.changes = Changes::together([item.changes, folds.changes]);
+            }
+            Ok((place.clone(), item))
+        });
         items.collect()
     }
 }

@@ -41,6 +41,7 @@ impl Group {
                 Action::Chamber,
                 Action::FireMode,
                 Action::Sight,
+                Action::Fold,
                 Action::Light,
             ],
             Self::Other => &[

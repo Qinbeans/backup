@@ -24,15 +24,15 @@ pub struct Thing {
     pub count: u16,
     /// How the selector and the sight of a gun are set.
     #[serde(default, skip_serializing_if = "is_untouched")]
-    pub dials: [u8; 2],
+    pub dials: [u8; 3],
     pub at: At,
     /// By the names of the places on it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub on: BTreeMap<String, Part>,
 }
 
-fn is_untouched(dials: &[u8; 2]) -> bool {
-    *dials == [0; 2]
+fn is_untouched(dials: &[u8; 3]) -> bool {
+    *dials == [0; 3]
 }
 
 /// Something that is on another thing.
@@ -304,7 +304,7 @@ mod tests {
         let gun = all.find(|(_, packed)| placeholders::is_gun(&packed.item.kind));
         let gun = gun.unwrap().0;
         drop(all);
-        locker.stash.set_dials(gun, [1, 2]);
+        locker.stash.set_dials(gun, [1, 2, 1]);
         let sent = things(&locker, |_| true);
         assert!(sent.len() > 20);
         let text = serde_json::to_string(&sent).unwrap();
@@ -324,7 +324,7 @@ mod tests {
         let thing = |kind: &str, count| Thing {
             kind: format!("placeholder:{kind}"),
             count,
-            dials: [0; 2],
+            dials: [0; 3],
             at: At::Worn { slot: 0 },
             on: BTreeMap::new(),
         };
@@ -351,7 +351,7 @@ mod tests {
         let worn = Thing {
             kind: carrier.into(),
             count: 0,
-            dials: [0; 2],
+            dials: [0; 3],
             at: At::Worn {
                 slot: slot.unwrap() as u8,
             },
@@ -366,7 +366,7 @@ mod tests {
         let pocket = Thing {
             kind: "placeholder:bandage".into(),
             count: 0,
-            dials: [0; 2],
+            dials: [0; 3],
             at: At::Vest {
                 x: 0,
                 y: 0,

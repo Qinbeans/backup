@@ -36,6 +36,8 @@ pub enum Stage {
     Chamber,
     /// The other hand goes to the sight and sets it. The gun stays where it points.
     Adjust,
+    /// The stock is folded, or opened again.
+    Fold,
 }
 
 impl Stage {
@@ -48,7 +50,8 @@ impl Stage {
             | Self::LookOver
             | Self::Count
             | Self::Chamber
-            | Self::Adjust => false,
+            | Self::Adjust
+            | Self::Fold => false,
         }
     }
 
@@ -93,19 +96,29 @@ impl Loaded {
         magazine.map_or(empty, Self::with)
     }
 
-    /// How many positions its selector and its sight were turned on.
-    pub fn dials(&self) -> [u8; 2] {
-        [self.turned, self.set]
+    /// How many positions its selector and its sight were turned on, and 1 if its stock is set
+    /// the other way.
+    pub fn dials(&self) -> [u8; 3] {
+        [self.turned, self.set, self.flipped.into()]
+    }
+
+    /// With the stock like this, if it folds.
+    pub fn with_stock(self, flipped: bool, weapon: &Weapon) -> Self {
+        Self {
+            flipped: flipped && weapon.fold.is_some(),
+            ..self
+        }
     }
 
     /// With those turned on so far. A gun that was left on safe begins with the first way to fire.
-    pub fn dialled(self, [turned, set]: [u8; 2], weapon: &Weapon) -> Self {
+    pub fn dialled(self, [turned, set, flipped]: [u8; 3], weapon: &Weapon) -> Self {
         let is_safe = weapon.mode(turned) == Mode::Safe;
         // It may have other parts now, or have been written down wrongly.
         let turned = turned % weapon.positions();
         Self {
             turned: if is_safe { 0 } else { turned },
             set: set % weapon.settings.max(1),
+            flipped: flipped != 0 && weapon.fold.is_some(),
             ..self
         }
     }
@@ -131,6 +144,7 @@ impl Loaded {
         Self {
             chambered: self.chambered && weapon.fires(self.round),
             magazine: self.magazine.filter(takes),
+            flipped: self.flipped && weapon.fold.is_some(),
             ..self
         }
     }
@@ -173,6 +187,7 @@ impl Hands {
             count,
             chamber,
             adjust,
+            fold,
         } = self.before;
         self.before = Pressed {
             fire: command.fire,
@@ -182,6 +197,7 @@ impl Hands {
             count: command.count,
             chamber: command.chamber,
             adjust: command.adjust,
+            fold: command.fold,
         };
         self.waiting |= command.fire && !fire;
         self.cooling = self.cooling.saturating_sub(1);
@@ -210,12 +226,18 @@ impl Hands {
             let why = Why::NothingToSet;
             events.push(Event::Refused { why });
         }
+        let folds = command.fold && !fold;
+        if folds && weapon.fold.is_none() {
+            let why = Why::NothingToFold;
+            events.push(Event::Refused { why });
+        }
         // The last one that was pressed.
         let look = [
             (command.look_over && !look_over, Stage::LookOver),
             (command.count && !count, Stage::Count),
             (command.chamber && !chamber, Stage::Chamber),
             (adjusts && weapon.settings > 1, Stage::Adjust),
+            (folds && weapon.fold.is_some(), Stage::Fold),
         ];
         let look = look.into_iter().rev().find(|(is, _)| *is);
         let look = look.map(|(_, stage)| stage);
@@ -429,6 +451,11 @@ impl Hands {
                 self.inside().chamber();
                 None
             }
+            Stage::Fold => {
+                let inside = self.inside();
+                inside.flipped = !inside.flipped;
+                None
+            }
             Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber | Stage::Adjust => None,
         };
         match next {
@@ -568,6 +595,7 @@ impl Doing {
             (Stage::Count, _) => weapon.check + weapon.check / 2,
             (Stage::Chamber, _) => PEEKING,
             (Stage::Adjust, _) => ADJUSTING,
+            (Stage::Fold, _) => weapon.fold.map_or(1, |fold| fold.takes),
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
             (Stage::MagazineIn, Loading::Magazines { back_in, .. }) => back_in,
@@ -590,6 +618,7 @@ mod tests {
     use super::super::range::*;
     use super::super::{Fullness, Loadout, Weapon};
     use super::*;
+    use crate::player::Fold;
 
     const REFUSED: fn(Why) -> Event = |why| Event::Refused { why };
 
@@ -1279,5 +1308,49 @@ mod tests {
             range.go(command, 40);
         }
         assert_eq!(range.shots.len(), 0);
+    }
+
+    #[test]
+    fn a_stock_folds_in_the_hands_and_a_folded_gun_kicks_more() {
+        let fold = Fold {
+            takes: 60,
+            aim: 50,
+            draw: 80,
+            recoil: 200,
+            spread: [110, 300],
+        };
+        let gun = Weapon {
+            fold: Some(fold),
+            ..PISTOL
+        };
+        let mut range = Range::with([gun, PISTOL], &[]);
+        range.go(NOTHING, 90);
+        let folds = Command {
+            fold: true,
+            ..NOTHING
+        };
+        // Broken off, nothing has changed. Held on, it is not opened again.
+        range.go(folds, 30);
+        let aims = Command {
+            aiming: true,
+            ..NOTHING
+        };
+        range.go(aims, 90);
+        assert!(!range.hands.is_flipped());
+        let open = range.hands.weapon(0).unwrap();
+        range.go(folds, 200);
+        assert!(range.hands.is_flipped());
+        let folded = range.hands.weapon(0).unwrap();
+        assert_eq!(folded.recoil.up, open.recoil.up * 2);
+        assert_eq!(folded.spread[1], open.spread[1] * 3);
+        assert!(folded.aim_steps < open.aim_steps);
+        range.go(NOTHING, 5);
+        range.go(folds, 90);
+        assert_eq!(range.hands.weapon(0), Some(open));
+        // One that does not fold says so.
+        let mut range = Range::with([PISTOL; 2], &[]);
+        range.go(NOTHING, 90);
+        range.go(folds, 5);
+        assert_eq!(range.events, [REFUSED(Why::NothingToFold)]);
     }
 }

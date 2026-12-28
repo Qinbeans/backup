@@ -143,6 +143,8 @@ pub enum Why {
     NoShells,
     /// There is nothing about its sight that can be changed.
     NothingToSet,
+    /// Its stock does not fold, or there is none.
+    NothingToFold,
 }
 
 /// How far a shot throws the view, in the steps of a [`Turn`](crate::utils::angle::Turn).

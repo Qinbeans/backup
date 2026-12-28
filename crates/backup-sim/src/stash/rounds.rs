@@ -253,8 +253,8 @@ impl Stash {
         }
     }
 
-    /// The selector and the sight of a gun are like this from now on.
-    pub fn set_dials(&mut self, id: Id, dials: [u8; 2]) {
+    /// The selector, the sight and the stock of a gun are like this from now on.
+    pub fn set_dials(&mut self, id: Id, dials: [u8; 3]) {
         if let Some(packed) = self.things.get_mut(&id) {
             packed.item.dials = dials;
         }

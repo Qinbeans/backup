@@ -153,7 +153,9 @@ part of the game. The sizes and the rest are a proposal.
 | G9 | 2 x 1 |
 | SMG9 | 4 x 2, or 3 x 2 with its stock folded. A long barrel adds 1 |
 | Canis | 4 x 2 |
-| Shotguns, other rifles | 5 x 2 |
+| Saba, HYNA | 5 x 2, or 4 x 2 with the stock folded |
+| ADD | 5 x 2, or 6 x 2 with its stock opened over the barrel. It comes folded |
+| Bernard, other rifles | 5 x 2 |
 
 - **The same grid everywhere:** stash, backpack, vest, secured container, crates and bodies.
 - **Drag to move, R to turn** a thing on its side. Tiles show green where it fits and red where not.
@@ -172,7 +174,8 @@ part of the game. The sizes and the rest are a proposal.
   empty one the lounge says that it is not loaded. On the way out, the round that was ready to fire
   goes back into the magazine. Shotguns with a tube have no such place, and for now begin full.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
-  done anywhere, also in a raid. It only unfolds where there is room for it.
+  done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
+  in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.
 - **Folded, a gun is quicker to raise and kicks much more.** It can still be fired.
 - **Tiles and weight both limit you.** Tiles decide what fits, weight how fast and loud you are.
 - **In a raid** the grid opens without pausing, and found things are searched one by one.

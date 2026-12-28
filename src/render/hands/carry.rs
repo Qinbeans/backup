@@ -9,7 +9,7 @@ use backup_sim::utils::vec3::Vec3;
 use super::blend::{Blend, Takes};
 use super::motion::{Belongs, Motion};
 use super::plan::{Plan, VOXEL};
-use crate::content::models::{Placed, Shape};
+use crate::content::models::{FOLD, Placed, Shape};
 use crate::utils::rotation::Rotation;
 
 /// Degrees that a gun leans over halfway to the eye.
@@ -109,6 +109,15 @@ const SWITCHED: Vec3 = Vec3::new(-0.005, 0.070, -0.060);
 const SWITCHED_TURN: [f32; 3] = [6.0, 30.0, -10.0];
 const SWITCHED_AIMED: f32 = 0.12;
 
+/// How far a gun goes ahead while its stock is folded, in metres, and its turn: its muzzle goes up
+/// and to the left, so that the stock is not behind the eye.
+const FOLDING: Vec3 = Vec3::new(-0.060, 0.060, -0.200);
+const FOLDING_TURN: [f32; 3] = [8.0, 42.0, -8.0];
+/// Parts of that in which the stock moves. The hand has to get there first.
+const FOLDS: [f32; 2] = [0.30, 0.68];
+/// Seconds in which it would go all the way at most, also if it is let go of in the middle.
+const FOLDS_IN: f32 = 0.25;
+
 /// What there is to know about a moment.
 #[derive(Clone, Copy, Debug)]
 pub struct Moment {
@@ -147,6 +156,8 @@ enum Stance {
     Shown,
     /// To look into the chamber.
     Peeking,
+    /// Far enough ahead that one sees its stock.
+    Folding,
 }
 
 /// Where everything of a gun is.
@@ -167,6 +178,8 @@ pub struct Carried {
 /// Remembers what was shown last, to go on from there.
 #[derive(Debug, Default)]
 pub struct Carry {
+    /// How far the stock is from how it comes to the other way, from 0 to 1, if it was seen.
+    stock: Option<f32>,
     stance: Stance,
     gun: Blend,
     pieces: Vec<Blend>,
@@ -255,6 +268,7 @@ impl Carry {
         }
         let gun = self.gun.follow(wanted, delta);
         self.lever.follow(now.motion.position, delta);
+        self.fold(now, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
         let done = self.lever.done();
         let moves = |piece| self.lever.moves(&plan.shape, piece);
@@ -272,6 +286,20 @@ impl Carry {
             switching,
             twisting,
         }
+    }
+
+    fn fold(&mut self, now: &Moment, delta: f32) {
+        let is = f32::from(u8::from(now.motion.flipped));
+        let wanted = match now.doing {
+            Some((Stage::Fold, part)) => {
+                let [from, to] = FOLDS;
+                is + (1.0 - 2.0 * is) * eased((part - from) / (to - from))
+            }
+            _ => is,
+        };
+        let most = delta / FOLDS_IN;
+        let before = self.stock.unwrap_or(wanted);
+        self.stock = Some(before + (wanted - before).clamp(-most, most));
     }
 
     fn pieces(
@@ -319,6 +347,13 @@ impl Carry {
                 }
             }
         }
+        if let (Ok(clip), Some(stock)) = (shape.clip(FOLD), self.stock) {
+            for (piece, wanted) in shape.pieces.iter().zip(&mut wanted) {
+                if let Some(turned) = clip.moved(&piece.name, stock * clip.seconds()) {
+                    *wanted = turned;
+                }
+            }
+        }
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));
@@ -331,6 +366,7 @@ fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
         None | Some(Stage::Pump | Stage::Adjust) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
+        Some(Stage::Fold) => Stance::Folding,
         Some(_) if has_magazine => Stance::Working,
         Some(_) => Stance::Tipped,
     }
@@ -364,6 +400,7 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
             aside(WORKING + WORKING_BEHIND * behind, WORKING_TURN)
         }
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
+        Stance::Folding => aside(FOLDING, FOLDING_TURN),
         Stance::Peeking if plan.is_short() => aside(PEEKING_SHORT, PEEKING_SHORT_TURN),
         Stance::Peeking => aside(PEEKING, PEEKING_TURN),
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),

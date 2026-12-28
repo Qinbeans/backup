@@ -65,7 +65,8 @@ impl Effects {
                 | Stage::LookOver
                 | Stage::Count
                 | Stage::Chamber
-                | Stage::Adjust => {}
+                | Stage::Adjust
+                | Stage::Fold => {}
             },
             Event::Checked { magazine } => self.say(match magazine {
                 None => "No magazine",
@@ -103,6 +104,7 @@ impl Effects {
                     Why::NoSpare => "No spare magazine",
                     Why::NoShells => "No shells",
                     Why::NothingToSet => "Nothing to set on this sight",
+                    Why::NothingToFold => "This stock does not fold",
                 })
             }
             // Only the drawn gun knows what its sight has: the scene says it.

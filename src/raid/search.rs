@@ -142,6 +142,8 @@ pub struct Search {
     has_restocked: bool,
     /// The weapons that they know of. Those can be changed.
     weapons: [Option<(Id, Gun)>; 2],
+    /// How the stocks of those were set when the hands were last asked.
+    flips: [bool; 2],
     /// What is in guns that are not in the player's hands. Others are full, as from home.
     inside: BTreeMap<Id, Inside>,
     /// Seconds until the next thing is found.
@@ -191,7 +193,7 @@ impl Kinds {
         Some(Item {
             kind: (*kind).into(),
             count: magazine.rounds.into(),
-            dials: [0; 2],
+            dials: [0; 3],
         })
     }
 }
@@ -217,6 +219,7 @@ impl Search {
             guards: Vec::new(),
             open: None,
             title: String::new(),
+            flips: weapons(&pack).map(|gun| gun.is_some_and(|(_, gun)| gun.flipped)),
             weapons: weapons(&pack),
             inside: BTreeMap::new(),
             pack,
@@ -280,18 +283,19 @@ impl Search {
     }
 
     /// How the selectors and the sights of the weapons were left the last time.
-    pub fn dials(&self) -> [[u8; 2]; 2] {
+    pub fn dials(&self) -> [[u8; 3]; 2] {
         [0, 1].map(|weapon: usize| {
             let worn = self.weapons[weapon].as_ref();
             let packed = worn.and_then(|(id, _)| self.pack.stash.get(*id));
-            packed.map_or([0; 2], |packed| packed.item.dials)
+            packed.map_or([0; 3], |packed| packed.item.dials)
         })
     }
 
     /// Write down what the player has fired and loaded since.
     pub fn keep_count(&mut self, hands: &Hands) {
-        for (weapon, worn) in (0u8..).zip(&self.weapons) {
-            let (Some((gun, _)), Some(loaded)) = (worn, hands.loaded(weapon)) else {
+        let flips = self.flips.iter_mut();
+        for ((weapon, worn), flip) in (0u8..).zip(&mut self.weapons).zip(flips) {
+            let (Some((gun, looks)), Some(loaded)) = (worn, hands.loaded(weapon)) else {
                 continue;
             };
             let item = loaded.magazine.and_then(|m| self.kinds.item(m));
@@ -299,7 +303,16 @@ impl Search {
                 stash, catalogue, ..
             } = &mut self.pack;
             self.has_changed |= stash.set_magazine(*gun, item, catalogue);
-            stash.set_dials(*gun, loaded.dials());
+            let [turned, set, flipped] = loaded.dials();
+            let now = flipped != 0;
+            // In the inventory a stock is folded here, and the hands do not know it yet.
+            if std::mem::replace(flip, now) != now {
+                stash.set_dials(*gun, [turned, set, flipped]);
+                looks.flipped = now;
+                self.has_changed = true;
+            } else if let Some([.., own]) = stash.get(*gun).map(|packed| packed.item.dials) {
+                stash.set_dials(*gun, [turned, set, own]);
+            }
         }
         let stash = &mut self.pack.stash;
         let known: BTreeMap<u32, Magazine> =
@@ -369,7 +382,10 @@ impl Search {
             let Inside::Left(loaded) = inside else {
                 continue;
             };
-            stash.set_dials(gun, loaded.dials());
+            let [turned, set, _] = loaded.dials();
+            if let Some([.., own]) = stash.get(gun).map(|packed| packed.item.dials) {
+                stash.set_dials(gun, [turned, set, own]);
+            }
             let round = self.kinds.rounds.get(&usize::from(loaded.round));
             if let Some(round) = round.filter(|_| loaded.chambered)
                 && stash.magazine_place(gun, catalogue).is_some()
@@ -789,6 +805,10 @@ impl Search {
                 if let (Inside::Percent(_), Some(packed)) = (inside, self.pack.stash.get(*id)) {
                     loaded = loaded.dialled(packed.item.dials, &weapon);
                 }
+                let packed = self.pack.stash.get(*id);
+                let flipped = packed.is_some_and(|packed| packed.item.is_flipped());
+                loaded = loaded.with_stock(flipped, &weapon);
+                self.flips[usize::from(place)] = loaded.dials()[2] != 0;
                 if loaded.chambered && !weapon.fires(loaded.round) {
                     no_use.push((*id, loaded.round));
                 }
@@ -1412,6 +1432,58 @@ mod tests {
         }
         // Whoever left it on safe finds it ready to fire.
         assert_eq!(modes, [Mode::Semi, Mode::Auto, Mode::Semi, Mode::Auto]);
+    }
+
+    #[test]
+    fn a_stock_stays_as_it_was_folded_in_the_hands_or_in_the_inventory() {
+        use backup_sim::level::rooms::test_room;
+        use backup_sim::protocol::Command;
+        use backup_sim::raid::Raid;
+
+        let mut locker = Locker::unsaved().unwrap();
+        locker.stash = Stash::new(crate::content::placeholders::STASH_SIZE);
+        let smg = locker.catalogue.new_item("placeholder:smg9");
+        let place = Place::Worn(Slot::FirstWeapon);
+        let gun = locker.stash.add(smg, place, &locker.catalogue).unwrap();
+        for (place, on) in placeholders::comes_with("placeholder:smg9").unwrap() {
+            placeholders::fit(&mut locker.stash, gun, &place, on, &locker.catalogue).unwrap();
+        }
+        let mut search = Search::new(locker, Stats::default()).unwrap();
+        search.begin_at(Vec3::ZERO).unwrap();
+        let loadout = Loadout {
+            begins: search.begins().unwrap(),
+            dials: search.dials(),
+            ..search.pack.kit().rules().unwrap()
+        };
+        let mut raid = Raid::new(test_room(1), 1, &loadout);
+        let folds = |raid: &mut Raid| {
+            for step in 0..300 {
+                raid.step(&Command {
+                    fold: step == 100,
+                    ..Command::default()
+                });
+            }
+        };
+        let is_flipped = |search: &Search| {
+            let gun = search.pack.worn(Slot::FirstWeapon).unwrap();
+            search.pack.stash.get(gun).unwrap().item.is_flipped()
+        };
+        folds(&mut raid);
+        assert!(raid.snapshot().player.hands.is_flipped());
+        search.keep_count(&raid.snapshot().player.hands);
+        assert!(is_flipped(&search), "folded in the hands");
+
+        // Opened in the inventory: the hands hear of it, and do not fold it again.
+        let gun = search.pack.worn(Slot::FirstWeapon).unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut search.pack;
+        stash.flip(gun, catalogue).unwrap();
+        search.keep_count(&raid.snapshot().player.hands);
+        assert!(!is_flipped(&search));
+        let pack = search.into_pack(&raid.snapshot().player.hands);
+        let gun = pack.worn(Slot::FirstWeapon).unwrap();
+        assert!(!pack.stash.get(gun).unwrap().item.is_flipped());
     }
 
     #[test]

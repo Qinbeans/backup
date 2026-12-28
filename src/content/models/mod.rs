@@ -18,6 +18,8 @@ use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
 
+/// The clip in which a stock goes from how it comes to the other way.
+pub const FOLD: &str = "fold";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
 /// points begin that it can go on.
 const FRONT: &str = "front";
@@ -229,8 +231,38 @@ impl Shape {
                 shape.fit(FRONT, &name, front)?;
             }
         }
+        if gun.flipped && shape.clip(FOLD).is_ok() {
+            shape = shape.folded()?;
+        }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// With its stock set the other way for good, as in a picture. It cannot move after that.
+    fn folded(mut self) -> Result<Self> {
+        let clip = self.clip(FOLD)?;
+        let moved = |piece: &Piece| clip.moved(&piece.name, clip.seconds());
+        let moved = self
+            .pieces
+            .iter()
+            .map(|piece| moved(piece).unwrap_or(Placed::AT_REST));
+        let placed = self.placed(&moved.collect::<Vec<_>>());
+        let put = |on: usize, [x, y, z]: [f32; 3]| {
+            let at = placed[on].put(Vec3::new(x, y, z));
+            [at.x, at.y, at.z]
+        };
+        for (on, piece) in self.pieces.iter_mut().enumerate() {
+            let is_there = piece.model.size() != [0; 3];
+            if is_there && placed[on] != Placed::AT_REST {
+                (piece.model, piece.at) = piece.model.moved(piece.at, |at| put(on, at));
+                piece.joint = placed[on].put(piece.joint);
+            }
+        }
+        for (on, at) in self.points.values_mut() {
+            *at = put(*on, *at);
+        }
+        self.clips.clear();
+        Ok(self)
     }
 
     /// Where a front sight goes: on the rail or gas block that is furthest ahead.

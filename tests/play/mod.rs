@@ -47,7 +47,7 @@ pub fn armed() -> Locker {
         }
         // Set in another way than a new one.
         if slot == Slot::FirstWeapon {
-            stash.set_dials(id, [1, 0]);
+            stash.set_dials(id, [1, 0, 1]);
         }
     }
     for (kind, many) in [("smg9_magazine", 4), ("bandage", 3)] {

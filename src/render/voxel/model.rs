@@ -127,6 +127,30 @@ impl Model {
         model
     }
 
+    /// The same with every voxel somewhere else, by where its middle goes, and where its lowest
+    /// corner is then. Only for quarter turns, or some would fall together.
+    pub fn moved(&self, at: Cell, put: impl Fn([f32; 3]) -> [f32; 3]) -> (Self, Cell) {
+        let [wide, high, long] = self.size;
+        let cells = (0..long).flat_map(|z| (0..high).map(move |y| (y, z)));
+        let cells = cells.flat_map(|(y, z)| (0..wide).map(move |x| [x, y, z]));
+        let there: Vec<(Cell, Shade)> = cells
+            .filter_map(|cell| {
+                let middle = std::array::from_fn(|i| (at[i] + cell[i]) as f32 + 0.5);
+                Some((put(middle).map(|n| n.floor() as i32), self.at(cell)?))
+            })
+            .collect();
+        let end = |i: usize| there.iter().map(move |(cell, _)| cell[i]);
+        let low: Cell = std::array::from_fn(|i| end(i).min().unwrap_or(0));
+        let size = std::array::from_fn(|i| end(i).max().map_or(0, |high| high - low[i] + 1));
+        let mut model = Self::empty(size);
+        for (cell, shade) in there {
+            if let Some(index) = model.index(std::array::from_fn(|i| cell[i] - low[i])) {
+                model.voxels[index] = Some(shade);
+            }
+        }
+        (model, low)
+    }
+
     /// The same with nothing where this colour was.
     pub fn without(&self, shade: Shade) -> Self {
         let mut model = self.clone();
@@ -136,22 +160,28 @@ impl Model {
         model
     }
 
-    /// The same in voxels `by` times as large, each of the commonest colour in it.
-    pub fn coarser(&self, by: i32) -> Self {
+    /// The same in voxels `by` times as large, each of the commonest colour in it. `fit` is how it
+    /// will be seen.
+    pub fn coarser(&self, by: i32, fit: Fit) -> Self {
         let mut model = Self::empty(self.size.map(|n| (n + by - 1) / by));
         for index in 0..model.voxels.len() {
             let i = index as i32;
             let [wide, high, _] = model.size;
             let low = [i % wide, i / wide % high, i / wide / high].map(|n| n * by);
             let mut shades: BTreeMap<Shade, i32> = BTreeMap::new();
+            let mut outline = vec![false; by.pow(2) as usize];
             for n in 0..by.pow(3) {
                 let away = [n % by, n / by % by, n / by / by];
                 if let Some(shade) = self.at(std::array::from_fn(|i| low[i] + away[i])) {
                     *shades.entry(shade).or_default() += 1;
+                    outline[(n / by) as usize] = true;
                 }
             }
             // Thin parts, such as sights, have to survive.
-            let enough = shades.values().sum::<i32>() * 4 >= by.pow(3);
+            // From the side it does not matter how deep they are.
+            let covered = outline.into_iter().filter(|seen| *seen).count() as i32;
+            let enough = shades.values().sum::<i32>() * 4 >= by.pow(3)
+                || (matches!(fit, Fit::Sideways) && covered * 2 >= by.pow(2));
             let commonest = shades.into_iter().max_by_key(|&(_, count)| count);
             model.voxels[index] = commonest.filter(|_| enough).map(|(shade, _)| shade);
         }
@@ -174,7 +204,7 @@ impl Model {
         let mut by = (longest + most - 1) / most;
         loop {
             let model = if by > 1 {
-                self.coarser(by)
+                self.coarser(by, fit)
             } else {
                 self.clone()
             };
@@ -264,7 +294,7 @@ mod tests {
     #[test]
     fn coarser_keeps_the_commonest_colour() {
         let voxels = [[0, 0, 0, 5], [1, 0, 0, 9], [0, 1, 0, 9], [2, 0, 0, 5]];
-        let model = read(&file([4, 2, 2], &voxels)).coarser(2);
+        let model = read(&file([4, 2, 2], &voxels)).coarser(2, Fit::Turning { lean: 0.0 });
         assert_eq!(model.size, [2, 1, 1]);
         assert_eq!(model.at([0; 3]), Some([8, 0, 0]));
         assert_eq!(model.at([1, 0, 0]), None, "too little of it");

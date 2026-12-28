@@ -412,6 +412,10 @@ an item has no model of its own but says which piece of the gun's it is:
   `front_on_handguard`. Parts bring those points, as they do `left` or `muzzle`.
 - **A gun with a `selector`** can have a piece and a clip of that name: at second N the lever is where it
   belongs in the Nth position, counted from 0.
+- **A stock that folds** has `"folds": {"ms": 1100, "longer": -1, "changes": {"recoil": 1.6}}`: how long it takes,
+  how many tiles longer the gun gets with the stock set the other way than it comes, and what that changes on
+  top of the part's own `changes`. Guns come with the SMG9's stock open and the ADD's folded, so for the
+  ADD `longer` is 1. Every gun it fits needs a clip `fold` in its rig, from the way it comes to the other one.
 - The gun's own `price` and weight are those of what is left without these parts.
 
 **Hands find their places by names.** The right one is at the point `grip`, and the left one at `support`,

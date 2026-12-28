@@ -9,7 +9,7 @@ use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Packed, Place, Recipe, Size, Slot, Stash, Unmade,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::file;
 use crate::config::paths;
@@ -94,13 +94,23 @@ struct Thing {
     /// new is not in here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     left: BTreeMap<String, u16>,
-    /// How the selector and the sight of a gun were left, if not as they are at first.
-    #[serde(default, skip_serializing_if = "is_untouched")]
-    dials: [u8; 2],
+    /// How the selector, the sight and the stock of a gun were left, if not as they are at
+    /// first. Files from before stocks folded have two of them.
+    #[serde(
+        default,
+        skip_serializing_if = "is_untouched",
+        deserialize_with = "read_dials"
+    )]
+    dials: [u8; 3],
 }
 
-fn is_untouched(dials: &[u8; 2]) -> bool {
-    *dials == [0; 2]
+fn is_untouched(dials: &[u8; 3]) -> bool {
+    *dials == [0; 3]
+}
+
+fn read_dials<'de, D: Deserializer<'de>>(from: D) -> Result<[u8; 3], D::Error> {
+    let saved = Vec::<u8>::deserialize(from)?;
+    Ok(std::array::from_fn(|i| saved.get(i).copied().unwrap_or(0)))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -248,6 +258,7 @@ impl Locker {
         Some(Gun {
             folder,
             fitted: fitted.collect(),
+            flipped: self.stash.get(id)?.item.is_flipped(),
         })
     }
 
@@ -1131,11 +1142,11 @@ mod tests {
             let gun = locker.worn(Slot::FirstWeapon).unwrap();
             locker.stash.get(gun).unwrap().item.dials
         };
-        assert_eq!(dials(&locker), [0; 2]);
+        assert_eq!(dials(&locker), [0; 3]);
         let gun = locker.worn(Slot::FirstWeapon).unwrap();
-        locker.stash.set_dials(gun, [1, 2]);
+        locker.stash.set_dials(gun, [1, 2, 0]);
         locker.save();
-        assert_eq!(dials(&Locker::at(path).unwrap()), [1, 2]);
+        assert_eq!(dials(&Locker::at(path).unwrap()), [1, 2, 0]);
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1209,7 +1220,7 @@ mod tests {
         let gun = locker.worn(first).unwrap();
         let catalogue = locker.catalogue.clone();
         let subsonic = Item {
-            dials: [0; 2],
+            dials: [0; 3],
             kind: "placeholder:smg9_magazine_subsonic".into(),
             count: 11,
         };
@@ -1285,7 +1296,7 @@ mod tests {
         locker.stash.set_magazine(gun, None, &catalogue);
         locker.stash.fit(barrel, gun, &catalogue).unwrap();
         let of = |kind: &str, count| Item {
-            dials: [0; 2],
+            dials: [0; 3],
             kind: format!("placeholder:{kind}"),
             count,
         };

@@ -211,6 +211,7 @@ impl Raid {
                     count: false,
                     chamber: false,
                     adjust: false,
+                    fold: false,
                     weapon: player.hands.out(),
                     ..command
                 };

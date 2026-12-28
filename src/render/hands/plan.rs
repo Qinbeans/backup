@@ -52,6 +52,8 @@ pub struct Plan {
     pub gate: Option<Vec3>,
     /// Where its sight is set, with its piece.
     pub knob: Option<(usize, Vec3)>,
+    /// The stock and its middle, where a hand takes it to fold it.
+    pub stock: Option<(usize, Vec3)>,
 }
 
 impl Plan {
@@ -60,7 +62,8 @@ impl Plan {
         let weapon = Weapon::load(folder)?;
         let handling = weapon.handling;
         let [right, up, back] = handling.held;
-        let shape = Shape::of_gun(gun)?;
+        // The stock moves, so it is built as it comes.
+        let shape = Shape::of_gun(&gun.at_rest())?;
         if shape.is_animated() {
             motion::check(&shape).with_context(|| format!("{folder} cannot be animated"))?;
         }
@@ -121,6 +124,10 @@ impl Plan {
         });
         Ok(Self {
             knob,
+            stock: hold("stock", &|piece: &Piece| {
+                let size = piece.model.size();
+                std::array::from_fn(|i| piece.at[i] as f32 + size[i] as f32 / 2.0)
+            }),
             dot: items.values().find_map(|item| item.dot.clone()),
             shines: shines.collect(),
             flash: changes.flash,

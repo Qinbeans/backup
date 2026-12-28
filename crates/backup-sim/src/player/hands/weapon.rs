@@ -34,9 +34,42 @@ pub struct Weapon {
     pub barrel: u16,
     /// Whether every part is there that it needs to fire.
     pub is_whole: bool,
+    /// If its stock folds.
+    pub fold: Option<Fold>,
+}
+
+/// What a stock that folds does to its gun when it is set the other way: folded, or open if the
+/// gun comes with it folded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fold {
+    /// Steps it takes either way.
+    pub takes: u16,
+    /// Percent of what they are otherwise: times, kick, and how far shots stray at the hip and
+    /// at the eye.
+    pub aim: u16,
+    pub draw: u16,
+    pub recoil: u16,
+    pub spread: [u16; 2],
 }
 
 impl Weapon {
+    /// With its stock set the other way.
+    pub fn flipped(mut self) -> Self {
+        let Some(fold) = self.fold else { return self };
+        let by = |much: &mut u16, percent: u16| {
+            let left = u32::from(*much) * u32::from(percent);
+            *much = left.div_ceil(100).min(u16::MAX.into()) as u16;
+        };
+        by(&mut self.aim_steps, fold.aim);
+        by(&mut self.draw, fold.draw);
+        by(&mut self.recoil.up, fold.recoil);
+        by(&mut self.recoil.side, fold.recoil);
+        for (much, percent) in self.spread.iter_mut().zip(fold.spread) {
+            by(much, percent);
+        }
+        self
+    }
+
     /// With only so many percent of its times, of its kick and of how far shots stray. How
     /// fast it fires is up to the gun.
     pub(crate) fn handled(mut self, percent: u32) -> Self {
@@ -102,7 +135,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 25 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 31 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -131,7 +164,12 @@ impl Weapon {
             grip,
             barrel,
             is_whole,
+            fold,
         } = self;
+        let fold = fold.map_or([0; 6], |fold| {
+            let [hip, aimed] = fold.spread;
+            [fold.takes, fold.aim, fold.draw, fold.recoil, hip, aimed].map(u32::from)
+        });
         let loading = match loading {
             Loading::Magazines {
                 out,
@@ -170,8 +208,10 @@ impl Weapon {
             is_whole.into(),
         ];
         let mut all = [0; Self::NUMBERS];
+        let own = first.len() + fold.len();
         all[..first.len()].copy_from_slice(&first);
-        let each = all[first.len()..].chunks_exact_mut(Round::NUMBERS);
+        all[first.len()..own].copy_from_slice(&fold);
+        let each = all[own..].chunks_exact_mut(Round::NUMBERS);
         for (place, round) in each.zip(rounds) {
             place.copy_from_slice(&round.map_or([0; Round::NUMBERS], Round::numbers));
         }

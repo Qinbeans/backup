@@ -148,6 +148,7 @@ pub struct Weapons {
     count: Press,
     chamber: Press,
     adjust: Press,
+    fold: Press,
     /// The one to have out.
     pub out: u8,
 }
@@ -173,6 +174,7 @@ impl Weapons {
             (&mut self.look_over, Action::LookOver),
             (&mut self.chamber, Action::Chamber),
             (&mut self.adjust, Action::Sight),
+            (&mut self.fold, Action::Fold),
         ] {
             press.read(pressed(action), down(action));
         }
@@ -190,7 +192,7 @@ impl Weapons {
             .for_each(|press| press.new = false);
     }
 
-    fn presses(&mut self) -> [&mut Press; 7] {
+    fn presses(&mut self) -> [&mut Press; 8] {
         let Self {
             fire,
             mode,
@@ -199,11 +201,12 @@ impl Weapons {
             count,
             chamber,
             adjust,
+            fold,
             aiming: _,
             light: _,
             out: _,
         } = self;
-        [fire, mode, reload, look_over, count, chamber, adjust]
+        [fire, mode, reload, look_over, count, chamber, adjust, fold]
     }
 
     /// Let go of everything, because a menu is opened.
@@ -253,6 +256,7 @@ impl Keys {
             count: weapons.count.is_on(),
             chamber: weapons.chamber.is_on(),
             adjust: weapons.adjust.is_on(),
+            fold: weapons.fold.is_on(),
             weapon: weapons.out,
         }
     }

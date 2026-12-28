@@ -50,6 +50,7 @@ unless you put things on other keys:
 | T | look the gun over |
 | Control and R | count what is in the magazine or the tube. It takes longer than holding R |
 | Control and T | open the gun a little and see which kind of round is in the chamber |
+| Control and F | fold the stock of the gun in your hands, or open it. Folded, it kicks much more and is quicker to raise. In the stash and the backpack, right click the gun |
 | C | switch the torch or the laser on the gun on and off, if it has one. Their beams are seen in dust and fog. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
 | 1, 2 | take out the weapons you wear |

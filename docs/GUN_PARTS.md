@@ -243,7 +243,7 @@ not its own are those of the submachine gun.
 | Barrel | Factory / long | Steadier aim, slower to raise |
 | Muzzle | Bare / brake | Less recoil; louder, brighter, slower to raise |
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
-| Stock | Side-folding polymer / cheek rest / sliding | As on the submachine gun. It cannot be folded yet |
+| Stock | Side-folding polymer / cheek rest / sliding | As on the submachine gun |
 | Grip | Factory / rubber / slim | As on the submachine gun |
 | Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
 
@@ -351,7 +351,7 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
 - **Without a stock** the HYNA kicks much more. The Canis cannot lose its own, only the rest for the cheek.
 - **Changed on purpose:** barrels are swapped by hand, which owners of the first JAKL are not meant to do. Else there would be
   no second calibre.
-- **Not possible yet:** folding the HYNA's stock.
+- **The HYNA's own stock folds** to the side. The one with a cheek rest does not.
 
 ## The satisfying ones
 

@@ -94,6 +94,7 @@ fn loadout() -> Loadout {
         grip: 0,
         barrel: 0,
         is_whole: true,
+        fold: None,
         check: 60,
         settings: 1,
     };
@@ -137,6 +138,7 @@ const STILL: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    fold: false,
     light: false,
     weapon: 0,
 };

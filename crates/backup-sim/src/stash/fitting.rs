@@ -106,6 +106,7 @@ impl Stash {
         let mut after = self.clone();
         // For a moment both are there.
         after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
+        after.without_stock(old, place, catalogue)?;
         let room = after.room_for(old, from, catalogue);
         after.put(old, room.ok_or(Refusal::NoRoom)?, catalogue)?;
         *self = after;

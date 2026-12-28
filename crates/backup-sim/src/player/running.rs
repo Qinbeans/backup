@@ -157,6 +157,7 @@ mod tests {
         count: false,
         chamber: false,
         adjust: false,
+        fold: false,
         weapon: 0,
     };
 
