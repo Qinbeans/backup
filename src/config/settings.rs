@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::constants::{FOG_COLOR, FOG_RANGE};
+use crate::content::maps;
+use crate::content::pack::Air;
 use crate::render::shaders::Look;
 
 /// What the player can change.
@@ -29,6 +30,8 @@ pub struct Settings {
     pub master: f32,
     pub music: f32,
     pub sfx: f32,
+    /// Where the player went last.
+    pub map: maps::Id,
 }
 
 impl Default for Settings {
@@ -46,6 +49,7 @@ impl Default for Settings {
             master: 0.8,
             music: 0.7,
             sfx: 1.0,
+            map: maps::Id::FIRST,
         }
     }
 }
@@ -66,6 +70,7 @@ impl Settings {
             master: self.master.clamp(0.0, 1.0),
             music: self.music.clamp(0.0, 1.0),
             sfx: self.sfx.clamp(0.0, 1.0),
+            map: self.map,
         }
     }
 
@@ -76,12 +81,14 @@ impl Settings {
         (heard(self.music), heard(self.sfx))
     }
 
-    pub fn look(&self) -> Look {
+    /// How everything is drawn, in this air.
+    pub fn look(&self, air: &Air) -> Look {
+        let fog = air.fog;
         Look {
             wobble: self.wobble,
             swim: self.swim,
-            fog_color: FOG_COLOR,
-            fog_range: FOG_RANGE,
+            fog_color: fog.color,
+            fog_range: [fog.from, fog.to],
         }
     }
 }

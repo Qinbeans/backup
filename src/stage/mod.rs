@@ -5,13 +5,14 @@ use std::rc::Rc;
 
 use anyhow::{Error, Result};
 use backup_sim::character::Character;
-use beam::{App, Manager, Scene, SceneManager};
+use beam::{App, Color, Manager, Scene, SceneManager};
 
 use crate::audio::{self, Bank, Music};
 use crate::config::paths;
 use crate::config::settings::Settings;
+use crate::content::pack::Air;
 use crate::menus::screens::Setting;
-use crate::render::shaders::WorldShader;
+use crate::render::shaders::{Look, WorldShader};
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
@@ -30,6 +31,8 @@ pub struct Stage {
     settings: Rc<RefCell<Store>>,
     sheet: Rc<RefCell<Sheet>>,
     frames: Rc<RefCell<Frames>>,
+    /// What the scene that is shown now is seen through.
+    air: Rc<Cell<Air>>,
     music: Rc<RefCell<Music>>,
     /// To hear how loud sound effects are while that is changed, and how long not to yet.
     test: Rc<(Bank, Cell<f32>)>,
@@ -59,6 +62,7 @@ impl Stage {
             settings: Rc::new(RefCell::new(settings)),
             sheet: Rc::new(RefCell::new(sheet)),
             frames: Rc::new(RefCell::new(frames)),
+            air: Rc::default(),
             pack: Rc::default(),
             failure: Rc::default(),
         })
@@ -71,6 +75,19 @@ impl Stage {
 
     pub fn settings(&self) -> Settings {
         self.settings.borrow().get()
+    }
+
+    /// Fill what is shown from now on with this air.
+    pub fn set_air(&self, air: Air) {
+        self.air.set(air);
+        // Where nothing is drawn, the fog is complete.
+        let [r, g, b] = air.fog.color;
+        self.manager.set_background_color(Color::rgb(r, g, b));
+    }
+
+    /// How everything is drawn now.
+    pub fn look(&self) -> Look {
+        self.settings().look(&self.air.get())
     }
 
     pub fn store(&self) -> RefMut<'_, Store> {
@@ -168,7 +185,7 @@ impl Stage {
         songs.update(delta, music, volume, &self.manager);
         let (_, wait) = &*self.test;
         wait.set((wait.get() - delta).max(0.0));
-        self.shader.apply(&self.settings().look(), &self.manager);
+        self.shader.apply(&self.look(), &self.manager);
         self.frames.borrow_mut().tick(delta, &self.manager);
     }
 

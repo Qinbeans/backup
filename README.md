@@ -24,10 +24,12 @@ Cargo fetches the engine, [beam](https://github.com/Qinbeans/beam), by itself.
 cargo run                                  # start the game
 cargo test                                 # run the tests
 cargo test --test window --test scenes -- --ignored   # and those that open windows
-cargo run -- --screen room --frames 60 --shot room.png   # look at it without playing
+cargo run -- --screen room --map factory --frames 60 --shot room.png   # look at it without playing
 ```
 
-The menus work with the arrow keys, Enter and Escape, or with the mouse. In the room:
+The menus work with the arrow keys, Enter and Escape, or with the mouse. **Play** asks what kind of
+raid, then where: on the map of the region the arrows go from place to place, and what has a lock
+cannot be played yet. The place you went to last is chosen already. In a raid:
 
 | Key | What it does |
 | --- | --- |
@@ -77,7 +79,7 @@ of its tiles, never from what you wear or have in the backpack. A gun, or a thin
 on it, is chosen a second time before it is sold. Long lists go on: walk on with the arrows, or
 click where it says more.
 
-`cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--aim` to
+`cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--map factory` to say where, `--aim` to
 look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

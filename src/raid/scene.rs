@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
-use backup_sim::level::rooms::test_room;
 use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
@@ -25,7 +24,8 @@ use crate::audio::Sounds;
 use crate::config::keys;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
-use crate::content::pack;
+use crate::content::maps::{self, Map};
+use crate::content::pack::Air;
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -102,7 +102,9 @@ impl FromStr for Appears {
 #[derive(Clone, Debug, Default)]
 pub struct Setup {
     pub mode: &'static str,
-    /// What the room is made from.
+    /// Where it is.
+    pub map: maps::Id,
+    /// What the level is made from.
     pub seed: u64,
     /// Whatever happens by chance goes by this.
     pub chance: u64,
@@ -112,7 +114,7 @@ pub struct Setup {
     pub enemies: Vec<Appears>,
     /// Who they are, in turns. The plain ones if it is empty.
     pub who: Vec<String>,
-    /// In place of those: the waves of the factory, without the first so many.
+    /// In place of those: the waves of the map, without the first so many.
     pub waves: Option<usize>,
     pub start: Option<Start>,
     /// Open its menu at once.
@@ -123,10 +125,11 @@ pub struct Setup {
     pub script: Option<Script>,
 }
 
-/// A raid in the test room, which is the only place there is so far.
+/// A raid on one of the maps.
 pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let Setup {
         mode,
+        map,
         seed,
         chance,
         kit,
@@ -139,7 +142,10 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aiming,
         script,
     } = setup;
-    let mut room = test_room(seed);
+    let map = maps::open()?
+        .get(map.number())
+        .context("there are no maps")?;
+    let mut room = map.build(seed)?;
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
@@ -168,10 +174,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     }
     let mut raid = Raid::new(room, chance, &loadout);
     let cast = match waves {
-        Some(skipped) => {
-            let factory = pack::Raid::load("factory")?;
-            Some(Cast::of_raid(&factory, skipped, chance)?)
-        }
+        Some(skipped) => Some(Cast::of_raid(&map.raid()?, skipped, chance)?),
         None if enemies.is_empty() => None,
         None => Some(Cast::new(enemies.len(), &who)?),
     };
@@ -195,9 +198,9 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     }
 
     let (shader, manager) = (&stage.shader, &stage.manager);
-    let lights = Lights::of(raid.level());
+    let lights = Lights::of(raid.level(), &map.air);
     let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
-    let name = format!("test room {seed}");
+    let name = format!("{} {seed}", map.id);
     level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
@@ -219,6 +222,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             stage: stage.clone(),
             under_way: None,
             mode,
+            map,
             seed,
             before: raid.snapshot(),
             weapons: Weapons::with(raid.snapshot().player.hands.out()),
@@ -279,6 +283,7 @@ struct Playing {
     stage: Stage,
     under_way: Option<UnderWay>,
     mode: &'static str,
+    map: &'static Map,
     seed: u64,
     raid: Raid,
     /// The state one step ago: what is shown lies between that and the present one.
@@ -678,7 +683,7 @@ impl Playing {
             }
             Outcome::Exit => manager.close(),
             // Those are in the main menu.
-            Outcome::Start(_) | Outcome::Spend(_) | Outcome::Deal(_) => {}
+            Outcome::Start(..) | Outcome::Spend(_) | Outcome::Deal(_) => {}
         }
     }
 
@@ -901,7 +906,7 @@ impl Playing {
         let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
         let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
-        let look = settings.look();
+        let look = self.stage.look();
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
@@ -969,6 +974,7 @@ impl SceneBehavior for Playing {
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
+        self.stage.set_air(self.map.air);
         self.under_way = Some(UnderWay {
             outcome: "closed",
             _in_raid: context::enter_raid(Uuid::new_v4()),
@@ -979,7 +985,7 @@ impl SceneBehavior for Playing {
         tracing::info!(
             event = events::RAID_STARTED,
             mode,
-            level = "test_room",
+            map = self.map.id,
             seed,
             chance = self.chance
         );
@@ -1016,6 +1022,7 @@ impl SceneBehavior for Playing {
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
+        self.stage.set_air(Air::default());
         self.under_way = None;
         self.stage.save_character();
     }

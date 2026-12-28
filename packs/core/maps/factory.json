@@ -1,0 +1,14 @@
+{
+  "_": "place: where its dot is on region.png, from the left and from the top, as a share of it. roads: which others the dotted lines go to; one end is enough. level: the code that builds it, see src/content/maps.rs. raid: who comes, from raids. A map without a level is there with a lock. air: light is what comes from everywhere, 1.0 is as bright as things are painted; fog begins at `from` and hides everything at `to`, in metres.",
+  "id": "factory",
+  "name": "Factory",
+  "says": "Tight and dark. You hear them first",
+  "place": [0.57, 0.44],
+  "roads": ["core:woods", "core:dam", "core:quarry"],
+  "level": "factory",
+  "raid": "core:factory",
+  "air": {
+    "light": [0.12, 0.155, 0.135],
+    "fog": {"color": [9, 15, 11], "from": 3, "to": 22}
+  }
+}

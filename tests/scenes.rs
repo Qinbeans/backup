@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use backup::config::settings::Settings;
 use backup::content::kit::Kit;
+use backup::content::pack::Air;
 use backup::content::placeholders;
 use backup::logging::context;
 use backup::menus::scene as menu;
@@ -93,7 +94,7 @@ impl SceneBehavior for Ready {
 #[test]
 #[ignore = "opens a window"]
 fn raids_can_be_entered_again_and_again() {
-    let app = window::open(&Settings::default().look(), false).unwrap();
+    let app = window::open(&Settings::default().look(&Air::default()), false).unwrap();
     let mut store = Store::unsaved();
     store.override_with(|settings| settings.master = 0.0);
     let stage = Stage::new(&app, store, Sheet::default(), Frames::new(None, None)).unwrap();

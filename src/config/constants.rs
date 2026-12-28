@@ -8,8 +8,3 @@ pub const PICTURE_HEIGHT: i32 = 240;
 
 /// Frames a second at most. The rules run at their own pace.
 pub const FRAME_LIMIT: i32 = 120;
-
-/// Near-black with a sick green.
-pub const FOG_COLOR: [u8; 3] = [9, 15, 11];
-/// Where fog starts and where it hides everything, in metres.
-pub const FOG_RANGE: [f32; 2] = [2.0, 13.0];

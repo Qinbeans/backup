@@ -6,6 +6,8 @@ use std::time::SystemTime;
 use anyhow::{Result, ensure};
 use clap::{Parser, ValueEnum};
 
+use crate::content::maps;
+use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::raid::{self, Appears, Script, Setup, Start};
 use crate::stage::Stage;
@@ -26,7 +28,11 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// What the room is made from
+    /// Where to go: factory, woods or another of packs/core/maps. Without this it is the factory,
+    /// and in the menus where one went last
+    #[arg(long, value_name = "NAME", value_parser = map)]
+    map: Option<maps::Id>,
+    /// What the level is made from
     #[arg(long, default_value_t = 1)]
     seed: u64,
     /// Open this screen at once
@@ -52,7 +58,7 @@ pub struct Cli {
     /// Who those are, in turns, such as raider_a. Without this they are bandits
     #[arg(long, value_name = "NAME", requires = "enemy")]
     who: Vec<String>,
-    /// With --start or --screen room: begin with this wave of the factory, instead of with
+    /// With --start or --screen room: begin with this wave of the map, instead of with
     /// --enemy. After the last one comes the flood
     #[arg(long, value_name = "N", conflicts_with = "enemy", value_parser = clap::value_parser!(u8).range(1..))]
     wave: Option<u8>,
@@ -86,6 +92,8 @@ enum Opening {
     Title,
     Main,
     Play,
+    /// Choosing where to go
+    Maps,
     Tunnels,
     Arena,
     Workshop,
@@ -105,9 +113,9 @@ enum Opening {
     Interface,
     Sound,
     Wip,
-    /// The test room, without the menu
+    /// A raid, without the menu
     Room,
-    /// The test room, with the menu that Escape opens
+    /// A raid, with the menu that Escape opens
     Paused,
 }
 
@@ -123,17 +131,18 @@ enum Owned {
 
 impl Opening {
     /// The screens that would be open if one had walked there.
-    fn path(self) -> Vec<Screen> {
+    fn path(self, map: usize) -> Vec<Screen> {
+        let maps = |mode| [Screen::Play, Screen::Maps(mode)];
+        let lounge = |mode| maps(mode).into_iter().chain([Screen::Lounge(mode, map)]);
         let mut path = vec![Screen::Title, Screen::Main];
         match self {
             Self::Title => drop(path.pop()),
             Self::Main | Self::Room | Self::Paused => {}
             Self::Play => path.push(Screen::Play),
-            Self::Tunnels => path.extend([Screen::Play, Screen::Lounge(Mode::Tunnels)]),
-            Self::Arena => path.extend([Screen::Play, Screen::Lounge(Mode::Arena)]),
-            Self::Stash => {
-                path.extend([Screen::Play, Screen::Lounge(Mode::Tunnels), Screen::Stash]);
-            }
+            Self::Maps => path.extend(maps(Mode::Tunnels)),
+            Self::Tunnels => path.extend(lounge(Mode::Tunnels)),
+            Self::Arena => path.extend(lounge(Mode::Arena)),
+            Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
             Self::Workshop => path.push(Screen::Workshop),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Trader | Self::Buy | Self::Sell => {
@@ -166,6 +175,18 @@ fn png(text: &str) -> Result<PathBuf, String> {
     }
 }
 
+fn map(text: &str) -> Result<maps::Id, String> {
+    let all = maps::open().map_err(|error| format!("{error:#}"))?;
+    let open = || all.iter().filter(|map| map.is_open()).map(|map| map.id);
+    let map = maps::Id::of(text).filter(|id| open().any(|open| open == id.0));
+    map.ok_or_else(|| {
+        format!(
+            "it has to be one of {}",
+            open().collect::<Vec<_>>().join(", ")
+        )
+    })
+}
+
 fn start(text: &str) -> Result<Start, String> {
     let numbers: Vec<f32> = text
         .split(',')
@@ -191,6 +212,7 @@ impl Cli {
             settings.sensitivity = self.sensitivity.unwrap_or(settings.sensitivity);
             settings.wobble = self.wobble.unwrap_or(settings.wobble);
             settings.swim = self.swim.unwrap_or(settings.swim);
+            settings.map = self.map.unwrap_or(settings.map);
             // Whoever takes pictures of it is not sitting there playing.
             if self.frames.is_some() || self.shot.is_some() {
                 settings.master = 0.0;
@@ -229,7 +251,7 @@ impl Cli {
             music = settings.music,
             sfx = settings.sfx,
         );
-        let app = render::window::open(&settings.look(), settings.borderless)?;
+        let app = render::window::open(&settings.look(&Air::default()), settings.borderless)?;
         let manager = app.get_manager();
         let card = manager.get_graphics_card_name();
         tracing::info!(
@@ -257,12 +279,18 @@ impl Cli {
         };
         let kit = locker.kit();
         let pack = locker.taken_along(raid::ROOM)?;
-        let menu = menus::scene::new(&stage, &self.screen.path(), self.seed, locker)?;
+        let menu = menus::scene::new(
+            &stage,
+            &self.screen.path(settings.map.number()),
+            self.seed,
+            locker,
+        )?;
         let paused = self.screen == Opening::Paused;
         if paused || self.screen == Opening::Room || self.start.is_some() {
             stage.add(&menu);
             let setup = Setup {
                 mode: "none",
+                map: self.map.unwrap_or_default(),
                 seed: self.seed,
                 kit,
                 pack: Some(pack),
@@ -316,6 +344,15 @@ mod tests {
         assert_eq!(read, Some(Start { x, z, yaw, pitch }));
         assert!(start("1,2,3").is_err());
         assert!(start("1,2,3,nan").is_err());
+    }
+
+    #[test]
+    fn goes_only_where_there_is_something() {
+        let map = |id| Cli::try_parse_from(["backup", "--map", id]);
+        assert_eq!(map("factory").unwrap().map, Some(maps::Id::FIRST));
+        for id in ["dam", "nowhere"] {
+            assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
+        }
     }
 
     #[test]

@@ -3,11 +3,12 @@
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::utils::vec3::Vec3;
 
+use crate::content::pack::Air;
+
 /// Light has no upper end, but textures at most double in brightness.
 pub const SODIUM: [f32; 3] = [2.0, 1.25, 0.5];
 pub const GREEN: [f32; 3] = [0.75, 1.7, 0.95];
 
-const AMBIENT: [f32; 3] = [0.12, 0.155, 0.135];
 /// The distance at which a lamp has half its strength, in metres.
 const HALF: f32 = 2.2;
 
@@ -16,11 +17,15 @@ struct Lamp {
     color: [f32; 3],
 }
 
-/// All the lamps in a level.
-pub struct Lights(Vec<Lamp>);
+/// All the light in a level.
+pub struct Lights {
+    lamps: Vec<Lamp>,
+    /// What comes from everywhere.
+    around: [f32; 3],
+}
 
 impl Lights {
-    pub fn of(level: &Level) -> Self {
+    pub fn of(level: &Level, air: &Air) -> Self {
         let lamps = level.blocks().filter_map(|([x, y, z], block)| {
             let color = match block {
                 Block::SodiumLamp => SODIUM,
@@ -34,12 +39,15 @@ impl Lights {
                 color: color.map(|channel| channel / 2.0),
             })
         });
-        Self(lamps.collect())
+        Self {
+            lamps: lamps.collect(),
+            around: air.light,
+        }
     }
 
     /// The light on a surface at `point`. Lamps shine through walls, for now.
     pub fn at(&self, point: Vec3, normal: Vec3) -> [f32; 3] {
-        self.0.iter().fold(AMBIENT, |sum, lamp| {
+        self.lamps.iter().fold(self.around, |sum, lamp| {
             let towards = lamp.position - point;
             let distance = towards.length();
             // Some light gets around, so what faces away is not flat black.

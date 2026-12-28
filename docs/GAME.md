@@ -488,6 +488,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Title | A flickering monitor | Press any key |
 | Main | The desk | Play, Workshop, Terminal, Settings, Exit |
 | Play | The desk, closer | The Tunnels, The Arena, Back |
+| Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
 | Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
@@ -498,17 +499,33 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
 
-Decided: choosing either mode opens a **lounge**, like Tarkov's screens before a raid. What is
+Decided: choosing either mode asks **where to go**, on a picture of the region from above at dusk,
+and then opens the lounge.
+
+- A dot and a name for each map, dotted lines between them, and a dashed frame around the chosen one.
+  A line below the title says what it is like there.
+- **A lock marks what cannot be played yet.** Choosing it opens the WIP screen, like everything that does
+  not exist.
+- Up and down go through all of them, left and right to the nearest on that side, and the mouse works.
+- **The last one is chosen already** the next time.
+- The picture is made by `art/maps/make.py`; the maps on it are data.
+
+| Map | What it is |
+| --- | --- |
+| Factory | Indoors, tight and dark |
+| Woods | Outdoors, by moonlight |
+| Dam, Quarry | Locked: only names so far, a proposal |
+
+The **lounge** is like Tarkov's screens before a raid. What is
 in it is a proposal:
 
-- The mode's name, and your character wearing what you will take in.
+- The mode's name, the map, and your character wearing what you will take in.
 - **Stash**, to change it.
 - **Insurance**, and warnings such as "no magazines for this gun".
 - **Who is coming:** you, and later the Org members you invite, each marked ready or not.
-- **Ready**, which starts the raid, and **Back**, which returns to Play.
+- **Ready**, which starts the raid, and **Back**, which returns to the maps.
 
-Both modes use the same lounge. Until raids exist, Ready in The Tunnels loads the test room, and
-in The Arena it opens the WIP screen. Org is WIP until phase 6.
+Both modes use the same maps and the same lounge. In The Arena, Ready still opens the WIP screen. Org is WIP until phase 6.
 
 Decided: **the stash opens from the workshop too**, and it is the same stash. Back returns to where
 you came from.
@@ -628,7 +645,7 @@ tools/                   scripts for development, such as drawing placeholder te
 
 ## Not in the first version
 
-Traders with quests, insurance, attachments other than the red dot, several maps, and the workshop.
+Traders with quests, insurance, attachments other than the red dot, and the workshop.
 
 ## Decided
 

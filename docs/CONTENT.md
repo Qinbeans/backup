@@ -26,7 +26,7 @@ flowchart LR
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `arena` | The level, spawn points, lift, lamps |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, moon and sky |
 
 ## Layout
 
@@ -42,6 +42,7 @@ packs/core/
   items/bandage/       item.json    bandage.vox
   magazines/g9_magazine/  magazine.json
   raids/factory.json
+  maps/factory.json    maps/region.png is the picture they are places in
   traders/foreman.json
 ```
 
@@ -129,6 +130,35 @@ once, and one more every `every_s` seconds:
   "flood": {"of": ["core:bandit_a", "core:raider_a"], "every_s": 5}
 }
 ```
+
+A map is somewhere a raid can be. `place` is where its dot is on `maps/region.png`, from the left and from
+the top, as a share of it, and `roads` are the maps that dotted lines go to:
+
+```json
+{
+  "id": "woods",
+  "name": "Woods",
+  "says": "Open ground. Whoever moves is seen",
+  "place": [0.3125, 0.38],
+  "roads": ["core:factory"],
+  "level": "woods",
+  "raid": "core:woods",
+  "air": {
+    "light": [0.17, 0.21, 0.27],
+    "fog": {"color": [30, 38, 46], "from": 6, "to": 44},
+    "moon": {"color": [0.42, 0.52, 0.66], "from": [0.55, 0.72, -0.42]},
+    "sky": {"top": [6, 9, 18], "stars": 260}
+  }
+}
+```
+
+- **`level` is code**: a function that makes one from a number, listed by name in `src/content/maps.rs`.
+  A new map that uses one there needs no code at all.
+- Without `level` and `raid`, a map is shown with a lock.
+- `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
+  painted. `fog` starts at `from` and hides everything at `to`, in metres. `moon` shines along one
+  direction, `from`: right, up and back. Without `sky` there is a ceiling. Without `air` it is as in the
+  factory.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 

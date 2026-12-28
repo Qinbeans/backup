@@ -98,12 +98,13 @@ mod tests {
     use backup_sim::level::rooms::test_room;
 
     use super::*;
+    use crate::content::pack::Air;
 
     #[test]
     fn chunks_hold_every_tile_once() {
         let level = test_room(1);
         let whole = mesh([0; 3], level.size(), |c| Material::of(level.block(c)));
-        let lights = Lights::of(&level);
+        let lights = Lights::of(&level, &Air::default());
         let parts: usize = chunks(level.size())
             .flat_map(|corner| chunk(&level, &lights, corner))
             .map(|(_, arrays)| arrays.indices.len() / 6)
@@ -121,7 +122,7 @@ mod tests {
                 }
             }
         }
-        let meshes = chunk(&level, &Lights::of(&level), [0; 3]);
+        let meshes = chunk(&level, &Lights::of(&level, &Air::default()), [0; 3]);
         assert!(meshes[0].1.vertices.len() / 3 > 40_000);
     }
 }

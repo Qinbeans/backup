@@ -5,6 +5,7 @@ use backup_sim::character::Stat;
 
 use super::boxes::Area;
 use super::input::Input;
+use super::region;
 use super::screens::{Act, Mode, Page, Row, Screen, Setting, Tab};
 use super::terminal::layout;
 
@@ -25,7 +26,7 @@ pub enum Outcome {
     Adjust(Setting, bool),
     /// A slider was dragged to this many percent.
     Slide(Setting, u8),
-    Start(Mode),
+    Start(Mode, usize),
     /// Put a point into this.
     Spend(Stat),
     /// Buy or sell what is on this row.
@@ -141,8 +142,17 @@ impl Pages {
         }
     }
 
+    /// Where the dot of a row is that is a place in the region.
+    pub fn dot(&self, row: usize) -> Option<(f32, f32)> {
+        let place = self.page.places.get(row)?;
+        Some(region::at(*place, self.width))
+    }
+
     /// Where the words of a row start.
     pub fn row_left(&self, row: usize) -> f32 {
+        if let Some((x, _)) = self.dot(row) {
+            return x + region::BESIDE;
+        }
         if self.page.window > 0 && row + 1 == self.page.rows.len() {
             // Beside the prompt.
             layout::LEFT + 24.0 + layout::shift(self.width)
@@ -168,6 +178,12 @@ impl Pages {
 
     /// The top of a row, which come below the lines.
     pub fn row_top(&self, row: usize) -> f32 {
+        if let Some((_, y)) = self.dot(row) {
+            return y - LINE / 2.0;
+        }
+        if !self.page.places.is_empty() {
+            return region::FOOT + (row - self.page.places.len()) as f32 * LINE;
+        }
         if self.page.window > 0 {
             return match row + 1 == self.page.rows.len() {
                 true => layout::PROMPT - 2.0,
@@ -187,6 +203,7 @@ impl Pages {
             };
             let reach = match self.page.rows[row] {
                 Row::Choice(..) if self.page.window > 0 => 40.0,
+                Row::Choice(label, _) if !self.page.places.is_empty() => region::wide(label),
                 _ => self.page.reach,
             };
             (0.0..LINE).contains(&(y - self.row_top(row)))
@@ -250,11 +267,14 @@ impl Pages {
         if input.down {
             self.select((self.selected() + 1) % count);
         }
+        if let Some(row) = self.beside(input) {
+            self.select(row);
+        }
         self.follow();
         if input.back || (input.inventory && self.screen() == Screen::Stash) {
             return self.back();
         }
-        if input.inventory && matches!(self.screen(), Screen::Lounge(_) | Screen::Workshop) {
+        if input.inventory && matches!(self.screen(), Screen::Lounge(..) | Screen::Workshop) {
             return Some(self.open(Screen::Stash));
         }
         let edge = [false, true]
@@ -292,6 +312,19 @@ impl Pages {
         }
     }
 
+    /// The nearest place in the region on the side that a key asks for.
+    fn beside(&self, input: &Input) -> Option<usize> {
+        if input.left == input.right {
+            return None;
+        }
+        let (x, y) = self.dot(self.selected())?;
+        let places = (0..self.page.places.len()).filter_map(|row| Some((row, self.dot(row)?)));
+        let away = |&(_, (to, down)): &(usize, (f32, f32))| (to - x).hypot(down - y);
+        let on_it = places.filter(|(_, (to, _))| if input.right { *to > x } else { *to < x });
+        let nearest = on_it.min_by(|a, b| away(a).total_cmp(&away(b)));
+        nearest.map(|(row, _)| row)
+    }
+
     /// The tab that a key or a click asks for, on the booth's computer.
     fn tab_wanted(&self, input: &Input) -> Option<Tab> {
         let now = self.screen().tab()?;
@@ -321,7 +354,7 @@ impl Pages {
         Some(match act {
             Act::Open(screen) => self.open(screen),
             Act::Back => return self.back(),
-            Act::Start(mode) => Outcome::Start(mode),
+            Act::Start(mode, map) => Outcome::Start(mode, map),
             Act::Spend(stat) => Outcome::Spend(stat),
             Act::Resume => Outcome::Resume,
             Act::Abandon => Outcome::Abandon,
@@ -359,6 +392,9 @@ fn percent((x, _): (f32, f32)) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::content::maps;
+
+    const FACTORY: maps::Id = maps::Id::FIRST;
 
     /// Choose the row of this name with the keys.
     fn choose(pages: &mut Pages, label: &str) -> Option<Outcome> {
@@ -438,7 +474,8 @@ mod tests {
         let mut seen = Vec::new();
         visit(&mut pages, &mut seen);
         for screen in [
-            Screen::Lounge(Mode::Tunnels),
+            Screen::Maps(Mode::Arena),
+            Screen::Lounge(Mode::Tunnels, FACTORY.number()),
             Screen::Wip("The Arena"),
             Screen::Settings,
             Screen::Interface,
@@ -456,8 +493,8 @@ mod tests {
 
     #[test]
     fn raids_start_resume_and_end() {
-        let mut lounge = Pages::new(&[Screen::Lounge(Mode::Tunnels)]);
-        let start = Some(Outcome::Start(Mode::Tunnels));
+        let mut lounge = Pages::new(&[Screen::Lounge(Mode::Tunnels, 1)]);
+        let start = Some(Outcome::Start(Mode::Tunnels, 1));
         assert_eq!(choose(&mut lounge, "Ready"), start);
         let mut paused = Pages::new(&[Screen::Paused]);
         assert_eq!(choose(&mut paused, "Abandon"), Some(Outcome::Abandon));
@@ -500,6 +537,44 @@ mod tests {
         assert_eq!(at(VALUES + 40.0), adjust(true));
         assert_eq!(at(LEFT), None);
         assert_eq!(at(400.0), None);
+    }
+
+    #[test]
+    fn maps_are_chosen_with_keys_and_mouse() {
+        let row = |id| maps::number(id).unwrap();
+        let mut pages = Pages::new(&[Screen::Play, Screen::Maps(Mode::Tunnels)]);
+        pages.select(row("factory"));
+        let key = |left| Input {
+            left,
+            right: !left,
+            ..Input::default()
+        };
+        assert_eq!(pages.update(&key(true)), None);
+        assert_eq!(pages.selected(), row("woods"));
+        pages.update(&key(true));
+        assert_eq!(pages.selected(), row("woods"), "nothing is further west");
+        pages.update(&key(false));
+        assert_eq!(pages.selected(), row("factory"));
+        // In a picture of any shape, all of them can be clicked, and Back below them.
+        for width in [320.0, 427.0, 560.0] {
+            for number in 0..pages.page().rows.len() {
+                let mut pages = Pages::new(&[Screen::Play, Screen::Maps(Mode::Tunnels)]);
+                pages.fit(width);
+                let pointer = (pages.row_left(number) + 4.0, pages.row_top(number) + 5.0);
+                assert!((0.0..width).contains(&pointer.0) && pointer.1 < 240.0);
+                let click = Input {
+                    pointer,
+                    click: true,
+                    ..Input::default()
+                };
+                let to = match maps::all().get(number) {
+                    Some(map) if map.is_open() => Screen::Lounge(Mode::Tunnels, number),
+                    Some(map) => Screen::Wip(map.name),
+                    None => Screen::Play,
+                };
+                assert_eq!(pages.update(&click), Some(Outcome::Opened(to)));
+            }
+        }
     }
 
     #[test]
@@ -659,7 +734,7 @@ mod tests {
 
     #[test]
     fn the_stash_goes_back_to_where_it_was_opened() {
-        for from in [Screen::Workshop, Screen::Lounge(Mode::Tunnels)] {
+        for from in [Screen::Workshop, Screen::Lounge(Mode::Tunnels, 1)] {
             let mut pages = Pages::new(&[Screen::Main, from]);
             assert_eq!(
                 choose(&mut pages, "Stash"),
@@ -676,7 +751,7 @@ mod tests {
             Screen::Settings,
             Screen::Interface,
             Screen::Sound,
-            Screen::Lounge(Mode::Tunnels),
+            Screen::Lounge(Mode::Tunnels, 1),
         ];
         for screen in screens {
             let pages = Pages::new(&[screen]);
