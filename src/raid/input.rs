@@ -3,7 +3,7 @@ use backup_sim::protocol::Command;
 use backup_sim::utils::angle::Turn;
 use beam::Manager;
 
-use crate::config::keys;
+use crate::config::bindings::{Action, Bindings};
 
 /// Just short of straight up and down, where left and right lose their meaning.
 const STEEPEST: f32 = 89.0;
@@ -56,12 +56,12 @@ pub struct Stance {
 }
 
 impl Stance {
-    pub fn read(&mut self, keys: Keys, manager: &Manager, delta: f32) {
-        let pressed = [keys::CROUCH, keys::PRONE].map(|key| manager.is_key_pressed(key));
-        let held = manager.is_key_down(keys::CROUCH);
+    pub fn read(&mut self, keys: Keys, bindings: &Bindings, manager: &Manager, delta: f32) {
+        let pressed =
+            [Action::Crouch, Action::Prone].map(|action| bindings.is_pressed(action, manager));
+        let held = bindings.is_down(Action::Crouch, manager);
         self.change(keys, pressed, held, delta);
-        let looks = [keys::RELOAD, keys::LOOK_OVER];
-        if held && looks.into_iter().any(|key| manager.is_key_pressed(key)) {
+        if bindings.is_meant_for_another(Action::Crouch, manager) {
             self.take_back();
         }
     }
@@ -161,30 +161,23 @@ impl Weapons {
         }
     }
 
-    pub fn read(&mut self, manager: &Manager, aim_stays: bool) {
-        let button = keys::RIGHT_BUTTON;
-        let pressed = manager.is_mouse_button_pressed(button);
-        self.aim(pressed, manager.is_mouse_button_down(button), aim_stays);
-        let button = keys::LEFT_BUTTON;
-        let pressed = manager.is_mouse_button_pressed(button);
-        self.fire
-            .read(pressed, manager.is_mouse_button_down(button));
-        let closely = keys::CLOSELY
-            .into_iter()
-            .any(|key| manager.is_key_down(key));
-        for (press, key, is_meant) in [
-            (&mut self.mode, keys::FIRE_MODE, true),
-            (&mut self.reload, keys::RELOAD, !closely),
-            (&mut self.count, keys::RELOAD, closely),
-            (&mut self.look_over, keys::LOOK_OVER, !closely),
-            (&mut self.chamber, keys::LOOK_OVER, closely),
-            (&mut self.adjust, keys::SIGHT, true),
+    pub fn read(&mut self, bindings: &Bindings, manager: &Manager, aim_stays: bool) {
+        let pressed = |action| bindings.is_pressed(action, manager);
+        let down = |action| bindings.is_down(action, manager);
+        self.aim(pressed(Action::Aim), down(Action::Aim), aim_stays);
+        for (press, action) in [
+            (&mut self.fire, Action::Fire),
+            (&mut self.mode, Action::FireMode),
+            (&mut self.reload, Action::Reload),
+            (&mut self.count, Action::Count),
+            (&mut self.look_over, Action::LookOver),
+            (&mut self.chamber, Action::Chamber),
+            (&mut self.adjust, Action::Sight),
         ] {
-            let pressed = manager.is_key_pressed(key) && is_meant;
-            press.read(pressed, manager.is_key_down(key));
+            press.read(pressed(action), down(action));
         }
-        for (weapon, key) in (0..).zip(keys::WEAPONS) {
-            if manager.is_key_pressed(key) {
+        for (weapon, action) in (0..).zip([Action::FirstGun, Action::SecondGun]) {
+            if pressed(action) {
                 self.out = weapon;
             }
         }
@@ -226,17 +219,18 @@ impl Weapons {
 }
 
 impl Keys {
-    pub fn read(manager: &Manager) -> Self {
+    pub fn read(bindings: &Bindings, manager: &Manager) -> Self {
+        let down = |action| bindings.is_down(action, manager);
         Self {
-            forward: manager.is_key_down(keys::FORWARD),
-            back: manager.is_key_down(keys::BACK),
-            left: manager.is_key_down(keys::LEFT),
-            right: manager.is_key_down(keys::RIGHT),
-            lean_left: manager.is_key_down(keys::LEANING[0]),
-            lean_right: manager.is_key_down(keys::LEANING[1]),
-            sprint: manager.is_key_down(keys::SPRINT),
+            forward: down(Action::Forward),
+            back: down(Action::Back),
+            left: down(Action::Left),
+            right: down(Action::Right),
+            lean_left: down(Action::LeanLeft),
+            lean_right: down(Action::LeanRight),
+            sprint: down(Action::Sprint),
             // However short it is.
-            jump: manager.is_key_down(keys::JUMP) || manager.is_key_pressed(keys::JUMP),
+            jump: down(Action::Jump) || bindings.is_pressed(Action::Jump, manager),
         }
     }
 

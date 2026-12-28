@@ -3,11 +3,11 @@ use crate::content::maps;
 
 /// Worth knowing before a raid. Each is short enough for one line.
 const TIPS: [&str; 10] = [
-    "F searches bodies, and cars too.",
-    "Ctrl+R counts what is left in the magazine.",
-    "Ctrl+T looks at the round in the chamber.",
-    "B changes how a gun fires. Safe is one of the ways.",
-    "Q and E lean round a corner.",
+    "[Search] searches bodies, and cars too.",
+    "[Count rounds] counts what is left in the magazine.",
+    "[Open chamber] looks at the round in the chamber.",
+    "[Fire mode] changes how a gun fires. Safe is one of the ways.",
+    "[Lean left] and [Lean right] lean round a corner.",
     "The way out closes again after a minute.",
     "Plates wear out. A worn one stops less.",
     "Hurt arms shake, and hurt legs are slow and loud.",
@@ -34,6 +34,7 @@ pub fn page(map: usize, chance: usize) -> Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::bindings::Bindings;
     use crate::config::constants::PICTURE_HEIGHT;
 
     #[test]
@@ -41,7 +42,11 @@ mod tests {
         for map in 0..maps::all().len() {
             for chance in 0..TIPS.len() {
                 let page = page(map, chance);
-                let longest = page.lines.iter().map(String::len).max().unwrap();
+                let said = page
+                    .lines
+                    .iter()
+                    .map(|line| Bindings::default().fill(line).len());
+                let longest = said.max().unwrap();
                 assert!(longest as f32 * 5.6 < 320.0 - 24.0, "{:?}", page.lines);
                 assert!(page.body.1 + 3.0 * 14.0 < PICTURE_HEIGHT as f32 - 14.0);
             }

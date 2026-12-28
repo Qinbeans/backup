@@ -6,7 +6,7 @@ pub fn page() -> Page {
         title: "In a raid",
         lines: vec![
             "It goes on without you".into(),
-            "Tab  Inventory      F  Search".into(),
+            "[Inventory]  Inventory      [Search]  Search".into(),
         ],
         rows: vec![
             Row::Choice("Resume", Act::Resume),

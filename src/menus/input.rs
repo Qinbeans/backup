@@ -1,5 +1,6 @@
 use beam::Manager;
 
+use crate::config::bindings::{Action, Bindings, Button, CONTROL};
 use crate::config::keys;
 
 /// What the player did in a menu since the last frame.
@@ -40,20 +41,36 @@ pub struct Input {
     pub quick: bool,
     /// Open what one has, or close it.
     pub inventory: bool,
+    /// Search what is near, or stop doing so.
+    pub search: bool,
+    /// Whatever was pressed that something can be put on.
+    pub pressed: Option<Button>,
+    /// Whether Control is held.
+    pub control: bool,
+    /// Put something back on its usual key.
+    pub usual: bool,
 }
 
 impl Input {
-    pub fn read(manager: &Manager) -> Self {
+    pub fn read(manager: &Manager, bindings: &Bindings) -> Self {
+        // Buttons of the mouse are needed for other things here.
+        let asked = |action| {
+            let bind = bindings.get(action);
+            bind.is_some_and(|bind| matches!(bind.button, Button::Key(_)))
+                && bindings.is_pressed(action, manager)
+        };
+        let inventory = asked(Action::Inventory);
+        let new = || Button::all().filter(|button| button.is_pressed(manager));
         let pressed = |codes: &[i32]| codes.iter().any(|&key| manager.is_key_pressed(key));
         let click = manager.is_mouse_button_pressed(keys::LEFT_BUTTON);
         Self {
-            up: pressed(&[keys::UP_ARROW, keys::FORWARD]),
-            down: pressed(&[keys::DOWN_ARROW, keys::BACK]),
-            left: pressed(&[keys::LEFT_ARROW, keys::LEFT]),
-            right: pressed(&[keys::RIGHT_ARROW, keys::RIGHT]),
+            up: pressed(&keys::UP),
+            down: pressed(&keys::DOWN),
+            left: pressed(&keys::LEFT),
+            right: pressed(&keys::RIGHT),
             page_up: pressed(&[keys::PAGE_UP]),
             page_down: pressed(&[keys::PAGE_DOWN]),
-            choose: pressed(&[keys::ENTER, keys::SPACE]),
+            choose: pressed(&keys::CHOOSE),
             back: pressed(&[keys::ESCAPE]),
             tab_left: pressed(&[keys::TAB_LEFT]),
             tab_right: pressed(&[keys::TAB_RIGHT]),
@@ -66,9 +83,13 @@ impl Input {
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),
             shoving: (keys::SHOVING.iter()).any(|&button| manager.is_mouse_button_down(button)),
             wheel: manager.get_mouse_wheel(),
-            turn: pressed(&[keys::TURN]),
+            turn: pressed(&[keys::TURN]) && !inventory,
             quick: keys::QUICK.iter().any(|&key| manager.is_key_down(key)),
-            inventory: pressed(&[keys::INVENTORY]),
+            inventory,
+            search: asked(Action::Search),
+            pressed: new().find(|button| !button.is_control()).or(new().next()),
+            control: CONTROL.iter().any(|key| key.is_down(manager)),
+            usual: pressed(&keys::USUAL),
         }
     }
 }

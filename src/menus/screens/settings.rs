@@ -27,7 +27,7 @@ pub fn page() -> Page {
     rows.extend([
         Row::Choice("Interface", Act::Open(Screen::Interface)),
         Row::Choice("Sound", Act::Open(Screen::Sound)),
-        Row::Choice("Keys", Act::Open(Screen::Wip("Keys"))),
+        Row::Choice("Keys", Act::Open(Screen::Keys)),
         Row::Choice("Back", Act::Back),
     ]);
     Page {

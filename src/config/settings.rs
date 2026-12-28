@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::config::bindings::Bindings;
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::render::shaders::Look;
@@ -32,6 +33,8 @@ pub struct Settings {
     pub master: f32,
     pub music: f32,
     pub sfx: f32,
+    /// What each key does in a raid.
+    pub keys: Bindings,
     /// Where the player went last.
     pub map: maps::Id,
 }
@@ -52,6 +55,7 @@ impl Default for Settings {
             master: 0.8,
             music: 0.7,
             sfx: 1.0,
+            keys: Bindings::default(),
             map: maps::Id::FIRST,
         }
     }
@@ -77,6 +81,7 @@ impl Settings {
             master: self.master.clamp(0.0, 1.0),
             music: self.music.clamp(0.0, 1.0),
             sfx: self.sfx.clamp(0.0, 1.0),
+            keys: self.keys,
             map: self.map,
         }
     }

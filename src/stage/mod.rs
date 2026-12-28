@@ -8,6 +8,7 @@ use backup_sim::character::Character;
 use beam::{App, Color, Manager, Scene, SceneManager};
 
 use crate::audio::{self, Bank, Music};
+use crate::config::bindings::{Action, Bind, Bindings};
 use crate::config::paths;
 use crate::config::settings::Settings;
 use crate::content::pack::Air;
@@ -143,6 +144,22 @@ impl Stage {
         self.store()
             .change(|settings| setting.slide(settings, percent));
         self.test(setting);
+    }
+
+    /// Put something on another key.
+    ///
+    /// Returns what had that one, and has the old one or none now.
+    pub fn bind(&self, action: Action, bind: Bind) -> Option<Action> {
+        let moved = self.settings().keys.set(action, bind);
+        self.store().change(|settings| {
+            settings.keys.set(action, bind);
+        });
+        moved
+    }
+
+    pub fn usual_keys(&self) {
+        self.store()
+            .change(|settings| settings.keys = Bindings::default());
     }
 
     fn test(&self, setting: Setting) {

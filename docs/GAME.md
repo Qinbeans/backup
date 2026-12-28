@@ -730,7 +730,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), controls, comfort |
+| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |

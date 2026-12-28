@@ -712,7 +712,7 @@ impl Search {
         };
         words.push(Words::plain(title, (14.0, 34.0)));
         words.push(Words::plain(
-            name.as_deref().unwrap_or("Tab  Done"),
+            name.as_deref().unwrap_or("[Inventory]  Done"),
             (160.0, 34.0),
         ));
         let treating = treating.map(|part| format!("Patching up... {:.0}%", part * 100.0));

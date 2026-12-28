@@ -126,6 +126,7 @@ enum Opening {
     Settings,
     Interface,
     Sound,
+    Keys,
     Wip,
     /// A raid, without the menu
     Room,
@@ -176,7 +177,8 @@ impl Opening {
             Self::Settings => path.push(Screen::Settings),
             Self::Interface => path.extend([Screen::Settings, Screen::Interface]),
             Self::Sound => path.extend([Screen::Settings, Screen::Sound]),
-            Self::Wip => path.push(Screen::Wip("Keys")),
+            Self::Keys => path.extend([Screen::Settings, Screen::Keys]),
+            Self::Wip => path.push(Screen::Wip("Insurance")),
         }
         path
     }

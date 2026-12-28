@@ -117,6 +117,11 @@ impl Menu {
             }
             Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
             Outcome::Slide(setting, percent) => self.stage.slide(setting, percent),
+            Outcome::Bind(action, bind) => {
+                let moved = self.stage.bind(action, bind);
+                self.pages.tell(moved);
+            }
+            Outcome::UsualKeys => self.stage.usual_keys(),
             Outcome::Start(mode, map) => {
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
@@ -384,7 +389,7 @@ impl SceneBehavior for Menu {
             return scene.update_children(delta, manager);
         }
         self.pages.fit(width);
-        let input = Input::read(manager);
+        let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.session.update(self.pages.screen(), input, delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();

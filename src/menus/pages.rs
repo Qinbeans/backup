@@ -6,8 +6,9 @@ use backup_sim::character::Stat;
 use super::boxes::Area;
 use super::input::Input;
 use super::region;
-use super::screens::{Act, Mode, Page, Row, Screen, Setting, Tab};
+use super::screens::{self, Act, Mode, Page, Row, Screen, Setting, Tab};
 use super::terminal::layout;
+use crate::config::bindings::{Action, Bind, Bindings, Button};
 
 /// Where things are, in pixels of the small picture.
 pub const LEFT: f32 = 24.0;
@@ -26,6 +27,10 @@ pub enum Outcome {
     Adjust(Setting, bool),
     /// A slider was dragged to this many percent.
     Slide(Setting, u8),
+    /// Put something on this key.
+    Bind(Action, Bind),
+    /// Put everything back on its usual one.
+    UsualKeys,
     Start(Mode, usize),
     /// Put a point into this.
     Spend(Stat),
@@ -51,6 +56,10 @@ pub struct Pages {
     dragged: Option<Setting>,
     /// Whether the bar beside a long list is held.
     pulls_bar: bool,
+    /// What the next key is for, and Control if that is held for one to follow.
+    waiting: Option<(Action, Option<Button>)>,
+    /// What had to change places because of the last key.
+    moved: Option<Action>,
     /// What the wheel was turned that is not a whole row yet.
     turned: f32,
     /// How wide the small picture is.
@@ -71,6 +80,8 @@ impl Pages {
             pointer: None,
             dragged: None,
             pulls_bar: false,
+            waiting: None,
+            moved: None,
             turned: 0.0,
             width: layout::NARROWEST,
         }
@@ -91,6 +102,44 @@ impl Pages {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    /// What is waiting for its new key.
+    pub fn waiting(&self) -> Option<Action> {
+        self.waiting.map(|(action, _)| action)
+    }
+
+    /// Say what has another key now because of the last change.
+    pub fn tell(&mut self, moved: Option<Action>) {
+        self.moved = moved;
+    }
+
+    /// The line above a page of keys.
+    pub fn about_keys(&self, keys: &Bindings) -> Option<String> {
+        screens::keys::line(self.screen(), self.waiting(), self.moved, keys)
+    }
+
+    /// The next key or button is for `action`. Control only counts once it is let go of, as
+    /// another key may follow.
+    fn wait(&mut self, action: Action, control: Option<Button>, input: &Input) -> Option<Outcome> {
+        let bind = match (input.pressed, control) {
+            _ if input.back => {
+                self.waiting = None;
+                return None;
+            }
+            (Some(button), _) if button.is_control() && !action.is_held() => {
+                self.waiting = Some((action, Some(button)));
+                return None;
+            }
+            (Some(button), _) => Bind {
+                button,
+                with_control: input.control && !action.is_held(),
+            },
+            (None, Some(button)) if !input.control => Bind::of(button),
+            (None, _) => return None,
+        };
+        self.waiting = None;
+        Some(Outcome::Bind(action, bind))
     }
 
     /// Replace the lines above the rows.
@@ -332,6 +381,9 @@ impl Pages {
         if self.screen() == Screen::Title {
             return input.any.then(|| self.open(Screen::Main));
         }
+        if let Some((action, control)) = self.waiting {
+            return self.wait(action, control, input);
+        }
         if let Some(tab) = self.tab_wanted(input) {
             return self.turn_to(tab);
         }
@@ -392,7 +444,12 @@ impl Pages {
         match self.page.rows[self.selected()] {
             Row::Choice(_, act) if input.choose || clicked => self.act(act),
             Row::Deal(row) if input.choose || clicked => Some(Outcome::Deal(row)),
-            Row::Choice(..) | Row::Deal(_) => None,
+            Row::Bind(action) if input.choose || clicked => {
+                (self.waiting, self.moved) = (Some((action, None)), None);
+                None
+            }
+            Row::Bind(action) if input.usual => Some(Outcome::Bind(action, action.usual())),
+            Row::Choice(..) | Row::Deal(_) | Row::Bind(_) => None,
             Row::Slide(setting) => {
                 if clicked && input.pointer.0 >= VALUES - 6.0 {
                     self.dragged = Some(setting);
@@ -462,6 +519,7 @@ impl Pages {
             Act::Start(mode, map) => Outcome::Start(mode, map),
             Act::Spend(stat) => Outcome::Spend(stat),
             Act::Make(recipe) => Outcome::Make(recipe),
+            Act::UsualKeys => Outcome::UsualKeys,
             Act::Resume => Outcome::Resume,
             Act::Abandon => Outcome::Abandon,
             Act::Exit => Outcome::Exit,
@@ -473,6 +531,7 @@ impl Pages {
         self.page = screen.page();
         self.scroll = 0;
         self.turned = 0.0;
+        self.moved = None;
         Outcome::Opened(screen)
     }
 
@@ -500,6 +559,7 @@ fn percent((x, _): (f32, f32)) -> u8 {
 mod tests {
     use super::*;
     use crate::content::maps;
+    use crate::menus::screens::Group;
 
     const FACTORY: maps::Id = maps::Id::FIRST;
 
@@ -589,6 +649,8 @@ mod tests {
             Screen::Settings,
             Screen::Interface,
             Screen::Sound,
+            Screen::Keys,
+            Screen::Binds(Group::Guns),
             Screen::Workbench,
             Screen::Stash,
             Screen::Terminal(Tab::Traders),
@@ -599,6 +661,73 @@ mod tests {
             assert!(seen.contains(&screen), "{screen:?} in {seen:?}");
         }
         assert_eq!(choose(&mut pages, "Exit"), Some(Outcome::Exit));
+    }
+
+    #[test]
+    fn a_new_key_is_waited_for() {
+        let mut pages = Pages::new(&[Screen::Keys, Screen::Binds(Group::Guns)]);
+        let (r, control) = (Button::Key(82), Button::Key(341));
+        let press = |button, control| Input {
+            pressed: Some(button),
+            control,
+            // Whatever it does otherwise.
+            down: true,
+            choose: true,
+            ..Input::default()
+        };
+        assert_eq!(choose(&mut pages, "Reload"), None);
+        assert_eq!(pages.waiting(), Some(Action::Reload));
+        assert_eq!(pages.update(&Input::default()), None);
+        let bound = |bind| Some(Outcome::Bind(Action::Reload, bind));
+        assert_eq!(pages.update(&press(r, false)), bound(Bind::of(r)));
+        assert_eq!(pages.waiting(), None);
+        assert_eq!(
+            pages.page().rows[pages.selected()],
+            Row::Bind(Action::Reload)
+        );
+
+        // Control with a key, and Control alone.
+        let held = Input {
+            control: true,
+            ..Input::default()
+        };
+        for follows in [true, false] {
+            choose(&mut pages, "Reload");
+            assert_eq!(pages.update(&press(control, true)), None);
+            assert_eq!(pages.update(&held), None);
+            let (outcome, with_control) = match follows {
+                true => (pages.update(&press(r, true)), true),
+                false => (pages.update(&Input::default()), false),
+            };
+            let button = if follows { r } else { control };
+            assert_eq!(
+                outcome,
+                bound(Bind {
+                    button,
+                    with_control
+                })
+            );
+        }
+        // Aiming lasts as long as its key, so Control is one like any other.
+        choose(&mut pages, "Aim");
+        let aims = Some(Outcome::Bind(Action::Aim, Bind::of(control)));
+        assert_eq!(pages.update(&press(control, true)), aims);
+
+        choose(&mut pages, "Aim");
+        let back = Input {
+            back: true,
+            ..Input::default()
+        };
+        assert_eq!(pages.update(&back), None);
+        assert_eq!(pages.waiting(), None);
+        let usual = Input {
+            usual: true,
+            ..Input::default()
+        };
+        let usually = Outcome::Bind(Action::Aim, Action::Aim.usual());
+        assert_eq!(pages.update(&usual), Some(usually));
+        assert_eq!(pages.update(&back), Some(Outcome::Opened(Screen::Keys)));
+        assert_eq!(choose(&mut pages, "Usual keys"), Some(Outcome::UsualKeys));
     }
 
     #[test]
@@ -967,6 +1096,8 @@ mod tests {
             Screen::Settings,
             Screen::Interface,
             Screen::Sound,
+            Screen::Keys,
+            Screen::Binds(Group::Guns),
             Screen::Workbench,
             Screen::Lounge(Mode::Tunnels, 1),
         ];

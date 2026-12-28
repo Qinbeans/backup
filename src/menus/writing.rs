@@ -128,6 +128,7 @@ impl Writing {
             Screen::Title => (LARGE * 2.0, page.title_top - 8.0),
             _ => (LARGE, page.title_top),
         };
+        let about_keys = pages.about_keys(&settings.keys);
         let left = pages.left();
         self.write(page.title, LEFT.min(left), top, large, PLAIN);
         let blink = pages.screen() == Screen::Title && time.fract() > 0.6;
@@ -137,7 +138,11 @@ impl Writing {
                 Screen::Wip(_) if i == 0 => CHOSEN,
                 _ => DIM,
             };
-            self.write(line, left, pages.line_top(i), SMALL, color);
+            let line = match &about_keys {
+                Some(line) => line.clone(),
+                None => settings.keys.fill(line),
+            };
+            self.write(&line, left, pages.line_top(i), SMALL, color);
         }
         for (i, row) in page.rows.iter().enumerate() {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;
@@ -154,6 +159,13 @@ impl Writing {
                 self.slider(y, share, color);
                 let x = VALUES + SLIDER + 12.0;
                 self.write(&setting.value(settings), x, y, SMALL, color);
+            } else if let Row::Bind(action) = row {
+                let words = match pages.waiting() {
+                    Some(waiting) if waiting == *action && time.fract() < 0.6 => "...".into(),
+                    Some(waiting) if waiting == *action => String::new(),
+                    _ => settings.keys.name(*action),
+                };
+                self.write(&words, VALUES, y, SMALL, color);
             } else if let Some(value) = row.value(settings) {
                 let value = if chosen {
                     format!("< {value} >")

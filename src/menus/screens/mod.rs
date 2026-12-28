@@ -3,6 +3,7 @@
 mod died;
 mod earned;
 mod escaped;
+pub mod keys;
 mod loading;
 pub mod lounge;
 mod main_menu;
@@ -19,8 +20,10 @@ mod workshop;
 
 use backup_sim::character::Stat;
 
+use crate::config::bindings::Action;
 use crate::config::settings::Settings;
 pub use earned::Earned;
+pub use keys::Group;
 pub use settings::Setting;
 pub use terminal::Tab;
 
@@ -69,6 +72,9 @@ pub enum Screen {
     Settings,
     Interface,
     Sound,
+    /// All that has a key, in groups.
+    Keys,
+    Binds(Group),
     /// Over the picture, during a raid.
     Paused,
     /// The end of a raid, for the dead.
@@ -94,6 +100,8 @@ pub enum Act {
     Spend(Stat),
     /// Make something at the workbench, by its number.
     Make(usize),
+    /// Put everything back on its usual key.
+    UsualKeys,
     /// Close the game.
     Exit,
 }
@@ -105,6 +113,8 @@ pub enum Row {
     Adjust(Setting),
     /// The same, with a bar to drag.
     Slide(Setting),
+    /// The key that something is on.
+    Bind(Action),
     /// One of a long list of things to buy or sell, by its number. What it says is with
     /// whoever deals.
     Deal(usize),
@@ -177,6 +187,8 @@ impl Screen {
             Self::Settings => settings::page(),
             Self::Interface => settings::interface_page(),
             Self::Sound => settings::sound_page(),
+            Self::Keys => keys::page(),
+            Self::Binds(group) => keys::binds(group),
             Self::Paused => paused::page(),
             Self::Died => died::page(),
             Self::Escaped => escaped::page(),
@@ -208,6 +220,10 @@ impl Screen {
             Self::Settings => "settings",
             Self::Interface => "interface",
             Self::Sound => "sound",
+            Self::Keys => "keys",
+            Self::Binds(Group::Moving) => "keys_moving",
+            Self::Binds(Group::Guns) => "keys_guns",
+            Self::Binds(Group::Other) => "keys_other",
             Self::Paused => "paused",
             Self::Died => "died",
             Self::Escaped => "escaped",
@@ -221,6 +237,7 @@ impl Row {
         match self {
             Self::Choice(label, _) => label,
             Self::Adjust(setting) | Self::Slide(setting) => setting.label(),
+            Self::Bind(action) => action.label(),
             Self::Deal(_) => "",
         }
     }
@@ -229,6 +246,7 @@ impl Row {
         match self {
             Self::Choice(..) | Self::Deal(_) => None,
             Self::Adjust(setting) | Self::Slide(setting) => Some(setting.value(settings)),
+            Self::Bind(action) => Some(settings.keys.name(action)),
         }
     }
 }

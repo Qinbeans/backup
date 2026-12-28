@@ -31,7 +31,8 @@ cargo run -- --start 11,63,70,0 --map forest --frames 60 --shot forest.png   # l
 
 The menus work with the arrow keys, Enter and Escape, or with the mouse. **Play** asks what kind of
 raid, then where: on the map of the region the arrows go from place to place, and what has a lock
-cannot be played yet. The place you went to last is chosen already. In a raid:
+cannot be played yet. The place you went to last is chosen already. In a raid,
+unless you put things on other keys:
 
 | Key | What it does |
 | --- | --- |
@@ -65,6 +66,10 @@ cannot be played yet. The place you went to last is chosen already. In a raid:
 Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does
 nothing, the corner of the screen says why. The view tilts when you lean, which **Lean tilt**
 in the settings turns off.
+
+**Keys**, in the settings, changes the keys and mouse buttons of a raid. Choose something and press the new
+one, alone or with Control. If something else had it, the two change places. Delete brings the usual key
+back, and **Usual keys** all of them. Menus keep theirs, and Escape always opens the menu.
 
 The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that
 from the next start on: 60, 120, 144, 165, 240 or none.

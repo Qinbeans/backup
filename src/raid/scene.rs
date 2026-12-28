@@ -29,6 +29,7 @@ use super::recoil::Recoil;
 use super::script::Script;
 use super::search::{Armed, Search};
 use crate::audio::Sounds;
+use crate::config::bindings::Action;
 use crate::config::keys;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
@@ -751,7 +752,7 @@ impl Playing {
 
     /// Go through what is on the body.
     fn search(&mut self, delta: f32, manager: &Manager) {
-        let input = Input::read(manager);
+        let input = Input::read(manager, &self.stage.settings().keys);
         self.pointer = input.pointer;
         let Some(search) = &mut self.search else {
             return;
@@ -793,7 +794,7 @@ impl Playing {
             return self.stage.fail(error);
         }
         let list_closed = input.back && self.search.as_mut().is_some_and(Search::close_list);
-        let done = input.back || input.inventory || manager.is_key_pressed(keys::SEARCH);
+        let done = input.back || input.inventory || input.search;
         if done && !list_closed {
             self.stop_search(manager);
         }
@@ -859,7 +860,8 @@ impl Playing {
 
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
         if let Some(pages) = &mut self.menu {
-            let outcome = pages.update(&Input::read(manager));
+            let input = Input::read(manager, &self.stage.settings().keys);
+            let outcome = pages.update(&input);
             if let Some(outcome) = outcome {
                 self.follow(outcome, manager);
             }
@@ -891,13 +893,15 @@ impl Playing {
             }
             return Keys::default();
         }
-        if (scripted || manager.is_key_pressed(keys::SEARCH))
+        let settings = self.stage.settings();
+        let bindings = &settings.keys;
+        if (scripted || bindings.is_pressed(Action::Search, manager))
             && let Some((near, _)) = self.near()
         {
             self.begin_search(near, manager);
             return Keys::default();
         }
-        if opens || manager.is_key_pressed(keys::INVENTORY) {
+        if opens || bindings.is_pressed(Action::Inventory, manager) {
             self.open_inventory(manager);
             return Keys::default();
         }
@@ -907,9 +911,8 @@ impl Playing {
             manager.set_mouse_captured(false);
             return Keys::default();
         }
-        let settings = self.stage.settings();
-        self.weapons.read(manager, settings.aim_stays);
-        if manager.is_key_pressed(keys::LIGHT) {
+        self.weapons.read(bindings, manager, settings.aim_stays);
+        if bindings.is_pressed(Action::Light, manager) {
             self.switch();
         }
         let moved = manager.get_mouse_delta();
@@ -920,8 +923,8 @@ impl Playing {
             moved.y,
             settings.sensitivity * slower / self.through.zoomed(),
         );
-        let keys = Keys::read(manager);
-        self.stance.read(keys, manager, delta);
+        let keys = Keys::read(bindings, manager);
+        self.stance.read(keys, bindings, manager, delta);
         keys
     }
 
@@ -956,6 +959,13 @@ impl Playing {
             }
             Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
             Outcome::Slide(setting, percent) => self.stage.slide(setting, percent),
+            Outcome::Bind(action, bind) => {
+                let moved = self.stage.bind(action, bind);
+                if let Some(pages) = &mut self.menu {
+                    pages.tell(moved);
+                }
+            }
+            Outcome::UsualKeys => self.stage.usual_keys(),
             Outcome::Resume => {
                 self.menu = None;
                 manager.set_mouse_captured(true);
@@ -1308,15 +1318,15 @@ impl Playing {
                         search.show(self.pointer, width, &now.health, treating)
                     });
                     for Words { words, at, color } in words.unwrap_or_default() {
-                        writing.plain(&words, at.0, at.1, color);
+                        writing.plain(&settings.keys.fill(&words), at.0, at.1, color);
                     }
                 }
                 None => match self.effects.said() {
                     Some(words) => writing.say(words),
                     None if near.is_some_and(|(_, is_known)| is_known) => {
-                        writing.say("F  Search again");
+                        writing.say(&settings.keys.fill("[Search]  Search again"));
                     }
-                    None if near.is_some() => writing.say("F  Search"),
+                    None if near.is_some() => writing.say(&settings.keys.fill("[Search]  Search")),
                     None => match (now.treating, present.portal) {
                         (Some(_), _) => writing.say("Patching up..."),
                         (None, Some(portal)) if !portal.is_taken => {

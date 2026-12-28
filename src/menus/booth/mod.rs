@@ -48,7 +48,9 @@ fn place(screen: Screen) -> Place {
         Screen::Maps(_) => (map::BEFORE.x, map::BEFORE.y, map::BEFORE.z, 180.0, 0.0),
         Screen::Lounge(..) | Screen::Loading(..) => (4.3, 4.6, 9.3, 152.0, -6.0),
         Screen::Stash => (5.4, 4.5, 10.2, 178.0, -6.0),
-        Screen::Settings | Screen::Interface | Screen::Sound => (4.6, 4.55, 9.9, -108.0, -3.0),
+        Screen::Settings | Screen::Interface | Screen::Sound | Screen::Keys | Screen::Binds(_) => {
+            (4.6, 4.55, 9.9, -108.0, -3.0)
+        }
         Screen::Terminal(_)
         | Screen::Records
         | Screen::Trader(_)
