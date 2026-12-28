@@ -1,0 +1,51 @@
+{
+  "id": "crawler",
+  "name": "Crawler",
+  "experience": 25,
+  "model": "crawler/crawler.rig.json",
+  "sounds": "crawler/sounds",
+  "voxel": 0.03,
+  "inventory": [
+    {"item": "core:scrap", "loot": 60},
+    {"item": "core:wiring", "loot": 30},
+    {"item": "core:bandage", "loot": 35},
+    {"item": "core:00_buck", "loot": 25, "count": [1, 5]}
+  ],
+  "health": {
+    "head": 20,
+    "torso": 45,
+    "arms": 30,
+    "legs": 30
+  },
+  "limbs": {
+    "head": ["head", "jaw"],
+    "torso": ["torso", "body"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
+    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+  },
+  "shown": ["hand_left", "hand_right", "foot_left", "foot_right"],
+  "moves": {
+    "half_width": 0.36,
+    "height": 0.48,
+    "roams": 0.8,
+    "hunts": 4.3,
+    "turns_per_second": 420,
+    "strides": [0.36, 0.75],
+    "weaves": 32
+  },
+  "senses": {
+    "eyes": 0.38,
+    "sees": 14,
+    "hears": 12,
+    "startled_ms": 350,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 1.15,
+    "wind_up_ms": 330,
+    "recover_ms": 700,
+    "damage": 16,
+    "limbs": {"legs": 5, "arms": 1},
+    "penetration": 10
+  }
+}

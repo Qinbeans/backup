@@ -100,7 +100,13 @@ impl Paths {
         }
         paths.first.push(paths.places.len() as u32);
         paths.join(&grounds);
-        if let Some(start) = paths.nearest(level, level.spawn) {
+        // Whoever is too large for where the player starts may be next to it in some corner that
+        // they do not get out of. They belong where there is the most room.
+        let start = match body.is_stuck(level, level.spawn) {
+            true => paths.in_the_largest(),
+            false => paths.nearest(level, level.spawn),
+        };
+        if let Some(start) = start {
             paths.keep_what_is_reached_from(start);
         }
         paths
@@ -155,6 +161,34 @@ impl Paths {
         }
     }
 
+    /// One of those from which one gets to the most others.
+    fn in_the_largest(&self) -> Option<usize> {
+        let mut seen = vec![false; self.places.len()];
+        let mut best = (0, None);
+        for start in 0..self.places.len() {
+            if seen[start] {
+                continue;
+            }
+            seen[start] = true;
+            let (mut count, mut open) = (0, vec![start]);
+            while let Some(place) = open.pop() {
+                count += 1;
+                for to in self.places[place].beside {
+                    if let Some(is_seen) = seen.get_mut(to as usize)
+                        && !*is_seen
+                    {
+                        *is_seen = true;
+                        open.push(to as usize);
+                    }
+                }
+            }
+            if count > best.0 {
+                best = (count, Some(start));
+            }
+        }
+        best.1
+    }
+
     fn keep_what_is_reached_from(&mut self, start: usize) {
         let field = Field::new(&self.places, start, Vec::new());
         let mut number = 0;
@@ -188,6 +222,13 @@ impl Paths {
     /// Every place to stand at that can be reached.
     pub fn places(&self) -> impl Iterator<Item = Vec3> + '_ {
         self.places.iter().map(Place::at)
+    }
+
+    /// The nearest place to stand at, if there is one that near.
+    pub fn stands(&self, at: Vec3, near: f32) -> Option<Vec3> {
+        let away = |place: &Vec3| (*place - at).length();
+        let all = self.places().filter(|place| away(place) <= near);
+        all.min_by(|a, b| away(a).total_cmp(&away(b)))
     }
 
     /// Any place to stand at.
@@ -308,7 +349,11 @@ impl Paths {
         let next = straight
             .filter(|at| away(*at) > 0.05)
             .find(|at| self.is_wide(level, from, *at));
-        next.or(Some(place(0)).filter(|at| away(*at) > 0.05))
+        // Where there is just enough room, one goes from corner to corner.
+        let is_apart = |at: &Vec3| away(*at) > 0.05;
+        let beside = || Some(place(1)).filter(|at| is_apart(at) && self.is_clear(level, from, *at));
+        let one_by_one = || [0, 1].map(place).into_iter().find(is_apart);
+        next.or_else(beside).or_else(one_by_one)
     }
 }
 

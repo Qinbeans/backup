@@ -2,8 +2,8 @@ use crate::enemies::Enemy;
 use crate::player::{Player, Treating};
 use crate::raid::{FLYING, Portal, Volley};
 
-/// How many enemies there can be at once.
-pub const MOST_ENEMIES: usize = 22;
+/// How many enemies there can be in a raid, with the bodies of those who came before.
+pub const MOST_ENEMIES: usize = 120;
 
 /// Everything about a moment in the raid that can be seen from outside.
 #[derive(Clone, Copy, Debug, PartialEq)]

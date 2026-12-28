@@ -1,0 +1,223 @@
+//! The fire that some of them spray, and what bursts out of their weak points: voxels that fly,
+//! grow, and go from white to a dark red. Walls stop them, as they stop the fire in the rules.
+
+use anyhow::Result;
+use backup_sim::level::Level;
+use backup_sim::utils::rng::Rng;
+use backup_sim::utils::vec3::Vec3;
+use beam::{Camera3D, Color, Manager, Mesh3D};
+
+use crate::render::shaders::WorldShader;
+use crate::render::view::vector;
+use crate::render::voxel::Shade;
+use crate::render::voxel::boxes::{self, Part};
+
+/// Two of them can spray at once. The oldest go first.
+const MOST: usize = 480;
+/// How many a second come out of a lance, and how fast, in metres a second.
+const FLOWS: f32 = 420.0;
+const FAST: f32 = 11.0;
+/// And how many while it does not spray.
+const PILOTS: f32 = 9.0;
+/// Seconds that one burns.
+const BURNS: f32 = 0.55;
+/// Pictures of it in a second, as in games of that time.
+const POSES: f32 = 30.0;
+/// How large it is at first and at last, in metres.
+const SMALL: f32 = 0.04;
+const LARGE: f32 = 0.17;
+/// How much of its way it goes to the side, at most.
+const WIDE: f32 = 0.13;
+/// One that is nearer to the eye than this would hide everything else.
+const NEAR: f32 = 1.0;
+/// Metres it stays off a wall.
+const OFF: f32 = 0.08;
+/// What it lights around it, and how far ahead of where it comes out.
+const LIGHT: [f32; 3] = [1.7, 0.78, 0.22];
+const AHEAD: f32 = 1.6;
+/// Seconds that its light takes to go out.
+const FADES: f32 = 0.25;
+
+/// Less than all of it says that nothing else lights this, see `world.frag`.
+const SHINES: u8 = 250;
+const WHITE: Shade = [255, 255, 255];
+/// Something rough, about one across.
+const LICK: [Part; 3] = [
+    ([-2, -1, -1], [2, 1, 1], WHITE),
+    ([-1, -2, -1], [1, 2, 1], WHITE),
+    ([-1, -1, -2], [1, 1, 2], WHITE),
+];
+/// Its colours from the lance to the end.
+const COLORS: [[f32; 3]; 5] = [
+    [255.0, 240.0, 170.0],
+    [255.0, 190.0, 40.0],
+    [255.0, 120.0, 10.0],
+    [220.0, 62.0, 6.0],
+    [110.0, 24.0, 8.0],
+];
+
+struct Lick {
+    mesh: Mesh3D,
+    from: Vec3,
+    ahead: Vec3,
+    /// How far it can go, in metres, and how fast it does.
+    way: f32,
+    speed: f32,
+    size: f32,
+    turned: f32,
+    /// How much of its colours it is ahead of the others.
+    cools: f32,
+    age: Option<f32>,
+}
+
+pub struct Flames {
+    all: Vec<Lick>,
+    next: usize,
+    rng: Rng,
+    /// How much of the next one is there already.
+    due: f32,
+    /// Where the light of it is, and how bright, from 0 to 1.
+    light: (Vec3, f32),
+}
+
+impl Flames {
+    pub fn new(camera: &Camera3D, shader: &WorldShader, manager: &Manager) -> Result<Self> {
+        let lick = |i| {
+            let mesh = boxes::closed(&LICK, 0.25).upload()?;
+            let name = format!("flame {i}");
+            let mesh = Mesh3D::new(manager, &name, "flame", mesh, vector(Vec3::ZERO));
+            mesh.set_shader(&shader.shader);
+            mesh.set_active(false);
+            camera.add(&mesh);
+            Ok(Lick {
+                mesh,
+                from: Vec3::ZERO,
+                ahead: Vec3::ZERO,
+                way: 0.0,
+                speed: 0.0,
+                size: 1.0,
+                turned: 0.0,
+                cools: 0.0,
+                age: None,
+            })
+        };
+        Ok(Self {
+            all: (0..MOST).map(lick).collect::<Result<_>>()?,
+            next: 0,
+            rng: Rng::new(0xf1_a3e5),
+            due: 0.0,
+            light: (Vec3::ZERO, 0.0),
+        })
+    }
+
+    /// Between -1 and 1.
+    fn about(&mut self) -> f32 {
+        self.rng.below(2001) as f32 / 1000.0 - 1.0
+    }
+
+    fn add(&mut self, lick: impl FnOnce(&mut Lick)) {
+        let (turned, cools) = (self.about() * 180.0, self.about() * 0.14 + 0.1);
+        self.next = (self.next + 1) % MOST;
+        let next = &mut self.all[self.next];
+        (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
+        lick(next);
+    }
+
+    /// `delta` seconds of fire. It comes out at `at`, goes where `ahead` says, which is one
+    /// long, and gets `reach` metres from `middle`, which is in the open.
+    pub fn spray(
+        &mut self,
+        [middle, at, ahead]: [Vec3; 3],
+        reach: f32,
+        level: &Level,
+        eye: Vec3,
+        delta: f32,
+    ) {
+        self.due += FLOWS * delta;
+        while self.due >= 1.0 {
+            self.due -= 1.0;
+            let mut aside = || self.about() * WIDE;
+            let off = Vec3::new(aside(), aside(), aside());
+            let ahead = (ahead + off).normalized();
+            let open = (level.first_hit(middle, ahead).at - middle).length() - OFF;
+            let way = (open.min(reach) - (at - middle).length()).max(0.0);
+            let speed = FAST * (1.0 + 0.25 * self.about());
+            let size = 1.0 + 0.35 * self.about();
+            // Some of these came out since the last picture.
+            let age = self.rng.below(1000) as f32 / 1000.0 * delta.min(0.1);
+            self.add(|lick| {
+                (lick.from, lick.ahead, lick.way) = (at, ahead, way);
+                (lick.speed, lick.size, lick.age) = (speed, size, Some(age));
+            });
+        }
+        // One light is all there is, and the nearest fire has it.
+        let lit = at + ahead * AHEAD.min(reach);
+        if self.light.1 < 1.0 || (lit - eye).length() <= (self.light.0 - eye).length() + 1.0 {
+            self.light = (lit, 1.0);
+        }
+    }
+
+    /// A little flame that only shows where the lance is, for `delta` seconds.
+    pub fn pilot(&mut self, at: Vec3, delta: f32) {
+        if self.rng.below(1000) as f32 >= PILOTS * delta * 1000.0 {
+            return;
+        }
+        self.add(|lick| {
+            (lick.from, lick.ahead) = (at, Vec3::new(0.0, 1.0, 0.0));
+            (lick.way, lick.speed, lick.size) = (0.12, 0.3, 0.16);
+        });
+    }
+
+    /// So many burst out of one place.
+    pub fn burst(&mut self, at: Vec3, count: usize) {
+        for _ in 0..count {
+            let to = Vec3::new(self.about(), self.about() + 0.4, self.about());
+            let speed = 3.0 + 2.0 * self.about();
+            self.add(|lick| {
+                (lick.from, lick.ahead, lick.way) = (at, to.normalized(), 1.1);
+                (lick.speed, lick.size) = (speed, 0.7);
+            });
+        }
+        self.light = (at, 1.0);
+    }
+
+    pub fn update(&mut self, eye: Vec3, delta: f32) {
+        for lick in &mut self.all {
+            let age = lick.age.map(|age| age + delta);
+            lick.age = age.filter(|age| *age < BURNS);
+            let Some(age) = lick.age else {
+                lick.mesh.set_active(false);
+                continue;
+            };
+            let age = (age * POSES).floor() / POSES;
+            let part = age / BURNS;
+            let gone = (lick.speed * age).min(lick.way);
+            let rises = Vec3::new(0.0, part * part * 0.35, 0.0);
+            // What a wall stopped spreads out there.
+            let stopped = lick.way < lick.speed * age;
+            let grows = SMALL + (LARGE - SMALL) * (part * 1.5).min(1.0);
+            let fades = if part > 0.75 { 0.6 } else { 1.0 };
+            let size = grows * lick.size * fades * if stopped { 1.2 } else { 1.0 };
+            let at = lick.from + lick.ahead * gone + rises;
+            lick.mesh.set_position(vector(at));
+            lick.mesh.set_scale(vector(Vec3::new(size, size, size)));
+            lick.mesh
+                .set_euler(lick.turned, lick.turned * 1.7 + age * 400.0, 0.0);
+            let shade = ((part + lick.cools) * COLORS.len() as f32) as usize;
+            let shade = COLORS[shade.min(COLORS.len() - 1)];
+            // Half is neutral.
+            let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
+            lick.mesh.set_tint(Color::new(r, g, b, SHINES));
+            lick.mesh.set_active((at - eye).length() > NEAR);
+        }
+        self.light.1 = (self.light.1 - delta / FADES).max(0.0);
+    }
+
+    /// Where it lights everything, and how brightly. It flickers with `time`, in seconds.
+    pub fn light(&self, time: f32) -> (Vec3, [f32; 3]) {
+        let (at, bright) = self.light;
+        let time = (time * POSES).floor() / POSES;
+        let flickers = 0.85 + 0.15 * (time * 31.0).sin() * (time * 47.0).cos();
+        (at, LIGHT.map(|much| much * bright * flickers))
+    }
+}

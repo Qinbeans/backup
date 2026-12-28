@@ -1,0 +1,66 @@
+{
+  "_": "A boss. See bandit_a.json, crawler.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
+  "id": "gunner_b",
+  "name": "Gunner",
+  "experience": 400,
+  "model": "gunner/gunner.rig.json",
+  "sounds": "gunner/sounds",
+  "voxel": 0.0402,
+  "inventory": [
+    {"item": "core:level_iv_plate", "loot": 80},
+    {"item": "core:level_iii_plus_plate", "loot": 60},
+    {"item": "core:rucksack", "loot": 50},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:medkit", "loot": 60},
+    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [20, 40]},
+    {"item": "core:300_blk_copper", "loot": 70, "count": [15, 30]},
+    {"item": "core:9mm_armour_piercing", "loot": 80, "count": [20, 40]},
+    {"item": "core:eyeotek_holo", "loot": 25},
+    {"item": "core:silentco_hider", "loot": 20}
+  ],
+  "health": {
+    "head": 240,
+    "torso": 760,
+    "arms": 380,
+    "legs": 440
+  },
+  "limbs": {
+    "head": ["head", "helmet"],
+    "torso": ["torso", "coat", "box"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
+    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+  },
+  "shown": ["belt", "gun", "barrels"],
+  "guards": {
+    "helmet": {"level": "III", "stops": 60},
+    "coat": {"level": "IIIA", "stops": 35},
+    "box": {"level": "III+", "stops": 85}
+  },
+  "flinches": 80,
+  "staggers": 260,
+  "moves": {
+    "half_width": 0.45,
+    "height": 3.45,
+    "roams": 0.9,
+    "hunts": 1.35,
+    "turns_per_second": 75,
+    "strides": [1.005, 1.166]
+  },
+  "senses": {
+    "eyes": 3.14,
+    "sees": 34,
+    "hears": 18,
+    "startled_ms": 700,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 14,
+    "wind_up_ms": 1400,
+    "recover_ms": 2600,
+    "damage": 13,
+    "penetration": 24,
+    "hits": 34,
+    "shots": 18,
+    "between_ms": 85
+  }
+}

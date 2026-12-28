@@ -14,10 +14,9 @@ use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 
 fn bandit() -> Kind {
-    let part = |limb, x: f32, low: f32, high: f32| HitBox {
-        limb,
-        low: Vec3::new(x - 0.1, low, -0.12),
-        high: Vec3::new(x + 0.1, high, 0.12),
+    let part = |limb, x: f32, low: f32, high: f32| {
+        let (from, to) = (x - 0.1, x + 0.1);
+        HitBox::new(limb, Vec3::new(from, low, -0.12), Vec3::new(to, high, 0.12))
     };
     let mut armour = [Armour::default(); 4];
     armour[Limb::Head as usize] = Armour {
@@ -42,6 +41,10 @@ fn bandit() -> Kind {
         roams: 0.9,
         hunts: 2.4,
         turns: 730,
+        strides: Kind::STRIDES,
+        weaves: 0,
+        flinches: 0,
+        staggers: Kind::STAGGERS,
         sees: 14.0,
         hears: 6.0,
         tracks: false,
@@ -51,10 +54,13 @@ fn bandit() -> Kind {
             wind_up: 40,
             recover: 45,
             damage: 34,
+            limbs: Attack::LIMBS,
             penetration: 0,
             hits: None,
             shots: 1,
             between: 0,
+            spray: None,
+            charge: None,
         },
     }
 }

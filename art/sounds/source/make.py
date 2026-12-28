@@ -5,11 +5,13 @@ from zlib import crc32
 
 import soundfile as sf
 
+from bosses import SOUNDS as BOSSES
+from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
 from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
-from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from npcs import BANDIT, CRAWLER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
 from steps import FLOOR, land, step
@@ -38,10 +40,14 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for name, (make, count, loud) in BANDIT.items():
-        for k, n in enumerate(names(name, count)):
-            save(out / "npcs/bandit/sounds", n, make(seed("bandit", name, k)), loud)
-    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/bandit/sounds", MASKED, True)):
+    for npc, sounds in (("bandit", BANDIT), ("worker", WORKER), ("crawler", CRAWLER), ("welder", WELDER), *BOSSES.items()):
+        for name, (make, count, loud) in sounds.items():
+            for k, n in enumerate(names(name, count)):
+                save(out / f"npcs/{npc}/sounds", n, make(seed(npc, name, k)), loud)
+    for npc, (make, count, loud) in (STEPS | BOSS_STEPS).items():
+        for k, n in enumerate(names("step", count)):
+            save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/bandit/sounds", MASKED, True), ("npcs/welder/sounds", MASKED, True)):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)

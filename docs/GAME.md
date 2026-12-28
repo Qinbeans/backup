@@ -48,7 +48,7 @@ stateDiagram-v2
   Dead --> Prepare: keep the secured container, insurance may return some
 ```
 
-A raid should take 10 to 20 minutes. Waves are endless; most runs should end by wave 6
+A wave should take one to three minutes. There are ten and then the flood; most runs should end by wave 6
 to 10.
 
 ## Feel
@@ -374,8 +374,8 @@ For these, and any later song:
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
-| Hard wave | **The Foreman**: breaks cover, hunts by sound |
+| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **Crawler** and **Welder**: see The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
@@ -410,15 +410,27 @@ that one can learn it. `python3 tools/levels/plan.py` draws it from above.
 
 ### The demo
 
-Asked for by Ryan on 2026-12-27, to show a whole raid. You begin with only a G9 and the 15 rounds
-in it.
+Asked for by Ryan on 2026-12-27, to show a whole raid, and made longer the same day: **ten waves**, and
+then the flood. You begin with only a G9 and the 15 rounds in it.
 
-| Wave | Who comes | Lasts at most |
-| --- | --- | --- |
-| 1 | Five bandits | 5 minutes |
-| 2 | Two raiders | 5 minutes |
-| 3 | Five bandits and two raiders | 5 minutes |
-| 4 | Anybody, by chance, one after another | Until you are dead |
+Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time.
+
+| Wave | Factory | At once, and one more every | Forest | At once, and one more every | Dam | At once, and one more every |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 2, 10 s | 5 bandits, 1 raider | 2, 10 s |
+| 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 2, 10 s |
+| 3, hard | 5 bandits, 2 raiders | 3, 12 s | 5 bandits, 3 raiders | 3, 10 s | 5 bandits, 4 raiders | 3, 10 s |
+| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 crawlers**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
+| 5 | **4 crawlers**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 crawlers**, 2 bandits, 3 raiders | 3, 9 s |
+| 6, hard | **the breaker**, 8 workers, 3 crawlers, 3 raiders | 6, 8 s | **the gunner**, 7 crawlers, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 crawlers, 3 raiders | 6, 8 s |
+| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 crawlers, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
+| 8 | 5 crawlers, 5 bandits, 3 raiders | 4, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 crawlers, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
+| 9, hard | 2 welders, 9 workers, 3 raiders, 3 crawlers | 7, 6 s | 2 welders, 6 crawlers, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 crawlers | 7, 6 s |
+| 10 | **the gunner**, 2 welders, 9 workers, 4 crawlers, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 crawlers, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 crawlers, 5 raiders | 8, 6 s |
+| The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
+
+- **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
+  for the next.
 
 - **Between two waves a way out opens for a minute:** a green portal at a random place, with
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
@@ -434,6 +446,28 @@ in it.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.
+
+### The enemies
+
+All of them are people, or were. Each is told apart by its outline and by what one hears.
+
+| Who | What they do | How to beat them |
+| --- | --- | --- |
+| **Bandit** | A wrench, or a G9 | Any gun |
+| **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
+| **Worker** | A grey-blue overall, bent and slow. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
+| **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
+| **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
+| **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
+| **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+
+- **Bosses are as large as the map allows.** The player is 1.8 metres. In the Forest a boss is 3.45, nearly
+  twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
+  is 2.45: at 3.45 he would not reach a third of it. On the Dam he is 3.45 as well. He gets everywhere
+  outside, but not into the galleries and the stairs: whoever hides in there is safe from him, and not from the others.
+- **They come only where they fit,** and from where there is a way to the player.
+- **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
+- **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
 
 ### The Forest
 
@@ -653,8 +687,8 @@ smoothly: only firing and characters step.
 - **Your arms look like everybody's:** as blocky as the bandits, in the same overalls. Hands are bare
   until one puts gloves on, which are bought or taken from others, and then one sees those. The
   hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
-- **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
-  the warning. A limp shows which leg to finish, and whoever is bent over and heaves is nearly dead.
+- **Animation shows information.** A slide locked back means empty. A boss who stamps, or
+  barrels that turn, are the warning. A limp shows which leg to finish, and whoever is bent over and heaves is nearly dead.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and
   its clip is stretched to fit, so the rules need no animation and nothing can be
   skipped by a broken clip.

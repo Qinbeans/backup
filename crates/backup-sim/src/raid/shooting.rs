@@ -142,10 +142,11 @@ pub fn fly(
             let hit = level.first_hit(volley.from, direction);
             let mut nearest = ((hit.at - volley.from).length(), None);
             for (who, enemy) in enemies.iter().enumerate() {
-                let hit = enemy.and_then(|enemy| enemy.first_hit(volley.from, direction));
+                let hit = enemy.as_ref();
+                let hit = hit.and_then(|enemy| enemy.first_hit(volley.from, direction));
                 let ahead = hit.filter(|(near, _)| *near >= volley.flown - BEHIND);
-                if let Some((near, limb)) = ahead.filter(|(near, _)| *near < nearest.0) {
-                    nearest = (near, Some((who, limb)));
+                if let Some((near, part)) = ahead.filter(|(near, _)| *near < nearest.0) {
+                    nearest = (near, Some((who, *part)));
                 }
             }
             let (near, whom) = nearest;
@@ -153,18 +154,23 @@ pub fn fly(
                 continue;
             }
             volley.landed |= 1 << pellet;
-            let hurt = whom.and_then(|(who, limb)| Some((who, limb, enemies[who].as_mut()?)));
+            let hurt = whom.and_then(|(who, part)| Some((who, part, enemies[who].as_mut()?)));
             if hurt.is_none() && !hit.block.is_solid() {
                 continue; // Gone into the sky.
             }
             events.push(match hurt {
-                Some((who, limb, enemy)) => {
+                Some((who, part, enemy)) => {
                     let side = Side::hit(direction, enemy.facing);
                     let (damage, penetration) = (volley.damage, volley.penetration);
-                    let wound = enemy.health.hurt(limb, side, damage, penetration);
+                    let wound = part.hurt(&mut enemy.health, side, damage, penetration);
                     wounds[who].push(wound);
                     let (who, at) = (who as u8, volley.from + direction * near);
-                    Event::Wounded { who, at, wound }
+                    Event::Wounded {
+                        who,
+                        at,
+                        wound,
+                        weak: part.is_weak(),
+                    }
                 }
                 None => Event::Struck { hit },
             });

@@ -1,4 +1,4 @@
-use super::HitBoxes;
+use super::{Charge, HitBoxes, Spray};
 use crate::health::Health;
 use crate::level::collision::Body;
 
@@ -16,6 +16,15 @@ pub struct Kind {
     pub hunts: f32,
     /// How far it can turn in a step.
     pub turns: u16,
+    /// Metres from one footstep to the next, when it roams and when it hunts. The clips are made
+    /// for these, so that no foot slides on the floor.
+    pub strides: [f32; 2],
+    /// How far to either side it swerves on its way to somebody. 0 goes straight.
+    pub weaves: u16,
+    /// As much damage in one step stops it for a moment, and as much makes it stagger, whatever
+    /// it was about to do.
+    pub flinches: u16,
+    pub staggers: u16,
     /// How far it sees, and how far off it hears somebody walk, in metres. Shots are heard
     /// everywhere.
     pub sees: f32,
@@ -35,6 +44,8 @@ pub struct Attack {
     pub wind_up: u16,
     pub recover: u16,
     pub damage: u16,
+    /// Where its blows or its fire land: how often on each limb, beside the others.
+    pub limbs: [u8; 4],
     /// What it gets through armour with.
     pub penetration: u8,
     /// If it shoots instead: how many of a hundred shots hit somebody close by who stands
@@ -43,4 +54,19 @@ pub struct Attack {
     /// How many shots it fires one after another, and the time from one to the next.
     pub shots: u8,
     pub between: u16,
+    /// If it sprays fire instead. The damage is that of each time it burns somebody.
+    pub spray: Option<Spray>,
+    /// If it runs people down as well.
+    pub charge: Option<Charge>,
+}
+
+impl Kind {
+    /// Of somebody who walks like a person.
+    pub const STRIDES: [f32; 2] = [0.55, 0.85];
+    pub const STAGGERS: u16 = 40;
+}
+
+impl Attack {
+    /// Blows from somebody as tall as a person.
+    pub const LIMBS: [u8; 4] = [1, 3, 0, 0];
 }

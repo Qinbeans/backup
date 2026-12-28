@@ -1,0 +1,214 @@
+//! Whole raids, all ten waves of them, with everybody from the pack, played without a window.
+
+use backup::content::cast::Cast;
+use backup::content::kit::Kit;
+use backup::content::{maps, placeholders};
+use backup_sim::STEP_RATE;
+use backup_sim::health::Armour;
+use backup_sim::level::Paths;
+use backup_sim::player::BODY;
+use backup_sim::protocol::{Command, Event, Snapshot};
+use backup_sim::raid::Raid;
+use backup_sim::utils::angle::Turn;
+use backup_sim::utils::vec3::Vec3;
+
+/// Nothing gets through this, for whoever has to see all of it.
+const PROOF: [Armour; 4] = [Armour {
+    holds: 9999,
+    rating: 250,
+}; 4];
+
+const WAVES: u8 = 10;
+/// Steps for which the way out is open here. In the game it is a minute, of nothing.
+const OPEN: u32 = STEP_RATE * 20;
+
+/// Somebody with an SMG9 who never runs out of magazines and cannot be hurt. They wait for whoever
+/// comes, and shoot at who is in sight.
+struct Player {
+    raid: Raid,
+    ways: Paths,
+    kit: Kit,
+}
+
+impl Player {
+    fn new(map: &str, chance: u64) -> Self {
+        let maps = maps::open().unwrap();
+        let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+        let level = map.build(chance).unwrap();
+        let ways = Paths::new(&level, BODY);
+        let kit = Kit {
+            weapons: [Some(placeholders::new_gun("weapons/smg9").unwrap()), None],
+            magazines: vec![("core:smg9_magazine", "core:9mm"); 6],
+            ..Kit::default()
+        };
+        let cast = Cast::of_raid(&map.raid().unwrap(), 0, chance).unwrap();
+        let kinds = cast.kinds().unwrap();
+        let raid = Raid::new(level, chance, &kit.rules().unwrap());
+        let raid = raid.with_waves(cast.waves(&kinds));
+        Self {
+            raid: raid.with_flood(cast.flood(&kinds), OPEN),
+            ways,
+            kit,
+        }
+    }
+
+    /// The nearest one that a shot would get to, and where to aim.
+    fn target(&self) -> Option<Vec3> {
+        let now = self.raid.state();
+        let eye = now.player.eye();
+        let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+        // The body, or else the head that looks over something.
+        let seen = alive.filter_map(|one| {
+            let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
+            let is_open =
+                |at: &Vec3| (*at - eye).length() < 18.0 && self.raid.level().is_seen(eye, *at);
+            [one.middle(), head].into_iter().find(is_open)
+        });
+        seen.min_by(|a, b| (*a - eye).length().total_cmp(&(*b - eye).length()))
+    }
+
+    /// What they do now, and if they want to get out, where they go.
+    fn command(&mut self, leaves: bool) -> Command {
+        let now = self.raid.snapshot();
+        let mut command = Command {
+            // Three shots a second, as fast as somebody aims.
+            reload: now.step % 20 == 10 && is_empty(&now),
+            aiming: true,
+            ..Command::default()
+        };
+        let look = |command: &mut Command, to: Vec3| {
+            let flat = Vec3::new(to.x, 0.0, to.z).length();
+            command.yaw = Turn::towards(to.x, to.z).unwrap_or_default();
+            command.pitch = Turn::towards(to.y, -flat).unwrap_or_default();
+        };
+        if let Some(at) = self.target() {
+            look(&mut command, at - now.player.eye());
+            command.fire = now.step % 20 == 0;
+        } else if let Some(portal) = now.portal.filter(|_| leaves) {
+            let from = now.player.position;
+            let next = self.ways.next(self.raid.level(), from, portal.position);
+            let mut to = next.unwrap_or(portal.position) - from;
+            to.y = 0.0;
+            look(&mut command, to);
+            command.forward = 1;
+        }
+        command
+    }
+
+    fn step(&mut self, leaves: bool) -> Vec<Event> {
+        self.raid.wear(PROOF, [Armour::default(); 2]);
+        if self.raid.state().step % 600 == 1 {
+            let new = self.kit.rules().unwrap();
+            let now = self.raid.state().player.hands.loaded(0);
+            let inside = [now.and_then(|loaded| loaded.magazine), None];
+            self.raid.restock(new.magazines.iter(), new.shells, inside);
+        }
+        let command = self.command(leaves);
+        self.raid.step(&command)
+    }
+}
+
+/// Whether the gun has nothing left to fire.
+fn is_empty(now: &Snapshot) -> bool {
+    let loaded = now.player.hands.loaded(0);
+    loaded.is_some_and(|loaded| loaded.magazine.is_none_or(|magazine| magazine.rounds == 0))
+}
+
+/// What became of one wave.
+#[derive(Debug, Default)]
+struct Played {
+    seconds: u32,
+    /// Seconds until the first of them was in sight.
+    met: Option<u32>,
+    came: usize,
+    /// The most that were alive at the same time.
+    at_once: usize,
+    /// How many are left when it is over.
+    left: usize,
+}
+
+/// Every wave, until the way out after the last one, or into the flood.
+fn play(map: &str, chance: u64, leaves: bool) -> (Vec<Played>, Vec<Event>) {
+    let mut player = Player::new(map, chance);
+    let (mut all, mut told) = (Vec::<Played>::new(), Vec::new());
+    let mut began = 0;
+    for _ in 0..STEP_RATE * 60 * 40 {
+        let last = player.raid.state().wave + 1 >= WAVES;
+        let events = player.step(leaves && last);
+        let now = player.raid.state();
+        let alive = || now.enemies.iter().flatten().filter(|one| !one.is_dead());
+        for enemy in alive() {
+            let body = enemy.kind().body;
+            assert!(!body.is_stuck(player.raid.level(), enemy.position));
+        }
+        for event in &events {
+            match event {
+                Event::WaveComes { .. } => {
+                    began = now.step;
+                    all.push(Played::default());
+                }
+                Event::PortalOpened => {
+                    let wave = all.last_mut().unwrap();
+                    wave.seconds = ((now.step - began) / u64::from(STEP_RATE)) as u32;
+                    wave.came = now.enemies.iter().flatten().count();
+                    wave.left = alive().count();
+                }
+                Event::PortalClosed | Event::FloodComes | Event::Escaped => {}
+                _ => continue,
+            }
+            told.push(*event);
+        }
+        let is_met = player.target().is_some();
+        let now = player.raid.state();
+        if let Some(wave) = all.last_mut().filter(|_| now.portal.is_none()) {
+            let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
+            wave.at_once = wave.at_once.max(alive.count());
+            if is_met {
+                let seconds = (now.step - began) / u64::from(STEP_RATE);
+                wave.met.get_or_insert(seconds as u32);
+            }
+        }
+        if matches!(told.last(), Some(Event::FloodComes | Event::Escaped)) {
+            break;
+        }
+    }
+    (all, told)
+}
+
+#[test]
+fn ten_waves_can_be_played_to_the_end() {
+    for (map, leaves) in [("factory", true), ("forest", false), ("dam", true)] {
+        let (waves, told) = play(map, 3, leaves);
+        let mut expected = Vec::new();
+        for number in 1..=WAVES {
+            expected.push(Event::WaveComes { number });
+            expected.extend([Event::PortalOpened, Event::PortalClosed]);
+        }
+        if leaves {
+            expected.pop();
+            expected.push(Event::Escaped);
+        } else {
+            expected.push(Event::FloodComes);
+        }
+        assert_eq!(told, expected, "{map}");
+        for (number, wave) in (1..).zip(&waves) {
+            assert_eq!(wave.left, 0, "{map}, wave {number}: {wave:?}");
+            assert!(wave.met < Some(60), "{map}, wave {number}: {wave:?}");
+            // Whoever aims worse takes longer, and still has time for that.
+            assert!(wave.seconds < 180, "{map}, wave {number}: {wave:?}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "only prints numbers"]
+fn how_long_every_wave_lasts() {
+    for map in ["factory", "forest", "dam"] {
+        for chance in 0..4 {
+            let (waves, _) = play(map, chance, false);
+            for (number, wave) in (1..).zip(waves) {
+                println!("{map} {chance}, wave {number}: {wave:?}");
+            }
+        }
+    }
+}

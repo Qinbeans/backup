@@ -15,10 +15,9 @@ use backup_sim::utils::vec3::Vec3;
 
 /// Somebody who stands there. With `hits` they shoot, or else they walk up and hit.
 fn enemy(hits: Option<u8>) -> Kind {
-    let part = |limb, low: f32, high: f32| HitBox {
-        limb,
-        low: Vec3::new(-0.25, low, -0.12),
-        high: Vec3::new(0.25, high, 0.12),
+    let part = |limb, low: f32, high: f32| {
+        let low = Vec3::new(-0.25, low, -0.12);
+        HitBox::new(limb, low, Vec3::new(0.25, high, 0.12))
     };
     Kind {
         body: Body {
@@ -35,6 +34,10 @@ fn enemy(hits: Option<u8>) -> Kind {
         roams: 0.9,
         hunts: 2.4,
         turns: 730,
+        strides: Kind::STRIDES,
+        weaves: 0,
+        flinches: 0,
+        staggers: Kind::STAGGERS,
         sees: 40.0,
         hears: 6.0,
         tracks: false,
@@ -48,6 +51,9 @@ fn enemy(hits: Option<u8>) -> Kind {
             hits,
             shots: 1,
             between: 0,
+            limbs: Attack::LIMBS,
+            spray: None,
+            charge: None,
         },
     }
 }

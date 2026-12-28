@@ -932,16 +932,33 @@ mod tests {
 
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
-        let raid = crate::content::pack::Raid::load("factory").unwrap();
-        let cast = crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap();
-        let mut ids: Vec<_> = cast.npcs.iter().map(|npc| npc.id.as_str()).collect();
+        let casts = ["factory", "forest", "dam"].map(|id| {
+            let raid = crate::content::pack::Raid::load(id).unwrap();
+            crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap()
+        });
+        let npcs = || casts.iter().flat_map(|cast| &cast.npcs);
+        let mut ids: Vec<_> = npcs().map(|npc| npc.id.as_str()).collect();
         ids.sort_unstable();
+        ids.dedup();
         let all = [
-            "bandit_a", "bandit_b", "bandit_c", "raider_a", "raider_b", "raider_c",
+            "bandit_a",
+            "bandit_b",
+            "bandit_c",
+            "breaker_a",
+            "breaker_b",
+            "crawler",
+            "gunner_a",
+            "gunner_b",
+            "raider_a",
+            "raider_b",
+            "raider_c",
+            "welder",
+            "worker_a",
+            "worker_b",
         ];
         assert_eq!(ids, all);
         let search = search();
-        for npc in &cast.npcs {
+        for npc in npcs() {
             let chance = chance(std::slice::from_ref(npc));
             search.body(npc, &holds(1, 1), chance).unwrap();
         }

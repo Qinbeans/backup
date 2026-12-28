@@ -9,6 +9,8 @@ uniform vec2 screen;  // the small picture's size
 uniform mat4 matModel;
 uniform vec3 glowAt;    // a light that is not always there, in metres
 uniform vec3 glowColor; // and how strong it is; black is none
+uniform vec3 fireAt;    // the same for fire that somebody sprays
+uniform vec3 fireColor;
 uniform float time;    // in seconds, for what flows
 uniform float wobble; // the grid vertices snap to, in its pixels; 0 is off
 
@@ -42,4 +44,6 @@ void main() {
     flatUv = uv;
     vec3 away = glowAt - place;
     glow = glowColor / (1.0 + dot(away, away) * 0.5);
+    away = fireAt - place;
+    glow += fireColor / (1.0 + dot(away, away) * 0.5);
 }

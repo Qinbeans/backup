@@ -76,14 +76,18 @@ pub enum Event {
         who: u8,
         at: Vec3,
         wound: Wound,
+        /// It was somewhere that hurts it more than anywhere else.
+        weak: bool,
     },
     /// The sight of the weapon that is out is set in this way now, from 0.
     SightSet {
         setting: u8,
     },
-    /// The player was hit, by somebody at this place.
+    /// The player was hit, by an enemy at this place.
     Hurt {
+        who: u8,
         from: Vec3,
+        how: Harm,
         wound: Wound,
     },
     /// The player has looked after themselves, and it helped.
@@ -115,7 +119,21 @@ pub enum Did {
     WoundUp,
     Swung,
     Fired,
+    /// It begins to spray fire.
+    Sprayed,
+    /// It is about to charge, it runs, and a wall was in the way.
+    Braced,
+    Charged,
+    Crashed,
     Died,
+}
+
+/// How an enemy hurts somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Harm {
+    Blow,
+    Shot,
+    Fire,
 }
 
 /// Why a weapon does not fire or is not reloaded.

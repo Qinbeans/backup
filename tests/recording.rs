@@ -57,6 +57,10 @@ fn raid(core: &Core) -> (Vec<u8>, Ending, u64) {
     }
     player.raid.open(300);
     player.raid.close();
+    // The hands may still be busy with a magazine.
+    for _ in 0..240 {
+        player.raid.step(&Command::default());
+    }
     // Then they look into it, and count what is left.
     for looks in [0, 1] {
         for step in 0..240 {

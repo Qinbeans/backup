@@ -40,6 +40,8 @@ pub struct WorldShader {
     flash: i32,
     glow_at: i32,
     glow_color: i32,
+    fire_at: i32,
+    fire_color: i32,
     torch_at: i32,
     torch_ahead: i32,
     torch_color: i32,
@@ -64,6 +66,8 @@ impl WorldShader {
             flash: shader.get_location("flash"),
             glow_at: shader.get_location("glowAt"),
             glow_color: shader.get_location("glowColor"),
+            fire_at: shader.get_location("fireAt"),
+            fire_color: shader.get_location("fireColor"),
             torch_at: shader.get_location("torchAt"),
             torch_ahead: shader.get_location("torchAhead"),
             torch_color: shader.get_location("torchColor"),
@@ -86,6 +90,12 @@ impl WorldShader {
     pub fn glow(&self, at: Vec3, [r, g, b]: [f32; 3]) {
         self.shader.set_vec3(self.glow_at, at.x, at.y, at.z);
         self.shader.set_vec3(self.glow_color, r, g, b);
+    }
+
+    /// The same for fire, beside whatever else glows.
+    pub fn fire(&self, at: Vec3, [r, g, b]: [f32; 3]) {
+        self.shader.set_vec3(self.fire_at, at.x, at.y, at.z);
+        self.shader.set_vec3(self.fire_color, r, g, b);
     }
 
     /// Point a torch from a place in a direction, which is one long. It stays so, and black is

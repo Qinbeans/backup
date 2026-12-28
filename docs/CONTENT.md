@@ -124,6 +124,37 @@ one inspects them, rounds are shown as one of them, `round/round.vox`.
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
+An npc's body and how it moves:
+
+| Field | What it says |
+| --- | --- |
+| `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
+| `limbs` | Which parts of the model count as `head`, `torso`, `arms` and `legs`. Each part is a box that can be hit, as it is in the model at rest: 14 at most |
+| `shown` | Parts that are only seen, such as a cap or a gun |
+| `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
+| `weak` | Parts that are hurt more, and how many times as much |
+| `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
+| `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
+| `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
+| `moves.weaves` | How far they turn from side to side while they hunt, in degrees |
+
+And in its `attack`:
+
+| Field | What it says |
+| --- | --- |
+| `limbs` | Which limbs it hits, and how often each compared with the others |
+| `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
+| `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
+| `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+
+- **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
+  `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, and one that charges also
+  `brace`, `charge` and `dazed`.
+- **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
+  `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
+- **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
+  hands on the floor, and `art/models/giant.py` is the body that both bosses share.
+
 Whatever a level says can be searched, apart from bodies, is a container. What is in one is said by its kind, in
 `containers/<id>.json`:
 
@@ -149,7 +180,7 @@ Whatever a level says can be searched, apart from bodies, is a container. What i
   locker, push a `Container::new(kind, middle, size, facing)` to `Level::containers`, and write a file for its
   kind.
 
-A raid is a list of waves. Of each group, `count` come, chosen from `of`. `together` are there at
+A raid is a list of waves, with at most 112 enemies in all of them. Of each group, `count` come, chosen from `of`. `together` are there at
 once, and one more every `every_s` seconds:
 
 ```json
@@ -460,7 +491,9 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   are in the pack's own `sounds`, and every `.ogg`
   in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
   `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
-  ones in `sounds/injuries`, which are the player's. The core pack's are made by `art/sounds/source/make.py`.
+  ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well. A welder
+  has `light`, `roar`, `burn` and `weak` for its fire and its bottle, one that charges `brace` and `crash`, and one with
+  a gun in its model `spin_up` and `fire`. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

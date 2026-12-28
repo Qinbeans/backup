@@ -1,0 +1,325 @@
+"""make.py PACK [PICTURE]: the breaker, a boss. Bare arms and a bare back, a plate of steel strapped to
+his chest, a muzzle of iron over his mouth, and a sledgehammer that nobody else could lift.
+
+His body comes from ../giant.py."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import posing
+from giant import ELBOW, GRIP, HIP, KNEE, SHOULDER, SIDE, Giant, by, held, in_torso
+from posing import turned
+
+him = Giant(53)
+b = him.b
+ink, pick, worn, Part = b.ink, b.pick, b.worn, b.Part
+
+SKIN = [ink(178, 128, 104), ink(168, 119, 96), ink(186, 137, 112)]
+DEEP = [ink(134, 90, 74), ink(126, 84, 68)]                           # where a muscle ends
+SCAR = ink(206, 166, 148)
+DIRT = [ink(108, 78, 62), ink(96, 70, 56)]
+CLOTH = [ink(70, 48, 44), ink(62, 42, 40), ink(78, 54, 48)]           # trousers, once red
+GRIME = [ink(44, 34, 32), ink(52, 40, 36)]
+STRAP = [ink(42, 34, 28), ink(52, 42, 34)]
+PLATE = [ink(116, 116, 112), ink(102, 104, 102), ink(126, 126, 120)]
+RUST = [ink(132, 76, 40), ink(108, 62, 36)]
+EDGE = ink(58, 58, 58)
+RIVET = ink(168, 166, 156)
+BOOT = [ink(38, 32, 28), ink(48, 40, 34)]
+SOLE = ink(22, 20, 18)
+SOCKET = ink(38, 24, 22)
+EYE = ink(222, 214, 190)
+STUBBLE = [ink(132, 98, 84), ink(120, 90, 78)]
+WRAP = [ink(150, 140, 118), ink(134, 124, 104)]
+WOOD = [ink(112, 80, 48), ink(98, 70, 42)]
+IRON = [ink(80, 82, 86), ink(70, 72, 76), ink(92, 94, 98)]
+
+
+def skin(is_line=False, share=0.05):
+    if is_line:
+        return pick(DEEP)
+    return pick(DIRT) if b.rng.random() < share else pick(SKIN)
+
+
+def torso(x, y, z, is_line):
+    side = abs(x + 0.5)
+    if z < 45:
+        return pick(STRAP) if z >= 42 else worn(x, y, z, CLOTH, GRIME, 0.12)
+    # The straps of the plate cross on his back.
+    if y < 0 and abs(side - (z - 50) * 0.72) < 1.3 and z < 71:
+        return pick(STRAP)
+    if y >= 0 and z >= 66 and 6 < side < 9:
+        return pick(STRAP)
+    if y < 0 and 58 <= z < 60 and -11 <= x < -4 or y < 0 and x == 8 and 47 <= z < 54:
+        return SCAR
+    return skin(is_line)
+
+
+def plate(x, y, z):
+    """Bent around his chest, from the collar to the belly, of three pieces."""
+    side = abs(x + 0.5)
+    if not 47 <= z < 68 or side > 12.4 - max(0, 53 - z) * 0.7 or y < 2:
+        return 0
+    out, inside = in_torso(x, y, z, 2.0), in_torso(x, y, z, 0.2)
+    if z >= 66 and side < 4 or out > 1 or inside <= 1:
+        return 0
+    if z in (53, 60) or z in (47, 67) or side > 11.6:
+        return EDGE
+    if z in (50, 57, 64) and int(side) in (4, 10):
+        return RIVET
+    if abs(side - 1) < 0.6 and z > 60:
+        return EDGE
+    dent = np.hypot(x - 5, z - 57) < 2 or np.hypot(x + 6, z - 63) < 1.6
+    return EDGE if dent else pick(RUST) if b.rng.random() < 0.12 + (z in (52, 59)) * 0.4 else pick(PLATE)
+
+
+def head(side, y, z, x):
+    if z < 74:
+        return skin(side < 5 and z == 72)
+    if z in (76, 77) and y >= 5:
+        return skin()                                                 # the nose
+    if y >= 3 and z == 79 and 1 < side < 3:
+        return EYE if 1 < side < 2 else SOCKET
+    if y >= 3 and z == 80 and side < 3.8:
+        return SOCKET if side > 0.9 else pick(DEEP)                   # one brow, and always angry
+    if y >= 3 and z == 78 and 1 < side < 3:
+        return pick(DEEP)
+    if x == 2 and y > 0 and z >= 80:
+        return SCAR
+    if z >= 80 and y < 3 or y < 0:
+        return pick(STUBBLE)                                          # shorn
+    return skin()
+
+
+def muzzle(x, y, z):
+    """Bars over his mouth, and a band around the head that holds them."""
+    y -= 2
+    side = abs(x + 0.5)
+    ring = b.rounded(x, y, 0, 0, 5.4, 6.0, 2.6) and not b.rounded(x, y, 0, 0, 4.6, 5.2, 2.6)
+    if z == 77 and ring and y < 4:
+        return pick(STRAP)
+    bulge = b.rounded(x, y, 0, 0, 5.6, 7.4, 2.4) and not b.rounded(x, y, 0, 0, 4.8, 6.2, 2.4)
+    if not 72 <= z < 78 or y < 1 or not bulge:
+        return 0
+    if z in (72, 77):
+        return EDGE
+    return pick(IRON) if x % 2 == 0 else 0
+
+
+def arm(z, out, dx, dy):
+    if z < 37:                                                        # four fingers, wrapped at the knuckles
+        if z >= 35:
+            return pick(WRAP)
+        if dy > 1.5 or dx < -2:
+            return pick(DEEP) if z % 2 == 0 else skin()
+        return skin()
+    if z < 45:
+        return pick(WRAP) if (z + int(dx)) % 4 else pick(STRAP)
+    if z in (60, 61) and out > 0.8 and dy > -3 or abs(dx) < 0.6 and 52 <= z < 60 and dy < -2:
+        return pick(DEEP)
+    return skin()
+
+
+def leg(z, out, dx, dy):
+    if z < 9:
+        if z < 2:
+            return SOLE
+        return pick(PLATE) if dy > 6 and z < 6 else pick(STRAP) if z == 7 else pick(BOOT)
+    if 17 <= z < 23 and dy > 1.5:
+        return pick(STRAP) if z in (17, 22) else pick(GRIME)
+    return worn(0, 0, z, CLOTH, GRIME, 0.3 if z < 16 else 0.12)
+
+
+# The hammer points ahead at rest. Its joint is where his right hand is.
+HAFT = (17, 0, GRIP)
+
+
+def hammer(x, y, z):
+    dx, dz = x + 0.5 - HAFT[0], z + 0.5 - HAFT[2]
+    if 36 <= y < 48 and abs(dx) < 5 and -9 <= dz < 9:                 # a block of iron, wider than his head
+        if abs(dz) > 7:
+            return pick(IRON[2:]) if abs(dx) < 4.2 and 37 <= y < 47 else 0
+        return pick(RUST) if b.rng.random() < 0.08 else EDGE if abs(abs(dz) - 5.5) < 0.6 else pick(IRON)
+    if -9 <= y < 50 and np.hypot(dx, dz) < 1.7:
+        if y in (34, 35, 48, 49):
+            return EDGE
+        return pick(WRAP) if -7 <= y < 3 or 12 <= y < 18 else pick(WOOD)
+    return 0
+
+
+parts = [
+    him.torso(torso),
+    Part("plate", (-14, 2, 47), (14, 12, 68), (0, 0, 66), "torso").fill(plate),
+    him.head(head),
+    Part("muzzle", (-6, -5, 72), (6, 10, 78), (0, 1, 75), "head").fill(muzzle),
+    *him.limbs(arm, leg),
+    Part("hammer", (11, -9, GRIP - 9), (23, 50, GRIP + 9), HAFT, "torso").fill(hammer),
+]
+
+LEFT = 15                                                             # so far along the haft his left hand is
+
+
+CORNERS = [np.array((x, y, z), float) for x in (-5, 5) for y in (36, 48) for z in (-9, 9)]
+
+
+def under(body, turn, grip):
+    """How far the hammer would be in the floor."""
+    return -min(body.at(turned(*turn) @ corner + grip)[2] for corner in CORNERS)
+
+
+def holds(body, now):
+    """Where the hammer is as seen from his torso: `hammer` turns it, `grip` is where his right
+    fist is. The left one goes along, or where `left` says."""
+    turn, grip = now.pop("hammer"), now.pop("grip")
+    for _ in range(90):                                               # it stands on the floor, and not in it
+        if under(body, turn, grip) <= 0:
+            break
+        turn = turn + np.array((1, 0, 0))
+    at = turned(*turn) @ np.array((0, LEFT, 0), float) + grip
+    free = now.pop("left", None)
+    fists = {"right": (grip, (0.8, -0.7, -0.4)), "left": (at if free is None else free, (-0.8, -0.7, -0.4))}
+    return {**now, "hammer": turn} | him.reaches(body, fists)
+
+
+def grips(keys, n=24):
+    """The way of the hammer, from where it is at rest."""
+    return [(i / n, posing.between(keys, i / n) - np.array(HAFT, float)) for i in range(n + 1)]
+
+
+def still(v):
+    return [(0, v)]
+
+
+def posed(seconds, keys, loop=False, poses=None):
+    poses = poses or max(2, round(seconds * b.POSES))
+    made = him.walker.posed(seconds, {k: list(v) for k, v in keys.items()}, loop, poses, holds)
+    return held(made, "hammer", grips(keys["grip"], poses))
+
+
+# Over his right shoulder, one hand on it and the other one free.
+CARRIED, CARRY = (148, 0, 8), (14, 14, 52)
+HANGS = (-19, 5, 35)
+LOWERED, LOW = (24, 0, 62), (11, 13, 41)                              # across him, in both hands
+
+
+def carried(lean, swings):
+    def rest(body, swing, beat):
+        now = {"hammer": np.array(CARRIED, float) + (2 * beat, 0, 0), "grip": np.array(CARRY, float), "head": (-lean * 0.7, 0, -3 * swing),
+               "left": np.array(HANGS, float) + (0, -swings * swing, abs(swings * swing) * 0.3)}
+        return holds(body, now)
+    return rest
+
+
+def charging(body, swing, beat):
+    """The shoulder first, and the hammer dragged behind."""
+    now = {"hammer": (-150 + 4 * beat, 0, 14), "grip": np.array((20, -10, 42), float), "head": (24, 0, 16), "left": np.array((-15, 15, 50), float) + (0, 6 * swing, 0)}
+    return holds(body, now)
+
+
+def fixed(clip, grip):
+    return held(clip, "hammer", [(0, np.array(grip, float) - np.array(HAFT, float))])
+
+
+WALK, RUN, CHARGE = 26, 33, 44                                        # voxels from one step to the next
+walk = fixed(him.gait(1.0, WALK * 2, 0.62, 1, 4, 1.5, 37.6, -4, 3, 5, 0.8, carried(-4, 6)), CARRY)
+run = fixed(him.gait(1.0, RUN * 2, 0.54, 1, 5, 4, 36.6, -9, 4, 8, 1.2, carried(-9, 10)), CARRY)
+charge = fixed(him.gait(1.0, CHARGE * 2, 0.38, 2, 8, 12, 34.5, -30, 4, 10, 1.6, charging), (20, -10, 42))
+FEET = {"foot_left": still((-10, 4, 0)), "foot_right": still((10, -4, 0))}
+WIDE = {"foot_left": still((-10, 10, 0)), "foot_right": still((11, -9, 0))}
+OFF = (0, 0, -2)
+HELD = {"hammer": still(CARRIED), "grip": still(CARRY)}
+
+stand = posed(3.2, {
+    "torso": [(0, (-3, 0, 0)), (0.5, (0, 0, 0)), (1, (-3, 0, 0))], "move": [(0, OFF), (0.5, (0, 0, -1.3)), (1, OFF)],
+    "head": [(0, (-2, 0, 0)), (0.3, (-4, 0, 26)), (0.5, (-4, 0, 26)), (0.75, (-2, 0, -22)), (1, (-2, 0, 0))],
+    **HELD, "left": [(0, HANGS), (0.5, (-20, 4, 36)), (1, HANGS)], **FEET,
+}, True, 39)
+startled = posed(0.6, {
+    "torso": [(0, (-3, 0, 0)), (0.5, (5, 0, 10)), (1, (-4, 0, 0))], "move": [(0, OFF), (1, OFF)], "head": [(0, (0, 0, 0)), (0.5, (10, 0, -8)), (1, (-4, 0, 0))],
+    **HELD, "left": [(0, HANGS), (0.6, (-20, 14, 48)), (1, (-18, 10, 40))], **FEET,
+})
+# Far back to his right, and then all the way round, at the height of a chest.
+BACK, BACK_GRIP = (12, 0, -118), (15, 4, 50)
+wind_up = posed(0.95, {
+    "torso": [(0, (-6, 0, 0)), (0.6, (2, 0, -34)), (1, (3, 0, -42))], "move": [(0, OFF), (0.6, (0, -2, -3)), (1, (0, -3, -4))],
+    "head": [(0, (0, 0, 0)), (0.6, (-4, 0, 30)), (1, (-6, 0, 38))],
+    "hammer": [(0, CARRIED), (0.3, (92, 0, -30)), (0.6, (24, 0, -104)), (1, BACK)], "grip": [(0, CARRY), (0.3, (15, 12, 52)), (0.6, BACK_GRIP), (1, BACK_GRIP)],
+    "left": [(0, HANGS), (0.3, (0, 16, 50)), (0.6, (8, 9, 51)), (1, (8, 8, 51))], **WIDE,
+})
+swing = posed(0.95, {
+    "torso": [(0, (3, 0, -42)), (0.12, (-14, 0, 14)), (0.24, (-20, 0, 46)), (0.6, (-16, 0, 42)), (1, (-6, 0, 0))],
+    "move": [(0, (0, -3, -4)), (0.12, (0, 2, -5)), (0.24, (0, 4, -6)), (0.6, (0, 3, -5)), (1, OFF)],
+    "head": [(0, (-6, 0, 38)), (0.24, (6, 0, -30)), (0.6, (4, 0, -26)), (1, (-2, 0, 0))],
+    "hammer": [(0, BACK), (0.12, (-4, 0, 10)), (0.24, (-16, 0, 70)), (0.6, (-20, 0, 74)), (1, LOWERED)],
+    "grip": [(0, BACK_GRIP), (0.12, (10, 16, 48)), (0.24, (0, 17, 44)), (0.6, (0, 17, 42)), (1, LOW)],
+    **WIDE,
+}, poses=19)
+# The charge. He roars, scrapes with a foot, and gets down.
+brace = posed(1.0, {
+    "torso": [(0, (-4, 0, 0)), (0.3, (16, 0, 0)), (0.55, (14, 0, 0)), (0.8, (-26, 0, 0)), (1, (-32, 0, 0))], "move": [(0, OFF), (0.3, (0, -1, -1)), (0.8, (0, -3, -6)), (1, (0, -4, -7))],
+    "head": [(0, (0, 0, 0)), (0.3, (26, 0, 0)), (0.5, (24, 8, 0)), (0.55, (24, -8, 0)), (0.8, (20, 0, 0)), (1, (26, 0, 10))],
+    "hammer": [(0, CARRIED), (0.4, (170, 0, 4)), (1, (210, 0, 14))], "grip": [(0, CARRY), (0.4, (19, 2, 46)), (1, (20, -10, 42))],
+    "left": [(0, HANGS), (0.3, (-30, 6, 52)), (0.55, (-30, 4, 52)), (1, (-15, 15, 50))],
+    "foot_left": still((-9, 9, 0)), "foot_right": [(0, (9, -5, 0)), (0.45, (9, -5, 0)), (0.52, (9, 2, 4)), (0.62, (9, -13, 0)), (0.7, (9, 0, 4)), (0.8, (9, -13, 0)), (1, (9, -13, 0))],
+})
+# Against the wall, back from it, and he shakes his head, down on one knee.
+dazed = posed(2.4, {
+    "torso": [(0, (-34, 0, 0)), (0.06, (18, 0, 8)), (0.2, (-26, 6, 0)), (0.5, (-34, -5, 0)), (0.75, (-30, 5, 0)), (1, (-8, 0, 0))],
+    "move": [(0, (0, 0, -7)), (0.06, (0, -7, -4)), (0.2, (0, -6, -13)), (0.75, (0, -5, -14)), (1, (0, 0, -3))],
+    "head": [(0, (20, 0, 0)), (0.06, (-24, 10, 0)), (0.2, (-22, 0, 0)), (0.35, (-20, 0, 26)), (0.45, (-20, 0, -26)), (0.55, (-20, 0, 26)), (0.65, (-20, 0, -20)), (0.8, (-14, 0, 0)), (1, (4, 0, 0))],
+    "hammer": [(0, (-150, 0, 14)), (0.2, (-28, 0, 10)), (0.75, (-26, 0, 10)), (1, LOWERED)], "grip": [(0, (20, -10, 42)), (0.2, (19, 14, 40)), (0.75, (19, 14, 40)), (1, LOW)],
+    "left": [(0, (-15, 15, 50)), (0.06, (-28, 6, 50)), (0.2, (-9, 15, 66)), (0.75, (-9, 15, 66)), (1, (-4, 18, 42))],
+    "foot_left": [(0, (-8, 10, 0)), (0.2, (-9, 12, 0)), (1, (-10, 6, 0))], "foot_right": [(0, (9, -12, 0)), (0.2, (9, -14, 0)), (1, (10, -6, 0))],
+})
+hurt = posed(0.14, {
+    "torso": [(0, (9, 4, 12)), (1, (-2, 0, 0))], "move": [(0, (0, -2, -3)), (1, OFF)], "head": [(0, (-14, 8, 6)), (1, (0, 0, 0))],
+    **HELD, "left": [(0, (-22, 12, 46)), (1, HANGS)], **FEET,
+})
+
+
+def dying():
+    """One knee, both knees, and then the whole length of him."""
+    keys = {
+        "torso": [(0, (6, 0, 0)), (0.2, (-20, 6, 0)), (0.45, (-10, -3, 0)), (0.55, (-8, 0, 0)), (0.8, (-84, 0, 3)), (0.86, (-80, 0, 3)), (1, (-86, 0, 4))],
+        "head": [(0, (14, 0, 0)), (0.2, (-20, 0, 0)), (0.5, (18, 8, 0)), (0.8, (20, 0, 0)), (1, (16, 0, 50))],
+        "leg_left": [(0, (8, 0, 0)), (0.2, (74, 0, 0)), (0.45, (14, 0, 0)), (0.55, (10, 0, 0)), (0.8, (2, 5, 0)), (1, (0, 7, 0))],
+        "shin_left": [(0, (-14, 0, 0)), (0.2, (-62, 0, 0)), (0.45, (-96, 0, 0)), (0.55, (-98, 0, 0)), (0.8, (-34, 0, 0)), (1, (-6, 0, 0))],
+        "leg_right": [(0, (0, 0, 0)), (0.2, (16, 0, 0)), (0.45, (8, 0, 0)), (0.55, (4, 0, 0)), (0.8, (0, -5, 0)), (1, (-2, -7, 0))],
+        "shin_right": [(0, (-14, 0, 0)), (0.2, (-92, 0, 0)), (0.45, (-94, 0, 0)), (0.55, (-94, 0, 0)), (0.8, (-38, 0, 0)), (1, (-6, 0, 0))],
+        "arm_left": [(0, (30, 20, 0)), (0.2, (40, 10, 0)), (0.5, (4, 16, 0)), (0.8, (164, 34, 0)), (1, (176, 30, 0))], "forearm_left": [(0, (40, 0, 0)), (0.5, (12, 0, 0)), (0.8, (4, 0, 0)), (1, (4, 0, 0))],
+        "arm_right": [(0, (30, -20, 0)), (0.2, (36, -10, 0)), (0.5, (4, -16, 0)), (0.7, (30, -36, 0)), (0.8, (4, -40, 0)), (1, (0, -34, 0))], "forearm_right": [(0, (50, 0, 0)), (0.5, (12, 0, 0)), (0.7, (4, 0, 0)), (1, (2, 0, 0))],
+        "hammer": [(0, (60, 0, 0)), (0.2, (-20, 0, 0)), (0.45, (-10, 0, -30)), (0.6, (-10, 0, -40)), (0.8, (78, 0, -50)), (1, (86, 0, -50))],
+    }
+    moves = {"torso": [(0, (0, 0, -1)), (0.2, (0, 0, -16)), (0.45, (0, 0, -19)), (0.55, (0, 0, -19)), (0.8, (0, -4, -31)), (0.86, (0, -4, -30)), (1, (0, -4, -31.5))]}
+    grip = [(0, (17, 12, 48)), (0.2, (22, 14, 30)), (0.45, (29, 14, 24)), (0.6, (31, 14, 24)), (0.8, (33, 3, 40)), (1, (33, 7, 40))]
+    others = {k: v for k, v in keys.items() if k != "hammer"}
+    moves["torso"] = posing.on_floor(parts[:-1], b.clip(2.0, others, moves), "torso")
+    # The hammer falls beside him, and stays on the floor.
+    line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
+    n, turns, ways = 24, [], []
+    for i in range(n + 1):
+        at = i / n
+        body = posing.Body((0, 0, HIP), line(keys["torso"], at), line(moves["torso"], at))
+        turn, where = line(keys["hammer"], at), line(grip, at)
+        where = where + body.turn.T @ np.array((0, 0, max(0, under(body, turn, where))))
+        turns.append((at, tuple(turn.tolist())))
+        ways.append((at, where - np.array(HAFT, float)))
+    keys["hammer"] = turns
+    return held(b.clip(2.0, keys, moves), "hammer", ways)
+
+
+clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, brace=brace, charge=charge, dazed=dazed, hurt=hurt, die=dying())
+
+if __name__ == "__main__":
+    posing.save(b, Path(sys.argv[1]) / "npcs/breaker", "breaker", "Breaker", parts, clips)
+    print(posing.lowest(parts, clips))
+    if len(sys.argv) > 2:
+        posing.sheet.palette = list(b.PALETTE)
+        views = [("stand", 0, v) for v in (0, 90, 180, 30)] + [("stand", 0, 215), ("startled", 0.3, 30)]
+        views += [("walk", i / 6, 90) for i in range(6)] + [("charge", i / 6, 90) for i in range(6)]
+        views += [("wind_up", 0.95, 0), ("wind_up", 0.95, 90), ("swing", 0.12, 30), ("swing", 0.24, 0), ("brace", 0.35, 60), ("brace", 1.0, 60)]
+        views += [("dazed", t, 60) for t in (0.15, 0.6, 1.2)] + [("run", 0.1, 60), ("run", 0.4, 60), ("hurt", 0.05, 60)]
+        views += [("die", t, 60) for t in (0.3, 0.7, 1.05, 1.4, 1.65, 2.0)]
+        posing.sheet(sys.argv[2], parts, clips, views, 4, 104)

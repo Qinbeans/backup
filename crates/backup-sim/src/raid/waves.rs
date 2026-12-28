@@ -26,7 +26,7 @@ pub struct Flood {
 }
 
 /// How many of the flood there can be at once.
-pub(super) const MOST_OF_FLOOD: usize = 8;
+pub const MOST_OF_FLOOD: usize = 8;
 
 impl Wave {
     /// All of them at once, for as long as it takes.

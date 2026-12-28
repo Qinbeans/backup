@@ -31,6 +31,9 @@ const PLACES: [[f32; 3]; 10] = [
     [54.0, 5.5, 17.0],
 ];
 
+/// After so many waves there is only the flood.
+const FLOOD: usize = 10;
+
 /// Nothing gets through this, for whoever only watches.
 const PROOF: [Armour; 4] = [Armour {
     holds: 9999,
@@ -142,7 +145,7 @@ fn one_runs_from_the_lift_to_everywhere_and_back() {
 #[test]
 fn nobody_appears_before_ones_eyes() {
     for (chance, at) in (0..).zip(PLACES) {
-        let mut raid = raid(3, chance, at);
+        let mut raid = raid(FLOOD, chance, at);
         let (mut before, mut came) = ([false; MOST_ENEMIES], 0);
         for _ in 0..STEP_RATE * 40 {
             raid.wear(PROOF, [Armour::default(); 2]);
@@ -191,7 +194,7 @@ fn the_way_out_opens_on_both_floors_and_near_enough() {
 #[ignore = "only prints numbers"]
 fn who_of_the_flood_gets_lost() {
     for at in PLACES {
-        let mut raid = raid(3, 1, at);
+        let mut raid = raid(FLOOD, 1, at);
         let mut all = Vec::new();
         for step in 0..STEP_RATE * 120 {
             raid.step(&Command::default());
@@ -209,7 +212,7 @@ fn who_of_the_flood_gets_lost() {
 #[test]
 #[ignore = "only prints numbers"]
 fn how_long_it_takes_them() {
-    for wave in 0..4 {
+    for wave in 0..=FLOOD {
         for at in PLACES {
             let mut seconds = Vec::new();
             let mut nearest = f32::INFINITY;
@@ -234,7 +237,7 @@ fn how_long_it_takes_them() {
 #[test]
 #[ignore = "only prints numbers"]
 fn how_long_a_step_takes() {
-    for wave in [2, 3] {
+    for wave in [2, 9, FLOOD] {
         let mut raid = raid(wave, 3, PLACES[0]);
         let mut rng = Rng::new(1);
         let mut command = Command::default();

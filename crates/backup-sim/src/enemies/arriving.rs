@@ -2,12 +2,15 @@
 
 use super::{Enemy, Kind};
 use crate::level::{Level, Paths};
+use crate::player::EYE_HEIGHT;
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
 /// So many places are tried at random. In a large level there is no time to look at all.
 const TRIES: usize = 60;
+/// So far from a place where enemies come from somebody large can stand instead, in metres.
+const NARROW: f32 = 1.2;
 
 impl Enemy {
     /// One of the places where enemies come from, or any if the level names none: out of sight
@@ -22,9 +25,21 @@ impl Enemy {
     ) -> Option<Self> {
         let mut rng = Rng::new(seed ^ 0x57_4f52_4b45);
         let mut places = level.arrivals.places.clone();
-        if places.is_empty() {
+        // Somebody large does not get out of every one of them.
+        let named = places.len();
+        places.retain_mut(|at| match paths.stands(*at, NARROW) {
+            Some(place) => {
+                if kind.body.is_stuck(level, *at) {
+                    *at = place;
+                }
+                true
+            }
+            None => false,
+        });
+        if places.len() * 2 < named || named == 0 {
             places.extend((0..TRIES).filter_map(|_| paths.anywhere(&mut rng)));
-        } else {
+        }
+        if named > 0 {
             // In any order.
             for i in (1..places.len()).rev() {
                 places.swap(i, rng.below(i as u32 + 1) as usize);
@@ -33,7 +48,7 @@ impl Enemy {
         let away = |at: Vec3| (at - seen_from).length();
         // Neither its head nor its knees.
         let is_hidden = |at: Vec3| {
-            let eye = seen_from + Vec3::new(0.0, kind.eyes, 0.0);
+            let eye = seen_from + Vec3::new(0.0, EYE_HEIGHT, 0.0);
             let mut parts = [kind.eyes, kind.eyes / 3.0].into_iter();
             parts.all(|up| !level.is_open(eye, at + Vec3::new(0.0, up, 0.0)))
         };

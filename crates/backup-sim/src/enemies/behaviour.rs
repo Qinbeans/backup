@@ -5,19 +5,21 @@ use crate::STEP;
 use crate::health::Limb;
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
 use crate::player::Player;
-use crate::protocol::{Did, Event};
+use crate::protocol::{Did, Event, Harm};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// Metres from one footstep to the next, when it walks and when it runs. The clips are made
-/// for these, so that no foot slides on the floor.
-const WALKS: f32 = 0.55;
-const RUNS: f32 = 0.85;
+/// Footsteps for which one that swerves goes to one side and back to the other, and how near
+/// to where it goes it stops doing so, in metres.
+const SWERVES: f32 = 6.0;
+const STRAIGHT: f32 = 2.0;
 /// It looks for the way anew after this many steps.
 const LOOKS_AGAIN: u64 = 10;
 /// How near counts as being there, in metres.
 const THERE: f32 = 0.12;
+/// Whoever is not at some place after so many steps goes somewhere else.
+const GIVES_UP: u16 = 2400;
 /// Steps for which it still knows where somebody went who is out of sight.
 pub(super) const REMEMBERS: u16 = 50;
 /// The least and the most it stands around.
@@ -52,6 +54,13 @@ pub enum Mood {
     /// Has just hit, or been hit hard.
     Recovering,
     Dead,
+    /// In the middle of spraying fire.
+    Spraying,
+    /// About to charge, and running.
+    Bracing,
+    Charging,
+    /// It ran into a wall.
+    Dazed,
 }
 
 /// Where it is and what time it is.
@@ -70,6 +79,7 @@ pub(crate) struct Blow {
     pub limb: Limb,
     pub damage: u16,
     pub penetration: u8,
+    pub how: Harm,
 }
 
 impl Enemy {
@@ -96,6 +106,7 @@ impl Enemy {
             return None;
         }
         self.flinching = self.flinching.saturating_sub(1);
+        self.rests = self.rests.saturating_sub(1);
         let at = self.position;
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
@@ -132,7 +143,7 @@ impl Enemy {
                 }
             }
             Mood::Roaming => {
-                if self.go(around, self.kind.roams, events) {
+                if self.go(around, self.kind.roams, events) || self.since > GIVES_UP {
                     self.become_(Mood::Standing);
                 }
             }
@@ -156,6 +167,9 @@ impl Enemy {
                         events.push(did(Did::WoundUp));
                         self.become_(Mood::WindingUp);
                     }
+                } else if sees && self.charges(around, player) {
+                    events.push(did(Did::Braced));
+                    self.become_(Mood::Bracing);
                 } else if self.go(around, self.kind.hunts, events) && self.knows == 0 {
                     // Whoever is where it cannot get to is waited for.
                     self.become_(Mood::Standing);
@@ -163,7 +177,12 @@ impl Enemy {
             }
             Mood::WindingUp => {
                 self.turn_to(player.position);
-                if self.kind.attack.hits.is_some() && !sees {
+                if self.kind.attack.spray.is_some() {
+                    if self.since >= self.kind.attack.wind_up {
+                        events.push(did(Did::Sprayed));
+                        self.become_(Mood::Spraying);
+                    }
+                } else if self.kind.attack.hits.is_some() && !sees {
                     // Whoever gets behind something in time is not shot at.
                     self.become_(Mood::Hunting);
                 } else if let Some(hits) = self.kind.attack.hits {
@@ -189,7 +208,42 @@ impl Enemy {
                     let lands = away <= self.kind.attack.reach + LUNGES
                         && self.sees(around.level, player)
                         && !(self.shakes() && rng.below(100) < FUMBLES);
-                    return lands.then(|| self.blow(&mut rng));
+                    return lands.then(|| self.blow(Harm::Blow, &mut rng));
+                }
+            }
+            Mood::Spraying => {
+                let Some(spray) = self.kind.attack.spray else {
+                    self.become_(Mood::Recovering);
+                    return None;
+                };
+                // Whoever is quick gets around it.
+                self.turn_by(player.position, spray.turns);
+                if self.since >= spray.lasts {
+                    self.become_(Mood::Recovering);
+                } else if self.since % spray.every.max(1) == 0
+                    && !player.health.is_dead()
+                    && self.burns(around.level, player, &spray)
+                {
+                    return Some(self.blow(Harm::Fire, &mut rng));
+                }
+            }
+            Mood::Bracing | Mood::Charging | Mood::Dazed => {
+                let Some(charge) = self.kind.attack.charge else {
+                    self.become_(Mood::Hunting);
+                    return None;
+                };
+                match self.mood {
+                    Mood::Charging => return self.charge(&charge, around, player, events),
+                    Mood::Bracing => {
+                        self.turn_to(player.position);
+                        if self.since >= charge.wind_up {
+                            events.push(did(Did::Charged));
+                            self.rests = charge.every;
+                            self.become_(Mood::Charging);
+                        }
+                    }
+                    _ if self.since >= charge.dazed => self.become_(Mood::Hunting),
+                    _ => {}
                 }
             }
             Mood::Recovering => {
@@ -235,6 +289,7 @@ impl Enemy {
                 },
                 damage: self.kind.attack.damage,
                 penetration: self.kind.attack.penetration,
+                how: Harm::Shot,
             });
         }
         // Past the shoulder, or over the head.
@@ -252,13 +307,19 @@ impl Enemy {
         None
     }
 
-    fn blow(&self, rng: &mut Rng) -> Blow {
-        let weak = self.shakes();
+    fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
+        // A flame is as hot from a broken arm.
+        let weak = how == Harm::Blow && self.shakes();
+        let limbs = self.kind.attack.limbs.map(u32::from);
+        let mut drawn = rng.below(limbs.iter().sum::<u32>().max(1));
+        let limb = Limb::ALL.into_iter().zip(limbs).find(|(_, often)| {
+            let is_it = drawn < *often;
+            drawn = drawn.saturating_sub(*often);
+            is_it
+        });
         Blow {
-            limb: match rng.below(4) {
-                0 => Limb::Head,
-                _ => Limb::Torso,
-            },
+            limb: limb.map_or(Limb::Torso, |(limb, _)| limb),
+            how,
             damage: self.kind.attack.damage / if weak { 2 } else { 1 },
             penetration: self.kind.attack.penetration,
         }
@@ -266,12 +327,17 @@ impl Enemy {
 
     /// Turn towards a place, as far as it can in one step.
     fn turn_to(&mut self, at: Vec3) {
+        self.turn_by(at, self.kind.turns);
+    }
+
+    /// The same, but by so much at most.
+    pub(super) fn turn_by(&mut self, at: Vec3, most: u16) {
         let away = at - self.position;
         let Some(wanted) = Turn::towards(away.x, away.z) else {
             return;
         };
         let turn = i32::from(wanted.0.wrapping_sub(self.facing.0) as i16);
-        let most = i32::from(self.kind.turns);
+        let most = i32::from(most);
         self.facing = self.facing.turned(turn.clamp(-most, most));
     }
 
@@ -296,6 +362,22 @@ impl Enemy {
         self.lifted = eased(self.lifted);
     }
 
+    /// Where it goes now on its way to the next place: straight there, or a little to one side
+    /// and then to the other, for one that is hard to hit.
+    fn swerved(&self) -> Vec3 {
+        let mut way = self.next - self.position;
+        way.y = 0.0;
+        if self.kind.weaves == 0 || self.mood != Mood::Hunting || way.length() < STRAIGHT {
+            return self.next;
+        }
+        let part = (self.steps / SWERVES).fract();
+        let (wave, _) = Turn((part * 65536.0) as u16).sin_cos();
+        let aside = Turn::default().turned((f32::from(self.kind.weaves) * wave) as i32);
+        let (sin, cos) = aside.sin_cos();
+        let turned = Vec3::new(way.x * cos - way.z * sin, 0.0, way.x * sin + way.z * cos);
+        self.position + turned
+    }
+
     /// Walk towards the goal. Returns whether it is there, or cannot get any nearer.
     fn go(&mut self, around: &mut Around, speed: f32, events: &mut Vec<Event>) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
@@ -309,14 +391,28 @@ impl Enemy {
             let Some(next) = next else { return true };
             self.next = next;
         }
-        self.turn_to(self.next);
-        let way = flat(self.next - self.position);
+        let next = self.swerved();
+        self.turn_to(next);
+        let way = flat(next - self.position);
         // First turn, then go.
-        if self.flinching > 0 || !self.is_facing(self.next) {
+        if self.flinching > 0 || !self.is_facing(next) {
             return false;
         }
         let speed = speed * if self.limps() { LIMPS } else { 1.0 };
         let step = way.normalized() * (speed * STEP).min(way.length());
+        let stride = self.kind.strides[usize::from(self.mood != Mood::Roaming)];
+        self.walk(around, step, stride, events);
+        false
+    }
+
+    /// Take a part of a step on foot, and be heard if that is the end of one.
+    pub(super) fn walk(
+        &mut self,
+        around: &Around,
+        step: Vec3,
+        stride: f32,
+        events: &mut Vec<Event>,
+    ) {
         let before = self.position;
         let body = self.kind.body;
         for axis in [0, 2] {
@@ -324,12 +420,8 @@ impl Enemy {
         }
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
-        let gone = flat(self.position - before).length();
-        let stride = if self.mood == Mood::Roaming {
-            WALKS
-        } else {
-            RUNS
-        };
+        let gone = self.position - before;
+        let gone = Vec3::new(gone.x, 0.0, gone.z).length();
         let steps = self.steps.floor();
         self.steps += gone / stride;
         if self.steps.floor() > steps {
@@ -342,6 +434,5 @@ impl Enemy {
                 did: Did::Stepped { surface },
             });
         }
-        false
     }
 }

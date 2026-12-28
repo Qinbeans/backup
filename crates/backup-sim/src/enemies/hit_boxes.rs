@@ -1,6 +1,6 @@
 //! What of a body a shot can hit.
 
-use crate::health::Limb;
+use crate::health::{Health, Limb, Side, Wound};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
@@ -10,6 +10,30 @@ pub struct HitBox {
     pub limb: Limb,
     pub low: Vec3,
     pub high: Vec3,
+    /// What is in front of it for good.
+    pub guard: Option<Guard>,
+    /// How many times as much a hit there does. More than 1 is a weak point.
+    pub times: u8,
+}
+
+/// Plate that takes a share of each hit, and does not wear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Guard {
+    /// In percent.
+    pub stops: u8,
+    /// The most that something can pierce and still be stopped.
+    pub rating: u8,
+}
+
+/// Of what pierces more than that, only this part of the share is stopped.
+const PIERCED: u32 = 5;
+
+impl Guard {
+    fn stopped(self, damage: u16, penetration: u8) -> u16 {
+        let share = u32::from(damage) * u32::from(self.stops.min(100)) / 100;
+        let is_pierced = penetration > self.rating;
+        (if is_pierced { share / PIERCED } else { share }) as u16
+    }
 }
 
 /// Those of one body.
@@ -17,7 +41,7 @@ pub struct HitBox {
 pub struct HitBoxes([Option<HitBox>; Self::MOST]);
 
 impl HitBoxes {
-    pub const MOST: usize = 12;
+    pub const MOST: usize = 14;
 
     /// Any beyond [`Self::MOST`] are left out.
     pub fn new(boxes: impl IntoIterator<Item = HitBox>) -> Self {
@@ -32,8 +56,7 @@ impl HitBoxes {
         self.0.iter().flatten()
     }
 
-    /// Which limb is hit first, and how far away, by what flies from `from` along
-    /// `direction`, if the body stands at `at` and faces `facing`.
+    /// The same as [`Self::first`], but only which limb it is.
     pub fn first_hit(
         &self,
         at: Vec3,
@@ -41,6 +64,19 @@ impl HitBoxes {
         from: Vec3,
         direction: Vec3,
     ) -> Option<(f32, Limb)> {
+        let first = self.first(at, facing, from, direction);
+        first.map(|(away, hit_box)| (away, hit_box.limb))
+    }
+
+    /// Which box is hit first, and how far away, by what flies from `from` along
+    /// `direction`, if the body stands at `at` and faces `facing`.
+    pub fn first(
+        &self,
+        at: Vec3,
+        facing: Turn,
+        from: Vec3,
+        direction: Vec3,
+    ) -> Option<(f32, &HitBox)> {
         // As the body sees it.
         let (sin, cos) = facing.sin_cos();
         let (right, back) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
@@ -48,12 +84,44 @@ impl HitBoxes {
         let (from, direction) = (own(from - at), own(direction));
         let hits = self
             .iter()
-            .filter_map(|hit_box| Some((hit_box.reached(from, direction)?, hit_box.limb)));
+            .filter_map(|hit_box| Some((hit_box.reached(from, direction)?, hit_box)));
         hits.min_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
 
 impl HitBox {
+    pub fn new(limb: Limb, low: Vec3, high: Vec3) -> Self {
+        Self {
+            limb,
+            low,
+            high,
+            guard: None,
+            times: 1,
+        }
+    }
+
+    pub fn is_weak(&self) -> bool {
+        self.times > 1
+    }
+
+    /// What a hit there does to somebody with this health.
+    pub(crate) fn hurt(
+        &self,
+        health: &mut Health,
+        side: Side,
+        damage: u16,
+        penetration: u8,
+    ) -> Wound {
+        let damage = damage.saturating_mul(self.times.into());
+        let stops = |guard: Guard| guard.stopped(damage, penetration);
+        let stopped = self.guard.map_or(0, stops);
+        let wound = health.hurt(self.limb, side, damage - stopped, penetration);
+        Wound {
+            stopped: wound.stopped + stopped,
+            ..wound
+        }
+    }
+
     /// How far it is to it.
     fn reached(&self, from: Vec3, direction: Vec3) -> Option<f32> {
         let (mut enters, mut leaves) = (0.0f32, f32::INFINITY);
@@ -81,11 +149,11 @@ mod tests {
     #[test]
     fn right_stays_right_however_it_is_turned() {
         // Something in its right hand only.
-        let boxes = HitBoxes::new([HitBox {
-            limb: Limb::Arms,
-            low: Vec3::new(0.3, 1.0, -0.1),
-            high: Vec3::new(0.5, 1.2, 0.1),
-        }]);
+        let boxes = HitBoxes::new([HitBox::new(
+            Limb::Arms,
+            Vec3::new(0.3, 1.0, -0.1),
+            Vec3::new(0.5, 1.2, 0.1),
+        )]);
         let at = Vec3::new(4.0, 0.5, 4.0);
         for (degrees, x, z) in [
             (0.0, 0.4, 0.0),
@@ -109,10 +177,9 @@ mod tests {
 
     #[test]
     fn what_is_in_front_is_hit_first_and_nothing_behind_the_gun() {
-        let at = |limb, z: f32| HitBox {
-            limb,
-            low: Vec3::new(-0.2, 0.0, z),
-            high: Vec3::new(0.2, 2.0, z + 0.2),
+        let at = |limb, z: f32| {
+            let (low, high) = (Vec3::new(-0.2, 0.0, z), Vec3::new(0.2, 2.0, z + 0.2));
+            HitBox::new(limb, low, high)
         };
         let boxes = HitBoxes::new([at(Limb::Torso, 0.0), at(Limb::Head, -0.3)]);
         let hit = |from: f32, direction| {
@@ -123,5 +190,25 @@ mod tests {
         assert_eq!(hit(-5.0, 1.0).unwrap().1, Limb::Head);
         assert_eq!(hit(5.0, -1.0).unwrap().1, Limb::Torso);
         assert_eq!(hit(5.0, 1.0), None);
+    }
+
+    #[test]
+    fn plate_stops_what_does_not_pierce_it_and_a_weak_point_is_none() {
+        let part = HitBox::new(Limb::Torso, Vec3::ZERO, Vec3::ZERO);
+        let plate = HitBox {
+            guard: Some(Guard {
+                stops: 80,
+                rating: 40,
+            }),
+            ..part
+        };
+        let hurt = |hit_box: HitBox, penetration| {
+            let wound = hit_box.hurt(&mut Health::default(), Side::Front, 40, penetration);
+            (wound.damage, wound.stopped)
+        };
+        assert_eq!(hurt(part, 20), (40, 0));
+        assert_eq!(hurt(plate, 20), (8, 32));
+        assert_eq!(hurt(plate, 41), (34, 6));
+        assert_eq!(hurt(HitBox { times: 3, ..part }, 0), (120, 0));
     }
 }

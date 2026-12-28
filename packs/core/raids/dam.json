@@ -10,6 +10,69 @@
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4}
       ],
       "together": 3, "every_s": 10, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 8},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1}
+      ],
+      "together": 4, "every_s": 9, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+      ],
+      "together": 3, "every_s": 9, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5},
+        {"of": ["core:crawler"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
+      ],
+      "together": 6, "every_s": 8, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
+      ],
+      "together": 5, "every_s": 7, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:crawler"], "count": 6},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}
+      ],
+      "together": 5, "every_s": 6, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 4},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
+        {"of": ["core:crawler"], "count": 3},
+        {"of": ["core:welder"], "count": 1}
+      ],
+      "together": 7, "every_s": 6, "lasts_s": 300
+    },
+    {
+      "groups": [
+        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:crawler"], "count": 5},
+        {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
+        {"of": ["core:welder"], "count": 1},
+        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}
+      ],
+      "together": 8, "every_s": 6, "lasts_s": 300
     }
   ],
   "way_out_s": 60,

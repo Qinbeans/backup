@@ -15,7 +15,7 @@ use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
 pub use shooting::ahead;
 pub use shooting::{FLYING, Volley};
-pub use waves::{Flood, Wave};
+pub use waves::{Flood, MOST_OF_FLOOD, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
 const IN_THE_AIR: u16 = 546;
@@ -24,7 +24,8 @@ const IN_THE_AIR: u16 = 546;
 pub struct Raid {
     level: Level,
     seed: u64,
-    state: Snapshot,
+    /// On the heap: it is large, and a raid is handed on often before it begins.
+    state: Box<Snapshot>,
     /// The ways that each size of body can go.
     paths: Vec<(Body, Paths)>,
     /// Their enemies have the first numbers, one wave after another. The bodies stay.
@@ -42,7 +43,7 @@ impl Raid {
         Self {
             level,
             seed,
-            state: Snapshot {
+            state: Box::new(Snapshot {
                 step: 0,
                 player,
                 enemies: [None; MOST_ENEMIES],
@@ -50,7 +51,7 @@ impl Raid {
                 wave_since: 0,
                 portal: None,
                 flying: [None; FLYING],
-            },
+            }),
             paths: Vec::new(),
             waves: Vec::new(),
             flood: Flood::default(),
@@ -63,7 +64,7 @@ impl Raid {
     /// # Panics
     /// If there are too many, or if there are waves.
     pub fn with_enemy(mut self, kind: Kind) -> Self {
-        self.know_ways(&kind);
+        self.know_ways(kind.body);
         let number = self.in_waves();
         self.state.enemies[number] = self.somewhere(kind, number, self.level.spawn);
         match &mut self.waves[..] {
@@ -91,7 +92,7 @@ impl Raid {
     /// If there are too many.
     pub fn with_waves(mut self, waves: Vec<Wave>) -> Self {
         for kind in waves.iter().flat_map(|wave| &wave.who) {
-            self.know_ways(kind);
+            self.know_ways(kind.body);
         }
         self.waves.extend(waves);
         assert!(self.in_waves() <= MOST_ENEMIES, "too many enemies");
@@ -102,7 +103,11 @@ impl Raid {
     /// comes.
     pub fn with_flood(mut self, flood: Flood, stays: u32) -> Self {
         for kind in &flood.who {
-            self.know_ways(kind);
+            self.know_ways(kind.body);
+        }
+        // The way out is for the player, whoever comes.
+        if self.paths.iter().all(|(body, _)| body.height < BODY.height) {
+            self.know_ways(BODY);
         }
         self.flood = flood;
         self.stays = stays;
@@ -131,17 +136,10 @@ impl Raid {
         self.waves.iter().map(|wave| wave.who.len()).sum()
     }
 
-    fn know_ways(&mut self, kind: &Kind) {
-        if self.ways(kind).is_none() {
-            let paths = Paths::new(&self.level, kind.body);
-            self.paths.push((kind.body, paths));
+    fn know_ways(&mut self, body: Body) {
+        if self.paths.iter().all(|(known, _)| *known != body) {
+            self.paths.push((body, Paths::new(&self.level, body)));
         }
-    }
-
-    fn ways(&self, kind: &Kind) -> Option<&Paths> {
-        let mut all = self.paths.iter();
-        all.find(|(body, _)| *body == kind.body)
-            .map(|(_, paths)| paths)
     }
 
     fn somewhere(&mut self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {
@@ -178,7 +176,12 @@ impl Raid {
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        self.state
+        *self.state
+    }
+
+    /// The same, to look at without a copy of it.
+    pub fn state(&self) -> &Snapshot {
+        &self.state
     }
 
     /// Let one step pass, and return what happened in it. For the dead only time passes.
@@ -194,7 +197,7 @@ impl Raid {
             enemies,
             flying,
             ..
-        } = &mut self.state;
+        } = &mut *self.state;
         if !player.health.is_dead() {
             let mut command = *command;
             if let Some(treating) = &mut player.treating {
@@ -266,16 +269,22 @@ impl Raid {
                     limb,
                     damage,
                     penetration,
+                    how,
                 } = blow;
-                let from = enemy.position;
+                let (who, from) = (enemy.number(), enemy.position);
                 let side = Side::hit(player.position - from, command.yaw);
                 let wound = player.health.hurt(limb, side, damage, penetration);
-                events.push(Event::Hurt { from, wound });
+                events.push(Event::Hurt {
+                    who,
+                    from,
+                    how,
+                    wound,
+                });
             }
         }
         for i in 1..enemies.len() {
             let (others, rest) = enemies.split_at_mut(i);
-            if let Some(enemy) = &mut rest[0] {
+            if let Some(enemy) = rest[0].as_mut().filter(|enemy| !enemy.is_dead()) {
                 for other in others.iter().flatten() {
                     enemy.keep_apart(&self.level, other);
                 }
@@ -380,8 +389,9 @@ impl Raid {
         let is_over = is_late || (come == all && enemies.all(done));
         if is_over && !self.flood.who.is_empty() {
             let seed = self.seed ^ u64::from(self.state.wave) << 48;
-            // Where one body can go, there is room for another.
-            if let Some((_, paths)) = self.paths.first_mut() {
+            // Where one body can go that is not small, there is room for another.
+            let stands = |(body, _): &&mut (Body, Paths)| body.height >= BODY.height;
+            if let Some((_, paths)) = self.paths.iter_mut().find(stands) {
                 self.state.portal = Portal::open(&self.level, paths, player, self.stays, seed);
                 events.extend(self.state.portal.map(|_| Event::PortalOpened));
             }
@@ -400,7 +410,7 @@ impl Raid {
             return;
         }
         let first = self.in_waves();
-        let last = MOST_ENEMIES.min(first + waves::MOST_OF_FLOOD);
+        let last = MOST_ENEMIES.min(first + MOST_OF_FLOOD);
         let lies = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
         let free = (first..last).find(|i| self.state.enemies[*i].as_ref().is_none_or(lies));
         if let Some(i) = free {

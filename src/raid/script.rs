@@ -39,10 +39,14 @@ enum Act {
     Take,
     /// Look at the nearest enemy, or at the way out once they are dead.
     Follow,
+    /// Shoot at the nearest enemy in sight.
+    Fight,
+    /// Not be hurt, and not run out of rounds in magazines.
+    Proof,
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 23] = [
+const ACTS: [(&str, Act, u64); 25] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -66,6 +70,8 @@ const ACTS: [(&str, Act, u64); 23] = [
     ("inventory", Act::Inventory, SHORT),
     ("take", Act::Take, SHORT),
     ("follow", Act::Follow, LONG),
+    ("fight", Act::Fight, LONG),
+    ("proof", Act::Proof, LONG),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,7 +117,12 @@ impl Script {
                 Act::Crouch | Act::Prone => {}
                 Act::Jump => command.jump |= on,
                 // Those are not for the rules.
-                Act::Search | Act::Inventory | Act::Take | Act::Follow => {}
+                Act::Search
+                | Act::Inventory
+                | Act::Take
+                | Act::Follow
+                | Act::Fight
+                | Act::Proof => {}
             }
         }
         command.weapon ^= changes % 2;
@@ -120,9 +131,23 @@ impl Script {
 
     /// Whether to look at whatever matters most at `step`.
     pub fn follows(&self, step: u64) -> bool {
+        self.is_down(Act::Follow, step)
+    }
+
+    /// Whether to shoot at who is in sight.
+    pub fn fights(&self, step: u64) -> bool {
+        self.is_down(Act::Fight, step)
+    }
+
+    /// Whether nothing can happen to the player.
+    pub fn is_proof(&self, step: u64) -> bool {
+        self.is_down(Act::Proof, step)
+    }
+
+    fn is_down(&self, act: Act, step: u64) -> bool {
         let on = |press: &Press| (press.from..press.until).contains(&step);
         let mut presses = self.0.iter();
-        presses.any(|press| press.act == Act::Follow && on(press))
+        presses.any(|press| press.act == act && on(press))
     }
 
     /// Whether the key for searching goes down at `step`.

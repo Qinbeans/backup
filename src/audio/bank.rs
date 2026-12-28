@@ -51,6 +51,10 @@ impl Bank {
         Ok(())
     }
 
+    pub fn has(&self, name: &str) -> bool {
+        self.sounds.contains_key(name)
+    }
+
     /// Whether there is such a sound. What a pack leaves out is silent.
     pub fn play(&self, name: &str, volume: f32) -> bool {
         self.play_from(name, volume, None)

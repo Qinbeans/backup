@@ -5,15 +5,15 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use backup_sim::protocol::MOST_ENEMIES;
 use beam::{Camera3D, Scene, Vector3};
 
 use super::scene::{self, Added, NAME, Prepared, Setup};
 use super::search::Search;
 use crate::audio;
+use crate::content::cast::Cast;
 use crate::logging::events;
 use crate::render::beams::Beams;
-use crate::render::creature::{Creature, Splashes};
+use crate::render::creature::{Creature, Flames, Splashes};
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gate;
@@ -46,13 +46,16 @@ struct Adding {
     prepared: Prepared,
     camera: Camera3D,
     shown: Shown,
-    around: Option<(Option<Sky>, Marks, Splashes, Gate)>,
+    around: Option<Around>,
     creatures: Vec<Creature>,
     hands: Option<(Hands, Beams)>,
     sounds: Option<audio::Loading>,
     /// How much there was to do.
     all: usize,
 }
+
+/// What is there beside the level.
+type Around = (Option<Sky>, Marks, Splashes, Flames, Gate);
 
 impl Loading {
     pub fn new(stage: &Stage, mut setup: Setup) -> Result<Self> {
@@ -149,7 +152,7 @@ impl Adding {
 
     /// All that can ever come, as nothing can be added later.
     fn missing(&self) -> usize {
-        let all = self.prepared.cast.as_ref().map_or(0, |_| MOST_ENEMIES);
+        let all = self.prepared.cast.as_ref().map_or(0, Cast::most);
         all - self.creatures.len()
     }
 
@@ -180,12 +183,13 @@ impl Adding {
                 Sky::new(NAME, air, camera, manager)?,
                 Marks::new(camera, shader, manager)?,
                 Splashes::new(camera, shader, manager)?,
+                Flames::new(camera, shader, manager)?,
                 Gate::new(camera, shader, manager)?,
             ));
             return Ok(());
         }
         let who = self.creatures.len();
-        if let Some(cast) = cast.as_ref().filter(|_| who < MOST_ENEMIES) {
+        if let Some(cast) = cast.as_ref().filter(|cast| who < cast.most()) {
             let npc = cast.npc(who);
             self.creatures
                 .push(Creature::new(who, npc, camera, shader, manager)?);
@@ -210,7 +214,7 @@ impl Adding {
             .sounds
             .map(|sounds| sounds.done(&kit.weapons, cast.as_ref(), air.wind));
         let sounds = sounds.transpose()?.unwrap_or_default();
-        let (sky, marks, splashes, gate) = self.around.context("nothing is around it")?;
+        let (sky, marks, splashes, flames, gate) = self.around.context("nothing is around it")?;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -218,6 +222,7 @@ impl Adding {
             sky,
             marks,
             splashes,
+            flames,
             gate,
             creatures: self.creatures,
             hands,

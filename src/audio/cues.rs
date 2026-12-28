@@ -5,7 +5,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
 use backup_sim::player::{HEARD, Mode, Stage};
-use backup_sim::protocol::{Did, Event, Pace, Snapshot, Why};
+use backup_sim::protocol::{Did, Event, Harm, Pace, Snapshot, Why};
 use backup_sim::utils::vec3::Vec3;
 
 /// Milliseconds from a shot, or a pump, until its case hits the floor.
@@ -16,12 +16,16 @@ const BREATHES: [u64; 2] = [210, 150];
 const HUMS: u32 = STEP_RATE * 6 / 5;
 /// How loud steps are for whoever sneaks.
 const SNEAKS: f32 = 0.3;
+/// How high the middle of the portal is.
+const PORTAL: Vec3 = Vec3::new(0.0, 0.96, 0.0);
+/// A gun that needs longer than this before it shoots, in steps, has to get going first.
+const SPINS_UP: u16 = STEP_RATE as u16;
+/// Steps from one roar of a flame to the next. They overlap as the hums do.
+const ROARS: u16 = 36;
 /// How loud the grunts of somebody with broken legs are, from one foot to the other, and what is
 /// left of that for whoever sneaks.
 const GRUNTS: [f32; 2] = [1.0, 0.65];
 const GRUNTS_SNEAKING: f32 = 0.4;
-/// How high mouths are.
-const MOUTH: Vec3 = Vec3::new(0.0, 1.6, 0.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -29,6 +33,8 @@ pub enum Source {
     Gun(u8),
     Cases,
     Steps,
+    /// The feet of an enemy, which may have steps of its own.
+    EnemySteps(u8),
     /// The player's own voice.
     Own,
     /// The voice of an enemy, and what it hits and is hit with.
@@ -174,15 +180,11 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             cues.push(cue);
         }
     };
-    let shot = events.iter().any(|event| {
-        let did = |did: &Did| *did == Did::Fired;
-        matches!(event, Event::Enemy { did: how, .. } if did(how))
-    });
     let mouth = |who: u8| {
         let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
-        enemy.map(|enemy| enemy.position + MOUTH)
+        enemy.map(|enemy| enemy.position + Vec3::new(0.0, enemy.kind().eyes, 0.0))
     };
-    let portal = now.portal.map(|portal| portal.position + MOUTH * 0.6);
+    let portal = now.portal.map(|portal| portal.position + PORTAL);
     for event in events {
         match *event {
             Event::Enemy { who, at, did } => {
@@ -193,22 +195,32 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                 }
                 let (source, name) = match did {
                     Did::Noticed => (Source::Enemy(who), "notice"),
-                    Did::Stepped { surface } => (Source::Steps, walk(surface, runs)),
+                    Did::Stepped { surface } => (Source::EnemySteps(who), walk(surface, runs)),
                     Did::WoundUp => {
                         let shoots = enemy.is_some_and(|e| e.kind().attack.hits.is_some());
-                        // Whoever aims holds their breath.
-                        if shoots {
-                            continue;
+                        let is_slow = enemy.is_some_and(|e| e.kind().attack.wind_up > SPINS_UP);
+                        match (shoots, is_slow) {
+                            (false, _) => (Source::Enemy(who), "wind_up"),
+                            (true, true) => (Source::Enemy(who), "spin_up"),
+                            // Whoever aims holds their breath.
+                            (true, false) => continue,
                         }
-                        (Source::Enemy(who), "wind_up")
                     }
                     Did::Swung => (Source::Enemy(who), "swing"),
                     Did::Fired => (Source::EnemyGun(who), "fire"),
+                    // Heard for as long as it burns, below.
+                    Did::Sprayed => (Source::Enemy(who), "light"),
+                    Did::Braced => (Source::Enemy(who), "brace"),
+                    // His feet are heard.
+                    Did::Charged => continue,
+                    Did::Crashed => (Source::Enemy(who), "crash"),
                     Did::Died => (Source::Enemy(who), "die"),
                 };
                 add(source, name, Some(at));
             }
-            Event::Wounded { who, wound, .. } => {
+            Event::Wounded {
+                who, wound, weak, ..
+            } => {
                 let source = Source::Enemy(who);
                 if wound.stopped > 0 {
                     add(source, "clank", mouth(who));
@@ -216,12 +228,20 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
                 if wound.damage > 0 {
                     add(source, "flesh", mouth(who));
                 }
+                if weak {
+                    add(source, "weak", mouth(who));
+                }
                 if wound.damage > 0 && !wound.killed {
                     add(source, "hurt", mouth(who));
                 }
             }
-            Event::Hurt { .. } => {
-                add(Source::Enemy(0), if shot { "flesh" } else { "hit" }, None);
+            Event::Hurt { who, how, .. } => {
+                let name = match how {
+                    Harm::Blow => "hit",
+                    Harm::Shot => "flesh",
+                    Harm::Fire => "burn",
+                };
+                add(Source::Enemy(who), name, None);
             }
             Event::PortalOpened => add(Source::Portal, "open", portal),
             Event::Escaped => add(Source::Portal, "through", None),
@@ -233,6 +253,9 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
         let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
             continue;
         };
+        if enemy.mood == Mood::Spraying && enemy.since % ROARS == 0 {
+            add(Source::Enemy(who), "roar", mouth(who));
+        }
         if enemy.heaves() {
             if enemy.injuries.heaving.begins() {
                 add(Source::Enemy(who), "heave", mouth(who));
@@ -771,7 +794,7 @@ mod tests {
                         cast.npc(who.into()).gun().unwrap().unwrap().folder
                     )
                 }
-                Source::Steps => "sounds/steps".into(),
+                Source::EnemySteps(_) => "sounds/steps".into(),
                 Source::Portal => "sounds/portal".into(),
                 Source::Own => "sounds/injuries".into(),
                 source => panic!("{source:?}"),

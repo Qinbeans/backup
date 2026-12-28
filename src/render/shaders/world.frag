@@ -41,12 +41,17 @@ void main() {
     // Things made of voxels have no texture, and their colours are in the light.
     vec3 paint = texel == vec3(1.0) ? light.rgb : texel;
     vec3 plain = texel;
+    // In the dark their colours are dark as well, but not what a fire beside them shows.
+    float bright = max(max(light.r, light.g), max(light.b, 0.3));
+    vec3 own = texel == vec3(1.0) ? light.rgb / bright : texel;
     // Cars stand still, and are lit like the walls. Alpha says how much of that is in their colours.
     if (light.a > 0.4 && light.a < 0.97) {
         paint = min(light.rgb * colDiffuse.rgb * 2.0 / ((light.a - 0.5) / 0.22), vec3(1.0));
         plain = paint;
+        own = paint;
     }
-    vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * (fire + glow) + paint * torch();
+    vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * fire + own * glow + paint * torch();
+    if (colDiffuse.a < 0.99) lit = (0.6 + 0.4 * light.rgb) * colDiffuse.rgb * 2.0; // it shines by itself
     lit = min(lit, vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
     // It lies low, and what is near by is seen through it.

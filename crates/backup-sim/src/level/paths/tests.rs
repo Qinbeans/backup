@@ -167,3 +167,21 @@ fn nobody_is_sent_through_a_tree() {
         from = end;
     }
 }
+
+/// A wall with a gap below it, as high as a block.
+#[test]
+fn who_is_low_goes_under_what_others_cannot() {
+    let mut level = Level::filled([20, 8, 10], Block::Air);
+    level.fill([10, 1, 0], [11, 8, 10], Block::Concrete);
+    let (from, to) = (Vec3::new(2.0, 0.0, 2.5), Vec3::new(8.0, 0.0, 2.5));
+    let low = Body {
+        half_width: 0.36,
+        height: 0.48,
+    };
+    for (body, gets_there) in [(BODY, false), (low, true)] {
+        let mut paths = Paths::new(&level, body);
+        let next = paths.next(&level, from, to);
+        let on = next.is_some_and(|next| next.x > 5.0 && next.y == 0.0);
+        assert_eq!(on, gets_there, "{next:?}");
+    }
+}

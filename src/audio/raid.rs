@@ -153,12 +153,14 @@ impl Sounds {
         for npc in cast.iter().flat_map(|cast| &cast.npcs) {
             let gun = npc.gun()?;
             let own = gun.as_ref().map(loud).transpose()?;
-            let gun = match gun {
-                Some(gun) => bank(&pack.join(gun.folder).join("sounds"))?,
-                None => Bank::default(),
+            // What shoots without a gun of the pack has the sound of that beside its own.
+            let folder = match gun {
+                Some(gun) => Some(pack.join(gun.folder).join("sounds")),
+                None => npc.shoots().then(|| pack.join(npc.sounds())),
             };
+            let gun = folder.map(|folder| bank(&folder)).transpose()?;
             let voice = bank(&pack.join(npc.sounds()))?;
-            voices.push((voice, gun, own.unwrap_or(1.0)));
+            voices.push((voice, gun.unwrap_or_default(), own.unwrap_or(1.0)));
         }
         let gusts = match wind > 0.0 {
             true => bank(&pack.join("sounds/wind"))?,
@@ -238,6 +240,10 @@ impl Sounds {
                 Source::Gun(weapon) => &self.guns[usize::from(weapon)].bank,
                 Source::Cases => &self.cases,
                 Source::Steps => &self.steps,
+                Source::EnemySteps(who) => match voices(who) {
+                    Some((voice, ..)) if voice.has("step") => voice,
+                    _ => &self.steps,
+                },
                 Source::Portal => &self.portal,
                 Source::Own => &self.injuries,
                 Source::Enemy(who) => match voices(who) {
@@ -263,11 +269,13 @@ impl Sounds {
             };
             let volume = volume * cue.loud;
             let from = cue.at.map(|at| from_here(ears, yaw, at));
+            let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");
+            let name = if is_own { "step" } else { cue.name };
             let is_voice = matches!(cue.source, Source::Enemy(_));
-            let played = bank.play_from(cue.name, volume, from)
-                || (is_voice && self.injuries.play_from(cue.name, volume, from));
+            let played = bank.play_from(name, volume, from)
+                || (is_voice && self.injuries.play_from(name, volume, from));
             if played {
-                tracing::debug!(event = events::SOUND_PLAYED, sound = cue.name);
+                tracing::debug!(event = events::SOUND_PLAYED, sound = name);
             }
         }
     }

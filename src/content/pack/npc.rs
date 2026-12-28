@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{self, HitBox, HitBoxes, Kind};
+use backup_sim::enemies::{self, Charge, Guard, HitBox, HitBoxes, Kind, Spray};
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
 use backup_sim::utils::angle::Turn;
@@ -11,7 +11,7 @@ use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::item::Limb;
+use super::item::{Level, Limb};
 use super::{Item, Protection, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
@@ -44,6 +44,21 @@ pub struct Npc {
     health: BTreeMap<Limb, u16>,
     /// The parts of the model that belong to each limb.
     limbs: BTreeMap<Limb, Vec<String>>,
+    /// Others that are only seen, and that nothing hits.
+    #[serde(default)]
+    shown: Vec<String>,
+    /// Those of the limbs that are plate, which does not wear.
+    #[serde(default)]
+    guards: BTreeMap<String, Plate>,
+    /// Those that are a weak point, and how many times as much a hit there does.
+    #[serde(default)]
+    weak: BTreeMap<String, u8>,
+    /// As much damage in one step stops it for a moment.
+    #[serde(default)]
+    flinches: u16,
+    /// And as much makes it stagger, whatever it was about to do.
+    #[serde(default = "staggers")]
+    staggers: u16,
     #[serde(default)]
     wears: Vec<Carried>,
     equipped: Option<Carried>,
@@ -84,6 +99,24 @@ fn plain() -> [f32; 3] {
     [1.0; 3]
 }
 
+fn staggers() -> u16 {
+    Kind::STAGGERS
+}
+
+fn strides() -> [f32; 2] {
+    Kind::STRIDES
+}
+
+/// What stands in front of a part for good.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plate {
+    /// How much of the damage it takes, in percent.
+    stops: u8,
+    /// What does not pierce that is stopped so far.
+    level: Level,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Moves {
@@ -92,6 +125,12 @@ struct Moves {
     roams: f32,
     hunts: f32,
     turns_per_second: f32,
+    /// Metres from one footstep to the next in the clips `walk` and `run`.
+    #[serde(default = "strides")]
+    strides: [f32; 2],
+    /// How far to either side it swerves when it is after somebody, in degrees.
+    #[serde(default)]
+    weaves: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -113,6 +152,9 @@ struct Attack {
     wind_up_ms: u32,
     recover_ms: u32,
     damage: u16,
+    /// Where its blows or its fire land: how often on each limb, beside the others.
+    #[serde(default)]
+    limbs: BTreeMap<Limb, u8>,
     /// What its blows or shots get through armour with.
     penetration: u8,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
@@ -122,6 +164,47 @@ struct Attack {
     shots: u8,
     #[serde(default)]
     between_ms: u32,
+    /// If it sprays fire.
+    sprays: Option<Sprays>,
+    /// If it runs people down as well.
+    charges: Option<Charges>,
+}
+
+/// Running somebody down.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Charges {
+    /// How near and how far away somebody is whom it does this to.
+    from: f32,
+    to: f32,
+    /// In metres a second, and metres from one footstep to the next in the clip `charge`.
+    speed: f32,
+    stride: f32,
+    /// How long it braces before that, and how long it runs at most.
+    wind_up_ms: u32,
+    lasts_ms: u32,
+    /// How fast it can turn meanwhile.
+    turns_per_second: f32,
+    damage: u16,
+    /// How long it is dazed if it runs into a wall, and how long until it does this again.
+    dazed_ms: u32,
+    every_ms: u32,
+}
+
+/// Fire that it sprays. The damage of the attack is that of each time it burns somebody, and the
+/// reach how near it goes before it begins.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sprays {
+    /// How far the fire gets.
+    reach: f32,
+    /// How long it goes on, and how often it burns whoever stands in it.
+    lasts_ms: u32,
+    every_ms: u32,
+    /// How far to each side it gets, in degrees.
+    degrees: f32,
+    /// How fast it can turn meanwhile.
+    turns_per_second: f32,
 }
 
 fn one() -> u8 {
@@ -193,6 +276,8 @@ impl Npc {
                 roams,
                 hunts,
                 turns_per_second,
+                strides: [walks, runs],
+                weaves,
             } = npc.moves;
             let Senses {
                 eyes, sees, hears, ..
@@ -204,6 +289,7 @@ impl Npc {
                 ("moves.roams", roams, 10.0),
                 ("moves.hunts", hunts, 10.0),
                 ("moves.turns_per_second", turns_per_second, 3600.0),
+                ("moves.strides", walks.min(runs), 5.0),
                 ("senses.eyes", eyes, height),
                 ("senses.sees", sees, 100.0),
                 ("senses.hears", hears, 100.0),
@@ -228,6 +314,46 @@ impl Npc {
             for ms in [wind_up_ms, recover_ms, between_ms, npc.senses.startled_ms] {
                 ensure!(ms <= 60_000, "{ms} ms is too long");
             }
+            ensure!(
+                (0.0..=80.0).contains(&weaves),
+                "moves.weaves is {weaves}, and has to be up to 80"
+            );
+            for part in npc.guards.keys().chain(npc.weak.keys()) {
+                let is_limb = npc.limbs.values().flatten().any(|limb| limb == part);
+                ensure!(is_limb, "guards, weak: {part} is in no limb");
+            }
+            let is_plate = |plate: &Plate| plate.stops <= 100;
+            ensure!(npc.guards.values().all(is_plate), "guards: stops");
+            ensure!(npc.weak.values().all(|times| *times > 0), "weak: 0 times");
+            if let Some(sprays) = npc.attack.sprays {
+                ensure!(npc.attack.hits.is_none(), "attack: it shoots or it sprays");
+                for (field, value, most) in [
+                    ("reach", sprays.reach, 40.0),
+                    ("degrees", sprays.degrees, 80.0),
+                    ("turns_per_second", sprays.turns_per_second, 3600.0),
+                    ("lasts_ms", sprays.lasts_ms as f32, 60_000.0),
+                    ("every_ms", sprays.every_ms as f32, 60_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "attack.sprays.{field} is {value}, up to {most}");
+                }
+            }
+            if let Some(charges) = npc.attack.charges {
+                for (field, value, most) in [
+                    ("from", charges.from, charges.to),
+                    ("to", charges.to, 40.0),
+                    ("speed", charges.speed, 10.0),
+                    ("stride", charges.stride, 5.0),
+                    ("turns_per_second", charges.turns_per_second, 3600.0),
+                    ("wind_up_ms", charges.wind_up_ms as f32, 60_000.0),
+                    ("lasts_ms", charges.lasts_ms as f32, 60_000.0),
+                    ("dazed_ms", charges.dazed_ms as f32, 60_000.0),
+                    ("every_ms", charges.every_ms as f32, 60_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "attack.charges.{field} is {value}, up to {most}");
+                }
+            }
             Ok(())
         };
         check().with_context(|| format!("{} is broken", path.display()))?;
@@ -246,6 +372,18 @@ impl Npc {
         self.things().filter(move |thing| thing.is_there(&mut rng))
     }
 
+    pub fn shoots(&self) -> bool {
+        self.attack.hits.is_some()
+    }
+
+    pub fn sprays(&self) -> bool {
+        self.attack.sprays.is_some()
+    }
+
+    pub fn charges(&self) -> bool {
+        self.attack.charges.is_some()
+    }
+
     /// The gun in its hand, if that is one, with what is on it.
     pub fn gun(&self) -> Result<Option<Gun>> {
         let Some(Carried { item, fitted, .. }) = &self.equipped else {
@@ -256,7 +394,7 @@ impl Npc {
 
     /// Whether a part of the model is there: those of its limbs, and what it has.
     pub fn shows(&self, part: &str) -> bool {
-        let mut limbs = self.limbs.values().flatten();
+        let mut limbs = self.limbs.values().flatten().chain(&self.shown);
         limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
     }
 
@@ -347,16 +485,24 @@ impl Npc {
                 let place = |i: usize, n: i32| (n as f32 - feet[i]) * self.voxel;
                 let corner =
                     |n: [i32; 3]| Vec3::new(place(0, n[0]), place(1, n[1]), place(2, n[2]));
+                let high = std::array::from_fn(|i| piece.at[i] + size[i]);
                 boxes.push(HitBox {
-                    limb: limb.rules(),
-                    low: corner(piece.at),
-                    high: corner(std::array::from_fn(|i| piece.at[i] + size[i])),
+                    guard: self.guards.get(part).map(|plate| Guard {
+                        stops: plate.stops,
+                        rating: plate.level.rating(),
+                    }),
+                    times: self.weak.get(part).copied().unwrap_or(1),
+                    ..HitBox::new(limb.rules(), corner(piece.at), corner(high))
                 });
             }
         }
         ensure!(boxes.len() <= HitBoxes::MOST, "limbs: too many parts");
         let health = [Limb::Head, Limb::Torso, Limb::Arms, Limb::Legs];
-        let turns = self.moves.turns_per_second / STEP_RATE as f32;
+        let turns = |a_second: f32| Turn::from_degrees(a_second / STEP_RATE as f32).0;
+        let limbs = match self.attack.limbs.is_empty() {
+            true => enemies::Attack::LIMBS,
+            false => health.map(|limb| self.attack.limbs.get(&limb).copied().unwrap_or(0)),
+        };
         let Protection { armour, plates } = self.protection()?;
         Ok(Kind {
             body: Body {
@@ -368,7 +514,11 @@ impl Npc {
             health: Health::new(health.map(|limb| self.health[&limb]), armour).with_plates(plates),
             roams: self.moves.roams,
             hunts: self.moves.hunts,
-            turns: Turn::from_degrees(turns).0,
+            turns: turns(self.moves.turns_per_second),
+            strides: self.moves.strides,
+            weaves: Turn::from_degrees(self.moves.weaves).0,
+            flinches: self.flinches,
+            staggers: self.staggers,
             sees: self.senses.sees,
             hears: self.senses.hears,
             tracks: self.senses.tracks,
@@ -378,10 +528,30 @@ impl Npc {
                 wind_up: steps(self.attack.wind_up_ms),
                 recover: steps(self.attack.recover_ms),
                 damage: self.attack.damage,
+                limbs,
                 penetration: self.attack.penetration,
                 hits: self.attack.hits,
                 shots: self.attack.shots,
                 between: steps(self.attack.between_ms),
+                spray: self.attack.sprays.map(|sprays| Spray {
+                    reach: sprays.reach,
+                    lasts: steps(sprays.lasts_ms),
+                    every: steps(sprays.every_ms),
+                    wide: sprays.degrees.to_radians().cos(),
+                    turns: turns(sprays.turns_per_second),
+                }),
+                charge: self.attack.charges.map(|charges| Charge {
+                    from: charges.from,
+                    to: charges.to,
+                    speed: charges.speed,
+                    stride: charges.stride,
+                    wind_up: steps(charges.wind_up_ms),
+                    lasts: steps(charges.lasts_ms),
+                    turns: turns(charges.turns_per_second),
+                    damage: charges.damage,
+                    dazed: steps(charges.dazed_ms),
+                    every: steps(charges.every_ms),
+                }),
             },
         })
     }

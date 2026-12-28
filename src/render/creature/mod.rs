@@ -1,10 +1,12 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod flames;
 mod hands;
 mod injuries;
 mod pose;
 mod splashes;
 
+use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
@@ -21,6 +23,7 @@ use super::view::vector;
 use crate::content::models::{Placed, Shape};
 use crate::content::pack::{HELD, Npc, Weapon};
 use crate::utils::rotation::Rotation;
+pub use flames::Flames;
 use hands::Hand;
 pub use splashes::Splashes;
 
@@ -60,6 +63,12 @@ pub struct Creature {
     feet: Vec3,
     parts: Vec<Part>,
     held: Option<Held>,
+    /// What fire comes out of: the piece that it is on, and where, in voxels of the whole. And
+    /// where that was when it was last shown, in metres.
+    nozzle: Option<(usize, Vec3)>,
+    /// If it shoots with something that is a part of its model.
+    flash: Option<Flash>,
+    nozzle_at: Cell<Option<Vec3>>,
     hands: Vec<Hand>,
     /// How it throws back red, green and blue.
     tint: [f32; 3],
@@ -81,7 +90,7 @@ impl Creature {
         manager: &Manager,
     ) -> Result<Self> {
         let shape = npc.shape()?;
-        pose::check(&shape)?;
+        pose::check(&shape, npc)?;
         let feet = shape.point("feet").context("the model has no feet")?;
         let covers = npc.covers()?;
         // Many of them have the same meshes.
@@ -140,7 +149,14 @@ impl Creature {
         let hands = hands.into_iter();
         let hands = hands.map(|(pose, piece, at)| Hand::new(npc, pose, piece, at, &add));
         let hands = hands.collect::<Result<_>>()?;
+        let nozzle = shape.point("nozzle").zip(shape.piece_with("nozzle"));
+        let is_own = nozzle.is_some() && npc.shoots() && npc.gun()?.is_none();
+        let name = format!("enemy {who}");
+        let flash = is_own.then(|| Flash::new(&name, FIRE, camera, shader, manager));
         Ok(Self {
+            nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
+            nozzle_at: Cell::new(None),
+            flash: flash.transpose()?,
             hands,
             voxel: npc.voxel,
             feet: Vec3::new(feet[0], feet[1], feet[2]),
@@ -156,13 +172,13 @@ impl Creature {
 
     pub fn follow(&mut self, did: Did) {
         match did {
-            Did::Swung => self.has_struck = true,
+            Did::Swung | Did::Sprayed => self.has_struck = true,
             Did::Fired => {
                 self.has_struck = true;
                 self.shots += 1;
             }
-            Did::WoundUp => self.has_struck = false,
-            Did::Noticed | Did::Stepped { .. } | Did::Died => {}
+            Did::WoundUp | Did::Braced => self.has_struck = false,
+            Did::Noticed | Did::Stepped { .. } | Did::Charged | Did::Crashed | Did::Died => {}
         }
     }
 
@@ -181,8 +197,17 @@ impl Creature {
         self.leave();
     }
 
+    /// Where its fire comes out, if it is seen and has any.
+    pub fn nozzle(&self) -> Option<Vec3> {
+        self.nozzle_at.get()
+    }
+
     /// Draw nothing of it, until it is shown again as it was.
     pub fn leave(&self) {
+        self.nozzle_at.set(None);
+        if let Some(flash) = &self.flash {
+            flash.hide();
+        }
         let held = self.held.iter();
         let held = held.inspect(|held| held.flash.hide());
         let guns = held.flat_map(|held| &held.meshes);
@@ -237,6 +262,16 @@ impl Creature {
             let name = &self.shape.pieces[part.piece].name;
             let is_there = part.covers.is_none_or(holds) && !self.bare.contains(name);
             part.mesh.set_active(is_there);
+        }
+        self.nozzle_at.set(self.nozzle.map(|(piece, nozzle)| {
+            facing.turn((placed[piece].put(nozzle) - self.feet) * self.voxel) + at
+        }));
+        if let (Some(flash), Some((piece, _)), Some(at)) =
+            (&self.flash, self.nozzle, self.nozzle_at.get())
+        {
+            let fires = !now.is_dead() && now.since_shot < FLASHES;
+            let turn = placed[piece].turn.then(facing);
+            flash.show(fires.then_some(self.shots), at, turn);
         }
         for hand in &self.hands {
             let own = placed[hand.piece];

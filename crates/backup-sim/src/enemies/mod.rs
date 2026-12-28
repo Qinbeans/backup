@@ -2,23 +2,24 @@
 
 mod arriving;
 mod behaviour;
+mod charge;
 mod hit_boxes;
 mod kind;
 mod senses;
+mod spray;
 
 pub use behaviour::Mood;
 pub(crate) use behaviour::{Around, Blow};
-pub use hit_boxes::{HitBox, HitBoxes};
+pub use charge::Charge;
+pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
+pub use spray::Spray;
 
 use crate::health::{Health, Limb, Wound};
 use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
-
-/// As much damage in one step makes one stagger, whatever they were about to do.
-const STAGGERS: u16 = 40;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Enemy {
@@ -52,6 +53,8 @@ pub struct Enemy {
     /// the last one.
     pub(crate) fired: u8,
     pub since_shot: u16,
+    /// Steps until it can charge again.
+    rests: u16,
 }
 
 impl Enemy {
@@ -74,6 +77,7 @@ impl Enemy {
             flinching: 0,
             fired: 0,
             since_shot: u16::MAX,
+            rests: 0,
         }
     }
 
@@ -90,6 +94,11 @@ impl Enemy {
             mood,
             ..self
         }
+    }
+
+    /// Its place among the others.
+    pub fn number(&self) -> u8 {
+        self.number
     }
 
     pub fn kind(&self) -> &Kind {
@@ -132,13 +141,13 @@ impl Enemy {
 
     /// How far away what flies along `direction` hits it, and where. The dead are in nobody's
     /// way.
-    pub(crate) fn first_hit(&self, from: Vec3, direction: Vec3) -> Option<(f32, Limb)> {
+    pub(crate) fn first_hit(&self, from: Vec3, direction: Vec3) -> Option<(f32, &HitBox)> {
         if self.is_dead() {
             return None;
         }
         self.kind
             .boxes
-            .first_hit(self.feet(), self.facing, from, direction)
+            .first(self.feet(), self.facing, from, direction)
     }
 
     /// Step out of another one.
@@ -170,9 +179,9 @@ impl Enemy {
         self.knows = behaviour::REMEMBERS;
         if self.health.is_dead() {
             self.become_(Mood::Dead);
-        } else if damage >= STAGGERS {
+        } else if damage >= self.kind.staggers {
             self.become_(Mood::Recovering);
-        } else {
+        } else if damage >= self.kind.flinches {
             self.flinching = 8;
         }
     }
@@ -197,13 +206,16 @@ impl Enemy {
             flinching,
             fired,
             since_shot,
+            rests,
         } = self;
         let floats = [position, goal, next].into_iter();
         let floats = floats
             .flat_map(|v| [v.x, v.y, v.z])
             .chain([*lifted, *steps]);
         let small = [facing.0, *mood as u16, *since, *knows, *flinching];
-        let small = small.into_iter().chain([u16::from(*fired), *since_shot]);
+        let small = small
+            .into_iter()
+            .chain([u16::from(*fired), *since_shot, *rests]);
         floats
             .map(f32::to_bits)
             .chain(small.map(u32::from))

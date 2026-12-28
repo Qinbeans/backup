@@ -53,7 +53,8 @@ pub struct Cli {
     /// 20:fire,40:fire*30,90:reload. The first number is the step, the last how many steps it
     /// is held, and every frame is one step then. There are fire, mode, reload, check, aim,
     /// look, count, chamber, left, right, change, walk, sprint, jump, crouch, prone, search, inventory and follow, which looks at the nearest enemy
-    /// or else at the way out
+    /// or else at the way out. With fight one shoots at everybody in sight, and with proof nothing
+    /// hurts for long and magazines stay full: 1:fight*90000,1:proof*90000 plays a whole raid
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,
     /// With --start or --screen room: where an enemy is at first, as X,Z,YAW or somewhere.

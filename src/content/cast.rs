@@ -1,10 +1,10 @@
 //! Who is in a raid beside the player.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::raid::{Flood, Wave};
+use backup_sim::raid::{Flood, MOST_OF_FLOOD, Wave};
 use backup_sim::utils::rng::Rng;
 
 use super::pack::{self, Npc};
@@ -51,7 +51,9 @@ impl Cast {
         let turns = (0..first).chain(0..).map(|i| i % who.len());
         Ok(Self {
             npcs: npcs.collect::<Result<_>>()?,
-            slots: turns.take(MOST_ENEMIES).collect(),
+            slots: turns
+                .take(MOST_ENEMIES.min(first + MOST_OF_FLOOD))
+                .collect(),
             first,
             waves: Vec::new(),
             flood_every: PLAIN_EVERY,
@@ -95,10 +97,13 @@ impl Cast {
             slots.extend(who);
         }
         let first = slots.len();
-        let left = MOST_ENEMIES.checked_sub(first).filter(|left| *left > 0);
-        let left = left.with_context(|| format!("{first} enemies are too many"))?;
+        ensure!(
+            first + MOST_OF_FLOOD <= MOST_ENEMIES,
+            "{first} enemies are too many"
+        );
         let of = raid.flood.of.iter().map(&mut number);
-        slots.extend(draw(&of.collect::<Result<Vec<_>>>()?, left, &mut rng));
+        let of = of.collect::<Result<Vec<_>>>()?;
+        slots.extend(draw(&of, MOST_OF_FLOOD, &mut rng));
         ensure!(!npcs.is_empty(), "nobody is in it");
         Ok(Self {
             npcs,
@@ -108,6 +113,11 @@ impl Cast {
             flood_every: raid.flood.every_s * STEP_RATE,
             stays: raid.way_out_s * STEP_RATE,
         })
+    }
+
+    /// How many enemies there can be in all.
+    pub fn most(&self) -> usize {
+        self.slots.len()
     }
 
     /// Which of the npcs an enemy is, by its number in the rules.
@@ -148,27 +158,89 @@ impl Cast {
 mod tests {
     use super::*;
 
+    /// The first three are as they were asked for, and after them it only gets harder.
+    #[test]
+    fn a_raid_has_ten_waves_that_get_harder() {
+        for (id, first) in [
+            ("factory", [5, 2, 7]),
+            ("forest", [5, 3, 8]),
+            ("dam", [6, 5, 9]),
+        ] {
+            let raid = pack::Raid::load(id).unwrap();
+            for chance in 0..20 {
+                let cast = Cast::of_raid(&raid, 0, chance).unwrap();
+                let kinds = cast.kinds().unwrap();
+                let waves = cast.waves(&kinds);
+                assert_eq!(waves.len(), 10);
+                let counts: Vec<_> = waves.iter().map(|wave| wave.who.len()).collect();
+                assert_eq!(counts[..3], first);
+                assert_eq!(cast.first, counts.iter().sum::<usize>());
+                assert!(waves.iter().all(|wave| wave.lasts == 300 * STEP_RATE));
+                assert_eq!(cast.stays, 60 * STEP_RATE);
+                assert_eq!(cast.flood(&kinds).who.len(), MOST_OF_FLOOD);
+                // How many come, how many of them at once, and how fast after each other.
+                for number in 3..9 {
+                    let (one, next) = (&waves[number], &waves[number + 1]);
+                    assert!(next.every <= one.every, "{id}: wave {}", number + 2);
+                }
+                let (last, hard) = (&waves[9], [&waves[2], &waves[5], &waves[8]]);
+                assert!(last.together >= waves[8].together && last.who.len() >= counts[8]);
+                assert!(hard.windows(2).all(|two| {
+                    two[1].together > two[0].together && two[1].who.len() > two[0].who.len()
+                }));
+                // The last of them is there before the wave is half over.
+                for wave in &waves {
+                    let left = (wave.who.len() - wave.together) as u32;
+                    assert!(left * wave.every <= 90 * STEP_RATE);
+                }
+            }
+        }
+    }
+
+    /// From the fourth on there are others too, but never two new ones at once.
+    #[test]
+    fn one_new_kind_comes_at_a_time() {
+        for id in ["factory", "forest", "dam"] {
+            let raid = pack::Raid::load(id).unwrap();
+            let family = |id: &String| {
+                let name = pack::name(id).unwrap();
+                name.split('_').next().unwrap_or(name).to_owned()
+            };
+            let mut known = std::collections::BTreeSet::new();
+            for (number, wave) in raid.waves.iter().enumerate() {
+                let who: Vec<_> = wave.groups.iter().flat_map(|g| &g.of).map(family).collect();
+                let new = who
+                    .into_iter()
+                    .filter(|who| known.insert(who.clone()))
+                    .count();
+                assert!(
+                    number < 3 || new <= 1,
+                    "{id}: wave {} has {new} new ones",
+                    number + 1
+                );
+            }
+            let all = [
+                "bandit", "breaker", "crawler", "gunner", "raider", "welder", "worker",
+            ];
+            assert!(known.iter().eq(all), "{id}: {known:?}");
+        }
+    }
+
     #[test]
     fn the_factory_is_as_it_was_asked_for() {
         let raid = pack::Raid::load("factory").unwrap();
         for chance in 0..20 {
             let cast = Cast::of_raid(&raid, 0, chance).unwrap();
-            let kinds = cast.kinds().unwrap();
-            let waves = cast.waves(&kinds);
-            let counts: Vec<_> = waves.iter().map(|wave| wave.who.len()).collect();
-            assert_eq!((counts, cast.first), (vec![5, 2, 7], 14));
             let is_raider = |who: usize| cast.npc(who).id.starts_with("raider");
             let raiders: Vec<_> = (0..14).filter(|who| is_raider(*who)).collect();
             assert_eq!(raiders, [5, 6, 12, 13]);
-            assert!(waves.iter().all(|wave| wave.lasts == 300 * STEP_RATE));
-            assert_eq!(cast.stays, 60 * STEP_RATE);
-            assert_eq!(cast.flood(&kinds).who.len(), MOST_ENEMIES - 14);
             // Some of them have a pistol, and its magazines.
             let shoot = (0..5).filter(|who| cast.npc(*who).id == "bandit_b").count();
             assert!((1..=3).contains(&shoot));
         }
+        let all = Cast::of_raid(&raid, 0, 1).unwrap();
         let late = Cast::of_raid(&raid, 1, 1).unwrap();
-        assert_eq!((late.waves.len(), late.first), (2, 9));
-        assert_eq!(Cast::of_raid(&raid, 9, 1).unwrap().first, 0);
+        assert_eq!((late.waves.len(), late.first), (9, all.first - 5));
+        assert_eq!(Cast::of_raid(&raid, 99, 1).unwrap().first, 0);
     }
 }

@@ -1,0 +1,78 @@
+{
+  "_": "A boss. See bandit_a.json, crawler.json and welder.json for the rest. charges: how he runs somebody down, from as near and as far away as from and to. He braces for wind_up_ms before that, can hardly turn, and is dazed if a wall ends it.",
+  "id": "breaker_b",
+  "name": "Breaker",
+  "experience": 350,
+  "model": "breaker/breaker.rig.json",
+  "sounds": "breaker/sounds",
+  "voxel": 0.0405,
+  "inventory": [
+    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:rucksack", "loot": 60},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:medkit", "loot": 60},
+    {"item": "core:slug", "loot": 100, "count": [8, 16]},
+    {"item": "core:00_buck", "loot": 100, "count": [10, 20]},
+    {"item": "core:scrap", "loot": 100},
+    {"item": "core:scrap", "loot": 80},
+    {"item": "core:titanic_brake", "loot": 25},
+    {"item": "core:shurfire_hush", "loot": 20}
+  ],
+  "health": {
+    "head": 320,
+    "torso": 800,
+    "arms": 380,
+    "legs": 480
+  },
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso", "plate"],
+    "arms": ["arm_left", "forearm_left", "arm_right", "forearm_right"],
+    "legs": ["leg_left", "shin_left", "leg_right", "shin_right"]
+  },
+  "shown": ["muzzle", "hammer"],
+  "guards": {
+    "plate": {"level": "III", "stops": 70}
+  },
+  "flinches": 70,
+  "staggers": 240,
+  "moves": {
+    "half_width": 0.45,
+    "height": 3.45,
+    "roams": 1.0,
+    "hunts": 2.1,
+    "turns_per_second": 130,
+    "strides": [1.053, 1.337]
+  },
+  "senses": {
+    "eyes": 3.16,
+    "sees": 26,
+    "hears": 16,
+    "startled_ms": 600,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 2.7,
+    "wind_up_ms": 950,
+    "recover_ms": 950,
+    "damage": 48,
+    "limbs": {
+      "torso": 3,
+      "arms": 1,
+      "legs": 1
+    },
+    "penetration": 34,
+    "charges": {
+      "from": 5,
+      "to": 16,
+      "speed": 6.6,
+      "stride": 1.782,
+      "wind_up_ms": 1000,
+      "lasts_ms": 2600,
+      "turns_per_second": 9,
+      "damage": 60,
+      "dazed_ms": 2400,
+      "every_ms": 7000
+    }
+  }
+}

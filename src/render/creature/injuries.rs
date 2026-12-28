@@ -36,11 +36,17 @@ pub fn show(shape: &Shape, injuries: &Injuries, moved: &mut [Placed]) {
         if name == TORSO {
             moved.turn = Rotation::about(0, -bent).then(moved.turn);
         }
+        // Whoever goes on hands and feet has the arms on something else, and the hands stay down.
+        let is_on_it = piece
+            .parent
+            .is_some_and(|parent| shape.pieces[parent].name == TORSO);
         if ARMS.contains(&name) {
             moved.turn = moved.turn.then(shakes);
+        }
+        if ARMS.contains(&name) && is_on_it {
             moved.by += shoulders;
         }
-        if ARMS.contains(&name) || OTHERS.contains(&name) {
+        if is_on_it && (ARMS.contains(&name) || OTHERS.contains(&name)) {
             moved.turn = moved.turn.then(Rotation::about(0, bent));
         }
     }

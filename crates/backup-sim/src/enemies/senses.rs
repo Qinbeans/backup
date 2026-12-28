@@ -23,7 +23,7 @@ impl Enemy {
     }
 
     /// The direction it faces.
-    pub(super) fn ahead(&self) -> Vec3 {
+    pub fn ahead(&self) -> Vec3 {
         let (sin, cos) = self.facing.sin_cos();
         Vec3::new(sin, 0.0, -cos)
     }
