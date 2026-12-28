@@ -2,7 +2,11 @@
 //! are played for every gun, a frame for every step, and what is shown is compared from
 //! frame to frame.
 
+use std::collections::BTreeSet;
+
 use backup_sim::STEP;
+use backup_sim::health::{Limb, Medicine};
+use backup_sim::injuries::Sway;
 use backup_sim::level::rooms::test_room;
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
@@ -26,11 +30,17 @@ const MOVES: f32 = 0.08;
 /// Steps after which any gun is out.
 const DRAWN: u16 = 60;
 
+const MEDKIT: Medicine = Medicine {
+    heals: 500,
+    mends: true,
+    takes: 30,
+};
+
 /// What is held down, from this step on.
 type Then = (u16, fn(&mut Command));
 
 /// Every change from one movement to another that a player can make.
-const PLAYED: [(&str, &[Then]); 18] = [
+const PLAYED: [(&str, &[Then]); 22] = [
     (
         "ran up to a wall, reloaded there, aimed and turned around",
         &[
@@ -135,6 +145,31 @@ const PLAYED: [(&str, &[Then]); 18] = [
         &[(20, look), (22, nothing), (60, other), (170, nothing)],
     ),
     ("checked", &[(20, reload), (50, nothing), (190, nothing)]),
+    ("counted", &[(20, count), (22, nothing), (220, nothing)]),
+    ("chamber", &[(20, chamber), (22, nothing), (150, nothing)]),
+    (
+        "chamber, then counted, then aimed",
+        &[
+            (20, chamber),
+            (22, nothing),
+            (60, count),
+            (62, nothing),
+            (100, chamber),
+            (102, nothing),
+            (140, aim),
+            (190, nothing),
+        ],
+    ),
+    (
+        "chamber, then fired",
+        &[
+            (20, chamber),
+            (22, nothing),
+            (55, fire),
+            (57, nothing),
+            (130, nothing),
+        ],
+    ),
     (
         "checked, then aimed",
         &[
@@ -210,6 +245,12 @@ fn mode(command: &mut Command) {
 fn look(command: &mut Command) {
     command.look_over = true;
 }
+fn count(command: &mut Command) {
+    command.count = true;
+}
+fn chamber(command: &mut Command) {
+    command.chamber = true;
+}
 fn aim(command: &mut Command) {
     command.aiming = true;
 }
@@ -256,7 +297,12 @@ struct Frame {
 
 /// What is shown at every step.
 fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
-    let mut raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
+    let raid = Raid::new(test_room(1), 1, &kit(gun).rules().unwrap());
+    played_in(raid, plan, played, None)
+}
+
+/// The same in a raid that has begun, with a medkit used at this step.
+fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>) -> Vec<Frame> {
     let mut carries = [Carry::default(), Carry::default()];
     // It has to be out first.
     for _ in 0..DRAWN {
@@ -271,12 +317,16 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
         if let Some((_, press)) = held {
             press(&mut command);
         }
+        if treated == Some(step) {
+            assert!(raid.treat(MEDKIT));
+        }
         for event in raid.step(&command) {
             if let Event::Fired { last, .. } = event {
                 fired = Some((step, last));
             }
         }
-        let hands = raid.snapshot().player.hands;
+        let player = raid.snapshot().player;
+        let (hands, heaving) = (player.hands, player.injuries.heaving);
         let doing = hands.doing();
         let doing = doing.map(|d| (d.stage, f32::from(d.done) / f32::from(d.takes)));
         let since = fired.map(|(at, last)| (step - at, last));
@@ -290,6 +340,8 @@ fn play(gun: &kit::Gun, plan: &Plan, played: &[Then]) -> Vec<Frame> {
             aiming: hands.aimed() > before.aimed(),
             walked: 0.0,
             swing: 0.0,
+            heaved: heaving.risen() * heaving.much(),
+            trembles: player.trembles(),
             thrown: hands.recoiling(),
             above: hands.above(),
             doing,
@@ -327,6 +379,39 @@ fn no_part_jumps_from_one_frame_to_the_next() {
                     compare(&plan, &before.carried, &now.carried, shot, &what);
                 }
             }
+        }
+    });
+}
+
+/// Heaving and shaking begin, go on and end as smoothly, wherever the gun is.
+#[test]
+fn a_gun_in_hurt_hands_does_not_jump_either() {
+    each_gun(|gun| {
+        let plan = Plan::new(&gun).unwrap();
+        let hurt = || {
+            let raid = Raid::new(test_room(1), 1, &kit(&gun).rules().unwrap());
+            let raid = raid.with_hurt(Limb::Torso, 10);
+            raid.with_hurt(Limb::Arms, 0)
+        };
+        let played: [&[Then]; 2] = [
+            &[(20, aim), (60, nothing), (90, aim), (300, nothing)],
+            &[(30, reload), (33, nothing), (250, fire), (330, nothing)],
+        ];
+        for (played, treated) in played.into_iter().zip([Some(120), None]) {
+            let frames = played_in(hurt(), &plan, played, treated);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{gun:?} in hurt hands, step {}", step + 1);
+                compare(&plan, &before.carried, &now.carried, shot, &what);
+            }
+            // Only at the hip does the gun move beside the view.
+            let off = |frame: &Frame| frame.now.off[0].abs() + frame.now.off[1].abs();
+            assert!(frames.iter().any(|frame| off(frame) > 1.0), "{gun:?}");
+            let at_eye = frames.iter().filter(|frame| frame.now.aimed == 1.0);
+            assert!(at_eye.map(off).all(|off| off == 0.0), "{gun:?}");
+            let last = frames.last().map(off);
+            assert!(treated.is_none() || last == Some(0.0), "{gun:?}: {last:?}");
         }
     });
 }
@@ -567,6 +652,8 @@ fn no_muzzle_goes_into_a_wall() {
                 aiming: false,
                 walked: 0.0,
                 swing: 0.0,
+                heaved: 0.0,
+                trembles: Sway::default(),
                 thrown: 0.0,
                 above: 0.0,
                 doing: None,
@@ -585,4 +672,60 @@ fn no_muzzle_goes_into_a_wall() {
         }
         assert!(nearest < 0.35, "{gun:?} came no nearer than {nearest} m");
     });
+}
+
+/// The pieces of a gun that a hand goes into.
+fn gone_into<'a>(plan: &'a Plan, carried: &Carried, hand: &Hand) -> BTreeSet<&'a str> {
+    let shape = arms::posed("bare_hands", hand.pose).unwrap();
+    let (wrist, fingers) = (shape.point("wrist").unwrap(), &shape.pieces[0].model);
+    let grip = plan.shape.point("grip").unwrap();
+    let [wide, high, long] = fingers.size();
+    let across = (0..wide).flat_map(|x| (0..high).map(move |y| (x, y)));
+    let cells = across.flat_map(|(x, y)| (0..long).map(move |z| [x, y, z]));
+    let solid: Vec<_> = cells
+        .filter(|cell| fingers.at(*cell).is_some())
+        .map(|cell| {
+            let [x, y, z] = std::array::from_fn(|i| (cell[i] as f32 + 0.5 - wrist[i]) * COARSE);
+            hand.wrist.put(Vec3::new(x, y, z))
+        })
+        .collect();
+    let pieces = plan.shape.pieces.iter().zip(&carried.placed);
+    let into = pieces.filter(|(piece, placed)| {
+        let at = in_hand(&plan.shape, carried.held, **placed);
+        Belongs::of(piece).is_seen(carried.magazine)
+            && solid.iter().any(|seen| {
+                let Vec3 { x, y, z } = at.turn.back().turn(*seen - at.by) * (1.0 / VOXEL);
+                let whole = [x + grip[0], y + grip[1], z + grip[2]];
+                let cell = std::array::from_fn(|i| whole[i].floor() as i32 - piece.at[i]);
+                piece.model.at(cell).is_some()
+            })
+    });
+    into.map(|(piece, _)| piece.name.as_str()).collect()
+}
+
+/// The left hand holds a pump as it does at rest while that goes back and forth, and does
+/// not go into the gun on the way.
+#[test]
+fn the_hand_at_a_pump_goes_with_it() {
+    let wrists = arms::wrists().unwrap();
+    for (gun, far) in [("weapons/bernard", 0.07), ("weapons/add", 0.06)] {
+        let gun = kit::Gun::new(gun);
+        let plan = Plan::new(&gun).unwrap();
+        let pump = plan.shape.piece_with("support").unwrap();
+        assert_eq!(plan.shape.pieces[pump].name, "pump");
+        let holds = plan.point("support").unwrap() + wrists[Pose::Guard as usize];
+        let mut grasp = Grasp::default();
+        let mut furthest: f32 = 0.0;
+        let frames = play(&gun, &plan, &[(5, fire), (7, nothing), (60, nothing)]);
+        for (step, Frame { carried, now, .. }) in frames.iter().enumerate() {
+            let [_, left] = grasp.follow(&plan, &wrists, carried, now, STEP).hands;
+            let on = in_hand(&plan.shape, carried.held, carried.placed[pump]);
+            let held = on.turn.back().turn(left.wrist.by - on.by);
+            assert!((held - holds).length() < 0.0001, "{gun:?}, step {step}");
+            let into = gone_into(&plan, carried, &left);
+            assert!(into.is_empty(), "{gun:?}, step {step}: {into:?}");
+            furthest = furthest.max(carried.placed[pump].by.z * VOXEL);
+        }
+        assert!((furthest - far).abs() < 0.001, "{gun:?}: {furthest}");
+    }
 }

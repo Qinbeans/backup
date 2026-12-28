@@ -165,6 +165,21 @@ Its party trick is real: twist the ring at the end of the pump, and it changes b
 semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it. In the game, B does the twist, and
 nothing jams yet.
 
+Made: what it comes with, and the parts it shares with other guns. The table after it is still a proposal.
+
+| Place | Part | Effect | Weight |
+| --- | --- | --- | --- |
+| Barrel | Bernard barrel | Needed | 900 g |
+| Pump | Bernard pump | Needed | 220 g |
+| Grip | Bernard grip, or the rubber or slim grip of the submachine gun | Needed | 130 g |
+| Trigger | Bernard trigger | Needed | 60 g |
+| Stock | Bernard stock | Without one: raised faster, kicks much more | 480 g |
+| Sight | Bernard sight, red dot or tube dot | As on the submachine gun | 30 g |
+| Side | Shell holder | Quicker reloads | 120 g |
+
+The gun without them weighs 1,480 g. The holo sight and the cheek rest do not fit it yet: its sights are so
+low that the cheek rest comes too near to the eye.
+
 | Place | Parts | What the second one does |
 | --- | --- | --- |
 | Barrel | Short / long | range ++, handling -- |
@@ -190,6 +205,21 @@ nothing jams yet.
 ## ADD (shotgun, roughly a SPAS-12)
 
 Hardly anybody makes parts for the real one, so most of these are versions the factory made.
+
+Made: what it comes with. The table after it is still a proposal.
+
+| Place | Part | Effect | Weight |
+| --- | --- | --- | --- |
+| Barrel | ADD barrel | Needed. The shield has to come off first | 950 g |
+| Shield | ADD shield | Without one: raised faster, less steady from the hip | 180 g |
+| Pump | ADD pump | Needed | 350 g |
+| Grip | ADD grip, with the trigger guard | Needed. The trigger has to come off first | 400 g |
+| Trigger | ADD trigger | Needed | 60 g |
+| Stock | ADD stock | Without one: raised faster, kicks more | 520 g |
+| Side | Shell holder | Quicker reloads | 120 g |
+
+The gun without them weighs 1,740 g. Its rear sight is part of it. On semi the pump is locked a little
+further ahead, as on the real one.
 
 | Place | Parts | What the second one does |
 | --- | --- | --- |

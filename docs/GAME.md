@@ -60,7 +60,11 @@ to 10.
 - **Guns kick and punish spraying.** Past close range you must aim down the sights: iron
   ones, or a red dot if you have found and fitted one. Recoil climbs and must be pulled down by hand.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
-  pocket half empty. Hold R to check it: the answer is "about half", not "14".
+  pocket half empty. Hold R to check it: the answer is "about half", not "14". Control and R
+  counts them, "14 of 15", and takes half as long again. Control and T turns the port up, draws
+  the slide or the bolt back halfway and names the round in the chamber, which matters once
+  magazines are mixed. Control does not make one crouch then. Any of these looks follows
+  another at once, and is broken off like the next one.
   T looks the gun over, one side and then the other. A long one changes hands on the way, so
   that the hand at the grip is always on its own side, and back again; a pistol stays in the
   right one. Aiming or firing breaks off either one
@@ -267,16 +271,27 @@ Pockets hold magazines and rounds first when things are picked up, and guns are 
 
 Tarkov's idea with less bookkeeping: head, torso, arms and legs.
 
-In a raid an outline of your body at the top left shows it: every limb goes from green over yellow and
-orange to red with what it has left, is dark when that is nothing, and lights up when it is hit.
+In a raid an outline of your body at the top left shows it: every limb goes from green over yellow to
+orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
+left, and lights up when it is hit.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
-| Head | Kills quickly | A helmet, once |
-| Torso | The main health | Medkit |
-| Arms | Aim sways, reloads are slower | Splint |
-| Legs | Limping, no sprint | Splint |
-| Bleeding, anywhere | Health drains, leaves a trail | Bandage |
+| Head black | Death | A helmet, before |
+| Torso red | Heaving: laboured breath that is heard, and the view and the gun go up and down with it, by 1.2 degrees in all | Bandage or medkit |
+| Torso black | Death | A vest, before |
+| Arms black | The sights shake, by 0.7 degrees on average and 1.6 at most, and 1.6 times as much at the hip | Medkit, later a splint |
+| Legs black | Walking at 55% of the usual speed, no sprint and no jump, and a grunt at every step, which enemies hear half as far again as the step. Crawling is as fast as ever | Medkit, later a splint |
+| Bleeding, anywhere (later) | Health drains, leaves a trail | Bandage |
+
+Shots always go where the sights point, so whoever waits for the right moment still hits. Crouching and
+above all lying down steadies both. It all ends within a second once medicine has helped. A quarter is one
+number in the rules, `Health::WEAK`, and the outline is red by the same one.
+
+**Enemies suffer the same.** With a red torso they bend over and heave, are heard doing so, and hit a
+quarter less often. With black legs they go at 40% of their speed and grunt at every step, which tells
+where they are. With black arms their arms tremble: only 35 of 100 shots that would have hit still do, and
+the others go further aside; a third of their blows miss, and the rest do half the damage.
 
 ## Look
 
@@ -511,8 +526,7 @@ flowchart LR
 
 - **Guns come with stock parts**, which can be taken off, sold and replaced, and others only add something,
   such as a sight or a grip under the handguard. Decided: without a part that it needs, a gun lies on
-  red, says what is missing and cannot be fired. The Bernard and the ADD are in one piece until
-  their models are taken apart.
+  red, says what is missing and cannot be fired.
 - **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
@@ -525,7 +539,7 @@ flowchart LR
 - **Parts are loot**, found in raids and lost with the gun when you die, unless insured.
 - **Simple swaps, such as the red dot, need no workshop.** They are done in the stash.
 - **Spare shells on a shotgun are an attachment**, decided by Ryan. A shotgun starts without
-  them. The holder goes on the `side` point, fits both shotguns, and gives quicker reloads for
+  them. The holder goes on the `side` point, fits the Bernard and the ADD, and gives quicker reloads for
   a little more weight.
 - **Shotguns stay about equal in power.** Parts change their character, not the damage of a shell.
 
@@ -574,7 +588,7 @@ smoothly: only firing and characters step.
   until one puts gloves on, which are bought or taken from others, and then one sees those. The
   hands of bandits and raiders are the same ones, and bare once somebody has taken their gloves.
 - **Animation shows information.** A slide locked back means empty. A Crawler's wind-up is
-  the warning. A limp shows which leg to finish.
+  the warning. A limp shows which leg to finish, and whoever is bent over and heaves is nearly dead.
 - **The rules own the timing, not the clips.** A reload takes as long as its data says, and
   its clip is stretched to fit, so the rules need no animation and nothing can be
   skipped by a broken clip.

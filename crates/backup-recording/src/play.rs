@@ -82,7 +82,8 @@ fn read_ways(ways: u8, command: &mut Command) -> Result<(), Wrong> {
     Ok(())
 }
 
-fn keys(command: &Command) -> u8 {
+/// Every key that is held, as one bit each.
+fn keys(command: &Command) -> u16 {
     let Command {
         forward: _,
         right: _,
@@ -98,13 +99,20 @@ fn keys(command: &Command) -> u8 {
         reload,
         look_over,
         light,
+        count,
+        chamber,
         weapon: _,
     } = *command;
-    let all = [sprint, jump, aiming, fire, mode, reload, look_over, light];
-    (0..).zip(all).map(|(bit, on)| u8::from(on) << bit).sum()
+    let all = [
+        sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber,
+    ];
+    (0..).zip(all).map(|(bit, on)| u16::from(on) << bit).sum()
 }
 
-fn read_keys(keys: u8, command: &mut Command) {
+fn read_keys(keys: u16, command: &mut Command) -> Result<(), Wrong> {
+    if keys >= 1 << 10 {
+        return Err(Wrong::Broken("there is no such key"));
+    }
     let on = |bit: u8| keys & 1 << bit != 0;
     command.sprint = on(0);
     command.jump = on(1);
@@ -114,6 +122,9 @@ fn read_keys(keys: u8, command: &mut Command) {
     command.reload = on(5);
     command.look_over = on(6);
     command.light = on(7);
+    command.count = on(8);
+    command.chamber = on(9);
+    Ok(())
 }
 
 /// The command as it can be written down: with nothing in it that no key can do.
@@ -146,7 +157,7 @@ pub fn write_step(to: &mut Vec<u8>, before: &Command, now: &Command) {
         to.push(ways(now));
     }
     if what & KEYS != 0 {
-        to.push(keys(now));
+        number(to, u64::from(keys(now)));
     }
 }
 
@@ -269,7 +280,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
                 read_ways(from.byte()?, &mut command)?;
             }
             if changed & KEYS != 0 {
-                read_keys(from.byte()?, &mut command);
+                read_keys(from.number()?, &mut command)?;
             }
             return Ok(Entry::Step(command));
         }
@@ -323,14 +334,14 @@ mod tests {
         let mut before = Command::default();
         let mut bytes = Vec::new();
         for ways in 0..162 {
-            for keys in [0, 1, 0x80, 0xff, 0x55] {
+            for keys in [0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x3ff] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
-                    pitch: Turn(65_000 + u16::from(keys)),
+                    pitch: Turn(64_000 + keys),
                     ..Command::default()
                 };
                 read_ways(ways, &mut now).unwrap();
-                read_keys(keys, &mut now);
+                read_keys(keys, &mut now).unwrap();
                 assert_eq!(plain(&now), now);
                 bytes.clear();
                 write_step(&mut bytes, &before, &now);
@@ -338,6 +349,15 @@ mod tests {
                 assert_eq!(entry, Ok(Entry::Step(now)));
                 before = now;
             }
+        }
+    }
+
+    #[test]
+    fn there_are_no_other_keys() {
+        for keys in [1 << 10, u64::from(u16::MAX)] {
+            let mut bytes = vec![STEP | KEYS];
+            number(&mut bytes, keys);
+            assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());
         }
     }
 

@@ -52,6 +52,9 @@ def slide_back(gun, seed):
     b = Bench(0.45, seed)
     if gun == "g9":
         b.add(0, b.scrape(0.085, 2860, 12000, 150), 0.42).add(0.080, b.clack(1500, 0.022, 0.5), 1.0).add(0.084, b.rattle(0.048, 1800, 8000, 7), 0.10)
+    elif gun in ("bernard", "add"):                                            # it is back already: only its handle, drawn a little further
+        p = 1.0 if gun == "bernard" else 0.78
+        b.add(0, b.clack(1450 * p, 0.009, 0.3), 0.50).add(0.010, b.scrape(0.045, 1400, 7400, 100), 0.50).add(0.056, b.clack(900 * p, 0.020, 0.6), 1.0)
     elif gun == "saba":                                                        # a heavy bolt, pulled by its knob
         b.add(0, b.clack(1200, 0.010, 0.3), 0.45).add(0.012, b.scrape(0.120, 1300, 7200, 90), 0.52).add(0.128, b.clack(720, 0.034, 0.9), 1.0).add(0.132, b.metal(900, 5200, 0.040), 0.26).add(0.136, b.rattle(0.090, 1500, 7000, 7), 0.12)
     else:                                                                      # the SMG9's charging handle
@@ -64,6 +67,9 @@ def slide_forward(gun, seed):
     b = Bench(0.45, seed)
     if gun == "g9":
         b.add(0, b.clack(2300, 0.006, 0.15), 0.35).add(0.006, b.scrape(0.036, 3300, 12000, 200, 0.2), 0.40).add(0.026, b.metal(2500, 9000, 0.010), 0.22).add(0.044, b.clack(1250, 0.030, 0.75), 1.0).add(0.047, b.metal(1200, 6000, 0.030), 0.24)
+    elif gun in ("bernard", "add"):                                            # one hard clap, and the shell goes in on the way
+        p = 1.0 if gun == "bernard" else 0.76
+        b.add(0, b.clack(1650 * p, 0.008, 0.2), 0.3).add(0.006, b.scrape(0.054, 1450, 8600, 140, 0.2), 0.46).add(0.052, b.clack(760 * p, 0.040, 1.1), 1.0).add(0.057, b.metal(820 * p, 5200, 0.055), 0.36)
     elif gun == "saba":
         b.add(0, b.clack(1500, 0.008, 0.2), 0.3).add(0.006, b.scrape(0.062, 1500, 8400, 130, 0.2), 0.46).add(0.060, b.clack(600, 0.044, 1.15), 1.0).add(0.065, b.metal(650, 4400, 0.060), 0.36)
     else:
@@ -155,12 +161,13 @@ def case(kind, seed):
 
 
 ONCE, FEW, MANY = 1, 3, 4
+BOLT = {"slide_back": (slide_back, ONCE), "slide_forward": (slide_forward, ONCE)}
 COMMON = {"dry_fire": (dry_fire, ONCE), "trigger": (trigger, ONCE), "draw": (draw, ONCE), "look_over": (look_over, ONCE)}
 MAGAZINE = {"slide_forward": (slide_forward, ONCE), "magazine_out": (magazine_out, ONCE), "magazine_in": (magazine_in, ONCE)}
 SOUNDS = {
     "g9": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE},
     "smg9": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE, "slide_back": (slide_back, ONCE), "selector": (selector, ONCE), "stock": (stock, ONCE)},
-    "bernard": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE)},
-    "add": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE)},
+    "bernard": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE), **BOLT},
+    "add": {"fire": (fire, FEW), **COMMON, "shell_in": (shell_in, FEW), "pump": (pump, 2), "selector": (selector, ONCE), **BOLT},
     "saba": {"fire": (fire, MANY), "fire_last": (lambda g, s: fire(g, s, True), ONCE), **COMMON, **MAGAZINE, "slide_back": (slide_back, ONCE), "selector": (selector, ONCE)},
 }

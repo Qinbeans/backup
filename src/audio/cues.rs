@@ -2,10 +2,9 @@
 //! of it is tested without a window.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::Mood;
+use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::level::Surface;
-use backup_sim::player::HEARD;
-use backup_sim::player::Stage;
+use backup_sim::player::{HEARD, Mode, Stage};
 use backup_sim::protocol::{Did, Event, Pace, Snapshot, Why};
 use backup_sim::utils::vec3::Vec3;
 
@@ -17,6 +16,10 @@ const BREATHES: [u64; 2] = [210, 150];
 const HUMS: u32 = STEP_RATE * 6 / 5;
 /// How loud steps are for whoever sneaks.
 const SNEAKS: f32 = 0.3;
+/// How loud the grunts of somebody with broken legs are, from one foot to the other, and what is
+/// left of that for whoever sneaks.
+const GRUNTS: [f32; 2] = [1.0, 0.65];
+const GRUNTS_SNEAKING: f32 = 0.4;
 /// How high mouths are.
 const MOUTH: Vec3 = Vec3::new(0.0, 1.6, 0.0);
 
@@ -26,6 +29,8 @@ pub enum Source {
     Gun(u8),
     Cases,
     Steps,
+    /// The player's own voice.
+    Own,
     /// The voice of an enemy, and what it hits and is hit with.
     Enemy(u8),
     /// What an enemy shoots with.
@@ -68,6 +73,8 @@ pub struct Cues {
     waiting: Vec<(u64, Cue)>,
     /// The trigger is still back since the last shot, and clicks when it is let go.
     pulled: bool,
+    /// The next step with broken legs is on the other foot.
+    other_foot: bool,
 }
 
 fn steps(ms: u32) -> u16 {
@@ -83,21 +90,27 @@ pub struct Sounding {
     pub shells: bool,
 }
 
-/// What is heard while hands do something.
-fn during(stage: Stage, by_hand: bool) -> &'static [(&'static str, At)] {
+/// What is heard while hands do something. As semi-automatic, `stays`, a pump does not move, and the bolt
+/// is let go instead.
+fn during(stage: Stage, by_hand: bool, stays: bool) -> &'static [(&'static str, At)] {
     use At::{AfterStart, BeforeEnd};
     match stage {
         Stage::MagazineOut => &[("magazine_out", AfterStart(50))],
         Stage::MagazineIn => &[("magazine_in", BeforeEnd(132))],
         // Only those with a charging handle have the first of these.
-        Stage::SlideForward => &[
+        Stage::Pump if !stays => &[("pump", AfterStart(100))],
+        Stage::SlideForward | Stage::Pump => &[
             ("slide_back", BeforeEnd(204)),
             ("slide_forward", BeforeEnd(50)),
         ],
         Stage::Shell => &[("shell_in", BeforeEnd(128))],
-        Stage::Pump => &[("pump", AfterStart(100))],
-        Stage::Check if by_hand => &[("look_over", AfterStart(50))],
-        Stage::Check => &[
+        Stage::Check | Stage::Count | Stage::Chamber if by_hand => &[("look_over", AfterStart(50))],
+        // Drawn back, and let go of gently.
+        Stage::Chamber => &[
+            ("slide_back", AfterStart(330)),
+            ("slide_forward", BeforeEnd(290)),
+        ],
+        Stage::Check | Stage::Count => &[
             ("magazine_out", AfterStart(80)),
             ("magazine_in", BeforeEnd(200)),
         ],
@@ -172,6 +185,9 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
             Event::Enemy { who, at, did } => {
                 let enemy = now.enemies.get(usize::from(who)).and_then(Option::as_ref);
                 let runs = enemy.is_some_and(|enemy| enemy.mood == Mood::Hunting);
+                if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::limps) {
+                    add(Source::Enemy(who), "grunt", mouth(who));
+                }
                 let (source, name) = match did {
                     Did::Noticed => (Source::Enemy(who), "notice"),
                     Did::Stepped { surface } => (Source::Steps, walk(surface, runs)),
@@ -214,6 +230,12 @@ fn others(before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
         let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
             continue;
         };
+        if enemy.heaves() {
+            if enemy.injuries.heaving.begins() {
+                add(Source::Enemy(who), "heave", mouth(who));
+            }
+            continue;
+        }
         let after = !matches!(enemy.mood, Mood::Standing | Mood::Roaming);
         // Not all of them at once.
         if (now.step + u64::from(who) * 47) % BREATHES[usize::from(after)] == 60 {
@@ -249,6 +271,20 @@ impl Cues {
                     let step = Cue::here(Source::Steps, walk(surface, pace == Pace::Runs));
                     let loud = if pace == Pace::Sneaks { SNEAKS } else { 1.0 };
                     cues.push(Cue { loud, ..step });
+                    if now.player.limps() {
+                        let foot = GRUNTS[usize::from(self.other_foot)];
+                        self.other_foot = !self.other_foot;
+                        let less = if pace == Pace::Sneaks {
+                            GRUNTS_SNEAKING
+                        } else {
+                            1.0
+                        };
+                        let loud = foot * less;
+                        cues.push(Cue {
+                            loud,
+                            ..Cue::here(Source::Own, "grunt")
+                        });
+                    }
                 }
                 Event::Landed { surface, .. } => {
                     cues.push(Cue::here(Source::Steps, land(surface)));
@@ -298,8 +334,16 @@ impl Cues {
                 | Event::Bumped { .. }
                 | Event::Struck { .. }
                 | Event::Checked { .. }
+                | Event::Counted { .. }
+                | Event::ChamberSeen { .. }
                 | Event::Refused { .. } => {}
             }
+        }
+        // After the end nothing changes any more.
+        let heaving = now.player.injuries.heaving;
+        let breathes = heaving != before.player.injuries.heaving && heaving.begins();
+        if breathes && now.player.heaves() {
+            cues.push(Cue::here(Source::Own, "heave"));
         }
         if before.player.hands.out() != out && hands.loaded(out).is_some() {
             self.pulled = false;
@@ -319,7 +363,7 @@ impl Cues {
                 };
                 doing.done == at.clamp(1.min(last), last)
             };
-            let due = during(doing.stage, by_hand).iter();
+            let due = during(doing.stage, by_hand, hands.mode() == Some(Mode::Semi)).iter();
             cues.extend(due.filter(|(_, at)| is_now(at)).map(|(name, _)| gun(name)));
         }
         self.waiting.retain(|&(due, cue)| {
@@ -336,6 +380,7 @@ impl Cues {
 mod tests {
     use std::collections::BTreeSet;
 
+    use backup_sim::health::Limb;
     use backup_sim::level::rooms::test_room;
     use backup_sim::protocol::Command;
     use backup_sim::raid::Raid;
@@ -398,6 +443,8 @@ mod tests {
         mode: false,
         reload: false,
         look_over: false,
+        count: false,
+        chamber: false,
         weapon: 0,
     };
     const FIRE: Command = Command {
@@ -448,6 +495,26 @@ mod tests {
         }
     }
 
+    /// It throws its shells by itself then, and only its bolt is let go once it is loaded again.
+    #[test]
+    fn a_shotgun_on_semi_is_not_pumped() {
+        let semi = Command {
+            mode: true,
+            ..NOTHING
+        };
+        let shots = [[(FIRE, 5), (NOTHING, 40)]; 6].concat();
+        let held = [
+            vec![(NOTHING, 60), (semi, 1), (NOTHING, 40)],
+            shots,
+            vec![(RELOAD, 5), (NOTHING, 80), (RELOAD, 5), (NOTHING, 300)],
+        ];
+        let heard = names(&hear(["weapons/bernard", "weapons/add"], &held.concat()));
+        let count = |name| heard.iter().filter(|heard| **heard == name).count();
+        assert_eq!((count("fire"), count("pump")), (5, 0), "{heard:?}");
+        assert_eq!((count("slide_back"), count("slide_forward")), (1, 1));
+        assert_eq!(count("shell"), 5);
+    }
+
     #[test]
     fn an_empty_saba_throws_shells_and_is_racked() {
         let held = [
@@ -481,6 +548,16 @@ mod tests {
             (NOTHING, 100),
             held(Command {
                 look_over: true,
+                ..NOTHING
+            }),
+            (NOTHING, 160),
+            held(Command {
+                chamber: true,
+                ..NOTHING
+            }),
+            (NOTHING, 90),
+            held(Command {
+                count: true,
                 ..NOTHING
             }),
             (NOTHING, 160),
@@ -576,6 +653,83 @@ mod tests {
         assert!(!heard(Why::NoSpare));
     }
 
+    /// What the player and an enemy who are hurt like this are heard to do in ten seconds.
+    fn hurt(command: Command, own: &[(Limb, u16)], other: &[(Limb, u16)]) -> Vec<Cue> {
+        let cast = Cast::new(1, &[]).unwrap();
+        let mut raid = Raid::new(test_room(1), 4, &Kit::default().rules().unwrap());
+        raid = raid.with_enemy(cast.kinds().unwrap()[0]);
+        for (limb, left) in own {
+            raid = raid.with_hurt(*limb, *left);
+        }
+        for (limb, left) in other {
+            raid = raid.with_hurt_enemies(*limb, *left);
+        }
+        let (mut cues, mut heard) = (Cues::default(), Vec::new());
+        for step in 0..600u32 {
+            let before = raid.snapshot();
+            // To and fro, or there would soon be a wall.
+            let yaw =
+                backup_sim::utils::angle::Turn(if step / 60 % 2 == 0 { 0x4000 } else { 0xc000 });
+            let events = raid.step(&Command { yaw, ..command });
+            let now = raid.snapshot();
+            heard.extend(cues.step(&before, &now, &events, false, [Sounding::default(); 2]));
+        }
+        heard
+    }
+
+    #[test]
+    fn whoever_is_badly_hurt_is_heard() {
+        let walk = Command {
+            forward: 1,
+            ..NOTHING
+        };
+        let sneak = Command {
+            posture: backup_sim::player::Posture::Crouching,
+            ..walk
+        };
+        let of = |heard: &[Cue], name| -> Vec<Cue> {
+            let own = heard.iter().filter(|cue| cue.source == Source::Own);
+            own.filter(|cue| cue.name == name).copied().collect()
+        };
+        let legs = [(Limb::Legs, 0)];
+        let whole = hurt(walk, &[], &[]);
+        assert!(
+            !whole
+                .iter()
+                .any(|cue| matches!(cue.name, "grunt" | "heave"))
+        );
+        let limping = hurt(walk, &legs, &[]);
+        let steps = limping.iter();
+        let steps = steps.filter(|cue| cue.source == Source::Steps && cue.at.is_none());
+        let grunts = of(&limping, "grunt");
+        assert_eq!(steps.count(), grunts.len(), "one for every step");
+        assert!(grunts.len() > 5, "{}", grunts.len());
+        assert!(grunts.windows(2).all(|pair| pair[0].loud != pair[1].loud));
+        let quiet = of(&hurt(sneak, &legs, &[]), "grunt");
+        assert!(!quiet.is_empty() && quiet.iter().all(|cue| cue.loud < 0.5));
+        // A breath takes a little over two seconds, and nothing heaves with one point more.
+        let heaves = |left| of(&hurt(NOTHING, &[(Limb::Torso, left)], &[]), "heave").len();
+        assert_eq!((heaves(22), heaves(23)), (5, 0));
+        let pack = paths::core_pack().unwrap();
+        let own = files(&pack.join("sounds/injuries")).unwrap();
+        assert!(own["grunt"].len() >= 6 && own["heave"].len() >= 4);
+    }
+
+    #[test]
+    fn a_hurt_enemy_is_heard_where_it_is() {
+        let heard = hurt(NOTHING, &[], &[(Limb::Torso, 15), (Limb::Legs, 0)]);
+        for name in ["grunt", "heave"] {
+            let mut its = heard.iter().filter(|cue| cue.name == name).peekable();
+            assert!(its.peek().is_some(), "{name}");
+            assert!(its.all(|cue| cue.source == Source::Enemy(0) && cue.at.is_some()));
+        }
+        // It does not breathe twice at once.
+        assert!(!heard.iter().any(|cue| cue.name == "breathe"));
+        let voice = Cast::new(1, &[]).unwrap().npc(0).sounds();
+        let voice = files(&paths::core_pack().unwrap().join(voice)).unwrap();
+        assert!(voice.contains_key("grunt") && voice.contains_key("heave"));
+    }
+
     /// Two enemies who find a player that does nothing.
     #[test]
     fn enemies_are_heard_where_they_are_and_the_pack_has_all_of_it() {
@@ -614,6 +768,7 @@ mod tests {
                 }
                 Source::Steps => "sounds/steps".into(),
                 Source::Portal => "sounds/portal".into(),
+                Source::Own => "sounds/injuries".into(),
                 source => panic!("{source:?}"),
             };
             let found = files(&pack.join(&folder)).unwrap();

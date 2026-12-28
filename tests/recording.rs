@@ -9,6 +9,7 @@ use backup_recording::{Begin, Book, Ending, Gun, Happened, Outcome, Replay, Wron
 use backup_sim::health::Medicine;
 use backup_sim::level::rooms::test_room;
 use backup_sim::player::Weapon;
+use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
 use backup_sim::utils::rng::Rng;
 use play::{Player, armed};
@@ -54,6 +55,16 @@ fn raid(core: &Core) -> (Vec<u8>, Ending, u64) {
     for _ in 0..300 {
         player.step(None);
     }
+    // Then they look into it, and count what is left.
+    for looks in [0, 1] {
+        for step in 0..240 {
+            player.raid.step(&Command {
+                count: looks == 0 && step < 5,
+                chamber: looks == 1 && step < 5,
+                ..Command::default()
+            });
+        }
+    }
     let checksum = player.raid.snapshot().checksum();
     let (bytes, ending) = player.raid.finish().unwrap();
     assert!(ending.kills >= 3 && ending.outcome == Outcome::Left);
@@ -68,6 +79,12 @@ fn a_raid_is_played_again_exactly() {
     assert_eq!((again, sum), (ending, checksum));
     let steps = all.iter().filter(|h| matches!(h, Happened::Step(_)));
     assert_eq!(steps.count(), ending.steps as usize);
+    let has = |is: fn(&Event) -> bool| {
+        all.iter()
+            .any(|h| matches!(h, Happened::Step(events) if events.iter().any(is)))
+    };
+    assert!(has(|event| matches!(event, Event::Counted { .. })));
+    assert!(has(|event| matches!(event, Event::ChamberSeen { .. })));
     println!("{} steps in {} bytes", ending.steps, bytes.len());
 
     // Any other byte is found out, and so is one that was made to look right.
@@ -128,6 +145,39 @@ fn a_way_out_ends_it() {
     assert_eq!(ending.outcome, Outcome::Escaped);
     assert_eq!(replay(&bytes, &core).unwrap().0, ending);
     assert!(player.raid.finish().is_none(), "only once");
+}
+
+/// Each key that is held makes it another raid.
+#[test]
+fn every_key_is_played_again() {
+    let core = Core::open().unwrap();
+    let none = Command::default();
+    let keys: [(&str, fn(&mut Command)); 4] = [
+        ("nothing", |_| {}),
+        ("count", |command| command.count = true),
+        ("chamber", |command| command.chamber = true),
+        ("look over", |command| command.look_over = true),
+    ];
+    let mut sums = Vec::new();
+    for (key, press) in keys {
+        let mut player = Player::new(&core, 1, 1, armed());
+        for step in 0..200 {
+            let mut command = none;
+            if (100..110).contains(&step) {
+                press(&mut command);
+            }
+            player.raid.step(&command);
+        }
+        let checksum = player.raid.snapshot().checksum();
+        let (bytes, ending) = player.raid.finish().unwrap();
+        let (again, sum, _) = replay(&bytes, &core).unwrap();
+        assert_eq!((again, sum), (ending, checksum), "{key}");
+        assert!(
+            !sums.contains(&ending.trail),
+            "{key} is the same as another"
+        );
+        sums.push(ending.trail);
+    }
 }
 
 /// Nothing that anybody could send does any harm.

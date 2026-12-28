@@ -1,0 +1,8 @@
+{
+  "id": "bernard_trigger",
+  "name": "Bernard trigger",
+  "description": "The trigger that the Bernard comes with.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:bernard", "piece": "trigger"}
+}

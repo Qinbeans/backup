@@ -39,6 +39,8 @@ impl Aim {
 
 /// Seconds for which the key to crouch is held if that is meant to last only as long.
 const HOLDS: f32 = 0.3;
+/// Seconds within which another key can still follow it.
+const TAKES_BACK: f32 = 0.6;
 
 /// The posture that the player wants. A short press changes it, and the next one changes it
 /// back. Holding the key to crouch does so until it is let go.
@@ -47,12 +49,30 @@ pub struct Stance {
     pub posture: Posture,
     /// Seconds for which the key to crouch has been held.
     held: f32,
+    /// How it was before that key went down.
+    before: Posture,
+    /// It turned out to be meant for another key, so letting go of it does nothing.
+    is_other: bool,
 }
 
 impl Stance {
     pub fn read(&mut self, keys: Keys, manager: &Manager, delta: f32) {
         let pressed = [keys::CROUCH, keys::PRONE].map(|key| manager.is_key_pressed(key));
-        self.change(keys, pressed, manager.is_key_down(keys::CROUCH), delta);
+        let held = manager.is_key_down(keys::CROUCH);
+        self.change(keys, pressed, held, delta);
+        let looks = [keys::RELOAD, keys::LOOK_OVER];
+        if held && looks.into_iter().any(|key| manager.is_key_pressed(key)) {
+            self.take_back();
+        }
+    }
+
+    /// The key to crouch was only pressed for what it does together with another one. Whoever
+    /// has held it for longer does crouch.
+    fn take_back(&mut self) {
+        if self.held <= TAKES_BACK && !self.is_other {
+            self.posture = self.before;
+            self.is_other = true;
+        }
     }
 
     /// `pressed` is about the keys to crouch and to lie down, and `held` about the first.
@@ -61,12 +81,19 @@ impl Stance {
             true => Posture::Standing,
             false => posture,
         };
+        if pressed[0] {
+            (self.before, self.is_other) = (self.posture, false);
+        }
         self.posture = match pressed {
             // Whoever wants to sprint or to jump gets up first.
             _ if keys.jump || (keys.sprint && keys.forward) => Posture::Standing,
             [true, _] => to(Posture::Crouching),
             [_, true] => to(Posture::Prone),
-            _ if !held && self.held > HOLDS && self.posture == Posture::Crouching => {
+            _ if !held
+                && self.held > HOLDS
+                && !self.is_other
+                && self.posture == Posture::Crouching =>
+            {
                 Posture::Standing
             }
             _ => self.posture,
@@ -118,6 +145,8 @@ pub struct Weapons {
     mode: Press,
     reload: Press,
     look_over: Press,
+    count: Press,
+    chamber: Press,
     /// The one to have out.
     pub out: u8,
 }
@@ -139,12 +168,18 @@ impl Weapons {
         let pressed = manager.is_mouse_button_pressed(button);
         self.fire
             .read(pressed, manager.is_mouse_button_down(button));
-        for (press, key) in [
-            (&mut self.mode, keys::FIRE_MODE),
-            (&mut self.reload, keys::RELOAD),
-            (&mut self.look_over, keys::LOOK_OVER),
+        let closely = keys::CLOSELY
+            .into_iter()
+            .any(|key| manager.is_key_down(key));
+        for (press, key, is_meant) in [
+            (&mut self.mode, keys::FIRE_MODE, true),
+            (&mut self.reload, keys::RELOAD, !closely),
+            (&mut self.count, keys::RELOAD, closely),
+            (&mut self.look_over, keys::LOOK_OVER, !closely),
+            (&mut self.chamber, keys::LOOK_OVER, closely),
         ] {
-            press.read(manager.is_key_pressed(key), manager.is_key_down(key));
+            let pressed = manager.is_key_pressed(key) && is_meant;
+            press.read(pressed, manager.is_key_down(key));
         }
         for (weapon, key) in (0..).zip(keys::WEAPONS) {
             if manager.is_key_pressed(key) {
@@ -160,17 +195,19 @@ impl Weapons {
             .for_each(|press| press.new = false);
     }
 
-    fn presses(&mut self) -> [&mut Press; 4] {
+    fn presses(&mut self) -> [&mut Press; 6] {
         let Self {
             fire,
             mode,
             reload,
             look_over,
+            count,
+            chamber,
             aiming: _,
             light: _,
             out: _,
         } = self;
-        [fire, mode, reload, look_over]
+        [fire, mode, reload, look_over, count, chamber]
     }
 
     /// Let go of everything, because a menu is opened.
@@ -216,6 +253,8 @@ impl Keys {
             mode: weapons.mode.is_on(),
             reload: weapons.reload.is_on(),
             look_over: weapons.look_over.is_on(),
+            count: weapons.count.is_on(),
+            chamber: weapons.chamber.is_on(),
             weapon: weapons.out,
         }
     }
@@ -290,6 +329,36 @@ mod tests {
         }
         stance.change(Keys::default(), [false, false], false, 0.1);
         assert_eq!(stance.posture, Posture::Standing);
+    }
+
+    #[test]
+    fn a_key_pressed_together_with_control_does_not_make_one_crouch() {
+        use Posture::{Crouching, Prone, Standing};
+        let still = Keys::default();
+        for before in [Standing, Crouching, Prone] {
+            let mut stance = Stance {
+                posture: before,
+                ..Stance::default()
+            };
+            stance.change(still, [true, false], true, 0.1);
+            assert_ne!(stance.posture, before);
+            stance.take_back();
+            for held in [true, true, true, true, true, false] {
+                stance.change(still, [false, false], held, 0.1);
+                assert_eq!(stance.posture, before);
+            }
+            // The next press is one again.
+            stance.change(still, [true, false], true, 0.1);
+            assert_ne!(stance.posture, before);
+        }
+        // Whoever crouches by holding it goes on doing so.
+        let mut stance = Stance::default();
+        stance.change(still, [true, false], true, 0.1);
+        stance.change(still, [false, false], true, 1.0);
+        stance.take_back();
+        assert_eq!(stance.posture, Crouching);
+        stance.change(still, [false, false], false, 0.1);
+        assert_eq!(stance.posture, Standing);
     }
 
     #[test]

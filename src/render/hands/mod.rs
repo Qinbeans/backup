@@ -14,6 +14,7 @@ mod plan;
 mod smooth;
 
 use anyhow::Result;
+use backup_sim::injuries::Sway;
 use backup_sim::player::Stage;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Vector3};
@@ -35,6 +36,10 @@ const FIELD_OF_VIEW: [f32; 2] = [50.0, 38.0];
 const SWING: f32 = 3.0;
 /// How much of the swing is left while aiming.
 const SWING_AIMED: f32 = 0.08;
+/// How far a chest that heaves lifts a gun, in metres, and its muzzle, in degrees. At the eye it
+/// takes the whole view along instead, and the sights stay where they are.
+const HEAVES: f32 = 0.014;
+const HEAVES_UP: f32 = 1.4;
 /// How much brighter a gun is that is looked over, as its sides are darker than its top, and
 /// the seconds in which most of that light comes and goes.
 const LIT: f32 = 0.8;
@@ -65,6 +70,10 @@ pub struct Holding {
     /// Metres walked in all, and how much the steps swing the gun, from 0 to 1.
     pub walked: f32,
     pub swing: f32,
+    /// How far a chest that heaves is up, from 0 to 1.
+    pub heaved: f32,
+    /// Where arms that shake point it beside the middle of the view.
+    pub trembles: Sway,
     /// How much of a shot's jump is left, from 1 to 0, and how many degrees above the middle
     /// of the view the gun still points.
     pub thrown: f32,
@@ -189,10 +198,13 @@ fn moment(holding: &Holding) -> Moment {
     // Arms swing further in a sprint.
     let swing = swing * (1.0 + holding.lowered * 1.6);
     let swing = Vec3::new(side * 0.006, -(side * side) * 0.005, 0.0) * swing;
+    let heaved = holding.heaved * (1.0 - aimed);
+    let Sway { up, right } = holding.trembles;
     Moment {
         aimed,
         aiming: holding.aiming,
-        moved: swing,
+        moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
+        off: [up + HEAVES_UP * heaved, right],
         raised: holding.raised,
         lowered: holding.lowered,
         crowded: holding.crowded,
