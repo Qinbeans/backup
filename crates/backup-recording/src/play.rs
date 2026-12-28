@@ -28,6 +28,8 @@ pub enum Call {
     Treat(Medicine),
     /// The player goes through the things of this enemy, or through their own.
     Search(Option<u8>),
+    /// The same with the container of this number in the level.
+    Open(u16),
     /// And no longer does.
     Close,
 }
@@ -54,6 +56,7 @@ const TREAT: u8 = 6;
 const SEARCH: u8 = 7;
 const CLOSE: u8 = 8;
 const END: u8 = 9;
+const OPEN: u8 = 10;
 
 // The upper half, for a step: what is different from the one before.
 const YAW: u8 = 0x10;
@@ -206,6 +209,10 @@ pub fn write_call(to: &mut Vec<u8>, call: &Call) {
             to.push(SEARCH);
             number(to, who.map_or(0, |who| u64::from(who) + 1));
         }
+        Call::Open(number) => {
+            to.push(OPEN);
+            to.extend(number.to_le_bytes());
+        }
         Call::Close => to.push(CLOSE),
     }
 }
@@ -319,6 +326,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
             let who = who.map(u8::try_from).transpose();
             Call::Search(who.map_err(|_| Wrong::Broken("a number is too large"))?)
         }
+        OPEN => Call::Open(u16::from_le_bytes(from.array()?)),
         CLOSE => Call::Close,
         END => return Ok(Entry::End(read_end(from)?)),
         _ => return Err(Wrong::Broken("there is no such entry")),

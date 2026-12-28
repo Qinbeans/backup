@@ -660,9 +660,9 @@ mod tests {
             ..Input::default()
         };
         assert_eq!(pages.update(&key(true)), None);
-        assert_eq!(pages.selected(), row("woods"));
+        assert_eq!(pages.selected(), row("forest"));
         pages.update(&key(true));
-        assert_eq!(pages.selected(), row("woods"), "nothing is further west");
+        assert_eq!(pages.selected(), row("forest"), "nothing is further west");
         pages.update(&key(false));
         assert_eq!(pages.selected(), row("factory"));
         // In a picture of any shape, all of them can be clicked, and Back below them.

@@ -1,4 +1,5 @@
-use super::{Block, Shape, Tree, TreeKind, Uprights};
+use super::car::Hull;
+use super::{Block, Car, Container, Shape, Surface, Tree, TreeKind, Upright, Uprights};
 use crate::utils::vec3::Vec3;
 
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
@@ -43,9 +44,17 @@ pub struct Level {
     pub has_sky: bool,
     /// What its blocks of bark and needles are parts of, to draw it.
     pub trees: Vec<Tree>,
+    /// Those that stand in it. They fill no blocks.
+    pub cars: Vec<Car>,
+    /// What can be searched. Each keeps its number.
+    pub containers: Vec<Container>,
+    /// How high the still water of a lake stands, in metres.
+    pub lake: Option<f32>,
     /// What stops shots and sight in place of those blocks, for each tree.
     pub(super) shapes: Vec<Shape>,
-    /// And what keeps bodies out in place of them, but for logs.
+    /// The same for each car.
+    pub(super) hulls: Vec<Hull>,
+    /// And what keeps bodies out in place of trees, but for logs, and of cars.
     pub(super) uprights: Uprights,
 }
 
@@ -64,7 +73,11 @@ impl Level {
             arrivals: Arrivals::default(),
             has_sky: false,
             trees: Vec::new(),
+            cars: Vec::new(),
+            containers: Vec::new(),
+            lake: None,
             shapes: Vec::new(),
+            hulls: Vec::new(),
             uprights: Uprights::new(size),
         }
     }
@@ -113,6 +126,28 @@ impl Level {
             self.uprights.add(one);
         }
         self.trees.push(tree);
+    }
+
+    /// Leave a car there, which can be searched.
+    pub fn park(&mut self, car: Car) {
+        self.hulls.push(Hull::of(&car));
+        for one in car.uprights() {
+            self.uprights.add(one);
+        }
+        self.containers.push(Container::of_car(&car));
+        self.cars.push(car);
+    }
+
+    /// What somebody steps on whose feet are a little above this place.
+    pub fn surface(&self, under: Vec3) -> Surface {
+        let block = self.block_at(under);
+        let is_car = |one: &Upright| {
+            one.oblong.is_some() && one.is_beside(under.y, under.y) && one.is_over(under)
+        };
+        match block {
+            Block::Air if self.uprights.near(under).iter().any(is_car) => Surface::Metal,
+            _ => block.surface(),
+        }
     }
 
     /// Whether a cell is a part of a standing tree, which is round and does not fill it.

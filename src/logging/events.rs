@@ -69,6 +69,7 @@ pub const EXPERIENCE_EARNED: &str = "experience_earned";
 /// A point was put into a stat.
 pub const POINT_SPENT: &str = "point_spent";
 /// On a body.
+pub const CONTAINER_OPENED: &str = "container_opened";
 pub const THING_FOUND: &str = "thing_found";
 pub const THING_THROWN_AWAY: &str = "thing_thrown_away";
 /// What there is to know about something could not be read.

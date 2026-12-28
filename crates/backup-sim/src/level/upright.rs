@@ -1,31 +1,99 @@
-//! What bodies run into: a trunk is round, and so is a spruce.
+//! What bodies run into that is finer than blocks: trunks and spruces, which are round, and cars,
+//! which are oblong and stand any way around.
 
-use super::{Tree, TreeKind};
-use crate::level::{BLOCK_SIZE, Cell};
+use super::tree::{Tree, TreeKind};
+use super::{BLOCK_SIZE, Cell};
+use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
 /// A spruce is dense down to the ground. One can push its outermost twigs aside.
 const SPRUCE: f32 = 0.75;
 
-/// Something round that stands upright. It is as thick all the way up, or whoever falls down
+/// Something that stands upright. It is as thick all the way up, or whoever falls down
 /// beside it would land on it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Upright {
     /// Its middle, at its foot.
     pub foot: Vec3,
     pub top: f32,
+    /// How far it reaches to every side of what is inside it: a line down its middle if it is
+    /// round, or an oblong.
     pub thick: f32,
+    pub oblong: Option<Oblong>,
+}
+
+/// A rectangle on the ground.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Oblong {
+    /// Half as wide, and half as long.
+    pub half: [f32; 2],
+    /// Which way it is long, one long.
+    pub ahead: Vec3,
+}
+
+impl Oblong {
+    /// The place in it that is the nearest to one so far from its middle, seen from there.
+    fn nearest(&self, away: Vec3) -> Vec3 {
+        let right = Vec3::new(-self.ahead.z, 0.0, self.ahead.x);
+        let [wide, long] = self.half;
+        let aside = away.dot(right).clamp(-wide, wide);
+        let along = away.dot(self.ahead).clamp(-long, long);
+        right * aside + self.ahead * along
+    }
 }
 
 impl Upright {
+    /// An oblong of this width and length that is long in the direction of a turn.
+    pub fn oblong(foot: Vec3, top: f32, [wide, long]: [f32; 2], facing: Turn) -> Self {
+        let (sin, cos) = facing.sin_cos();
+        let oblong = Oblong {
+            half: [wide / 2.0, long / 2.0],
+            ahead: Vec3::new(sin, 0.0, -cos),
+        };
+        Self {
+            foot,
+            top,
+            thick: 0.0,
+            oblong: Some(oblong),
+        }
+    }
+
     /// Whether it is as high up as something from `low` to `high`.
     pub fn is_beside(&self, low: f32, high: f32) -> bool {
         low < self.top && high >= self.foot.y
     }
 
-    /// From its middle to a place, along the ground.
+    /// From what is inside it to a place, along the ground. For something round that is a line
+    /// down its middle.
     pub fn out_to(&self, at: Vec3) -> Vec3 {
-        Vec3::new(at.x - self.foot.x, 0.0, at.z - self.foot.z)
+        let away = Vec3::new(at.x - self.foot.x, 0.0, at.z - self.foot.z);
+        match &self.oblong {
+            Some(oblong) => away - oblong.nearest(away),
+            None => away,
+        }
+    }
+
+    /// The place inside it that a body there runs into, at its foot.
+    pub fn nearest(&self, at: Vec3) -> Vec3 {
+        let Some(oblong) = &self.oblong else {
+            return self.foot;
+        };
+        let away = Vec3::new(at.x - self.foot.x, 0.0, at.z - self.foot.z);
+        self.foot + oblong.nearest(away)
+    }
+
+    /// Whether somebody there stands on it, as far as their feet reach.
+    pub fn is_over(&self, at: Vec3) -> bool {
+        self.out_to(at).length() <= self.thick + WIDEST
+    }
+
+    /// How far it reaches from its middle at most, in metres.
+    fn reach(&self) -> f32 {
+        let corner = self.oblong.map_or(0.0, |oblong| {
+            let [wide, long] = oblong.half;
+            (wide * wide + long * long).sqrt()
+        });
+        self.thick + corner
     }
 }
 
@@ -53,7 +121,7 @@ impl Uprights {
     }
 
     pub fn add(&mut self, one: Upright) {
-        let reach = one.thick + WIDEST;
+        let reach = one.reach() + WIDEST;
         let deep = self.squares.len() / self.wide;
         let from_to = |middle: f32, most: usize| {
             let [low, high] = [middle - reach, middle + reach].map(|n| (n / SQUARE) as usize);
@@ -83,6 +151,7 @@ impl Tree {
             foot: Vec3::new(x + 0.5, y + low as f32, z + 0.5) * BLOCK_SIZE,
             top: (y + high as f32) * BLOCK_SIZE,
             thick,
+            oblong: None,
         };
         // As thick as it is drawn where it comes out of the ground.
         let trunk = BLOCK_SIZE / 2.0;

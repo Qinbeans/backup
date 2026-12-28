@@ -18,8 +18,10 @@ impl Meshes {
         at: [[f32; 3]; 4],
         uv: [[f32; 2]; 4],
         colors: [[u8; 3]; 4],
-    ) {
-        self.room(material).push(tile, at, uv, colors);
+    ) -> &mut MeshArrays {
+        let room = self.room(material);
+        room.push(tile, at, uv, colors);
+        room
     }
 
     /// Add a triangle. See [`MeshArrays::triangle`].

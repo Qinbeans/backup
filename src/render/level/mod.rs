@@ -1,5 +1,7 @@
 //! A level as meshes: some for each chunk, by material.
 
+mod cars;
+mod daylight;
 mod light;
 mod marks;
 mod material;
@@ -11,7 +13,7 @@ use std::collections::HashMap;
 use std::thread;
 
 use anyhow::Result;
-use backup_sim::level::{BLOCK_SIZE, Cell, Level};
+use backup_sim::level::{BLOCK_SIZE, Car, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager};
 
@@ -49,21 +51,35 @@ pub fn show(
         ..Shown::default()
     };
     let mut count = 0;
-    for (_, meshes) in all(level, lights) {
+    let mut parts: Vec<Meshes> = all(level, lights).into_iter().map(|(_, one)| one).collect();
+    parts.extend(outdoors::beyond(level, lights));
+    let first_car = parts.len();
+    parts.extend(cars::all(level, lights)?);
+    for (i, mut meshes) in parts.into_iter().enumerate() {
         let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
         let mut nodes = Vec::new();
-        for (material, arrays) in &meshes.0 {
-            textures::load(manager, material.texture())?;
+        for (material, arrays) in std::mem::take(&mut meshes.0) {
+            let arrays = match material {
+                Material::Water => arrays.flowing(),
+                _ => arrays,
+            };
             let name = format!("{name} {count}");
             count += 1;
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
             let node = node(&name, arrays.upload()?, manager)?;
-            node.set_texture(manager, material.texture())?;
+            if let Some(texture) = material.texture() {
+                textures::load(manager, texture)?;
+                node.set_texture(manager, texture)?;
+            }
             node.set_shader(&shader.shader);
             camera.add(&node);
-            if *material == Material::DyingLamp {
+            if material == Material::DyingLamp {
                 shown.dying.push(node.clone());
+            }
+            if material == Material::Pane {
+                node.set_tint(shown::DARK);
+                shown.panes.push((i - first_car, node.clone()));
             }
             nodes.push(node);
         }
@@ -112,8 +128,9 @@ fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let high = std::array::from_fn(|axis| (low[axis] + CHUNK).min(level.size()[axis]));
     let mut meshes = Meshes::default();
     let mut lit = Lit::new();
+    let cars = cars::near(level, low, high);
     for tile in tiles(low, high, |cell| Material::of(level.block(cell))) {
-        push(&mut meshes, &tile, lights, &mut lit);
+        push(&mut meshes, &tile, &cars, lights, &mut lit);
     }
     if level.has_sky && low[1] == 0 {
         outdoors::add(&mut meshes, level, lights, [low[0], low[2]]);
@@ -121,11 +138,15 @@ fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     meshes
 }
 
-fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights, lit: &mut Lit) {
+fn push(meshes: &mut Meshes, tile: &Tile<Material>, cars: &[Car], lights: &Lights, lit: &mut Lit) {
     let normal = tile.normal.map(|n| n as f32);
     let corners = tile
         .corners
         .map(|corner| corner.map(|n| n as f32 * BLOCK_SIZE));
+    let under = corners.map(|at| match tile.normal {
+        [0, 1, 0] => cars::shade(cars, at),
+        _ => 1.0,
+    });
     let colors = std::array::from_fn(|i| {
         if let Some(glow) = tile.material.glow() {
             return glow;
@@ -135,7 +156,7 @@ fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights, lit: &mut L
         let known = lit.entry((tile.corners[i], tile.normal));
         let light = known.or_insert_with(|| lights.at(Vec3::new(x, y, z), Vec3::new(nx, ny, nz)));
         let open = [0.45, 0.65, 0.85, 1.0][usize::from(tile.openness[i])];
-        light.map(|channel| to_color(channel * open))
+        light.map(|channel| to_color(channel * open * under[i]))
     });
     let uv = corners.map(|corner| tile.material.texcoord(corner, tile.normal));
     meshes.push(tile.material, tile, corners, uv, colors);
@@ -173,7 +194,7 @@ mod tests {
         let lights = Lights::of(&Level::filled([32, 32, 32], Block::Air), &Air::default());
         let (mut meshes, mut lit) = (Meshes::default(), Lit::new());
         for tile in tiles([0; 3], [32; 3], |c| Material::of(level.block(c))) {
-            push(&mut meshes, &tile, &lights, &mut lit);
+            push(&mut meshes, &tile, &[], &lights, &mut lit);
         }
         assert_eq!(meshes.0.len(), 6);
         assert!(

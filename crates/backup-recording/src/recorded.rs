@@ -215,6 +215,11 @@ impl Recorded {
         self.note(&Call::Search(who));
     }
 
+    /// The same with the container of this number in the level.
+    pub fn open(&mut self, number: u16) {
+        self.note(&Call::Open(number));
+    }
+
     /// They are done with it.
     pub fn close(&mut self) {
         self.note(&Call::Close);

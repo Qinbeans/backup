@@ -65,7 +65,7 @@ const NEAR: f32 = 20.0;
 const LOOKS_AROUND: f32 = 26.0;
 
 /// A raid outdoors.
-pub fn woods(seed: u64) -> Level {
+pub fn forest(seed: u64) -> Level {
     let ground = Ground::new();
     let mut level = Level::filled(SIZE, Block::Air);
     level.has_sky = true;

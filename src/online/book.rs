@@ -20,8 +20,9 @@ use crate::content::{maps, placeholders};
 use crate::storage::stash::{Locker, Stock};
 
 /// The folders with files that the rules get their numbers from.
-const NUMBERS: [&str; 8] = [
+const NUMBERS: [&str; 9] = [
     "ammo",
+    "containers",
     "items",
     "magazines",
     "maps",

@@ -24,10 +24,10 @@ flowchart LR
 | `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
-| `loot_table` | What a crate or body may hold, and how likely |
+| `container` | What can be in a car or something else that stands around in a level, and how likely |
 | `recipe` | What can be made at the workbench: what it uses up, the level it needs, what comes before, and what it gives |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, dust, moon and sky |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, mist, dust, moon and sky |
 
 ## Layout
 
@@ -45,6 +45,8 @@ packs/core/
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
+  containers/car.json  what can be in a car; van.json and lorry.json beside it
+  cars/saloon.vox      what one looks like, in three colours. art/models/cars/make.py makes them
   traders/foreman.json
   recipes/extra_shelf.json
 ```
@@ -122,6 +124,31 @@ one inspects them, rounds are shown as one of them, `round/round.vox`.
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
+Whatever a level says can be searched, apart from bodies, is a container. What is in one is said by its kind, in
+`containers/<id>.json`:
+
+```json
+{
+  "id": "car",
+  "says": "In the car",
+  "full": 45,
+  "things": [
+    {"item": "core:scrap", "loot": 45},
+    {"item": "core:9mm", "loot": 26, "count": [8, 30]}
+  ]
+}
+```
+
+- `says` is written over what is in it. `full` is the chance, in percent, that there is anything in it at all. Then each
+  of the `things` is there by its own chance, `loot`. They have the same fields as what an npc carries, but for
+  `part`.
+- The list can be as long as one likes. What finds no room in the 7 by 9 tiles is left out, the smallest first.
+- The number of the raid and that of the container decide, so it is the same however often a raid is
+  played again.
+- Where they stand is code. `Level::park` leaves a car, which is a container by itself. For something else, such as a
+  locker, push a `Container::new(kind, middle, size, facing)` to `Level::containers`, and write a file for its
+  kind.
+
 A raid is a list of waves. Of each group, `count` come, chosen from `of`. `together` are there at
 once, and one more every `every_s` seconds:
 
@@ -141,13 +168,13 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 
 ```json
 {
-  "id": "woods",
-  "name": "Woods",
+  "id": "forest",
+  "name": "Forest",
   "says": "Open ground. Whoever moves is seen",
   "place": [0.3125, 0.38],
   "roads": ["core:factory"],
-  "level": "woods",
-  "raid": "core:woods",
+  "level": "forest",
+  "raid": "core:forest",
   "air": {
     "light": [0.31, 0.37, 0.44],
     "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
@@ -174,9 +201,16 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   where it is different, such as a dusty hall or the mist over a stream, `from` their lowest corner `to` their
   highest in metres: x, up and z. Around them it changes over a metre, and where they overlap the
   later one counts.
-- A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, water and rock,
+- `mist`, also in `air`, lies low, as over water: `{"up_to": 23.9, "fades": 1.6, "hides": 0.6}` is up to that
+  height, fades over so many metres there, and hides so much of what is far away. It has the colour of the fog.
+- `inside` is what `light` and `fog` are where no daylight gets to:
+  `{"light": [0.15, 0.18, 0.18], "fog": {"color": [9, 11, 12], "from": 2.5, "to": 24}}`. Daylight gets about 9 metres into a
+  building or down a flight of stairs, less with each. Without `inside`, it is as bright in there as outdoors.
+- A level with a `lake` has still water at that height. Its deep part is made of `Lake`, which nobody gets into, and
+  the shallow part of `Water`. North and south of such a level the land goes on until the fog hides it.
+- A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, sand, water and rock,
   which are drawn with slopes, and its trees are planted with `Level::plant`
-  (`crates/backup-sim/src/level/tree/`). `rooms/woods` is an example.
+  (`crates/backup-sim/src/level/tree/`). `rooms/forest` and `rooms/dam` are examples.
 - Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:

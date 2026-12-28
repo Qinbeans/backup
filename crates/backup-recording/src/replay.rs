@@ -166,7 +166,7 @@ impl<'a, B: Book> Replay<'a, B> {
                     return Err(Wrong::Differs("there is nothing to treat"));
                 }
             }
-            Call::Search(_) | Call::Close => {}
+            Call::Search(_) | Call::Open(_) | Call::Close => {}
         }
         Ok(())
     }

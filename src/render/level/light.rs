@@ -6,6 +6,7 @@ use std::thread;
 use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
+use super::daylight::Daylight;
 use crate::content::pack::{Air, Moon};
 
 /// Light has no upper end, but textures at most double in brightness.
@@ -54,6 +55,8 @@ pub struct Lights {
     solid: Vec<bool>,
     /// What comes from everywhere.
     around: [f32; 3],
+    /// And how much of that gets into rooms, and what there is where none does.
+    day: Option<(Daylight, [f32; 3])>,
     /// What comes from the sky, and what stands in its way.
     moon: Option<(Moon, Level)>,
 }
@@ -68,6 +71,7 @@ impl Lights {
             first: vec![0],
             seen: Vec::new(),
             around: air.light,
+            day: air.inside.map(|inside| (Daylight::of(level), inside.light)),
             moon: air
                 .moon
                 .filter(|_| level.has_sky)
@@ -107,8 +111,9 @@ impl Lights {
 
     fn lit(&self, point: Vec3, normal: Vec3, has_shadows: bool) -> [f32; 3] {
         let lamps = self.lamps(point, normal);
+        let around = self.around(point);
         let Some((moon, level)) = &self.moon else {
-            return std::array::from_fn(|i| self.around[i] + lamps[i]);
+            return std::array::from_fn(|i| around[i] + lamps[i]);
         };
         let from = moon.towards();
         let facing = from.dot(normal);
@@ -119,7 +124,20 @@ impl Lights {
         let strength = if is_lit { facing } else { 0.0 };
         // There is more light above than below.
         let open = 0.8 + 0.2 * normal.y;
-        std::array::from_fn(|i| self.around[i] * open + moon.color[i] * strength + lamps[i])
+        std::array::from_fn(|i| around[i] * open + moon.color[i] * strength + lamps[i])
+    }
+
+    /// How much of the daylight there is at a place, from 0 to 1.
+    pub fn day(&self, at: Vec3) -> f32 {
+        self.day.as_ref().map_or(1.0, |(day, _)| day.at(at))
+    }
+
+    fn around(&self, at: Vec3) -> [f32; 3] {
+        let Some((day, dark)) = &self.day else {
+            return self.around;
+        };
+        let day = day.at(at);
+        std::array::from_fn(|i| dark[i] + (self.around[i] - dark[i]) * day)
     }
 
     /// The part of it that comes from lamps. What each of the open cells around the point sees

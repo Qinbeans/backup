@@ -3,13 +3,14 @@
 A small first-person extraction shooter: Tarkov's tension at a fraction of its size, built
 from voxels and drawn like a PS1 game.
 
-You go down into a dead factory, or out into the woods beside it, with what you chose to bring, and
+You go down into a dead factory, out into the forest beside it, or onto the dam above, with what you chose to bring, and
 hold out against what lives there, wave after wave. After each one the lift has power for a moment. Leave with
 what you found, or stay for one more? If you die, what you carried is gone. The radio says
 backup is on its way.
 
-**Status:** a first demo. There are menus, a stash to pack, five guns, and two places to go:
-the Factory, and the Woods, a valley at night that is 92 metres across. Bandits and raiders come in
+**Status:** a first demo. There are menus, a stash to pack, five guns, and three places to go:
+the Factory, the Forest, a valley at night that is 92 metres across, and the Dam, a road full of cars with
+galleries and a turbine hall below. Bandits and raiders come in
 waves. After each a way out opens. Take it, or see who comes when you stay.
 
 ## Development
@@ -25,7 +26,7 @@ Cargo fetches the engine, [beam](https://github.com/Qinbeans/beam), by itself.
 cargo run                                  # start the game
 cargo test                                 # run the tests
 cargo test --test window --test scenes -- --ignored   # and those that open windows
-cargo run -- --start 11,63,70,0 --map woods --frames 60 --shot woods.png   # look at it without playing
+cargo run -- --start 11,63,70,0 --map forest --frames 60 --shot forest.png   # look at it without playing
 ```
 
 The menus work with the arrow keys, Enter and Escape, or with the mouse. **Play** asks what kind of
@@ -93,7 +94,7 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen, `--map woods` to say where, `--start X,Z,YAW,PITCH`
+`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen, `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

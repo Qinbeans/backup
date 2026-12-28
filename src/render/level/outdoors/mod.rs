@@ -2,6 +2,7 @@
 //! It is drawn from the same blocks that stop bodies and shots, and stays within about a
 //! third of a metre of them. Shots and sight are stopped by trees exactly as they are drawn.
 
+mod beyond;
 mod faces;
 mod fences;
 mod ground;
@@ -14,6 +15,7 @@ use backup_sim::level::Level;
 
 use super::meshes::Meshes;
 use super::{CHUNK, Lights};
+pub(super) use beyond::beyond;
 use faces::Faces;
 pub use ground::lift;
 pub use sky::Sky;
@@ -40,7 +42,7 @@ pub(super) fn add(meshes: &mut Meshes, level: &Level, lights: &Lights, [x, z]: [
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::level::rooms::woods;
+    use backup_sim::level::rooms::forest;
     use backup_sim::level::{BLOCK_SIZE, Block};
     use backup_sim::utils::vec3::Vec3;
 
@@ -51,7 +53,7 @@ mod tests {
     /// What is seen is solid, and what is solid is seen, give or take a third of a metre.
     #[test]
     fn what_is_seen_is_near_what_stops_shots() {
-        let level = woods(3);
+        let level = forest(3);
         let lights = Lights::of(&level, &Air::default());
         for corner in [[80, 96], [128, 48], [144, 128]] {
             let mut meshes = Meshes::default();
@@ -97,7 +99,7 @@ mod tests {
     /// Whoever stands below a roof does not see the sky through it.
     #[test]
     fn a_roof_is_seen_from_below() {
-        let level = woods(1);
+        let level = forest(1);
         let lights = Lights::of(&level, &Air::default());
         let mut below = 0;
         // Around the watchtower.

@@ -1,0 +1,31 @@
+{
+  "_": "See car.json for what everything means. Those who drove them had work to do.",
+  "id": "van",
+  "says": "In the van",
+  "full": 65,
+  "things": [
+    {"item": "core:scrap", "loot": 75},
+    {"item": "core:scrap", "loot": 40},
+    {"item": "core:wiring", "loot": 70},
+    {"item": "core:wiring", "loot": 35},
+    {"item": "core:nuts_and_bolts", "loot": 65},
+    {"item": "core:welding_rods", "loot": 14},
+    {"item": "core:cordless_drill", "loot": 10},
+    {"item": "core:wrench", "loot": 45},
+    {"item": "core:hard_hat", "loot": 25},
+    {"item": "core:work_gloves", "loot": 35},
+    {"item": "core:bandage", "loot": 35},
+    {"item": "core:medkit", "loot": 16},
+    {"item": "core:rucksack", "loot": 10},
+    {"item": "core:00_buck", "loot": 18, "count": [5, 15]},
+    {"item": "core:slug", "loot": 10, "count": [3, 8]},
+    {"item": "core:add_shield", "loot": 5},
+    {"item": "core:add_grip", "loot": 5},
+    {"item": "core:add_trigger", "loot": 4},
+    {"item": "core:bernard_grip", "loot": 5},
+    {"item": "core:bernard_sight", "loot": 5},
+    {"item": "core:bernard_pump", "loot": 4},
+    {"item": "core:smg9_stock", "loot": 4},
+    {"item": "core:lazer_box", "loot": 4}
+  ]
+}

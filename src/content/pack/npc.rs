@@ -67,7 +67,7 @@ pub struct Carried {
     #[serde(default)]
     pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
-    loot: u8,
+    pub(super) loot: u8,
     /// If it is rounds or a magazine: the least and the most there are of them. All that there
     /// can be, if it does not say.
     count: Option<[u16; 2]>,
@@ -133,6 +133,17 @@ fn steps(ms: u32) -> u16 {
 }
 
 impl Carried {
+    /// Whether it can be taken, by the next number.
+    pub(super) fn is_there(&self, rng: &mut Rng) -> bool {
+        rng.below(100) < u32::from(self.loot)
+    }
+
+    pub(super) fn check(&self) -> Result<()> {
+        let Self { item, loot, .. } = self;
+        ensure!(*loot <= 100, "loot: {loot} percent of {item}");
+        Ok(())
+    }
+
     /// How much armour that holds so much when it is new can still take.
     pub fn left(&self, holds: u16) -> u16 {
         (u32::from(holds) * u32::from(self.left.min(100)) / 100) as u16
@@ -169,8 +180,8 @@ impl Npc {
                 !npc.sounds.contains("..") && sounds.is_dir(),
                 "sounds: there is no such folder"
             );
-            for Carried { item, loot, .. } in npc.things() {
-                ensure!(*loot <= 100, "loot: {loot} percent of {item}");
+            for thing in npc.things() {
+                thing.check()?;
             }
             for limb in [Limb::Head, Limb::Torso, Limb::Arms, Limb::Legs] {
                 let health = npc.health.get(&limb).copied().unwrap_or(0);
@@ -232,8 +243,7 @@ impl Npc {
     /// What is on the body of one of them. The same seed always gives the same.
     pub fn loot(&self, seed: u64) -> impl Iterator<Item = &Carried> {
         let mut rng = Rng::new(seed);
-        self.things()
-            .filter(move |thing| rng.below(100) < u32::from(thing.loot))
+        self.things().filter(move |thing| thing.is_there(&mut rng))
     }
 
     /// The gun in its hand, if that is one, with what is on it.

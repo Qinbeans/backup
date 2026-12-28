@@ -12,6 +12,7 @@ uniform float swim; // from 0, textures lie still, to 1, as on a PS1
 uniform vec3 fogColor;
 uniform float flash; // how brightly the muzzle lights the room, from 0 to 1
 uniform vec2 fogRange; // where it starts and where it hides everything, in metres
+uniform vec3 mist; // up to which height it lies, over how many metres it fades, and how much it hides
 uniform vec3 torchAt;    // where it is, in metres
 uniform vec3 torchAhead; // where it points, one long
 uniform vec3 torchColor; // and how strong it is; black is none
@@ -39,8 +40,17 @@ void main() {
     vec3 fire = vec3(1.0, 0.72, 0.38) * flash / (1.0 + depth * depth * 0.12);
     // Things made of voxels have no texture, and their colours are in the light.
     vec3 paint = texel == vec3(1.0) ? light.rgb : texel;
-    vec3 lit = texel * (light.rgb * colDiffuse.rgb * 2.0 + fire + glow) + paint * torch();
+    vec3 plain = texel;
+    // Cars stand still, and are lit like the walls. Alpha says how much of that is in their colours.
+    if (light.a > 0.4 && light.a < 0.97) {
+        paint = min(light.rgb * colDiffuse.rgb * 2.0 / ((light.a - 0.5) / 0.22), vec3(1.0));
+        plain = paint;
+    }
+    vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * (fire + glow) + paint * torch();
     lit = min(lit, vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
+    // It lies low, and what is near by is seen through it.
+    float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
+    fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
     color = vec4(mix(lit, fogColor, fog), 1.0);
 }

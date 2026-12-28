@@ -32,6 +32,13 @@ pub enum Material {
     /// Where a trunk was cut.
     Stump,
     Needles,
+    Asphalt,
+    RoadLine,
+    Sand,
+    /// Voxels, whose colours are not from a picture.
+    Painted,
+    /// The windows of a car.
+    Pane,
 }
 
 impl Material {
@@ -55,9 +62,13 @@ impl Material {
             Block::Hazard => Self::Hazard,
             Block::WetFloor => Self::WetFloor,
             Block::Planks => Self::Planks,
+            Block::Asphalt => Self::Asphalt,
+            Block::RoadLine => Self::RoadLine,
             Block::Earth | Block::Grass | Block::Gravel | Block::Water | Block::Rock => {
                 return None;
             }
+            // One runs into the brink of the deep, but there is nothing to be seen.
+            Block::Sand | Block::Lake | Block::Brink => return None,
             Block::Roof | Block::Bark | Block::Needles | Block::Fence => return None,
         })
     }
@@ -67,8 +78,8 @@ impl Material {
         matches!(self, Self::Grating | Self::Rail)
     }
 
-    pub fn texture(self) -> &'static str {
-        match self {
+    pub fn texture(self) -> Option<&'static str> {
+        Some(match self {
             Self::Concrete => "concrete",
             Self::Floor => "floor",
             Self::Rust => "rust",
@@ -92,7 +103,11 @@ impl Material {
             Self::Bark => "bark",
             Self::Stump => "stump",
             Self::Needles => "needles",
-        }
+            Self::Asphalt => "asphalt",
+            Self::RoadLine => "road_line",
+            Self::Sand => "sand",
+            Self::Painted | Self::Pane => return None,
+        })
     }
 
     /// The edge of its texture, in texels.

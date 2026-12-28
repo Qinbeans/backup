@@ -4,8 +4,8 @@ use super::{
     CABIN, CAMP, LOW, MEADOW, ROAD, RUIN, SIZE, STREAM, Spot, TOWER, WATER, between, from_road,
     from_stream,
 };
+use crate::level::rooms::terrain::{level_off, noise, rise};
 use crate::level::{BLOCK_SIZE, Block, Level};
-use crate::utils::rng::Rng;
 
 /// The rocks around it begin so many blocks from the edge, and so many more in places.
 const EDGE: f32 = 9.0;
@@ -29,30 +29,6 @@ pub mod curve {
     }
 }
 
-/// Smooth, from 0 to 1, and different every `wide` metres.
-pub fn noise([x, z]: Spot, wide: f32, which: u64) -> f32 {
-    let (x, z) = (x / wide + 64.0, z / wide + 64.0);
-    let (left, top) = (x.floor(), z.floor());
-    let smooth = |n: f32| n * n * (3.0 - 2.0 * n);
-    let (right, down) = (smooth(x - left), smooth(z - top));
-    let at = |dx: u64, dz: u64| {
-        let corner = (left as u64 + dx) << 32 | (top as u64 + dz) << 8 | which;
-        Rng::new(corner).below(1 << 16) as f32 / 65536.0
-    };
-    let mix = |a: f32, b: f32, part: f32| a + (b - a) * part;
-    mix(
-        mix(at(0, 0), at(1, 0), right),
-        mix(at(0, 1), at(1, 1), right),
-        down,
-    )
-}
-
-/// From 0 at `from` to 1 at `to` and beyond.
-fn rise(from: f32, to: f32, n: f32) -> f32 {
-    let part = ((n - from) / (to - from)).clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
-}
-
 pub struct Ground {
     /// How many blocks high each column is, row by row.
     high: Vec<i32>,
@@ -63,7 +39,7 @@ impl Ground {
     pub fn new() -> Self {
         let columns = || (0..SIZE[2]).flat_map(|z| (0..SIZE[0]).map(move |x| [x, z]));
         let mut high: Vec<i32> = columns().map(|at| hills(middle(at))).collect();
-        level_off(&mut high);
+        level_off(&mut high, SIZE[0]);
         let cover = columns().map(|at| cover(middle(at))).collect();
         let mut ground = Self { high, cover };
         for at in columns() {
@@ -146,29 +122,6 @@ fn hills(spot: Spot) -> i32 {
     match from_stream(spot) < WATER {
         true => STREAM,
         false => high.max(STREAM + 1),
-    }
-}
-
-/// Take off whatever is more than one block higher than what is beside it.
-fn level_off(high: &mut [i32]) {
-    let [wide, _, long] = SIZE;
-    for i in 0..high.len() {
-        let (x, z) = (i as i32 % wide, i as i32 / wide);
-        if x > 0 {
-            high[i] = high[i].min(high[i - 1] + 1);
-        }
-        if z > 0 {
-            high[i] = high[i].min(high[i - wide as usize] + 1);
-        }
-    }
-    for i in (0..high.len()).rev() {
-        let (x, z) = (i as i32 % wide, i as i32 / wide);
-        if x < wide - 1 {
-            high[i] = high[i].min(high[i + 1] + 1);
-        }
-        if z < long - 1 {
-            high[i] = high[i].min(high[i + wide as usize] + 1);
-        }
     }
 }
 

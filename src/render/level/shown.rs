@@ -5,6 +5,10 @@ use beam::{Color, Mesh3D};
 
 /// How often a dying lamp decides whether it is on, in a second.
 const TRIES: f32 = 14.0;
+/// The panes of cars are bright. This makes them dark for as long as nobody has opened the car,
+/// and then there is light inside.
+const LAMP: Color = Color::rgb(150, 150, 150);
+pub(super) const DARK: Color = Color::rgb(25, 46, 112);
 
 /// What somebody can see.
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +65,8 @@ pub struct Shown {
     /// The glass of the lamps that come on now and then, and where those are.
     pub(super) dying: Vec<Mesh3D>,
     pub(super) lamps: Vec<Vec3>,
+    /// The windows of cars, each with the number of the car.
+    pub(super) panes: Vec<(usize, Mesh3D)>,
 }
 
 impl Shown {
@@ -75,6 +81,13 @@ impl Shown {
                     .iter()
                     .for_each(|node| node.set_active(is_shown));
             }
+        }
+    }
+
+    /// Leave the light on in a car that has been opened.
+    pub fn light_up(&self, car: usize) {
+        for (_, pane) in self.panes.iter().filter(|(one, _)| *one == car) {
+            pane.set_tint(LAMP);
         }
     }
 

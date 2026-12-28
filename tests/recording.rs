@@ -5,7 +5,7 @@ mod play;
 use std::panic::catch_unwind;
 
 use backup::online::book::{Core, named};
-use backup_recording::{Begin, Book, Ending, Gun, Happened, Outcome, Replay, Wrong, hash};
+use backup_recording::{Begin, Book, Call, Ending, Gun, Happened, Outcome, Replay, Wrong, hash};
 use backup_sim::health::Medicine;
 use backup_sim::level::rooms::test_room;
 use backup_sim::player::Weapon;
@@ -55,6 +55,8 @@ fn raid(core: &Core) -> (Vec<u8>, Ending, u64) {
     for _ in 0..300 {
         player.step(None);
     }
+    player.raid.open(300);
+    player.raid.close();
     // Then they look into it, and count what is left.
     for looks in [0, 1] {
         for step in 0..240 {
@@ -77,6 +79,7 @@ fn a_raid_is_played_again_exactly() {
     let (bytes, ending, checksum) = raid(&core);
     let (again, sum, all) = replay(&bytes, &core).unwrap();
     assert_eq!((again, sum), (ending, checksum));
+    assert!(all.contains(&Happened::Call(Call::Open(300))));
     let steps = all.iter().filter(|h| matches!(h, Happened::Step(_)));
     assert_eq!(steps.count(), ending.steps as usize);
     let has = |is: fn(&Event) -> bool| {

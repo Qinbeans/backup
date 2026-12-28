@@ -22,6 +22,9 @@ pub struct Look {
     pub fog_color: [u8; 3],
     /// Where the fog starts and where it hides everything, in metres.
     pub fog_range: [f32; 2],
+    /// Mist that lies low: up to which height, over how many metres it fades there, and how much
+    /// of what is far away it hides, from 0, none.
+    pub mist: [f32; 3],
 }
 
 /// Draws everything 3D. One program for all of it, so its uniforms are set once a frame.
@@ -32,6 +35,8 @@ pub struct WorldShader {
     swim: i32,
     fog_color: i32,
     fog_range: i32,
+    mist: i32,
+    time: i32,
     flash: i32,
     glow_at: i32,
     glow_color: i32,
@@ -54,6 +59,8 @@ impl WorldShader {
             swim: shader.get_location("swim"),
             fog_color: shader.get_location("fogColor"),
             fog_range: shader.get_location("fogRange"),
+            mist: shader.get_location("mist"),
+            time: shader.get_location("time"),
             flash: shader.get_location("flash"),
             glow_at: shader.get_location("glowAt"),
             glow_color: shader.get_location("glowColor"),
@@ -67,6 +74,11 @@ impl WorldShader {
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
     pub fn flash(&self, strength: f32) {
         self.shader.set_float(self.flash, strength);
+    }
+
+    /// Let water flow on until so many seconds have passed.
+    pub fn time(&self, seconds: f32) {
+        self.shader.set_float(self.time, seconds);
     }
 
     /// Light everything around a place in this colour, where 1.0 is as bright as things are
@@ -95,5 +107,7 @@ impl WorldShader {
         let [r, g, b] = look.fog_color.map(|channel| f32::from(channel) / 255.0);
         shader.set_vec3(self.fog_color, r, g, b);
         shader.set_vec2(self.fog_range, look.fog_range[0], look.fog_range[1]);
+        let [up_to, fades, hides] = look.mist;
+        shader.set_vec3(self.mist, up_to, fades, hides);
     }
 }

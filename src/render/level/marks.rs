@@ -39,9 +39,13 @@ fn chipped(block: Block) -> (&'static str, Shade) {
         Block::Crate | Block::Planks | Block::Bark | Block::Roof | Block::Fence => {
             ("wood", [216, 170, 104])
         }
-        Block::Earth | Block::Grass | Block::Gravel | Block::Water | Block::Needles => {
-            ("earth", [58, 46, 34])
-        }
+        Block::Earth
+        | Block::Grass
+        | Block::Gravel
+        | Block::Sand
+        | Block::Water
+        | Block::Lake
+        | Block::Needles => ("earth", [58, 46, 34]),
         Block::SodiumLamp | Block::GreenLamp | Block::DyingLamp | Block::DeadLamp => {
             ("glass", [40, 42, 40])
         }
@@ -98,7 +102,8 @@ impl Marks {
         lights: &Lights,
         manager: &Manager,
     ) -> Result<()> {
-        if is_edge_of_sky(level, hit) {
+        // Water closes again.
+        if hit.block == Block::Lake || is_edge_of_sky(level, hit) {
             return Ok(());
         }
         let mark = &mut self.all[self.next];

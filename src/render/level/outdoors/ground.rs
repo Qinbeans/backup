@@ -10,7 +10,7 @@ use super::faces::{Faces, Lit};
 /// How far the edges of rocks are worn down, and how far their sides bend, in metres.
 const WORN: f32 = 0.14;
 const BENDS: f32 = 0.09;
-/// How high the water stands above its bed.
+/// How high the water of a stream stands above its bed.
 const DEEP: f32 = 0.1;
 
 /// The way to each side, as they are numbered here.
@@ -18,9 +18,11 @@ const SIDES: [[i32; 2]; 4] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /// How far the ground goes on below what rises from it, in metres.
 const BELOW: f32 = 0.3;
 
-fn material(block: Block) -> Material {
+pub(super) fn material(block: Block) -> Material {
     match block {
         Block::Grass => Material::Grass,
+        Block::Sand => Material::Sand,
+        Block::Lake => Material::Water,
         // Below the water.
         Block::Gravel | Block::Water => Material::Gravel,
         Block::Rock => Material::Rock,
@@ -30,7 +32,7 @@ fn material(block: Block) -> Material {
 }
 
 /// Whether one could stand on this block, or something does.
-fn is_top(level: &Level, [x, y, z]: Cell) -> bool {
+pub(super) fn is_top(level: &Level, [x, y, z]: Cell) -> bool {
     level.block([x, y, z]).is_sloped() && !level.block([x, y + 1, z]).is_sloped()
 }
 
@@ -44,7 +46,7 @@ fn beside(level: &Level, [x, y, z]: Cell, dx: i32, dz: i32) -> Option<Cell> {
 
 /// How high the ground is drawn at a corner of a column, or in the middle of a side if one of
 /// `sx` and `sz` is 0.
-fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
+pub(super) fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
     // Those around that corner, in turns, and the tops that are joined to this one.
     let around = [[0, 0], [sx, 0], [sx, sz], [0, sz]];
     let mut tops = [Some(cell), None, None, None];
@@ -71,6 +73,12 @@ fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
                 .any(|y| Material::of(beside(y)).is_some())
         })
     };
+    // A shore ends where the water begins, as deep water has no bed that it could go on as.
+    let deep = joined().find(|top| level.block(**top) == Block::Lake);
+    let is_shore = joined().any(|top| !matches!(level.block(*top), Block::Lake | Block::Water));
+    if let (Some([_, y, _]), true) = (deep, is_shore) {
+        return sheet(level, (y + 1) as f32 * BLOCK_SIZE);
+    }
     let is_roof = level.block(cell) == Block::Roof;
     if let Some([_, y, _]) = joined()
         .filter(|top| !is_roof && is_held(top))
@@ -129,6 +137,9 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
     if !block.is_sloped() {
         return;
     }
+    if block == Block::Lake {
+        return deep(faces, level, cell);
+    }
     let [x, y, z] = cell;
     let is_top = is_top(level, cell);
     let up = Vec3::new(0.0, 1.0, 0.0);
@@ -184,7 +195,7 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             }
         }
         if block == Block::Water {
-            let corners = [0, 2, 4, 6].map(|i| edge(i, full + DEEP));
+            let corners = [0, 2, 4, 6].map(|i| edge(i, sheet(level, full)));
             faces.quad(Material::Water, corners, None, up, Lit::Shadowed);
         }
     }
@@ -249,6 +260,35 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             faces.quad(material, corners, None, out, Lit::Shadowed);
         }
     }
+}
+
+/// How high the water is drawn over a bed that is so high. The lake is as high everywhere, up to
+/// where nobody can wade any more.
+pub(super) fn sheet(level: &Level, bed: f32) -> f32 {
+    let lake = level.lake.filter(|lake| (0.0..1.0).contains(&(lake - bed)));
+    lake.unwrap_or(bed + DEEP)
+}
+
+/// Deep water, of which there is only the surface: in squares of a metre where there is room.
+fn deep(faces: &mut Faces, level: &Level, [x, y, z]: Cell) {
+    if !is_top(level, [x, y, z]) {
+        return;
+    }
+    let is_deep = |x, z| is_top(level, [x, y, z]) && level.block([x, y, z]) == Block::Lake;
+    let (from_x, from_z) = (x & !1, z & !1);
+    let mut square = (0..4).map(|i| is_deep(from_x + (i & 1), from_z + (i >> 1)));
+    let (from, wide) = match square.all(|deep| deep) {
+        true if (x, z) != (from_x, from_z) => return,
+        true => ([from_x, from_z], 2),
+        false => ([x, z], 1),
+    };
+    let high = sheet(level, (y + 1) as f32 * BLOCK_SIZE);
+    let corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(|[dx, dz]| {
+        let [x, z] = [from[0] + dx * wide, from[1] + dz * wide].map(|n| n as f32 * BLOCK_SIZE);
+        Vec3::new(x, high, z)
+    });
+    let up = Vec3::new(0.0, 1.0, 0.0);
+    faces.quad(Material::Water, corners, None, up, Lit::Shadowed);
 }
 
 /// How much higher than the blocks the ground is drawn at a place on top of them, in metres.

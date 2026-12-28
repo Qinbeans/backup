@@ -89,6 +89,9 @@ impl Settings {
             swim: self.swim,
             fog_color: fog.color,
             fog_range: [fog.from, fog.to],
+            mist: air
+                .mist
+                .map_or([0.0; 3], |mist| [mist.up_to, mist.fades, mist.hides]),
         }
     }
 }

@@ -169,7 +169,7 @@ fn seen(at: Vec3, wider: f32) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use backup_sim::level::Level;
-    use backup_sim::level::rooms::{test_room, woods};
+    use backup_sim::level::rooms::{forest, test_room};
     use backup_sim::player::Loadout;
     use backup_sim::utils::angle::Turn;
 
@@ -252,7 +252,7 @@ mod tests {
             "{near:?} {far:?}"
         );
 
-        let trees = raid(woods(1));
+        let trees = raid(forest(1));
         let level = trees.level();
         let eye = level.spawn + Vec3::new(0.0, 1.6, 0.0);
         let mut met = (0..36).map(|i| ends(&trees, eye, i as f32 * 10.0));

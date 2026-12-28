@@ -131,7 +131,7 @@ impl Player {
     fn surface(&self, level: &Level) -> Surface {
         let mut under = self.position;
         under.y -= BLOCK_SIZE / 2.0;
-        level.block_at(under).surface()
+        level.surface(under)
     }
 
     fn fall(&mut self, level: &Level, events: &mut Vec<Event>) {

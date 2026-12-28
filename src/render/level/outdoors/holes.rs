@@ -1,6 +1,6 @@
 //! Looks for holes: whoever looks at something solid has to see something drawn there.
 
-use backup_sim::level::rooms::woods;
+use backup_sim::level::rooms::{dam, forest};
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -87,7 +87,8 @@ fn deep(level: &Level, from: Vec3, direction: Vec3) -> Option<Vec3> {
     const NEAR: f32 = 0.4;
     let is_solid = |at| {
         let block = level.block_at(at);
-        block.is_solid() && !block.is_tree() && block != Block::Fence
+        let is_seen_through = matches!(block, Block::Fence | Block::Brink);
+        block.is_solid() && !block.is_tree() && !is_seen_through
     };
     let around = |at: Vec3| {
         let side = |i: i32| (i % 3 - 1) as f32 * NEAR;
@@ -96,7 +97,12 @@ fn deep(level: &Level, from: Vec3, direction: Vec3) -> Option<Vec3> {
     if around(from).any(is_solid) {
         return None;
     }
-    let mut along = (0..600).map(|i| from + direction * (i as f32 * STEP));
+    // What is outside of the level counts as solid, and is not drawn.
+    let [wide, _, long] = level.size().map(|n| n as f32 * BLOCK_SIZE - NEAR);
+    let is_inside = |at: &Vec3| (NEAR..wide).contains(&at.x) && (NEAR..long).contains(&at.z);
+    let mut along = (0..600)
+        .map(|i| from + direction * (i as f32 * STEP))
+        .take_while(is_inside);
     along.find(|at| around(*at).all(is_solid))
 }
 
@@ -104,7 +110,7 @@ fn deep(level: &Level, from: Vec3, direction: Vec3) -> Option<Vec3> {
 fn the_sky_is_not_seen_through_the_ground() {
     let mut holes = Vec::new();
     let mut looked = 0;
-    let levels = [1, 3].map(woods);
+    let levels = [forest(1), forest(3), dam(1)];
     for (seed, level) in levels.iter().enumerate() {
         let drawn = Drawn::of(level);
         let mut rng = Rng::new(seed as u64);

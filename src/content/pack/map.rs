@@ -49,12 +49,33 @@ pub struct Air {
     /// How loud the wind is, from 0, not to be heard, to 1.
     #[serde(default)]
     pub wind: f32,
+    /// What lies low over water.
+    pub mist: Option<Mist>,
+    /// What it is like where no daylight gets to. Without it, that is as bright as outdoors.
+    pub inside: Option<Inside>,
     /// How much dust or mist there is for light to be seen in, from 0, clear, to 1.
     #[serde(default = "thick")]
     pub thick: f32,
     /// Where it is different.
     #[serde(default)]
     pub places: Places,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mist {
+    /// Its height, and over how many metres it fades there.
+    pub up_to: f32,
+    pub fades: f32,
+    /// How much of what is far away it hides, from 0 to 1.
+    pub hides: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inside {
+    pub light: [f32; 3],
+    pub fog: Fog,
 }
 
 /// Where a map does not say it: a beam is seen, but one has to look for it.
@@ -145,13 +166,50 @@ impl Default for Air {
             moon: None,
             sky: None,
             wind: 0.0,
+            mist: None,
+            inside: None,
             thick: thick(),
             places: Places::default(),
         }
     }
 }
 
+impl Fog {
+    fn check(&self) -> Result<()> {
+        let Self { from, to, .. } = *self;
+        ensure!(
+            0.0 <= from && from < to && to <= 200.0,
+            "fog has to begin before it hides everything, within 200 metres"
+        );
+        Ok(())
+    }
+}
+
 impl Air {
+    /// The same for whoever stands where so much of the daylight gets to, from 0 to 1.
+    pub fn with_daylight(&self, day: f32) -> Self {
+        let Some(inside) = self.inside else {
+            return *self;
+        };
+        let mix = |dark: f32, bright: f32| dark + (bright - dark) * day;
+        let (dark, bright) = (inside.fog, self.fog);
+        let color = std::array::from_fn(|i| {
+            mix(f32::from(dark.color[i]), f32::from(bright.color[i])) as u8
+        });
+        Self {
+            fog: Fog {
+                color,
+                from: mix(dark.from, bright.from),
+                to: mix(dark.to, bright.to),
+            },
+            mist: self.mist.map(|mist| Mist {
+                hides: mist.hides * day,
+                ..mist
+            }),
+            ..*self
+        }
+    }
+
     fn check(&self) -> Result<()> {
         let bright = |light: [f32; 3]| light.iter().all(|n| (0.0..=2.0).contains(n));
         ensure!(bright(self.light), "light has to be from 0 to 2");
@@ -159,11 +217,17 @@ impl Air {
             (0.0..=1.0).contains(&self.wind),
             "wind has to be from 0 to 1"
         );
-        let Fog { from, to, .. } = self.fog;
-        ensure!(
-            0.0 <= from && from < to && to <= 200.0,
-            "fog has to begin before it hides everything, within 200 metres"
-        );
+        self.fog.check()?;
+        if let Some(Mist { fades, hides, .. }) = self.mist {
+            ensure!(
+                fades > 0.0 && (0.0..=1.0).contains(&hides),
+                "mist: fades has to be more than 0, and hides from 0 to 1"
+            );
+        }
+        if let Some(Inside { light, fog }) = self.inside {
+            ensure!(bright(light), "inside: light has to be from 0 to 2");
+            fog.check().context("inside")?;
+        }
         if let Some(Moon { color, from }) = self.moon {
             ensure!(bright(color), "moon: color has to be from 0 to 2");
             let is_up = from.iter().all(|n| n.is_finite()) && from[1] > 0.0;
@@ -229,6 +293,8 @@ mod tests {
             "level": "factory", "raid": "core:factory",
             "air": {"light": [0.1, 0.1, 0.1], "fog": {"color": [1, 2, 3], "from": 2, "to": 13},
             "moon": {"color": [0.1, 0.1, 0.1], "from": [1, 1, 0]},
+            "mist": {"up_to": 2, "fades": 1, "hides": 0.5},
+            "inside": {"light": [0, 0, 0], "fog": {"color": [1, 2, 3], "from": 1, "to": 9}},
             "thick": 0.5, "places": [{"from": [1, 0, 1], "to": [2, 3, 4], "thick": 0.9}]}}"#;
         let read = |text: &str| -> Result<()> { serde_json::from_str::<Map>(text)?.check("one") };
         read(good).unwrap();
@@ -240,6 +306,8 @@ mod tests {
             ("\"to\": 13", "\"to\": 1", "fog"),
             ("[1, 1, 0]", "[1, 0, 0]", "moon"),
             ("\"light\"", "\"lite\"", "lite"),
+            ("\"hides\": 0.5", "\"hides\": 5", "mist"),
+            ("\"to\": 9", "\"to\": 0", "inside"),
             ("0.5, \"places", "1.5, \"places", "thick"),
             ("0.9}", "-1}", "thick"),
             ("[2, 3, 4]", "[2, 0, 4]", "places"),

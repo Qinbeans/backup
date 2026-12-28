@@ -31,7 +31,7 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// Where to go: factory, woods or another of packs/core/maps. Without this it is the factory
+    /// Where to go: factory, forest or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,
@@ -395,7 +395,7 @@ mod tests {
     fn goes_only_where_there_is_something() {
         let map = |id| Cli::try_parse_from(["backup", "--map", id]);
         assert_eq!(map("factory").unwrap().map, Some(maps::Id::FIRST));
-        for id in ["dam", "nowhere"] {
+        for id in ["quarry", "nowhere"] {
             assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
         }
     }

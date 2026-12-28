@@ -67,6 +67,24 @@ impl MeshArrays {
         self
     }
 
+    /// Say how much light there already is in the colours of the last tile, from 0 to 2, so that
+    /// what shines on it later goes by its paint. The world's shader reads it from the fourth part.
+    pub fn lit_by(&mut self, light: [f32; 4]) {
+        let first = self.colors.len().saturating_sub(16);
+        for (color, light) in self.colors[first..].chunks_exact_mut(4).zip(light) {
+            color[3] = ((0.5 + 0.22 * light.clamp(0.1, 2.0)) * 255.0) as u8;
+        }
+    }
+
+    /// Let the texture drift, as on water. The world's shader looks for this in the fourth part
+    /// of the colours.
+    pub fn flowing(mut self) -> Self {
+        for color in self.colors.chunks_exact_mut(4) {
+            color[3] = 0;
+        }
+        self
+    }
+
     #[cfg(feature = "window")]
     pub fn upload(&self) -> anyhow::Result<beam::Mesh> {
         Ok(beam::upload_mesh(&beam::MeshData {

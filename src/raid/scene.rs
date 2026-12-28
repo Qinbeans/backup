@@ -32,7 +32,7 @@ use crate::config::keys;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
 use crate::content::maps;
-use crate::content::pack::Air;
+use crate::content::pack::{Air, Container};
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -73,6 +73,8 @@ pub struct Start {
 /// Metres from which a body can be searched, and steps until it lies still.
 const SEARCHED_FROM: f32 = 2.0;
 const LIES: u16 = 66;
+/// Metres from the side of a car or another container from which one gets at what is in it.
+const OPENED_FROM: f32 = 1.0;
 /// Metres that the eye goes down in a hard landing.
 const DIPS: f32 = 0.12;
 /// How far any part of somebody is from their middle, in metres.
@@ -86,6 +88,15 @@ const GOES: f32 = 1.1;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
 const FALLEN: f32 = 0.28;
 const FALLEN_ROLL: f32 = 62.0;
+
+/// What can be searched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Near {
+    /// By their number among the enemies.
+    Body(u8),
+    /// By its number in the level.
+    Container(usize),
+}
 
 /// Where an enemy is at first.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -199,6 +210,12 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         book::begin(online::pack()?, which, pack, stats)
     });
     let search = pack.map(|pack| Search::new(pack, stats)).transpose()?;
+    let mut containers = BTreeMap::new();
+    for one in &room.containers {
+        if !containers.contains_key(one.kind) {
+            containers.insert(one.kind, Container::load(one.kind)?);
+        }
+    }
     let mut loadout = Loadout {
         stats,
         grams: search.as_ref().map_or(0, Search::grams),
@@ -312,6 +329,7 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             earned: Earned::default(),
             brought: search.as_ref().map(Search::carried).unwrap_or_default(),
             search,
+            containers,
             chance,
             place,
             shown,
@@ -407,6 +425,8 @@ struct Playing {
     /// How many of each kind of thing they came with.
     brought: BTreeMap<String, usize>,
     search: Option<Search>,
+    /// What the pack says of the kinds of containers that are in this level.
+    containers: BTreeMap<&'static str, Container>,
     chance: u64,
     /// The name of the level, and what of it is drawn.
     place: &'static str,
@@ -425,13 +445,31 @@ struct Playing {
 }
 
 impl Playing {
-    /// The body within reach that is nearest. Those of the flood are not worth it: whoever has
-    /// time for that has had time to leave.
-    fn body(&self) -> Option<u8> {
-        let first = self.cast.as_ref()?.first;
-        if self.search.is_none() || self.pain.is_dead() || self.gone.is_some() {
+    /// What can be searched here, with whether that has been done before. A container that
+    /// nobody has opened comes first, then whatever is nearest.
+    fn near(&self) -> Option<(Near, bool)> {
+        let search = self.search.as_ref()?;
+        if self.pain.is_dead() || self.gone.is_some() {
             return None;
         }
+        let feet = self.raid.snapshot().player.position;
+        let containers = self.raid.level().containers.iter().enumerate();
+        let containers = containers.filter_map(|(number, one)| {
+            let away = one.away(feet).filter(|away| *away < OPENED_FROM)?;
+            Some((search.has_opened(number), away, Near::Container(number)))
+        });
+        let body = self
+            .body()
+            .map(|(who, away)| (false, away, Near::Body(who)));
+        let near = containers.chain(body);
+        let first = near.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        first.map(|(is_known, _, near)| (near, is_known))
+    }
+
+    /// The body within reach that is nearest, and how far away it is. Those of the flood are not
+    /// worth it: whoever has time for that has had time to leave.
+    fn body(&self) -> Option<(u8, f32)> {
+        let first = self.cast.as_ref()?.first;
         let now = self.raid.snapshot();
         let away = |enemy: &Enemy| (enemy.position - now.player.position).length();
         let bodies = (0u8..).zip(&now.enemies).take(first);
@@ -440,27 +478,51 @@ impl Playing {
             .filter(|(_, enemy)| enemy.is_dead() && enemy.since > LIES)
             .filter(|(_, enemy)| away(enemy) < SEARCHED_FROM);
         let nearest = near.min_by(|(_, a), (_, b)| away(a).total_cmp(&away(b)));
-        nearest.map(|(who, _)| who)
+        nearest.map(|(who, enemy)| (who, away(enemy)))
     }
 
     fn is_searching(&self) -> bool {
         self.search.as_ref().is_some_and(Search::is_open)
     }
 
-    fn begin_search(&mut self, who: u8, manager: &Manager) {
-        let enemy = self.raid.snapshot().enemies[usize::from(who)];
-        if let (Some(search), Some(cast), Some(enemy)) = (&mut self.search, &self.cast, enemy) {
-            let player = self.raid.snapshot().player;
-            search.keep_count(&player.hands);
-            search.wear_down(&player.health);
-            let npc = cast.npc(who.into());
-            if let Err(error) = search.open(who, npc, &enemy.health, self.chance, manager) {
-                return self.stage.fail(error);
+    fn begin_search(&mut self, near: Near, manager: &Manager) {
+        let now = self.raid.snapshot();
+        let Some(search) = &mut self.search else {
+            return;
+        };
+        search.keep_count(&now.player.hands);
+        search.wear_down(&now.player.health);
+        let opened = match near {
+            Near::Body(who) => {
+                let enemy = &now.enemies[usize::from(who)];
+                let (Some(cast), Some(enemy)) = (&self.cast, enemy) else {
+                    return;
+                };
+                let npc = cast.npc(who.into());
+                search.open(who, npc, &enemy.health, self.chance, manager)
             }
-            self.raid.search(Some(who));
-            self.weapons.let_go();
-            manager.set_mouse_captured(false);
+            Near::Container(number) => {
+                let level = self.raid.level();
+                let one = &level.containers[number];
+                let Some(says) = self.containers.get(one.kind) else {
+                    return;
+                };
+                // The light stays on in a car, so that one knows it again.
+                let car = level.cars.iter().position(|car| car.at == one.at());
+                car.iter().for_each(|car| self.shown.light_up(*car));
+                tracing::info!(event = events::CONTAINER_OPENED, number, kind = one.kind);
+                search.open_container(number, says, self.chance, manager)
+            }
+        };
+        if let Err(error) = opened {
+            return self.stage.fail(error);
         }
+        match near {
+            Near::Body(who) => self.raid.search(Some(who)),
+            Near::Container(number) => self.raid.open(number as u16),
+        }
+        self.weapons.let_go();
+        manager.set_mouse_captured(false);
     }
 
     /// Look at what the player has with them.
@@ -718,9 +780,9 @@ impl Playing {
             return Keys::default();
         }
         if (scripted || manager.is_key_pressed(keys::SEARCH))
-            && let Some(who) = self.body()
+            && let Some((near, _)) = self.near()
         {
-            self.begin_search(who, manager);
+            self.begin_search(near, manager);
             return Keys::default();
         }
         if opens || manager.is_key_pressed(keys::INVENTORY) {
@@ -999,6 +1061,9 @@ impl Playing {
         if let Some(sky) = &self.sky {
             sky.follow(head.eye);
         }
+        self.stage
+            .set_air(self.air.with_daylight(self.lights.day(eye)));
+        self.stage.shader.time(self.time);
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let sight = Sight::new(
@@ -1108,7 +1173,7 @@ impl Playing {
                 pain::out(gone / GOES, red, width);
             }
         }
-        let can_search = self.body().is_some();
+        let near = self.near();
         let is_searching = self.is_searching();
         if let Some(boxes) = &mut self.body_boxes {
             // A search says it in words, in the same corner.
@@ -1136,7 +1201,10 @@ impl Playing {
                 }
                 None => match self.effects.said() {
                     Some(words) => writing.say(words),
-                    None if can_search => writing.say("F  Search"),
+                    None if near.is_some_and(|(_, is_known)| is_known) => {
+                        writing.say("F  Search again");
+                    }
+                    None if near.is_some() => writing.say("F  Search"),
                     None => match (now.treating, present.portal) {
                         (Some(_), _) => writing.say("Patching up..."),
                         (None, Some(portal)) if !portal.is_taken => {
