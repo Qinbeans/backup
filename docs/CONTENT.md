@@ -281,9 +281,19 @@ the gun, or a fist) and `loose` or `support` (the left one, hanging or at the gu
 
 ### Armour
 
-An item with `armour` covers a `limb`. `stops` is the share of a hit it takes, in percent, `holds`
-how much damage it can take until it is broken, and `rating` what it is made to stop. See
-[GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
+An item with `armour` covers a `limb`, unless it is a plate. Its `level` is what it stops: `I`, `IIA`,
+`II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
+takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
+
+What carries plates has the `places` `front` and `back`, with the plates that go there, and in
+`comes_with` those that are in it when it is new:
+
+```json
+"places": {"front": ["core:level_iii_plate"], "back": ["core:level_iii_plate"]},
+"comes_with": {"front": "core:level_iii_plate"}
+```
+
+An npc can wear used armour: `"left": 40` is 40 percent of it, with the plates in it.
 
 A gun lists the `places` it has for attachments, with what fits each, and in `comes_with` what
 is fitted at first. The attachment says what it multiplies in `changes`, such as

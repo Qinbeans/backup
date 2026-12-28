@@ -231,7 +231,7 @@ impl Closeup {
             return Ok(());
         }
         self.seen = None;
-        let (Some(shown), Some(details)) = (shown, Details::of(locker, id, None)?) else {
+        let (Some(shown), Some(details)) = (shown, Details::of(locker, id)?) else {
             return Ok(());
         };
         let made = meshes(&shown.solid()?);

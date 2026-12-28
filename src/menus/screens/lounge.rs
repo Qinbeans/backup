@@ -85,7 +85,7 @@ pub fn lines(locker: &Locker, stats: Stats) -> Vec<String> {
         // Any round will do.
         let name = looks(&kind).name;
         let name = name.split(", ").next().unwrap_or(name);
-        lines.push(format!("No {name} in your backpack"));
+        lines.push(format!("No {name} with you"));
     }
     lines
 }
@@ -100,7 +100,7 @@ mod tests {
     fn says_when_it_is_too_much() {
         let mut locker = Locker::with_everything().unwrap();
         let heavy = [
-            ("plate_carrier", Slot::Vest),
+            ("heavy_suit", Slot::Vest),
             ("smg9", Slot::FirstWeapon),
             ("add", Slot::SecondWeapon),
             ("backpack", Slot::Backpack),
@@ -132,7 +132,7 @@ mod tests {
         let expected = [
             "You: G9, 1 thing in all",
             "1.0 of 13 kg",
-            "No G9 magazine in your backpack",
+            "No G9 magazine with you",
         ];
         assert_eq!(lines(&locker), expected);
         let (magazine, _) = locker.stash.magazine_in(g9, &locker.catalogue).unwrap();

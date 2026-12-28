@@ -1,0 +1,8 @@
+{
+  "id": "sling_bag",
+  "name": "Sling bag",
+  "description": "Over one shoulder. Room for a few finds, and it weighs nothing.",
+  "price": 140,
+  "tags": ["backpack"],
+  "model": "sling_bag.vox"
+}

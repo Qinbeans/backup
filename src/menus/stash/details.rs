@@ -4,10 +4,12 @@
 use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
-use backup_sim::stash::{Grid, Id, Place, Stash};
+use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
-use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon, calibre_name};
+use crate::content::pack::{
+    Ammo, Changes, Item, Level, Limb, Magazine, POINT, SIDES, Weapon, calibre_name,
+};
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
 use crate::storage::stash::Locker;
@@ -15,7 +17,7 @@ use crate::storage::stash::Locker;
 /// The axes for each kind of thing. Further out is always better.
 const GUN: &[&str] = &["DMG", "RNG", "RATE", "HND", "CTL", "CAP"];
 const ROUND: &[&str] = &["DMG", "PEN", "SPD", "CTL"];
-const ARMOUR: &[&str] = &["STOP", "RTG", "LAST", "MOB"];
+const ARMOUR: &[&str] = &["LVL", "LAST", "MOB", "ROOM"];
 
 /// What is at the end of an axis. These stay as they are, so that a shape always means the
 /// same, and nothing that there is goes past them.
@@ -32,7 +34,10 @@ const PENETRATION: f32 = 55.0;
 const SPEED: f32 = 1000.0;
 /// Of what the gun kicks, at the middle and at the end.
 const ROUND_KICK: (f32, f32) = (1.3, 0.7);
-const LASTS: f32 = 180.0;
+/// Of armour, on one side.
+const LASTS: f32 = 500.0;
+/// Tiles.
+const POCKETS: f32 = 6.0;
 /// Grams, at the middle, for the head and for the body.
 const HEAVIEST: (f32, f32) = (4_500.0, 18_000.0);
 
@@ -104,8 +109,7 @@ fn damage(pellets: u8, each: u16) -> String {
 }
 
 impl Details {
-    /// `left` is what is left of a piece of armour, where that is known.
-    pub fn of(locker: &Locker, id: Id, left: Option<u16>) -> Result<Option<Self>> {
+    pub fn of(locker: &Locker, id: Id) -> Result<Option<Self>> {
         let Some(packed) = locker.stash.get(id) else {
             return Ok(None);
         };
@@ -136,7 +140,12 @@ impl Details {
                     let name = kind.strip_prefix("placeholder:").unwrap_or(kind);
                     let item = Item::load(&format!("items/{name}"))?;
                     let holds = locker.catalogue.kind(&packed.item).and_then(|k| k.holds);
-                    let mut details = plain(item, grams, left)?;
+                    let armour = protects(locker, id, &item, grams, holds);
+                    let mut details = plain(item)?;
+                    if let Some((shape, numbers)) = armour {
+                        details.shape = Some(shape);
+                        details.numbers = numbers;
+                    }
                     if let Some(room) = holds {
                         let room = format!("{} x {} tiles", room.wide, room.high);
                         details.numbers.push(number("Room", room));
@@ -183,7 +192,7 @@ impl Details {
         for (name, on) in placeholders::comes_with(kind)? {
             placeholders::fit(&mut with.stash, id, &name, on, &with.catalogue)?;
         }
-        let Some(details) = Self::of(&with, id, None)? else {
+        let Some(details) = Self::of(&with, id)? else {
             return Ok(None);
         };
         let rival = Self::worn_like(locker, kind);
@@ -193,7 +202,7 @@ impl Details {
 
     /// The name and the shape of another thing, if the two can be compared.
     pub fn beside(&self, locker: &Locker, rival: Option<Id>) -> Result<Option<Other>> {
-        let Some(other) = rival.map(|id| Self::of(locker, id, None)).transpose()? else {
+        let Some(other) = rival.map(|id| Self::of(locker, id)).transpose()? else {
             return Ok(None);
         };
         let axes = self.shape.as_ref().map(|shape| shape.axes);
@@ -342,44 +351,108 @@ fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> 
     })
 }
 
-/// Armour, medicine, parts of guns, and whatever only has a description.
-fn plain(item: Item, grams: u32, left: Option<u16>) -> Result<Details> {
-    let mut numbers = Vec::new();
-    let mut shape = None;
-    if item.hands.is_some() {
-        numbers.push(number("Worn on", "hands"));
+/// Points of armour, of which a hit that would do 60 damage takes 6.
+fn points(left: u16) -> String {
+    match left % POINT {
+        0 => (left / POINT).to_string(),
+        tenths => format!("{}.{tenths}", left / POINT),
     }
+}
+
+/// How well something protects, with the plates in it, if that is what it is for.
+fn protects(
+    locker: &Locker,
+    id: Id,
+    item: &Item,
+    grams: u32,
+    pockets: Option<Size>,
+) -> Option<(Shape, Vec<Number>)> {
+    let mut numbers = Vec::new();
+    // The best level of each side and what is left there: what covers all of it counts for both.
+    let mut sides = [(0, 0u16); 2];
+    let left = |id| locker.stash.get(id).map_or(0, |packed| packed.item.count);
     if let Some(armour) = item.armour {
-        let (covers, heaviest) = match armour.limb {
-            Limb::Head => ("head", HEAVIEST.0),
-            Limb::Torso => ("body", HEAVIEST.1),
-            Limb::Arms => ("arms", HEAVIEST.1),
-            Limb::Legs => ("legs", HEAVIEST.1),
-        };
-        let lasts = match left {
-            Some(left) => format!("{left} of {}", armour.holds),
-            None => armour.holds.to_string(),
-        };
-        let is_worse = left.is_some_and(|left| left < armour.holds);
+        let left = left(id);
         numbers.extend([
-            number("Covers", covers),
-            number("Stops", format!("{}%", armour.stops)),
-            number("Rating", armour.rating.to_string()),
+            number(
+                "Covers",
+                match armour.limb {
+                    Some(Limb::Head) => "head",
+                    Some(Limb::Torso) => "body",
+                    Some(Limb::Arms) => "arms",
+                    Some(Limb::Legs) => "legs",
+                    None => "one side",
+                },
+            ),
+            number("Level", armour.level.name()),
+            number("Stops", armour.level.stops()),
             Number {
-                tone: if is_worse { Tone::Worse } else { Tone::Plain },
-                ..number("Lasts", lasts)
+                tone: if left < armour.holds() {
+                    Tone::Worse
+                } else {
+                    Tone::Plain
+                },
+                ..number("Points", format!("{} of {}", points(left), armour.lasts))
             },
         ]);
-        let shares = vec![
-            f32::from(armour.stops) / 100.0,
-            f32::from(armour.rating) / PENETRATION,
-            f32::from(left.unwrap_or(armour.holds)) / LASTS,
-            1.0 - grams as f32 / heaviest,
-        ];
-        shape = Some(Shape {
-            axes: ARMOUR,
-            shares,
+        sides = [(armour.level.rating(), left); 2];
+    }
+    let fitted = locker.fitted(id);
+    for ((side, name), all) in SIDES.into_iter().zip(["Front", "Back"]).zip(&mut sides) {
+        if !item.places.contains_key(side) {
+            continue;
+        }
+        let plate = fitted.get(side).and_then(|kind| placeholders::armour(kind));
+        let mut on = locker.stash.fitted(id);
+        let on = on.find(|(_, _, on)| Some(&on.item.kind.as_str()) == fitted.get(side));
+        let (Some(plate), Some((_, plate_id, _))) = (plate, on) else {
+            numbers.push(Number {
+                tone: Tone::Worse,
+                ..number(name, "no plate")
+            });
+            continue;
+        };
+        let left = left(plate_id);
+        let value = format!(
+            "{}, {} of {}",
+            plate.level.name(),
+            points(left),
+            plate.lasts
+        );
+        numbers.push(Number {
+            tone: if left < plate.holds() {
+                Tone::Worse
+            } else {
+                Tone::Plain
+            },
+            ..number(name, value)
         });
+        *all = (all.0.max(plate.level.rating()), all.1 + left);
+    }
+    if numbers.is_empty() {
+        return None;
+    }
+    let is_head = item
+        .armour
+        .is_some_and(|armour| armour.limb == Some(Limb::Head));
+    let heaviest = if is_head { HEAVIEST.0 } else { HEAVIEST.1 };
+    let middle = |of: fn((u8, u16)) -> f32| sides.into_iter().map(of).sum::<f32>() / 2.0;
+    let pockets = pockets.map_or(0.0, |room| f32::from(room.wide) * f32::from(room.high));
+    let shares = vec![
+        middle(|(level, _)| f32::from(level)) / f32::from(Level::IV.rating()),
+        (middle(|(_, left)| f32::from(left)) / LASTS).min(1.0),
+        1.0 - grams as f32 / heaviest,
+        pockets / POCKETS,
+    ];
+    let axes = ARMOUR;
+    Some((Shape { axes, shares }, numbers))
+}
+
+/// Medicine, parts of guns, and whatever only has a description.
+fn plain(item: Item) -> Result<Details> {
+    let mut numbers = Vec::new();
+    if item.hands.is_some() {
+        numbers.push(number("Worn on", "hands"));
     }
     if let Some(medicine) = item.medicine {
         numbers.extend([
@@ -409,7 +482,7 @@ fn plain(item: Item, grams: u32, left: Option<u16>) -> Result<Details> {
     numbers.extend(changed(&item.changes));
     Ok(Details {
         name: item.name,
-        shape,
+        shape: None,
         numbers,
         about: item.description,
     })
@@ -482,7 +555,7 @@ pub mod tests {
 
     fn details(locker: &Locker, kind: &str) -> Details {
         let id = find(locker, kind);
-        Details::of(locker, id, None).unwrap().unwrap()
+        Details::of(locker, id).unwrap().unwrap()
     }
 
     fn value(details: &Details, what: &str) -> String {
@@ -495,7 +568,7 @@ pub mod tests {
     fn everything_says_what_it_is_and_stays_on_the_diagram() {
         let locker = one_of_each();
         for (id, packed) in locker.stash.things() {
-            let details = Details::of(&locker, id, None).unwrap().unwrap();
+            let details = Details::of(&locker, id).unwrap().unwrap();
             let kind = &packed.item.kind;
             assert!(details.about.len() > 20, "{kind} has no description");
             assert!(details.numbers.iter().any(|n| n.what == "Weight"));
@@ -541,12 +614,12 @@ pub mod tests {
     fn what_is_fitted_changes_the_shape() {
         let mut locker = one_of_each();
         let gun = find(&locker, "placeholder:smg9");
-        let plain = Details::of(&locker, gun, None).unwrap().unwrap();
+        let plain = Details::of(&locker, gun).unwrap().unwrap();
         for part in ["placeholder:long_pipe", "placeholder:slanted_foregrip"] {
             let part = find(&locker, part);
             locker.stash.fit(part, gun, &locker.catalogue).unwrap();
         }
-        let better = Details::of(&locker, gun, None).unwrap().unwrap();
+        let better = Details::of(&locker, gun).unwrap().unwrap();
         assert_eq!(value(&plain, "Base speed"), "380 m/s");
         assert_eq!(value(&better, "Base speed"), "403 m/s");
         let (before, now) = (plain.shape.unwrap().shares, better.shape.unwrap().shares);
@@ -559,20 +632,33 @@ pub mod tests {
             .stash
             .quick_move(magazine, &locker.catalogue)
             .unwrap();
-        let empty = Details::of(&locker, gun, None).unwrap().unwrap();
+        let empty = Details::of(&locker, gun).unwrap().unwrap();
         assert_eq!(value(&empty, "Holds"), "nothing, 9 mm");
         assert_eq!(empty.shape.unwrap().shares[5], 0.0);
     }
 
     #[test]
     fn armour_says_what_is_left_of_it() {
-        let locker = one_of_each();
+        let mut locker = one_of_each();
         let vest = find(&locker, "placeholder:vest");
-        let new = Details::of(&locker, vest, None).unwrap().unwrap();
-        assert_eq!(value(&new, "Lasts"), "45");
-        let used = Details::of(&locker, vest, Some(12)).unwrap().unwrap();
-        assert_eq!(value(&used, "Lasts"), "12 of 45");
-        assert!(used.shape.unwrap().shares[2] < new.shape.unwrap().shares[2]);
+        let new = Details::of(&locker, vest).unwrap().unwrap();
+        assert_eq!(value(&new, "Points"), "12 of 12");
+        locker.stash.set_left(vest, 64);
+        let used = Details::of(&locker, vest).unwrap().unwrap();
+        assert_eq!(value(&used, "Points"), "6.4 of 12");
+        assert!(used.shape.unwrap().shares[1] < new.shape.unwrap().shares[1]);
+
+        // A carrier is as good as the plates in it.
+        let carrier = find(&locker, "placeholder:plate_carrier");
+        let whole = Details::of(&locker, carrier).unwrap().unwrap();
+        assert_eq!(value(&whole, "Front"), "III, 20 of 20");
+        assert_eq!(value(&whole, "Room"), "2 x 2 tiles");
+        let (_, plate, _) = locker.stash.fitted(carrier).last().unwrap();
+        locker.stash.throw_away(plate, &locker.catalogue).unwrap();
+        let half = Details::of(&locker, carrier).unwrap().unwrap();
+        assert_eq!(value(&half, "Front"), "no plate");
+        assert_eq!(value(&half, "Back"), "III, 20 of 20");
+        assert!(half.shape.unwrap().shares[0] < whole.shape.unwrap().shares[0]);
     }
 
     #[test]

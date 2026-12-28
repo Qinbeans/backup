@@ -771,11 +771,146 @@ const THINGS: &[Thing] = &[
         id: "placeholder:plate_carrier",
         name: "Plate carrier",
         short: "Plat",
-        grams: 9_000,
+        grams: 1_800,
         color: [84, 82, 62],
         model: Some("items/plate_carrier"),
         size: Size::new(2, 3),
         worn: Some(Worn::Vest),
+        holds: Some(Size::new(2, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:slick_carrier",
+        name: "Slick carrier",
+        short: "Slik",
+        grams: 800,
+        color: [64, 68, 70],
+        model: Some("items/slick_carrier"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Vest),
+        holds: Some(Size::new(2, 1)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:assault_carrier",
+        name: "Assault carrier",
+        short: "Aslt",
+        grams: 4_500,
+        color: [92, 96, 66],
+        model: Some("items/assault_carrier"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        holds: Some(Size::new(3, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:chest_rig",
+        name: "Chest rig",
+        short: "Rig",
+        grams: 700,
+        color: [118, 102, 68],
+        model: Some("items/chest_rig"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Vest),
+        holds: Some(Size::new(3, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:level_ii_insert",
+        name: "Level II insert",
+        short: "II",
+        grams: 450,
+        color: [92, 104, 128],
+        model: Some("items/level_ii_insert"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:level_iiia_insert",
+        name: "Level IIIA insert",
+        short: "IIIA",
+        grams: 600,
+        color: [66, 74, 96],
+        model: Some("items/level_iiia_insert"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:level_iii_plate",
+        name: "Level III plate",
+        short: "III",
+        grams: 2_500,
+        color: [104, 100, 82],
+        model: Some("items/level_iii_plate"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:level_iii_plus_plate",
+        name: "Level III+ plate",
+        short: "III+",
+        grams: 2_900,
+        color: [92, 72, 54],
+        model: Some("items/level_iii_plus_plate"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:level_iv_plate",
+        name: "Level IV plate",
+        short: "IV",
+        grams: 3_200,
+        color: [56, 58, 54],
+        model: Some("items/level_iv_plate"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:sling_bag",
+        name: "Sling bag",
+        short: "Slng",
+        grams: 500,
+        color: [74, 80, 88],
+        model: Some("items/sling_bag"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(3, 3)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:day_pack",
+        name: "Day pack",
+        short: "Day",
+        grams: 800,
+        color: [120, 62, 40],
+        model: Some("items/day_pack"),
+        size: Size::new(2, 3),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(4, 4)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:hiking_pack",
+        name: "Hiking pack",
+        short: "Hike",
+        grams: 2_100,
+        color: [52, 92, 96],
+        model: Some("items/hiking_pack"),
+        size: Size::new(3, 4),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(5, 5)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:rucksack",
+        name: "Rucksack",
+        short: "Ruck",
+        grams: 3_000,
+        color: [84, 92, 60],
+        model: Some("items/rucksack"),
+        size: Size::new(3, 4),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(5, 6)),
         ..PLAIN
     },
     Thing {
@@ -1256,7 +1391,17 @@ pub fn catalogue() -> Result<Catalogue> {
                 muzzle.map(|muzzle| muzzle.calibre()).transpose()?
             }
         };
-        let (places, needs) = weapon.map(|w| (w.places, w.needs)).unwrap_or_default();
+        let sheet_of = part(thing)?.filter(|_| weapon.is_none());
+        let lasts = sheet_of
+            .as_ref()
+            .and_then(|part| Some(part.armour?.holds()));
+        let (places, needs) = match weapon {
+            Some(weapon) => (weapon.places, weapon.needs),
+            None => (
+                sheet_of.map(|part| part.places).unwrap_or_default(),
+                Vec::new(),
+            ),
+        };
         let is_place = |piece: &&str| places.contains_key(*piece);
         let mounts = places.iter().map(|(name, ids)| {
             let takes = ids.iter().map(|id| fitted_kind(id).map(Into::into));
@@ -1283,6 +1428,7 @@ pub fn catalogue() -> Result<Catalogue> {
             grams: thing.grams,
             price: sheet(thing)?.0,
             rounds: rounds(thing)?,
+            lasts,
             worn: thing.worn,
             holds: thing.holds,
             fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
@@ -1316,13 +1462,23 @@ pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
 /// What a kind has on it when it is new: the names of the places, and the kinds there. A
 /// magazine is one of them.
 pub fn comes_with(kind: &str) -> Result<BTreeMap<String, &'static str>> {
-    let weapon = thing(kind).map(weapon).transpose()?.flatten();
-    let with = weapon.map(|weapon| weapon.comes_with).unwrap_or_default();
+    let with = match thing(kind) {
+        Some(thing) => match weapon(thing)? {
+            Some(weapon) => weapon.comes_with,
+            None => part(thing)?.map(|part| part.comes_with).unwrap_or_default(),
+        },
+        None => BTreeMap::new(),
+    };
     let with = with
         .into_iter()
         .map(|(place, id)| Ok((place, fitted_kind(&id)?)));
     let magazine = usual_magazine(kind).map(|magazine| Ok((MAGAZINE.into(), magazine)));
     with.chain(magazine).collect()
+}
+
+/// Whether it is a gun.
+pub fn is_gun(kind: &str) -> bool {
+    thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Weapon))
 }
 
 /// Whether it is what a gun comes with, as a piece of its own model.

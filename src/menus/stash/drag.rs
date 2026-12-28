@@ -335,7 +335,8 @@ impl Drag {
         if catalogue.is_fitted(item) {
             let mounts = self.selected.and_then(|to| {
                 let kind = catalogue.kind(&stash.get(to)?.item)?;
-                let mut mounts = (0..kind.mounts.len() as u8).map(|at| (at, layout::mount(at)));
+                let mounts = (0..).zip(&kind.mounts);
+                let mut mounts = mounts.map(|(at, on)| (at, layout::place_on(&on.name, at)));
                 let (at, _) = mounts.find(|(_, area)| area.holds(point))?;
                 Some(Target::Place(Place::Fitted { to, at }))
             });

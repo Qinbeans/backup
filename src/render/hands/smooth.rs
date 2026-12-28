@@ -244,7 +244,7 @@ fn kit(gun: &kit::Gun) -> Kit {
             ("core:stanag_magazine", "core:300_blk"),
         ],
         shells: vec!["core:00_buck"],
-        armour: Vec::new(),
+        armour: Default::default(),
     }
 }
 

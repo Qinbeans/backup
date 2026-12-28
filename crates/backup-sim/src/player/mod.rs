@@ -76,7 +76,7 @@ impl Player {
             leaning: Leaning::default(),
             running: Running::default(),
             hands: Hands::new(loadout),
-            health: Health::new(Health::PERSON, loadout.armour),
+            health: Health::new(Health::PERSON, loadout.armour).with_plates(loadout.plates),
             treating: None,
             stats: loadout.stats,
             grams: loadout.grams,

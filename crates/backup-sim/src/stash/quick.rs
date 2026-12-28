@@ -4,16 +4,10 @@ use super::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
 impl Stash {
     /// From the stash, or a body that is searched, it is put on if nothing like it is worn, or
-    /// else goes into the backpack. From anywhere else it goes to the stash.
+    /// else goes to what one has with them. From anywhere else it goes to the stash.
     pub fn quick_move(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let to = match packed.place {
-            Place::Tiles {
-                grid: Grid::Stash, ..
-            } => Grid::Backpack,
-            _ => Grid::Stash,
-        };
-        if to == Grid::Backpack {
+        if matches!(packed.place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
             let free = |slot: &Slot| self.worn(*slot).is_none();
             let slots: Vec<Slot> = Slot::ALL.into_iter().filter(free).collect();
             for slot in slots {
@@ -21,7 +15,24 @@ impl Stash {
                     return Ok(());
                 }
             }
+            return self.stow(id, catalogue);
         }
+        self.move_to(id, Grid::Stash, catalogue)
+    }
+
+    /// Into the backpack or a pocket, wherever there is room. What a gun is loaded with goes
+    /// into pockets first, and the rest only if the backpack is full.
+    pub fn stow(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        let mut grids = Grid::CARRIED;
+        if catalogue.most(&packed.item).is_some() {
+            grids.reverse();
+        }
+        let first = self.move_to(id, grids[0], catalogue);
+        first.or_else(|why| self.move_to(id, grids[1], catalogue).map_err(|_| why))
+    }
+
+    fn move_to(&mut self, id: Id, to: Grid, catalogue: &Catalogue) -> Result<(), Refusal> {
         self.join(id, to, catalogue);
         match self.get(id) {
             Some(_) => self.lay_down(id, to, catalogue),

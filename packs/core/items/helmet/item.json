@@ -1,10 +1,10 @@
 {
-  "_": "armour: which limb it covers, what share of a hit it stops, in percent, how much damage it can stop in all until it is broken, and its rating: what pierces more than that goes through and loses only a fifth of that share, and what has less than half of it is stopped better and wears it less.",
+  "_": "armour: which limb it covers, its level (I, IIA, II, IIIA, III, III+ or IV), which is what it stops, and how many points it lasts. A hit that would do 60 damage takes 6 points.",
   "id": "helmet",
   "name": "Helmet",
   "description": "Plain steel shell. Stops pistol rounds, once or twice.",
   "price": 520,
   "tags": ["armour"],
   "model": "helmet.vox",
-  "armour": {"limb": "head", "stops": 100, "holds": 40, "rating": 22}
+  "armour": {"limb": "head", "level": "IIA", "lasts": 5}
 }

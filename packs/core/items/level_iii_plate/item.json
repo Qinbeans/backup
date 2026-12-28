@@ -1,0 +1,9 @@
+{
+  "id": "level_iii_plate",
+  "name": "Level III plate",
+  "description": "Pressed steel. Stops ordinary rifle rounds.",
+  "price": 600,
+  "tags": ["armour"],
+  "model": "level_iii_plate.vox",
+  "armour": {"level": "III", "lasts": 20}
+}

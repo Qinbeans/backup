@@ -6,14 +6,14 @@ impl Place {
     pub fn goes_along(self) -> bool {
         match self {
             Self::Worn(_) => true,
-            Self::Tiles { grid, .. } => grid == Grid::Backpack,
+            Self::Tiles { grid, .. } => grid != Grid::Stash,
             Self::Fitted { .. } => false,
         }
     }
 }
 
 impl Stash {
-    /// What its owner has with them: everything worn and in the backpack, and what is on it.
+    /// What its owner has with them: everything worn, in the backpack and in pockets, and what is on it.
     pub fn carried(&self) -> impl Iterator<Item = (Id, &Packed)> {
         self.things().filter(|(_, packed)| match packed.place {
             Place::Fitted { to, .. } => self.get(to).is_some_and(|host| host.place.goes_along()),
