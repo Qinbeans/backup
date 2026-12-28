@@ -55,8 +55,8 @@ pub fn said(width: f32) -> (f32, f32) {
 pub fn rules(lines: &Lines, width: f32) -> impl Iterator<Item = Area> {
     let Area { x, wide, y, high } = dialogue(width);
     let party = lines.party.len();
-    let below = (party > 0).then(|| y + PAD + party as f32 * PITCH);
-    let foot = lines.foot.is_some().then(|| y + high - PITCH - 4.0);
+    let below = (party > 0).then_some(y + PAD + party as f32 * PITCH);
+    let foot = lines.foot.is_some().then_some(y + high - PITCH - 4.0);
     below.into_iter().chain(foot).map(move |y| Area {
         x: x + PAD,
         y,

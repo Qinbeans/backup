@@ -5,12 +5,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::Builder;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 
 use super::{Answer, At, Found, Said, State, Told, Wish};
 use crate::logging::events;
 use crate::online::connection::{Connection, Hears};
-use crate::online::server::{Failed, SignedIn};
+use crate::online::server::{Answer as Asked, Failed, Server, SignedIn};
 
 /// What came of a wish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,7 +97,14 @@ impl People {
         // It ends when nobody can ask any more.
         let thread = Builder::new().name("people".into());
         thread.spawn(move || answer(&ours, &there, &asks))?;
-        let open = move || server.get().map(|server| server.connect()).transpose();
+        let open = move || match server.get() {
+            Some(mut server) => {
+                // What one is known by there may have run out meanwhile.
+                server.sign_in().map_err(|why| anyhow!("{why:?}"))?;
+                server.connect().map(Some)
+            }
+            None => Ok(None),
+        };
         let connection = Connection::new(open, Ear(Arc::clone(&inside)))?;
         Ok(Self {
             inside,
@@ -144,7 +151,7 @@ fn answer(inside: &Shared, server: &SignedIn, asks: &Receiver<Ask>) {
             match ask {
                 Ask::Find(name) => find = Some(name),
                 Ask::Wish(wish) => {
-                    let reply = match server.get().map(|server| server.wish(&wish)) {
+                    let reply = match signed_in(server, |server| server.wish(&wish)) {
                         Some(Ok(answer)) => Reply::Is(answer),
                         Some(Err(failed)) => later(&failed),
                         None => Reply::Later,
@@ -155,12 +162,18 @@ fn answer(inside: &Shared, server: &SignedIn, asks: &Receiver<Ask>) {
             }
         }
         let Some(name) = find else { continue };
-        match server.get().map(|server| server.online(&name)) {
+        match signed_in(server, |server| server.online(&name)) {
             Some(Ok(found)) => lock(inside).known.found = Some((name.into(), found.into())),
             Some(Err(failed)) => drop(later(&failed)),
             None => {}
         }
     }
+}
+
+/// Ask as whoever is signed in, if anybody is.
+fn signed_in<T>(server: &SignedIn, what: impl FnOnce(&Server) -> Asked<T>) -> Option<Asked<T>> {
+    let mut server = server.get()?;
+    Some(server.sign_in().and_then(|()| what(&server)))
 }
 
 fn later(failed: &Failed) -> Reply {
