@@ -25,7 +25,7 @@ use crate::view::{BEYOND, Busy, Does, Known, Looked, View};
 const COUNTS: Duration = Duration::from_secs(60);
 const LOOKS: u32 = 30;
 /// The game takes the flags of `backup::online::launcher` from this version on.
-const TALKS: &str = "0.6.0-rc1";
+const TALKS: &str = "0.6.0-rc2";
 
 type Browser = dyn Fn(&str) -> Result<()> + Send + Sync;
 type Changed = dyn Fn(&View) + Send + Sync;
