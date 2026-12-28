@@ -112,18 +112,22 @@ fn short(name: &str) -> String {
     name.replace("subsonic", "sub")
 }
 
-/// Whether it is worth telling that this is on a gun: every gun has a magazine and its own
-/// parts.
-fn is_more(kind: &str) -> bool {
-    placeholders::loads(kind).is_none() && !placeholders::is_own_part(kind)
+/// How many of the things on a gun are worth telling of: every gun has a magazine and the parts
+/// that it comes with.
+fn more<'a>(gun: &str, on: impl Iterator<Item = &'a str>) -> usize {
+    let own = placeholders::comes_with(gun).unwrap_or_default();
+    let is_more = |part: &&str| {
+        let is_own = own.values().any(|own| own == part);
+        placeholders::loads(part).is_none() && !is_own
+    };
+    on.filter(is_more).count()
 }
 
 /// What is on a gun with a magazine in it.
 fn loaded(rounds: u16, parts: usize) -> String {
     match parts {
         0 => format!("{rounds} rounds"),
-        1 => format!("{rounds} rounds, 1 part"),
-        parts => format!("{rounds} rounds, {parts} parts"),
+        parts => format!("{rounds} rds +{parts}"),
     }
 }
 
@@ -183,10 +187,9 @@ fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
         let item = catalogue.new_item(kind);
         let price = asked(value, trader.asks);
         let magazine = with.get(placeholders::MAGAZINE).copied();
-        let parts = with.values().filter(|part| is_more(part)).count();
-        let mut offer = offer(&item, parts, price, catalogue);
+        let mut offer = offer(&item, 0, price, catalogue);
         if let Some(magazine) = magazine {
-            offer.about[2] = loaded(catalogue.new_item(magazine).count, parts);
+            offer.about[2] = loaded(catalogue.new_item(magazine).count, 0);
         }
         Offer {
             picture: Shown::new_of(kind),
@@ -210,7 +213,10 @@ fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
             continue;
         }
         let parts = stash.fitted(id);
-        let parts = parts.filter(|(_, _, on)| is_more(&on.item.kind)).count();
+        let parts = more(
+            &packed.item.kind,
+            parts.map(|(_, _, on)| on.item.kind.as_str()),
+        );
         let magazine = stash.magazine_in(id, catalogue);
         let mut new = offer(&packed.item, parts, price, catalogue);
         if let Some((_, inside)) = magazine {
@@ -427,6 +433,21 @@ mod tests {
         // Anything else goes at once.
         assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
         assert!(counter.offers().is_empty());
+    }
+
+    #[test]
+    fn only_parts_that_a_gun_does_not_come_with_are_told() {
+        for gun in [
+            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis",
+        ] {
+            let gun = format!("placeholder:{gun}");
+            let with = placeholders::comes_with(&gun).unwrap();
+            assert_eq!(more(&gun, with.values().copied()), 0, "{gun}");
+        }
+        let on = ["placeholder:mk16_barrel", "placeholder:red_dot"];
+        assert_eq!(more("placeholder:mk4", on.into_iter()), 2);
+        assert_eq!(loaded(30, 0), "30 rounds");
+        assert!(loaded(100, 11).len() <= 11);
     }
 
     /// Everything there can be, in every state that names it differently.
