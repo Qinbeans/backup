@@ -97,9 +97,12 @@ fn a_new_barrel_gives_back_the_round_that_does_not_fit_it() {
     // The magazine has to go first, as it would not fit either.
     let stash = &world.store.pack(0).unwrap().stash;
     let (magazine, _) = stash.magazine_in(gun, &world.catalogue).unwrap();
+    // So does what is on the muzzle, which is too narrow.
+    let hider = world.has(0, "silentco_hider");
     let asks = [
         Ask::Open(None),
         done(Deed::Across(magazine)),
+        done(Deed::Across(hider)),
         done(new),
         Ask::Close,
     ];

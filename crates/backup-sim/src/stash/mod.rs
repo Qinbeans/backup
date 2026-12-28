@@ -13,7 +13,10 @@ mod packing;
 mod parting;
 mod place;
 mod quick;
+mod room;
 mod rounds;
+mod steps;
+mod terms;
 mod trade;
 
 pub use catalogue::{Catalogue, Item, Kind, Mount, Rounds, Size};
@@ -21,4 +24,6 @@ pub use crafting::{Gives, Recipe, Unmade};
 pub use packing::{Id, Packed, Refusal, Stash};
 pub use parting::lies_there;
 pub use place::{Grid, Place, Slot, Worn};
+pub use steps::Steps;
+pub use terms::Terms;
 pub use trade::{Denied, asked, paid};

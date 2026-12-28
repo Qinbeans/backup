@@ -26,6 +26,7 @@
         { "name": "magazine", "position": [0.0, 73.0, 18.0] },
         { "name": "well", "position": [0.0, 73.0, 18.0] },
         { "name": "stock", "position": [0.0, -6.0, 48.0] },
+        { "name": "adapter", "position": [0.0, -6.0, 48.0] },
         { "name": "handguard", "position": [0.0, 90.0, 51.0] },
         { "name": "barrel", "position": [0.0, 114.0, 52.0] },
         { "name": "charging_handle", "position": [0.0, 90.0, 54.0] },

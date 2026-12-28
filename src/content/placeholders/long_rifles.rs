@@ -286,12 +286,12 @@ pub const THINGS: &[Thing] = &[
         "items/mk7_trigger",
     ),
     part(
-        "placeholder:mk7_dtt",
-        ["Mk7 DTT", "DTT"],
+        "placeholder:dtt_mk7",
+        ["DTT Mk7", "DTT"],
         75,
         RED,
         1,
-        "items/mk7_dtt",
+        "items/dtt_mk7",
     ),
     part(
         "placeholder:mk7_handle",

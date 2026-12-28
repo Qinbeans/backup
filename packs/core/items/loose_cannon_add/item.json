@@ -1,0 +1,9 @@
+{
+  "id": "loose_cannon_add",
+  "name": "Loose cannon ADD",
+  "description": "The wide one, with the threads that the ADD's adapter has.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "loose_cannon_add.vox",
+  "changes": {"pattern": 1.45, "recoil": 0.96}
+}

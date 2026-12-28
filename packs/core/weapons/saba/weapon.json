@@ -19,13 +19,14 @@
   "check_ms": 1700,
   "handling": {"held": [0.116, -0.170, -0.360], "eye": 0.31, "raise_ms": 390, "draw_ms": 800, "stow_ms": 550},
   "places": {
+    "rail": ["core:hind_leg_rail", "core:side_saddle_mount"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "barrel": ["core:saba_barrel", "core:saba_pipe"],
     "muzzle": ["core:saba_brake"],
     "handguard": ["core:saba_handguard", "core:saba_rail_guard"],
-    "stock": ["core:saba_stock", "core:cheeky_stock", "core:trombone_stock"],
-    "grip": ["core:saba_grip", "core:hoagie_grip", "core:skinny_grip"],
+    "stock": ["core:saba_stock", "core:tapioca_stock", "core:strikefarce_stock"],
+    "grip": ["core:saba_grip", "core:hoagie_grip_saba", "core:skinny_grip_saba"],
     "trigger": ["core:saba_trigger"]
   },
   "comes_with": {

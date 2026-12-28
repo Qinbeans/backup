@@ -6,6 +6,7 @@ mod fits;
 pub mod input;
 mod letters;
 mod messages;
+mod needs;
 pub mod pages;
 mod portrait;
 mod radar;

@@ -43,9 +43,7 @@ pub fn armed() -> Locker {
         let kind = format!("placeholder:{kind}");
         let item = catalogue.new_item(&kind);
         let id = stash.add(item, At::Worn(slot), &catalogue).unwrap();
-        for (place, on) in placeholders::comes_with(&kind).unwrap() {
-            placeholders::fit(stash, id, &place, on, &catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, id, &catalogue).unwrap();
         // Set in another way than a new one.
         if slot == Slot::FirstWeapon {
             stash.set_dials(id, [1, 0, 1]);
@@ -195,9 +193,7 @@ impl Player {
             };
             let item = Item { count, ..new };
             if let Ok(id) = stash.add_anywhere(&item, Grid::Backpack, catalogue) {
-                for (place, on) in placeholders::comes_with(kind).unwrap() {
-                    placeholders::fit(stash, id, &place, on, catalogue).unwrap();
-                }
+                placeholders::fit_usual(stash, id, catalogue).unwrap();
                 taken.push(kind.to_owned());
             }
         }

@@ -77,11 +77,11 @@ impl Type {
     fn at(place: &str) -> Self {
         match place {
             "sight" | "scope" => Self::Sights,
-            "muzzle" | "choke" => Self::Muzzles,
+            "muzzle" | "silencer" | "choke" => Self::Muzzles,
             "tube" => Self::Magazines,
             "barrel" => Self::Barrels,
             "handguard" | "pump" | "shield" => Self::Handguards,
-            "stock" | "cheek" => Self::Stocks,
+            "stock" | "adapter" | "cheek" => Self::Stocks,
             "grip" => Self::Grips,
             "left" | "right" | "under" | "side" | "rail" => Self::Rails,
             "trigger" => Self::Triggers,

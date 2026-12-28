@@ -116,6 +116,7 @@ pub fn short(name: &str) -> String {
     let name = name.replace("attacker", "atkr");
     let name = name.replace("long barrel", "long brl");
     let name = name.replace("backward handle", "back handle");
+    let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")
 }
 

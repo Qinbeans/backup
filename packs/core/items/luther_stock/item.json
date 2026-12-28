@@ -1,0 +1,9 @@
+{
+  "id": "luther_stock",
+  "name": "Luther stock",
+  "description": "For a long tube only. Everything on it can be set, and it stays where you put it.",
+  "price": 190,
+  "tags": ["attachment"],
+  "model": "luther_stock.vox",
+  "changes": {"recoil": 0.92, "aimed": 0.92, "raise_ms": 1.06, "draw_ms": 1.06}
+}

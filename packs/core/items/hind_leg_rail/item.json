@@ -1,0 +1,8 @@
+{
+  "id": "hind_leg_rail",
+  "name": "Hind leg rail",
+  "description": "A new cover with a rail along it. Hinged, so that it goes back to the same place.",
+  "price": 220,
+  "tags": ["attachment"],
+  "model": "hind_leg_rail.vox"
+}

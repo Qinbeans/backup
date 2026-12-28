@@ -1,0 +1,9 @@
+{
+  "id": "giselle_trigger_smg9",
+  "name": "Giselle trigger SMG9",
+  "description": "The two stages of the rifle's, made again for the SMG9. Better than anybody needs.",
+  "price": 350,
+  "tags": ["attachment"],
+  "model": "giselle_trigger_smg9.vox",
+  "changes": {"aimed": 0.84}
+}

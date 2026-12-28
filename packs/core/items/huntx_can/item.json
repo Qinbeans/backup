@@ -1,10 +1,12 @@
 {
+  "_": "Over the brake, whose mouths it closes: the two together kick 22% less and are 66% quieter.",
   "id": "huntx_can",
   "name": "HUNTX can",
-  "description": "A silencer as long as a forearm. A shot from a hill becomes a rumour.",
+  "description": "As long as a forearm. A shot becomes a rumour. It goes over the HUNTX brake.",
+  "needs": [["core:huntx_brake"]],
   "price": 1500,
   "tags": ["attachment"],
   "model": "huntx_can.vox",
   "calibres": ["core:6_8_spicy", "core:7_62"],
-  "changes": {"loud": 0.34, "flash": 0.0, "recoil": 0.78, "raise_ms": 1.18, "draw_ms": 1.16}
+  "changes": {"loud": 0.27, "flash": 0.0, "recoil": 1.18, "raise_ms": 1.18, "draw_ms": 1.16}
 }

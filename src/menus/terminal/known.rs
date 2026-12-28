@@ -145,6 +145,13 @@ fn in_the_way(there: There, locker: &Locker) -> Vec<Fact> {
             let name = end(name, ROOM - width(now) - 1.0);
             vec![warns(format!("{now}{name}"))]
         }
+        There::Rival(id) => {
+            let other = locker.stash.get(id);
+            let name = other.map_or("", |other| looks(&other.item.kind).name);
+            let not = "Not with: ";
+            let name = end(name, ROOM - width(not) - 1.0);
+            vec![warns(format!("{not}{name}"))]
+        }
         There::Needs(name, others) => {
             let more = match others {
                 0 => String::new(),

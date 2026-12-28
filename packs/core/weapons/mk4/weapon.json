@@ -8,6 +8,12 @@
   "model": "mk4.rig.json",
   "selector": ["safe", "semi", "auto"],
   "fire": {"rounds_per_minute": 900},
+  "places": {
+    "trigger": [
+      "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger", "core:giselle_trigger",
+      "core:timmy_trigger", "core:dtt_ar15"
+    ]
+  },
   "comes_with": {
     "sight": "core:mk4_irons",
     "barrel": "core:mk4_barrel",

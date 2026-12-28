@@ -47,4 +47,9 @@ MUZZLES = [mk7_hider, slacks_can, huntx_brake, huntx_can]
 def made(make):
     s, exit = make()
     s.put(tube(2, (exit - 5, exit + 1)), 0).paint(tube(2.6, (exit - 6, exit - 5)), GROOVE)
-    return s, dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    points = dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    if make in (slacks_can, huntx_can):                                             # it goes over the hider or brake
+        points["silencer"] = points.pop("muzzle")
+    elif make in (mk7_hider, huntx_brake):
+        points["silencer"] = points["muzzle"]
+    return s, points

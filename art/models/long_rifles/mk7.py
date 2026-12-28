@@ -73,7 +73,7 @@ def mk7_trigger():
     return trigger(BLACK, BLACK_EDGE, False)
 
 
-def mk7_dtt():
+def dtt_mk7():
     """Two pads of brass with a gap between them, like the DTT of other guns, on a flat trigger and a bridge of its own."""
     s = trigger(NICKEL_DARK, NICKEL, True).put(box(2.6, (32, 40), (59, 62)), STEEL_DARK)
     return s.paint((Y > 36.5) & (Z < 60), BRASS).paint((Z > 54) & (Z < 56), BLACK)

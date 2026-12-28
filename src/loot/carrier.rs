@@ -347,9 +347,7 @@ mod tests {
         let place = Place::Worn(Slot::FirstWeapon);
         let gun = stash.add(catalogue.new_item(kind), place, catalogue);
         let gun = gun.unwrap();
-        for (place, on) in placeholders::comes_with(kind).unwrap() {
-            placeholders::fit(stash, gun, &place, on, catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, gun, catalogue).unwrap();
         pack
     }
 

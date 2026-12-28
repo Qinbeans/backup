@@ -2,6 +2,7 @@
 
 pub mod character;
 pub mod file;
+pub mod fitting;
 pub mod keeping;
 mod scopes;
 #[cfg(feature = "window")]

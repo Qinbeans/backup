@@ -1,9 +1,10 @@
 {
   "id": "silentco_hider",
   "name": "Silentco hider",
-  "description": "Three thick prongs that eat the flash. Threaded for both calibres.",
+  "description": "Three thick prongs that eat the flash. For 5.56 only.",
   "price": 130,
   "tags": ["attachment"],
   "model": "silentco_hider.vox",
+  "calibres": ["core:5_56"],
   "changes": {"flash": 0.2, "recoil": 0.98}
 }

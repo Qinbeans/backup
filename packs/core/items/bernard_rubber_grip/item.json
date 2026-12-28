@@ -1,0 +1,9 @@
+{
+  "id": "bernard_rubber_grip",
+  "name": "Bernard rubber grip",
+  "description": "The maker's own, in rubber. Nobody else makes any.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "bernard_rubber_grip.vox",
+  "changes": {"recoil": 0.93, "hip": 0.95}
+}

@@ -2,6 +2,7 @@
   "id": "mk16_handguard",
   "name": "Mk16 handguard",
   "description": "Ribbed plastic that fits any hand, with rails screwed on later.",
+  "needs": [["core:mk16_barrel"]],
   "price": 90,
   "tags": ["attachment"],
   "part_of": {"gun": "core:mk16", "piece": "handguard"},

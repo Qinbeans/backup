@@ -26,9 +26,11 @@ pub enum Refusal {
     Full,
     /// There are rounds of another kind in it.
     OtherRounds,
-    /// What it would be on is missing.
+    /// What it needs is missing, such as what it would be on.
     NothingToBeOn,
-    /// Something else is on it, which has to come off first.
+    /// Something on it cannot be together with it, and has to come off first.
+    NotTogether,
+    /// Something on it is for another calibre than it would have, and has to come off first.
     HoldsOther,
     /// It is not for the calibre that the weapon has now.
     OtherCalibre,
@@ -101,6 +103,9 @@ impl Stash {
     /// Put something new somewhere.
     pub fn add(&mut self, item: Item, place: Place, catalogue: &Catalogue) -> Result<Id, Refusal> {
         self.fits(&item, None, place, catalogue)?;
+        if let Place::Fitted { to, at } = place {
+            self.comes_off_for(to, at, &item, None, catalogue)?;
+        }
         let id = self.insert(item, place);
         if let Place::Fitted { to, .. } = place
             && let Err(why) = self.settle(to, catalogue)
@@ -166,8 +171,18 @@ impl Stash {
         Ok(moved)
     }
 
-    /// Whether something could go there, or why not.
+    /// Whether something could go there, or why not. What needs it where it is now comes off too,
+    /// and has to have room somewhere.
     pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        if place == packed.place || self.comes_off(id, place, catalogue)?.is_empty() {
+            return self.check_alone(id, place, catalogue);
+        }
+        self.clone().put(id, place, catalogue)
+    }
+
+    /// The same if nothing comes off with it.
+    fn check_alone(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         let own = Self::gives(packed.place).filter(|_| place != packed.place);
         if let Some(own) = own {
@@ -180,8 +195,10 @@ impl Stash {
                 return Err(Refusal::Outside);
             }
         }
-        if place != packed.place {
-            self.fits_together(id, place, catalogue)?;
+        if let Place::Fitted { to, .. } = packed.place
+            && place != packed.place
+        {
+            self.suits_without(id, to, catalogue)?;
         }
         self.fits(&packed.item, Some(id), place, catalogue)?;
         let makes_longer = catalogue.kind(&packed.item).is_some_and(|k| k.longer > 0);
@@ -196,9 +213,27 @@ impl Stash {
         Ok(())
     }
 
-    /// Move something there. If it is refused, it stays where it was.
+    /// Move something there, and what needs it to wherever there is room. If it is refused,
+    /// everything stays where it was.
     pub fn put(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
-        self.check(id, place, catalogue)?;
+        let before = self.get(id).ok_or(Refusal::Unknown)?.place;
+        let off = match place == before {
+            true => Vec::new(),
+            false => self.comes_off(id, place, catalogue)?,
+        };
+        if off.is_empty() {
+            return self.put_alone(id, place, catalogue);
+        }
+        let mut after = self.clone();
+        let off = after.lift(&off, catalogue)?;
+        after.put_alone(id, place, catalogue)?;
+        after.set_down(off, place, catalogue)?;
+        *self = after;
+        Ok(())
+    }
+
+    fn put_alone(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        self.check_alone(id, place, catalogue)?;
         let packed = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
         let before = std::mem::replace(&mut packed.place, place);
         if before != place
@@ -227,17 +262,24 @@ impl Stash {
         Ok(())
     }
 
-    /// Get rid of it for good, with everything that is on it. What gives room has to be empty.
+    /// Get rid of it for good, with everything that is on it. What gives room has to be empty, and
+    /// what needs it on a gun is not lost, but comes off.
     pub fn throw_away(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         let own = Self::gives(packed.place);
         if own.is_some_and(|own| self.in_grid(own).next().is_some()) {
             return Err(Refusal::NotEmpty);
         }
-        self.keeps_together(id, catalogue)?;
         let place = packed.place;
-        self.without_stock(id, place, catalogue)?;
-        self.remove(id);
+        let mut after = self.clone();
+        let off = after.lift(&self.comes_off_with(id, catalogue), catalogue)?;
+        if let Place::Fitted { to, .. } = place {
+            after.suits_without(id, to, catalogue)?;
+        }
+        after.without_stock(id, place, catalogue)?;
+        after.remove(id);
+        after.set_down(off, place, catalogue)?;
+        *self = after;
         Ok(())
     }
 
@@ -295,10 +337,10 @@ impl Stash {
             let host = self.get(to).filter(|_| Some(to) != itself);
             let host = catalogue.kind(&host.ok_or(Refusal::Unknown)?.item);
             let mount = host.and_then(|kind| kind.mounts.get(usize::from(at)));
-            if !mount.is_some_and(|mount| mount.takes.contains(&item.kind)) {
+            if !mount.is_some_and(|mount| mount.takes(&item.kind)) {
                 return Err(Refusal::DoesNotFit);
             }
-            self.suits_with(item, itself, place, catalogue)?;
+            self.suits_with(item, itself, place, &[], catalogue)?;
         }
         let size = self.size_as(item, itself, catalogue);
         let area = Area::of(size.ok_or(Refusal::Unknown)?, place);
@@ -387,13 +429,10 @@ pub(super) mod tests {
             mounts: Vec::new(),
         };
         let taking = |sights: &[&str]| Kind {
-            mounts: vec![Mount {
-                name: "sight".into(),
-                takes: sights.iter().map(|&kind| kind.into()).collect(),
-                is_needed: false,
-                on: None,
-                only_on: Vec::new(),
-            }],
+            mounts: vec![Mount::new(
+                "sight",
+                sights.iter().map(|&kind| kind.into()).collect(),
+            )],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
         let magazine = |id: &str, of: &str| {
@@ -424,13 +463,10 @@ pub(super) mod tests {
             (
                 "fed gun".into(),
                 Kind {
-                    mounts: vec![Mount {
-                        name: "magazine".into(),
-                        takes: vec!["magazine".into(), "magazine of slugs".into()],
-                        is_needed: false,
-                        on: None,
-                        only_on: Vec::new(),
-                    }],
+                    mounts: vec![Mount::new(
+                        "magazine",
+                        vec!["magazine".into(), "magazine of slugs".into()],
+                    )],
                     ..taking(&[])
                 },
             ),
@@ -486,13 +522,7 @@ pub(super) mod tests {
 
     /// The catalogue with a vest that has two pockets and a place for a plate, and the plate.
     fn with_vest() -> Catalogue {
-        let takes = |kind: &str| Mount {
-            name: "front".into(),
-            takes: vec![kind.into()],
-            is_needed: false,
-            on: None,
-            only_on: Vec::new(),
-        };
+        let takes = |kind: &str| Mount::new("front", vec![kind.into()]);
         let vest = Kind {
             worn: Some(Worn::Vest),
             holds: Some(Size::new(2, 1)),

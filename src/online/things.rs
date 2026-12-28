@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::placeholders::{self, Loads};
 use crate::content::recipes;
-use crate::storage::stash::Locker;
+use crate::storage::fitting;
+use crate::storage::stash::{Locker, present_name};
 
 /// The most things that anybody has at once. There are not even as many tiles.
 const MOST: usize = 512;
@@ -103,9 +104,10 @@ impl At {
 
 /// Everything in it that `there` says.
 pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
-    let Locker {
-        stash, catalogue, ..
-    } = locker;
+    of_stash(&locker.stash, &locker.catalogue, there)
+}
+
+fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
     let things = stash.things().filter(|(_, packed)| there(packed.place));
     let things = things.filter_map(|(id, packed)| {
         let mounts = &catalogue.kind(&packed.item)?.mounts;
@@ -209,6 +211,36 @@ pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -
     Ok(stash)
 }
 
+/// These things as they are since parts only fit where their real ones do, and what is to be paid for those
+/// that there was no room for. Parts become the version for their gun and get what they need, and what goes
+/// nowhere on it lies in the stash. What is that way already stays as it is, so it can be done
+/// twice.
+pub fn like_real_ones(
+    things: &[Thing],
+    made: &BTreeSet<String>,
+    catalogue: &Catalogue,
+) -> Result<(Vec<Thing>, u32)> {
+    let read = |kind: &str, count| item(&present_name(kind.into()), count, catalogue);
+    let bare = things.iter().map(|thing| Thing {
+        kind: present_name(thing.kind.clone()),
+        on: BTreeMap::new(),
+        ..thing.clone()
+    });
+    let mut worn_first: Vec<_> = things.iter().collect();
+    worn_first.sort_by_key(|thing| !matches!(thing.at, At::Worn { .. }));
+    let mut all = stash(&bare.collect::<Vec<_>>(), made, catalogue)?;
+    let ids: Vec<Id> = all.things().map(|(id, _)| id).collect();
+    let mut off = Vec::new();
+    for (id, thing) in ids.into_iter().zip(worn_first) {
+        let on = thing.on.iter();
+        let on = on.map(|(name, on)| Ok((name.clone(), read(&on.kind, on.count)?)));
+        let on = on.collect::<Result<Vec<_>>>()?;
+        off.extend(fitting::take_over(&mut all, id, on, true, catalogue)?);
+    }
+    let owed = fitting::lay_down(&mut all, off, catalogue);
+    Ok((of_stash(&all, catalogue, |_| true), owed))
+}
+
 fn item(kind: &str, count: u16, catalogue: &Catalogue) -> Result<Item> {
     let most = catalogue.new_item(kind);
     ensure!(catalogue.kind(&most).is_some(), "there is no {kind}");
@@ -222,18 +254,12 @@ fn fit(
     on: &BTreeMap<String, Part>,
     catalogue: &Catalogue,
 ) -> Result<()> {
-    // First what gives it another calibre, which tells what suits it, and the magazine last.
-    let mut on: Vec<_> = on.iter().collect();
-    on.sort_by_key(|(name, part)| {
-        let kind = catalogue.new_item(&part.kind);
-        let calibre = catalogue.kind(&kind).and_then(|k| k.calibre.as_ref());
-        (*name == placeholders::MAGAZINE, calibre.is_none())
-    });
-    for (name, Part { kind, count }) in on {
+    let on = on.iter().map(|(name, Part { kind, count })| {
         let item = item(kind, *count, catalogue)?;
-        placeholders::fit_item(stash, to, name, item, catalogue)?;
-    }
-    Ok(())
+        Ok((name.as_str(), item))
+    });
+    let on = on.collect::<Result<Vec<_>>>()?;
+    placeholders::fit_all(stash, to, on, catalogue)
 }
 
 /// Who somebody is.
@@ -295,6 +321,44 @@ impl Person {
 
 #[cfg(test)]
 mod tests {
+    /// A stash kept elsewhere from before that: nothing is lost, and the second time nothing changes.
+    #[test]
+    fn old_things_become_like_real_ones_only_once() {
+        let catalogue = placeholders::catalogue().unwrap();
+        let old: Vec<Thing> = serde_json::from_str(
+            r#"[
+            {"kind": "placeholder:novacain", "at": {"stash": {"x": 0, "y": 0, "turned": false}}, "on": {
+                "barrel": {"kind": "placeholder:novacain_barrel"}, "trigger": {"kind": "placeholder:mk16_trigger"},
+                "muzzle": {"kind": "placeholder:shurfire_hush"},
+                "magazine": {"kind": "placeholder:stanag_magazine", "count": 11}}},
+            {"kind": "placeholder:g9", "dials": [1, 0, 0], "at": {"worn": {"slot": 0}}, "on": {
+                "trigger": {"kind": "placeholder:dtt"}, "sight": {"kind": "placeholder:red_dot"},
+                "slide": {"kind": "placeholder:g9_slide"}, "barrel": {"kind": "placeholder:g9_barrel"}}},
+            {"kind": "placeholder:mk7_dtt", "at": {"stash": {"x": 0, "y": 5, "turned": false}}}]"#,
+        )
+        .unwrap();
+        let made = BTreeSet::new();
+        assert!(stash(&old, &made, &catalogue).is_err());
+        let (new, owed) = like_real_ones(&old, &made, &catalogue).unwrap();
+        assert_eq!(owed, 0);
+        let has = |kind: &str| Contents::of(&new).get(&format!("placeholder:{kind}"));
+        for kind in [
+            "dtt_g9",
+            "red_dot",
+            "zebra_slide",
+            "dtt_mk7",
+            "mk16_trigger",
+        ] {
+            assert_eq!(has(kind), 1, "{kind}");
+        }
+        assert_eq!((has("shurfire_hush"), has("shurfire_prong")), (1, 1));
+        let gun = |kind: &str| new.iter().find(|thing| thing.kind.ends_with(kind)).unwrap();
+        assert_eq!(gun("g9").dials, [1, 0, 0]);
+        assert_eq!(gun("novacain").on["magazine"].count, 11);
+        assert!(stash(&new, &made, &catalogue).is_ok());
+        assert_eq!(like_real_ones(&new, &made, &catalogue).unwrap(), (new, 0));
+    }
+
     use super::*;
 
     #[test]

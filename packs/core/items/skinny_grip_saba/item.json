@@ -1,0 +1,9 @@
+{
+  "id": "skinny_grip_saba",
+  "name": "Skinny grip Saba",
+  "description": "The slim one, for a gun that takes no rifle grips.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "skinny_grip_saba.vox",
+  "changes": {"draw_ms": 0.88, "raise_ms": 0.95}
+}
