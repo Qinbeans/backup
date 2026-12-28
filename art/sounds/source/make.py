@@ -11,6 +11,7 @@ from dna import SOUNDS as DNA
 from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
+from long_rifles import SOUNDS as LONG
 from npcs import BANDIT, CRAWLER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
@@ -19,7 +20,7 @@ from strike import SOUNDS as STRIKE
 from synth import ps1, trim
 from wind import gust
 
-LOUD = {"fire": 0.97, "fire_last": 0.97, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "optic": 0.24, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
+LOUD = {"fire": 0.97, "fire_last": 0.97, "fire_far": 0.80, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "optic": 0.24, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
 
 
 def save(folder, name, y, loud, rate=22050):
@@ -34,7 +35,7 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in (SOUNDS | RIFLES | DNA).items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])

@@ -1236,7 +1236,13 @@ pub(super) mod tests {
     #[test]
     fn a_gun_goes_along_and_comes_home_whatever_order_its_parts_came_in() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));
-        for gun in ["canis", "hyna"] {
+        let short = ["stanag_magazine_300_blk_subsonic", "dna_300_barrel"];
+        for (gun, [magazine, barrel]) in [
+            ("canis", short),
+            ("hyna", short),
+            ("mk7", ["mk7_magazine_7_62", "mk7_7_62_barrel"]),
+            ("beret", ["beret_magazine_6_8_spicy", "beret_6_8_pipe"]),
+        ] {
             let mut locker = Locker::unsaved().unwrap();
             locker.path = Some(folder.join("stash.json"));
             locker.stash = Stash::new(placeholders::STASH_SIZE);
@@ -1246,8 +1252,8 @@ pub(super) mod tests {
                 let added = locker.stash.add_anywhere(&item, Grid::Stash, &catalogue);
                 added.unwrap()
             };
-            let magazine = add("stanag_magazine_300_blk_subsonic");
-            let [can, id, barrel] = ["sandbag_can", gun, "dna_300_barrel"].map(add);
+            let magazine = add(magazine);
+            let [can, id, barrel] = ["sandbag_can", gun, barrel].map(add);
             for on in [barrel, can, magazine] {
                 locker.stash.fit(on, id, &catalogue).unwrap();
             }

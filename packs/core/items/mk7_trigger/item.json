@@ -1,0 +1,9 @@
+{
+  "id": "mk7_trigger",
+  "name": "Mk7 trigger",
+  "description": "Two stages, clean and light. The best thing on it, say those who complain about the rest.",
+  "price": 160,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "trigger"},
+  "changes": {"aimed": 0.95}
+}

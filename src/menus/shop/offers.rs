@@ -96,6 +96,12 @@ pub fn short(name: &str) -> String {
             "300 BLK ball" => "300",
             "300 BLK copper" => "copper",
             "300 BLK subsonic" => "sub",
+            "hybrid" | "6.8 Spicy hybrid" => "hyb",
+            "6.8 Spicy ball" => "6.8",
+            "match" | "7.62 match" => "mtch",
+            "7.62 ball" => "7.62",
+            "7.62 armour piercing" => "AP",
+            "7.62 subsonic" => "sub",
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
@@ -106,6 +112,10 @@ pub fn short(name: &str) -> String {
     let name = name.replace("armour piercing", "AP");
     let name = name.replace("hollow point", "HP");
     let name = name.replace("choke barrel", "choke brl");
+    let name = name.replace("hybrid", "hyb");
+    let name = name.replace("attacker", "atkr");
+    let name = name.replace("long barrel", "long brl");
+    let name = name.replace("backward handle", "back handle");
     name.replace("subsonic", "sub")
 }
 
@@ -289,7 +299,7 @@ mod tests {
     #[test]
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
-            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis",
+            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "beret",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

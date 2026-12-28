@@ -11,8 +11,9 @@ use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// How many shots can be on their way at once. They are far quicker than the guns.
-pub const FLYING: usize = 8;
+/// How many shots can be on their way at once. The fastest guns fire about fifteen in the second or
+/// more that one needs for a kilometre.
+pub const FLYING: usize = 24;
 
 /// How far behind the front of a shot somebody who walks into it is still hit, in metres.
 const BEHIND: f32 = 0.3;
@@ -35,25 +36,80 @@ pub struct Volley {
     pattern: [u16; 2],
     damage: u16,
     penetration: u8,
-    /// Metres a second.
-    speed: u16,
+    flight: Flight,
     /// Metres it has come.
     flown: f32,
     /// A bit for each pellet that has hit something.
     landed: u32,
 }
 
-/// How far above a straight line from the eye through the sights a shot of this speed is after
-/// so many metres. Beyond [`ZERO`] that is less than nothing.
-pub fn above_line(speed: u16, metres: f32) -> f32 {
-    let speed = f32::from(speed).max(1.0);
-    FALLS / (2.0 * speed * speed) * metres * (ZERO - metres)
+/// No shot gets slower than this, in metres a second. Slower than sound, the air hardly holds it up.
+const SLOWEST: f32 = 250.0;
+
+/// How something flies. The air slows it so that the square root of its speed falls by the same
+/// amount on every metre, which is what tables of real rifle rounds show down to the speed of sound.
+/// Everything else follows from that without going there step by step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Flight {
+    /// Metres a second as it leaves the muzzle.
+    pub speed: u16,
+    /// How much the square root of that falls, in hundred thousandths for each metre.
+    pub slows: u16,
+}
+
+impl Flight {
+    /// The square roots of its speed at the muzzle, and after so many metres.
+    fn roots(self, metres: f32) -> [f32; 2] {
+        let first = f32::from(self.speed).max(1.0).sqrt();
+        let left = first - f32::from(self.slows) / 100_000.0 * metres;
+        [first, left.max(SLOWEST.sqrt().min(first))]
+    }
+
+    /// Metres a second after so many metres.
+    pub fn speed_at(self, metres: f32) -> f32 {
+        let [_, now] = self.roots(metres);
+        now * now
+    }
+
+    /// Seconds that it takes for so many metres.
+    pub fn seconds(self, metres: f32) -> f32 {
+        let [first, now] = self.roots(metres);
+        metres / (first * now)
+    }
+
+    /// How far it falls on so many metres.
+    fn falls(self, metres: f32) -> f32 {
+        let [first, now] = self.roots(metres);
+        FALLS * metres * metres * (first + 2.0 * now) / (6.0 * first * first * first * now * now)
+    }
+
+    /// How far above a straight line from the eye through the sights it is after so many metres.
+    /// Beyond [`ZERO`] that is less than nothing.
+    pub fn above_line(self, metres: f32) -> f32 {
+        self.falls(ZERO) * (metres / ZERO) - self.falls(metres)
+    }
+
+    /// Where it is a step after it was this far.
+    fn next(self, metres: f32) -> f32 {
+        let [_, now] = self.roots(metres);
+        let slows = f32::from(self.slows) / 100_000.0;
+        metres + now * now * STEP / (1.0 + slows * now * STEP)
+    }
+
+    /// What is left after so many metres of what it does to whoever it hits, and of what it gets
+    /// through armour with. Up to [`ZERO`], that is all of it.
+    fn left(self, metres: f32) -> [f32; 2] {
+        let [_, before] = self.roots(ZERO);
+        let [_, now] = self.roots(metres.max(ZERO));
+        let by = now / before;
+        [by, by * by]
+    }
 }
 
 impl Volley {
     /// Where something of it is that left in this direction, after so many metres.
     fn at(&self, direction: Vec3, metres: f32) -> Vec3 {
-        let above = above_line(self.speed, metres);
+        let above = self.flight.above_line(metres);
         self.from + direction * metres + Vec3::new(0.0, above, 0.0)
     }
 
@@ -72,7 +128,7 @@ impl Volley {
             pattern: [aside, high],
             damage,
             penetration,
-            speed,
+            flight: Flight { speed, slows },
             flown,
             landed,
         } = *self;
@@ -86,6 +142,7 @@ impl Volley {
             u32::from(aside) << 16 | u32::from(high),
             u32::from(speed) << 16 | u32::from(damage),
             landed,
+            slows.into(),
         ])
     }
 }
@@ -120,7 +177,10 @@ pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Voll
         pattern: shot.round.pattern,
         damage: shot.round.damage,
         penetration: shot.round.penetration,
-        speed: shot.round.speed,
+        flight: Flight {
+            speed: shot.round.speed,
+            slows: shot.round.slows,
+        },
         flown: 0.0,
         landed: 0,
     };
@@ -149,7 +209,7 @@ pub fn fly(
     let mut wounds = vec![Vec::new(); enemies.len()];
     for place in flying {
         let Some(volley) = place else { continue };
-        let reach = volley.flown + f32::from(volley.speed) * STEP;
+        let reach = volley.flight.next(volley.flown);
         let mut rng = volley.rng;
         for pellet in 0..volley.pellets {
             let [aside, high] = volley.pattern;
@@ -187,7 +247,9 @@ pub fn fly(
             events.push(match hurt {
                 Some((who, part, enemy)) => {
                     let side = Side::hit(direction, enemy.facing);
-                    let (damage, penetration) = (volley.damage, volley.penetration);
+                    let [hurts, pierces] = volley.flight.left(volley.flown + near);
+                    let damage = (f32::from(volley.damage) * hurts).round() as u16;
+                    let penetration = (f32::from(volley.penetration) * pierces).round() as u8;
                     let wound = part.hurt(&mut enemy.health, side, damage, penetration);
                     wounds[who].push(wound);
                     let (who, at) = (who as u8, from + direction * near);
@@ -230,4 +292,79 @@ fn off(rng: &mut Rng, most: u16) -> i32 {
 pub fn ahead(yaw: Turn, pitch: Turn) -> Vec3 {
     let ((sin, cos), (up, flat)) = (yaw.sin_cos(), pitch.sin_cos());
     Vec3::new(sin * flat, up, -cos * flat)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const INCH: f32 = 0.0254;
+    const YARDS: f32 = 91.44;
+
+    /// A match round of 7.62 from a barrel of 24 inches, 2580 feet a second. The sheet is that of the
+    /// M118LR, with the sights set at 600 yards.
+    #[test]
+    fn it_flies_as_the_tables_of_real_rounds_say() {
+        let flight = Flight {
+            speed: 786,
+            slows: 1_047,
+        };
+        let set = flight.above_line(6.0 * YARDS) / 6.0;
+        let sheet = [
+            17.4, 30.4, 36.3, 34.2, 22.6, 0.0, -35.7, -86.8, -156.1, -246.7,
+        ];
+        for (yards, inches) in (1u8..).zip(sheet) {
+            let hundreds = f32::from(yards);
+            let above = flight.above_line(hundreds * YARDS) - set * hundreds;
+            let above = above / INCH;
+            // Their sights are above the barrel, and these are not.
+            let sights = 1.5 * (hundreds / 6.0 - 1.0);
+            let off = above + sights - inches;
+            assert!(off.abs() < 0.5 + inches.abs() * 0.03, "{hundreds}: {above}");
+        }
+        for (hundreds, feet) in [(1.0, 2424.0), (3.0, 2094.0), (5.0, 1791.0)] {
+            let flight = Flight {
+                speed: 792,
+                ..flight
+            };
+            let feet_now = flight.speed_at(hundreds * YARDS) / 0.3048;
+            assert!((feet_now - feet).abs() < 12.0, "{hundreds}: {feet_now}");
+        }
+    }
+
+    #[test]
+    fn step_by_step_it_comes_as_far_as_at_once() {
+        let flight = Flight {
+            speed: 910,
+            slows: 2_137,
+        };
+        let mut metres = 0.0;
+        for _ in 0..60 {
+            metres = flight.next(metres);
+        }
+        assert!((flight.seconds(metres) - 1.0).abs() < 0.01, "{metres}");
+        // One that is not slowed goes as far every step.
+        let plain = Flight { slows: 0, ..flight };
+        assert!((plain.next(100.0) - 100.0 - 910.0 * STEP).abs() < 1e-3);
+        assert_eq!(plain.speed_at(900.0).round(), 910.0);
+    }
+
+    #[test]
+    fn it_does_less_far_away_and_as_much_as_ever_near() {
+        let flight = Flight {
+            speed: 838,
+            slows: 1_321,
+        };
+        assert_eq!(flight.left(0.0), [1.0; 2]);
+        assert_eq!(flight.left(ZERO), [1.0; 2]);
+        let [hurts, pierces] = flight.left(500.0);
+        assert!((0.75..0.85).contains(&hurts), "{hurts}");
+        assert!((0.55..0.70).contains(&pierces), "{pierces}");
+        // However far, something is left, and it never gets faster.
+        let slow = Flight {
+            speed: 200,
+            slows: 60_000,
+        };
+        assert_eq!(slow.speed_at(1000.0).round(), 200.0);
+    }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "mk7_long_handguard",
+  "name": "Mk7 long handguard",
+  "description": "Nearly as long as the barrel, with more holes than metal. A steadier hand further ahead.",
+  "price": 380,
+  "tags": ["attachment"],
+  "model": "mk7_long_handguard.vox",
+  "changes": {"aimed": 0.92, "recoil": 0.97, "raise_ms": 1.05}
+}

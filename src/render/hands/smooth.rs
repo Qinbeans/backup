@@ -345,6 +345,10 @@ fn kit(gun: &kit::Gun) -> Kit {
             ("core:saba_magazine", "core:00_buck"),
             ("core:stanag_magazine", "core:5_56"),
             ("core:stanag_magazine", "core:300_blk"),
+            ("core:mk7_magazine", "core:6_8_spicy"),
+            ("core:mk7_magazine", "core:7_62"),
+            ("core:beret_magazine", "core:7_62"),
+            ("core:beret_magazine", "core:6_8_spicy"),
         ],
         shells: vec!["core:00_buck"],
         armour: Default::default(),
@@ -557,9 +561,10 @@ fn a_reload_takes_the_other_hand_along() {
         let played: &[Then] = &[
             (5, fire),
             (7, nothing),
-            (60, reload),
-            (62, nothing),
-            (320, nothing),
+            // By then a bolt has been worked after the shot.
+            (80, reload),
+            (82, nothing),
+            (340, nothing),
         ];
         let frames = play(&gun, &plan, played);
         let poses = frames.iter().map(|frame| {
@@ -656,7 +661,10 @@ fn compare(plan: &Plan, middle: Vec3, before: &Carried, now: &Carried, shot: boo
         return;
     }
     // The rules swap one magazine for another where the player cannot see it.
-    let swapped = before.magazine != now.magazine;
+    // A bolt that is worked by hand takes a round from the one that stays in.
+    let fed = matches!((before.magazine, now.magazine), (Some(from), Some(to))
+        if from.kind == to.kind && from.rounds == to.rounds + 1);
+    let swapped = before.magazine != now.magazine && !fed;
     for (i, piece) in plan.shape.pieces.iter().enumerate() {
         let belongs = Belongs::of(piece);
         if !(belongs.is_seen(before.magazine) && belongs.is_seen(now.magazine)) {

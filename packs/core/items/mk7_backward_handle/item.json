@@ -1,0 +1,9 @@
+{
+  "id": "mk7_backward_handle",
+  "name": "Mk7 backward handle",
+  "description": "Longer than an AR's, and wide on both sides. A hand never misses it.",
+  "price": 170,
+  "tags": ["attachment"],
+  "model": "mk7_backward_handle.vox",
+  "changes": {"slide_ms": 0.78, "draw_ms": 1.02}
+}

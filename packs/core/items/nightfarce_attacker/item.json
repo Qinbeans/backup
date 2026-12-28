@@ -1,0 +1,10 @@
+{
+  "id": "nightfarce_attacker",
+  "name": "Nightfarce attacker",
+  "description": "Four to twelve times, with a front lens like a saucer. One sees a face, and nothing beside it.",
+  "price": 3100,
+  "tags": ["attachment"],
+  "model": "nightfarce_attacker.vox",
+  "dot": {"glass": [18, 18], "light": [255, 40, 26], "sets": [{"moa": 0.4, "ring": 5, "mark": "cross"}], "zoom": [4, 8, 12]},
+  "changes": {"raise_ms": 1.38, "aimed": 0.7, "recoil": 0.96}
+}

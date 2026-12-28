@@ -3,6 +3,7 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod long_rifles;
 mod rifles;
 mod scopes;
 mod shotguns;
@@ -1326,6 +1327,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         THINGS,
         rifles::THINGS,
         dna::THINGS,
+        long_rifles::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
     ];
@@ -1876,9 +1878,13 @@ mod tests {
         assert_eq!(brought("add", "under"), is("pump", "swiss_pump"));
         let rails = is("rail", "bee_square_rail tall_order_rail");
         assert_eq!(brought("add", "sight"), rails);
-        let mounts = is("sight", "scalawag_leap bodger_mount nosebleed_mount");
-        for gun in ["add", "smg9", "saba", "mk4", "novacain", "hyna", "canis"] {
-            assert_eq!(brought(gun, "scope"), mounts, "{gun}");
+        let mounts = "scalawag_leap bodger_mount nosebleed_mount";
+        for gun in ["add", "smg9", "saba"] {
+            assert_eq!(brought(gun, "scope"), is("sight", mounts), "{gun}");
+        }
+        let mounts = format!("{mounts} spurr_mount");
+        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "beret"] {
+            assert_eq!(brought(gun, "scope"), is("sight", &mounts), "{gun}");
         }
         assert_eq!(brought("smg9", "muzzle"), is("barrel", ""), "on any");
     }
@@ -1901,6 +1907,8 @@ mod tests {
                 "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 13,
                 "placeholder:mk4" | "placeholder:mk16" => 13,
                 "placeholder:hyna" | "placeholder:canis" => 13,
+                "placeholder:mk7" => 13,
+                "placeholder:beret" => 12,
                 "placeholder:saba" => 9,
                 "placeholder:bernard" => 12,
                 "placeholder:add" => 16,

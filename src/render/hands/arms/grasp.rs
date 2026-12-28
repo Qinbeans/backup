@@ -28,10 +28,12 @@ pub enum Pose {
     /// The left one around a grip, and the right one under a handguard.
     LeftGrip,
     RightGuard,
+    /// The right one around the knob of a bolt.
+    RightRack,
 }
 
 impl Pose {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Grip,
         Self::Switch,
         Self::Cup,
@@ -40,6 +42,7 @@ impl Pose {
         Self::Rack,
         Self::LeftGrip,
         Self::RightGuard,
+        Self::RightRack,
     ];
 
     /// Its folder among the hands.
@@ -50,13 +53,13 @@ impl Pose {
             Self::Cup => "cup",
             Self::Guard | Self::RightGuard => "guard",
             Self::Hold => "hold",
-            Self::Rack => "rack",
+            Self::Rack | Self::RightRack => "rack",
         }
     }
 
     /// Whether it is the model for the other hand, seen in a mirror.
     pub fn is_mirrored(self) -> bool {
-        matches!(self, Self::LeftGrip | Self::RightGuard)
+        matches!(self, Self::LeftGrip | Self::RightGuard | Self::RightRack)
     }
 }
 
@@ -84,6 +87,8 @@ const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
 /// points to the right. Parts of looking it over: when each hand goes to the other's place,
 /// and when each goes back. The gun is never without a hand.
 const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
+/// The part of working a bolt in which the right hand is at it.
+const BOLTS_UNTIL: f32 = 0.84;
 /// The part of setting a sight in which the other hand is at it.
 const SETS_UNTIL: f32 = 0.62;
 /// The same for folding a stock.
@@ -129,8 +134,9 @@ pub struct Grasp {
     at: At,
     pose: Option<Pose>,
     left: Blend,
-    /// Whether the right one is where the left one is at rest.
+    /// Whether the right one is where the left one is at rest, and whether it is at the bolt.
     swapped: bool,
+    bolts: bool,
     right: Blend,
 }
 
@@ -165,14 +171,31 @@ impl Grasp {
         let support = plan.point("support").unwrap_or_default();
         let swapped = matches!(now.doing, Some((Stage::LookOver, part))
             if !plan.is_short() && is_swapped(Side::Right, part));
-        let wanted = match (swapped, thumb) {
+        let bolts = now.motion.works_bolt()
+            && now.doing.is_some_and(|(stage, part)| match stage {
+                Stage::Chamber => part < PEEKS_UNTIL,
+                _ => part < BOLTS_UNTIL,
+            });
+        let knob = plan.bolt.filter(|_| bolts);
+        let at_knob = knob.map(|(piece, knob)| {
+            // It goes with the bolt, but does not turn with it.
+            let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
+            let turn = carried.held.turn;
+            let by = on.put(knob) + turn.turn(wrists[Pose::RightRack as usize]);
+            Hand {
+                pose: Pose::RightRack,
+                wrist: Placed { turn, by },
+            }
+        });
+        let at_rest = match (swapped, thumb) {
             (true, _) => hand(Pose::RightGuard, piece("support"), support),
             (false, true) => hand(Pose::Switch, piece("grip"), Vec3::ZERO),
             (false, false) => hand(Pose::Grip, piece("grip"), Vec3::ZERO),
         };
-        let changes = swapped != self.swapped;
+        let wanted = at_knob.unwrap_or(at_rest);
+        let changes = (swapped, bolts) != (self.swapped, self.bolts);
         let right = followed(&mut self.right, wanted, changes, carried.held, delta);
-        self.swapped = swapped;
+        (self.swapped, self.bolts) = (swapped, bolts);
 
         let twists = carried.twisting.is_some_and(|part| part < TWISTS_UNTIL);
         let at = match at(plan, now) {
@@ -267,6 +290,8 @@ fn at(plan: &Plan, now: &Moment) -> At {
     // The bolt of a gun with a pump is pulled by its handle only when that stays still.
     let closes = now.motion.closes_bolt();
     let by_bolt = plan.magazine.is_some() || now.motion.is_semi();
+    // The other hand works that one.
+    let by_bolt = by_bolt && !now.motion.has_bolt();
     match now.doing {
         Some((Stage::MagazineOut | Stage::MagazineIn | Stage::Check | Stage::Count, _))
             if plan.magazine.is_some() =>

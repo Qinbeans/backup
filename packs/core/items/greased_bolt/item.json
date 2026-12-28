@@ -1,0 +1,9 @@
+{
+  "id": "greased_bolt",
+  "name": "Greased bolt",
+  "description": "Fluted and polished, with a knob like a plum. Hardly has to be asked.",
+  "price": 560,
+  "tags": ["attachment"],
+  "model": "greased_bolt.vox",
+  "changes": {"slide_ms": 0.84}
+}

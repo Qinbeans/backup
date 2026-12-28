@@ -1,0 +1,9 @@
+{
+  "id": "mk7_stock",
+  "name": "Mk7 stock",
+  "description": "Folds to the side and slides in and out. Thick rubber, and one is glad of it.",
+  "price": 260,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "stock"},
+  "folds": {"ms": 1100, "longer": -1, "changes": {"recoil": 1.7, "hip": 1.15, "aimed": 2.1, "raise_ms": 0.82, "draw_ms": 0.78}}
+}

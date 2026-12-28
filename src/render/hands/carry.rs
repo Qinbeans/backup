@@ -32,6 +32,10 @@ const TIPPED_TURN: [f32; 3] = [12.0, 35.0, 15.0];
 /// be hidden between the hands.
 const PEEKING: Vec3 = Vec3::new(-0.060, 0.080, -0.080);
 const PEEKING_TURN: [f32; 3] = [20.0, -26.0, 52.0];
+/// The hand from the grip opens a bolt that is worked by hand, and its arm would hide all of it:
+/// there the muzzle goes to the left, and one sees the bolt come out at the back.
+const PEEKING_BOLT: Vec3 = Vec3::new(-0.060, 0.070, -0.120);
+const PEEKING_BOLT_TURN: [f32; 3] = [4.0, 24.0, 22.0];
 const PEEKING_SHORT: Vec3 = Vec3::new(-0.095, 0.095, -0.090);
 const PEEKING_SHORT_TURN: [f32; 3] = [28.0, -44.0, 32.0];
 /// Looking it over, its right side first and then its left one: how far its muzzle goes up and
@@ -422,6 +426,7 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
         Stance::Tipped => aside(TIPPED, TIPPED_TURN),
         Stance::Folding => aside(FOLDING, FOLDING_TURN),
         Stance::Peeking if plan.is_short() => aside(PEEKING_SHORT, PEEKING_SHORT_TURN),
+        Stance::Peeking if now.motion.has_bolt() => aside(PEEKING_BOLT, PEEKING_BOLT_TURN),
         Stance::Peeking => aside(PEEKING, PEEKING_TURN),
         Stance::Striking => {
             let (by, turn) = struck(plan, now.doing.map_or(1.0, |(_, part)| part));

@@ -20,6 +20,8 @@ pub struct Planned {
     pub belongs: Belongs,
 }
 
+/// Where a hand takes a bolt that it works after each shot.
+const BOLT_KNOB: &str = "bolt_knob";
 /// Voxels from the glass of a sight to where a hand sets it.
 const KNOB: f32 = 9.0;
 
@@ -48,6 +50,8 @@ pub struct Plan {
     /// the magazine by its lower end, and what closes the gun from above.
     pub magazine: Option<(usize, Vec3)>,
     pub slide: Option<(usize, Vec3)>,
+    /// The bolt that is worked by hand after each shot, and its knob.
+    pub bolt: Option<(usize, Vec3)>,
     /// Where shells go in, from below.
     pub gate: Option<Vec3>,
     /// Where its sight is set, with its piece.
@@ -110,6 +114,9 @@ impl Plan {
         let slide = hold("slide", &back_of_top)
             .or_else(|| hold("charging_handle", &pulled))
             .or_else(|| hold("bolt", &over));
+        let bolt = shape.piece_with(BOLT_KNOB);
+        let bolt = bolt.zip(shape.point(BOLT_KNOB));
+        let bolt = bolt.map(|(piece, at)| (piece, metres(minus(at, grip))));
         let port = need("port")?[2];
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
         let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
@@ -140,6 +147,7 @@ impl Plan {
             middle: metres(minus(middle, grip)),
             magazine,
             slide,
+            bolt,
             gate,
             parts,
             shape,

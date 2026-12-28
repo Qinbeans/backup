@@ -1,0 +1,10 @@
+{
+  "id": "mk7_hider",
+  "name": "Mk7 hider",
+  "description": "Three prongs, and a cone for a silencer to sit on. Hides the flash, and nothing else.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "mk7_hider.vox",
+  "calibres": ["core:6_8_spicy", "core:7_62"],
+  "changes": {"flash": 0.35}
+}

@@ -60,6 +60,13 @@ impl Bank {
         self.play_from(name, volume, None)
     }
 
+    /// The same for what is heard at any distance, as loud as `volume` says. Only its direction counts.
+    pub fn play_towards(&self, name: &str, volume: f32, from: Vec3) -> bool {
+        let near = from.length().max(NEAR) / NEAR;
+        let here = Vec3::new(from.x / near, from.y / near, from.z / near);
+        self.play_from(name, volume / loudness(here.length()), Some(here))
+    }
+
     /// The same, coming from somewhere: how far to the right, up and ahead, in metres. Over
     /// headphones it is heard from there. What has no place is in the middle of the head.
     pub fn play_from(&self, name: &str, volume: f32, from: Option<Vec3>) -> bool {
@@ -76,6 +83,19 @@ impl Bank {
         source.play();
         true
     }
+}
+
+/// Between which distances in metres a shot begins to be heard as one far away does, and is only that.
+const ROLLS: [f32; 2] = [15.0, 45.0];
+/// From where on nothing is heard of that either.
+const ROLLS_OUT: f32 = 1500.0;
+
+/// How loud a shot far away is, beside the same one near by.
+pub fn rolls(distance: f32) -> f32 {
+    let [from, all] = ROLLS;
+    let begins = ((distance - from) / (all - from)).clamp(0.0, 1.0);
+    let falls = 2.0 * all / (all + distance.max(all));
+    begins * falls * (1.0 - distance / ROLLS_OUT).clamp(0.0, 1.0)
 }
 
 /// How loud something is from that far.
@@ -117,5 +137,12 @@ mod tests {
     fn what_is_far_away_is_quiet() {
         assert_eq!(loudness(1.0), 1.0 - 1.0 / FAR);
         assert!(loudness(4.0) > loudness(8.0) && loudness(60.0) == 0.0);
+    }
+
+    #[test]
+    fn a_shot_rolls_over_the_hills() {
+        assert_eq!(rolls(10.0), 0.0);
+        assert!(rolls(45.0) > rolls(300.0) && rolls(300.0) > rolls(800.0));
+        assert!(rolls(800.0) > 0.02 && rolls(1600.0) == 0.0);
     }
 }

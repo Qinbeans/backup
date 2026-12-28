@@ -1,0 +1,8 @@
+{
+  "id": "mk7_grip",
+  "name": "Mk7 grip",
+  "description": "Steep and rough. Stays in a wet glove.",
+  "price": 50,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:mk7", "piece": "grip"}
+}

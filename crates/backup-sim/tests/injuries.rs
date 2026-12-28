@@ -83,6 +83,7 @@ fn loadout() -> Loadout {
         kick: 0,
         speed: 6000,
         noise: 0,
+        slows: 0,
     };
     let magazine = magazine(200);
     let gun = Weapon {

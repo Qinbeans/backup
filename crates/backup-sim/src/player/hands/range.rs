@@ -22,6 +22,7 @@ pub const BALL: Round = Round {
     kick: 100,
     speed: 360,
     noise: 36,
+    slows: 0,
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -71,6 +72,11 @@ pub const DOUBLE: Weapon = Weapon {
         spread: [120, 200],
     }),
     ..AUTOMATIC
+};
+/// Its bolt is worked by hand after each shot.
+pub const BOLT: Weapon = Weapon {
+    selector: [Some(Mode::Safe), Some(Mode::Bolt), None, None],
+    ..PISTOL
 };
 pub const PUMP: Weapon = Weapon {
     magazine: Magazine {

@@ -1,0 +1,440 @@
+//! The Mk7 and the Beret, their magazines and rounds, every part that is made for them, and the scope for far shots.
+
+use super::rifles::{part, rifle};
+use super::{Loads, PLAIN, Size, Thing};
+
+const COYOTE: [u8; 3] = [124, 104, 78];
+const OLIVE: [u8; 3] = [92, 98, 70];
+const BLACK: [u8; 3] = [54, 56, 60];
+const GREY: [u8; 3] = [88, 92, 98];
+const BRASS: [u8; 3] = [140, 108, 52];
+const SPICY: [u8; 3] = [150, 86, 48];
+const HOT: [u8; 3] = [170, 60, 36];
+const ORANGE: [u8; 3] = [152, 100, 56];
+const RED: [u8; 3] = [132, 40, 40];
+const VIOLET: [u8; 3] = [96, 70, 140];
+
+/// What feeds each of them.
+const MK7_MAGAZINES: &[&str] = &[
+    "placeholder:mk7_magazine",
+    "placeholder:mk7_magazine_hybrid",
+    "placeholder:mk7_magazine_7_62",
+    "placeholder:mk7_magazine_7_62_match",
+    "placeholder:mk7_magazine_7_62_armour_piercing",
+    "placeholder:mk7_magazine_7_62_subsonic",
+];
+const BERET_MAGAZINES: &[&str] = &[
+    "placeholder:beret_magazine",
+    "placeholder:beret_magazine_match",
+    "placeholder:beret_magazine_armour_piercing",
+    "placeholder:beret_magazine_subsonic",
+    "placeholder:beret_magazine_6_8_spicy",
+    "placeholder:beret_magazine_6_8_spicy_hybrid",
+];
+
+const fn magazine(
+    id: &'static str,
+    [name, short]: [&'static str; 2],
+    grams: u32,
+    color: [u8; 3],
+    [model, of]: [&'static str; 2],
+    round: &'static str,
+) -> Thing {
+    Thing {
+        id,
+        name,
+        short,
+        color,
+        model: Some(model),
+        grams,
+        size: Size::new(1, 2),
+        loads: Some(Loads::Magazine(of, round)),
+        ..PLAIN
+    }
+}
+
+pub const THINGS: &[Thing] = &[
+    Thing {
+        fed_by: MK7_MAGAZINES,
+        ..rifle("placeholder:mk7", "Mk7", 1725, COYOTE, "weapons/mk7")
+    },
+    Thing {
+        size: Size::new(6, 2),
+        fed_by: BERET_MAGAZINES,
+        ..rifle("placeholder:beret", "Beret", 1700, OLIVE, "weapons/beret")
+    },
+    magazine(
+        "placeholder:mk7_magazine",
+        ["Mk7 magazine, ball", "Mag"],
+        690,
+        SPICY,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:6_8_spicy",
+    ),
+    magazine(
+        "placeholder:mk7_magazine_hybrid",
+        ["Mk7 magazine, hybrid", "Hyb"],
+        644,
+        HOT,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:6_8_spicy_hybrid",
+    ),
+    magazine(
+        "placeholder:mk7_magazine_7_62",
+        ["Mk7 magazine, 7.62 ball", "7.62"],
+        670,
+        BRASS,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:7_62",
+    ),
+    magazine(
+        "placeholder:mk7_magazine_7_62_match",
+        ["Mk7 magazine, 7.62 match", "Mtch"],
+        696,
+        ORANGE,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:7_62_match",
+    ),
+    magazine(
+        "placeholder:mk7_magazine_7_62_armour_piercing",
+        ["Mk7 magazine, 7.62 armour piercing", "AP"],
+        660,
+        RED,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:7_62_armour_piercing",
+    ),
+    magazine(
+        "placeholder:mk7_magazine_7_62_subsonic",
+        ["Mk7 magazine, 7.62 subsonic", "Sub"],
+        730,
+        VIOLET,
+        ["magazines/mk7_magazine", "core:mk7_magazine"],
+        "core:7_62_subsonic",
+    ),
+    magazine(
+        "placeholder:beret_magazine",
+        ["Beret magazine, ball", "Mag"],
+        450,
+        BRASS,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:7_62",
+    ),
+    magazine(
+        "placeholder:beret_magazine_match",
+        ["Beret magazine, match", "Mtch"],
+        463,
+        ORANGE,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:7_62_match",
+    ),
+    magazine(
+        "placeholder:beret_magazine_armour_piercing",
+        ["Beret magazine, armour piercing", "AP"],
+        445,
+        RED,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:7_62_armour_piercing",
+    ),
+    magazine(
+        "placeholder:beret_magazine_subsonic",
+        ["Beret magazine, subsonic", "Sub"],
+        480,
+        VIOLET,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:7_62_subsonic",
+    ),
+    magazine(
+        "placeholder:beret_magazine_6_8_spicy",
+        ["Beret magazine, 6.8 Spicy ball", "6.8"],
+        460,
+        SPICY,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:6_8_spicy",
+    ),
+    magazine(
+        "placeholder:beret_magazine_6_8_spicy_hybrid",
+        ["Beret magazine, 6.8 Spicy hybrid", "Hyb"],
+        437,
+        HOT,
+        ["magazines/beret_magazine", "core:beret_magazine"],
+        "core:6_8_spicy_hybrid",
+    ),
+    Thing {
+        id: "placeholder:6_8_spicy",
+        name: "6.8 Spicy ball",
+        short: "6.8",
+        grams: 500,
+        color: SPICY,
+        loads: Some(Loads::Rounds("core:6_8_spicy")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:6_8_spicy_hybrid",
+        name: "6.8 Spicy hybrid",
+        short: "Hyb",
+        grams: 454,
+        color: HOT,
+        loads: Some(Loads::Rounds("core:6_8_spicy_hybrid")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:7_62",
+        name: "7.62 ball",
+        short: "7.62",
+        grams: 480,
+        color: BRASS,
+        loads: Some(Loads::Rounds("core:7_62")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:7_62_match",
+        name: "7.62 match",
+        short: "Mtch",
+        grams: 506,
+        color: ORANGE,
+        loads: Some(Loads::Rounds("core:7_62_match")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:7_62_armour_piercing",
+        name: "7.62 armour piercing",
+        short: "AP",
+        grams: 470,
+        color: RED,
+        loads: Some(Loads::Rounds("core:7_62_armour_piercing")),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:7_62_subsonic",
+        name: "7.62 subsonic",
+        short: "Sub",
+        grams: 540,
+        color: VIOLET,
+        loads: Some(Loads::Rounds("core:7_62_subsonic")),
+        ..PLAIN
+    },
+    part(
+        "placeholder:mk7_barrel",
+        ["Mk7 barrel", "6.8"],
+        900,
+        BLACK,
+        3,
+        "items/mk7_barrel",
+    ),
+    part(
+        "placeholder:mk7_long_barrel",
+        ["Mk7 long barrel", "6.8"],
+        1080,
+        BLACK,
+        4,
+        "items/mk7_long_barrel",
+    ),
+    part(
+        "placeholder:mk7_7_62_barrel",
+        ["Mk7 7.62 barrel", "7.62"],
+        880,
+        GREY,
+        3,
+        "items/mk7_7_62_barrel",
+    ),
+    part(
+        "placeholder:mk7_7_62_long_barrel",
+        ["Mk7 7.62 long barrel", "7.62"],
+        1050,
+        GREY,
+        4,
+        "items/mk7_7_62_long_barrel",
+    ),
+    part(
+        "placeholder:mk7_handguard",
+        ["Mk7 handguard", "Grd"],
+        330,
+        COYOTE,
+        3,
+        "items/mk7_handguard",
+    ),
+    part(
+        "placeholder:mk7_long_handguard",
+        ["Mk7 long handguard", "Grd"],
+        310,
+        BLACK,
+        3,
+        "items/mk7_long_handguard",
+    ),
+    part(
+        "placeholder:mk7_stock",
+        ["Mk7 stock", "Stck"],
+        420,
+        COYOTE,
+        2,
+        "items/mk7_stock",
+    ),
+    part(
+        "placeholder:mk7_grip",
+        ["Mk7 grip", "Grip"],
+        85,
+        BLACK,
+        1,
+        "items/mk7_grip",
+    ),
+    part(
+        "placeholder:mk7_trigger",
+        ["Mk7 trigger", "Trg"],
+        70,
+        BLACK,
+        1,
+        "items/mk7_trigger",
+    ),
+    part(
+        "placeholder:mk7_dtt",
+        ["Mk7 DTT", "DTT"],
+        75,
+        RED,
+        1,
+        "items/mk7_dtt",
+    ),
+    part(
+        "placeholder:mk7_handle",
+        ["Mk7 charging handle", "Hndl"],
+        45,
+        BLACK,
+        1,
+        "items/mk7_handle",
+    ),
+    part(
+        "placeholder:mk7_backward_handle",
+        ["Mk7 backward handle", "Hndl"],
+        55,
+        BLACK,
+        1,
+        "items/mk7_backward_handle",
+    ),
+    part(
+        "placeholder:mk7_hider",
+        ["Mk7 hider", "Prng"],
+        105,
+        BLACK,
+        1,
+        "items/mk7_hider",
+    ),
+    part(
+        "placeholder:slacks_can",
+        ["Slacks can", "Can"],
+        660,
+        COYOTE,
+        2,
+        "items/slacks_can",
+    ),
+    part(
+        "placeholder:beret_barrel",
+        ["Beret barrel", "7.62"],
+        1750,
+        BLACK,
+        4,
+        "items/beret_barrel",
+    ),
+    part(
+        "placeholder:beret_long_barrel",
+        ["Beret long barrel", "7.62"],
+        2300,
+        BLACK,
+        5,
+        "items/beret_long_barrel",
+    ),
+    part(
+        "placeholder:beret_6_8_pipe",
+        ["Beret 6.8 pipe", "6.8"],
+        1770,
+        GREY,
+        4,
+        "items/beret_6_8_pipe",
+    ),
+    part(
+        "placeholder:beret_6_8_long_pipe",
+        ["Beret 6.8 long pipe", "6.8"],
+        2320,
+        GREY,
+        5,
+        "items/beret_6_8_long_pipe",
+    ),
+    part(
+        "placeholder:beret_stock",
+        ["Beret stock", "Stck"],
+        980,
+        OLIVE,
+        3,
+        "items/beret_stock",
+    ),
+    part(
+        "placeholder:beret_fixed_stock",
+        ["Beret fixed stock", "Stck"],
+        520,
+        BLACK,
+        3,
+        "items/beret_fixed_stock",
+    ),
+    part(
+        "placeholder:beret_trigger",
+        ["Beret trigger", "Trg"],
+        120,
+        GREY,
+        1,
+        "items/beret_trigger",
+    ),
+    part(
+        "placeholder:tuba_stage_trigger",
+        ["Tuba stage trigger", "Trg"],
+        125,
+        BRASS,
+        1,
+        "items/tuba_stage_trigger",
+    ),
+    part(
+        "placeholder:beret_bolt",
+        ["Beret bolt", "Bolt"],
+        480,
+        GREY,
+        2,
+        "items/beret_bolt",
+    ),
+    part(
+        "placeholder:greased_bolt",
+        ["Greased bolt", "Bolt"],
+        430,
+        GREY,
+        2,
+        "items/greased_bolt",
+    ),
+    part(
+        "placeholder:beret_brake",
+        ["Beret brake", "Brk"],
+        190,
+        BLACK,
+        1,
+        "items/beret_brake",
+    ),
+    part(
+        "placeholder:beret_can",
+        ["Beret can", "Can"],
+        790,
+        OLIVE,
+        2,
+        "items/beret_can",
+    ),
+    part(
+        "placeholder:spurr_mount",
+        ["Spurr mount", "Mnt"],
+        230,
+        BLACK,
+        1,
+        "items/spurr_mount",
+    ),
+    part(
+        "placeholder:nightfarce_attacker",
+        ["Nightfarce attacker", "4-12x"],
+        1010,
+        BLACK,
+        3,
+        "items/nightfarce_attacker",
+    ),
+];

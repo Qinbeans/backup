@@ -18,6 +18,9 @@ CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
 ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
 RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14)}
 SHORT_RIFLE = {"300_blk": (150, 78, 40), "300_blk_copper": (198, 74, 52), "300_blk_subsonic": (112, 60, 190)}
+LONG_RIFLE = {
+    "6_8_spicy": (150, 78, 40), "6_8_spicy_hybrid": (190, 40, 20),
+    "7_62": (120, 58, 30), "7_62_match": (226, 104, 14), "7_62_armour_piercing": (190, 22, 20), "7_62_subsonic": (112, 60, 190)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
@@ -100,9 +103,18 @@ RIFLE_BULLETS = {
     "300_blk": (40, 0.8, COPPER, COPPER, 0),
     "300_blk_copper": (43, 1.3, (202, 96, 58), (38, 92, 168), 8),
     "300_blk_subsonic": (45, 2.4, (122, 78, 176), (122, 78, 176), 0),
+    "6_8_spicy": (40, 0.8, COPPER, COPPER, 0),
+    "6_8_spicy_hybrid": (42, 0.7, COPPER, (176, 48, 32), 12),
+    "7_62": (38, 0.8, COPPER, COPPER, 0),
+    "7_62_match": (40, 1.5, COPPER, (226, 120, 30), 5),
+    "7_62_armour_piercing": (39, 0.7, (70, 74, 82), (196, 34, 28), 10),
+    "7_62_subsonic": (42, 2.4, (122, 78, 176), (122, 78, 176), 0),
 }
 # How long the brass is, where its shoulder begins and ends, how wide its neck is, and how wide the bullet.
-RIFLE_CASES = {"5_56": (90, 70, 77, 6.4, 5.4), "300_blk": (70, 56, 60, 8.5, 7.7)}
+RIFLE_CASES = {"5_56": (90, 70, 77, 6.4, 5.4), "300_blk": (70, 56, 60, 8.5, 7.7), "6_8": (102, 80, 86, 7.9, 7.0), "7_62": (102, 78, 86, 8.7, 7.8)}
+# How wide the foot of each is and the rest of its case, and how wide a square both fit into.
+RIFLE_FEET = {"5_56": (9.6, 9.4, 20), "300_blk": (9.6, 9.4, 20), "6_8": (12.0, 11.9, 24), "7_62": (12.0, 11.9, 24)}
+STEEL_FOOT = 24                                                       # of a hybrid case, the lower part of which is not brass
 
 
 def grain(color, *at):
@@ -142,10 +154,12 @@ def nine(name):
 
 
 def rifle(name):
-    """Brass with a shoulder and a neck, 45 or 35 mm of it, and a long pointed bullet."""
+    """Brass with a shoulder and a neck, from 35 to 51 mm of it, and a long pointed bullet."""
     out, end, jacket, tip, tipped = RIFLE_BULLETS[name]
-    case, shoulder, narrow, neck, wide = RIFLE_CASES["300_blk" if name in SHORT_RIFLE else "5_56"]
-    rim, body = 9.6, 9.4
+    kind = next(kind for kind in RIFLE_CASES if name.startswith(kind))
+    case, shoulder, narrow, neck, wide = RIFLE_CASES[kind]
+    rim, body, across = RIFLE_FEET[kind]
+    foot = STEEL_FOOT if name.endswith("hybrid") else 0
 
     def radius(y):
         if y < 3:
@@ -159,19 +173,22 @@ def rifle(name):
         if y < case:
             return 0, neck
         along = (y - case + 0.5) / out
-        return (0.8 if name.endswith("open_tip") and along > 0.8 else 0), end + (wide - end) * (1 - along**(2.6 if name.endswith("subsonic") else 1.7))
+        return (0.8 if name.endswith(("open_tip", "match")) and along > 0.8 else 0), end + (wide - end) * (1 - along**(2.6 if name.endswith("subsonic") else 1.7))
 
     def color(y, share, angle):
         if y == 0:
             if share < 0.46:
                 return bright(NICKEL, 0.6) if share > 0.38 else NICKEL
-            return CASE if share < 0.93 else bright(CASE, 0.8)
+            base = (128, 134, 142) if foot else CASE
+            return base if share < 0.93 else bright(base, 0.8)
+        if y < foot:
+            return grain(bright((128, 134, 142), 0.7 if y in (3, 4, 5) or y == foot - 1 else 1.0), y // 4, round(angle * 2))
         if y < case:
             by = 0.72 if y in (3, 4, 5) else 0.86 if shoulder - 2 <= y <= narrow else 0.8 if y == case - 1 else 1.0
             return grain(bright(CASE, by), y // 4, round(angle * 2))
         return grain(tip if y >= case + out - tipped else jacket, y // 2, round(angle * 2))
 
-    return (20, case + out, 20), turned(20, case + out, radius, color)
+    return (across, case + out, across), turned(across, case + out, radius, color)
 
 
 def shell(name, hull):
@@ -210,15 +227,15 @@ def shell(name, hull):
 
 def main(pack):
     steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
-    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10)):
+    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10), ("mk7_magazine", 21, 4), ("beret_magazine", 13, 0)):
         # The round lies on the lips, its middle over theirs.
         middle = 5.5 if bend else 4.5
         save(pack / "magazines" / name / "tile", magazine(high, bend), steel, {"round": [1, middle, high - 2]})
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
-    for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE).items():
+    for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         # Rifle rounds stand higher in their box, and the one on a magazine is longer and thinner.
-        is_long = name in RIFLE | SHORT_RIFLE
+        is_long = name in RIFLE | SHORT_RIFLE | LONG_RIFLE
         rows = ["T.T.T.T.T", *(["t.t.t.t.t"] * (1 + is_long)), "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * (4 - is_long), "CCCCCCCCC"]
         save(pack / "ammo" / name / "tile", rows, colors)
         save(pack / "ammo" / name / "tile_round", ["BBBB....", "bbbbbttt"] if is_long else ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 4 if is_long else 3.5, 0]})

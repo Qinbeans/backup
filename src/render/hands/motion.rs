@@ -16,6 +16,11 @@ const MAGAZINE_IN: &str = "magazine_in";
 const SLIDE_FORWARD: &str = "slide_forward";
 /// The clip and the piece of a pump that is worked by hand. A gun without them has none.
 const PUMP: &str = "pump";
+/// The clip of a bolt that is worked by hand after each shot, and its marker where that is back.
+const WORK_BOLT: &str = "work_bolt";
+const BACK: &str = "back";
+/// The part of the time until then after which such a bolt shows what is in the chamber.
+const PEEKS_IN: f32 = 0.8;
 
 /// Voxels that a magazine goes further down than in its clip, and the seconds of the clip
 /// before and after that. It has to be out of sight where one takes the place of another,
@@ -26,6 +31,8 @@ const SINKS_FOR: f32 = 0.3;
 /// Parts of looking into a chamber: when the hand begins to pull, when it holds, when it lets it
 /// go forward and when it is shut. It has to get there first.
 const PEEKS: [f32; 4] = [0.28, 0.42, 0.66, 0.78];
+/// The same with a bolt that is worked by hand, which has to be turned as well.
+const TURNS_AND_PEEKS: [f32; 4] = [0.22, 0.46, 0.58, 0.82];
 /// The part of the way back that shows enough.
 const AJAR: f32 = 0.5;
 
@@ -36,6 +43,8 @@ pub struct Motion {
     open: bool,
     /// How it fires.
     mode: Option<Mode>,
+    /// It has a bolt that is worked by hand after each shot.
+    by_bolt: bool,
     clip: Option<Moment>,
     /// The one that can be seen, if there is any.
     pub magazine: Option<Magazine>,
@@ -82,11 +91,23 @@ impl Motion {
         let is_open = |loaded: Loaded| !loaded.chambered && !loaded.spent;
         let open = hands.loaded(hands.out()).is_some_and(is_open);
         let mode = hands.mode();
+        let by_bolt = hands.has_bolt();
+        // That stays shut until it is worked, whatever is behind it.
+        let open = open && !by_bolt;
         Self {
             open,
             mode,
+            by_bolt,
             clip: doing
-                .and_then(|(stage, part)| handling(stage, part, open, mode))
+                .and_then(|(stage, part)| match stage {
+                    Stage::Pump if by_bolt => Some(Moment {
+                        clip: WORK_BOLT,
+                        kind: Kind::Pump,
+                        when: When::Between(None, None, part),
+                    }),
+                    Stage::Chamber if by_bolt => Some(peeks(TURNS_AND_PEEKS, part)),
+                    _ => handling(stage, part, open, mode),
+                })
                 .or_else(|| firing(fired?, mode)),
             magazine: hands.magazine(),
             position: hands.position(),
@@ -105,6 +126,16 @@ impl Motion {
     /// A shell goes into the barrel, and the pump stays still: the bolt is let go by its handle.
     pub fn closes_bolt(&self) -> bool {
         self.kind() == Some(Kind::Pump) && self.mode == Some(Mode::Semi)
+    }
+
+    /// The bolt is worked by the hand at the grip, or opened by it to look inside.
+    pub fn works_bolt(&self) -> bool {
+        self.by_bolt && matches!(self.kind(), Some(Kind::Pump | Kind::Chamber))
+    }
+
+    /// Whether it has a bolt that is worked by hand after each shot.
+    pub fn has_bolt(&self) -> bool {
+        self.by_bolt
     }
 
     pub fn is_semi(&self) -> bool {
@@ -197,13 +228,7 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         Stage::MagazineIn => (reload, Some(MAGAZINE_OUT), Some(MAGAZINE_IN)),
         Stage::SlideForward => ("reload_empty", Some(MAGAZINE_IN), Some(SLIDE_FORWARD)),
         Stage::Check | Stage::Count => ("check_magazine", None, None),
-        Stage::Chamber => {
-            return Some(Moment {
-                clip: "reload_empty",
-                kind: Kind::Chamber,
-                when: When::Ajar(peeking(part)),
-            });
-        }
+        Stage::Chamber => return Some(peeks(PEEKS, part)),
         Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
         Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
@@ -223,10 +248,15 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
     })
 }
 
-/// How far a gun is open at a part of looking into its chamber, from 0 to 1.
-fn peeking(part: f32) -> f32 {
-    let [from, open, closes, shut] = PEEKS;
-    eased((part - from) / (open - from)) * (1.0 - eased((part - closes) / (shut - closes)))
+/// A gun at a part of looking into its chamber: how far it is open, from 0 to 1.
+fn peeks([from, open, closes, shut]: [f32; 4], part: f32) -> Moment {
+    let opened = eased((part - from) / (open - from));
+    let closed = eased((part - closes) / (shut - closes));
+    Moment {
+        clip: "reload_empty",
+        kind: Kind::Chamber,
+        when: When::Ajar(opened * (1.0 - closed)),
+    }
 }
 
 /// Where a piece is that closes a gun, when that is held open a little.
@@ -234,6 +264,14 @@ fn ajar(gun: &Shape, piece: &str, part: f32, mode: Option<Mode>) -> Option<Place
     const LOOKS: u8 = 16;
     if !["slide", "bolt", "charging_handle", PUMP].contains(&piece) {
         return None;
+    }
+    if let Ok(clip) = gun.clip(WORK_BOLT) {
+        // It has to be turned before it goes back. The hand comes first in the clip.
+        let to = clip.marker(BACK).ok()? * PEEKS_IN;
+        let at = |n| to * f32::from(n) / f32::from(LOOKS);
+        let rests = |n: &u8| clip.moved("bolt", at(*n)) == Some(Placed::AT_REST);
+        let from = at((0..LOOKS).take_while(rests).last().unwrap_or(0));
+        return clip.moved(piece, from + (to - from) * part);
     }
     let (clip, from, to) = if gun.clip(PUMP).is_err() {
         let clip = gun.clip("reload_empty").ok()?;
@@ -282,7 +320,16 @@ pub fn check(gun: &Shape) -> Result<()> {
         ("reload_empty", &[MAGAZINE_OUT, MAGAZINE_IN, SLIDE_FORWARD]),
     ];
     let has_pump = gun.pieces.iter().any(|piece| piece.name == PUMP);
-    let loads = if has_pump { by_hand } else { by_magazine };
+    let by_bolt = [
+        ("check_magazine", &[][..]),
+        ("reload", &[MAGAZINE_OUT, MAGAZINE_IN]),
+        (WORK_BOLT, &[BACK]),
+    ];
+    let loads = match (has_pump, gun.clip(WORK_BOLT).is_ok()) {
+        (true, _) => by_hand,
+        (_, true) => by_bolt,
+        _ => by_magazine,
+    };
     for (clip, markers) in fires.into_iter().chain(loads) {
         let clip = gun.clip(clip)?;
         markers
@@ -376,6 +423,7 @@ mod tests {
                 open: last,
                 clip: firing((steps, last), None),
                 mode: None,
+                by_bolt: false,
                 magazine: None,
                 position: 0,
                 flipped: false,
@@ -437,6 +485,7 @@ mod tests {
             slide(Motion {
                 open: true,
                 mode: None,
+                by_bolt: false,
                 clip: Some(Moment {
                     clip: "reload_empty",
                     kind: Kind::Reload,

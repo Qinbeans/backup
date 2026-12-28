@@ -1,0 +1,18 @@
+{
+  "_": "After the M80, 147 grains. Speeds are those from a 20 inch barrel.",
+  "id": "7_62",
+  "name": "7.62 ball",
+  "description": "What every army has a warehouse of. Heavy and honest, and stopped by a good plate.",
+  "tags": ["ammo"],
+  "price": 130,
+  "calibre": "core:7_62",
+  "pellets": 1,
+  "damage": 74,
+  "penetration": 28,
+  "speed": 838,
+  "slows": 8.9,
+  "pattern": 1.0,
+  "recoil": 0.95,
+  "loud": 1.5,
+  "stack": 20
+}

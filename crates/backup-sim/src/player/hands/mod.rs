@@ -28,7 +28,7 @@ const OUT: u16 = 27_720;
 const LOWERS: u16 = 15;
 
 /// How many kinds of loose shells there can be.
-pub const KINDS: usize = 16;
+pub const KINDS: usize = 32;
 
 /// What is in a weapon when a raid begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -454,6 +454,12 @@ impl Hands {
             self.raised = 0;
             self.swap(other as u8);
         }
+    }
+
+    /// Whether the weapon that is out has a bolt that is worked by hand after each shot.
+    pub fn has_bolt(&self) -> bool {
+        self.weapon(self.out)
+            .is_some_and(|weapon| weapon.has_bolt())
     }
 
     /// Whether the gun is held aside: it takes both hands, and the eyes, to load it or to

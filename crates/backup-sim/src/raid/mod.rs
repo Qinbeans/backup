@@ -14,7 +14,7 @@ use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 pub use portal::{HIGH as PORTAL_HIGH, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE};
-pub use shooting::{FLYING, Volley, ZERO, above_line, ahead};
+pub use shooting::{FLYING, Flight, Volley, ZERO, ahead};
 pub use waves::{Flood, MOST_OF_FLOOD, Wave};
 
 /// How much further a shot can be off for whoever fires it in a jump: 3 degrees.

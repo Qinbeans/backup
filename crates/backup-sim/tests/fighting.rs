@@ -10,7 +10,7 @@ use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event, Harm};
-use backup_sim::raid::{Flood, Raid, Wave};
+use backup_sim::raid::{Flight, Flood, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -103,6 +103,7 @@ fn loadout(damage: u16) -> Loadout {
                 kick: 100,
                 speed: 360,
                 noise: 36,
+                slows: 0,
             }),
             None,
             None,
@@ -1078,26 +1079,35 @@ fn fire_burns_everybody_who_stands_in_it() {
 /// How far above or below the middle of the sights a level shot at this speed hits a wall, and
 /// after how many steps.
 fn hits_wall(distance: f32, speed: u16) -> (f32, usize) {
+    let flight = Flight { speed, slows: 0 };
+    flies_to_wall(distance, flight, Turn(0))
+}
+
+/// The same for one that the air slows, with the gun held up by an angle.
+fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn) -> (f32, usize) {
     let long = (distance / BLOCK_SIZE) as i32;
-    let mut level = Level::filled([20, 12, long + 4], Block::Air);
-    level.fill([0, 0, 0], [20, 12, 2], Block::Concrete);
+    let mut level = Level::filled([20, 60, long + 4], Block::Air);
+    level.fill([0, 0, 0], [20, 60, 2], Block::Concrete);
     level.spawn = Vec3::new(5.0, 0.0, distance + 2.0 * BLOCK_SIZE);
     let mut loadout = loadout(10);
     let gun = loadout.weapons[0].as_mut().unwrap();
-    gun.rounds[0].as_mut().unwrap().speed = speed;
+    let round = gun.rounds[0].as_mut().unwrap();
+    (round.speed, round.slows) = (flight.speed, flight.slows);
     let mut raid = Raid::new(level, 1, &loadout);
     for _ in 0..5 {
         raid.step(&Command::default());
     }
     let eye = raid.snapshot().player.eye().y;
-    for step in 0..120 {
+    let (sin, cos) = pitch.sin_cos();
+    for step in 0..300 {
         let events = raid.step(&Command {
             fire: step == 0,
+            pitch,
             ..Command::default()
         });
         for event in events {
             if let Event::Struck { hit } = event {
-                return (hit.at.y - eye, step);
+                return (hit.at.y - eye - distance * sin / cos, step);
             }
         }
     }
@@ -1118,6 +1128,57 @@ fn bullets_fall_and_the_slow_ones_more() {
     assert!((slow + 0.259).abs() < 0.01, "{slow}");
     // Ten steps are a sixth of a second.
     assert_eq!((soon, late), (9, 19));
+}
+
+#[test]
+fn a_rifle_reaches_across_a_whole_map() {
+    // The match round of 7.62: 71 centimetres low at 300 metres, 2.4 metres at 500, 7.9 at 800. The gun
+    // is held up by one degree, so that no ground is in the way.
+    let flight = Flight {
+        speed: 790,
+        slows: 1_047,
+    };
+    for (metres, low, seconds) in [
+        (100.0, 0.04, 0.13),
+        (300.0, 0.71, 0.43),
+        (500.0, 2.40, 0.78),
+        (800.0, 7.86, 1.44),
+    ] {
+        let (at, steps) = flies_to_wall(metres, flight, Turn::from_degrees(1.0));
+        assert!((at + low).abs() < 0.03 + low * 0.03, "{metres}: {at}");
+        let late = steps as f32 / 60.0 - seconds;
+        assert!(late.abs() < 0.03, "{metres}: {steps} steps");
+    }
+}
+
+#[test]
+fn what_flies_far_does_less() {
+    let does = |distance: f32, low: f32| {
+        let mut level = Level::filled([20, 12, 640], Block::Air);
+        level.spawn = Vec3::new(5.0, 0.0, 310.0);
+        let mut loadout = loadout(40);
+        let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
+        let round = round.unwrap();
+        (round.speed, round.slows) = (838, 1_321);
+        let at = Vec3::new(5.0, 0.0, 310.0 - distance);
+        let mut raid = Raid::new(level, 1, &loadout).with_enemy_at(bandit(), at, Turn(0));
+        for _ in 0..5 {
+            raid.step(&Command::default());
+        }
+        let command = look_at(&raid, 1.2 + low);
+        let mut events = raid.step(&Command {
+            fire: true,
+            ..command
+        });
+        events.extend((0..60).flat_map(|_| raid.step(&command)));
+        events.iter().find_map(|event| match event {
+            Event::Wounded { wound, .. } => Some(wound.damage + wound.stopped),
+            _ => None,
+        })
+    };
+    // As much as ever this near, and an eighth less at 300 metres.
+    assert_eq!((does(10.0, 0.0), does(45.0, 0.0)), (Some(40), Some(40)));
+    assert_eq!(does(300.0, 0.66), Some(35));
 }
 
 #[test]

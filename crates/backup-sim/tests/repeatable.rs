@@ -31,6 +31,7 @@ const BALL: Round = Round {
     kick: 100,
     speed: 360,
     noise: 36,
+    slows: 1_300,
 };
 
 /// One that takes magazines, and one that takes shells.
@@ -273,7 +274,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&4_029_339_893_045_709_830), 8_897_591_134_695_769_871)
+        (Some(&16_201_070_307_865_727_022), 8_093_819_098_082_000_428)
     );
 }
 

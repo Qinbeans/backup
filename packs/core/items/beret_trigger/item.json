@@ -1,0 +1,8 @@
+{
+  "id": "beret_trigger",
+  "name": "Beret trigger",
+  "description": "One stage, on a block that comes out as a whole.",
+  "price": 190,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:beret", "piece": "trigger"}
+}
