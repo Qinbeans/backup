@@ -1,13 +1,24 @@
-"""Boots on the three floors the factory has."""
+"""Boots on the floors that there are."""
 from synth import Bench
 
 # heel, sole: how loud, and how long they take to fade. grit: how much is under the boot. weight: the low knock.
-# plate: how the floor itself answers: loudness, pitches, how long, how many tones.
+# water: how much splashes. plate: how the floor itself answers: loudness, pitches, how long, how many tones.
 FLOOR = {
     "concrete": dict(low=755, high=1800, heel=0.024, sole=0.35, fade=0.077, grit=0.39, grains=163, weight=0.08, plate=(0.0, 300, 900, 0.02, 10), hall=(0.16, 0.11, 2200)),
     "metal": dict(low=980, high=1800, heel=0.022, sole=0.35, fade=0.053, grit=0.36, grains=150, weight=0.26, plate=(0.51, 900, 3620, 0.125, 44), hall=(0.26, 0.17, 3200)),
+    "grating": dict(low=1200, high=2600, heel=0.016, sole=0.40, fade=0.045, grit=0.14, grains=120, weight=0.16, plate=(0.72, 520, 5200, 0.21, 58), hall=(0.30, 0.22, 3600)),
+    "tile": dict(low=1500, high=4200, heel=0.012, sole=0.30, fade=0.042, grit=0.30, grains=90, weight=0.22, plate=(0.10, 1900, 5200, 0.016, 18), hall=(0.30, 0.20, 4200)),
+    "wet": dict(low=520, high=1700, heel=0.030, sole=0.42, fade=0.080, grit=0.10, grains=130, weight=0.14, plate=(0.0, 300, 900, 0.02, 10), hall=(0.18, 0.13, 2400), water=0.85),
     "wood": dict(low=150, high=2070, heel=0.012, sole=0.37, fade=0.038, grit=1.16, grains=150, weight=0.59, plate=(0.24, 174, 348, 0.057, 26), hall=(0.12, 0.08, 1800)),
 }
+
+
+def splash(b, at, loud):
+    """What is pushed aside at once, and the drops that fall back."""
+    b.add(at, b.burst(420, 2900, 0.045, 0.006), loud * 0.55).add(at + 0.02, b.burst(1800, 6500, 0.07, 0.02), loud * 0.22)
+    for _ in range(b.rng.integers(5, 9)):
+        pitch = b.rng.uniform(700, 2100)
+        b.add(at + b.rng.uniform(0.03, 0.20), b.thump(pitch, pitch * 1.5, 0.007, 0.01), loud * b.rng.uniform(0.05, 0.16))
 
 
 def step(floor, seed, run=False, f=None):
@@ -22,6 +33,9 @@ def step(floor, seed, run=False, f=None):
     loud, deep, top, last, tones = f["plate"]
     if loud:
         b.add(0.001, b.metal(b.vary(deep, 0.08), top, last, tones, 0.4), loud * hard).add(roll, b.metal(b.vary(deep, 0.08) * 1.1, top, last * 0.7, tones, 0.4), loud * 0.55)
+    if f.get("water"):
+        splash(b, 0.004, f["water"] * hard)
+        splash(b, roll + 0.01, f["water"] * 0.7)
     return b.hall(*f["hall"]).drive(1.05).y
 
 

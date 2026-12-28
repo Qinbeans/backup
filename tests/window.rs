@@ -170,6 +170,7 @@ fn wobble_opens_no_cracks() {
             shader,
             &app.get_manager(),
         )
+        .map(drop)
     });
     assert_eq!(counts.len(), VIEWS);
     let open: Vec<_> = counts

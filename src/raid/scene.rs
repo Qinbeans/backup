@@ -4,7 +4,7 @@ use std::str::FromStr;
 use anyhow::{Result, ensure};
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Health;
-use backup_sim::level::rooms::test_room;
+use backup_sim::level::rooms::{factory, test_room};
 use backup_sim::player::{BODY, Loadout, Magazines, WALK_SPEED};
 use backup_sim::protocol::{Did, Event, MOST_ENEMIES, Snapshot};
 use backup_sim::raid::Raid;
@@ -36,7 +36,7 @@ use crate::menus::{self, Boxes, Writing};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
 use crate::render::hands::{Hands, Holding, Motion};
-use crate::render::level::{self, Lights, Marks};
+use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
@@ -64,6 +64,10 @@ const SEARCHED_FROM: f32 = 2.0;
 const LIES: u16 = 66;
 /// Metres that the eye goes down in a hard landing.
 const DIPS: f32 = 0.12;
+/// How far any part of somebody is from their middle, in metres.
+const CREATURE: f32 = 1.5;
+/// How brightly a dying lamp lights what is around it, while it is on.
+const DYING: f32 = 0.7;
 /// Seconds after the way out until there is a menu.
 const GOES: f32 = 1.1;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
@@ -123,7 +127,7 @@ pub struct Setup {
     pub script: Option<Script>,
 }
 
-/// A raid in the test room, which is the only place there is so far.
+/// A raid with waves is in the factory. Without them it is in the test room, to try things in.
 pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let Setup {
         mode,
@@ -139,7 +143,10 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
         aiming,
         script,
     } = setup;
-    let mut room = test_room(seed);
+    let (place, mut room) = match waves {
+        Some(_) => ("factory", factory(seed)),
+        None => ("test_room", test_room(seed)),
+    };
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
@@ -197,8 +204,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
     let (shader, manager) = (&stage.shader, &stage.manager);
     let lights = Lights::of(raid.level());
     let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
-    let name = format!("test room {seed}");
-    level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
+    let name = format!("{place} {seed}");
+    let shown = level::show(&name, raid.level(), &lights, &camera, shader, manager)?;
     let marks = Marks::new(&camera, shader, manager)?;
     let splashes = Splashes::new(&camera, shader, manager)?;
     let gate = Gate::new(&camera, shader, manager)?;
@@ -243,6 +250,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             brought: search.as_ref().map(Search::carried).unwrap_or_default(),
             search,
             chance,
+            place,
+            shown,
             gone: None,
             pointer: (0.0, 0.0),
             raid,
@@ -315,6 +324,9 @@ struct Playing {
     brought: BTreeMap<String, usize>,
     search: Option<Search>,
     chance: u64,
+    /// The name of the level, and what of it is drawn.
+    place: &'static str,
+    shown: Shown,
     /// Seconds since the player went through the portal.
     gone: Option<f32>,
     pointer: (f32, f32),
@@ -846,6 +858,16 @@ impl Playing {
             roll,
         };
         view::aim(&self.camera, head);
+        let look = settings.look();
+        let picture = &self.stage.manager;
+        let sight = Sight::new(
+            eye,
+            head.turn(Vec3::new(0.0, 0.0, -1.0)),
+            settings.field_of_view * closer,
+            picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
+            look.fog_range[1],
+        );
+        self.shown.see(&sight);
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
@@ -859,10 +881,24 @@ impl Playing {
             if same.is_none() {
                 creature.hide();
             }
-            creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
+            // Whoever is behind the eye or in the fog costs no time.
+            if sight.has(now.middle(), CREATURE) {
+                creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
+            } else {
+                creature.leave();
+            }
         }
         let portal = present.portal.as_ref();
         self.glow = self.gate.show(portal, eye, &self.stage.shader);
+        // There is one light that changes, and the way out needs it more than a dying lamp.
+        if let Some((at, bright)) = self.shown.flicker(self.time, eye)
+            && portal.is_none()
+        {
+            let glow = SODIUM.map(|channel| channel * bright * DYING);
+            self.stage.shader.glow(at, glow);
+            let away = eye - at;
+            self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
+        }
         // As far as it has come, also between two steps.
         let doing = now.hands.doing().map(|doing| {
             let done = (f32::from(doing.done) - 1.0 + part).max(0.0);
@@ -901,7 +937,6 @@ impl Playing {
         let light = self.lights.at(eye, Vec3::new(0.0, 1.0, 0.0));
         let light = std::array::from_fn(|i| light[i] + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
-        let look = settings.look();
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
@@ -979,7 +1014,7 @@ impl SceneBehavior for Playing {
         tracing::info!(
             event = events::RAID_STARTED,
             mode,
-            level = "test_room",
+            level = self.place,
             seed,
             chance = self.chance
         );

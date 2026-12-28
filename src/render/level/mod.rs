@@ -1,27 +1,32 @@
-//! A level as meshes: one for each chunk and material.
+//! A level as meshes: some for each chunk, by material.
 
 mod light;
 mod marks;
 mod material;
+mod meshes;
+mod shown;
 
 use anyhow::Result;
 use backup_sim::level::{BLOCK_SIZE, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager, Mesh3D, Vector3};
 
-pub use light::{Lights, to_color};
+pub use light::{Lights, SODIUM, to_color};
 pub use marks::Marks;
 use material::Material;
+use meshes::{Meshes, tiles};
+use shown::Chunk;
+pub use shown::{Shown, Sight};
 
 use super::shaders::WorldShader;
 use super::textures;
-use super::voxel::{MeshArrays, Tile, mesh};
+use super::voxel::Tile;
 
-/// The edge of a chunk, in blocks. Even a checkerboard of this size, 2,048 blocks with
-/// all six sides showing, fits in one mesh.
+/// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
+/// meshes.
 const CHUNK: i32 = 16;
 
-/// Add the whole level to `camera`.
+/// Add the whole level to `camera`. All of it is drawn until [`Shown::see`] is told otherwise.
 ///
 /// `name` tells its meshes from those of other levels: beam keeps them, and takes a name it
 /// knows for the same mesh.
@@ -32,24 +37,42 @@ pub fn show(
     camera: &Camera3D,
     shader: &WorldShader,
     manager: &Manager,
-) -> Result<()> {
-    for material in Material::ALL {
-        textures::load(manager, material.texture())?;
-    }
+) -> Result<Shown> {
+    let mut shown = Shown {
+        lamps: light::dying(level),
+        ..Shown::default()
+    };
     for corner in chunks(level.size()) {
-        for (material, arrays) in chunk(level, lights, corner) {
+        let meshes = chunk(level, lights, corner);
+        if meshes.0.is_empty() {
+            continue;
+        }
+        let [low, high] = meshes.bounds().map(|[x, y, z]| Vec3::new(x, y, z));
+        let mut nodes = Vec::new();
+        for (i, (material, arrays)) in meshes.0.iter().enumerate() {
+            textures::load(manager, material.texture())?;
             // Not after the texture, which two materials may share: beam would take the
             // second mesh of a name for the first, and draw that twice.
-            let name = format!("{name} {material:?}{corner:?}");
+            let name = format!("{name} {material:?}{corner:?} {i}");
             // The corners are already where they belong in the world. Moving the node
             // instead would round differently in each chunk, and open cracks between.
             let node = Mesh3D::new(manager, &name, &name, arrays.upload()?, Vector3::default());
             node.set_texture(manager, material.texture())?;
             node.set_shader(&shader.shader);
             camera.add(&node);
+            if *material == Material::DyingLamp {
+                shown.dying.push(node.clone());
+            }
+            nodes.push(node);
         }
+        shown.chunks.push(Chunk {
+            nodes,
+            middle: low.lerp(high, 0.5),
+            reach: (high - low).length() / 2.0,
+            is_shown: true,
+        });
     }
-    Ok(())
+    Ok(shown)
 }
 
 fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
@@ -57,23 +80,16 @@ fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
     steps(0).flat_map(move |x| steps(1).flat_map(move |y| steps(2).map(move |z| [x, y, z])))
 }
 
-fn chunk(level: &Level, lights: &Lights, low: Cell) -> Vec<(Material, MeshArrays)> {
+fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let high = std::array::from_fn(|axis| (low[axis] + CHUNK).min(level.size()[axis]));
-    let tiles = mesh(low, high, |cell| Material::of(level.block(cell)));
-    let mut meshes = Vec::new();
-    for material in Material::ALL {
-        let mut arrays = MeshArrays::default();
-        for tile in tiles.iter().filter(|tile| tile.material == material) {
-            push(&mut arrays, tile, lights);
-        }
-        if !arrays.indices.is_empty() {
-            meshes.push((material, arrays));
-        }
+    let mut meshes = Meshes::default();
+    for tile in tiles(low, high, |cell| Material::of(level.block(cell))) {
+        push(&mut meshes, &tile, lights);
     }
     meshes
 }
 
-fn push(arrays: &mut MeshArrays, tile: &Tile<Material>, lights: &Lights) {
+fn push(meshes: &mut Meshes, tile: &Tile<Material>, lights: &Lights) {
     let normal = tile.normal.map(|n| n as f32);
     let corners = tile
         .corners
@@ -89,39 +105,78 @@ fn push(arrays: &mut MeshArrays, tile: &Tile<Material>, lights: &Lights) {
         light.map(|channel| to_color(channel * open))
     });
     let uv = corners.map(|corner| tile.material.texcoord(corner, tile.normal));
-    arrays.push(tile, corners, uv, colors);
+    meshes.push(tile.material, tile, corners, uv, colors);
 }
 
 #[cfg(test)]
 mod tests {
     use backup_sim::level::Block;
-    use backup_sim::level::rooms::test_room;
+    use backup_sim::level::rooms::{factory, test_room};
 
     use super::*;
 
     #[test]
     fn chunks_hold_every_tile_once() {
         let level = test_room(1);
-        let whole = mesh([0; 3], level.size(), |c| Material::of(level.block(c)));
+        let whole = tiles([0; 3], level.size(), |c| Material::of(level.block(c)));
         let lights = Lights::of(&level);
         let parts: usize = chunks(level.size())
-            .flat_map(|corner| chunk(&level, &lights, corner))
+            .flat_map(|corner| chunk(&level, &lights, corner).0)
             .map(|(_, arrays)| arrays.indices.len() / 6)
             .sum();
         assert_eq!(parts, whole.len());
     }
 
+    /// More than one mesh can hold.
     #[test]
-    fn the_worst_chunk_fits_in_a_mesh() {
-        let mut level = Level::filled([CHUNK; 3], Block::Air);
-        for x in 0..CHUNK {
-            for y in 0..CHUNK {
-                for z in (0..CHUNK).filter(|z| (x + y + z) % 2 == 0) {
-                    level.set([x, y, z], Block::Crate);
-                }
+    fn a_full_mesh_is_followed_by_another() {
+        let mut level = Level::filled([32, 32, 32], Block::Air);
+        for (x, y) in (0..32).flat_map(|x| (0..32).map(move |y| (x, y))) {
+            for z in (0..32).filter(|z| (x + y + z) % 2 == 0) {
+                level.set([x, y, z], Block::Crate);
             }
         }
-        let meshes = chunk(&level, &Lights::of(&level), [0; 3]);
-        assert!(meshes[0].1.vertices.len() / 3 > 40_000);
+        let lights = Lights::of(&Level::filled([32, 32, 32], Block::Air));
+        let mut meshes = Meshes::default();
+        for tile in tiles([0; 3], [32; 3], |c| Material::of(level.block(c))) {
+            push(&mut meshes, &tile, &lights);
+        }
+        assert_eq!(meshes.0.len(), 6);
+        assert!(
+            meshes
+                .0
+                .iter()
+                .all(|(_, one)| one.vertices.len() <= 3 << 16)
+        );
+    }
+
+    /// The floor under a grating can be seen, and so can the wall behind a rail.
+    #[test]
+    fn what_is_behind_holes_is_drawn() {
+        let mut level = Level::filled([3, 3, 3], Block::Air);
+        level.set([1, 0, 1], Block::Concrete);
+        level.set([1, 1, 1], Block::Grating);
+        let tiles = tiles([0; 3], [3; 3], |c| Material::of(level.block(c)));
+        let of = |one| tiles.iter().filter(|tile| tile.material == one).count();
+        assert_eq!((of(Material::Concrete), of(Material::Grating)), (5, 5));
+    }
+
+    #[test]
+    fn the_factory_is_not_too_much_to_draw() {
+        let level = factory(1);
+        let lights = Lights::of(&level);
+        let chunks: Vec<_> = chunks(level.size())
+            .map(|low| chunk(&level, &lights, low))
+            .collect();
+        let meshes: usize = chunks.iter().map(|chunk| chunk.0.len()).sum();
+        let tiles: usize = chunks
+            .iter()
+            .flat_map(|chunk| &chunk.0)
+            .map(|(_, a)| a.indices.len() / 6)
+            .sum();
+        assert!(
+            meshes < 700 && tiles < 60_000,
+            "{meshes} meshes, {tiles} tiles"
+        );
     }
 }

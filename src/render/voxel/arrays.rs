@@ -12,7 +12,15 @@ pub struct MeshArrays {
     pub indices: Vec<u16>,
 }
 
+/// As many corners as 16 bits count.
+const MOST: usize = 1 << 16;
+
 impl MeshArrays {
+    /// Whether there is no room for another tile.
+    pub fn is_full(&self) -> bool {
+        self.vertices.len() / 3 + 4 > MOST
+    }
+
     /// Add a tile with its corners at `at`, in the order of [`Tile::corners`].
     ///
     /// # Panics
@@ -25,10 +33,7 @@ impl MeshArrays {
         colors: [[u8; 3]; 4],
     ) {
         let first = self.vertices.len() / 3;
-        assert!(
-            first + 4 <= 1 << 16,
-            "too many tiles for one mesh, split it up"
-        );
+        assert!(!self.is_full(), "too many tiles for one mesh, split it up");
         self.vertices.extend(at.as_flattened());
         self.texcoords.extend(uv.as_flattened());
         self.colors

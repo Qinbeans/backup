@@ -8,7 +8,7 @@ import soundfile as sf
 from guns import SOUNDS, case
 from npcs import BANDIT, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from shop import deal, refusal
-from steps import land, step
+from steps import FLOOR, land, step
 from synth import ps1, trim
 
 LOUD = {"fire": 0.97, "fire_last": 0.97, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
@@ -45,7 +45,7 @@ def main(out):
         save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
     save(out / "sounds/shop", "deal", deal(seed("shop", "deal")), 0.45)
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
-    for floor in ("concrete", "metal", "wood"):
+    for floor in FLOOR:
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)
             save(out / "sounds/steps", f"{floor}_run_{k + 1}", step(floor, seed(floor, "run", k), True), 0.58, 11025)
