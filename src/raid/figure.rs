@@ -1,10 +1,11 @@
-//! How one's body is, at the top left: an outline of it in which every limb has the colour of
+//! How one's body is, at the top left or with numbers in the inventory: an outline of it in which every limb has the colour of
 //! what is left of it, as on a picture of warmth. It is seen from behind, as one is oneself: the
 //! left arm is on the left.
 
 use backup_sim::health::{Health, Limb};
 use beam::Color;
 
+use crate::menus::stash::digits;
 use crate::menus::{Area, Boxes};
 
 /// The left half of a body, with the middle column last. Each letter is a limb, and the right
@@ -54,8 +55,28 @@ const HALF: [&str; 43] = [
     ".....LLLL...",
     "....LLLLL...",
 ];
-/// Where its first pixel is.
-const AT: (f32, f32) = (9.0, 8.0);
+/// What is behind it in the inventory, under the tiles of what is searched.
+const PANEL: Area = Area {
+    x: 13.0,
+    y: 166.0,
+    wide: 92.0,
+    high: 49.0,
+};
+const BEHIND: Color = Color::new(10, 14, 12, 225);
+/// Where the number of each limb is, from the first pixel of the body: beside it, and for the torso
+/// on it.
+const NUMBERS: [(Limb, f32, f32); Limb::COUNT] = [
+    (Limb::Head, 17.0, 1.0),
+    (Limb::Torso, 7.0, 13.0),
+    (Limb::LeftArm, -8.0, 13.0),
+    (Limb::RightArm, 22.0, 13.0),
+    (Limb::LeftLeg, -4.0, 33.0),
+    (Limb::RightLeg, 18.0, 33.0),
+];
+/// The room for a number of two digits.
+const NUMBER: (f32, f32) = (9.0, 5.0);
+/// Of the number on the torso, and of a limb with nothing left.
+const LIGHT: Color = Color::rgb(232, 232, 212);
 /// Seconds for which a limb is bright after a hit.
 const BRIGHT: f32 = 0.6;
 /// The colour of a weak limb, which is one that the rules call so, and those from there up to a
@@ -78,12 +99,39 @@ struct Part {
     area: Area,
 }
 
+/// Where it is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spot {
+    /// In a raid.
+    Corner,
+    /// With a number for every limb.
+    Inventory,
+}
+
+impl Spot {
+    /// Where its first pixel is.
+    fn at(self) -> (f32, f32) {
+        match self {
+            Self::Corner => (9.0, 8.0),
+            Self::Inventory => (47.0, 169.0),
+        }
+    }
+}
+
+/// All that it depends on how it looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Look {
+    spot: Spot,
+    colors: [[Color; 2]; Limb::COUNT],
+    left: [u16; Limb::COUNT],
+}
+
 pub struct Figure {
     parts: Vec<Part>,
     /// Seconds for which each limb is still bright.
     bright: [f32; Limb::COUNT],
-    /// The colours that it has now. It is only drawn again when they change.
-    shown: Option<[[Color; 2]; Limb::COUNT]>,
+    /// How it looks now. It is only drawn again when that changes.
+    shown: Option<Look>,
 }
 
 impl Figure {
@@ -97,7 +145,7 @@ impl Figure {
 
     /// How many boxes it needs.
     pub fn most(&self) -> usize {
-        self.parts.len()
+        1 + self.parts.len() + NUMBERS.len() * 2 * digits::MOST
     }
 
     /// Somebody hit it here.
@@ -111,19 +159,40 @@ impl Figure {
         }
     }
 
-    pub fn show(&mut self, health: &Health, boxes: &mut Boxes) {
+    pub fn show(&mut self, health: &Health, spot: Spot, boxes: &mut Boxes) {
         let colors = Limb::ALL.map(|limb| {
             let bright = self.bright[limb as usize] / BRIGHT;
             colors(&State::of(health, limb), bright)
         });
-        if self.shown == Some(colors) {
+        let left = Limb::ALL.map(|limb| health.left(limb));
+        let look = Look { spot, colors, left };
+        if self.shown == Some(look) {
             return;
         }
-        self.shown = Some(colors);
+        self.shown = Some(look);
         boxes.clear();
+        if spot == Spot::Inventory {
+            boxes.fill(PANEL, BEHIND);
+        }
+        let (x, y) = spot.at();
         for part in &self.parts {
             let color = colors[part.limb as usize][usize::from(part.is_edge)];
-            boxes.fill(part.area, color);
+            let area = Area {
+                x: x + part.area.x,
+                y: y + part.area.y,
+                ..part.area
+            };
+            boxes.fill(area, color);
+        }
+        if spot == Spot::Inventory {
+            for (limb, ..) in NUMBERS {
+                let color = match limb {
+                    Limb::Torso => LIGHT,
+                    _ if health.is_broken(limb) => LIGHT,
+                    _ => colors[limb as usize][1],
+                };
+                digits::write(boxes, number(limb), left[limb as usize], color);
+            }
         }
     }
 
@@ -131,6 +200,18 @@ impl Figure {
         if self.shown.take().is_some() {
             boxes.clear();
         }
+    }
+}
+
+/// Where the number of a limb is in the inventory.
+fn number(limb: Limb) -> Area {
+    let (left, top) = Spot::Inventory.at();
+    let (_, x, y) = NUMBERS[limb as usize];
+    Area {
+        x: left + x,
+        y: top + y,
+        wide: NUMBER.0,
+        high: NUMBER.1,
     }
 }
 
@@ -199,7 +280,7 @@ fn limb(letter: u8, is_right: bool) -> Option<Limb> {
     }
 }
 
-/// The whole body in as few boxes as rows of the same width allow.
+/// The whole body, from 0, in as few boxes as rows of the same width allow.
 fn parts() -> Vec<Part> {
     let half = HALF[0].len();
     let wide = half * 2 - 1;
@@ -234,8 +315,8 @@ fn parts() -> Vec<Part> {
             let same = (x..wide).take_while(|x| pixel(*x, y) == Some((limb, is_edge)));
             let count = same.count();
             let area = Area {
-                x: AT.0 + x as f32,
-                y: AT.1 + y as f32,
+                x: x as f32,
+                y: y as f32,
                 wide: count as f32,
                 high: 1.0,
             };
@@ -279,7 +360,7 @@ mod tests {
     #[test]
     fn each_side_is_a_limb_of_its_own_and_as_large_as_the_other() {
         let all = parts();
-        let middle = AT.0 + (HALF[0].len() * 2 - 1) as f32 / 2.0;
+        let middle = (HALF[0].len() * 2 - 1) as f32 / 2.0;
         let size = |limb: Limb| {
             let own = all.iter().filter(move |part| part.limb == limb);
             own.map(|part| part.area.wide * part.area.high).sum::<f32>()
@@ -291,6 +372,51 @@ mod tests {
                 assert!(part.limb != left || x + wide < middle);
                 assert!(part.limb != right || x > middle);
             }
+        }
+    }
+
+    #[test]
+    fn every_number_is_beside_its_own_limb_and_on_no_other() {
+        let (x, y) = Spot::Inventory.at();
+        let overlap = |one: &Area, other: &Area| {
+            one.x < other.x + other.wide
+                && other.x < one.x + one.wide
+                && one.y < other.y + other.high
+                && other.y < one.y + one.high
+        };
+        for (i, (limb, ..)) in NUMBERS.into_iter().enumerate() {
+            assert_eq!(limb as usize, i);
+            let own = number(limb);
+            assert!(PANEL.holds((own.x, own.y)));
+            assert!(PANEL.holds((own.x + own.wide, own.y + own.high)));
+            let mut near = false;
+            for part in parts() {
+                let area = Area {
+                    x: x + part.area.x,
+                    y: y + part.area.y,
+                    ..part.area
+                };
+                if limb != Limb::Torso {
+                    assert!(!overlap(&own, &area), "{limb:?} on {:?}", part.limb);
+                }
+                let around = Area {
+                    x: own.x - 3.0,
+                    wide: own.wide + 6.0,
+                    ..own
+                };
+                near |= part.limb == limb && overlap(&around, &area);
+            }
+            assert!(near, "{limb:?} is too far away");
+        }
+    }
+
+    #[test]
+    fn what_is_behind_it_is_off_the_places_of_what_is_worn() {
+        for slot in backup_sim::stash::Slot::ALL {
+            let area = crate::menus::stash::layout::slot(slot).0;
+            let beside = PANEL.x >= area.x + area.wide || PANEL.x + PANEL.wide <= area.x;
+            let below = PANEL.y >= area.y + area.high || PANEL.y + PANEL.high <= area.y;
+            assert!(beside || below, "{slot:?}");
         }
     }
 

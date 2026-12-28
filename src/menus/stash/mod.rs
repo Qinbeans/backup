@@ -4,7 +4,7 @@
 mod card;
 mod context;
 mod details;
-mod digits;
+pub mod digits;
 mod drag;
 mod inspect;
 pub mod layout;

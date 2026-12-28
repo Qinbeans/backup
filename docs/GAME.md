@@ -319,7 +319,7 @@ somebody to your left hits your left arm, and somebody in front or behind either
 
 In a raid an outline of your body at the top left shows it, seen from behind, with the left arm on the left: every limb goes from green over yellow to
 orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
-left, and lights up when it is hit.
+left, and lights up when it is hit. The inventory shows the same outline with a small number beside every limb.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |

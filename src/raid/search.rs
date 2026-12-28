@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow, bail};
 use backup_sim::character::Stats;
-use backup_sim::health::{Health, Limb};
+use backup_sim::health::Health;
 use backup_sim::level::Level;
 use backup_sim::player::{Begins, Hands, Loaded, Loading, Magazine, Weapon};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot, Stash};
 use backup_sim::utils::vec3::Vec3;
-use beam::{Color, Manager, Scene};
+use beam::{Manager, Scene};
 
 use super::floor::{Floors, Giver};
 use crate::content::kit::{Gun, Kit};
@@ -29,19 +29,6 @@ pub const ROOM: Size = Size::new(7, 9);
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
 const SAID_FOR: f32 = 2.5;
-/// Where the limbs are written, with what is left of each.
-const LIMBS: [(Limb, &str, (f32, f32)); Limb::COUNT] = [
-    (Limb::Head, "Head", (14.0, 176.0)),
-    (Limb::Torso, "Body", (80.0, 176.0)),
-    (Limb::LeftArm, "L arm", (14.0, 187.0)),
-    (Limb::RightArm, "R arm", (80.0, 187.0)),
-    (Limb::LeftLeg, "L leg", (14.0, 198.0)),
-    (Limb::RightLeg, "R leg", (80.0, 198.0)),
-];
-const WELL: Color = Color::rgb(168, 184, 152);
-const HURT: Color = Color::rgb(232, 176, 72);
-const BADLY: Color = Color::rgb(232, 96, 72);
-
 /// Where the weapons are worn, in the order of the rules.
 const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
 /// How full the gun of somebody dead is, at least, in percent.
@@ -836,6 +823,11 @@ impl Search {
         }))
     }
 
+    /// Whether something is seen so large that it covers everything else.
+    pub fn is_inspecting(&self) -> bool {
+        self.drag.inspected.is_some()
+    }
+
     /// Whose body it is, and each part of its model that shows something which could be
     /// taken, with whether that is still there.
     pub fn seen(&self) -> Option<(u8, impl Iterator<Item = (&str, bool)>)> {
@@ -852,13 +844,7 @@ impl Search {
 
     /// Returns the words that go with it. `treating` is how far the player is with that, from 0
     /// to 1.
-    pub fn show(
-        &mut self,
-        pointer: (f32, f32),
-        width: f32,
-        health: &Health,
-        treating: Option<f32>,
-    ) -> Vec<Words> {
+    pub fn show(&mut self, pointer: (f32, f32), width: f32, treating: Option<f32>) -> Vec<Words> {
         let Some(view) = &mut self.view else {
             return Vec::new();
         };
@@ -901,20 +887,6 @@ impl Search {
         if let Some(note) = said.or(busy).or(note) {
             words.retain(|words| words.at != SAID);
             words.push(Words::plain(&note, SAID));
-        }
-        for (limb, name, at) in LIMBS {
-            let (left, whole) = (health.left(limb), Health::PERSON[limb as usize]);
-            let color = match u32::from(left) * 100 / u32::from(whole) {
-                100 => WELL,
-                41.. => HURT,
-                _ => BADLY,
-            };
-            let left = format!("{name} {left}");
-            words.push(Words {
-                words: left,
-                at,
-                color,
-            });
         }
         if let Some(view) = &mut self.view {
             view.show_details(&self.pack, &self.drag, width, &mut words);
@@ -1028,7 +1000,7 @@ impl Search {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::health::Armour;
+    use backup_sim::health::{Armour, Limb};
     use backup_sim::level::Block;
     use backup_sim::player::{Loadout, Magazines};
 
@@ -1075,19 +1047,6 @@ mod tests {
             .unwrap();
         drop(things);
         stash.put(id, place, catalogue).unwrap();
-    }
-
-    /// The names are written in a small box each, which stays off the places of what is worn.
-    #[test]
-    fn the_limbs_are_not_written_over_what_is_worn() {
-        for (_, name, (x, y)) in LIMBS {
-            for slot in Slot::ALL {
-                let area = crate::menus::stash::layout::slot(slot).0;
-                let beside = x >= area.x + area.wide || x + 45.0 <= area.x;
-                let below = y >= area.y + area.high || y + 9.0 <= area.y;
-                assert!(beside || below, "{name} is over {slot:?}");
-            }
-        }
     }
 
     #[test]

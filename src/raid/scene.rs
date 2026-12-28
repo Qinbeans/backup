@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use super::clock::Clock;
 use super::effects::Effects;
-use super::figure::Figure;
+use super::figure::{Figure, Spot};
 use super::floor::Giver;
 use super::hurt::Hurt;
 use super::input::{Aim, Keys, Stance, Weapons};
@@ -1512,12 +1512,16 @@ impl Playing {
         }
         let sets = sets.filter(|_| self.sight_hint.is_shown(times));
         if let Some(boxes) = &mut self.body_boxes {
-            // A search says it in words, in the same corner.
-            let is_covered = is_searching || self.menu.is_some() || self.gone.is_some();
+            let inspects = self.search.as_ref().is_some_and(Search::is_inspecting);
+            let is_covered = inspects || self.menu.is_some() || self.gone.is_some();
+            let spot = match is_searching {
+                true => Spot::Inventory,
+                false => Spot::Corner,
+            };
             if is_covered || self.pain.is_dead() {
                 self.figure.hide(boxes);
             } else {
-                self.figure.show(&now.health, boxes);
+                self.figure.show(&now.health, spot, boxes);
             }
         }
         if let Some(writing) = &mut self.writing {
@@ -1529,7 +1533,7 @@ impl Playing {
                     let search = self.search.as_mut();
                     let words = search.map(|search| {
                         let treating = now.treating.map(|treating| treating.part());
-                        search.show(self.pointer, width, &now.health, treating)
+                        search.show(self.pointer, width, treating)
                     });
                     for Words { words, at, color } in words.unwrap_or_default() {
                         writing.plain(&settings.keys.fill(&words), at.0, at.1, color);
