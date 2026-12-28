@@ -51,6 +51,11 @@ impl Writing {
     const MOST: usize = 96;
 
     pub fn new(scene: &Scene) -> Self {
+        Self::with(scene, Self::MOST)
+    }
+
+    /// The same with room for so many words.
+    pub fn with(scene: &Scene, most: usize) -> Self {
         // Before the words, which are drawn over them.
         let sliders = Boxes::new(scene, 4 * 3);
         let text = || {
@@ -60,7 +65,7 @@ impl Writing {
             text
         };
         Self {
-            texts: (0..Self::MOST).map(|_| [text(), text()]).collect(),
+            texts: (0..most).map(|_| [text(), text()]).collect(),
             fps: [text(), text()],
             range: [text(), text()],
             kills: [text(), text()],

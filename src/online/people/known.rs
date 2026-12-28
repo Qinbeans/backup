@@ -27,7 +27,7 @@ pub struct Known {
     pub is_up: bool,
     /// None if nothing was ever told.
     pub state: Option<Arc<State>>,
-    /// Those online whose names begin as was asked for last, and what that was.
+    /// Those online who have in their names what was asked for last, and what that was.
     pub found: Option<(Arc<str>, Arc<[Found]>)>,
     /// What came of the last wish, and how many there have been.
     pub reply: Option<(u32, Reply)>,
@@ -115,7 +115,7 @@ impl People {
         let _ = self.ask.send(Ask::Wish(wish));
     }
 
-    /// Look for those online whose names begin like this.
+    /// Look for those online who have this in their names.
     pub fn find(&self, name: &str) {
         let _ = self.ask.send(Ask::Find(name.into()));
     }

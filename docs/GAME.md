@@ -159,6 +159,28 @@ The two modes and Orgs are decided. The rest, here and in the details above, is 
 - **Losing the connection during a raid alone** does not end it.
 - **More players, more enemies**, and not more loot.
 
+### Messages
+
+Decided. **Messages** is a button in the bottom right corner of the lounge and of every menu, but not of a raid. A red
+circle on it means that there is a new notification, until that has been looked at. A click opens a
+dialogue on top of the page, which is darker meanwhile and hears of nothing. Escape, a click beside it or the button closes it, and
+the page is as it was. `--messages` starts the game with it open.
+
+- **A name** is chosen the first time, for good: 3 to 16 letters, digits, `_` or `-`. No two differ only in small and
+  large letters.
+- **Friends** says who is online and whether they are in the lounge, which stands for any menu, or in a raid. **Add** lists
+  everybody who is online, to scroll through or to search by typing a part of the name. A right click, or an ordinary
+  one, on somebody offers "Add friend" and "Block", and on a friend "Invite to party" and "Remove".
+- **Notifications (2)** counts those that wait for an answer: somebody would like to be a friend, or asks one to a party.
+  Both have Accept and Deny. That somebody has accepted is told too. An invitation counts for ten minutes. Whoever
+  was denied is not told, and asking again does nothing for a day.
+- **The party** stands at the top: up to four, and who is ready. The first one leads, and a click on the map goes on to the next one.
+  After that everybody has to say anew that they are ready. The raid begins when all are, and are connected. Whoever
+  loses the connection keeps their place for two minutes, and gets everything back by themselves.
+- **Hidden** makes one look offline to everybody but the own party. **Blocked** people and whoever blocked them do not find each other;
+  they have a folder of their own, to unblock them.
+- Without a server, as in the demo, there is no button.
+
 ### Inventory
 
 Decided: a tile grid, like Tarkov's. Everything takes up a rectangle of tiles, and packing well is

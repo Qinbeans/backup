@@ -186,7 +186,7 @@ impl Server {
         self.post("people", body)
     }
 
-    /// Those who are online and whose names begin like this.
+    /// Those who are online and have this in their names.
     pub fn online(&self, name: &str) -> Answer<Vec<Found>> {
         let name: String = name.chars().filter(|one| goes_in_a_name(*one)).collect();
         self.get(&format!("people/online?name={name}"))
