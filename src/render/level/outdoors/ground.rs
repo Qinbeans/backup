@@ -13,6 +13,11 @@ const BENDS: f32 = 0.09;
 /// How high the water stands above its bed.
 const DEEP: f32 = 0.1;
 
+/// The way to each side, as they are numbered here.
+const SIDES: [[i32; 2]; 4] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+/// How far the ground goes on below what rises from it, in metres.
+const BELOW: f32 = 0.3;
+
 fn material(block: Block) -> Material {
     match block {
         Block::Grass => Material::Grass,
@@ -57,6 +62,22 @@ fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
         }
     }
     let joined = || tops.iter().flatten();
+    // Whatever stands on it or beside it has no side where the block is, so there it is full.
+    let is_held = |[_, y, _]: &&Cell| {
+        around.iter().any(|[dx, dz]| {
+            let beside = |y| level.block([cell[0] + dx, y, cell[2] + dz]);
+            [*y, y + 1]
+                .into_iter()
+                .any(|y| Material::of(beside(y)).is_some())
+        })
+    };
+    let is_roof = level.block(cell) == Block::Roof;
+    if let Some([_, y, _]) = joined()
+        .filter(|top| !is_roof && is_held(top))
+        .max_by_key(|top| top[1])
+    {
+        return (y + 1) as f32 * BLOCK_SIZE;
+    }
     let sum: i32 = joined().map(|top| top[1] + 1).sum();
     let high = sum as f32 / joined().count() as f32 * BLOCK_SIZE;
     let low = joined().map(|top| top[1]).min().unwrap_or(cell[1]);
@@ -67,11 +88,23 @@ fn height(level: &Level, cell: Cell, sx: i32, sz: i32) -> f32 {
     high - if is_rock && ends { WORN } else { 0.0 }
 }
 
-/// Where a place is drawn that is so many half blocks along x and z.
-fn place(level: &Level, [x, z]: [i32; 2], y: f32) -> Vec3 {
+/// Where a place is drawn that is so many half blocks along x and z. Between two rows of blocks
+/// it is on a straight line from one to the other, as sides are, so that no cracks open there.
+fn place(level: &Level, half: [i32; 2], y: f32) -> Vec3 {
+    let row = (y / BLOCK_SIZE).floor();
+    let part = y / BLOCK_SIZE - row;
+    let mut at = bent(level, half, row as i32);
+    if part > 0.0 {
+        at = at.lerp(bent(level, half, row as i32 + 1), part);
+    }
+    Vec3::new(at.x, y, at.z)
+}
+
+/// The same between a row of blocks and the one below it. Only rocks are bent.
+fn bent(level: &Level, [x, z]: [i32; 2], row: i32) -> Vec3 {
     let half = BLOCK_SIZE / 2.0;
+    let y = row as f32 * BLOCK_SIZE;
     let at = Vec3::new(x as f32 * half, y, z as f32 * half);
-    let row = (y / BLOCK_SIZE).round() as i32;
     let mut is_rock = false;
     for x in (x - 1).div_euclid(2)..=x.div_euclid(2) {
         for z in (z - 1).div_euclid(2)..=z.div_euclid(2) {
@@ -132,7 +165,7 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
         let off = ends[0].lerp(ends[2], 0.5) - ends[1];
         (ends, off.length() < 1e-4)
     });
-    if is_top && Material::of(level.block([x, y + 1, z])).is_none() {
+    if is_top {
         let material = material(block);
         if high.iter().all(|high| *high == full) && sides.iter().all(|(_, straight)| *straight) {
             let corners = sides.map(|(ends, _)| ends[0]);
@@ -155,13 +188,30 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             faces.quad(Material::Water, corners, None, up, Lit::Shadowed);
         }
     }
+    // Sides are bent and the ground is not, so it goes on for a bit below whatever rises from
+    // it. Otherwise there would be cracks along its foot.
+    if is_top && block != Block::Roof {
+        for (side, [dx, dz]) in SIDES.into_iter().enumerate() {
+            let rises = level.block([x + dx, y + 1, z + dz]);
+            let rises = rises.is_sloped() && beside(level, cell, dx, dz).is_none();
+            if rises || Material::of(level.block([x + dx, y, z + dz])).is_some() {
+                let further = Vec3::new(dx as f32, 0.0, dz as f32) * BELOW;
+                let [one, half, two] =
+                    [0, 1, 2].map(|i| edge(side * 2 + i, high[(side * 2 + i) % 8]));
+                for [one, two] in [[one, half], [half, two]] {
+                    let corners = [one, two, two + further, one + further];
+                    faces.quad(material(block), corners, None, up, Lit::Shadowed);
+                }
+            }
+        }
+    }
     // Whoever is below a roof looks up at its boards.
     let below = level.block([x, y - 1, z]);
     if block == Block::Roof && !below.is_sloped() && Material::of(below).is_none() {
         let corners = [0, 2, 4, 6].map(|i| edge(i, bottom));
         faces.quad(Material::Planks, corners, None, up * -1.0, Lit::Shadowed);
     }
-    for (side, [dx, dz]) in [[0, -1], [1, 0], [0, 1], [-1, 0]].into_iter().enumerate() {
+    for (side, [dx, dz]) in SIDES.into_iter().enumerate() {
         let next = [x + dx, y, z + dz];
         let other = level.block(next);
         let is_open = if other.is_sloped() {
@@ -183,9 +233,16 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
         let out = Vec3::new(dx as f32, 0.0, dz as f32);
         for i in [side * 2, side * 2 + 1] {
             let (one, two) = (high[i], high[(i + 1) % 8]);
+            // A slope may start above its block, and all sides are bent where blocks meet.
+            let (low_one, low_two) = (one.min(full), two.min(full));
+            if one > full || two > full {
+                let (a, b) = (edge(i, one), edge(i + 1, two));
+                let corners = [a, b, edge(i + 1, low_two), edge(i, low_one)];
+                faces.quad(material, corners, None, out, Lit::Shadowed);
+            }
             let corners = [
-                edge(i, one),
-                edge(i + 1, two),
+                edge(i, low_one),
+                edge(i + 1, low_two),
                 edge(i + 1, bottom),
                 edge(i, bottom),
             ];
