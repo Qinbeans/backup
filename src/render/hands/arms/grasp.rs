@@ -84,6 +84,8 @@ const AWAY: Vec3 = Vec3::new(-0.16, -0.42, -0.16);
 /// points to the right. Parts of looking it over: when each hand goes to the other's place,
 /// and when each goes back. The gun is never without a hand.
 const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
+/// The part of setting a sight in which the other hand is at it.
+const SETS_UNTIL: f32 = 0.62;
 /// The part of turning a selector in which the thumb is up at it, or the other hand around it.
 const THUMB_UP: [f32; 2] = [0.12, 0.72];
 const TWISTS_UNTIL: f32 = 0.72;
@@ -110,6 +112,8 @@ enum At {
     Shells,
     /// The selector, if that is around its barrel.
     Ring,
+    /// The sight, to set it.
+    Knob,
     /// Where the other hand is at rest.
     Other,
     Nothing,
@@ -187,6 +191,10 @@ impl Grasp {
                 let at = plan.point(RING).unwrap_or(support);
                 hand(Pose::Guard, ring.unwrap_or(0), at)
             }
+            (At::Knob, ..) => {
+                let (piece, at) = plan.knob.unwrap_or_default();
+                hand(Pose::Rack, piece, at)
+            }
             (At::Other, ..) => hand(Pose::LeftGrip, piece("grip"), Vec3::ZERO),
             (At::Nothing, ..) => Hand {
                 pose: self.pose.unwrap_or(Pose::Guard),
@@ -260,6 +268,7 @@ fn at(plan: &Plan, now: &Moment) -> At {
             At::Slide
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
+        Some((Stage::Adjust, part)) if plan.knob.is_some() && part < SETS_UNTIL => At::Knob,
         // Nobody holds a long gun out with one arm.
         Some((Stage::LookOver, _)) if plan.is_short() => At::Nothing,
         Some((Stage::LookOver, part)) if is_swapped(Side::Left, part) => At::Other,

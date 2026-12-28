@@ -144,6 +144,7 @@ mod tests {
         look_over: false,
         count: false,
         chamber: false,
+        adjust: false,
         weapon: 0,
     };
 

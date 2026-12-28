@@ -736,6 +736,34 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:maelstrom_venim",
+        name: "Maelstrom venim",
+        short: "Venm",
+        grams: 45,
+        color: [58, 60, 62],
+        model: Some("items/maelstrom_venim"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:maelstrom_hughie",
+        name: "Maelstrom hughie",
+        short: "Hugh",
+        grams: 330,
+        color: [70, 70, 66],
+        model: Some("items/maelstrom_hughie"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:maelstrom_hit_eagle",
+        name: "Maelstrom hit eagle",
+        short: "1-6x",
+        grams: 520,
+        color: [48, 50, 54],
+        model: Some("items/maelstrom_hit_eagle"),
+        size: Size::new(2, 1),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:saba_brake",
         name: "Saba brake",
         short: "Brk",

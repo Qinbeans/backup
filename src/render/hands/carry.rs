@@ -328,7 +328,7 @@ impl Carry {
 
 fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     match stage {
-        None | Some(Stage::Pump) => Stance::Ready,
+        None | Some(Stage::Pump | Stage::Adjust) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
         Some(_) if has_magazine => Stance::Working,

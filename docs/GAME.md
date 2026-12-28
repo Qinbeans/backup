@@ -366,7 +366,7 @@ For these, and any later song:
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
 | Hard wave | **The Foreman**: breaks cover, hunts by sound |
-| Attachments | Red dot sight, which puts the dot on the glass and not on the screen |
+| Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, chemicals and tools: sold now, used by the workshop later |
 
@@ -467,6 +467,25 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
+
+#### Optics
+
+Dots have their true size, in minutes of angle (MOA): 1 MOA covers 3 cm at 100 metres. A small dot hides
+less of what one aims at, a large one is found faster. The size is in the details of each optic, in the
+stash and at the trader's. V sets the optic, also while aiming, with the left hand; a shot breaks it off.
+
+| Optic | Dot | V |
+| --- | --- | --- |
+| Maelstrom sparq | 2 MOA | bright, dim |
+| Red dot | 3.25 MOA | bright, dim |
+| Maelstrom venim | 6 MOA | bright, dim |
+| Eyeotek holo | 1 MOA in a ring of 68 | ring and dot, dot only |
+| Maelstrom hughie | 1 MOA in a ring of 65, with a triangle below | ring and dot, dot only |
+| Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
+
+- **The scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
+  it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
+- Its dot and cross stay the same size on the glass at every zoom, so their MOA count at 6x.
 
 The names are Ryan's, and they are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
@@ -801,7 +820,7 @@ Traders with quests, insurance, attachments other than the red dot, and the work
 ## Decided
 
 - Death takes everything outside the secured container; insurance may return some of it.
-- No crosshair, and no setting for one. A dot comes only from a fitted red dot sight.
+- No crosshair, and no setting for one. A dot comes only from a fitted optic.
 - The picture fits the screen, in a borderless fullscreen window by default.
 - Guns are roughly based on real ones, and they, creatures and players are animated.
 - The title is **Backup**; the crate and folder stay `backup`.

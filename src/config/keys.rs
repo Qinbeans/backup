@@ -49,6 +49,8 @@ pub const RELOAD: i32 = 82; // R
 pub const CLOSELY: [i32; 2] = [341, 345]; // Control
 /// The next way to fire, for guns that have several.
 pub const FIRE_MODE: i32 = 66; // B
+/// Sets the sight on the gun in the next way: its ring, how bright it is, or its zoom.
+pub const SIGHT: i32 = 86; // V
 /// Switches a torch or a laser on the gun on and off.
 pub const LIGHT: i32 = 67; // C
 /// Looks the gun over from both sides.

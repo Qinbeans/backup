@@ -41,6 +41,7 @@ pub const PISTOL: Weapon = Weapon {
     spread: [300, 20],
     rounds: [Some(BALL), None, None, None],
     check: 50,
+    settings: 1,
     seen: 100,
     grip: 0,
     barrel: 0,
@@ -96,6 +97,7 @@ pub const NOTHING: Command = Command {
     look_over: false,
     count: false,
     chamber: false,
+    adjust: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

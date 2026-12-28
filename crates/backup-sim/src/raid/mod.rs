@@ -210,6 +210,7 @@ impl Raid {
                     look_over: false,
                     count: false,
                     chamber: false,
+                    adjust: false,
                     weapon: player.hands.out(),
                     ..command
                 };

@@ -41,7 +41,7 @@ use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Splashes};
-use crate::render::hands::{Hands, Holding, Motion};
+use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{self, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gate;
 use crate::render::view::{self, Head};
@@ -272,6 +272,8 @@ pub fn new(stage: &Stage, setup: Setup) -> Result<Scene> {
             skipped: waves.unwrap_or(0) as u8,
             creatures,
             pain: Pain::default(),
+            rim: None,
+            through: Through::default(),
             red: None,
             figure: Figure::new(),
             body_boxes: None,
@@ -361,6 +363,9 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
+    /// What is around the glass of a scope, and how the player looks through it.
+    rim: Option<Boxes>,
+    through: Through,
     /// How one's own body is.
     figure: Figure,
     body_boxes: Option<Boxes>,
@@ -687,8 +692,11 @@ impl Playing {
         let moved = manager.get_mouse_delta();
         // As much slower as things look larger.
         let slower = 1.0 + (CLOSER - 1.0) * self.aimed();
-        self.aim
-            .turn(moved.x, moved.y, settings.sensitivity * slower);
+        self.aim.turn(
+            moved.x,
+            moved.y,
+            settings.sensitivity * slower / self.through.zoomed(),
+        );
         let keys = Keys::read(manager);
         self.stance.read(keys, manager, delta);
         keys
@@ -834,6 +842,11 @@ impl Playing {
                 Event::ChamberSeen { round, spent } => {
                     tracing::debug!(event = events::CHAMBER_SEEN, round, spent);
                 }
+                Event::SightSet { setting } => {
+                    tracing::debug!(event = events::SIGHT_SET, setting);
+                    self.effects
+                        .say(self.hands.says(now.player.hands.out().into(), setting));
+                }
                 Event::ModeChanged { mode } => {
                     tracing::debug!(event = events::FIRE_MODE_CHANGED, mode = ?mode);
                 }
@@ -912,7 +925,11 @@ impl Playing {
         let heaved = between(heaved[0], heaved[1], part);
         eye.y += heaved * HEAVES * (1.0 - fallen);
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
-        self.camera.set_fovy(settings.field_of_view * closer);
+        let (out, setting) = (now.hands.out().into(), now.hands.setting());
+        self.through = self.hands.look_through(out, setting, aimed, delta);
+        let half = (settings.field_of_view * closer / 2.0).to_radians().tan();
+        let field = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
+        self.camera.set_fovy(field);
         // Straight from the mouse and not from the rules, so that aiming never lags.
         let over = between(before.leaning.over(), now.leaning.over(), part);
         let roll = if settings.lean_tilts {
@@ -937,7 +954,7 @@ impl Playing {
         let sight = Sight::new(
             eye,
             head.turn(Vec3::new(0.0, 0.0, -1.0)),
-            settings.field_of_view * closer,
+            field,
             picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
             look.fog_range[1],
         );
@@ -989,6 +1006,9 @@ impl Playing {
             } * (1.0 - fallen)
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
+            setting,
+            through: self.through,
+            field,
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             crowded: between(before.hands.crowded(), now.hands.crowded(), part),
             aiming: now.hands.aimed() > before.hands.aimed(),
@@ -1015,6 +1035,11 @@ impl Playing {
         let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
+        // It is drawn over everything, so also over an inventory or the dark.
+        let is_open = self.is_searching() || self.menu.is_some();
+        let is_over = self.gone.is_some() || self.pain.is_dead();
+        let reticle = self.hands.reticle().filter(|_| !is_open && !is_over);
+        self.stage.screen.show(reticle);
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
             beams.clear();
@@ -1023,6 +1048,9 @@ impl Playing {
         self.beams
             .show(&beams, head, &self.raid, &look, shader, manager);
         let width = manager.get_screen_width() as f32;
+        if let Some(rim) = &mut self.rim {
+            scope::show(self.through, rim, width);
+        }
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);
             pain::breath(now.running.breath(), red, width);
@@ -1087,6 +1115,7 @@ fn swayed(before: Sway, now: Sway, part: f32) -> Sway {
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.
+        self.rim = Some(Boxes::new(scene, scope::BOXES));
         self.red = Some(Boxes::new(scene, 16));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
@@ -1148,6 +1177,7 @@ impl SceneBehavior for Playing {
         // The menu is drawn with the same shader.
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
+        self.stage.screen.show(None);
         self.stage.set_air(Air::default());
         self.under_way = None;
         self.stage.save_character();

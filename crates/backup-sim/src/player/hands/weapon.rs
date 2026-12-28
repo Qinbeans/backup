@@ -24,6 +24,8 @@ pub struct Weapon {
     pub rounds: [Option<Round>; ROUNDS],
     /// Looking how much is loaded.
     pub check: u16,
+    /// How many ways there are to set its sight. With fewer than two there is nothing to set.
+    pub settings: u8,
     /// How far off an enemy sees somebody whose gun shines, in percent of the usual.
     pub seen: u16,
     /// How far its grip is in front of the eye, and its muzzle in front of that, in
@@ -95,7 +97,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 24 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 25 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -119,6 +121,7 @@ impl Weapon {
             spread,
             rounds,
             check,
+            settings,
             seen,
             grip,
             barrel,
@@ -155,6 +158,7 @@ impl Weapon {
             spread[0].into(),
             spread[1].into(),
             check.into(),
+            settings.into(),
             seen.into(),
             grip.into(),
             barrel.into(),

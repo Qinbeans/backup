@@ -95,6 +95,7 @@ fn loadout() -> Loadout {
         barrel: 0,
         is_whole: true,
         check: 60,
+        settings: 1,
     };
     Loadout {
         weapons: [Some(gun), None],
@@ -135,6 +136,7 @@ const STILL: Command = Command {
     look_over: false,
     count: false,
     chamber: false,
+    adjust: false,
     light: false,
     weapon: 0,
 };
