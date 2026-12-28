@@ -8,11 +8,17 @@ use crate::config::keys;
 pub struct Input {
     pub up: bool,
     pub down: bool,
+    /// Whether those keys are still down.
+    pub up_held: bool,
+    pub down_held: bool,
     pub left: bool,
     pub right: bool,
     /// As far up or down as there is on the screen.
     pub page_up: bool,
     pub page_down: bool,
+    /// To the first or the last of a long list.
+    pub home: bool,
+    pub end: bool,
     pub choose: bool,
     pub back: bool,
     /// To the tab on this side.
@@ -52,6 +58,12 @@ pub struct Input {
 }
 
 impl Input {
+    /// Whether a key goes along the rows.
+    pub fn walks(&self) -> bool {
+        let (steps, pages) = (self.up || self.down, self.page_up || self.page_down);
+        steps || pages || self.home || self.end
+    }
+
     pub fn read(manager: &Manager, bindings: &Bindings) -> Self {
         // Buttons of the mouse are needed for other things here.
         let asked = |action| {
@@ -62,14 +74,19 @@ impl Input {
         let inventory = asked(Action::Inventory);
         let new = || Button::all().filter(|button| button.is_pressed(manager));
         let pressed = |codes: &[i32]| codes.iter().any(|&key| manager.is_key_pressed(key));
+        let held = |codes: &[i32]| codes.iter().any(|&key| manager.is_key_down(key));
         let click = manager.is_mouse_button_pressed(keys::LEFT_BUTTON);
         Self {
             up: pressed(&keys::UP),
             down: pressed(&keys::DOWN),
+            up_held: held(&keys::UP),
+            down_held: held(&keys::DOWN),
             left: pressed(&keys::LEFT),
             right: pressed(&keys::RIGHT),
             page_up: pressed(&[keys::PAGE_UP]),
             page_down: pressed(&[keys::PAGE_DOWN]),
+            home: pressed(&[keys::HOME]),
+            end: pressed(&[keys::END]),
             choose: pressed(&keys::CHOOSE),
             back: pressed(&[keys::ESCAPE]),
             tab_left: pressed(&[keys::TAB_LEFT]),
@@ -84,7 +101,7 @@ impl Input {
             shoving: (keys::SHOVING.iter()).any(|&button| manager.is_mouse_button_down(button)),
             wheel: manager.get_mouse_wheel(),
             turn: pressed(&[keys::TURN]) && !inventory,
-            quick: keys::QUICK.iter().any(|&key| manager.is_key_down(key)),
+            quick: held(&keys::QUICK),
             inventory,
             search: asked(Action::Search),
             pressed: new().find(|button| !button.is_control()).or(new().next()),

@@ -84,9 +84,14 @@ pub struct Counter {
     types: Vec<Type>,
     /// Without one, everything is listed.
     type_: Option<Type>,
+    /// The type that each list was left at.
+    left: Vec<(Screen, Option<Type>)>,
     said: String,
     /// The row that has been chosen once and waits to be chosen again.
     asked: Option<usize>,
+    /// The row onto which something else came because all of what was sold there is gone. It is not
+    /// sold by whoever goes on choosing.
+    slid: Option<usize>,
 }
 
 /// The trader of a list, and whether it is what is bought from them.
@@ -138,11 +143,18 @@ fn more<'a>(gun: &str, on: impl Iterator<Item = &'a str>) -> usize {
     on.filter(is_more).count()
 }
 
+/// So many rounds.
+fn rounds(count: u16) -> String {
+    let s = if count == 1 { "" } else { "s" };
+    format!("{count} round{s}")
+}
+
 /// What is on a gun with a magazine in it.
-fn loaded(rounds: u16, parts: usize) -> String {
+fn loaded(count: u16, parts: usize) -> String {
     match parts {
-        0 => format!("{rounds} rounds"),
-        parts => format!("{rounds} rds +{parts}"),
+        0 => rounds(count),
+        parts if count == 1 => format!("1 rd +{parts}"),
+        parts => format!("{count} rds +{parts}"),
     }
 }
 
@@ -159,11 +171,11 @@ fn dot(kind: &str) -> Option<String> {
 fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
     let catalogue = &locker.catalogue;
     let kind = catalogue.kind(item);
-    let rounds = kind.and_then(|kind| kind.rounds.as_ref());
-    let most = rounds.map_or(0, Rounds::most);
+    let holds = kind.and_then(|kind| kind.rounds.as_ref());
+    let most = holds.map_or(0, Rounds::most);
     let count = item.count;
     let mut name = short(looks(&item.kind).name);
-    let holds = match rounds {
+    let holds = match holds {
         Some(Rounds::Magazine { .. }) => {
             if count == 0 {
                 let magazine = name.split(", ").next().unwrap_or_default();
@@ -177,7 +189,7 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
             if count < most {
                 name = format!("{name} ({count})");
             }
-            format!("{count} rounds")
+            rounds(count)
         }
         None => match parts {
             0 => dot(&item.kind).unwrap_or_default(),
@@ -271,15 +283,31 @@ fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
 
 impl Counter {
     /// Call with the screen that is open. Only a deal changes what is owned while a list is
-    /// open, so the list is made anew when another is opened and after a deal.
-    pub fn look(&mut self, screen: Screen, locker: &Locker) {
-        if self.screen != Some(screen) {
-            self.screen = Some(screen);
-            self.said.clear();
-            self.asked = None;
-            self.type_ = None;
-            self.list(screen, locker);
+    /// open, so the list is made anew when another is opened and after a deal. Each shows the type
+    /// that it was left at.
+    ///
+    /// Returns whether there is nothing of that type any more, so that it is another list.
+    pub fn look(&mut self, screen: Screen, locker: &Locker) -> bool {
+        if self.screen == Some(screen) {
+            return false;
         }
+        if let Some(before) = self.screen.filter(|&before| dealing(before).is_some()) {
+            self.left.retain(|(list, _)| *list != before);
+            self.left.push((before, self.type_));
+        }
+        self.screen = Some(screen);
+        self.quiet();
+        let left = self.left.iter().find(|(list, _)| *list == screen);
+        self.type_ = left.and_then(|(_, type_)| *type_);
+        let wanted = self.type_;
+        self.list(screen, locker);
+        self.type_ != wanted
+    }
+
+    /// Nothing was said, and nothing waits to be chosen again.
+    fn quiet(&mut self) {
+        self.said.clear();
+        (self.asked, self.slid) = (None, None);
     }
 
     fn list(&mut self, screen: Screen, locker: &Locker) {
@@ -334,8 +362,7 @@ impl Counter {
             return false;
         };
         self.type_ = next.checked_sub(1).map(|at| self.types[at]);
-        self.said.clear();
-        self.asked = None;
+        self.quiet();
         self.list(screen, locker);
         true
     }
@@ -351,6 +378,7 @@ impl Counter {
 
     /// Which row is chosen now. Going elsewhere takes back the first of two choices.
     pub fn at(&mut self, row: usize) {
+        self.slid = self.slid.filter(|slid| *slid == row);
         if self.asked.is_some_and(|asked| asked != row) {
             self.asked = None;
             self.said.clear();
@@ -362,7 +390,9 @@ impl Counter {
         let screen = self.screen?;
         let (trader, buys) = dealing(screen)?;
         let offer = self.offers.get(row)?.clone();
-        if let (false, true) = (buys, offer.asks_twice && self.asked != Some(row)) {
+        let has_slid = self.slid.take() == Some(row);
+        let asks = has_slid || (offer.asks_twice && self.asked != Some(row));
+        if !buys && asks {
             self.asked = Some(row);
             self.said = "AGAIN TO SELL IT".into();
             return None;
@@ -395,6 +425,13 @@ impl Counter {
             }
         };
         self.list(screen, locker);
+        let is_sold = !buys && heard == Heard::Deal;
+        // The same row stays chosen, or else the last there is.
+        let now = row.min(self.offers.len().saturating_sub(1));
+        let is_same =
+            |o: &Offer| (&o.kind, &o.name, o.price) == (&offer.kind, &offer.name, offer.price);
+        let has_more = self.offers.get(now).is_some_and(is_same);
+        self.slid = (is_sold && !has_more).then_some(now);
         Some(heard)
     }
 }
@@ -524,8 +561,13 @@ mod tests {
         // It stays while there is something left of it.
         counter.choose(1, &mut locker);
         assert_eq!((counter.types().1, counter.offers().len()), (2, 1));
-        counter.choose(0, &mut locker);
+        assert_eq!(counter.choose(0, &mut locker), None, "another thing");
+        assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
         assert_eq!(counter.types(), (vec!["ALL", "GUNS", "MEDS"], 0));
+        assert_eq!(counter.offers().len(), 2);
+        // That is a whole other list, of which nothing is sold by going on.
+        assert_eq!(counter.offers()[0].label, "Bandage");
+        assert_eq!(counter.choose(0, &mut locker), None);
         assert_eq!(counter.offers().len(), 2);
         // Around both ends.
         assert!(counter.turn(&left, &locker));
@@ -539,7 +581,7 @@ mod tests {
         assert_eq!(counter.said(), "");
         assert_eq!(counter.choose(0, &mut locker), None);
 
-        // Every other list starts with everything, and one of a single type has no others.
+        // Every new list starts with everything, and one of a single type has no others.
         counter.look(Screen::Buy(index("night_nurse")), &locker);
         assert_eq!(counter.types(), (vec![], 0));
         assert!(!counter.turn(&right, &locker) && !counter.turn(&left, &locker));
@@ -593,9 +635,71 @@ mod tests {
         assert_eq!(counter.choose(g9, &mut locker), None);
         assert_eq!(counter.choose(g9, &mut locker), Some(Heard::Deal));
         assert_eq!(locker.money, 500 + 63, "it has no parts on it");
-        // Anything else goes at once.
+        // Anything else goes at once, if it was chosen and did not just come there.
+        counter.at(1);
+        counter.at(0);
         assert_eq!(counter.choose(0, &mut locker), Some(Heard::Deal));
         assert!(counter.offers().is_empty());
+        assert_eq!(counter.choose(0, &mut locker), None);
+    }
+
+    #[test]
+    fn whoever_goes_on_choosing_sells_only_more_of_the_same() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(
+            &mut locker,
+            &["bandage", "bandage", "medkit", "scrap", "wrench"],
+        );
+        let mut counter = open(Screen::Sell(index("magpie")), &locker);
+        let mut choose = |counter: &mut Counter, row| {
+            let heard = counter.choose(row, &mut locker);
+            // As every frame does, with the row that stays chosen.
+            counter.at(row.min(counter.offers().len().saturating_sub(1)));
+            heard
+        };
+        for _ in 0..2 {
+            assert_eq!(choose(&mut counter, 0), Some(Heard::Deal), "a bandage");
+        }
+        assert_eq!(counter.said(), "SOLD: Bandage");
+        assert_eq!(choose(&mut counter, 0), None);
+        assert_eq!(counter.said(), "AGAIN TO SELL IT");
+        assert_eq!(choose(&mut counter, 0), Some(Heard::Deal), "the medkit");
+        // A row that was gone to, or clicked, is meant.
+        assert_eq!(counter.offers().len(), 2);
+        assert_eq!(choose(&mut counter, 1), Some(Heard::Deal));
+        assert_eq!(choose(&mut counter, 0), None, "it is the last row now");
+        assert_eq!(choose(&mut counter, 0), Some(Heard::Deal));
+        assert!(counter.offers().is_empty());
+    }
+
+    #[test]
+    fn every_list_keeps_its_type() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(&mut locker, &["red_dot", "bandage", "g9"]);
+        let (sell, buy) = (index("magpie"), index("foreman"));
+        let (sell, buy) = (Screen::Sell(sell), Screen::Buy(buy));
+        let right = Input {
+            right: true,
+            ..Input::default()
+        };
+        let mut counter = open(sell, &locker);
+        counter.turn(&right, &locker);
+        counter.turn(&right, &locker);
+        assert!(!counter.look(buy, &locker));
+        assert_eq!(counter.types().1, 0);
+        counter.turn(&right, &locker);
+        // By way of anything else.
+        for _ in 0..2 {
+            assert!(!counter.look(Screen::Main, &locker));
+            assert!(!counter.look(sell, &locker));
+            let (names, at) = counter.types();
+            assert_eq!((names[at], counter.offers().len()), ("SIGHTS", 1));
+            assert!(!counter.look(buy, &locker));
+            assert_eq!(counter.types().1, 1);
+        }
+        stash(&mut locker, &["bandage", "g9"]);
+        assert!(counter.look(sell, &locker), "there is no sight any more");
+        assert_eq!((counter.types().1, counter.offers().len()), (0, 2));
     }
 
     #[test]
@@ -610,6 +714,8 @@ mod tests {
         let on = ["placeholder:mk16_barrel", "placeholder:red_dot"];
         assert_eq!(more("placeholder:mk4", on.into_iter()), 2);
         assert_eq!(loaded(30, 0), "30 rounds");
+        assert_eq!(loaded(1, 0), "1 round");
+        assert_eq!(loaded(1, 2), "1 rd +2");
         assert!(loaded(100, 11).len() <= 11);
     }
 

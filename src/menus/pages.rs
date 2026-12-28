@@ -50,6 +50,10 @@ pub struct Pages {
     open: Vec<(Screen, usize)>,
     /// The first row that is seen of a list that is too long for the glass.
     scroll: usize,
+    /// The row of a trader's list that was chosen last, which is not the way back.
+    thing: usize,
+    /// Where each of those lists was left: that row, and the first that was seen.
+    left: Vec<(Screen, usize, usize)>,
     page: Page,
     pointer: Option<(f32, f32)>,
     /// The slider that is being dragged, however far the pointer strays from it.
@@ -77,6 +81,8 @@ impl Pages {
             open: path.iter().map(|&screen| (screen, 0)).collect(),
             page: top.page(),
             scroll: 0,
+            thing: 0,
+            left: Vec::new(),
             pointer: None,
             dragged: None,
             pulls_bar: false,
@@ -161,9 +167,16 @@ impl Pages {
             } else {
                 selected.min(count.saturating_sub(1))
             });
+        } else if self.selected() > count {
+            self.select(count);
         }
         let window = self.page.window;
         self.scroll = self.scroll.min(count.saturating_sub(window));
+    }
+
+    /// Whether there may be more rows than are seen at once.
+    pub fn is_long(&self) -> bool {
+        self.page.window > 0
     }
 
     /// Go to the first row of a list that is another now.
@@ -366,6 +379,15 @@ impl Pages {
         self.select(self.scroll);
     }
 
+    /// Choose the first or the last row of a long list. The way back is not one of them.
+    fn go_to_end(&mut self, last: bool) {
+        let count = self.page.rows.len() - 1;
+        let is_back = self.selected() == count;
+        if self.is_long() && count > 0 && !(last && is_back) {
+            self.select(if last { count - 1 } else { 0 });
+        }
+    }
+
     /// The row of a list at a point that offers something.
     pub fn offer_at(&self, point: (f32, f32)) -> Option<usize> {
         let row = self.row_at(point)?;
@@ -375,6 +397,23 @@ impl Pages {
     pub fn select(&mut self, row: usize) {
         let top = self.open.len() - 1;
         self.open[top].1 = row;
+        if matches!(self.page.rows.get(row), Some(Row::Deal(_))) {
+            self.thing = row;
+        }
+    }
+
+    /// The pointer is there now, and chooses nothing until it moves on.
+    pub fn point(&mut self, at: (f32, f32)) {
+        self.pointer = Some(at);
+    }
+
+    /// Remember where the trader's list is left, if one is open.
+    fn leave(&mut self) {
+        let Some((list @ (Screen::Buy(_) | Screen::Sell(_)), _)) = self.open.last().copied() else {
+            return;
+        };
+        self.left.retain(|(left, ..)| *left != list);
+        self.left.push((list, self.thing, self.scroll));
     }
 
     pub fn update(&mut self, input: &Input) -> Option<Outcome> {
@@ -416,7 +455,13 @@ impl Pages {
             let on = if input.page_down { below } else { above };
             if on > 0 {
                 self.turn_the_page(input.page_down);
+            } else {
+                // Nothing further on is unseen.
+                self.go_to_end(input.page_down);
             }
+        }
+        if input.home || input.end {
+            self.go_to_end(input.end);
         }
         if let Some(row) = self.beside(input) {
             self.select(row);
@@ -508,6 +553,7 @@ impl Pages {
         if self.screen() == screen {
             return None;
         }
+        self.leave();
         self.open.retain(|(open, _)| !open.in_terminal());
         Some(self.open(screen))
     }
@@ -527,9 +573,13 @@ impl Pages {
     }
 
     pub fn open(&mut self, screen: Screen) -> Outcome {
-        self.open.push((screen, 0));
+        self.leave();
+        let left = self.left.iter().find(|(list, ..)| *list == screen);
+        // Its rows are given to it later, and there may be fewer by now.
+        let (row, scroll) = left.map_or((0, 0), |&(_, row, scroll)| (row, scroll));
+        self.open.push((screen, row));
         self.page = screen.page();
-        self.scroll = 0;
+        (self.thing, self.scroll) = (row, scroll);
         self.turned = 0.0;
         self.moved = None;
         Outcome::Opened(screen)
@@ -542,6 +592,7 @@ impl Pages {
         if self.open.len() == 1 {
             return None;
         }
+        self.leave();
         self.open.pop();
         self.page = self.screen().page();
         self.scroll = 0;
@@ -987,6 +1038,120 @@ mod tests {
             ..Input::default()
         });
         assert_eq!(pages.selected(), 0);
+    }
+
+    #[test]
+    fn pages_and_keys_reach_both_ends() {
+        let key = |change: fn(&mut Input)| {
+            let mut input = Input::default();
+            change(&mut input);
+            input
+        };
+        let [down, up] = [key(|i| i.page_down = true), key(|i| i.page_up = true)];
+        let [home, end] = [key(|i| i.home = true), key(|i| i.end = true)];
+        let mut pages = Pages::new(&[Screen::Trader(1), Screen::Buy(1)]);
+        pages.list(12);
+        for (scroll, row) in [(5, 5), (7, 7), (7, 11), (7, 11)] {
+            assert_eq!(pages.update(&down), None);
+            assert_eq!((pages.scroll(), pages.selected()), (scroll, row));
+        }
+        // From the way back there is nothing further down.
+        pages.update(&key(|input| input.down = true));
+        for key in [&down, &end] {
+            pages.update(key);
+            assert_eq!(pages.selected(), 12);
+        }
+        for (scroll, row) in [(2, 2), (0, 0), (0, 0)] {
+            pages.update(&up);
+            assert_eq!((pages.scroll(), pages.selected()), (scroll, row));
+        }
+        pages.update(&key(|input| input.down = true));
+        pages.update(&up);
+        assert_eq!(pages.selected(), 0, "it was the second");
+        pages.update(&end);
+        assert_eq!((pages.scroll(), pages.selected()), (7, 11));
+        pages.update(&home);
+        assert_eq!((pages.scroll(), pages.selected()), (0, 0));
+        // One that is all seen, and one with nothing in it.
+        pages.list(3);
+        for (key, row) in [(&down, 2), (&up, 0), (&end, 2), (&home, 0)] {
+            pages.update(key);
+            assert_eq!(pages.selected(), row);
+        }
+        pages.list(0);
+        for key in [&down, &up, &end, &home] {
+            assert_eq!(pages.update(key), None);
+            assert_eq!(pages.selected(), 0);
+        }
+        // Everywhere else they do what they did: nothing.
+        let mut pages = Pages::new(&[Screen::Main]);
+        for key in [&down, &up, &end, &home] {
+            assert_eq!(pages.update(key), None);
+            assert_eq!(pages.selected(), 0);
+        }
+    }
+
+    #[test]
+    fn a_list_is_found_again_as_it_was_left() {
+        let (buy, sell) = (Screen::Buy(1), Screen::Sell(1));
+        let back = Input {
+            back: true,
+            ..Input::default()
+        };
+        let tab = Input {
+            tab_right: true,
+            ..Input::default()
+        };
+        let at = |pages: &Pages| (pages.scroll(), pages.selected());
+        let traders = Screen::Terminal(Tab::Traders);
+        let mut pages = Pages::new(&[Screen::Main, traders, Screen::Trader(1), buy]);
+        pages.list(40);
+        pages.scroll_to(20);
+        pages.select(23);
+
+        // Escape, and the other list in between.
+        pages.update(&back);
+        assert_eq!(choose(&mut pages, "Sell"), Some(Outcome::Opened(sell)));
+        pages.list(9);
+        assert_eq!(at(&pages), (0, 0), "that is another one");
+        pages.scroll_to(3);
+        pages.update(&back);
+        pages.open(buy);
+        pages.list(40);
+        assert_eq!(at(&pages), (20, 23));
+        // Another tab, and out of the computer.
+        pages.update(&tab);
+        pages.update(&back);
+        assert_eq!(pages.screen(), Screen::Main);
+        pages.open(sell);
+        pages.list(9);
+        assert_eq!(at(&pages), (3, 3));
+        pages.open(buy);
+        pages.list(40);
+        assert_eq!(at(&pages), (20, 23));
+        // A click on the way back, which is a row, too.
+        let last = pages.page().rows.len() - 1;
+        let click = Input {
+            pointer: (pages.row_left(last) + 5.0, pages.row_top(last) + 3.0),
+            click: true,
+            ..Input::default()
+        };
+        assert_eq!(pages.update(&click), Some(Outcome::Opened(sell)));
+        pages.open(buy);
+        pages.list(40);
+        assert_eq!(at(&pages), (20, 23));
+
+        // There may be fewer by now, or none.
+        for (count, now) in [(8, (3, 7)), (0, (0, 0))] {
+            pages.update(&back);
+            pages.open(buy);
+            pages.list(count);
+            pages.update(&Input::default());
+            assert_eq!(at(&pages), now);
+        }
+        // Another trader's begins at its first row.
+        pages.open(Screen::Buy(2));
+        assert_eq!(at(&pages), (0, 0));
     }
 
     #[test]

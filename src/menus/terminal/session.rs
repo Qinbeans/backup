@@ -31,8 +31,8 @@ pub struct Session {
 }
 
 impl Session {
-    /// Call every frame, before moving between screens. Takes away the key that skips the
-    /// start-up, so that it does nothing else.
+    /// Call every frame, before moving between screens. Takes away what is pressed before the text
+    /// is there, and the key that skips the start-up, so that it does nothing else.
     pub fn update(&mut self, screen: Screen, input: Input, delta: f32) -> Input {
         if !screen.in_terminal() {
             self.screen = None;
@@ -43,22 +43,25 @@ impl Session {
             Some(before) if before != screen => self.time = 0.0,
             Some(_) => self.time += delta,
         }
+        // Nobody presses anything at what they cannot see yet, but they may turn away from it.
+        let unseen = Input {
+            pointer: input.pointer,
+            width: input.width,
+            back: input.back,
+            ..Input::default()
+        };
+        if !self.here() {
+            return unseen;
+        }
         if self.started {
             return input;
         }
         let done = self.time > LINE_EVERY * (START_UP.len() + 2) as f32;
-        let skipped = input.any && !input.back;
-        if done || skipped {
+        if done || (input.any && !input.back) {
             self.started = true;
-            self.time = self.time.min(0.0);
+            self.time = 0.0;
         }
-        if skipped {
-            return Input {
-                pointer: input.pointer,
-                ..Input::default()
-            };
-        }
-        input
+        unseen
     }
 
     /// Whether anything is shown yet.
@@ -111,11 +114,42 @@ mod tests {
             choose: true,
             ..Input::default()
         };
+        // On the way there it does nothing at all.
         session.update(TRADERS, Input::default(), 0.01);
-        assert!(session.starting().is_some());
+        assert_eq!(session.update(TRADERS, key, 0.01), Input::default());
+        assert!(session.starting().is_some() && !session.here());
+        session.update(TRADERS, Input::default(), ARRIVAL);
+        assert!(session.starting().is_some() && session.here());
         assert_eq!(session.update(TRADERS, key, 0.01), Input::default());
         assert_eq!(session.starting(), None);
         assert_eq!(session.update(TRADERS, key, 0.01), key);
+    }
+
+    #[test]
+    fn keys_and_clicks_wait_for_the_camera_every_time() {
+        let mut session = Session {
+            started: true,
+            ..Session::default()
+        };
+        let pressed = Input {
+            choose: true,
+            click: true,
+            wheel: 1.0,
+            pointer: (9.0, 9.0),
+            ..Input::default()
+        };
+        let pointer = Input {
+            pointer: (9.0, 9.0),
+            ..Input::default()
+        };
+        for _ in 0..2 {
+            session.update(Screen::Main, Input::default(), 0.01);
+            assert_eq!(session.update(TRADERS, pressed, 0.01), pointer);
+            assert_eq!(session.update(TRADERS, pressed, 0.3), pointer);
+            assert_eq!(session.update(TRADERS, pressed, 0.5), pressed);
+            // From one page to another there is nothing to wait for.
+            assert_eq!(session.update(Screen::Trader(1), pressed, 0.01), pressed);
+        }
     }
 
     #[test]
@@ -126,6 +160,7 @@ mod tests {
             back: true,
             ..Input::default()
         };
-        assert_eq!(session.update(TRADERS, escape, 0.01), escape);
+        let left = session.update(TRADERS, escape, 0.01);
+        assert!(left.back && session.starting().is_some());
     }
 }

@@ -10,6 +10,9 @@ pub const LEFT: [i32; 2] = [263, 65]; // The arrow and A
 pub const RIGHT: [i32; 2] = [262, 68]; // The arrow and D
 pub const PAGE_UP: i32 = 266;
 pub const PAGE_DOWN: i32 = 267;
+/// The first and the last of a long list.
+pub const HOME: i32 = 268;
+pub const END: i32 = 269;
 pub const CHOOSE: [i32; 2] = [257, 32]; // Enter and Space
 
 /// To the next tab on that side.

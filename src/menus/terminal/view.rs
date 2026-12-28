@@ -282,12 +282,13 @@ impl View {
             }
         }
         writing.plain(">", left, PROMPT, GREEN);
-        let keys = match dealing {
-            Some(_) if !counter.types().0.is_empty() => "A D types  F details",
-            Some(_) if !counter.offers().is_empty() => "F details  ESC back",
-            _ => "Q E tabs   ESC back",
+        let (x, keys) = match dealing {
+            // It has to end on the glass, and leaves just enough room for Back.
+            Some(_) if !counter.types().0.is_empty() => (58.0, "A D types F details ESC back"),
+            Some(_) if !counter.offers().is_empty() => (90.0, "F details  ESC back"),
+            _ => (90.0, "Q E tabs   ESC back"),
         };
-        writing.plain(keys, left + 90.0, PROMPT, FAINT);
+        writing.plain(keys, left + x, PROMPT, FAINT);
     }
 
     /// The types of things on a list, with a line below the one that is shown.

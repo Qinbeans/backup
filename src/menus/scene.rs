@@ -1,4 +1,5 @@
 use anyhow::Result;
+use backup_sim::character::Stat;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
@@ -10,7 +11,7 @@ use super::region::Region;
 use super::screens::{Screen, Tab, lounge, maps as places, terminal as computer};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
-use super::terminal::{self, Closely, Pictures, Session};
+use super::terminal::{self, Closely, Held, Pictures, Points, Session};
 use super::workbench::{self, Bench};
 use crate::content::maps;
 use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
@@ -61,6 +62,8 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             bench: Bench::default(),
             sheet: None,
             closely: Closely::default(),
+            held: Held::default(),
+            points: Points::default(),
             writing: None,
             region: None,
             told: None,
@@ -88,6 +91,8 @@ struct Menu {
     bench: Bench,
     sheet: Option<workbench::View>,
     closely: Closely,
+    held: Held,
+    points: Points,
     writing: Option<Writing>,
     region: Option<Region>,
     /// The server's version, once the player has been told that it does not go with the game.
@@ -169,8 +174,8 @@ impl Menu {
                 }
             }
             Outcome::Spend(stat) => {
-                let spent = self.stage.change_character(|one| one.spend(stat));
-                if spent {
+                let goes = self.points.choose(stat, &self.stage.character());
+                if goes && self.stage.change_character(|one| one.spend(stat)) {
                     let points = self.stage.character().stats().get(stat);
                     tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
                     self.stage.save_character();
@@ -245,7 +250,9 @@ impl Menu {
     /// deal.
     fn deal(&mut self) {
         let screen = self.pages.screen();
-        self.counter.look(screen, &self.locker);
+        if self.counter.look(screen, &self.locker) {
+            self.pages.restart();
+        }
         match screen {
             Screen::Trader(_) => {
                 let mut lines = self.pages.page().lines.clone();
@@ -266,6 +273,9 @@ impl Menu {
     ///
     /// Returns what is written beside the tiles.
     fn kit(&mut self, input: &Input, width: f32, delta: f32) -> Vec<Words> {
+        let is_character = self.pages.screen() == Screen::Terminal(Tab::Character);
+        let stat = Stat::ALL.get(self.pages.selected()).copied();
+        self.points.at(stat.filter(|_| is_character));
         let Locker {
             stash, catalogue, ..
         } = &mut self.locker;
@@ -321,7 +331,9 @@ impl Menu {
             }
             Screen::Maps(_) => self.pages.say(places::lines(self.pages.selected())),
             Screen::Terminal(Tab::Character) => {
-                self.pages.say(computer::level(&self.stage.character()));
+                let said = self.points.said();
+                self.pages
+                    .say(computer::level(&self.stage.character(), said));
             }
             _ => {}
         }
@@ -418,7 +430,8 @@ impl SceneBehavior for Menu {
         }
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
-        let input = self.session.update(self.pages.screen(), input, delta);
+        let mut input = self.session.update(self.pages.screen(), input, delta);
+        self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
         let offers = self.counter.offers();

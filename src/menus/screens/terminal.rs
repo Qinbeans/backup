@@ -90,7 +90,7 @@ pub fn page(tab: Tab) -> Page {
             Page {
                 // Beside the diagram.
                 reach: 96.0,
-                ..on_the_glass(level(&Character::default()), rows)
+                ..on_the_glass(level(&Character::default(), None), rows)
             }
         }
     }
@@ -112,17 +112,19 @@ pub fn stat_name(stat: Stat) -> &'static str {
     }
 }
 
-/// The lines above the stats: how far the player has come.
-pub fn level(character: &Character) -> Vec<String> {
+/// The lines above the stats: how far the player has come, and `said` in place of how many points
+/// there are.
+pub fn level(character: &Character, said: Option<&str>) -> Vec<String> {
     let level = character.level();
     let towards = match character.towards_next() {
         Some((done, all)) => format!("LEVEL {level}   {done}/{all} XP"),
         None => format!("LEVEL {level}   THE LAST"),
     };
-    let points = match character.points() {
-        0 => "NO POINTS LEFT".into(),
-        1 => "1 POINT TO SPEND".into(),
-        points => format!("{points} POINTS TO SPEND"),
+    let points = match (said, character.points()) {
+        (Some(said), _) => said.into(),
+        (None, 0) => "NO POINTS LEFT".into(),
+        (None, 1) => "1 POINT TO SPEND".into(),
+        (None, points) => format!("{points} POINTS TO SPEND"),
     };
     vec![towards, points]
 }
@@ -247,9 +249,13 @@ mod tests {
     #[test]
     fn says_what_a_point_is_good_for() {
         let mut character = Character::default();
-        assert_eq!(level(&character), ["LEVEL 1   0/100 XP", "NO POINTS LEFT"]);
+        let lines = level(&character, None);
+        assert_eq!(lines, ["LEVEL 1   0/100 XP", "NO POINTS LEFT"]);
         character.earn(120);
-        assert!(warns(&level(&character)[1]));
+        assert!(warns(&level(&character, None)[1]));
+        let asked = level(&character, Some("AGAIN TO SPEND IT"));
+        assert_eq!(asked[1], "AGAIN TO SPEND IT");
+        assert!(warns(&asked[1]));
         let effect = |stat| effect(&character, stat);
         assert_eq!(effect(Stat::Strength)[1..], ["NOW  13 KG", "NEXT 15 KG"]);
         assert_eq!(effect(Stat::Dexterity)[1..], ["NOW  100%", "NEXT 96%"]);

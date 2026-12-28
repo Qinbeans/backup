@@ -59,7 +59,7 @@ unless you put things on other keys:
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
 | Wheel, W and S, Page Up and Page Down | in a stash that is larger than the screen: scroll. The bar beside it can be dragged, and so can a thing over its edge |
-| Wheel, Page Up and Page Down | on the computer: scroll a long list. The bar beside it can be dragged, too |
+| Wheel, W and S, Page Up and Page Down, Home and End | on the computer: go along a long list. W and S, or the arrows, go on while they are held. The bar beside it can be dragged, too |
 | Rest the pointer | on a thing for a second: its details, with a diagram for guns, rounds and armour, and for parts which guns they fit |
 | Rest the pointer, or click | on an empty place on a gun: what you have for it, and what the traders sell |
 | F, or a right click | on what a trader offers: its details, compared with what you are wearing |

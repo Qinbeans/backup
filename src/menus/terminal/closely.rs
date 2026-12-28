@@ -57,6 +57,9 @@ pub struct Closely {
     open: Open,
     screen: Option<Screen>,
     pointer: (f32, f32),
+    /// Whether a key went along the rows since the pointer moved. It means nothing then where
+    /// that lies.
+    by_keys: bool,
     /// The row that the pointer rests on, and for how many seconds. Without those it has to
     /// go elsewhere first.
     rests: Option<(usize, Option<f32>)>,
@@ -78,16 +81,18 @@ impl Closely {
             return *input;
         }
         let under = pages.offer_at(input.pointer);
+        let moved = std::mem::replace(&mut self.pointer, input.pointer) != input.pointer;
+        self.by_keys = input.walks() || (self.by_keys && !moved && input.wheel == 0.0);
         if self.screen.replace(screen) != Some(screen) {
             // It is there by chance, from what was clicked last.
             self.open = Open::Not;
-            self.pointer = input.pointer;
             self.rests = under.map(|row| (row, None));
         }
         if self.open != Open::Asked {
             self.rests = match (under, self.rests) {
                 (Some(row), Some((same, time))) if row == same => {
-                    Some((row, time.map(|time| time + delta)))
+                    let since = |time| if self.by_keys { 0.0 } else { time + delta };
+                    Some((row, time.map(since)))
                 }
                 (under, _) => under.map(|row| (row, Some(0.0))),
             };
@@ -100,10 +105,10 @@ impl Closely {
                 self.open = Open::Not;
                 self.rests = under.map(|row| (row, None));
                 // Nothing else comes of it.
-                return self.only(*input, false);
+                return only(pages, input, false);
             }
-            Open::Asked => return self.only(*input, true),
-            Open::Rests(row) if under != Some(row) || input.up || input.down => {
+            Open::Asked => return only(pages, input, true),
+            Open::Rests(row) if under != Some(row) || input.walks() => {
                 self.open = Open::Not;
                 self.rests = under.map(|row| (row, None));
             }
@@ -118,8 +123,7 @@ impl Closely {
                 if let Some(row) = asked {
                     pages.select(row);
                     self.open = Open::Asked;
-                    self.pointer = input.pointer;
-                    return self.only(*input, false);
+                    return only(pages, input, false);
                 }
                 if input.click || input.choose {
                     // Who buys several does not want this in between.
@@ -134,18 +138,6 @@ impl Closely {
             }
         }
         *input
-    }
-
-    /// The pointer stays where it was for the rows, and only the keys that go along them may
-    /// still count.
-    fn only(&self, input: Input, moves: bool) -> Input {
-        Input {
-            up: input.up && moves,
-            down: input.down && moves,
-            pointer: self.pointer,
-            width: input.width,
-            ..Input::default()
-        }
     }
 
     /// Look up what is chosen now, if it is to be shown.
@@ -231,6 +223,23 @@ impl Closely {
             };
             writing.plain(name, x.round(), middle - 5.0, FAINT);
         }
+    }
+}
+
+/// The pointer chooses no row that it comes to lie on behind the details, and only the keys that go
+/// along the rows may still count.
+fn only(pages: &mut Pages, input: &Input, walks: bool) -> Input {
+    pages.point(input.pointer);
+    Input {
+        up: input.up && walks,
+        down: input.down && walks,
+        page_up: input.page_up && walks,
+        page_down: input.page_down && walks,
+        home: input.home && walks,
+        end: input.end && walks,
+        pointer: input.pointer,
+        width: input.width,
+        ..Input::default()
     }
 }
 
@@ -366,6 +375,35 @@ mod tests {
             shop.step(|input| input.down = true, 0.1);
         }
         assert_eq!(shop.name(), None);
+    }
+
+    #[test]
+    fn a_pointer_that_lies_still_leaves_the_keys_alone() {
+        let mut shop = Shop::open(Screen::Buy(foreman()));
+        shop.step(|_| {}, 0.1);
+        shop.point_at(0);
+        for row in 1..=3 {
+            shop.step(|input| input.down = true, 0.1);
+            assert_eq!(shop.pages.selected(), row);
+        }
+        shop.step(|_| {}, 5.0);
+        assert_eq!((shop.name(), shop.pages.selected()), (None, 3));
+        // Once it moves, it chooses, and may rest there.
+        shop.step(|input| input.pointer.0 += 1.0, 0.1);
+        assert_eq!(shop.pages.selected(), 0);
+        shop.step(|_| {}, 1.1);
+        assert_eq!(shop.name(), Some("G9"));
+
+        // Behind the details it chooses nothing.
+        shop.step(|input| input.back = true, 0.1);
+        shop.step(|input| input.details = true, 0.1);
+        shop.step(|input| input.end = true, 0.1);
+        let last = shop.counter.offers().len() - 1;
+        let at = (100.0, shop.pages.row_top(last - 2) + 4.0);
+        shop.step(|input| input.pointer = at, 0.1);
+        shop.step(|input| input.click = true, 0.1);
+        shop.step(|_| {}, 0.1);
+        assert_eq!((shop.name(), shop.pages.selected()), (None, last));
     }
 
     /// Whatever is for sale: known, and with room for its numbers, description and diagram.
