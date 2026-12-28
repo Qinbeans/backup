@@ -110,7 +110,7 @@ impl Hands {
     /// Whether there is something to be done with the gun, for which it cannot be lowered.
     pub(crate) fn is_busy(&self) -> bool {
         let does = self.doing.is_some_and(|doing| !doing.stage.only_looks());
-        does || self.waiting || self.tapped || self.held == CHECK_AFTER
+        does || self.waiting || self.tapped || self.burst > 0 || self.held == CHECK_AFTER
     }
 
     /// Do with the weapon what the command says. `ready` is whether it is out.
@@ -148,6 +148,7 @@ impl Hands {
         };
         if !ready {
             self.break_off();
+            self.burst = 0;
             return None;
         }
         if command.mode && !mode {
@@ -168,7 +169,7 @@ impl Hands {
         self.out = weapon;
         (self.aimed, self.recovering, self.settling) = (0, 0, 0);
         // What was pressed was meant for this one.
-        (self.waiting, self.tapped) = (false, false);
+        (self.waiting, self.tapped, self.burst) = (false, false, 0);
         self.held = if self.held > 0 { TAKEN } else { 0 };
     }
 
@@ -185,10 +186,11 @@ impl Hands {
     }
 
     fn change_mode(&mut self, weapon: &Weapon, events: &mut Vec<Event>) {
-        let modes = weapon.modes.iter().flatten().count().max(1) as u8;
+        let positions = weapon.selector.iter().flatten().count().max(1) as u8;
+        self.burst = 0;
         let inside = self.inside();
-        inside.mode = (inside.mode + 1) % modes;
-        let mode = weapon.modes[usize::from(inside.mode)].unwrap_or(Mode::Single);
+        inside.turned = (inside.turned + 1) % positions;
+        let mode = weapon.mode(inside.turned);
         events.push(Event::ModeChanged { mode });
     }
 
@@ -200,9 +202,13 @@ impl Hands {
         events: &mut Vec<Event>,
     ) -> Option<Shot> {
         let inside = *self.inside();
-        let automatic = weapon.modes[usize::from(inside.mode)] == Some(Mode::Automatic);
-        let goes_on =
-            automatic && command.fire && inside.chambered && self.doing.is_none() && !self.tapped;
+        let mode = weapon.mode(inside.turned);
+        let automatic = mode == Mode::Auto;
+        let more = (automatic && command.fire) || self.burst > 0;
+        let goes_on = more && inside.chambered && self.doing.is_none() && !self.tapped;
+        if !goes_on {
+            self.burst = 0;
+        }
         // Holding the trigger does not say again and again that something is missing.
         if !self.waiting && !(goes_on && weapon.is_whole) {
             return None;
@@ -214,9 +220,14 @@ impl Hands {
             });
             return None;
         }
-        let pumps = matches!(weapon.loading, Loading::Shells { .. });
+        if mode == Mode::Safe {
+            self.waiting = false;
+            events.push(Event::Refused { why: Why::OnSafe });
+            return None;
+        }
+        let has_pump = matches!(weapon.loading, Loading::Shells { .. });
         // With a pump, there is something to fire once that has been worked.
-        let can = inside.chambered || (pumps && inside.rounds() > 0);
+        let can = inside.chambered || (has_pump && inside.rounds() > 0);
         match self.doing.map(|doing| doing.stage) {
             Some(Stage::Pump) => return None,
             Some(stage) if stage.only_looks() || can => self.break_off(),
@@ -245,10 +256,19 @@ impl Hands {
             }
             return None;
         }
-        self.waiting = false;
+        if self.burst > 0 {
+            // A pull that came during a burst begins another one after it.
+            self.burst -= 1;
+        } else {
+            self.waiting = false;
+            self.burst = match mode {
+                Mode::Burst(shots) => shots.saturating_sub(1),
+                _ => 0,
+            };
+        }
         let inside = self.inside();
         let inside_round = inside.round;
-        if pumps {
+        if mode == Mode::Pump {
             (inside.chambered, inside.spent) = (false, true);
         } else {
             inside.chamber();
@@ -256,7 +276,7 @@ impl Hands {
         }
         let last = !inside.chambered && inside.rounds() == 0;
         // Held on, it clicks once when nothing more comes.
-        self.waiting = last && automatic;
+        self.waiting |= last && automatic;
         self.cooling = weapon.between_shots;
         let round = weapon.round(inside_round);
         let kicks = |much: u16| (u32::from(much) * u32::from(round.kick) / 100) as u16;
@@ -394,8 +414,8 @@ impl Hands {
             return;
         }
         let inside = *self.inside();
-        let pumps = matches!(weapon.loading, Loading::Shells { .. });
-        let stage = if pumps && !inside.chambered && inside.rounds() > 0 {
+        let has_pump = matches!(weapon.loading, Loading::Shells { .. });
+        let stage = if has_pump && !inside.chambered && inside.rounds() > 0 {
             Some(Stage::Pump)
         } else if self.waiting {
             // The shot comes first.
@@ -570,7 +590,7 @@ mod tests {
             ..NOTHING
         };
         range.go(mode, 30);
-        let single = Event::ModeChanged { mode: Mode::Single };
+        let single = Event::ModeChanged { mode: Mode::Semi };
         assert_eq!(range.events, [single], "once for each press");
         range.go(FIRE, 30);
         assert_eq!(range.shots.len(), 1);
@@ -591,6 +611,106 @@ mod tests {
         range.go(mode, 1);
         range.go(FIRE, 5);
         assert_eq!(range.shots.len(), 4);
+    }
+
+    const TURN: Command = Command {
+        mode: true,
+        ..NOTHING
+    };
+
+    fn turn(range: &mut Range) {
+        range.go(TURN, 1);
+        range.go(NOTHING, 1);
+    }
+
+    #[test]
+    fn a_selector_begins_where_it_fires_and_goes_round_past_safe() {
+        let all = [Mode::Safe, Mode::Semi, Mode::Burst(3), Mode::Auto];
+        let gun = Weapon {
+            selector: all.map(Some),
+            ..PISTOL
+        };
+        let mut range = Range::with([gun, PISTOL], &[]);
+        range.go(FIRE, 30);
+        assert_eq!(range.shots.len(), 1, "it is on semi");
+        range.go(NOTHING, 1);
+        range.events.clear();
+        for _ in 0..3 {
+            turn(&mut range);
+        }
+        let turned = [Mode::Burst(3), Mode::Auto, Mode::Safe];
+        let turned = turned.map(|mode| Event::ModeChanged { mode });
+        assert_eq!(range.events, turned);
+        range.events.clear();
+        range.go(FIRE, 30);
+        assert_eq!(range.shots.len(), 1, "nothing fires on safe");
+        assert_eq!(range.events, [REFUSED(Why::OnSafe)], "it is said once");
+        range.go(NOTHING, 1);
+        turn(&mut range);
+        range.go(FIRE, 1);
+        assert_eq!(range.shots.len(), 2);
+    }
+
+    #[test]
+    fn a_burst_fires_all_its_shots_from_one_pull() {
+        let gun = Weapon {
+            selector: [Some(Mode::Safe), Some(Mode::Burst(3)), None, None],
+            ..AUTOMATIC
+        };
+        let mut range = Range::with([gun, PISTOL], &[]);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 30);
+        assert_eq!(range.shots.len(), 3, "though the trigger was let go");
+        // Held on, no more come. What is left is less than a burst.
+        range.go(FIRE, 60);
+        assert_eq!(range.shots.len(), 5);
+        assert!(range.shots[4].last);
+        range.go(NOTHING, 30);
+        assert_eq!(range.shots.len(), 5);
+
+        // Turning the selector ends one, and so does putting the gun away.
+        for stop in [TURN, OTHER] {
+            let mut range = Range::with([gun, PISTOL], &[]);
+            range.go(FIRE, 1);
+            range.go(stop, 30);
+            range.go(NOTHING, 40);
+            assert_eq!(range.shots.len(), 1, "{stop:?}");
+        }
+        // A pull during one begins another after it.
+        let mut range = Range::with([gun, PISTOL], &[]);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 2);
+        range.go(FIRE, 1);
+        range.go(NOTHING, 40);
+        assert_eq!(range.shots.len(), 5);
+    }
+
+    #[test]
+    fn a_shotgun_on_semi_needs_no_pump() {
+        let gun = Weapon {
+            selector: [Some(Mode::Pump), Some(Mode::Semi), None, None],
+            ..PUMP
+        };
+        let mut range = Range::with([gun, PISTOL], &[]);
+        range.go(FIRE, 1);
+        assert_eq!(range.inside(), (false, Some(2)));
+        range.go(NOTHING, 40);
+        assert_eq!(range.inside(), (true, Some(1)), "it was pumped");
+        turn(&mut range);
+        range.events.clear();
+        range.click();
+        assert_eq!(range.shots.len(), 2);
+        assert_eq!(range.inside(), (true, Some(0)));
+        assert_eq!(range.events, [Event::Ejected], "it did that by itself");
+        // The first shell into an empty one still has to be pumped up.
+        range.click();
+        assert_eq!(range.inside(), (false, Some(0)));
+        range.events.clear();
+        range.tap();
+        range.go(NOTHING, 100);
+        let stage = Stage::Pump;
+        assert!(range.events.contains(&Event::Handled { stage }));
+        assert!(range.inside().0);
     }
 
     #[test]
@@ -926,7 +1046,7 @@ mod tests {
                 id: None,
             },
             aim_steps: 0,
-            modes: [None; 2],
+            selector: [None; 4],
             ..PUMP
         };
         let mut range = Range::with([odd, odd], &[]);

@@ -37,10 +37,10 @@ The menus work with the arrow keys, Enter and Escape, or with the mouse. In the 
 | Control | crouch: slower, quieter and steadier; press it again to get up, or hold it to crouch only that long |
 | Z | lie down, and get up again |
 | Q, E | hold to lean to the left or right |
-| Left mouse button | fire; hold it for an automatic |
+| Left mouse button | fire; hold it down on auto |
 | Right mouse button | hold to aim |
 | R | tap to reload, hold to check how much is loaded |
-| B | switch between automatic and single, if the gun has both |
+| B | turn the fire selector to its next position: safe, semi, pump, auto or a burst, whatever the gun has |
 | T | look the gun over |
 | C | switch the torch or the laser on the gun on and off, if it has one. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |

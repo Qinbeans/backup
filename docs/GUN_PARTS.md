@@ -162,7 +162,8 @@ Each fits together by the rules above.
 ## Bernard (shotgun, roughly a Benelli M3)
 
 Its party trick is real: twist the ring at the end of the pump, and it changes between pump and
-semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it.
+semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it. In the game, B does the twist, and
+nothing jams yet.
 
 | Place | Parts | What the second one does |
 | --- | --- | --- |

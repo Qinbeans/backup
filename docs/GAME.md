@@ -62,7 +62,8 @@ to 10.
 - **Magazines are objects.** Reloading swaps one; a half-empty one goes back in the
   pocket half empty. Hold R to check it: the answer is "about half", not "14".
   T looks the gun over, one side and then the other. Aiming or firing breaks off either one
-  smoothly, and a shot waits until the gun is back in line. B changes the fire mode.
+  smoothly, and a shot waits until the gun is back in line. B turns the selector to its next position. Each
+  gun has the ones that the real one has, safe included, and begins in the first that fires.
 - **Changing guns takes about a second:** quicker than a reload, but never instant. A pistol comes
   out faster than a shotgun, and changing your mind halfway brings the first one back.
 - **The gun never refuses in silence.** If nothing happens, a word in the corner says why:

@@ -1,7 +1,8 @@
 //! What is seen of handling a weapon beside the weapon itself, worked out from events.
 
+use crate::content::words;
 use backup_sim::STEP;
-use backup_sim::player::{Fullness, Mode, Stage};
+use backup_sim::player::{Fullness, Stage};
 use backup_sim::protocol::{Event, Why};
 
 /// Steps for which the muzzle flashes.
@@ -65,14 +66,12 @@ impl Effects {
                 Some(Fullness::NearlyFull) => "Nearly full",
                 Some(Fullness::Full) => "Full",
             }),
-            Event::ModeChanged { mode } => self.say(match mode {
-                Mode::Single => "Single",
-                Mode::Automatic => "Automatic",
-            }),
+            Event::ModeChanged { mode } => self.say(words::mode(mode)),
             // Nothing at all would look like a fault.
             Event::Refused { why } => self.say(match why {
                 Why::NoWeapon => "No weapon",
                 Why::Incomplete => "A part is missing",
+                Why::OnSafe => "On safe",
                 Why::Empty => "Empty",
                 Why::NoMagazine => "No magazine",
                 Why::SlideBack => "Not loaded",

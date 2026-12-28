@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::player::{self, HEARD, Loading, ROUNDS, Recoil, TUBE};
+use backup_sim::player::{self, HEARD, Loading, POSITIONS, ROUNDS, Recoil, TUBE};
 use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
@@ -37,6 +37,8 @@ pub struct Weapon {
     /// Instead of magazines.
     pub tube: Option<Tube>,
     pub muzzle: Muzzle,
+    /// Its positions in order. It begins in the first that fires.
+    selector: Vec<Selector>,
     fire: Fire,
     recoil: Kick,
     spread: Spread,
@@ -86,24 +88,36 @@ const QUIET: f32 = 0.4;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fire {
-    /// The first is the one it starts in.
-    modes: Vec<Mode>,
     rounds_per_minute: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Mode {
+enum Selector {
+    Safe,
     /// One shot for each pull of the trigger.
-    Single,
-    Automatic,
+    Semi,
+    /// The same, with the pump worked by hand after each. Only for guns with a tube.
+    Pump,
+    Auto,
+    #[serde(rename = "2-round")]
+    TwoRound,
+    #[serde(rename = "3-round")]
+    ThreeRound,
+    #[serde(rename = "4-round")]
+    FourRound,
 }
 
-impl From<Mode> for player::Mode {
-    fn from(mode: Mode) -> Self {
-        match mode {
-            Mode::Single => Self::Single,
-            Mode::Automatic => Self::Automatic,
+impl From<Selector> for player::Mode {
+    fn from(position: Selector) -> Self {
+        match position {
+            Selector::Safe => Self::Safe,
+            Selector::Semi => Self::Semi,
+            Selector::Pump => Self::Pump,
+            Selector::Auto => Self::Auto,
+            Selector::TwoRound => Self::Burst(2),
+            Selector::ThreeRound => Self::Burst(3),
+            Selector::FourRound => Self::Burst(4),
         }
     }
 }
@@ -283,11 +297,20 @@ impl Weapon {
             folder.rsplit('/').next() == Some(&self.id),
             "id is not the folder's name"
         );
-        let modes = &self.fire.modes[..];
+        let all = &self.selector[..];
         ensure!(
-            matches!(modes, [_] | [Mode::Single, Mode::Automatic])
-                || modes == [Mode::Automatic, Mode::Single],
-            "fire.modes has to be single, automatic, or both"
+            all.len() <= POSITIONS,
+            "selector has more than {POSITIONS} positions"
+        );
+        ensure!(
+            all.iter().any(|position| *position != Selector::Safe),
+            "selector has no position that fires"
+        );
+        let twice = |i: usize| all[..i].contains(&all[i]);
+        ensure!(!(0..all.len()).any(twice), "selector has a position twice");
+        ensure!(
+            self.tube.is_some() || !all.contains(&Selector::Pump),
+            "selector: only a gun with a tube has a pump"
         );
         let rate = self.fire.rounds_per_minute as f32;
         within("fire.rounds_per_minute", rate, 1.0..=3600.0)?;
@@ -407,14 +430,14 @@ impl Weapon {
         };
         let shines = fitted.values().filter_map(|item| item.shines);
         let seen = shines.fold(1.0, |most: f32, shines| most.max(shines.seen));
-        let mode = |i: usize| self.fire.modes.get(i).map(|&mode| mode.into());
+        let position = |i: usize| self.selector.get(i).map(|&position| position.into());
         Ok(player::Weapon {
             aim_steps: changed(self.handling.raise_ms, changes.raise_ms),
             draw: changed(self.handling.draw_ms, changes.draw_ms),
             stow: steps(self.handling.stow_ms),
             magazine,
             loading,
-            modes: [mode(0), mode(1)],
+            selector: std::array::from_fn(position),
             between_shots: steps(60_000 / self.fire.rounds_per_minute),
             recoil: Recoil {
                 up: angle(self.recoil.up * changes.recoil),
@@ -458,16 +481,21 @@ mod tests {
 
     #[test]
     fn the_guns_as_the_rules_see_them() {
-        use player::Mode::{Automatic, Single};
+        use player::Mode::{Auto, Pump, Safe, Semi};
         let g9 = rules("g9", &[]);
         let pellets = g9.round(g9.magazine.round).pellets;
         assert_eq!((g9.aim_steps, g9.between_shots, pellets), (12, 9, 1));
         assert_eq!(g9.magazine.holds, 15);
-        assert_eq!(g9.modes, [Some(Single), None]);
+        assert_eq!(g9.selector, [Some(Semi), None, None, None]);
 
         let smg9 = rules("smg9", &["smg9_irons"]);
         assert_eq!((smg9.magazine.holds, smg9.between_shots), (30, 4));
-        assert_eq!(smg9.modes, [Some(Automatic), Some(Single)]);
+        assert_eq!(smg9.selector, [Some(Safe), Some(Semi), Some(Auto), None]);
+        assert_eq!(smg9.mode(0), Semi, "it begins where it fires");
+        for name in ["bernard", "add"] {
+            assert_eq!(rules(name, &[]).mode(0), Pump);
+            assert_eq!(rules(name, &[]).mode(1), Semi);
+        }
         assert!(smg9.recoil.up < g9.recoil.up, "each shot kicks less");
         let climbs = |gun: &player::Weapon| f32::from(gun.recoil.up) / f32::from(gun.between_shots);
         assert!(climbs(&smg9) > climbs(&g9), "but it rises faster");
@@ -561,7 +589,7 @@ mod tests {
             all
         };
         assert_eq!(hits(&saba), hits(&bernard));
-        assert_eq!(saba.modes, [Some(player::Mode::Single), None]);
+        assert_eq!(saba.mode(0), player::Mode::Semi);
         assert_eq!(saba.magazine.holds, 8);
         assert!(saba.between_shots < bernard.between_shots);
         assert!(saba.recoil.up > bernard.recoil.up);
@@ -594,7 +622,11 @@ mod tests {
             ("400", "0", "rounds_per_minute"),
             ("\"ms\": 700", "\"ms\": 0", "reload.ms"),
             ("magazine_in", "magazine_inn", "magazine_inn"),
-            ("[\"single\"]", "[]", "fire.modes"),
+            ("[\"semi\"]", "[]", "selector"),
+            ("[\"semi\"]", "[\"safe\"]", "no position that fires"),
+            ("[\"semi\"]", "[\"semi\", \"semi\"]", "twice"),
+            ("[\"semi\"]", "[\"pump\"]", "tube"),
+            ("[\"semi\"]", "[\"5-round\"]", "5-round"),
             ("[\"core:g9_magazine\"]", "[]", "loaded"),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),
         ] {

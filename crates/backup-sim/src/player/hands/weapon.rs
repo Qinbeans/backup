@@ -12,8 +12,8 @@ pub struct Weapon {
     /// What is in it to begin with. A tube under the barrel counts as one that stays in.
     pub magazine: Magazine,
     pub loading: Loading,
-    /// How it can fire. The first is how it does to begin with.
-    pub modes: [Option<Mode>; 2],
+    /// The positions of its selector, in order. It begins in the first that fires.
+    pub selector: [Option<Mode>; POSITIONS],
     /// From one shot to the next, at least.
     pub between_shots: u16,
     pub recoil: Recoil,
@@ -67,7 +67,16 @@ impl Weapon {
         }
     }
 
-    pub(super) const NUMBERS: usize = 20 + ROUNDS * Round::NUMBERS;
+    /// How it fires once its selector was turned this many positions on from the first that
+    /// fires.
+    pub fn mode(&self, turned: u8) -> Mode {
+        let all = || self.selector.iter().flatten().copied();
+        let first = all().position(|mode| mode != Mode::Safe).unwrap_or(0);
+        let at = (first + usize::from(turned)) % all().count().max(1);
+        all().nth(at).unwrap_or(Mode::Semi)
+    }
+
+    pub(super) const NUMBERS: usize = 22 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -85,7 +94,7 @@ impl Weapon {
             stow,
             magazine,
             loading,
-            modes,
+            selector,
             between_shots,
             recoil: Recoil { up, side, recover },
             spread,
@@ -103,7 +112,7 @@ impl Weapon {
             Loading::Shells { each, pump } => [2, each, pump, 0],
         };
         let [way, first, second, third] = loading.map(u32::from);
-        let modes = modes.map(|mode| mode.map_or(0, |mode| mode as u32 + 1));
+        let [a, b, c, d] = selector.map(|mode| mode.map_or(0, Mode::number));
         let first = [
             1,
             magazine.number(),
@@ -111,8 +120,10 @@ impl Weapon {
             first,
             second,
             third,
-            modes[0],
-            modes[1],
+            a,
+            b,
+            c,
+            d,
             aim_steps.into(),
             draw.into(),
             stow.into(),
@@ -135,6 +146,9 @@ impl Weapon {
         all
     }
 }
+
+/// How many positions a selector can have.
+pub const POSITIONS: usize = 4;
 
 /// How many kinds of round one weapon can take.
 pub const ROUNDS: usize = 4;
@@ -187,10 +201,28 @@ impl Round {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
+    /// Not at all.
+    Safe,
     /// One shot for each pull of the trigger.
-    Single,
+    Semi,
+    /// The same, and the pump has to be worked by hand after each.
+    Pump,
     /// For as long as the trigger is held.
-    Automatic,
+    Auto,
+    /// So many shots for each pull, even if the trigger is let go.
+    Burst(u8),
+}
+
+impl Mode {
+    fn number(self) -> u32 {
+        match self {
+            Self::Safe => 1,
+            Self::Semi => 2,
+            Self::Pump => 3,
+            Self::Auto => 4,
+            Self::Burst(shots) => 16 + u32::from(shots),
+        }
+    }
 }
 
 /// How rounds get into it, and how long each stage of that takes.
@@ -202,8 +234,8 @@ pub enum Loading {
         back_in: u16,
         slide_forward: u16,
     },
-    /// Shells of its magazine's kind go into the tube one by one, and the pump, worked by
-    /// hand, brings up the next.
+    /// Shells of its magazine's kind go into the tube one by one. The pump, worked by hand,
+    /// brings up the first, and each one after a shot unless the gun does so by itself.
     Shells { each: u16, pump: u16 },
 }
 

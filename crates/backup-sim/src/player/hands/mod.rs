@@ -14,7 +14,7 @@ use crate::utils::angle::Turn;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
-pub use weapon::{HEARD, Loading, Mode, ROUNDS, Recoil, Round, Weapon};
+pub use weapon::{HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
@@ -72,8 +72,8 @@ pub struct Loaded {
     /// The shells in a tube that are of another kind than it began with, by their places: the
     /// kind and one more, or nothing.
     pub(super) under: [u8; TUBE],
-    /// Which of its modes it is in.
-    mode: u8,
+    /// How many positions its selector was turned on from where it begins.
+    turned: u8,
 }
 
 /// Everything is counted in steps, so that nothing is ever rounded.
@@ -96,6 +96,8 @@ pub struct Hands {
     waiting: bool,
     /// The same for a short press of the key to reload.
     tapped: bool,
+    /// Shots of a burst that are still to come from the last pull.
+    burst: u8,
     /// Steps for which that key has been held.
     held: u16,
     /// Steps until the gun, held aside to look at it or to load it, is back in line.
@@ -177,6 +179,7 @@ impl Hands {
             doing: None,
             before: Pressed::default(),
             waiting: false,
+            burst: 0,
             tapped: false,
             held: 0,
             settling: 0,
@@ -376,6 +379,7 @@ impl Hands {
             doing,
             before,
             waiting,
+            burst,
             tapped,
             held,
             settling,
@@ -399,7 +403,7 @@ impl Hands {
             [
                 is[0],
                 is[1],
-                u32::from(loaded.mode),
+                u32::from(loaded.turned),
                 magazine,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
@@ -411,7 +415,7 @@ impl Hands {
         [fire, aiming, mode, look_over, waiting, tapped, lit]
             .map(|is| u32::from(*is))
             .into_iter()
-            .chain([u32::from(*out), *shots])
+            .chain([u32::from(*out), u32::from(*burst), *shots])
             .chain([*raised, *lowered, *aimed, *held].map(u32::from))
             .chain([*settling, *cooling, *recovering].map(u32::from))
             .chain(shells.map(u32::from))

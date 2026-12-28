@@ -3,12 +3,13 @@
 
 use anyhow::Result;
 use backup_sim::STEP_RATE;
-use backup_sim::player::Loading;
+use backup_sim::player::{Loading, Mode};
 use backup_sim::stash::{Grid, Id, Place, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{Ammo, Changes, Item, Limb, Magazine, Weapon};
 use crate::content::placeholders::{self, Loads};
+use crate::content::words;
 use crate::storage::stash::Locker;
 
 /// The axes for each kind of thing. Further out is always better.
@@ -203,6 +204,14 @@ impl Details {
     }
 }
 
+/// The positions of a selector that fire.
+fn fires(positions: impl Iterator<Item = Mode>) -> String {
+    let words = positions
+        .filter(|mode| *mode != Mode::Safe)
+        .map(words::mode);
+    words.collect::<Vec<_>>().join(", ").to_lowercase()
+}
+
 fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let Some(gun) = locker.gun(id) else {
         anyhow::bail!("it has no model");
@@ -222,10 +231,17 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let round = rules.round(loaded);
     let off = degrees(rules.spread[1]) + degrees(round.pattern);
     let range = BODY / off.max(0.01).to_radians().tan();
+    let positions = rules.selector.iter().flatten();
+    let by_itself = positions
+        .clone()
+        .any(|mode| !matches!(mode, Mode::Safe | Mode::Pump));
     let (each, reload) = match rules.loading {
-        // Firing again waits for the pump as well.
+        // With only a pump, firing again waits for that as well.
         Loading::Shells { each, pump } => (
-            rules.between_shots.max(pump),
+            match by_itself {
+                true => rules.between_shots,
+                false => rules.between_shots.max(pump),
+            },
             format!("{:.1} s a shell", seconds(each)),
         ),
         Loading::Magazines {
@@ -255,6 +271,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Penetration", round.penetration.to_string()),
         number("Range", format!("{range:.0} m")),
         number("Rate", format!("{rate:.0} a min")),
+        number("Fires", fires(positions.copied())),
         number("Ready in", format!("{ready:.2} s")),
         number("Kick", format!("{kick:.1} deg")),
         number(
@@ -493,13 +510,15 @@ pub mod tests {
         let g9 = details(&locker, "placeholder:g9");
         assert_eq!(value(&g9, "Damage"), "40");
         assert_eq!(value(&g9, "Rate"), "400 a min");
+        assert_eq!(value(&g9, "Fires"), "semi");
         assert_eq!(value(&g9, "Holds"), "15");
         assert_eq!(value(&g9, "Reload"), "1.5 s");
         assert_eq!(value(&g9, "Base speed"), "360 m/s");
         let bernard = details(&locker, "placeholder:bernard");
         assert_eq!(value(&bernard, "Damage"), "9 x 16");
         // The pump is slower than the gun itself.
-        assert_eq!(value(&bernard, "Rate"), "106 a min");
+        assert_eq!(value(&bernard, "Rate"), "120 a min");
+        assert_eq!(value(&bernard, "Fires"), "pump, semi");
         let shares = |details: Details| details.shape.unwrap().shares;
         let (g9, bernard) = (shares(g9), shares(bernard));
         assert!(bernard[0] > g9[0] && bernard[1] < g9[1], "strong up close");

@@ -45,7 +45,7 @@ fn loadout() -> Loadout {
             back_in: 42,
             slide_forward: 18,
         },
-        modes: [Some(Mode::Single), Some(Mode::Automatic)],
+        selector: [Mode::Safe, Mode::Semi, Mode::Burst(3), Mode::Auto].map(Some),
         between_shots: 4,
         recoil: Recoil {
             up: 250,
@@ -70,7 +70,7 @@ fn loadout() -> Loadout {
             id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },
-        modes: [Some(Mode::Single), None],
+        selector: [Some(Mode::Pump), Some(Mode::Semi), None, None],
         rounds: [
             Some(Round {
                 pellets: 9,
@@ -206,7 +206,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&10_883_093_922_279_646_415), 2_682_330_816_729_336_265)
+        (Some(&9_328_714_396_603_713_724), 5_315_162_669_945_342_723)
     );
 }
 
