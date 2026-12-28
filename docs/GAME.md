@@ -182,6 +182,13 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
   or colour. They are told apart by their looks and gear.
 - **Friends are seen as they are:** with the looks and the gear of the character page, walking, crouching, lying down, leaning, aiming
   and reloading. Their shots, steps and torches are where they are. Of several torches of others only the nearest one lights anything up.
+- **A dead friend can be searched** (decided) for everything that they had with them. What they wore is seen at once, and what was
+  packed is found thing by thing, as on any body. Whatever is taken off them is gone from their body.
+- **Everything is there once.** Bodies, cars and what lies on the floor are the same for all: whoever takes a thing first has it,
+  and the others see it go. Two can go through the same thing at a time, and then both see what either of them finds.
+- **Whoever dies while searching** leaves all of it on their body, with what they had just taken. Whoever gives up loses what they
+  have with them for everybody, and what they had put down stays there.
+- **One has to stay beside what one goes through:** 2 m further on it is closed.
 
 **How a party goes there and comes back** (a proposal, `src/online/live` and `src/menus/together.rs`):
 
@@ -195,7 +202,8 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
   experience at home while the others still fight. The dead, and those who give up, can go back to the lounge at once. They can
   only be ready for the next raid when they are out of this one.
 - **Nobody loses anything if the server stops.** The raid is over then, and everything is as it was before it.
-- **Bodies, containers and what lies on the floor** cannot be searched yet with others, and what one carries cannot be moved. Medicine can be used.
+- **Things are there once** for all of them, see below. The server has them, and what a game shows is only a copy: whoever is
+  the first to take something has it, and it goes back to where it was for the other one.
 
 ### Messages
 
@@ -262,7 +270,7 @@ part of the game. The sizes and the rest are a proposal.
   as it is, beside whatever lies there already, and on stairs and slopes too. Look at it from near and
   press the key for searching to get at it. Of very many things the newest 96 are seen, and up to 40 that
   look different; the others are still there.
-- **What you leave behind is lost**, decided. Within 15 m of you it stays for the whole raid. If you
+- **What you leave behind is lost**, decided. Within 15 m of you, or of a friend, it stays for the whole raid. If you
   are further away for three minutes on end it is gone, and it does not come back to the stash. Coming
   near before that starts the time anew. Bodies, cars and crates keep what is in them.
 - **Shift and click** moves a thing to the other side at once, in the stash and in a raid. **Right
@@ -1175,6 +1183,7 @@ crates/backup-sim/src/   the rules; no window, no sound, no beam
 src/                     the game: shows the rules and feeds them input
   main.rs      cli/       arguments, including --frames and --shot for tests
   config/      settings, key bindings, constants
+  loot/        every thing in a raid, once: who has it, what was asked for and what is told
   raid/        playing one here: input, the fixed step, what is shown
   net/         playing online
   render/      the PS1 shaders, view, lighting

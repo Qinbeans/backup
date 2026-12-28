@@ -4,7 +4,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::health::{Armour, Medicine};
 use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
-use backup_sim::protocol::{Command, Commands, Event, Told};
+use backup_sim::protocol::{Change, Command, Commands, Event, Told};
 use backup_sim::raid::Raid;
 
 use crate::begin::{Begin, Gun};
@@ -180,6 +180,13 @@ impl Recorded {
             notes.keep_up();
             play::write_call(&mut notes.bytes, call);
         }
+    }
+
+    /// Something is different for another player than the first. A raid with more of them cannot be
+    /// played again from what is written down here, so that ends.
+    pub fn change_other(&mut self, who: u8, change: &Change) -> bool {
+        self.notes = None;
+        self.raid.change(who, change)
     }
 
     pub fn restock(

@@ -51,10 +51,18 @@ impl Magazines {
     pub const MOST: usize = 25;
 
     /// From now on there are these beside the ones that are nowhere in the backpack, which are
-    /// in the hands just then.
-    pub(super) fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>) {
-        let nowhere: Vec<_> = self.iter().filter(|m| m.id.is_none()).collect();
+    /// in the hands just then. If those are not `busy`, one that is there now and was not before is
+    /// the one from the hands: it was put away, and is not in both.
+    pub(super) fn restock(&mut self, magazines: impl IntoIterator<Item = Magazine>, busy: bool) {
+        let mut nowhere: Vec<_> = self.iter().filter(|m| m.id.is_none()).collect();
         let mut all = Self::new(magazines);
+        for new in all.iter().filter(|_| !busy) {
+            if self.iter().all(|m| m.id != new.id) {
+                let put_away = |m: &Magazine| Magazine { id: new.id, ..*m } == new;
+                let at = nowhere.iter().position(put_away);
+                at.map(|at| nowhere.remove(at));
+            }
+        }
         for magazine in nowhere.into_iter().take(2) {
             all.put(magazine);
         }
@@ -140,6 +148,25 @@ mod tests {
 
     fn of(kind: u8) -> impl Fn(Magazine) -> bool {
         move |magazine| magazine.kind == kind
+    }
+
+    #[test]
+    fn what_was_put_away_is_not_in_the_hands_any_more() {
+        let of = |id| Magazine {
+            id,
+            ..magazine(0, 7)
+        };
+        let ids = |all: &Magazines| all.iter().map(|m| m.id).collect::<Vec<_>>();
+        let hands = Magazines::new([of(Some(1)), of(None)]);
+        // It has no room, or the hands are still at it.
+        let mut all = hands;
+        all.restock([of(Some(1))], false);
+        assert_eq!(ids(&all), [Some(1), None]);
+        all.restock([of(Some(1)), of(Some(5))], true);
+        assert_eq!(ids(&all), [Some(1), Some(5), None]);
+        let mut all = hands;
+        all.restock([of(Some(1)), of(Some(5))], false);
+        assert_eq!(ids(&all), [Some(1), Some(5)]);
     }
 
     #[test]

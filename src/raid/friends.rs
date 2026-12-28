@@ -1,12 +1,13 @@
 //! Friends who are only made up, to try a raid with several players on one computer: they stay with whoever
 //! plays and shoot at what they see, or do what a script says.
 
-use anyhow::{Result, ensure};
+use anyhow::{Result, anyhow, ensure};
 use backup_sim::character::Stats;
 use backup_sim::party::MOST_PLAYERS;
-use backup_sim::player::{BODY, Loadout};
+use backup_sim::player::BODY;
 use backup_sim::protocol::{Command, Commands};
 use backup_sim::raid::Raid;
+use backup_sim::stash::{Place, Slot, Stash};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -14,55 +15,53 @@ use super::input::Aim;
 use super::scene::stands;
 use super::script::Script;
 use crate::content::appearance::Appearance;
-use crate::content::kit::{Gun, Kit};
 use crate::content::looks::{self, Kind, Looks};
-use crate::content::outfit::Outfit;
-use crate::content::pack::{self, Protection};
 use crate::content::placeholders;
+use crate::loot::Store;
+use crate::online::book;
+use crate::storage::keeping::ROOM;
+use crate::storage::stash::Locker;
 
 /// What somebody who is made up has with them, by the names of the core pack.
 struct Made {
     /// With what is on it beside what it comes with.
     guns: [(&'static str, &'static [(&'static str, &'static str)]); 2],
-    /// The magazines, with the rounds in them.
-    magazine: (&'static str, &'static str),
     helmet: &'static str,
-    gear: [&'static str; 2],
+    vest: &'static str,
+    /// What is in the backpack.
+    magazines: [&'static str; 2],
 }
 
-const PISTOL: (&str, &[(&str, &str)]) = ("weapons/g9", &[]);
+const PISTOL: (&str, &[(&str, &str)]) = ("g9", &[]);
 const MADE: [Made; MOST_PLAYERS - 1] = [
     Made {
         guns: [
             (
-                "weapons/smg9",
-                &[
-                    ("left", "items/shurfire_torch"),
-                    ("right", "items/lazer_box"),
-                ],
+                "smg9",
+                &[("left", "shurfire_torch"), ("right", "lazer_box")],
             ),
             PISTOL,
         ],
-        magazine: ("core:smg9_magazine", "core:9mm"),
-        helmet: "items/combat_helmet",
-        gear: ["items/plate_carrier", "items/backpack"],
+        helmet: "combat_helmet",
+        vest: "plate_carrier",
+        magazines: ["smg9_magazine", "g9_magazine"],
     },
     Made {
-        guns: [("weapons/bernard", &[]), PISTOL],
-        magazine: ("core:g9_magazine", "core:9mm"),
-        helmet: "items/hard_hat",
-        gear: ["items/vest", "items/backpack"],
+        guns: [("bernard", &[]), PISTOL],
+        helmet: "hard_hat",
+        vest: "small_vest",
+        magazines: ["g9_magazine", "00_buck"],
     },
     Made {
-        guns: [("weapons/mk16", &[]), PISTOL],
-        magazine: ("core:stanag_magazine", "core:5_56"),
-        helmet: "items/helmet",
-        gear: ["items/soft_vest", "items/backpack"],
+        guns: [("mk16", &[]), PISTOL],
+        helmet: "helmet",
+        vest: "soft_vest",
+        magazines: ["stanag_magazine", "g9_magazine"],
     },
 ];
-/// How many magazines they have, and what their armour holds.
-const MAGAZINES: usize = 10;
-const HOLDS: u16 = 80;
+/// How many of the magazines they have at most, and how many bandages.
+const MAGAZINES: usize = 5;
+const BANDAGES: usize = 2;
 /// How far they let one go ahead, and from where on they run, in metres.
 const STAYS: f32 = 3.5;
 const RUNS: f32 = 9.0;
@@ -81,7 +80,7 @@ const APART: f32 = 1.3;
 /// What they do, and with what.
 #[derive(Clone, Debug)]
 pub struct Acting {
-    kits: Vec<Kit>,
+    packs: Vec<(u8, Locker, Looks)>,
     /// Without it, they look after themselves.
     script: Option<Script>,
     /// How far they are turned to the right of where whoever plays looks at first, in degrees.
@@ -98,39 +97,41 @@ fn looks(number: usize) -> Looks {
 }
 
 impl Made {
-    fn kit(&self, looks: Looks) -> Result<Kit> {
-        let gun = |(folder, on): (&'static str, &[(&str, &'static str)])| -> Result<Gun> {
-            let gun = placeholders::new_gun(folder)?;
-            Ok(on
-                .iter()
-                .fold(gun, |gun, (place, item)| gun.with(place, item)))
-        };
-        let [first, second] = self.guns;
-        let mut armour = Protection::default();
-        for item in [self.helmet, self.gear[0]] {
-            if let Some(own) = pack::Item::load(item)?.armour {
-                armour.add(own, None, HOLDS);
+    fn pack(&self) -> Result<Locker> {
+        let mut pack = Locker::unsaved()?;
+        pack.stash = Stash::new(ROOM);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut pack;
+        let kind = |name: &str| format!("placeholder:{name}");
+        let guns = [Slot::FirstWeapon, Slot::SecondWeapon];
+        for ((gun, more), slot) in self.guns.into_iter().zip(guns) {
+            let gun = kind(gun);
+            let item = catalogue.new_item(&gun);
+            let id = stash.add(item, Place::Worn(slot), catalogue);
+            let id = id.map_err(|why| anyhow!("nobody can wear {gun}: {why:?}"))?;
+            for (place, part) in placeholders::comes_with(&gun)? {
+                placeholders::fit(stash, id, &place, part, catalogue)?;
+            }
+            for (place, part) in more {
+                placeholders::fit(stash, id, place, &kind(part), catalogue)?;
             }
         }
-        Ok(Kit {
-            weapons: [Some(gun(first)?), Some(gun(second)?)],
-            magazines: vec![self.magazine; MAGAZINES],
-            shells: vec!["core:00_buck"; 2],
-            armour,
-            gloves: None,
-            looks,
-        })
-    }
-
-    fn appearance(&self, kit: &Kit) -> Appearance {
-        let worn = Outfit {
-            looks: kit.looks,
-            helmet: Some(self.helmet),
-            gear: self.gear.to_vec(),
-            gloves: kit.gloves,
-            gun: None,
-        };
-        Appearance::new(worn, kit.weapons.clone())
+        for (thing, slot) in [
+            (self.helmet, Slot::Helmet),
+            (self.vest, Slot::Vest),
+            ("backpack", Slot::Backpack),
+        ] {
+            let item = catalogue.new_item(&kind(thing));
+            let id = stash.add(item, Place::Worn(slot), catalogue);
+            id.map_err(|why| anyhow!("nobody can wear {thing}: {why:?}"))?;
+        }
+        let magazines = std::iter::repeat_n(self.magazines, MAGAZINES).flatten();
+        for thing in std::iter::repeat_n("bandage", BANDAGES).chain(magazines) {
+            // They have as many as there is room for.
+            let _ = stash.add_along(&catalogue.new_item(&kind(thing)), catalogue);
+        }
+        Ok(pack)
     }
 }
 
@@ -141,40 +142,43 @@ impl Acting {
         script: Option<Script>,
         turned: f32,
     ) -> Result<(Vec<(u8, Appearance)>, Self)> {
-        let (mut friends, mut kits) = (Vec::new(), Vec::new());
+        let (mut friends, mut packs) = (Vec::new(), Vec::new());
         for (number, made) in (1..).zip(MADE.iter().take(count)) {
-            let kit = made.kit(looks(number))?;
-            friends.push((number as u8, made.appearance(&kit)));
-            kits.push(kit);
+            let (who, looks) = (number as u8, looks(number));
+            let pack = Store::numbered(who, made.pack()?);
+            friends.push((who, pack.appearance(looks)));
+            packs.push((who, pack, looks));
         }
         let acting = Self {
-            aims: vec![Aim::new(0.0, 0.0); kits.len()],
-            kits,
+            aims: vec![Aim::new(0.0, 0.0); packs.len()],
+            packs,
             script,
             turned,
         };
         Ok((friends, acting))
     }
 
+    /// What each of them has with them, and how they look.
+    pub(super) fn packs(&self) -> impl Iterator<Item = (u8, &Locker, Looks)> {
+        let all = self.packs.iter();
+        all.map(|(who, pack, looks)| (*who, pack, *looks))
+    }
+
     /// Bring them into a raid, whose first player looks that way.
     pub(super) fn join(&mut self, raid: Raid, yaw: f32) -> Result<Raid> {
         let mut raid = raid;
         let first = raid.level().spawn;
-        for (number, kit) in self.kits.iter().enumerate() {
+        for (number, (_, pack, _)) in self.packs.iter().enumerate() {
             let who = raid.state().players.count() as u8;
             ensure!(usize::from(who) == number + 1, "somebody else is there");
-            let loadout = Loadout {
-                stats: Stats::default(),
-                ..kit.rules()?
-            };
-            raid = raid.with_player(&loadout);
+            raid = raid.with_player(&book::loadout(pack, Stats::default())?);
             self.aims[number] = Aim::new(yaw + self.turned, 0.0);
             if self.script.is_none() {
                 continue;
             }
             let ahead = Aim::new(yaw, 0.0).ahead();
             let right = Aim::new(yaw + 90.0, 0.0).ahead();
-            let aside = (number as f32 - (self.kits.len() - 1) as f32 / 2.0) * APART;
+            let aside = (number as f32 - (self.packs.len() - 1) as f32 / 2.0) * APART;
             let mut places = AHEAD.into_iter().filter_map(|far| {
                 let at = first + ahead * far + right * aside;
                 stands(raid.level(), BODY, [at.x, at.y, at.z])
@@ -268,6 +272,7 @@ fn follows(raid: &Raid, who: u8, me: u8, aim: &mut Aim) -> Command {
 #[cfg(test)]
 mod tests {
     use backup_sim::level::rooms::test_room;
+    use backup_sim::player::Loadout;
 
     use super::*;
 

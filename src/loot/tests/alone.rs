@@ -1,0 +1,255 @@
+//! What somebody does alone with what they find and have. Nothing gets lost or comes from nowhere.
+
+use super::*;
+
+fn done(deed: Deed) -> Ask {
+    Ask::Do(deed)
+}
+
+/// What lies in front of the first player, by its numbers.
+fn there(world: &World) -> Vec<(Id, String, u16)> {
+    let (_, stash, _) = world.seen[0].as_ref().unwrap();
+    let there = stash
+        .things()
+        .filter(|(_, packed)| backup_sim::stash::lies_there(packed.place));
+    let there = there.map(|(id, packed)| (id, packed.item.kind.clone(), packed.item.count));
+    there.collect()
+}
+
+/// The loose rounds of a kind that the first player has or sees.
+fn loose(world: &World, name: &str) -> u16 {
+    let stash = match &world.seen[0] {
+        Some((_, stash, _)) => stash,
+        None => &world.store.pack(0).unwrap().stash,
+    };
+    let all = stash.things().filter(|(_, p)| p.item.kind == kind(name));
+    all.map(|(_, packed)| packed.item.count).sum()
+}
+
+fn loaded(world: &World, place: u8) -> backup_sim::player::Loaded {
+    let hands = &world.raid.state().players[0].hands;
+    hands.loaded(place).unwrap()
+}
+
+/// It stays there until somebody takes it, and nobody has to look for it again.
+#[test]
+fn what_was_found_is_found_when_somebody_comes_back() {
+    let mut world = two().with_a_body();
+    for at in [Where::Body(0, 0), Where::Container(0)] {
+        world.ask(0, [Ask::Open(Some(at))]);
+        let first = there(&world);
+        let unknown = |world: &World| world.seen[0].as_ref().unwrap().2.len();
+        assert_eq!(unknown(&world), first.len());
+        world.wait(48);
+        world.ask(0, [Ask::Close, Ask::Open(Some(at))]);
+        assert_eq!(
+            unknown(&world),
+            first.len().saturating_sub(1),
+            "one is known"
+        );
+        world.wait(48 * first.len());
+        world.ask(0, [Ask::Close, Ask::Open(Some(at))]);
+        assert_eq!((there(&world), unknown(&world)), (first.clone(), 0));
+        let all = first.into_iter().map(|(id, ..)| done(Deed::ThrowAway(id)));
+        world.ask(0, all);
+        world.ask(0, [Ask::Close, Ask::Open(Some(at))]);
+        assert!(there(&world).is_empty(), "it was emptied");
+        world.ask(0, [Ask::Close]);
+    }
+}
+
+#[test]
+fn a_gun_that_is_found_can_be_used_and_remembers_what_is_in_it() {
+    let mut world = two().with_a_body();
+    world.ask(0, [Ask::Open(Some(Where::Body(0, 0)))]);
+    world.wait(48 * 20);
+    let gun = world.sees(0, "smg9");
+    let place = Place::Worn(WEAPONS[1]);
+    let rounds = world.rounds();
+    world.ask(0, [done(Deed::Put { id: gun, place }), Ask::Close]);
+    let left = loaded(&world, 1);
+    assert!(left.chambered && (8..30).contains(&left.magazine.unwrap().rounds));
+    // It is another gun without this, with the same rounds in it.
+    let (part, _) = {
+        let stash = &world.store.pack(0).unwrap().stash;
+        let mut parts = stash.fitted(gun);
+        let part = parts.find(|(.., p)| p.item.kind == kind("eyeotek_holo"));
+        let (_, id, packed) = part.unwrap();
+        (id, packed.item.kind.clone())
+    };
+    let asks = [Ask::Open(None), done(Deed::Across(part)), Ask::Close];
+    world.ask(0, asks);
+    assert_eq!(loaded(&world, 1), left);
+    assert_eq!(world.rounds(), rounds);
+}
+
+#[test]
+fn a_new_barrel_gives_back_the_round_that_does_not_fit_it() {
+    let mut world = World::new(vec![pack("hyna", &["dna_300_barrel"]), pack("g9", &[])]);
+    world.wait(60);
+    assert!(loaded(&world, 0).chambered);
+    let (barrel, gun) = (world.has(0, "dna_300_barrel"), world.has(0, "hyna"));
+    let (before, rounds) = (loose(&world, "5_56"), world.rounds());
+    let new = Deed::Fit {
+        id: barrel,
+        on: gun,
+    };
+    // The magazine has to go first, as it would not fit either.
+    let stash = &world.store.pack(0).unwrap().stash;
+    let (magazine, _) = stash.magazine_in(gun, &world.catalogue).unwrap();
+    let asks = [
+        Ask::Open(None),
+        done(Deed::Across(magazine)),
+        done(new),
+        Ask::Close,
+    ];
+    world.ask(0, asks);
+    assert!(!loaded(&world, 0).chambered);
+    assert_eq!(loose(&world, "5_56"), before + 1);
+    assert_eq!(world.rounds(), rounds);
+}
+
+/// Somebody with a Bernard that has a tube for eight.
+fn with_a_long_tube() -> World {
+    let mut pack = pack("bernard", &[]);
+    let gun = pack.worn(WEAPONS[0]).unwrap();
+    let (stash, tube) = (&mut pack.stash, kind("tony_tube"));
+    placeholders::fit(stash, gun, "tube", &tube, &pack.catalogue).unwrap();
+    World::new(vec![pack, super::pack("g9", &[])])
+}
+
+#[test]
+fn a_full_tube_that_comes_off_gives_its_shells_back() {
+    let mut world = with_a_long_tube();
+    world.wait(60);
+    let tube = world.has(0, "tony_tube");
+    let gun = world.has(0, "bernard");
+    let rounds = world.rounds();
+    let holds = |world: &World| {
+        let magazine = loaded(world, 0).magazine.unwrap();
+        (magazine.holds, magazine.rounds)
+    };
+    let full = holds(&world);
+    assert_eq!(full.0, 8);
+    let before = loose(&world, "00_buck");
+    world.ask(0, [Ask::Open(None), done(Deed::Across(tube)), Ask::Close]);
+    assert_eq!(holds(&world), (5, 5));
+    assert_eq!(loose(&world, "00_buck") - before, u16::from(full.1) - 5);
+    assert_eq!(world.rounds(), rounds);
+    // On again there is room in it, and nothing new.
+    let on = Deed::Fit { id: tube, on: gun };
+    world.ask(0, [Ask::Open(None), done(on), Ask::Close]);
+    assert_eq!(holds(&world), (8, 5));
+    assert_eq!(world.rounds(), rounds);
+}
+
+/// What nobody holds is settled before anybody can put a tube on it.
+#[test]
+fn a_longer_tube_on_a_gun_that_lies_there_fills_nothing() {
+    let mut world = with_a_long_tube();
+    world.wait(60);
+    let (tube, gun) = (world.has(0, "tony_tube"), world.has(0, "bernard"));
+    let rounds = world.rounds();
+    let asks = [
+        Ask::Open(None),
+        done(Deed::Across(tube)),
+        done(Deed::Across(gun)),
+        Ask::Close,
+        Ask::Open(None),
+        done(Deed::Fit { id: tube, on: gun }),
+        Ask::Close,
+        Ask::Open(None),
+        done(Deed::Across(gun)),
+        Ask::Close,
+    ];
+    world.ask(0, asks);
+    let magazine = loaded(&world, 0).magazine.unwrap();
+    assert_eq!((magazine.holds, magazine.rounds), (8, 5));
+    assert_eq!(world.rounds(), rounds);
+}
+
+#[test]
+fn a_magazine_that_is_used_goes_back_with_what_is_left_in_it() {
+    let mut world = World::new(vec![pack("g9", &["g9_magazine"]), pack("g9", &[])]);
+    let (fire, reload) = (
+        Command {
+            fire: true,
+            ..ahead()
+        },
+        Command {
+            reload: true,
+            ..ahead()
+        },
+    );
+    world.wait(120);
+    let rounds = world.rounds();
+    for _ in 0..3 {
+        world.does(fire, 2);
+        world.wait(40);
+    }
+    // Written down before something is asked for.
+    world.ask(0, [Ask::Close]);
+    assert_eq!(world.rounds(), rounds - 3);
+    world.does(reload, 3);
+    world.wait(300);
+    world.ask(0, [Ask::Open(None)]);
+    let (_, stash, _) = world.seen[0].as_ref().unwrap();
+    let mut things = stash.things();
+    let is_it = |p: &&backup_sim::stash::Packed| {
+        p.item.kind == kind("g9_magazine") && matches!(p.place, Place::Tiles { .. })
+    };
+    let (_, packed) = things.find(|(_, p)| is_it(p)).unwrap();
+    assert_eq!(packed.item.count, 11, "one of them was in the gun already");
+    assert_eq!(world.weapon(0, 0), Some(16));
+    assert_eq!(world.rounds(), rounds - 3);
+}
+
+/// However far they are with it when they open the inventory.
+#[test]
+fn a_change_of_magazines_that_is_broken_off_makes_none() {
+    for steps in (0..200).step_by(23) {
+        let mut world = World::new(vec![pack("g9", &["g9_magazine"]), pack("g9", &[])]);
+        world.wait(120);
+        let (rounds, before) = (world.rounds(), world.whole());
+        let reload = Command {
+            reload: true,
+            ..ahead()
+        };
+        world.does(reload, 3);
+        world.wait(steps);
+        for _ in 0..2 {
+            world.ask(0, [Ask::Open(None)]);
+            world.wait(5);
+            world.ask(0, [Ask::Close]);
+            world.wait(200);
+        }
+        world.ask(0, [Ask::Open(None)]);
+        let magazine = kind("g9_magazine");
+        let more = world.whole().beyond(&before);
+        assert_eq!(more.get(&magazine), None, "{steps}: {more:?}");
+        assert_eq!(world.rounds(), rounds, "{steps}");
+    }
+}
+
+#[test]
+fn what_is_done_by_hand_with_the_magazine_in_a_gun_counts_at_once() {
+    let mut world = two();
+    world.wait(60);
+    let (full, rounds) = (world.weapon(0, 0).unwrap(), world.rounds());
+    let magazine = world.has(0, "g9_magazine");
+    world.ask(0, [Ask::Open(None), done(Deed::Across(magazine))]);
+    assert_eq!(world.weapon(0, 0), Some(1), "only what is ready to fire");
+    // It does not come back by itself, and not once it is left there.
+    world.wait(60);
+    world.ask(0, [Ask::Close]);
+    world.wait(60);
+    assert_eq!(world.weapon(0, 0), Some(1));
+    let gun = world.has(0, "g9");
+    let back = Deed::Fit {
+        id: magazine,
+        on: gun,
+    };
+    world.ask(0, [Ask::Open(None), done(back)]);
+    assert_eq!(world.weapon(0, 0), Some(full));
+    assert_eq!(world.rounds(), rounds);
+}

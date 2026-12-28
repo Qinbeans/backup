@@ -10,16 +10,16 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use backup_sim::STEP_RATE;
-use backup_sim::health::Medicine;
 use backup_sim::party::{Ahead, Out};
-use backup_sim::protocol::{Change, Command, Event, Snapshot, Told};
+use backup_sim::protocol::{Command, Event, Snapshot, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::wire::{self, Hears};
 
-use super::messages::{Deed, Does, FromGame, FromServer, MOST_DEEDS, Tick};
+use super::messages::{Does, FromGame, FromServer, MOST_ASKS, News, Tick};
 use super::pace::{Pace, Shown};
 use super::{Begins, SAID_EVERY};
+use crate::loot::{Answer, Ask};
 use crate::online::connection::Connection;
 
 /// Without a word for so many steps the connection is cut, whatever else is known of it. The player
@@ -29,6 +29,8 @@ const CUT: u32 = STEP_RATE;
 const TRIES: u32 = 60;
 /// After so many it is given up, and another one is opened.
 const RENEWS: u32 = STEP_RATE * 5;
+/// What was asked for is said again after so many steps, if the server had no time for it.
+const ASKS_AGAIN: u64 = 60;
 /// So much of being wrong is left after each step. It goes away in a quarter of a second.
 const LEFT: f32 = 0.85;
 /// Whoever was further off than this, in metres, is seen where they are at once.
@@ -96,7 +98,11 @@ pub struct Live {
     began: Instant,
     /// What was not said yet, and the number of the last of it.
     commands: Vec<Command>,
-    deeds: Vec<(u32, Deed, Change)>,
+    /// What was asked for and the server has not heard of, and how many of those were said.
+    asks: Vec<(u32, Ask)>,
+    said: usize,
+    /// What became of things, for whoever shows them.
+    answers: Vec<Answer>,
     /// The number of the last message of what happened, and what of it is yet to be told here: to
     /// this player at once, and of others when they are seen to do it.
     heard: u32,
@@ -171,7 +177,9 @@ impl Live {
             down: 0,
             began: Instant::now(),
             commands: Vec::new(),
-            deeds: Vec::new(),
+            asks: Vec::new(),
+            said: 0,
+            answers: Vec::new(),
             heard: 0,
             own: Vec::new(),
             others: VecDeque::new(),
@@ -228,18 +236,14 @@ impl Live {
         &self.measured
     }
 
-    /// The player uses something of this kind. Returns whether that helps them.
-    pub fn treat(&mut self, kind: &str, medicine: Medicine) -> bool {
-        let change = Change::Treat(medicine);
-        let Some(course) = &mut self.course else {
-            return false;
-        };
-        let begins = !self.has_ended && course.ahead.change(&change);
-        if begins {
-            let number = course.ahead.changes();
-            self.deeds.push((number, Deed::Use(kind.into()), change));
-        }
-        begins
+    /// Ask for these. They have the numbers after those that were asked for before.
+    pub fn ask(&mut self, asks: Vec<(u32, Ask)>) {
+        self.asks.extend(asks);
+    }
+
+    /// What has become of things since this was last asked.
+    pub fn answers(&mut self) -> Vec<Answer> {
+        std::mem::take(&mut self.answers)
     }
 
     /// Let one step pass. Returns what is seen to happen in it.
@@ -305,13 +309,18 @@ impl Live {
         }
         let last = course.ahead.steps();
         let mut first = last + 1 - self.commands.len() as u32;
+        if self.now % ASKS_AGAIN == 0 {
+            self.said = 0;
+        }
         for commands in self.commands.chunks(wire::MOST_COMMANDS) {
-            let deeds = self.deeds.iter().take(MOST_DEEDS);
+            let asks = self.asks.iter().skip(self.said).take(MOST_ASKS);
+            let asks: Vec<_> = asks.cloned().collect();
+            self.said += asks.len();
             let does = FromGame::Does(Does {
                 stamp: self.began.elapsed().as_millis() as u32,
                 seen: course.newest.step as u32,
                 heard: self.heard,
-                deeds: deeds.map(|(n, deed, _)| (*n, deed.clone())).collect(),
+                asks,
                 first,
                 commands: commands.into(),
             });
@@ -336,6 +345,7 @@ impl Live {
             // What was done meanwhile comes too late for the raid. Sent all the same, it would look as
             // if everything had to be done sooner from now on.
             self.commands.clear();
+            self.said = 0;
             if let Some(course) = &mut self.course {
                 course.pace = Pace::default();
             }
@@ -381,17 +391,16 @@ impl Live {
             let trip = now.saturating_sub(stamp).saturating_sub(kept.into());
             keep(&mut self.measured.trips, trip as f32);
         }
-        self.deeds.retain(|(number, ..)| *number > tick.deeds);
+        let before = self.asks.len();
+        self.asks.retain(|(number, _)| *number > tick.asked);
+        self.said = self.said.saturating_sub(before - self.asks.len());
         let is_far = |course: &Course| {
             // After a while without anything, what was done meanwhile is worth nothing.
             seen.view.step > course.newest.step + u64::from(CUT)
                 || step > course.ahead.steps() + CUT
         };
         if is_new || self.course.as_ref().is_none_or(is_far) {
-            let mut ahead = Ahead::new(&seen.view, me, self.begins.chance)?.after(step, tick.deeds);
-            for (_, _, change) in &self.deeds {
-                ahead.change(change);
-            }
+            let ahead = Ahead::new(&seen.view, me, self.begins.chance)?.after(step, 0);
             self.commands.clear();
             self.course = Some(Course {
                 ahead,
@@ -404,10 +413,8 @@ impl Live {
         }
         let course = self.course.as_mut()?;
         let before = course.ahead.player().position;
-        let done = [seen.done, tick.deeds];
-        course
-            .ahead
-            .correct_both(self.raid.level(), &seen.view, done);
+        let level = self.raid.level();
+        course.ahead.correct(level, &seen.view, seen.done);
         let off = before - course.ahead.player().position;
         keep(&mut self.measured.corrected, off.length());
         course.off += off;
@@ -422,11 +429,18 @@ impl Live {
         course.views.push_back(seen.view.clone());
         course.newest = seen.view;
         let ahead = course.ahead.steps();
-        for (number, (at, told)) in (tick.first..).zip(tick.told) {
+        for (number, news) in (tick.first..).zip(tick.news) {
             if number <= self.heard {
                 continue;
             }
             self.heard = number;
+            let (at, told) = match news {
+                News::Told(at, told) => (at, told),
+                News::Answer(answer) => {
+                    self.answers.push(answer);
+                    continue;
+                }
+            };
             for told in told {
                 let is_own = told.who == Some(me);
                 if !is_own {

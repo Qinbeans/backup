@@ -421,7 +421,7 @@ impl Hands {
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
     ) {
-        self.magazines.restock(magazines);
+        self.magazines.restock(magazines, self.doing.is_some());
         self.shells = shells;
         for (place, magazine) in (0u8..).zip(inside) {
             let takes_any = self

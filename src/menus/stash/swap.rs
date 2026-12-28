@@ -1,28 +1,13 @@
 //! Changing the magazine of a gun by hand. At home that is done at once, and in a raid it takes
 //! as long as a reload does, so that the inventory is never the quicker way.
 
+use std::collections::BTreeSet;
+
 use backup_sim::STEP_RATE;
 use backup_sim::player::Weapon;
-use backup_sim::stash::{Catalogue, Id, Refusal, Stash};
+use backup_sim::stash::{Catalogue, Id, Stash};
 
-use super::context::{Choice, choose};
-use super::drag::{Target, go};
-
-/// What the player did, which is only carried out once the time is over.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Deed {
-    Go(Id, Target),
-    Choose(Choice, Id),
-}
-
-impl Deed {
-    pub fn carry_out(&self, stash: &mut Stash, catalogue: &Catalogue) -> Result<(), Refusal> {
-        match self {
-            Self::Go(id, to) => go(*id, *to, stash, catalogue),
-            Self::Choose(choice, id) => choose(choice, *id, stash, catalogue),
-        }
-    }
-}
+use crate::loot::Deed;
 
 /// What becomes of the magazine in one gun.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +34,7 @@ struct Stage {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Swap {
+    /// What the player did, which is only carried out once the time is over.
     deed: Deed,
     pub changes: Vec<Change>,
     /// One after the other, once it is known how long they take.
@@ -60,9 +46,14 @@ pub struct Swap {
 
 impl Swap {
     /// None if it can be done at once, or cannot be done at all.
-    pub fn new(deed: Deed, stash: &Stash, catalogue: &Catalogue) -> Option<Self> {
+    pub fn new(
+        deed: Deed,
+        unknown: &BTreeSet<Id>,
+        stash: &Stash,
+        catalogue: &Catalogue,
+    ) -> Option<Self> {
         let mut after = stash.clone();
-        deed.carry_out(&mut after, catalogue).ok()?;
+        deed.carry_out(unknown, &mut after, catalogue).ok()?;
         let inside = |stash: &Stash, gun| stash.magazine_in(gun, catalogue).map(|(id, _)| id);
         let changes = stash.things().filter_map(|(gun, _)| {
             let (before, now) = (inside(stash, gun), inside(&after, gun));

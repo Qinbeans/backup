@@ -455,26 +455,36 @@ impl Locker {
 
     /// What somebody with these looks has on, and in the hands.
     pub fn outfit(&self, looks: Looks) -> Outfit {
+        self.outfit_with(looks, |slot| self.worn(slot))
+    }
+
+    /// The same if these things were `worn`.
+    fn outfit_with(&self, looks: Looks, worn: impl Fn(Slot) -> Option<Id>) -> Outfit {
         let folder = |id| placeholders::looks(&self.stash.get(id)?.item.kind).model;
         let gear = [Slot::Vest, Slot::Backpack];
         let gun = [Slot::FirstWeapon, Slot::SecondWeapon];
         Outfit {
             looks,
-            helmet: self.worn(Slot::Helmet).and_then(folder),
+            helmet: worn(Slot::Helmet).and_then(folder),
             gear: gear
                 .into_iter()
-                .filter_map(|slot| folder(self.worn(slot)?))
+                .filter_map(|slot| folder(worn(slot)?))
                 .collect(),
-            gloves: self.worn(Slot::Gloves).and_then(folder),
-            gun: gun.into_iter().find_map(|slot| self.gun(self.worn(slot)?)),
+            gloves: worn(Slot::Gloves).and_then(folder),
+            gun: gun.into_iter().find_map(|slot| self.gun(worn(slot)?)),
         }
     }
 
     /// What others see of them in a raid.
     pub fn appearance(&self, looks: Looks) -> Appearance {
+        self.appearance_with(looks, |slot| self.worn(slot))
+    }
+
+    /// The same if these things were `worn`.
+    pub fn appearance_with(&self, looks: Looks, worn: impl Fn(Slot) -> Option<Id>) -> Appearance {
         let guns = [Slot::FirstWeapon, Slot::SecondWeapon];
-        let guns = guns.map(|slot| self.gun(self.worn(slot)?));
-        Appearance::new(self.outfit(looks), guns)
+        let guns = guns.map(|slot| self.gun(worn(slot)?));
+        Appearance::new(self.outfit_with(looks, worn), guns)
     }
 
     /// What goes along into a raid: what is worn, in the backpack and in pockets. The tiles that are
@@ -501,19 +511,6 @@ impl Locker {
             unknown: BTreeSet::new(),
             ..self.clone()
         }
-    }
-
-    /// Take what lies on the tiles in front of one out of it, in a stash of its own.
-    /// Everything has a new number then: the old and new ones there, and of what is kept, are
-    /// returned too.
-    pub fn leave_behind(&mut self, room: Size) -> Result<(Stash, [BTreeMap<Id, Id>; 2])> {
-        let (mut left, mut kept) = (Stash::new(room), Stash::new(room));
-        let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
-        let moved = add(&mut left, &self.stash, lies, &self.catalogue)?;
-        let stayed = add(&mut kept, &self.stash, Place::goes_along, &self.catalogue)?;
-        self.stash = kept;
-        self.unknown.clear();
-        Ok((left, [moved, stayed]))
     }
 
     /// What the player has with them weighs so much, in grams.
@@ -1280,10 +1277,8 @@ pub(super) mod tests {
             locker.stash.put(id, worn, &catalogue).unwrap();
 
             let before = places(&locker);
-            let mut pack = locker.taken_along(Size::new(5, 4)).unwrap();
+            let pack = locker.taken_along(Size::new(5, 4)).unwrap();
             assert_eq!(places(&pack), before, "along");
-            pack.leave_behind(Size::new(5, 4)).unwrap();
-            assert_eq!(places(&pack), before, "after a search");
             locker.bring_home(&pack).unwrap();
             assert_eq!(places(&locker), before, "home");
             let again = Locker::at(folder.join("stash.json")).unwrap();
@@ -1304,7 +1299,6 @@ pub(super) mod tests {
         let bag = pack.catalogue.new_item("placeholder:backpack");
         let back = Place::Worn(Slot::Backpack);
         pack.stash.add(bag, back, &pack.catalogue).unwrap();
-        pack.leave_behind(Size::new(5, 4)).unwrap();
         pack.send_home().unwrap();
 
         let has = |locker: &Locker| (locker.worn(Slot::Backpack).is_some(), locker.money);
