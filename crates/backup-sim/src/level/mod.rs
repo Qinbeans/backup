@@ -6,8 +6,10 @@ mod grid;
 mod paths;
 mod ray;
 pub mod rooms;
+mod tree;
 
 pub use block::{Block, Surface};
-pub use grid::{BLOCK_SIZE, Cell, Level};
+pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
 pub use ray::Hit;
+pub use tree::{Tree, TreeKind};

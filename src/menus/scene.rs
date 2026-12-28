@@ -6,10 +6,12 @@ use super::Writing;
 use super::booth::Booth;
 use super::input::Input;
 use super::pages::{Outcome, Pages};
-use super::screens::{Screen, Tab, lounge, terminal as computer};
+use super::region::Region;
+use super::screens::{Screen, Tab, lounge, maps as places, terminal as computer};
 use super::shop::Counter;
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Pictures, Session};
+use crate::content::maps;
 use crate::content::placeholders::looks;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
@@ -25,9 +27,13 @@ const MONEY_AT: (f32, f32) = (152.0, 37.0);
 pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<Scene> {
     // Said here if a file of theirs is broken.
     traders::open()?;
+    maps::open()?;
     let booth = Booth::new(stage)?;
     let pictures = Pictures::new(booth.camera(), stage)?;
-    let pages = Pages::new(path);
+    let mut pages = Pages::new(path);
+    if matches!(pages.screen(), Screen::Maps(_)) {
+        pages.select(stage.settings().map.number());
+    }
     booth.look_from(pages.screen());
     // The nodes have to be in the scene, which needs its behaviour first.
     let scene = Scene::with_behavior(
@@ -46,6 +52,7 @@ pub fn new(stage: &Stage, path: &[Screen], seed: u64, locker: Locker) -> Result<
             counter: Counter::default(),
             closely: Closely::default(),
             writing: None,
+            region: None,
             time: 0.0,
         },
     );
@@ -67,20 +74,35 @@ struct Menu {
     counter: Counter,
     closely: Closely,
     writing: Option<Writing>,
+    region: Option<Region>,
     /// Seconds since the menu was first shown.
     time: f32,
 }
 
 impl Menu {
+    /// The player goes to this map, by its number, and will find it chosen next time.
+    fn remember(&self, map: usize) {
+        let id = maps::Id::of_number(map);
+        if self.stage.settings().map != id {
+            self.stage.store().change(|settings| settings.map = id);
+        }
+    }
+
     fn follow(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Opened(screen) => {
                 tracing::info!(event = events::SCREEN_OPENED, screen = screen.name());
+                match screen {
+                    // Where one went last is chosen already.
+                    Screen::Maps(_) => self.pages.select(self.stage.settings().map.number()),
+                    Screen::Lounge(_, map) => self.remember(map),
+                    _ => {}
+                }
                 self.stage.store().save();
             }
             Outcome::Adjust(setting, up) => self.stage.adjust(setting, up),
             Outcome::Slide(setting, percent) => self.stage.slide(setting, percent),
-            Outcome::Start(mode) => {
+            Outcome::Start(mode, map) => {
                 // Loading takes a moment, for which a song would stutter.
                 self.stage.hush();
                 let pack = self.locker.taken_along(raid::ROOM);
@@ -88,6 +110,7 @@ impl Menu {
                     let setup = Setup {
                         mode: mode.name(),
                         seed: self.seed,
+                        map: Some(maps::Id::of_number(map)),
                         kit: self.locker.kit(),
                         pack: Some(pack),
                         chance: Uuid::new_v4().as_u64_pair().0,
@@ -156,9 +179,11 @@ impl Menu {
             stash, catalogue, ..
         } = &mut self.locker;
         match self.pages.screen() {
-            Screen::Lounge(_) => {
+            Screen::Lounge(_, map) => {
                 let stats = self.stage.character().stats();
-                self.pages.say(lounge::lines(&self.locker, stats));
+                let mut lines = vec![lounge::whither(map)];
+                lines.extend(lounge::lines(&self.locker, stats));
+                self.pages.say(lines);
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
                     view.show_worn(&self.locker, width);
@@ -203,6 +228,7 @@ impl Menu {
                 }
                 return words;
             }
+            Screen::Maps(_) => self.pages.say(places::lines(self.pages.selected())),
             Screen::Terminal(Tab::Character) => {
                 self.pages.say(computer::level(&self.stage.character()));
             }
@@ -225,6 +251,7 @@ impl SceneBehavior for Menu {
             Err(error) => return self.stage.fail(error),
         }
         let below = terminal::View::below(scene);
+        self.region = Some(Region::new(scene));
         self.writing = Some(Writing::new(scene));
         self.terminal = Some(terminal::View::new(scene, below));
         scene.init_children(manager);
@@ -272,7 +299,10 @@ impl SceneBehavior for Menu {
         }
         self.deal();
         self.closely.look(&self.pages, &self.counter, &self.locker);
-        let words = self.kit(&input, width, delta);
+        let mut words = self.kit(&input, width, delta);
+        if let Some(region) = &mut self.region {
+            words.extend(region.show(&self.pages));
+        }
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
             writing.fps(self.stage.fps(), width);

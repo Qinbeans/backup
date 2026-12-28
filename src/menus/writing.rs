@@ -132,7 +132,9 @@ impl Writing {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;
             let chosen = i == pages.selected();
             let color = if chosen { CHOSEN } else { PLAIN };
-            if chosen {
+            // Those in the region have a frame.
+            let left = pages.row_left(i);
+            if chosen && pages.dot(i).is_none() {
                 self.write(">", left - 10.0, y, SMALL, color);
             }
             self.write(row.label(), left, y, SMALL, color);

@@ -177,6 +177,11 @@ impl Creature {
     /// Nobody has its number.
     pub fn hide(&mut self) {
         self.bare.clear();
+        self.leave();
+    }
+
+    /// Draw nothing of it, until it is shown again as it was.
+    pub fn leave(&self) {
         let held = self.held.iter();
         let held = held.inspect(|held| held.flash.hide());
         let guns = held.flat_map(|held| &held.meshes);
@@ -197,7 +202,7 @@ impl Creature {
         eye: Vec3,
         lights: &Lights,
     ) {
-        let at = before.position.lerp(now.position, part);
+        let at = before.feet().lerp(now.feet(), part);
         let turned = now.facing.0.wrapping_sub(before.facing.0) as i16;
         let facing = f32::from(before.facing.0) + f32::from(turned) * part;
         // The rules count to the right, and turning around y goes to the left.

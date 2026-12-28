@@ -110,9 +110,23 @@ fn walk(surface: Surface, runs: bool) -> &'static str {
         (Surface::Concrete, false) => "concrete_walk",
         (Surface::Metal, false) => "metal_walk",
         (Surface::Wood, false) => "wood_walk",
+        (Surface::Grating, false) => "grating_walk",
+        (Surface::Tile, false) => "tile_walk",
+        (Surface::Wet, false) => "wet_walk",
+        (Surface::Earth, false) => "earth_walk",
+        (Surface::Grass, false) => "grass_walk",
+        (Surface::Gravel, false) => "gravel_walk",
+        (Surface::Water, false) => "water_walk",
         (Surface::Concrete, true) => "concrete_run",
         (Surface::Metal, true) => "metal_run",
         (Surface::Wood, true) => "wood_run",
+        (Surface::Grating, true) => "grating_run",
+        (Surface::Tile, true) => "tile_run",
+        (Surface::Wet, true) => "wet_run",
+        (Surface::Earth, true) => "earth_run",
+        (Surface::Grass, true) => "grass_run",
+        (Surface::Gravel, true) => "gravel_run",
+        (Surface::Water, true) => "water_run",
     }
 }
 
@@ -121,6 +135,13 @@ fn land(surface: Surface) -> &'static str {
         Surface::Concrete => "concrete_land",
         Surface::Metal => "metal_land",
         Surface::Wood => "wood_land",
+        Surface::Grating => "grating_land",
+        Surface::Tile => "tile_land",
+        Surface::Wet => "wet_land",
+        Surface::Earth => "earth_land",
+        Surface::Grass => "grass_land",
+        Surface::Gravel => "gravel_land",
+        Surface::Water => "water_land",
     }
 }
 

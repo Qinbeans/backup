@@ -26,7 +26,7 @@ flowchart LR
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `loot_table` | What a crate or body may hold, and how likely |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `arena` | The level, spawn points, lift, lamps |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, moon and sky |
 
 ## Layout
 
@@ -43,6 +43,7 @@ packs/core/
   arms/bare_hands/     the hands one sees, one folder for each pose. work_gloves/ and dark_gloves/ are the same with something on. And the sleeves
   magazines/g9_magazine/  magazine.json
   raids/factory.json
+  maps/factory.json    maps/region.png is the picture they are places in
   traders/foreman.json
 ```
 
@@ -131,6 +132,41 @@ once, and one more every `every_s` seconds:
   "flood": {"of": ["core:bandit_a", "core:raider_a"], "every_s": 5}
 }
 ```
+
+A map is somewhere a raid can be. `place` is where its dot is on `maps/region.png`, from the left and from
+the top, as a share of it, and `roads` are the maps that dotted lines go to:
+
+```json
+{
+  "id": "woods",
+  "name": "Woods",
+  "says": "Open ground. Whoever moves is seen",
+  "place": [0.3125, 0.38],
+  "roads": ["core:factory"],
+  "level": "woods",
+  "raid": "core:woods",
+  "air": {
+    "light": [0.31, 0.37, 0.44],
+    "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
+    "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
+    "sky": {"top": [18, 26, 50], "stars": 260},
+    "wind": 0.3
+  }
+}
+```
+
+- **`level` is code**: a function that makes one from a number, listed by name in `src/content/maps.rs`.
+  A new map that uses one there needs no code at all.
+- Without `level` and `raid`, a map is shown with a lock.
+- `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
+  painted. `fog` starts at `from` and hides everything at `to`, in metres. `moon` shines along one
+  direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
+  colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
+  in the factory.
+- A level with an open sky sets `has_sky`. Its ground is made of earth, grass, gravel, water and rock,
+  which are drawn with slopes, and its trees are planted with `Level::plant`
+  (`crates/backup-sim/src/level/tree.rs`). `rooms/woods` is an example.
+- Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 

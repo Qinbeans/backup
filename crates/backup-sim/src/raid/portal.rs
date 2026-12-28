@@ -9,10 +9,13 @@ use crate::utils::vec3::Vec3;
 /// It is an oval as large as a person, in metres.
 pub const WIDE: f32 = 1.0;
 pub const HIGH: f32 = 1.95;
-/// How near its middle one has to come to be gone: to the side, and through it.
-const TAKES: (f32, f32) = (0.55, 0.3);
+/// How near its middle one has to come to be gone: to the side, through it, and up or down.
+const TAKES: (f32, f32, f32) = (0.55, 0.3, 1.0);
 /// It never opens on top of somebody.
 const AWAY: f32 = 3.0;
+/// The longest way to it, in metres, and how many places are tried at random.
+const WALKS: f32 = 40.0;
+const TRIES: usize = 80;
 /// Steps from the last death until it opens.
 pub(super) const OPENS: u16 = (STEP_RATE * 2) as u16;
 /// Steps for which it stays open, if nobody says otherwise, and for how many of them one is
@@ -34,30 +37,53 @@ pub struct Portal {
 }
 
 impl Portal {
-    /// Anywhere with room for all of it.
+    /// Anywhere with room for all of it that is not too long a way from the player.
     pub(super) fn open(
         level: &Level,
-        paths: &Paths,
+        paths: &mut Paths,
         player: Vec3,
         stays: u32,
         seed: u64,
     ) -> Option<Self> {
         let mut rng = Rng::new(seed ^ 0x45_5849_5245);
-        let mut fits = Vec::new();
-        for at in paths.places().filter(|at| (*at - player).length() > AWAY) {
-            for (facing, side) in [
+        let mut fits = |at: Vec3| {
+            let ways = [
                 (Turn::default(), Vec3::new(0.6, 0.0, 0.0)),
                 (Turn(1 << 14), Vec3::new(0.0, 0.0, 0.6)),
-            ] {
-                let clear = |to| paths.is_clear(level, at, at + to);
+            ];
+            let first = rng.below(2) as usize;
+            let mut ways = [ways[first], ways[1 - first]].into_iter();
+            let way = ways.find(|(_, side)| {
                 // And room to step into it.
                 let through = Vec3::new(side.z, 0.0, side.x);
-                if clear(side) && clear(side * -1.0) && clear(through) && clear(through * -1.0) {
-                    fits.push((at, facing));
-                }
-            }
-        }
-        let &(position, facing) = fits.get(rng.below(fits.len().max(1) as u32) as usize)?;
+                let around = [*side, *side * -1.0, through, through * -1.0];
+                around
+                    .into_iter()
+                    .all(|to| paths.is_flat(level, at, at + to))
+            });
+            way.map(|(facing, _)| (at, facing))
+        };
+        let away = |at: Vec3| (at - player).length() > AWAY;
+        let mut any = Rng::new(seed ^ 0x4f_5554);
+        let tried: Vec<Vec3> = (0..TRIES)
+            .filter_map(|_| paths.anywhere(&mut any))
+            .collect();
+        let good: Vec<_> = tried
+            .into_iter()
+            .filter(|at| away(*at))
+            .filter_map(&mut fits)
+            .collect();
+        // Whoever stays in a corner for long does not have to be lucky.
+        let found = good
+            .first()
+            .copied()
+            .or_else(|| paths.places().filter(|at| away(*at)).find_map(&mut fits))?;
+        let near = good.into_iter().find(|(at, _)| {
+            paths
+                .far(level, *at, player)
+                .is_some_and(|far| far <= WALKS)
+        });
+        let (position, facing) = near.unwrap_or(found);
         Some(Self {
             position,
             facing,
@@ -71,7 +97,7 @@ impl Portal {
         let to = at - self.position;
         let (sin, cos) = self.facing.sin_cos();
         let (aside, through) = (to.x * cos + to.z * sin, to.x * sin - to.z * cos);
-        aside.abs() < TAKES.0 && through.abs() < TAKES.1
+        aside.abs() < TAKES.0 && through.abs() < TAKES.1 && to.y.abs() < TAKES.2
     }
 
     /// Everything about it as numbers, to compare it by.

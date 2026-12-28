@@ -12,7 +12,15 @@ pub struct MeshArrays {
     pub indices: Vec<u16>,
 }
 
+/// As many corners as 16 bits count.
+const MOST: usize = 1 << 16;
+
 impl MeshArrays {
+    /// Whether there is no room for another tile.
+    pub fn is_full(&self) -> bool {
+        self.vertices.len() / 3 + 4 > MOST
+    }
+
     /// Add a tile with its corners at `at`, in the order of [`Tile::corners`].
     ///
     /// # Panics
@@ -25,10 +33,7 @@ impl MeshArrays {
         colors: [[u8; 3]; 4],
     ) {
         let first = self.vertices.len() / 3;
-        assert!(
-            first + 4 <= 1 << 16,
-            "too many tiles for one mesh, split it up"
-        );
+        assert!(!self.is_full(), "too many tiles for one mesh, split it up");
         self.vertices.extend(at.as_flattened());
         self.texcoords.extend(uv.as_flattened());
         self.colors
@@ -41,6 +46,20 @@ impl MeshArrays {
             [1, 2, 3, 1, 3, 0]
         };
         self.indices.extend(order.map(|i| (first + i) as u16));
+    }
+
+    /// Add a triangle, anticlockwise seen from outside.
+    ///
+    /// # Panics
+    /// If the mesh is full.
+    pub fn triangle(&mut self, at: [[f32; 3]; 3], uv: [[f32; 2]; 3], colors: [[u8; 3]; 3]) {
+        let first = self.vertices.len() / 3;
+        assert!(first + 3 <= 1 << 16, "too much for one mesh, split it up");
+        self.vertices.extend(at.as_flattened());
+        self.texcoords.extend(uv.as_flattened());
+        self.colors
+            .extend(colors.iter().flat_map(|&[r, g, b]| [r, g, b, 255]));
+        self.indices.extend([0, 1, 2].map(|i| (first + i) as u16));
     }
 
     /// The same model turned so that its right side faces +z, and its front +x.

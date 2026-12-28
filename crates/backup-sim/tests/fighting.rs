@@ -3,7 +3,7 @@
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
-use backup_sim::level::rooms::test_room;
+use backup_sim::level::rooms::{test_room, woods};
 use backup_sim::level::{Block, Level};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
@@ -430,7 +430,7 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
                 return Command::default();
             };
             let kind = bandit();
-            let paths = backup_sim::level::Paths::new(raid.level(), kind.body, 0.0);
+            let mut paths = backup_sim::level::Paths::new(raid.level(), kind.body);
             let next = paths.next(raid.level(), now.player.position, portal.position);
             let to = next.unwrap_or(portal.position) - now.player.position;
             Command {
@@ -727,4 +727,68 @@ fn a_laser_ends_at_whoever_is_in_its_way() {
     );
     let met = raid.first_met(from, ahead);
     assert!((5.8..6.5).contains(&met.z), "{met:?}");
+}
+
+/// They come from out of sight and not from near by, and find whoever waits for them. The way
+/// out is not far, and the flood gets there.
+#[test]
+fn in_the_woods_they_come_from_afar_and_get_there() {
+    let harmless = |tracks| {
+        let mut kind = Kind { tracks, ..bandit() };
+        kind.attack.damage = 0;
+        kind
+    };
+    for seed in 0..6 {
+        let wave = Wave {
+            lasts: 60 * 60,
+            ..Wave::at_once(vec![harmless(false); 3])
+        };
+        let flood = Flood {
+            who: vec![harmless(true)],
+            every: 120,
+        };
+        let mut raid = Raid::new(woods(seed), seed, &loadout(40));
+        raid = raid.with_waves(vec![wave]).with_flood(flood, 60 * 20);
+        let eye = raid.snapshot().player.eye();
+        let (mut noticed, mut way_out, mut reached) = (None, None, None);
+        for step in 0..60 * 150 {
+            let events = raid.step(&Command::default());
+            let now = raid.snapshot();
+            if step == 0 {
+                let all: Vec<Enemy> = now.enemies.iter().flatten().copied().collect();
+                assert_eq!(all.len(), 3, "seed {seed}");
+                for enemy in all {
+                    let away = (enemy.position - now.player.position).length();
+                    assert!((20.0..45.0).contains(&away), "seed {seed}: {away} m");
+                    let head = enemy.position + Vec3::new(0.0, 1.6, 0.0);
+                    assert!(!raid.level().is_open(eye, head), "seed {seed}: seen");
+                }
+            }
+            if events.iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Enemy {
+                        did: Did::Noticed,
+                        ..
+                    }
+                )
+            }) {
+                noticed.get_or_insert(step / 60);
+            }
+            if let Some(portal) = now.portal {
+                way_out.get_or_insert((portal.position - now.player.position).length());
+            }
+            let swung =
+                |e: &Event| matches!(e, Event::Enemy { did: Did::Swung, who, .. } if *who >= 3);
+            if events.iter().any(swung) {
+                reached.get_or_insert(step / 60);
+            }
+        }
+        assert!(noticed.is_some_and(|s| s < 60), "seed {seed}: {noticed:?}");
+        assert!(
+            way_out.is_some_and(|m| m < 40.0),
+            "seed {seed}: {way_out:?}"
+        );
+        assert!(reached.is_some_and(|s| s < 140), "seed {seed}: {reached:?}");
+    }
 }

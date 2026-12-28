@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use anyhow::Result;
 use backup::config::settings::Settings;
+use backup::content::pack::Air;
 use backup::render::level::{self, Lights};
 use backup::render::shaders::{Look, WorldShader};
 use backup::render::voxel::MeshArrays;
@@ -55,7 +56,7 @@ impl SceneBehavior for Looking {
             wobble: shot.wobble,
             // Out of sight: fog could hide a crack.
             fog_range: [1e6, 2e6],
-            ..Settings::default().look()
+            ..Settings::default().look(&Air::default())
         };
         self.shader.apply(&look, manager);
         self.next += 1;
@@ -82,7 +83,7 @@ fn cracks(
     shots: Vec<Shot>,
     fill: impl FnOnce(&App, &Camera3D, &WorldShader) -> Result<()>,
 ) -> Vec<usize> {
-    let app = window::open(&Settings::default().look(), false).unwrap();
+    let app = window::open(&Settings::default().look(&Air::default()), false).unwrap();
     app.get_manager().set_background_color(BEHIND);
     let shader = WorldShader::new().unwrap();
     let camera = Camera3D::new("camera", Vector3::default(), Vector3::default());
@@ -165,11 +166,12 @@ fn wobble_opens_no_cracks() {
         level::show(
             "cracks",
             &level,
-            &Lights::of(&level),
+            &Lights::of(&level, &Air::default()),
             camera,
             shader,
             &app.get_manager(),
         )
+        .map(drop)
     });
     assert_eq!(counts.len(), VIEWS);
     let open: Vec<_> = counts

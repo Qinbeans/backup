@@ -3,7 +3,7 @@
 use super::{Attack, Enemy};
 use crate::STEP;
 use crate::health::Limb;
-use crate::level::{BLOCK_SIZE, Level, Paths};
+use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
 use crate::player::Player;
 use crate::protocol::{Did, Event};
 use crate::utils::angle::Turn;
@@ -27,6 +27,10 @@ const LIMPS: f32 = 0.4;
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
 const LUNGES: f32 = 0.35;
+/// It goes to the nearest to the player of so many places to look for them.
+const LOOKS_IN: u32 = 3;
+/// How fast it falls, in metres a second.
+const FALLS: f32 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood {
@@ -46,7 +50,7 @@ pub enum Mood {
 /// Where it is and what time it is.
 pub(crate) struct Around<'a> {
     pub level: &'a Level,
-    pub paths: &'a Paths,
+    pub paths: &'a mut Paths,
     pub seed: u64,
     pub step: u64,
 }
@@ -72,12 +76,13 @@ impl Enemy {
     /// does.
     pub(crate) fn step(
         &mut self,
-        around: &Around,
+        around: &mut Around,
         player: &Player,
         events: &mut Vec<Event>,
     ) -> Option<Blow> {
         self.since = self.since.saturating_add(1);
         self.since_shot = self.since_shot.saturating_add(1);
+        self.settle(around.level);
         if self.is_dead() {
             return None;
         }
@@ -113,7 +118,7 @@ impl Enemy {
                 // Each its own time, and the same for as long as it stands there.
                 let stands = least + (self.steps.to_bits() % u32::from(most - least)) as u16;
                 if self.since > stands {
-                    self.goal = around.paths.anywhere(&mut rng).unwrap_or(self.position);
+                    self.goal = self.searches(around, player, &mut rng);
                     self.become_(Mood::Roaming);
                 }
             }
@@ -142,7 +147,8 @@ impl Enemy {
                         events.push(did(Did::WoundUp));
                         self.become_(Mood::WindingUp);
                     }
-                } else if self.go(around, self.kind.hunts, events) {
+                } else if self.go(around, self.kind.hunts, events) && self.knows == 0 {
+                    // Whoever is where it cannot get to is waited for.
                     self.become_(Mood::Standing);
                 }
             }
@@ -227,7 +233,9 @@ impl Enemy {
         let up = rng.below(100) as f32 * 0.001;
         let past = (ahead + side * aside + Vec3::new(0.0, up, 0.0)).normalized();
         let hit = around.level.first_hit(from, past);
-        events.push(Event::Struck { hit });
+        if hit.block.is_solid() {
+            events.push(Event::Struck { hit });
+        }
         None
     }
 
@@ -254,14 +262,36 @@ impl Enemy {
         self.facing = self.facing.turned(turn.clamp(-most, most));
     }
 
-    /// Walk towards the goal. Returns whether it is there, or cannot get there.
-    fn go(&mut self, around: &Around, speed: f32, events: &mut Vec<Event>) -> bool {
+    /// Where to look next: anywhere, but it comes closer to the player with time.
+    fn searches(&self, around: &Around, player: &Player, rng: &mut Rng) -> Vec3 {
+        let paths = &*around.paths;
+        let places = (0..LOOKS_IN).filter_map(|_| match around.level.arrivals.around {
+            Some(far) => paths.anywhere_near(player.position, far, rng),
+            None => paths.anywhere(rng),
+        });
+        let away = |at: &Vec3| (*at - player.position).length();
+        let nearest = places.min_by(|a, b| away(a).total_cmp(&away(b)));
+        nearest.unwrap_or(self.position)
+    }
+
+    /// Fall if there is nothing under it, and get to where it stands after a step.
+    fn settle(&mut self, level: &Level) {
+        let body = self.kind.body;
+        if !body.is_held(level, self.position) {
+            (self.position, _) = body.slide(level, self.position, 1, -FALLS * STEP);
+        }
+        self.lifted = eased(self.lifted);
+    }
+
+    /// Walk towards the goal. Returns whether it is there, or cannot get any nearer.
+    fn go(&mut self, around: &mut Around, speed: f32, events: &mut Vec<Event>) -> bool {
         let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
-        if flat(self.goal - self.position).length() < THERE {
+        let left = self.goal - self.position;
+        if flat(left).length() < THERE && left.y.abs() < BLOCK_SIZE {
             return true;
         }
         let at_next = flat(self.next - self.position).length() < THERE;
-        if at_next || self.since <= 1 || around.step % LOOKS_AGAIN == 0 {
+        if at_next || self.since <= 1 || (around.step + u64::from(self.number)) % LOOKS_AGAIN == 0 {
             let next = around.paths.next(around.level, self.position, self.goal);
             let Some(next) = next else { return true };
             self.next = next;
@@ -276,17 +306,20 @@ impl Enemy {
         let speed = speed * if limps { LIMPS } else { 1.0 };
         let step = way.normalized() * (speed * STEP).min(way.length());
         let before = self.position;
+        let body = self.kind.body;
         for axis in [0, 2] {
-            let body = self.kind.body;
-            (self.position, _) = body.slide(around.level, self.position, axis, step[axis]);
+            (self.position, _) = body.stride(around.level, self.position, axis, step[axis]);
         }
+        self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
+        self.lifted -= self.position.y - before.y;
+        let gone = flat(self.position - before).length();
         let stride = if self.mood == Mood::Roaming {
             WALKS
         } else {
             RUNS
         };
         let steps = self.steps.floor();
-        self.steps += (self.position - before).length() / stride;
+        self.steps += gone / stride;
         if self.steps.floor() > steps {
             let mut under = self.position;
             under.y -= BLOCK_SIZE / 2.0;

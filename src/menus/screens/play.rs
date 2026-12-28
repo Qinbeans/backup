@@ -1,12 +1,12 @@
 use super::{Act, Mode, Page, Row, Screen};
 
 pub fn page() -> Page {
-    let lounge = |mode: Mode| Row::Choice(mode.name(), Act::Open(Screen::Lounge(mode)));
+    let maps = |mode: Mode| Row::Choice(mode.name(), Act::Open(Screen::Maps(mode)));
     Page {
         title: "Play",
         rows: vec![
-            lounge(Mode::Tunnels),
-            lounge(Mode::Arena),
+            maps(Mode::Tunnels),
+            maps(Mode::Arena),
             Row::Choice("Back", Act::Back),
         ],
         ..Page::default()

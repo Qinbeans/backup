@@ -1,6 +1,7 @@
 //! The control booth above the pump hall. Each screen has its place in it, and the camera
 //! moves from one to the next.
 
+mod map;
 mod props;
 mod room;
 
@@ -12,6 +13,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Mesh3D, Vector3};
 
 use super::screens::Screen;
+use crate::content::pack::Air;
 use crate::render::level::{self, Lights};
 use crate::render::view::{self, Head};
 use crate::stage::Stage;
@@ -21,7 +23,8 @@ pub const FIELD_OF_VIEW: f32 = 55.0;
 pub const COMPUTER: Vec3 = Vec3::new(4.9, 4.03, 8.846);
 /// How fast the camera gets where it is going: the share of the way left after a second.
 const LEFT_AFTER_A_SECOND: f32 = 0.02;
-/// To the computer it hurries, because its text waits for that.
+/// To the computer it hurries, because its text waits for that, and to the map, whose names
+/// are there at once.
 const LEFT_TO_COMPUTER: f32 = 0.0002;
 
 /// Where the camera is, and where it looks, in degrees.
@@ -42,7 +45,8 @@ fn place(screen: Screen) -> Place {
             (5.0, 4.75, 11.3, -4.0, -9.0)
         }
         Screen::Play => (5.0, 4.8, 9.4, 3.0, -14.0),
-        Screen::Lounge(_) => (4.3, 4.6, 9.3, 152.0, -6.0),
+        Screen::Maps(_) => (map::BEFORE.x, map::BEFORE.y, map::BEFORE.z, 180.0, 0.0),
+        Screen::Lounge(..) => (4.3, 4.6, 9.3, 152.0, -6.0),
         Screen::Stash => (5.4, 4.5, 10.2, 178.0, -6.0),
         Screen::Settings | Screen::Interface | Screen::Sound => (4.6, 4.55, 9.9, -108.0, -3.0),
         Screen::Terminal(_)
@@ -56,7 +60,12 @@ fn place(screen: Screen) -> Place {
         eye: Vec3::new(x, y, z),
         yaw,
         pitch,
-        sway: if screen.in_terminal() { 0.0 } else { 1.0 },
+        sway: match screen {
+            // Dots and names would not stay on it.
+            Screen::Maps(_) => 0.0,
+            screen if screen.in_terminal() => 0.0,
+            _ => 1.0,
+        },
     }
 }
 
@@ -66,13 +75,15 @@ pub struct Booth {
     screen_glow: Mesh3D,
     /// What is on the monitor when it is seen from afar.
     screen_words: Mesh3D,
+    /// The picture of the region on the wall.
+    map: Mesh3D,
     place: Rc<Cell<Place>>,
 }
 
 impl Booth {
     pub fn new(stage: &Stage) -> Result<Self> {
         let room = room::room();
-        let lights = Lights::of(&room);
+        let lights = Lights::of(&room, &Air::default());
         let camera = Camera3D::new("booth", Vector3::default(), Vector3::default());
         camera.set_fovy(FIELD_OF_VIEW);
         level::show(
@@ -84,10 +95,12 @@ impl Booth {
             &stage.manager,
         )?;
         let [screen_glow, screen_words] = props::add(&camera, &lights, stage)?;
+        let map = map::add(&camera, stage)?;
         Ok(Self {
             camera,
             screen_glow,
             screen_words,
+            map,
             place: Rc::new(Cell::new(place(Screen::Title))),
         })
     }
@@ -105,6 +118,7 @@ impl Booth {
         let (from, to) = (self.place.get(), place(screen));
         let left = match screen.in_terminal() {
             true => LEFT_TO_COMPUTER,
+            false if matches!(screen, Screen::Maps(_)) => LEFT_TO_COMPUTER,
             false => LEFT_AFTER_A_SECOND,
         };
         let part = 1.0 - left.powf(delta.min(1.0));
@@ -128,6 +142,7 @@ impl Booth {
         };
         view::aim(&self.camera, head);
 
+        map::light(&self.map, now.eye);
         let glow = flicker(time);
         for part in [&self.screen_glow, &self.screen_words] {
             part.set_tint(Color::rgb(glow / 2, glow, glow / 3 * 2));

@@ -1,4 +1,5 @@
 use anyhow::Result;
+use backup_sim::STEP_RATE;
 use backup_sim::player::HEARD;
 use backup_sim::protocol::{Event, Snapshot};
 use backup_sim::utils::vec3::Vec3;
@@ -54,6 +55,9 @@ impl Heard {
     }
 }
 
+/// Steps from one gust of wind to the next. Each fades out while the next fades in.
+const GUSTS: u64 = STEP_RATE as u64 * 4;
+
 /// Everything that can be heard in a raid. Without a sound device, that is nothing.
 #[derive(Default)]
 pub struct Sounds {
@@ -62,6 +66,8 @@ pub struct Sounds {
     steps: Bank,
     portal: Bank,
     search: Bank,
+    /// What blows all the time, and how loud.
+    wind: (Bank, f32),
     /// The voices of the npcs, what they shoot with, and how loud that is.
     voices: Vec<(Bank, Bank, f32)>,
     cast: Option<Cast>,
@@ -73,6 +79,7 @@ impl Sounds {
     pub fn new(
         weapons: &[Option<Gun>; 2],
         cast: Option<&Cast>,
+        wind: f32,
         manager: Option<&Manager>,
     ) -> Result<Self> {
         let Some(manager) = manager else {
@@ -95,7 +102,12 @@ impl Sounds {
             let voice = Bank::load(&pack.join(npc.sounds()), manager)?;
             voices.push((voice, gun.unwrap_or_default(), own.unwrap_or(1.0)));
         }
+        let gusts = match wind > 0.0 {
+            true => Bank::load(&pack.join("sounds/wind"), manager)?,
+            false => Bank::default(),
+        };
         Ok(Self {
+            wind: (gusts, wind),
             voices,
             cast: cast.cloned(),
             portal: Bank::load(&pack.join("sounds/portal"), manager)?,
@@ -152,6 +164,10 @@ impl Sounds {
         yaw: f32,
         volume: f32,
     ) {
+        let (gusts, loud) = &self.wind;
+        if now.step % GUSTS == 1 {
+            gusts.play("gust", volume * loud);
+        }
         let ears = now.player.eye();
         let guns = [0, 1].map(|i: usize| self.guns[i].sounding);
         for cue in self.cues.step(before, now, events, fire, guns) {

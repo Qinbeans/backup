@@ -253,7 +253,11 @@ orange to red with what it has left, is dark when that is nothing, and lights up
 - **Voxels for everything.** Levels in coarse blocks, props and creatures finer, the gun
   in your hands finest. Characters are rigid parts on joints, animated at about 12 poses
   a second.
-- **Fog close in**, near-black with a sick green or sodium orange. Light comes from a
+- **Outdoors, slopes and trees are drawn as what they are**, not as blocks: the rules know blocks of
+  half a metre, and what one sees stays within a quarter of a metre of them, so it stops the shots
+  that it seems to stop.
+- **Fog close in**, near-black with a sick green or sodium orange. In the Woods it is blue-grey and further
+  off, with the moon and stars above it. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
 - **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
   points at. A laser puts a dot there, which meets the shots at 8 metres. While one is on, enemies
@@ -269,6 +273,10 @@ floor; each enemy recognisable by ear; guns loud enough to be frightening. No mu
 
 **Sounds come from where they are**, in front or behind, above or below: over headphones one can
 tell which. What one does oneself is in the middle.
+
+**Steps** differ by floor: concrete, metal, wood, catwalks, tiles and puddles, and outdoors soil, grass,
+gravel and water. The road and the stream are loud, the forest floor is not. **Wind** blows quietly in
+the Woods.
 
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
@@ -300,6 +308,7 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
+| Woods | A valley at night: a road, a stream and its bridge, a cabin, a ruin, a watchtower, a meadow (see below) |
 | Arena | The pump hall: a central hall, a catwalk above, two side corridors, the lift |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
@@ -328,10 +337,35 @@ in it.
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
   Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
-- Who comes and when is data: `packs/core/raids/factory.json`.
+- Who comes and when is data: `packs/core/raids/factory.json` and `woods.json`. In the Woods more of
+  them shoot: a raider is in the first wave, and there are three in the second and in the third.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.
+
+### The Woods
+
+A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
+get anywhere in it on foot.
+
+| Landmark | Where | What it is good for |
+| --- | --- | --- |
+| Road | From the west to the north-east | One begins on it. Gravel: quick, open and loud |
+| Stream and bridge | From the north to the south | Low ground with banks to hide behind, and loud |
+| Cabin | North-east, by the road | The only lamps. Two rooms, two doors, windows to shoot from |
+| Ruin | North-west | Walls to stand behind, and no roof |
+| Stones | West | Rocks higher than a person, close together |
+| Meadow and old fence | East, below the road | Nearly no cover. Shots go through the fence |
+| Watchtower | South-east, on a hill | Sees over the meadow, and is seen |
+| Camp | South | Logs around an old fire |
+
+- **Always the same:** the ground, all of these, the rocks and most of the big trees. The seed chooses the other
+  trees, small spruces, fallen logs and crates.
+- Trunks, rocks, fallen logs and the branches of spruces stop shots and sight. A small spruce is as good as a
+  rock to hide behind.
+- **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
+  them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
+- Below the trees it is dark. A torch helps, and gives one away.
 
 ### Weapons
 
@@ -517,6 +551,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Title | A flickering monitor | Press any key |
 | Main | The desk | Play, Workshop, Terminal, Settings, Exit |
 | Play | The desk, closer | The Tunnels, The Arena, Back |
+| Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
 | Workshop | The workbench | Stash, Workbench (WIP until phase 5), Back |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
@@ -527,17 +562,33 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Escape in a raid | Text over the picture | Resume, settings, abandon (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
 
-Decided: choosing either mode opens a **lounge**, like Tarkov's screens before a raid. What is
+Decided: choosing either mode asks **where to go**, on a picture of the region from above at dusk,
+and then opens the lounge.
+
+- A dot and a name for each map, dotted lines between them, and a dashed frame around the chosen one.
+  A line below the title says what it is like there.
+- **A lock marks what cannot be played yet.** Choosing it opens the WIP screen, like everything that does
+  not exist.
+- Up and down go through all of them, left and right to the nearest on that side, and the mouse works.
+- **The last one is chosen already** the next time.
+- The picture is made by `art/maps/make.py`; the maps on it are data.
+
+| Map | What it is |
+| --- | --- |
+| Factory | Indoors, tight and dark |
+| Woods | Outdoors, by moonlight |
+| Dam, Quarry | Locked: only names so far, a proposal |
+
+The **lounge** is like Tarkov's screens before a raid. What is
 in it is a proposal:
 
-- The mode's name, and your character wearing what you will take in.
+- The mode's name, the map, and your character wearing what you will take in.
 - **Stash**, to change it.
 - **Insurance**, and warnings such as "no magazines for this gun".
 - **Who is coming:** you, and later the Org members you invite, each marked ready or not.
-- **Ready**, which starts the raid, and **Back**, which returns to Play.
+- **Ready**, which starts the raid, and **Back**, which returns to the maps.
 
-Both modes use the same lounge. Until raids exist, Ready in The Tunnels loads the test room, and
-in The Arena it opens the WIP screen. Org is WIP until phase 6.
+Both modes use the same maps and the same lounge. In The Arena, Ready still opens the WIP screen. Org is WIP until phase 6.
 
 Decided: **the stash opens from the workshop too**, and it is the same stash. Back returns to where
 you came from.
@@ -657,7 +708,7 @@ tools/                   scripts for development, such as drawing placeholder te
 
 ## Not in the first version
 
-Traders with quests, insurance, attachments other than the red dot, several maps, and the workshop.
+Traders with quests, insurance, attachments other than the red dot, and the workshop.
 
 ## Decided
 

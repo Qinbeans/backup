@@ -1,0 +1,16 @@
+{
+  "_": "See factory.json for what everything means. moon: its light, and the way to it: right, up and back. sky: what is above the fog, up to the top, and how many stars there are. wind: how loud it is, from 0 to 1.",
+  "id": "woods",
+  "name": "Woods",
+  "says": "Open ground. Whoever moves is seen",
+  "place": [0.3125, 0.38],
+  "level": "woods",
+  "raid": "core:woods",
+  "air": {
+    "light": [0.31, 0.37, 0.44],
+    "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
+    "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
+    "sky": {"top": [18, 26, 50], "stars": 260},
+    "wind": 0.3
+  }
+}

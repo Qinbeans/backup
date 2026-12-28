@@ -1,5 +1,6 @@
 //! Whoever is in a raid beside the players: what they notice, and what they do about it.
 
+mod arriving;
 mod behaviour;
 mod hit_boxes;
 mod kind;
@@ -11,9 +12,8 @@ pub use hit_boxes::{HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 
 use crate::health::{Health, Wound};
-use crate::level::{Level, Paths};
+use crate::level::Level;
 use crate::utils::angle::Turn;
-use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
 /// As much damage in one step makes one stagger, whatever they were about to do.
@@ -28,6 +28,9 @@ pub struct Enemy {
     is_flood: bool,
     /// Between the feet, in metres.
     pub position: Vec3,
+    /// How far above that it still is after a step down, or below after one up, in metres. It
+    /// gets there soon.
+    pub(crate) lifted: f32,
     pub facing: Turn,
     /// Footsteps it has made in all, and how much of the next.
     pub steps: f32,
@@ -55,6 +58,7 @@ impl Enemy {
             number: 0,
             is_flood: false,
             position,
+            lifted: 0.0,
             facing,
             steps: 0.0,
             health: kind.health,
@@ -84,30 +88,6 @@ impl Enemy {
         }
     }
 
-    /// Somewhere out of sight from `seen_from`, where a player stands, or else as far
-    /// away as it can be.
-    pub fn somewhere(
-        kind: Kind,
-        level: &Level,
-        paths: &Paths,
-        seen_from: Vec3,
-        seed: u64,
-    ) -> Option<Self> {
-        let eye = |at: Vec3| at + Vec3::new(0.0, kind.eyes, 0.0);
-        let far = |at: &Vec3| (*at - seen_from).length();
-        let hidden: Vec<Vec3> = paths
-            .places()
-            .filter(|at| far(at) > 5.0 && !level.is_open(eye(seen_from), eye(*at)))
-            .collect();
-        let mut rng = Rng::new(seed ^ 0x57_4f52_4b45);
-        let place = match hidden.len() {
-            0 => paths.places().max_by(|a, b| far(a).total_cmp(&far(b)))?,
-            count => hidden[rng.below(count as u32) as usize],
-        };
-        let facing = Turn(rng.below(1 << 16) as u16);
-        Some(Self::new(kind, place, facing))
-    }
-
     pub fn kind(&self) -> &Kind {
         &self.kind
     }
@@ -116,9 +96,15 @@ impl Enemy {
         self.mood == Mood::Dead
     }
 
+    /// Between its feet as they are seen and hit, which on stairs is not quite where it
+    /// stands.
+    pub fn feet(&self) -> Vec3 {
+        self.position + Vec3::new(0.0, self.lifted, 0.0)
+    }
+
     /// The middle of its body.
     pub fn middle(&self) -> Vec3 {
-        self.position + Vec3::new(0.0, self.kind.body.height * 0.6, 0.0)
+        self.feet() + Vec3::new(0.0, self.kind.body.height * 0.6, 0.0)
     }
 
     pub fn is_flinching(&self) -> bool {
@@ -137,12 +123,15 @@ impl Enemy {
         }
         self.kind
             .boxes
-            .first_hit(self.position, self.facing, from, direction)
+            .first_hit(self.feet(), self.facing, from, direction)
     }
 
     /// Step out of another one.
     pub(crate) fn keep_apart(&mut self, level: &Level, other: &Self) {
         let mut away = self.position - other.position;
+        if away.y.abs() > self.kind.body.height {
+            return; // on another floor
+        }
         away.y = 0.0;
         let apart = self.kind.body.half_width + other.kind.body.half_width;
         let inside = apart - away.length();
@@ -180,6 +169,7 @@ impl Enemy {
             number: _,
             is_flood: _,
             position,
+            lifted,
             facing,
             steps,
             health,
@@ -193,7 +183,9 @@ impl Enemy {
             since_shot,
         } = self;
         let floats = [position, goal, next].into_iter();
-        let floats = floats.flat_map(|v| [v.x, v.y, v.z]).chain([*steps]);
+        let floats = floats
+            .flat_map(|v| [v.x, v.y, v.z])
+            .chain([*lifted, *steps]);
         let small = [facing.0, *mood as u16, *since, *knows, *flinching];
         let small = small.into_iter().chain([u16::from(*fired), *since_shot]);
         floats

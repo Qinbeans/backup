@@ -1,11 +1,12 @@
 //! What shots leave on the level.
 
 use anyhow::Result;
-use backup_sim::level::{Block, Hit};
+use backup_sim::level::{Block, Hit, Level};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::light::{Lights, to_color};
+use super::outdoors;
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
 use crate::render::voxel::Shade;
@@ -34,14 +35,27 @@ const fn mark(chipped: Shade) -> [Part; 4] {
 /// How a block breaks, and the name of the mesh for it.
 fn chipped(block: Block) -> (&'static str, Shade) {
     match block {
-        Block::Rust => ("steel", [196, 196, 190]),
-        Block::Crate => ("wood", [216, 170, 104]),
-        Block::SodiumLamp | Block::GreenLamp => ("glass", [40, 42, 40]),
-        Block::Concrete | Block::Floor | Block::Air => ("stone", [205, 202, 190]),
+        Block::Rust | Block::Machine | Block::Pipe | Block::Hazard => ("steel", [196, 196, 190]),
+        Block::Crate | Block::Planks | Block::Bark | Block::Roof | Block::Fence => {
+            ("wood", [216, 170, 104])
+        }
+        Block::Earth | Block::Grass | Block::Gravel | Block::Water | Block::Needles => {
+            ("earth", [58, 46, 34])
+        }
+        Block::SodiumLamp | Block::GreenLamp | Block::DyingLamp | Block::DeadLamp => {
+            ("glass", [40, 42, 40])
+        }
+        _ => ("stone", [205, 202, 190]),
     }
 }
 
-const BREAKING: [Block; 4] = [Block::Concrete, Block::Rust, Block::Crate, Block::GreenLamp];
+const BREAKING: [Block; 5] = [
+    Block::Concrete,
+    Block::Rust,
+    Block::Crate,
+    Block::GreenLamp,
+    Block::Earth,
+];
 
 struct Mark {
     mesh: Mesh3D,
@@ -77,13 +91,21 @@ impl Marks {
         Ok(Self { all, next: 0 })
     }
 
-    pub fn add(&mut self, hit: &Hit, lights: &Lights, manager: &Manager) -> Result<()> {
+    pub fn add(
+        &mut self,
+        hit: &Hit,
+        level: &Level,
+        lights: &Lights,
+        manager: &Manager,
+    ) -> Result<()> {
         let mark = &mut self.all[self.next];
         let around = self.next % 4 * 90;
         self.next = (self.next + 1) % MOST;
         let (kind, _) = chipped(hit.block);
         mark.mesh.use_mesh(manager, &format!("mark on {kind}"))?;
-        mark.mesh.set_position(vector(hit.at));
+        let lift = outdoors::lift(level, hit.at) * hit.normal.y.max(0.0);
+        mark.mesh
+            .set_position(vector(hit.at + Vec3::new(0.0, lift, 0.0)));
         // No two beside each other look the same.
         let turn = Rotation::about(2, around as f32).then(facing(hit.normal));
         let [x, y, z] = turn.euler();

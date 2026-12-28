@@ -1,6 +1,6 @@
 //! What is straight ahead.
 
-use super::{BLOCK_SIZE, Block, Level};
+use super::{BLOCK_SIZE, Block, Cell, Level};
 use crate::utils::vec3::Vec3;
 
 /// No level is this many blocks across.
@@ -16,39 +16,37 @@ pub struct Hit {
 }
 
 impl Level {
-    /// Whether nothing solid is between two places in the open.
+    /// Whether one can see from one place in the open to another.
     pub fn is_open(&self, from: Vec3, to: Vec3) -> bool {
         let away = to - from;
-        let hit = self.first_hit(from, away.normalized());
-        (hit.at - from).length() >= away.length()
+        let most = away.length();
+        let mut ray = Ray::new(from, away.normalized());
+        for _ in 0..MOST {
+            if ray.go_on() >= most {
+                return true;
+            }
+            if self.block(ray.cell).stops_sight() {
+                return false;
+            }
+        }
+        true
     }
 
-    /// The first solid block from `from`, which has to be in the open, along `direction`.
-    /// There always is one, as a level is walled in by [`Level::block`].
+    /// The first block that stops a shot from `from`, which has to be in the open, along
+    /// `direction`. A level is walled in by [`Level::block`], so there always is one, but for
+    /// the sky: what is hit there is air.
     pub fn first_hit(&self, from: Vec3, direction: Vec3) -> Hit {
-        let mut cell = [0, 1, 2].map(|axis| (from[axis] / BLOCK_SIZE).floor() as i32);
-        let (mut axis, mut distance) = (1, 0.0);
+        let mut ray = Ray::new(from, direction);
+        let mut distance = 0.0;
         for _ in 0..MOST {
-            // The side of this cell that is reached first.
-            distance = f32::INFINITY;
-            for along in 0..3 {
-                let speed = direction[along];
-                if speed == 0.0 {
-                    continue;
-                }
-                let side = (cell[along] + i32::from(speed > 0.0)) as f32 * BLOCK_SIZE;
-                let away = ((side - from[along]) / speed).max(0.0);
-                if away < distance {
-                    (axis, distance) = (along, away);
-                }
-            }
-            cell[axis] += if direction[axis] > 0.0 { 1 } else { -1 };
-            if self.block(cell).is_solid() {
+            distance = ray.go_on();
+            let is_gone = direction.y >= 0.0 && self.is_sky(ray.cell);
+            if is_gone || self.block(ray.cell).stops_shots() {
                 break;
             }
         }
         let mut normal = Vec3::ZERO;
-        normal[axis] = if direction[axis] > 0.0 { -1.0 } else { 1.0 };
+        normal[ray.axis] = if direction[ray.axis] > 0.0 { -1.0 } else { 1.0 };
         let mut at = from;
         if distance.is_finite() {
             at += direction * distance;
@@ -56,8 +54,52 @@ impl Level {
         Hit {
             at,
             normal,
-            block: self.block(cell),
+            block: self.block(ray.cell),
         }
+    }
+}
+
+/// From cell to cell along a straight line.
+struct Ray {
+    from: Vec3,
+    direction: Vec3,
+    cell: Cell,
+    /// Along which it came into this cell.
+    axis: usize,
+}
+
+impl Ray {
+    fn new(from: Vec3, direction: Vec3) -> Self {
+        let cell = [0, 1, 2].map(|axis| (from[axis] / BLOCK_SIZE).floor() as i32);
+        Self {
+            from,
+            direction,
+            cell,
+            axis: 1,
+        }
+    }
+
+    /// Into the next cell. Returns how far from the start that begins.
+    fn go_on(&mut self) -> f32 {
+        // The side of this cell that is reached first.
+        let mut distance = f32::INFINITY;
+        for along in 0..3 {
+            let speed = self.direction[along];
+            if speed == 0.0 {
+                continue;
+            }
+            let side = (self.cell[along] + i32::from(speed > 0.0)) as f32 * BLOCK_SIZE;
+            let away = ((side - self.from[along]) / speed).max(0.0);
+            if away < distance {
+                (self.axis, distance) = (along, away);
+            }
+        }
+        self.cell[self.axis] += if self.direction[self.axis] > 0.0 {
+            1
+        } else {
+            -1
+        };
+        distance
     }
 }
 
@@ -107,6 +149,17 @@ mod tests {
             assert!((0..100).all(|i| open((away - 0.002) * i as f32 / 100.0)));
             assert!(!open(away + 0.002) || hit.block == Block::Crate, "{hit:?}");
         }
+    }
+
+    #[test]
+    fn a_shot_into_the_sky_hits_nothing() {
+        let mut level = room();
+        level.has_sky = true;
+        let from = Vec3::new(1.0, 3.0, 1.0);
+        let up = level.first_hit(from, Vec3::new(0.6, 0.8, 0.0));
+        assert_eq!((up.block, up.at.y), (Block::Air, 4.0));
+        let wall = level.first_hit(from, Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(wall.block, Block::Concrete);
     }
 
     #[test]

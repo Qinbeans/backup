@@ -5,6 +5,7 @@ mod earned;
 mod escaped;
 pub mod lounge;
 mod main_menu;
+pub mod maps;
 mod paused;
 mod play;
 mod settings;
@@ -42,7 +43,10 @@ pub enum Screen {
     Title,
     Main,
     Play,
-    Lounge(Mode),
+    /// Where to go in this kind of raid.
+    Maps(Mode),
+    /// Getting ready to go to one of the maps, by its number.
+    Lounge(Mode, usize),
     Workshop,
     Stash,
     /// The booth's computer.
@@ -73,8 +77,8 @@ pub enum Screen {
 pub enum Act {
     Open(Screen),
     Back,
-    /// Start a raid.
-    Start(Mode),
+    /// Start a raid on one of the maps, by its number.
+    Start(Mode, usize),
     /// Go on with the raid.
     Resume,
     /// Give the raid up.
@@ -108,6 +112,9 @@ pub struct Page {
     pub body: (f32, f32),
     /// How far a row can be clicked, from its start.
     pub reach: f32,
+    /// Where the rows are that are places in the region, from its left and its top, from 0 to 1.
+    /// Those after them are at the foot of the picture.
+    pub places: Vec<[f32; 2]>,
     /// How many of the rows before the last are there at once, where they are too many for
     /// the glass. The last one then stays at the bottom. 0 is all of them.
     pub window: usize,
@@ -122,6 +129,7 @@ impl Default for Page {
             title_top: 24.0,
             body: (24.0, 60.0),
             reach: 190.0,
+            places: Vec::new(),
             window: 0,
         }
     }
@@ -147,7 +155,8 @@ impl Screen {
             Self::Title => title::page(),
             Self::Main => main_menu::page(),
             Self::Play => play::page(),
-            Self::Lounge(mode) => lounge::page(mode),
+            Self::Maps(mode) => maps::page(mode),
+            Self::Lounge(mode, map) => lounge::page(mode, map),
             Self::Workshop => workshop::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
@@ -170,8 +179,10 @@ impl Screen {
             Self::Title => "title",
             Self::Main => "main",
             Self::Play => "play",
-            Self::Lounge(Mode::Tunnels) => "lounge_tunnels",
-            Self::Lounge(Mode::Arena) => "lounge_arena",
+            Self::Maps(Mode::Tunnels) => "maps_tunnels",
+            Self::Maps(Mode::Arena) => "maps_arena",
+            Self::Lounge(Mode::Tunnels, _) => "lounge_tunnels",
+            Self::Lounge(Mode::Arena, _) => "lounge_arena",
             Self::Workshop => "workshop",
             Self::Stash => "stash",
             Self::Terminal(Tab::Traders) => "terminal_traders",

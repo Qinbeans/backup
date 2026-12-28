@@ -1,4 +1,4 @@
-use super::Block;
+use super::{Block, Tree};
 use crate::utils::vec3::Vec3;
 
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
@@ -7,6 +7,30 @@ pub const BLOCK_SIZE: f32 = 0.5;
 /// A block's place in a level, along x, y (up) and z.
 pub type Cell = [i32; 3];
 
+/// Where enemies come from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrivals {
+    /// The places for it, on the ground. Without any, they come from everywhere.
+    pub places: Vec<Vec3>,
+    /// How far at least from the player, in metres.
+    pub near: f32,
+    /// How far at most they should have to walk to get there.
+    pub far: f32,
+    /// Whoever knows of nobody looks around so near the player, or anywhere.
+    pub around: Option<f32>,
+}
+
+impl Default for Arrivals {
+    fn default() -> Self {
+        Self {
+            places: Vec::new(),
+            near: 5.0,
+            far: 45.0,
+            around: None,
+        }
+    }
+}
+
 /// A level: a box of blocks with one corner at the origin.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Level {
@@ -14,6 +38,11 @@ pub struct Level {
     blocks: Vec<Block>,
     /// Where a player's feet start.
     pub spawn: Vec3,
+    pub arrivals: Arrivals,
+    /// Whether there is nothing above it. Around it, there still is.
+    pub has_sky: bool,
+    /// What its blocks of bark and needles are parts of, to draw it.
+    pub trees: Vec<Tree>,
 }
 
 impl Level {
@@ -28,11 +57,18 @@ impl Level {
             size,
             blocks: vec![block; count],
             spawn: Vec3::ZERO,
+            arrivals: Arrivals::default(),
+            has_sky: false,
+            trees: Vec::new(),
         }
     }
 
     pub fn size(&self) -> Cell {
         self.size
+    }
+
+    pub fn is_inside(&self, cell: Cell) -> bool {
+        self.index(cell).is_some()
     }
 
     fn index(&self, [x, y, z]: Cell) -> Option<usize> {
@@ -41,9 +77,32 @@ impl Level {
         inside.then(|| ((y * sz + z) * sx + x) as usize)
     }
 
-    /// The block in a cell. Around the level there is solid concrete.
+    /// The block in a cell. Around the level there is solid concrete, but for the sky.
     pub fn block(&self, cell: Cell) -> Block {
-        self.index(cell).map_or(Block::Concrete, |i| self.blocks[i])
+        self.index(cell).map_or_else(
+            || match self.is_sky(cell) {
+                true => Block::Air,
+                false => Block::Concrete,
+            },
+            |i| self.blocks[i],
+        )
+    }
+
+    /// Whether there is only sky from here on up.
+    pub fn is_sky(&self, cell: Cell) -> bool {
+        self.has_sky && cell[1] >= self.size[1]
+    }
+
+    /// Put a tree where nothing else is.
+    pub fn plant(&mut self, tree: Tree) {
+        for (cell, block) in tree.blocks() {
+            if let Some(i) = self.index(cell)
+                && self.blocks[i] == Block::Air
+            {
+                self.blocks[i] = block;
+            }
+        }
+        self.trees.push(tree);
     }
 
     /// The block around a place, in metres.

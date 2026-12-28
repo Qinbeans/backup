@@ -1,8 +1,9 @@
 //! Walking, sprinting and jumping: heavy, not slow. There is a little weight in starting and
-//! stopping.
+//! stopping. Steps of one block are walked up and down.
 
-use super::Player;
+use super::{BODY, Player};
 use crate::STEP;
+use crate::level::collision::{Body, eased};
 use crate::level::{BLOCK_SIZE, Level, Surface};
 use crate::protocol::{Command, Event, Pace};
 use crate::utils::vec3::Vec3;
@@ -34,6 +35,10 @@ const CLIMBS_AHEAD: f32 = 1.6;
 const EDGE: f32 = 0.05;
 /// Slower than this, running into something goes unnoticed.
 const BUMP_SPEED: f32 = 1.0;
+/// The most that the eyes are behind the feet on stairs, and how much is above or below the
+/// eyes at least, in metres.
+const BEHIND: f32 = 0.6;
+const AROUND_EYES: f32 = 0.15;
 
 impl Player {
     pub(crate) fn walk(
@@ -74,9 +79,12 @@ impl Player {
         let before = self.position;
         let mut lost = 0.0f32;
         for axis in [0, 2] {
-            let (position, hit) =
-                self.body()
-                    .slide(level, self.position, axis, self.velocity[axis] * STEP);
+            let (body, way) = (self.body(), self.velocity[axis] * STEP);
+            let (position, hit) = if self.stands {
+                body.stride(level, self.position, axis, way)
+            } else {
+                body.slide(level, self.position, axis, way)
+            };
             self.position = position;
             if hit {
                 lost = lost.max(self.velocity[axis].abs());
@@ -88,12 +96,16 @@ impl Player {
         }
         self.touching = lost > 0.0;
 
-        let moved = (self.position - before).length();
+        self.lifted -= self.position.y - before.y;
+        let mut moved = self.position - before;
+        moved.y = 0.0;
+        let moved = moved.length();
         if jumps {
             (self.rising, self.stands) = (JUMP, false);
             events.push(Event::Jumped);
         }
         self.fall(level, events);
+        self.follow_the_feet(level);
         if !self.stands {
             return;
         }
@@ -122,6 +134,13 @@ impl Player {
     }
 
     fn fall(&mut self, level: &Level, events: &mut Vec<Event>) {
+        if self.stands
+            && let Some(ground) = self.body().ground(level, self.position)
+        {
+            self.lifted += self.position.y - ground.y;
+            (self.position, self.rising) = (ground, 0.0);
+            return;
+        }
         self.rising = (self.rising - GRAVITY * STEP).max(-FASTEST_FALL);
         let (position, hit) = self
             .body()
@@ -140,6 +159,19 @@ impl Player {
         self.rising = 0.0;
     }
 
+    /// The eyes go up and down more smoothly than the feet, and never into anything.
+    fn follow_the_feet(&mut self, level: &Level) {
+        self.lifted = eased(self.lifted).clamp(-BEHIND, BEHIND);
+        self.lifted = self.lifted.max((AROUND_EYES - self.eyes).min(0.0));
+        let up_to_eyes = Body {
+            height: self.eyes + self.lifted + AROUND_EYES,
+            ..self.body()
+        };
+        if self.lifted > 0.0 && up_to_eyes.is_stuck(level, self.position) {
+            self.lifted = 0.0;
+        }
+    }
+
     /// Whether something is in the way that ends less than a block above the feet, with room
     /// to stand on it.
     fn is_at_an_edge(&self, level: &Level, ahead: Vec3) -> bool {
@@ -154,6 +186,9 @@ impl Player {
     /// Step out of a body at `at` that is `apart` metres away when they touch.
     pub(crate) fn make_way(&mut self, level: &Level, at: Vec3, apart: f32) {
         let mut away = self.position - at;
+        if away.y.abs() > BODY.height {
+            return; // on another floor
+        }
         away.y = 0.0;
         let inside = apart - away.length();
         if inside <= 0.0 {
@@ -289,6 +324,39 @@ mod tests {
             (speed - WALK_SPEED * (1.0 - AIMING_SLOWS)).abs() < 1e-3,
             "{speed}"
         );
+    }
+
+    /// Up ten steps, which is 5 m high and 10 m long, and back.
+    #[test]
+    fn stairs_are_climbed_without_a_jump_and_smoothly() {
+        let mut level = Level::filled([20, 20, 60], Block::Air);
+        for step in 0..10 {
+            level.fill([0, step, 0], [20, step + 1, 40 - step * 2], Block::Concrete);
+        }
+        level.spawn = Vec3::new(5.0, 0.0, 21.0);
+        let mut player = Player::new(&level, &Loadout::default());
+        let mut walk = |forward, sprints, seconds: u32| {
+            player.running.sprints = sprints;
+            let command = Command {
+                forward,
+                ..Command::default()
+            };
+            let mut events = Vec::new();
+            for _ in 0..STEP_RATE * seconds {
+                let before = player;
+                player.walk(&level, &command, false, &mut events);
+                assert!(player.stands && !player.body().is_stuck(&level, player.position));
+                let jerk = (player.eye().y - before.eye().y).abs();
+                assert!(jerk < 0.13, "{jerk} m in a step");
+            }
+            let walked = |e: &Event| matches!(e, Event::Footstep { .. });
+            assert!(events.iter().all(walked), "{events:?}");
+            (player.position.y, player.lifted)
+        };
+        assert_eq!(walk(1, false, 5), (5.0, 0.0));
+        assert_eq!(walk(-1, false, 6), (0.0, 0.0));
+        assert_eq!(walk(1, true, 4), (5.0, 0.0));
+        assert_eq!(walk(-1, true, 4), (0.0, 0.0));
     }
 
     #[test]

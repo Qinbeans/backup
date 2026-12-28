@@ -153,6 +153,9 @@ pub fn fly(
             }
             volley.landed |= 1 << pellet;
             let hurt = whom.and_then(|(who, limb)| Some((who, limb, enemies[who].as_mut()?)));
+            if hurt.is_none() && !hit.block.is_solid() {
+                continue; // Gone into the sky.
+            }
             events.push(match hurt {
                 Some((who, limb, enemy)) => {
                     let wound = enemy.health.hurt(limb, volley.damage, volley.penetration);

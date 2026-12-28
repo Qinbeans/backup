@@ -2,15 +2,16 @@ use backup_sim::character::Stats;
 use backup_sim::stash::Slot;
 
 use super::{Act, Mode, Page, Row, Screen};
+use crate::content::maps;
 use crate::content::placeholders::looks;
 use crate::storage::stash::Locker;
 
 /// Where a raid is prepared. Its lines are about the kit, see [`lines`].
 ///
 /// What is in it is still a proposal (docs/GAME.md, "Menus").
-pub fn page(mode: Mode) -> Page {
+pub fn page(mode: Mode, map: usize) -> Page {
     let ready = match mode {
-        Mode::Tunnels => Act::Start(mode),
+        Mode::Tunnels => Act::Start(mode, map),
         Mode::Arena => Act::Open(Screen::Wip(mode.name())),
     };
     let unfinished = |name| Row::Choice(name, Act::Open(Screen::Wip(name)));
@@ -39,6 +40,12 @@ pub fn weight(locker: &Locker, stats: Stats) -> String {
         ""
     };
     format!("{carried:.1} of {most:.0} kg{slows}")
+}
+
+/// Where one goes with it.
+pub fn whither(map: usize) -> String {
+    let name = maps::all().get(map).map_or("nowhere", |map| map.name);
+    format!("Map: {name}")
 }
 
 /// Who is coming, with what, and what they may regret.

@@ -12,6 +12,37 @@ pub enum Block {
     SodiumLamp,
     /// A sick green one.
     GreenLamp,
+    /// An orange one that only comes on now and then.
+    DyingLamp,
+    DeadLamp,
+    /// The floor of a catwalk, and what keeps one from falling off it. Shots and light go
+    /// through both.
+    Grating,
+    Rail,
+    /// Green enamel, on pumps and lockers.
+    Machine,
+    Pipe,
+    Tile,
+    /// Yellow and black stripes.
+    Hazard,
+    /// Concrete under a little water.
+    WetFloor,
+    /// The forest floor.
+    Earth,
+    Grass,
+    Gravel,
+    /// The bed of a shallow stream.
+    Water,
+    Rock,
+    /// What trees are made of, standing or not.
+    Bark,
+    Needles,
+    /// Sawn boards.
+    Planks,
+    /// Shingles.
+    Roof,
+    /// Two rails between posts.
+    Fence,
 }
 
 /// What something sounds like when stepped on.
@@ -20,18 +51,64 @@ pub enum Surface {
     Concrete,
     Metal,
     Wood,
+    Grating,
+    Tile,
+    Wet,
+    Earth,
+    Grass,
+    Gravel,
+    Water,
 }
 
 impl Block {
+    /// Whether bodies cannot be where it is.
     pub fn is_solid(self) -> bool {
         self != Self::Air
     }
 
+    /// Whether nothing that is fired gets through it.
+    pub fn stops_shots(self) -> bool {
+        self.is_solid() && !self.has_holes() && self != Self::Fence
+    }
+
+    /// Whether nobody can see through it.
+    pub fn stops_sight(self) -> bool {
+        self.is_solid() && !self.has_holes() && self != Self::Fence
+    }
+
+    /// Whether there is more air in it than anything else.
+    pub fn has_holes(self) -> bool {
+        matches!(self, Self::Grating | Self::Rail)
+    }
+
+    /// Whether it is a part of the ground outdoors, or a roof. Where that is one block higher
+    /// beside it, there is a slope and no step to be seen.
+    pub fn is_sloped(self) -> bool {
+        matches!(
+            self,
+            Self::Earth | Self::Grass | Self::Gravel | Self::Water | Self::Rock | Self::Roof
+        )
+    }
+
     pub fn surface(self) -> Surface {
         match self {
-            Self::Air | Self::Concrete | Self::Floor => Surface::Concrete,
-            Self::Rust | Self::SodiumLamp | Self::GreenLamp => Surface::Metal,
-            Self::Crate => Surface::Wood,
+            Self::Air | Self::Concrete | Self::Floor | Self::Rock => Surface::Concrete,
+            Self::Rust
+            | Self::SodiumLamp
+            | Self::GreenLamp
+            | Self::DyingLamp
+            | Self::DeadLamp
+            | Self::Machine
+            | Self::Pipe
+            | Self::Hazard => Surface::Metal,
+            Self::Crate | Self::Bark | Self::Planks | Self::Roof | Self::Fence => Surface::Wood,
+            Self::Grating | Self::Rail => Surface::Grating,
+            Self::Tile => Surface::Tile,
+            Self::WetFloor => Surface::Wet,
+            Self::Earth | Self::Needles => Surface::Earth,
+            Self::Grass => Surface::Grass,
+            Self::Gravel => Surface::Gravel,
+            Self::Water => Surface::Water,
         }
     }
 }

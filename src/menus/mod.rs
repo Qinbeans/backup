@@ -5,6 +5,7 @@ mod boxes;
 pub mod input;
 pub mod pages;
 mod radar;
+mod region;
 pub mod scene;
 pub mod screens;
 pub mod shop;
