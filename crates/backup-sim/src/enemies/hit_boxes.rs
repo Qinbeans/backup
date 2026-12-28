@@ -168,7 +168,7 @@ mod tests {
     fn right_stays_right_however_it_is_turned() {
         // Something in its right hand only.
         let boxes = HitBoxes::new([HitBox::new(
-            Limb::Arms,
+            Limb::RightArm,
             Vec3::new(0.3, 1.0, -0.1),
             Vec3::new(0.5, 1.2, 0.1),
         )]);
@@ -183,7 +183,10 @@ mod tests {
             let down = Vec3::new(0.0, -1.0, 0.0);
             let hit = boxes.first_hit(at, Turn::from_degrees(degrees), above, down);
             let (away, limb) = hit.unwrap_or_else(|| panic!("missed at {degrees}"));
-            assert!((away - 1.8).abs() < 1e-4 && limb == Limb::Arms, "{away}");
+            assert!(
+                (away - 1.8).abs() < 1e-4 && limb == Limb::RightArm,
+                "{away}"
+            );
             let other = at + Vec3::new(-x, 3.0, -z);
             assert!(
                 boxes

@@ -10,6 +10,9 @@ const OUT: u16 = 65;
 const UP: f32 = 1.2;
 const ASIDE: f32 = 0.12;
 
+/// How much of its strength comes or goes in a step, in percent.
+const CHANGES: u8 = 2;
+
 /// Laboured breathing that moves the whole upper body.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Heaving {
@@ -21,7 +24,7 @@ pub struct Heaving {
 
 impl Heaving {
     pub(super) fn step(&mut self, wanted: u8) {
-        self.much = nearer(self.much, wanted);
+        self.much = nearer(self.much, wanted, CHANGES);
         self.at = match self.much {
             0 => 0,
             _ => (self.at + 1) % BREATH,

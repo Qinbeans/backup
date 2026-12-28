@@ -44,7 +44,8 @@ pub struct Attack {
     pub wind_up: u16,
     pub recover: u16,
     pub damage: u16,
-    /// Where its blows or its fire land: how often on each limb, beside the others.
+    /// Where its blows or its fire land: how often in each [`Region`](crate::health::Region),
+    /// beside the others.
     pub limbs: [u8; 4],
     /// What it gets through armour with.
     pub penetration: u8,

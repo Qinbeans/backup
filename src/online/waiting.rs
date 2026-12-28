@@ -143,7 +143,7 @@ pub mod tests {
             end: End {
                 outcome: Outcome::Left,
                 kills: 0,
-                health: [1; 4],
+                health: [1; 6],
                 things: Vec::new(),
             },
         }

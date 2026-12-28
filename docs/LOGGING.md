@@ -49,10 +49,12 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
   dashboards depend on it, so renaming one is a breaking change.
 - **What enemies do** is `enemy_acted`, with `who` and `did`: `Sprayed`, `Braced`, `Charged` and `Crashed` are the
   welder's fire and a boss who runs somebody down. `enemy_wounded` has `weak`, whether it was in a weak part, and
-  like `player_hurt` it has `how`: `Shot` or, for a strike with a gun, `Blow`. `friendly_fire` says `who` was hit `by` whom. All of them are `debug`.
+  like `player_hurt` it has `how`: `Shot` or, for a strike with a gun, `Blow`. `Walking` is what a step on two
+  broken legs does, to an enemy or, without a `who`, to the player. The `limb` in `wound` has its side, such as `LeftArm`. `friendly_fire` says `who` was hit `by` whom. All of them are `debug`.
 - **A strike** is `strike_swung` when the gun goes ahead, and then `enemy_wounded`, or `strike_knocked` with the
   `block` if a wall was in the way, or nothing if there was only air. Both are `debug`.
 - **What is made at the workbench** is `recipe_made`, with the `recipe` and the `rows` of the stash.
+- **The free kit** is `kit_given`, when the lounge opens for somebody without a gun who cannot pay for one.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a
   raid also `raid_id` and `step`, which lead straight to the moment in its recording.
 - **Units are in the name**, such as `frame_ms`, and numbers stay numbers.

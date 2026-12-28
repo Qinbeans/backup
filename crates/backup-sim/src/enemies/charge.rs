@@ -4,7 +4,7 @@
 use super::behaviour::{Around, Blow};
 use super::{Enemy, Mood};
 use crate::STEP;
-use crate::health::Limb;
+use crate::health::Region;
 use crate::player::Player;
 use crate::protocol::{Did, Event, Harm};
 use crate::utils::vec3::Vec3;
@@ -63,6 +63,9 @@ impl Enemy {
         let step = charge.speed * STEP;
         let before = self.position;
         self.walk(around, self.ahead() * step, charge.stride, events);
+        if self.is_dead() {
+            return None;
+        }
         let gone = self.ahead().dot(self.position - before);
         let away = player.position - self.position;
         let is_met = Vec3::new(away.x, 0.0, away.z).length() < self.kind.body.half_width + TOUCHES
@@ -71,7 +74,8 @@ impl Enemy {
             events.push(self.did(Did::Swung));
             self.become_(Mood::Recovering);
             return Some(Blow {
-                limb: Limb::Torso,
+                region: Region::Torso,
+                chance: 0,
                 damage: charge.damage,
                 penetration: self.kind.attack.penetration,
                 how: Harm::Blow,

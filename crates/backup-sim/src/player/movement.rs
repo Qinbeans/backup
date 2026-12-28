@@ -111,13 +111,13 @@ impl Player {
             return;
         }
         let runs = self.running.sprints;
-        let strides = (self.walked / STRIDE).floor();
+        let strides = self.strides();
         self.walked += if runs {
             moved * STRIDE / SPRINT_STRIDE
         } else {
             moved
         };
-        if (self.walked / STRIDE).floor() > strides {
+        if self.strides() > strides {
             let surface = self.surface(level);
             let pace = match (runs, self.is_upright()) {
                 (true, _) => Pace::Runs,
@@ -125,7 +125,13 @@ impl Player {
                 (false, false) => Pace::Sneaks,
             };
             events.push(Event::Footstep { surface, pace });
+            self.hobble(events);
         }
+    }
+
+    /// How many steps they have made in all.
+    pub(super) fn strides(&self) -> u32 {
+        (self.walked / STRIDE) as u32
     }
 
     fn surface(&self, level: &Level) -> Surface {

@@ -25,6 +25,8 @@ use reach::Side;
 pub const COARSE: f32 = VOXEL * 2.0;
 /// What is on the hands of someone who wears nothing on them.
 const BARE: &str = "bare_hands";
+/// What blood leaves of red, green and blue light.
+const BLOODY: [f32; 3] = [0.6, 0.27, 0.25];
 const SIDES: [Side; 2] = [Side::Right, Side::Left];
 
 /// A model that is moved as a whole. It may have too many voxels for one mesh.
@@ -41,6 +43,8 @@ pub struct Arms {
     shell: Mesh3D,
     wrists: Wrists,
     grasp: Grasp,
+    /// Which of them are broken, the left and the right one.
+    pub hurt: [bool; 2],
 }
 
 impl Arms {
@@ -75,6 +79,7 @@ impl Arms {
             shell,
             wrists: [Vec3::ZERO; Pose::ALL.len()],
             grasp: Grasp::default(),
+            hurt: [false; 2],
         };
         arms.wear(gloves, camera, shader, manager)?;
         Ok(arms)
@@ -112,16 +117,20 @@ impl Arms {
     /// Show them at a gun, `delta` seconds after the last time.
     pub fn show(&mut self, plan: &Plan, carried: &Carried, now: &Moment, delta: f32, tint: Color) {
         let Shown { hands, shell } = self.grasp.follow(plan, &self.wrists, carried, now, delta);
+        let own = |side: Side| match self.hurt[side as usize] {
+            true => bloody(tint),
+            false => tint,
+        };
         for (pose, limb) in &self.hands {
-            match hands.iter().find(|hand| hand.pose == *pose) {
-                Some(hand) => limb.show(hand.wrist, tint),
+            match hands.iter().zip(SIDES).find(|(hand, _)| hand.pose == *pose) {
+                Some((hand, side)) => limb.show(hand.wrist, own(side)),
                 None => limb.hide(),
             }
         }
         for ((hand, side), sleeves) in hands.iter().zip(SIDES).zip(&self.sleeves) {
             let arm = reach::arm(side, hand.wrist.by);
             for (sleeve, at) in sleeves.iter().zip(arm) {
-                sleeve.show(at, tint);
+                sleeve.show(at, own(side));
             }
         }
         self.shell.set_active(shell.is_some());
@@ -142,6 +151,13 @@ impl Arms {
         self.shell.set_active(false);
         self.grasp.put_away();
     }
+}
+
+/// The same light on an arm that is covered in blood.
+fn bloody(tint: Color) -> Color {
+    let all = [tint.r, tint.g, tint.b];
+    let [r, g, b] = std::array::from_fn(|i| (f32::from(all[i]) * BLOODY[i]) as u8);
+    Color::rgb(r, g, b)
 }
 
 impl Limb {

@@ -88,19 +88,24 @@ impl Weapon {
     /// With only so many percent of its times, of its kick and of how far shots stray. How
     /// fast it fires is up to the gun.
     pub(crate) fn handled(mut self, percent: u32) -> Self {
-        let less = |much: &mut u16| {
-            let left = u32::from(*much) * percent;
-            // A time that is not zero stays so.
-            *much = left.div_ceil(100) as u16;
-        };
+        let Recoil { up, side, .. } = &mut self.recoil;
+        let [hip, aimed] = &mut self.spread;
+        for much in [up, side, hip, aimed] {
+            *much = share(*much, percent);
+        }
+        self.slowed(percent as u16)
+    }
+
+    /// The same, but only everything that hands do with it takes so long, in percent.
+    pub(super) fn slowed(mut self, percent: u16) -> Self {
+        if percent == 100 {
+            return self;
+        }
+        let less = |much: &mut u16| *much = share(*much, percent.into());
         for much in [&mut self.aim_steps, &mut self.draw, &mut self.stow] {
             less(much);
         }
-        let Recoil { up, side, .. } = &mut self.recoil;
-        let [hip, aimed] = &mut self.spread;
-        for much in [up, side, hip, aimed, &mut self.check] {
-            less(much);
-        }
+        less(&mut self.check);
         match &mut self.loading {
             Loading::Magazines {
                 out,
@@ -345,4 +350,8 @@ pub struct Recoil {
     pub side: u16,
     /// Until the gun itself, which jumps as far again, is back in line.
     pub recover: u16,
+}
+/// So much of it, in percent. A time that is not zero stays so.
+fn share(much: u16, percent: u32) -> u16 {
+    (u32::from(much) * percent).div_ceil(100) as u16
 }

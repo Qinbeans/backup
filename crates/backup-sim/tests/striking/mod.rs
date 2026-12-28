@@ -44,7 +44,7 @@ fn wounds(events: &[Event]) -> Vec<(Limb, u16, u16)> {
 
 fn plain() -> Kind {
     Kind {
-        health: Health::new([35, 90, 60, 60], [Armour::default(); 4]),
+        health: Health::new([35, 90, 40, 40, 40, 40], [Armour::default(); 4]),
         ..bandit()
     }
 }
@@ -137,7 +137,7 @@ fn whoever_is_hit_staggers_but_not_again_at_once_and_a_boss_does_not() {
     let boss = Kind {
         staggers: 240,
         flinches: 70,
-        health: Health::new([260, 620, 300, 380], [Armour::default(); 4]),
+        health: Health::new([260, 620, 180, 180, 230, 230], [Armour::default(); 4]),
         ..bandit()
     };
     for (kind, staggers) in [(plain(), true), (boss, false)] {

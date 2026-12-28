@@ -11,7 +11,7 @@ use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::item::{Level, Limb};
+use super::item::{ByLimb, LIMBS, Level, Region};
 use super::{Item, Protection, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
@@ -41,9 +41,9 @@ pub struct Npc {
     /// How much of red, green and blue light it throws back.
     #[serde(default = "plain")]
     pub tint: [f32; 3],
-    health: BTreeMap<Limb, u16>,
+    health: ByLimb<u16>,
     /// The parts of the model that belong to each limb.
-    limbs: BTreeMap<Limb, Vec<String>>,
+    limbs: ByLimb<Vec<String>>,
     /// Others that are only seen, and that nothing hits.
     #[serde(default)]
     shown: Vec<String>,
@@ -152,9 +152,10 @@ struct Attack {
     wind_up_ms: u32,
     recover_ms: u32,
     damage: u16,
-    /// Where its blows or its fire land: how often on each limb, beside the others.
+    /// Where its blows or its fire land: how often each, beside the others. The side is the one
+    /// that they come from.
     #[serde(default)]
-    limbs: BTreeMap<Limb, u8>,
+    limbs: BTreeMap<Region, u8>,
     /// What its blows or shots get through armour with.
     penetration: u8,
     /// If it shoots: how many of a hundred shots hit somebody close by who stands still.
@@ -266,9 +267,8 @@ impl Npc {
             for thing in npc.things() {
                 thing.check()?;
             }
-            for limb in [Limb::Head, Limb::Torso, Limb::Arms, Limb::Legs] {
-                let health = npc.health.get(&limb).copied().unwrap_or(0);
-                ensure!(health > 0, "health: {limb:?} has none");
+            for ((name, _), health) in LIMBS.iter().zip(npc.health.0) {
+                ensure!(health > 0, "health: {name} has none");
             }
             let Moves {
                 half_width,
@@ -319,7 +319,7 @@ impl Npc {
                 "moves.weaves is {weaves}, and has to be up to 80"
             );
             for part in npc.guards.keys().chain(npc.weak.keys()) {
-                let is_limb = npc.limbs.values().flatten().any(|limb| limb == part);
+                let is_limb = npc.limbs.0.iter().flatten().any(|limb| limb == part);
                 ensure!(is_limb, "guards, weak: {part} is in no limb");
             }
             let is_plate = |plate: &Plate| plate.stops <= 100;
@@ -404,7 +404,7 @@ impl Npc {
 
     /// Whether a part of the model is there: those of its limbs, and what it has.
     pub fn shows(&self, part: &str) -> bool {
-        let mut limbs = self.limbs.values().flatten().chain(&self.shown);
+        let mut limbs = self.limbs.0.iter().flatten().chain(&self.shown);
         limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
     }
 
@@ -471,12 +471,12 @@ impl Npc {
         Ok(all)
     }
 
-    /// What can break: which limb it covers, and its part of the model.
-    pub fn covers(&self) -> Result<Vec<(backup_sim::health::Limb, &str)>> {
+    /// What can break: what it covers, and its part of the model.
+    pub fn covers(&self) -> Result<Vec<(backup_sim::health::Region, &str)>> {
         let worn = self.worn()?;
         let covers = worn.iter().zip(&self.wears).filter_map(|(item, worn)| {
-            let limb = item.armour?.limb?.rules();
-            Some((limb, worn.part.as_deref()?))
+            let region = item.armour?.limb?.rules();
+            Some((region, worn.part.as_deref()?))
         });
         Ok(covers.collect())
     }
@@ -485,7 +485,7 @@ impl Npc {
     pub fn rules(&self, shape: &Shape) -> Result<Kind> {
         let feet = shape.point("feet").context("the model has no feet")?;
         let mut boxes = Vec::new();
-        for (limb, parts) in &self.limbs {
+        for (limb, parts) in self.limbs.iter() {
             for part in parts {
                 let mut pieces = shape.pieces.iter();
                 let piece = pieces
@@ -502,16 +502,15 @@ impl Npc {
                         rating: plate.level.rating(),
                     }),
                     times: self.weak.get(part).copied().unwrap_or(1),
-                    ..HitBox::new(limb.rules(), corner(piece.at), corner(high))
+                    ..HitBox::new(limb, corner(piece.at), corner(high))
                 });
             }
         }
         ensure!(boxes.len() <= HitBoxes::MOST, "limbs: too many parts");
-        let health = [Limb::Head, Limb::Torso, Limb::Arms, Limb::Legs];
         let turns = |a_second: f32| Turn::from_degrees(a_second / STEP_RATE as f32).0;
         let limbs = match self.attack.limbs.is_empty() {
             true => enemies::Attack::LIMBS,
-            false => health.map(|limb| self.attack.limbs.get(&limb).copied().unwrap_or(0)),
+            false => Region::ALL.map(|region| self.attack.limbs.get(&region).copied().unwrap_or(0)),
         };
         let Protection { armour, plates } = self.protection()?;
         Ok(Kind {
@@ -521,7 +520,7 @@ impl Npc {
             },
             eyes: self.senses.eyes,
             boxes: HitBoxes::new(boxes),
-            health: Health::new(health.map(|limb| self.health[&limb]), armour).with_plates(plates),
+            health: Health::new(self.health.0, armour).with_plates(plates),
             roams: self.moves.roams,
             hunts: self.moves.hunts,
             turns: turns(self.moves.turns_per_second),
@@ -569,7 +568,7 @@ impl Npc {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::health::Limb;
+    use backup_sim::health::{Limb, Region};
 
     use super::*;
 
@@ -587,16 +586,63 @@ mod tests {
         };
         assert_eq!(at(0.0, 1.65), Some(Limb::Head));
         assert_eq!(at(0.0, 1.2), Some(Limb::Torso));
-        assert_eq!(at(0.29, 1.2), Some(Limb::Arms));
-        assert_eq!(at(-0.12, 0.4), Some(Limb::Legs));
+        assert_eq!(at(0.29, 1.2), Some(Limb::RightArm));
+        assert_eq!(at(-0.29, 1.2), Some(Limb::LeftArm));
+        assert_eq!(at(-0.12, 0.4), Some(Limb::LeftLeg));
+        assert_eq!(at(0.12, 0.4), Some(Limb::RightLeg));
         assert_eq!(at(0.0, 2.0), None);
         assert_eq!(at(0.6, 1.2), None);
         // The front is where he looks: what is on his face sticks out ahead.
         let head = kind.boxes.iter().find(|b| b.limb == Limb::Head).unwrap();
         assert!(-head.low.z > head.high.z, "{head:?}");
         let covered = npc.covers().unwrap();
-        assert_eq!(covered, [(Limb::Head, "helmet"), (Limb::Torso, "vest")]);
+        assert_eq!(covered, [(Region::Head, "helmet"), (Region::Torso, "vest")]);
         assert!(kind.health.armour(Limb::Torso).holds > 0);
+    }
+
+    #[test]
+    fn every_limb_has_health_and_parts_of_its_own() {
+        let raids = ["factory", "forest", "dam"].map(|id| {
+            let raid = crate::content::pack::Raid::load(id).unwrap();
+            crate::content::cast::Cast::of_raid(&raid, 0, 1).unwrap()
+        });
+        for npc in raids.iter().flat_map(|cast| &cast.npcs) {
+            let kind = npc.rules(&npc.shape().unwrap()).unwrap();
+            for limb in Limb::ALL {
+                let own = kind.boxes.iter().filter(|part| part.limb == limb);
+                let own: Vec<f32> = own.map(|part| part.low.x + part.high.x).collect();
+                let middle = own.iter().sum::<f32>();
+                assert!(!own.is_empty(), "{}: {limb:?}", npc.id);
+                let is_right = match limb {
+                    Limb::Head | Limb::Torso => continue,
+                    Limb::LeftArm | Limb::LeftLeg => middle < 0.0,
+                    Limb::RightArm | Limb::RightLeg => middle > 0.0,
+                };
+                assert!(is_right, "{}: {limb:?} is at {middle}", npc.id);
+            }
+        }
+    }
+
+    #[test]
+    fn what_is_written_for_both_sides_at_once_is_refused_and_says_why() {
+        let read = |text: &str| serde_json::from_str::<ByLimb<u16>>(text);
+        let six = r#""head": 1, "torso": 2, "left_arm": 3, "right_arm": 4"#;
+        let whole = format!(r#"{{{six}, "left_leg": 5, "right_leg": 6}}"#);
+        assert_eq!(read(&whole).unwrap(), ByLimb([1, 2, 3, 4, 5, 6]));
+        for (rest, says) in [
+            (
+                r#""legs": 5"#,
+                "legs: each side has its own now, left_leg and right_leg",
+            ),
+            (r#""left_leg": 5"#, "right_leg is missing"),
+            (
+                r#""left_leg": 5, "right_leg": 6, "tail": 1"#,
+                "tail is not a limb",
+            ),
+        ] {
+            let error = read(&format!("{{{six}, {rest}}}")).unwrap_err();
+            assert!(error.to_string().contains(says), "{error}");
+        }
     }
 
     #[test]

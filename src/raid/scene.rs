@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
 use backup_sim::enemies::{Enemy, Mood};
-use backup_sim::health::{Armour, Health, Wound};
+use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
@@ -1242,15 +1242,13 @@ impl Playing {
                 Event::Hurt {
                     who, how, wound, ..
                 } => {
-                    self.pain.feel(&wound);
-                    self.figure.feel(wound.limb);
                     tracing::debug!(event = events::PLAYER_HURT, who, how = ?how, wound = ?wound);
-                    if wound.killed {
-                        tracing::info!(event = events::PLAYER_DIED);
-                        self.stage.change_character(|one| one.record.deaths += 1);
-                        self.stage.save_character();
-                        self.report(None);
-                    }
+                    self.feel(&wound);
+                }
+                Event::Hobbled { wound } => {
+                    let how = Harm::Walking;
+                    tracing::debug!(event = events::PLAYER_HURT, how = ?how, wound = ?wound);
+                    self.feel(&wound);
                 }
                 Event::PortalOpened => {
                     let at = now.portal.map_or(Vec3::ZERO, |portal| portal.position);
@@ -1283,6 +1281,18 @@ impl Playing {
             tracing::info!(event = events::THINGS_LEFT_BEHIND, count);
         }
         context::set_step(step);
+    }
+
+    /// The player was hurt like this, which may have been the end.
+    fn feel(&mut self, wound: &Wound) {
+        self.pain.feel(wound);
+        self.figure.feel(wound.limb);
+        if wound.killed {
+            tracing::info!(event = events::PLAYER_DIED);
+            self.stage.change_character(|one| one.record.deaths += 1);
+            self.stage.save_character();
+            self.report(None);
+        }
     }
 
     /// Draw what lies on the floor, as far as it can be seen.
@@ -1462,6 +1472,8 @@ impl Playing {
         let [above, below] = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
         let light = std::array::from_fn(|i| above[i].max(below[i]) + flash * 0.5 + self.glow[i]);
         let manager = &self.stage.manager;
+        let hurt = Limb::ARMS.map(|arm| now.health.is_broken(arm));
+        self.hands.hurt(hurt);
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         // It is drawn over everything, so also over an inventory or the dark.
         let is_open = self.is_searching() || self.menu.is_some();
@@ -1524,7 +1536,7 @@ impl Playing {
                     }
                 }
                 None => match self.effects.said() {
-                    Some(words) => writing.say(words),
+                    Some(words) => writing.say(&settings.keys.fill(words)),
                     None if sets.is_some() => {
                         let has_key = settings.keys.get(Action::Sight).is_some();
                         let words = sight_hint::words(sets.unwrap_or_default(), has_key);

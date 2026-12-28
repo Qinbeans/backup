@@ -23,6 +23,7 @@ pub use recorded::Recorded;
 pub use replay::{Book, Happened, Replay};
 
 use backup_sim::STEP_RATE;
+use backup_sim::health::Limb;
 
 /// Raised when what is written means something else.
 pub const FORMAT: u8 = 5;
@@ -53,7 +54,7 @@ pub struct Ending {
     pub steps: u32,
     pub kills: u16,
     /// What was left of each limb, in the order of `Limb::ALL`.
-    pub health: [u16; 4],
+    pub health: [u16; Limb::COUNT],
     /// Comes from everything about the raid in each of its seconds.
     pub trail: u64,
 }
