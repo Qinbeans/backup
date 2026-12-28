@@ -3,17 +3,20 @@
 
 pub mod address;
 pub mod book;
+#[cfg(feature = "online")]
+pub mod connection;
 pub mod messages;
-#[cfg(feature = "window")]
+pub mod people;
+#[cfg(feature = "online")]
 mod post;
-#[cfg(feature = "window")]
+#[cfg(feature = "online")]
 mod sender;
-#[cfg(feature = "window")]
-mod server;
+#[cfg(feature = "online")]
+pub mod server;
 pub mod things;
 pub mod version;
-#[cfg(feature = "window")]
+#[cfg(feature = "online")]
 mod waiting;
 
-#[cfg(feature = "window")]
+#[cfg(feature = "online")]
 pub use post::{Going, Keeper, Online, Report, pack};

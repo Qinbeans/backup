@@ -16,8 +16,9 @@ use uuid::Uuid;
 
 use super::book::Place;
 use super::messages::{Data, End, Start, Ticket};
+use super::people::{At as There, People};
 use super::sender::{self, Word};
-use super::server::Server;
+use super::server::{Server, SignedIn};
 use super::things::{Person, things};
 use super::version::Version;
 use super::waiting::{Raid, Waiting};
@@ -47,6 +48,7 @@ struct Inside {
     say: Sender<Said>,
     ticket: Arc<Mutex<Option<Ticket>>>,
     apart: Arc<Mutex<Option<Version>>>,
+    people: People,
 }
 
 /// Keeps what is said, for as long as the game runs. When dropped, everything is in files.
@@ -82,10 +84,14 @@ impl Keeper {
         })
     }
 
-    fn start(address: &str, folder: &Path) -> Result<Self> {
+    /// The same with a server that is known only now, for tests.
+    pub fn start(address: &str, folder: &Path) -> Result<Self> {
         let waiting = Waiting::new(folder.join("raids"));
         let (ticket, apart) = (Arc::default(), Arc::default());
+        let signed_in = SignedIn::default();
+        let people = People::new(signed_in.clone())?;
         let sender = sender::Sender {
+            signed_in,
             server: Server::new(address, folder.join("account.json")),
             waiting: waiting.clone(),
             ticket: Arc::clone(&ticket),
@@ -134,7 +140,12 @@ impl Keeper {
             }
         })?;
         Ok(Self {
-            online: Online(Some(Inside { say, ticket, apart })),
+            online: Online(Some(Inside {
+                say,
+                ticket,
+                apart,
+                people,
+            })),
             thread: Some(thread),
         })
     }
@@ -195,6 +206,9 @@ impl Report {
 
     /// It begins. Returns its id.
     pub fn began(&mut self) -> Uuid {
+        if let Some(people) = self.online.people() {
+            people.go(There::Raid);
+        }
         if let Some(start) = self.start.take() {
             self.online.say(|| Said::Began(self.raid, start));
         }
@@ -230,6 +244,11 @@ impl Online {
     /// comes of it could never be counted there.
     pub fn apart(&self) -> Option<Version> {
         *self.0.as_ref()?.apart.lock().ok()?
+    }
+
+    /// Friends, notifications and the party. None without a server.
+    pub fn people(&self) -> Option<&People> {
+        Some(&self.0.as_ref()?.people)
     }
 
     fn say(&self, said: impl FnOnce() -> Said) {

@@ -103,6 +103,15 @@ pub const SERVER_REACHED: &str = "server_reached";
 pub const SERVER_LOST: &str = "server_lost";
 /// It is of another minor version, `server`, so there are no raids.
 pub const SERVER_APART: &str = "server_apart";
+/// The lasting connection to it is open, or was cut or cannot be opened, and `why`.
+pub const CONNECTION_UP: &str = "connection_up";
+pub const CONNECTION_LOST: &str = "connection_lost";
+/// It said something that this game does not understand.
+pub const CONNECTION_NONSENSE: &str = "connection_nonsense";
+/// Something about other people was asked in vain.
+pub const PEOPLE_UNANSWERED: &str = "people_unanswered";
+/// Messages were opened over the menu.
+pub const MESSAGES_OPENED: &str = "messages_opened";
 /// A raid that is over was written to a file, to be sent.
 pub const RAID_KEPT: &str = "raid_kept";
 /// What became of it: `state`.

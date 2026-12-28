@@ -23,7 +23,9 @@ publish.workspace = true
 [features]
 default = ["window"]
 # Without it, there is only what needs no engine: what is in the game, and how it is kept.
-window = ["dep:beam-engine", "dep:clap", "dep:ureq"]
+window = ["dep:beam-engine", "dep:clap", "online"]
+# Talking to a server, which needs no window either.
+online = ["dep:tungstenite", "dep:ureq"]
 
 [[bin]]
 name = "backup"
@@ -43,6 +45,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 tracing = { version = "0.1", features = ["release_max_level_debug"] }
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt", "ansi", "registry"] }
+# Hears from a server at any time, from another thread.
+tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"], optional = true }
 # Asks a server, from a thread of its own.
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 uuid = { version = "1", features = ["serde", "v4"] }
