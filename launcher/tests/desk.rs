@@ -71,11 +71,8 @@ impl There {
                     *there.is_out.lock().unwrap() = true;
                     Reply::code(204)
                 }
-                ("GET /v1/people", token) if token.starts_with("Bearer session") => {
-                    assert!(asked.head["user-agent"].starts_with("backup/0."));
-                    let friends = json!([{ "name": "Ben", "at": "raid" }, { "name": "Cat" }]);
-                    let notices = json!([{ "id": Uuid::new_v4() }]);
-                    Reply::ok(json!({ "friends": friends, "notices": notices }).to_string())
+                ("GET /v1/people/counts", token) if token.starts_with("Bearer session") => {
+                    Reply::ok(r#"{"friends":1,"notifications":1}"#)
                 }
                 _ => Reply::code(401),
             }

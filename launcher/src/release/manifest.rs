@@ -129,7 +129,7 @@ pub enum Latest {
 
 /// Look for the newest release. Needs no account, and does not count against any limit.
 pub fn look(releases: &str, key: &str) -> Result<Latest> {
-    let agent = web::agent(releases, web::LAUNCHER, 5);
+    let agent = web::agent(releases, 5);
     let get = |name: &str| -> Result<Option<String>> {
         let answer = agent
             .get(format!("{releases}/latest/download/{name}"))

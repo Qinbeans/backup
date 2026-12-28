@@ -16,14 +16,14 @@ fn is_here(address: &str) -> bool {
 }
 
 /// For asking at this address. `follows` is how often it may send us on.
-pub fn agent(address: &str, agent: &str, follows: u32) -> Agent {
+pub fn agent(address: &str, follows: u32) -> Agent {
     Agent::config_builder()
         .http_status_as_error(false)
         .https_only(!is_here(address))
         .max_redirects(follows)
         .timeout_connect(Some(CONNECTS))
         .timeout_global(Some(TAKES))
-        .user_agent(agent)
+        .user_agent(LAUNCHER)
         .build()
         .new_agent()
 }

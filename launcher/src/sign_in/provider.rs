@@ -35,7 +35,7 @@ fn ask(agent: &Agent, request: HttpRequest) -> Result<HttpResponse, ureq::Error>
 
 impl Provider {
     pub fn find(issuer: &str, client_id: &str) -> Result<Self> {
-        let agent = web::agent(issuer, web::LAUNCHER, 0);
+        let agent = web::agent(issuer, 0);
         let issuer = IssuerUrl::new(issuer.into())?;
         let about = CoreProviderMetadata::discover(&issuer, &|request| ask(&agent, request));
         Ok(Self {

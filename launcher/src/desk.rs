@@ -232,8 +232,7 @@ impl Desk {
         let news = || -> Option<News> {
             let session = self.session(false)?;
             let (_, server) = self.online()?;
-            let version = self.state().installed.version()?;
-            match server.news(&session.token, &version.to_string()) {
+            match server.news(&session.token) {
                 Ok(news) => Some(news),
                 Err(error) => {
                     let reason = format!("{error:#}");
