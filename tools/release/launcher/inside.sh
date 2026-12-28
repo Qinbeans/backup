@@ -39,7 +39,8 @@ cp "$stage/rpm/RPMS/x86_64/backup-launcher-$version-1.x86_64.rpm" "$out/"
 deb=$stage/deb
 install -Dm755 "$built/backup-launcher" "$deb/usr/bin/backup-launcher"
 install -Dm644 "$here/backup-launcher.desktop" -t "$deb/usr/share/applications"
-install -Dm644 "$built/backup-launcher.png" -t "$deb/usr/share/icons/hicolor/256x256/apps"
+# Icon themes have one of their own for `backup`, and some take it for anything that begins with that.
+install -Dm644 "$built/backup-launcher.png" "$deb/usr/share/icons/hicolor/256x256/apps/io.github.qinbeans.backup.launcher.png"
 install -Dm644 "$built"/{README.md,LICEN*} -t "$deb/usr/share/doc/backup-launcher"
 mkdir "$deb/DEBIAN"
 sed "s/@VERSION@/$version/" "$here/control" >"$deb/DEBIAN/control"

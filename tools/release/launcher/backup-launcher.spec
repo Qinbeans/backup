@@ -30,7 +30,7 @@ keeps it up to date and starts it.
 %install
 install -Dm755 %{built}/backup-launcher %{buildroot}/usr/bin/backup-launcher
 install -Dm644 %{here}/backup-launcher.desktop %{buildroot}/usr/share/applications/backup-launcher.desktop
-install -Dm644 %{built}/backup-launcher.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/backup-launcher.png
+install -Dm644 %{built}/backup-launcher.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/io.github.qinbeans.backup.launcher.png
 install -Dm644 %{built}/README.md %{buildroot}/usr/share/doc/backup-launcher/README.md
 install -d %{buildroot}/usr/share/licenses/backup-launcher
 install -m644 %{built}/LICEN* %{buildroot}/usr/share/licenses/backup-launcher/
@@ -38,6 +38,6 @@ install -m644 %{built}/LICEN* %{buildroot}/usr/share/licenses/backup-launcher/
 %files
 /usr/bin/backup-launcher
 /usr/share/applications/backup-launcher.desktop
-/usr/share/icons/hicolor/256x256/apps/backup-launcher.png
+/usr/share/icons/hicolor/256x256/apps/io.github.qinbeans.backup.launcher.png
 %doc /usr/share/doc/backup-launcher
 %license /usr/share/licenses/backup-launcher

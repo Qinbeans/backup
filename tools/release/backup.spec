@@ -46,7 +46,7 @@ install -d $home %{buildroot}%{_bindir}
 cp -a %{built}/backup %{built}/packs $home/
 ln -s ../lib/backup/backup %{buildroot}%{_bindir}/backup
 install -Dm644 %{here}/backup.desktop %{buildroot}%{_datadir}/applications/backup.desktop
-install -Dm644 %{icon} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/backup.png
+install -Dm644 %{icon} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/io.github.qinbeans.backup.png
 install -d %{buildroot}%{_docdir}/backup
 install -Dm644 %{built}/*.md -t %{buildroot}%{_docdir}/backup
 install -Dm644 %{built}/LICENSE* %{built}/LICENCES* -t %{buildroot}%{_datadir}/licenses/backup
@@ -55,6 +55,6 @@ install -Dm644 %{built}/LICENSE* %{built}/LICENCES* -t %{buildroot}%{_datadir}/l
 /usr/lib/backup
 %{_bindir}/backup
 %{_datadir}/applications/backup.desktop
-%{_datadir}/icons/hicolor/256x256/apps/backup.png
+%{_datadir}/icons/hicolor/256x256/apps/io.github.qinbeans.backup.png
 %doc %{_docdir}/backup
 %license %{_datadir}/licenses/backup
