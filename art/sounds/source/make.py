@@ -15,6 +15,7 @@ from npcs import BANDIT, CRAWLER, STEPS, WELDER, WORKER, portal_hum, portal_open
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
 from steps import FLOOR, land, step
+from strike import SOUNDS as STRIKE
 from synth import ps1, trim
 from wind import gust
 
@@ -58,6 +59,9 @@ def main(out):
     for k in range(3):
         save(out / "sounds/search", f"rustle_{k + 1}", rustle(seed("rustle", k)), 0.35)
         save(out / "sounds/search", f"round_{k + 1}", round_click(seed("round", k)), 0.30)
+    for name, (make, count, loud) in STRIKE.items():
+        for k, n in enumerate(names(name, count)):
+            save(out / "sounds/strike", n, make(seed("strike", name, k)), loud)
     save(out / "sounds/shop", "deal", deal(seed("shop", "deal")), 0.45)
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
     for k in range(4):

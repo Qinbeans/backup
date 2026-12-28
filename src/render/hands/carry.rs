@@ -87,7 +87,7 @@ const TAKEN_UP: f32 = 0.2;
 const BACK: f32 = SETTLES as f32 * STEP;
 /// Seconds in which a magazine that is let go of is out of sight, or one that was taken out
 /// to change it is back in.
-const DROPS: f32 = 0.22;
+const DROPS: f32 = 0.24;
 /// The piece that a selector turns, and the clip that says how that and others move with it:
 /// they are at each position after as many seconds as that has as its number.
 pub const SELECTOR: &str = "selector";
@@ -117,6 +117,23 @@ const FOLDING_TURN: [f32; 3] = [8.0, 42.0, -8.0];
 const FOLDS: [f32; 2] = [0.30, 0.68];
 /// Seconds in which it would go all the way at most, also if it is let go of in the middle.
 const FOLDS_IN: f32 = 0.25;
+
+/// How a gun is swung at somebody: where to from where it is held, in metres, and how far its
+/// muzzle goes up and to the left and its top to the left, in degrees. First it is drawn back, and
+/// then a long gun goes across with its side ahead, and a short one down with its muzzle.
+const DRAWN_BACK: Vec3 = Vec3::new(0.020, 0.020, 0.070);
+const DRAWN_BACK_TURN: [f32; 3] = [24.0, -10.0, -14.0];
+const STRUCK: Vec3 = Vec3::new(-0.030, 0.070, -0.200);
+const STRUCK_TURN: [f32; 3] = [16.0, 74.0, 12.0];
+const DRAWN_BACK_SHORT: Vec3 = Vec3::new(0.030, 0.100, 0.060);
+const DRAWN_BACK_SHORT_TURN: [f32; 3] = [52.0, -8.0, -12.0];
+const STRUCK_SHORT: Vec3 = Vec3::new(-0.070, 0.060, -0.170);
+const STRUCK_SHORT_TURN: [f32; 3] = [-14.0, 22.0, 34.0];
+/// Parts of that: when it is drawn back, when it lands, as the rules say, and from when on it
+/// comes back.
+const STRIKES: [f32; 3] = [0.24, 0.50, 0.57];
+/// How much less of it there is when there is no room at all.
+const HELD_UP: f32 = 0.75;
 
 /// What there is to know about a moment.
 #[derive(Clone, Copy, Debug)]
@@ -158,6 +175,8 @@ enum Stance {
     Peeking,
     /// Far enough ahead that one sees its stock.
     Folding,
+    /// On its way to somebody and back.
+    Striking,
 }
 
 /// Where everything of a gun is.
@@ -367,6 +386,7 @@ fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
         Some(Stage::Fold) => Stance::Folding,
+        Some(Stage::Strike) => Stance::Striking,
         Some(_) if has_magazine => Stance::Working,
         Some(_) => Stance::Tipped,
     }
@@ -403,8 +423,44 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
         Stance::Folding => aside(FOLDING, FOLDING_TURN),
         Stance::Peeking if plan.is_short() => aside(PEEKING_SHORT, PEEKING_SHORT_TURN),
         Stance::Peeking => aside(PEEKING, PEEKING_TURN),
+        Stance::Striking => {
+            let (by, turn) = struck(plan, now.doing.map_or(1.0, |(_, part)| part));
+            // As far ahead as there is room. Held up in front of a wall it only gets a push, and
+            // so it stays in sight.
+            let room = 1.0 - now.crowded;
+            let less = 1.0 - now.crowded * HELD_UP;
+            let by = Vec3::new(by.x * less, by.y * less, by.z * room);
+            aside(by, turn.map(|turn| turn * less))
+        }
         Stance::Shown => shown(plan, ready, now.doing.map_or(1.0, |(_, part)| part)),
     }
+}
+
+/// How far a gun is from where it is held, and how it is turned, at a part of a strike.
+fn struck(plan: &Plan, part: f32) -> (Vec3, [f32; 3]) {
+    let (back, back_turn, ahead, ahead_turn) = match plan.is_short() {
+        true => (
+            DRAWN_BACK_SHORT,
+            DRAWN_BACK_SHORT_TURN,
+            STRUCK_SHORT,
+            STRUCK_SHORT_TURN,
+        ),
+        false => (DRAWN_BACK, DRAWN_BACK_TURN, STRUCK, STRUCK_TURN),
+    };
+    let [drawn, lands, leaves] = STRIKES;
+    let up = eased(part / drawn);
+    // It is fastest where it lands.
+    let over = ((part - drawn) / (lands - drawn)).clamp(0.0, 1.0).powi(2);
+    let home = 1.0 - eased((part - leaves) / (1.0 - leaves));
+    let between = |from: f32, to: f32| (from * up + (to - from * up) * over) * home;
+    (
+        Vec3::new(
+            between(back.x, ahead.x),
+            between(back.y, ahead.y),
+            between(back.z, ahead.z),
+        ),
+        std::array::from_fn(|i| between(back_turn[i], ahead_turn[i])),
+    )
 }
 
 /// First its right side, then its left one. It turns around its own middle.

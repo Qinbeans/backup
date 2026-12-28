@@ -8,6 +8,7 @@ use backup_sim::player::{KINDS, Loadout, Magazines, Weapon};
 
 use super::models::Shape;
 use super::pack::{self, Changes, Protection};
+use super::placeholders;
 use crate::render::voxel::VOXEL;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -72,8 +73,19 @@ impl Gun {
         Ok(Weapon {
             grip: grip as u16,
             barrel: barrel as u16,
+            grams: self.grams().min(u16::MAX.into()) as u16,
             ..weapon.rules(&self.items()?)?
         })
+    }
+
+    /// What it weighs with everything on it, and without a magazine.
+    fn grams(&self) -> u32 {
+        let fitted = self.fitted.values().copied();
+        [self.folder]
+            .into_iter()
+            .chain(fitted)
+            .map(placeholders::grams)
+            .sum()
     }
 
     /// From its grip to its muzzle, in metres, with everything that is on it.

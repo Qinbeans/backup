@@ -20,6 +20,7 @@ pub use clip::{Clip, Placed};
 
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
+const STOCK: &str = "stock";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
 /// points begin that it can go on.
 const FRONT: &str = "front";
@@ -191,6 +192,7 @@ impl Shape {
         let is_weapon = gun.folder.starts_with("weapons/");
         let weapon = is_weapon.then(|| pack::Weapon::load(gun.folder));
         let places = weapon.transpose()?.map(|weapon| weapon.places);
+        let places_of: Vec<_> = places.iter().flat_map(|all| all.keys().cloned()).collect();
         let places = places.iter().flat_map(|places| places.keys());
         let empty: Vec<_> = places.filter(|p| !gun.fitted.contains_key(*p)).collect();
         // What is on a piece that is gone is gone too, and comes after it.
@@ -224,6 +226,9 @@ impl Shape {
             shape
                 .fit(&place, folder, own)
                 .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
+            if place == STOCK && pack::Item::load(folder)?.part_of.is_none() {
+                shape.leave_out_what_folds(&places_of);
+            }
         }
         for (name, front) in fronts {
             if let Some(foremost) = shape.foremost() {
@@ -236,6 +241,20 @@ impl Shape {
         }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// Its own stock is gone, and with it the pieces on that which only move when it folds.
+    /// Whatever has a place of its own stays.
+    fn leave_out_what_folds(&mut self, places: &[String]) {
+        let is_it = |piece: &Piece| piece.name == STOCK;
+        let Some(stock) = self.pieces.iter().position(is_it) else {
+            return;
+        };
+        for piece in &mut self.pieces {
+            if piece.parent == Some(stock) && !places.contains(&piece.name) {
+                piece.model = Model::empty([0; 3]);
+            }
+        }
     }
 
     /// With its stock set the other way for good, as in a picture. It cannot move after that.
@@ -380,6 +399,20 @@ pub fn load(folder: &str) -> Result<Model> {
     Ok(Shape::load(folder)
         .with_context(|| format!("no model in {folder}"))?
         .whole())
+}
+
+/// The names of the points of a model, without loading its voxels if they can be had without.
+/// A piece of a gun has none of its own.
+pub fn points(folder: &str) -> Result<Vec<String>> {
+    let path = path(folder, "points.json")?;
+    if path.is_file() {
+        let Points { points, .. } = file::json(&path)?;
+        return Ok(points.into_keys().collect());
+    }
+    if pack::Item::load(folder)?.part_of.is_some() {
+        return Ok(Vec::new());
+    }
+    Ok(Shape::load(folder)?.points.into_keys().collect())
 }
 
 /// A gun for looking at, with what is on it, and with or without its magazine.

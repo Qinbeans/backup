@@ -136,7 +136,7 @@ impl Press {
 }
 
 /// What is done with the weapons.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Weapons {
     pub aiming: bool,
     /// Torches and lasers are switched on, on whichever gun they are.
@@ -149,6 +149,9 @@ pub struct Weapons {
     chamber: Press,
     adjust: Press,
     fold: Press,
+    strike: Press,
+    /// How many notches the wheel was turned up while aiming that no step has seen yet.
+    wheel: f32,
     /// The one to have out.
     pub out: u8,
 }
@@ -175,9 +178,11 @@ impl Weapons {
             (&mut self.chamber, Action::Chamber),
             (&mut self.adjust, Action::Sight),
             (&mut self.fold, Action::Fold),
+            (&mut self.strike, Action::Melee),
         ] {
             press.read(pressed(action), down(action));
         }
+        self.turn(manager.get_mouse_wheel());
         for (weapon, action) in (0..).zip([Action::FirstGun, Action::SecondGun]) {
             if pressed(action) {
                 self.out = weapon;
@@ -190,9 +195,20 @@ impl Weapons {
         self.presses()
             .into_iter()
             .for_each(|press| press.new = false);
+        self.wheel -= f32::from(self.notch());
     }
 
-    fn presses(&mut self) -> [&mut Press; 8] {
+    /// Take in how far the wheel was turned. It does nothing unless one aims.
+    fn turn(&mut self, wheel: f32) {
+        self.wheel = if self.aiming { self.wheel + wheel } else { 0.0 };
+    }
+
+    /// The next one: 1 up, -1 down.
+    fn notch(&self) -> i8 {
+        i8::from(self.wheel >= 1.0) - i8::from(self.wheel <= -1.0)
+    }
+
+    fn presses(&mut self) -> [&mut Press; 9] {
         let Self {
             fire,
             mode,
@@ -202,11 +218,15 @@ impl Weapons {
             chamber,
             adjust,
             fold,
+            strike,
+            wheel: _,
             aiming: _,
             light: _,
             out: _,
         } = self;
-        [fire, mode, reload, look_over, count, chamber, adjust, fold]
+        [
+            fire, mode, reload, look_over, count, chamber, adjust, fold, strike,
+        ]
     }
 
     /// Let go of everything, because a menu is opened.
@@ -214,6 +234,7 @@ impl Weapons {
         self.presses()
             .into_iter()
             .for_each(|press| *press = Press::default());
+        self.wheel = 0.0;
     }
 
     fn aim(&mut self, pressed: bool, down: bool, stays: bool) {
@@ -237,6 +258,7 @@ impl Keys {
         }
     }
 
+    /// The wheel turns a sight up with 1, whichever way its settings go.
     pub fn command(self, aim: &Aim, weapons: Weapons) -> Command {
         Command {
             forward: i8::from(self.forward) - i8::from(self.back),
@@ -256,7 +278,9 @@ impl Keys {
             count: weapons.count.is_on(),
             chamber: weapons.chamber.is_on(),
             adjust: weapons.adjust.is_on(),
+            turn: weapons.notch(),
             fold: weapons.fold.is_on(),
+            strike: weapons.strike.is_on(),
             weapon: weapons.out,
         }
     }
@@ -374,6 +398,26 @@ mod tests {
         // Held since before, such as on a button of the menu.
         press.read(false, true);
         assert!(!press.is_on());
+    }
+
+    #[test]
+    fn every_notch_of_the_wheel_gets_a_step_but_only_while_aiming() {
+        let mut weapons = Weapons::default();
+        weapons.turn(3.0);
+        assert_eq!(weapons.notch(), 0);
+        weapons.aiming = true;
+        weapons.turn(2.0);
+        weapons.turn(0.4);
+        let mut steps = Vec::new();
+        for _ in 0..3 {
+            steps.push(weapons.notch());
+            weapons.seen();
+        }
+        assert_eq!(steps, [1, 1, 0]);
+        weapons.turn(-1.6);
+        assert_eq!(weapons.notch(), -1);
+        weapons.let_go();
+        assert_eq!(weapons.notch(), 0);
     }
 
     #[test]

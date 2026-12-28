@@ -2,6 +2,7 @@
 
 mod portal;
 mod shooting;
+mod striking;
 mod waves;
 
 use crate::enemies::{Around, Blow, Enemy, Friends, Kind};
@@ -220,7 +221,9 @@ impl Raid {
                     count: false,
                     chamber: false,
                     adjust: false,
+                    turn: 0,
                     fold: false,
+                    strike: false,
                     weapon: player.hands.out(),
                     ..command
                 };
@@ -237,7 +240,11 @@ impl Raid {
             let ahead = shooting::ahead(command.yaw, command.pitch);
             let wall = self.level.first_hit(player.eye(), ahead).at;
             player.hands.fit_into((wall - player.eye()).length());
+            player.gather_strength();
             let shot = player.hands.step(command, &mut events);
+            if let Some(breath) = player.hands.strained() {
+                player.running.uses(breath);
+            }
             player.walk(&self.level, command, jumps, &mut events);
             for enemy in enemies.iter().flatten().filter(|enemy| !enemy.is_dead()) {
                 let apart = BODY.half_width + enemy.kind().body.half_width;
@@ -246,6 +253,10 @@ impl Raid {
             let leans = !player.running.sprints;
             let lean = if leans { command.lean } else { 0 };
             player.lean(&self.level, &Command { lean, ..*command });
+            if let Some(strike) = player.hands.strike() {
+                let eye = player.eye();
+                striking::land(&self.level, enemies, eye, command, strike, &mut events);
+            }
             if let Some(mut shot) = shot {
                 shot.steady(player.steadies());
                 if !player.stands {

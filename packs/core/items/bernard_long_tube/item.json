@@ -1,0 +1,11 @@
+{
+  "_": "more_shells: with those of the gun itself, 8 at most.",
+  "id": "bernard_long_tube",
+  "name": "Bernard long tube",
+  "description": "The maker's own, in steel. Two more shells, and one feels both.",
+  "price": 130,
+  "tags": ["attachment"],
+  "model": "bernard_long_tube.vox",
+  "more_shells": 2,
+  "changes": {"raise_ms": 1.05, "draw_ms": 1.04, "recoil": 0.97}
+}

@@ -25,6 +25,7 @@ pub enum Action {
     LeanRight,
     Fire,
     Aim,
+    Melee,
     Reload,
     Count,
     LookOver,
@@ -85,7 +86,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -98,6 +99,7 @@ impl Action {
         Self::LeanRight,
         Self::Fire,
         Self::Aim,
+        Self::Melee,
         Self::Reload,
         Self::Count,
         Self::LookOver,
@@ -127,6 +129,7 @@ impl Action {
             Self::LeanRight => "Lean right",
             Self::Fire => "Fire",
             Self::Aim => "Aim",
+            Self::Melee => "Melee",
             Self::Reload => "Reload",
             Self::Count => "Count rounds",
             Self::LookOver => "Look over",
@@ -156,12 +159,13 @@ impl Action {
             Self::LeanRight => Bind::key(69),         // E
             Self::Fire => Bind::of(Button::Mouse(0)), // The left one
             Self::Aim => Bind::of(Button::Mouse(1)),  // The right one
+            Self::Melee => Bind::key(86),             // V
             Self::Reload => Bind::key(82),            // R
             Self::Count => Bind::with_control(82),
             Self::LookOver => Bind::key(84), // T
             Self::Chamber => Bind::with_control(84),
             Self::FireMode => Bind::key(66), // B
-            Self::Sight => Bind::key(86),    // V
+            Self::Sight => Bind::key(88),    // X
             Self::Fold => Bind::with_control(70),
             Self::Light => Bind::key(67),      // C
             Self::FirstGun => Bind::key(49),   // 1
@@ -206,6 +210,12 @@ impl Default for Bindings {
 /// How the settings file says that something has no key.
 const NONE: &str = "none";
 
+/// Where the sight was set before there was melee.
+const SIGHT_BEFORE: &str = "V";
+/// For what came later than somebody's settings, if its usual key is taken in those: G, H, N, J,
+/// K, L, M, Y, U, I, O and P. Nothing is usually on one of them.
+const SPARE: [i32; 12] = [71, 72, 78, 74, 75, 76, 77, 89, 85, 73, 79, 80];
+
 impl From<Bindings> for BTreeMap<String, String> {
     fn from(bindings: Bindings) -> Self {
         let named = |action: Action| (action.label().into(), bindings.name(action));
@@ -216,7 +226,13 @@ impl From<Bindings> for BTreeMap<String, String> {
 impl From<BTreeMap<String, String>> for Bindings {
     /// What cannot be understood, or is not there, gets its usual key, unless something else
     /// has that one now.
-    fn from(names: BTreeMap<String, String>) -> Self {
+    fn from(mut names: BTreeMap<String, String>) -> Self {
+        let sight = Action::Sight.label();
+        // From before there was melee, whose usual key is the one that the sight had.
+        let is_old = !names.is_empty() && !names.contains_key(Action::Melee.label());
+        if is_old && names.get(sight).is_some_and(|name| name == SIGHT_BEFORE) {
+            names.remove(sight);
+        }
         let mut read = Self([None; Action::ALL.len()]);
         let mut left = Vec::new();
         for action in Action::ALL {
@@ -230,9 +246,10 @@ impl From<BTreeMap<String, String>> for Bindings {
             }
         }
         for action in left {
-            if read.on(action.usual()).is_none() {
-                read.0[action as usize] = Some(action.usual());
-            }
+            let is_later = is_old && matches!(action, Action::Melee | Action::Sight);
+            let spare = SPARE.iter().filter(|_| is_later).map(|key| Bind::key(*key));
+            let mut free = [action.usual()].into_iter().chain(spare);
+            read.0[action as usize] = free.find(|bind| read.on(*bind).is_none());
         }
         read
     }
@@ -412,6 +429,40 @@ mod tests {
         assert_eq!(keys.name(Action::Light), "T");
         assert_eq!(keys.name(Action::LookOver), "none");
         assert_eq!(keys.on(R), None);
+    }
+
+    #[test]
+    fn settings_from_before_there_was_melee_get_its_key_and_lose_none() {
+        let mut old: BTreeMap<String, String> = Bindings::default().into();
+        old.remove("Melee");
+        old.insert("Set sight".into(), "V".into());
+        let read = |changes: &[(&str, &str)]| {
+            let mut names = old.clone();
+            let changes = changes.iter();
+            names.extend(changes.map(|(what, key)| (what.to_string(), key.to_string())));
+            let keys = Bindings::from(names.clone());
+            // Whatever else was chosen stays, and nothing is left without a key.
+            for action in Action::ALL {
+                let before = names.get(action.label());
+                let moves = matches!(action, Action::Melee | Action::Sight);
+                assert!(moves || before == Some(&keys.name(action)), "{action:?}");
+                assert_ne!(keys.name(action), "none", "{action:?}");
+            }
+            // Written down, it is not from before any more.
+            let again: BTreeMap<_, _> = keys.into();
+            assert_eq!(Bindings::from(again), keys);
+            [Action::Melee, Action::Sight].map(|action| keys.name(action))
+        };
+        assert_eq!(read(&[]), ["V", "X"]);
+        assert_eq!(read(&[("Light or laser", "X")]), ["V", "G"]);
+        assert_eq!(read(&[("Reload", "X"), ("Jump", "G")]), ["V", "H"]);
+        // The sight, and what is on V, as somebody wanted them.
+        assert_eq!(read(&[("Set sight", "N")]), ["V", "N"]);
+        assert_eq!(read(&[("Set sight", "N"), ("Reload", "V")]), ["G", "N"]);
+        // Whoever has melee and still wants the sight on V has it there.
+        let mut own = old.clone();
+        own.insert("Melee".into(), "G".into());
+        assert_eq!(Bindings::from(own).name(Action::Sight), "V");
     }
 
     #[test]

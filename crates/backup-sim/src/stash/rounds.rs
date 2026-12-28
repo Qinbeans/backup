@@ -151,6 +151,13 @@ impl Stash {
         }
     }
 
+    /// Put one loose round where one has it with them, or else onto the tiles in front of one,
+    /// if there are any. Returns whether there was room for it.
+    pub fn add_round(&mut self, kind: &str, in_front: bool, catalogue: &Catalogue) -> bool {
+        self.lay_out_along(kind, 1, catalogue) > 0
+            || in_front && self.lay_out(kind, 1, Grid::Stash, catalogue) > 0
+    }
+
     /// The same in a pocket, or else in the backpack.
     fn lay_out_along(&mut self, kind: &str, many: u16, catalogue: &Catalogue) -> u16 {
         let mut grids = Grid::CARRIED.into_iter().rev();

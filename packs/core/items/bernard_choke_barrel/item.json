@@ -1,0 +1,9 @@
+{
+  "id": "bernard_choke_barrel",
+  "name": "Bernard choke barrel",
+  "description": "A little longer, and it takes a choke. Or something quieter.",
+  "price": 380,
+  "tags": ["attachment"],
+  "model": "bernard_choke_barrel.vox",
+  "changes": {"speed": 1.02, "raise_ms": 1.03}
+}

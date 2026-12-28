@@ -15,12 +15,12 @@ use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
 
-pub(crate) use hands::Shot;
 pub use hands::room;
 pub use hands::{
     Again, Begins, Doing, Fold, Fullness, HEARD, Hands, KINDS, Loaded, Loading, Loadout, Magazine,
     Magazines, Mode, POSITIONS, ROUNDS, Recoil, Round, SETTLES, Stage, TUBE, Weapon,
 };
+pub(crate) use hands::{Shot, Strike};
 pub use leaning::Leaning;
 pub use movement::WALK_SPEED;
 pub use posture::Posture;

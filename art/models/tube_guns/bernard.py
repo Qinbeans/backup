@@ -45,7 +45,7 @@ body.put(sides(3, (17, 19), (27, 29)), None)
 PIECES = {
     "body": (body, (0, 0, 40), dict(
         grip=(0, 3, 12), aim=(0, 77, 61), sight=(0, 62, 58), stock=(0, 0, 41), barrel=(0, 74, 52), pump=(0, 137, 33),
-        trigger=(0, 27, 30), port=(7, 55, 50), side=(-7, 33, 38), ring=(0, 175, 36))),
+        trigger=(0, 27, 30), port=(7, 55, 50), side=(-7, 33, 38), ring=(0, 175, 36), tube=(0, 186, 41))),
     "barrel": (barrel, (0, 74, 52), dict(muzzle=(0, 202, 52))),
     "pump": (pump, (0, 137, 33), dict(support=(0, 137, 31))),
     "grip": (grip, (0, 3, 12), {}),

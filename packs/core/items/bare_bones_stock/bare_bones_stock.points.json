@@ -1,0 +1,15 @@
+{
+  "model": "bare_bones_stock.vox",
+  "size": [
+    14,
+    62,
+    45
+  ],
+  "points": {
+    "stock": [
+      7.0,
+      62.0,
+      40.0
+    ]
+  }
+}

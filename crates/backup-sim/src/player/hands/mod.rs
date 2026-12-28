@@ -6,6 +6,7 @@ mod magazines;
 #[cfg(test)]
 pub(super) mod range;
 pub mod room;
+mod striking;
 mod weapon;
 mod written;
 
@@ -13,9 +14,11 @@ use crate::character::Stats;
 use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
+use striking::Strength;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
+pub(crate) use striking::Strike;
 pub use weapon::{Again, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
@@ -111,6 +114,13 @@ pub struct Hands {
     waiting: bool,
     /// The same for a short press of the key to reload.
     tapped: bool,
+    /// The same for a press of the key to strike.
+    wound_up: bool,
+    /// How they can strike now, and whether the strike that has begun lacks breath.
+    strength: Strength,
+    is_weak: bool,
+    /// How many ways the sight is still to be set on, or back.
+    turning: i8,
     /// Shots of a burst that are still to come from the last pull.
     burst: u8,
     /// The last shot pushed the trigger forward again, and it is still being pulled.
@@ -138,6 +148,7 @@ struct Pressed {
     chamber: bool,
     adjust: bool,
     fold: bool,
+    strike: bool,
 }
 
 /// A shot that has just been fired: what the raid needs to work out where it went.
@@ -212,6 +223,10 @@ impl Hands {
             burst: 0,
             pushed: false,
             tapped: false,
+            wound_up: false,
+            strength: Strength::default(),
+            is_weak: false,
+            turning: 0,
             held: 0,
             settling: 0,
             cooling: 0,
@@ -452,6 +467,10 @@ impl Hands {
             burst,
             pushed,
             tapped,
+            wound_up,
+            strength,
+            is_weak,
+            turning,
             held,
             settling,
             cooling,
@@ -467,6 +486,7 @@ impl Hands {
             chamber,
             adjust,
             fold,
+            strike,
         } = before;
         let weapons = weapons
             .iter()
@@ -488,7 +508,9 @@ impl Hands {
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
-        let looks = [look_over, count, chamber, adjust, fold];
+        let looks = [
+            look_over, count, chamber, adjust, fold, strike, wound_up, is_weak,
+        ];
         let looks = looks
             .into_iter()
             .zip(0..)
@@ -497,6 +519,7 @@ impl Hands {
             .map(|is| u32::from(*is))
             .into_iter()
             .chain([looks.sum()])
+            .chain([*strength as u32, i32::from(*turning) as u32])
             .chain([u32::from(*out), u32::from(*burst), *shots])
             .chain([*raised, *lowered, *crowded, *returning, *aimed, *held].map(u32::from))
             .chain([*settling, *cooling, *recovering].map(u32::from))

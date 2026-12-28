@@ -1,0 +1,9 @@
+{
+  "id": "add_choke_adapter",
+  "name": "ADD choke adapter",
+  "description": "Goes on the barrel, and takes everybody else's chokes.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "add_choke_adapter.vox",
+  "changes": {"raise_ms": 1.01}
+}

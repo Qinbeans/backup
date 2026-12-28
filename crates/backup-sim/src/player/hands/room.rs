@@ -57,8 +57,10 @@ impl Hands {
     /// Go on by one step to where the gun fits, with so many metres from the eye to what is
     /// straight ahead.
     pub(crate) fn fit_into(&mut self, room: f32) {
-        // Both hands are busy with it otherwise, and that already lifts the muzzle.
-        let weapon = self.weapon(self.out).filter(|_| !self.is_aside());
+        // Both hands are busy with it otherwise, and that already lifts the muzzle. A strike
+        // goes ahead, and has to stay out of walls too.
+        let aside = self.is_aside() && !self.is_striking();
+        let weapon = self.weapon(self.out).filter(|_| !aside);
         let wanted = weapon.map_or(0, |weapon| {
             let over = metres(weapon.grip) + metres(weapon.barrel) + GAP - room;
             let mut steps = 0..STEPS;
@@ -67,7 +69,7 @@ impl Hands {
                 _ => steps.find(|n| weapon.saves(*n) >= over).unwrap_or(STEPS),
             }
         });
-        self.returning = match self.is_aside() {
+        self.returning = match aside {
             true => RETURNS,
             false => self.returning.saturating_sub(1),
         };

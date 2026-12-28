@@ -19,6 +19,8 @@ use crate::storage::stash::Locker;
 const EMPTY: Color = Color::rgb(24, 32, 27);
 const GRID: Color = Color::rgb(52, 64, 54);
 const WORDS: Color = Color::rgb(104, 118, 98);
+/// A place that is not there with what is on the gun now.
+const FAINT: Color = Color::rgb(50, 60, 50);
 const LIGHT: Color = Color::rgb(232, 232, 212);
 const FITS: Color = Color::rgb(64, 156, 72);
 const REFUSED: Color = Color::rgb(178, 40, 28);
@@ -210,8 +212,8 @@ impl View {
         let area = match subject {
             Subject::Thing(id) if locker.unknown.contains(&id) => None,
             Subject::Thing(id) => locker.stash.get(id).and_then(|packed| {
-                let (item, all) = (&packed.item, &locker.catalogue);
-                layout::area(item, packed.place, drag.seen(), all)
+                let (stash, all) = (&locker.stash, &locker.catalogue);
+                layout::area(id, packed.place, drag.seen(), stash, all)
             }),
             Subject::Place(gun, at) => mount_on(locker, gun, at),
         };
@@ -260,9 +262,9 @@ impl View {
         }));
         let held = drag.held;
         for (id, packed) in locker.stash.things() {
-            let (item, seen) = (&packed.item, drag.seen());
-            let area = layout::area(item, packed.place, seen, &locker.catalogue);
-            let whole = layout::whole(item, packed.place, seen, &locker.catalogue);
+            let (stash, seen) = (&locker.stash, drag.seen());
+            let area = layout::area(id, packed.place, seen, stash, &locker.catalogue);
+            let whole = layout::whole(id, packed.place, seen, stash, &locker.catalogue);
             let Some((area, whole)) = area.zip(whole) else {
                 continue;
             };
@@ -324,8 +326,9 @@ impl View {
             // Over the pictures, or one would hide that something is in the way.
             match target {
                 Target::Place(place) => {
-                    let (item, catalogue) = (&packed.item, &locker.catalogue);
-                    if let Some(area) = layout::area(item, place, drag.seen(), catalogue) {
+                    let (stash, catalogue) = (&locker.stash, &locker.catalogue);
+                    if let Some(area) = layout::area(held.id, place, drag.seen(), stash, catalogue)
+                    {
                         self.held.fill(within(area, place, drag.top, locker), color);
                     }
                 }
@@ -338,7 +341,7 @@ impl View {
                 }
             }
         }
-        let Some(size) = locker.catalogue.size(&packed.item) else {
+        let Some(size) = locker.stash.size(held.id, &locker.catalogue) else {
             return words;
         };
         let size = size.turned(held.turned);
@@ -408,7 +411,10 @@ impl View {
         for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
             let area = layout::place_on(&mount.name, at);
             self.draw(grown(area, 1.0), GRID, "", GRID);
-            let (color, ink) = if mount.is_needed {
+            let (color, ink) = if !locker.stash.has_place(gun, at, &locker.catalogue) {
+                // Only something else brings it.
+                (EMPTY, FAINT)
+            } else if mount.is_needed {
                 (NEEDED, REFUSAL)
             } else {
                 (EMPTY, WORDS)
@@ -498,7 +504,7 @@ fn covered(locker: &Locker, id: Id, top: u8) -> Option<Area> {
         selected: None,
         top,
     };
-    layout::area(&packed.item, packed.place, seen, &locker.catalogue)
+    layout::area(id, packed.place, seen, &locker.stash, &locker.catalogue)
 }
 
 /// Where a place on a gun is.
@@ -588,6 +594,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::HoldsOther => "Take off what is on it first".into(),
             Refusal::OtherCalibre => "It is for another calibre".into(),
             Refusal::DoesNotFold => "Its stock does not fold".into(),
+            Refusal::TooLong => "No room for a gun that long there".into(),
             Refusal::LoadedWithOther => "Other calibre: take the magazine out first".into(),
             Refusal::Unknown => return None,
         };
@@ -737,9 +744,9 @@ mod tests {
 
     #[test]
     fn there_are_boxes_for_a_full_stash() {
-        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 12 on a gun
+        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 18 on a gun
         // with their edges and what is under them, and the lines of two grids.
-        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 12) + 26 + 13) };
+        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 18) + 26 + 13) };
         let catalogue = placeholders::catalogue().unwrap();
         for kind in placeholders::weapons().chain(["placeholder:backpack"]) {
             let kind = catalogue.kind(&catalogue.new_item(kind)).unwrap();
@@ -757,11 +764,12 @@ mod tests {
         let named = |kind: &str| {
             let kind = format!("placeholder:{kind}");
             let mut things = locker.stash.things();
-            let (_, packed) = things.find(|(_, p)| p.item.kind == kind).unwrap();
+            let (id, packed) = things.find(|(_, p)| p.item.kind == kind).unwrap();
             let area = layout::area(
-                &packed.item,
+                id,
                 packed.place,
                 Seen::default(),
+                &locker.stash,
                 &locker.catalogue,
             )
             .unwrap();

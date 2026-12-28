@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use backup_sim::STEP;
 use backup_sim::player::{Fullness, Magazine, Stage};
-use backup_sim::protocol::{Event, Why};
+use backup_sim::protocol::{Event, Harm, Why};
 
 use crate::content::words;
 
@@ -55,6 +55,11 @@ impl Effects {
                 self.landed = (LANDING, (speed / HARD).min(1.0));
             }
             Event::DryFired => self.nudged = (NUDGING, -0.3),
+            // The gun meets something.
+            Event::Knocked { .. }
+            | Event::Wounded {
+                how: Harm::Blow, ..
+            } => self.nudged = (NUDGING, 1.0),
             Event::Handled { stage } => match stage {
                 Stage::MagazineIn => self.nudged = (NUDGING, 1.0),
                 Stage::SlideForward => self.nudged = (NUDGING, -1.0),
@@ -66,7 +71,8 @@ impl Effects {
                 | Stage::Count
                 | Stage::Chamber
                 | Stage::Adjust
-                | Stage::Fold => {}
+                | Stage::Fold
+                | Stage::Strike => {}
             },
             Event::Checked { magazine } => self.say(match magazine {
                 None => "No magazine",
@@ -105,6 +111,7 @@ impl Effects {
                     Why::NoShells => "No shells",
                     Why::NothingToSet => "Nothing to set on this sight",
                     Why::NothingToFold => "This stock does not fold",
+                    Why::Lying => "Not while lying down",
                 })
             }
             // Only the drawn gun knows what its sight has: the scene says it.
@@ -132,6 +139,7 @@ impl Effects {
             | Event::FriendlyFire { .. }
             | Event::Hurt { .. }
             | Event::Escaped
+            | Event::Swung
             | Event::Footstep { .. }
             | Event::Jumped
             | Event::Bumped { .. }

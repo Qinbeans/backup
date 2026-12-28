@@ -16,6 +16,8 @@ const RETURNS: u16 = 600;
 const RESTS: u8 = 40;
 /// Out of breath, one cannot sprint again before there is this part of it.
 const ENOUGH: u16 = 4;
+/// How much of their weight has to be on their feet to strike.
+const UP: f32 = 0.5;
 
 /// How somebody moves beside walking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +59,7 @@ impl Running {
         f32::from(self.breath) / f32::from(self.full)
     }
 
-    fn uses(&mut self, breath: u16) {
+    pub(crate) fn uses(&mut self, breath: u16) {
         self.breath = self.breath.saturating_sub(breath);
         self.rests = RESTS;
         self.is_out |= self.breath == 0;
@@ -122,6 +124,12 @@ impl Player {
         self.hands.lower(self.running.sprints);
         jumps
     }
+
+    /// Know how they could strike now.
+    pub(crate) fn gather_strength(&mut self) {
+        let lies = self.on_feet() < UP;
+        self.hands.feel(self.running.breath, lies);
+    }
 }
 
 #[cfg(test)]
@@ -157,7 +165,9 @@ mod tests {
         count: false,
         chamber: false,
         adjust: false,
+        turn: 0,
         fold: false,
+        strike: false,
         weapon: 0,
     };
 

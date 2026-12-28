@@ -46,7 +46,9 @@ unless you put things on other keys:
 | Right mouse button | hold to aim |
 | R | tap to reload, hold to check how much is loaded |
 | B | turn the fire selector to its next position: safe, semi, pump, auto or a burst, whatever the gun has |
-| V | set the sight: brighter or dimmer, its ring on or off, or the zoom of a scope |
+| V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath |
+| X | set the sight: the next zoom of a scope, or how bright its dot is or whether it has its ring |
+| Wheel | while aiming: up for a closer zoom or a brighter dot, down for the opposite |
 | T | look the gun over |
 | Control and R | count what is in the magazine or the tube. It takes longer than holding R |
 | Control and T | open the gun a little and see which kind of round is in the chamber |
@@ -65,13 +67,14 @@ unless you put things on other keys:
 | Drag, right drag, wheel | while looking at something closely: turn it, move it, and get closer |
 | Escape | menu |
 
-Aiming, firing, reloading or changing weapons breaks off a look or a check. When a gun does
+Aiming, firing, striking, reloading or changing weapons breaks off a look or a check. When a gun does
 nothing, the corner of the screen says why. The view tilts when you lean, which **Lean tilt**
 in the settings turns off.
 
 **Keys**, in the settings, changes the keys and mouse buttons of a raid. Choose something and press the new
 one, alone or with Control. If something else had it, the two change places. Delete brings the usual key
-back, and **Usual keys** all of them. Menus keep theirs, and Escape always opens the menu.
+back, and **Usual keys** all of them. Settings from before there was melee get V for it and X for the
+sight, unless you had put something else there: what you chose stays where it is. Menus keep theirs, and Escape always opens the menu.
 
 The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that
 from the next start on: 60, 120, 144, 165, 240 or none.

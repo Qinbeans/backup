@@ -21,7 +21,8 @@
   "check_ms": 1400,
   "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.15, "raise_ms": 280, "draw_ms": 620, "stow_ms": 450},
   "places": {
-    "sight": ["core:smg9_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:maelstrom_hit_eagle"],
+    "sight": ["core:smg9_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "barrel": ["core:smg9_barrel", "core:long_pipe", "core:stub_pipe"],
     "muzzle": ["core:hush_can"],
     "handguard": ["core:smg9_handguard", "core:long_shroud", "core:short_shroud"],

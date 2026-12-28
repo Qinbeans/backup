@@ -296,25 +296,9 @@ maelstrom_hughie.put(cross(3.2, (9, 14), 30, 70), PART).paint(cross(1.4, (13, 14
 for y in (22, 26):
     maelstrom_hughie.put(block((-3, 3), (y, y + 2), (74, 75)), RUBBER_LIGHT)
 
-maelstrom_hit_eagle = Part("maelstrom_hit_eagle", "sight", SIGHT, aim=(0, 12, 86))
-for y in (28, 62):                                                    # rings on one mount
-    maelstrom_hit_eagle.put(block((-7, 7), (y, y + 9), (72, 95)) & ((X ** 2 + (Z - 86) ** 2) < 90), PART)
-    maelstrom_hit_eagle.put(cross(1.3, (6, 9), y + 4.5, 86), STEEL)
-maelstrom_hit_eagle.put(box(6, (24, 76), (63, 67)), PART).put(box(4, (24, 76), (62, 65)), 0)
-maelstrom_hit_eagle.put(box(5, (27, 72), (67, 76)), PART).put((abs(X) < 6) & (Y > 40) & (Y < 60) & (Z > 67) & (Z < 76), 0)
-maelstrom_hit_eagle.put(tube(6, (8, 106), 86), POLY).put(tube(8.6, (0, 20), 86), POLY).put(tube(9, (0, 4), 86), RUBBER)
-maelstrom_hit_eagle.put(tube(7.4, (92, 107), 86), POLY).put(tube(8.4, (20, 27), 86), RUBBER_LIGHT)                         # the zoom ring
-maelstrom_hit_eagle.paint(tube(9, (20, 27), 86) & (np.sin(12 * np.arctan2(Z - 86, X + 0.0)) > 0.3), GROOVE)
-maelstrom_hit_eagle.put(block((-15, -7), (21, 25), (84, 88)), PART).paint((X < -13) & (Z > 80), RED)                        # its lever
-maelstrom_hit_eagle.put((X ** 2 + (Y - 50) ** 2 < 34) & (Z > 86) & (Z < 98), PART).paint((X ** 2 + (Y - 50) ** 2 > 22) & (Z > 94), EDGE)
-maelstrom_hit_eagle.put(cross(5, (6, 13), 50, 86), PART).put(cross(4.4, (-12, -5), 50, 86), PART)
-maelstrom_hit_eagle.paint(cross(1.4, (12, 13), 50, 86), GOLD).paint((X ** 2 + (Y - 50) ** 2 < 3) & (Z > 97), GOLD)
-maelstrom_hit_eagle.put(tube(6.6, (104, 107), 86), 0).put(tube(6.6, (103, 104), 86), LENS_DARK)
-maelstrom_hit_eagle.put(tube(7, (-1, 3), 86), 0).put(tube(7, (2, 3), 86), GROOVE)
-
 PARTS = [long_shroud, short_shroud, long_pipe, stub_pipe, hush_can, cheeky_stock, trombone_stock, hoagie_grip, skinny_grip,
          timmy_trigger, dtt, big_mouth_funnel, slanted_foregrip, finger_stop, shurfire_torch, lazer_box, eyeotek_holo, maelstrom_sparq,
-         maelstrom_venim, maelstrom_hughie, maelstrom_hit_eagle]
+         maelstrom_venim, maelstrom_hughie]
 
 if __name__ == "__main__":
     for part in PARTS:

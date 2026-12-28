@@ -165,20 +165,30 @@ Its party trick is real: twist the ring at the end of the pump, and it changes b
 semi-automatic. Weak shells can jam it in semi-automatic, and pump clears it. In the game, B does the twist, and
 nothing jams yet.
 
-Made: what it comes with, and the parts it shares with other guns. The table after it is still a proposal.
+Made, with sources in [research/2026-12-27-shotgun-parts.md](research/2026-12-27-shotgun-parts.md). The table
+after it is still a proposal. The first part in a place is what the gun comes with.
 
 | Place | Part | Effect | Weight |
 | --- | --- | --- | --- |
 | Barrel | Bernard barrel | Needed | 900 g |
+| | Bernard choke barrel | Brings the place Choke | 960 g |
+| Choke | Choke artist | Shot stays together: two thirds as wide | 60 g |
+| | Loose cannon | Shot spreads half as wide again, and kicks a little less | 50 g |
+| | Silentco salvage | Heard half as far, hardly any flash, kicks less. Much slower to raise, and a tile longer | 880 g |
+| Tube | Bernard long tube | 2 more shells. Steel: kicks a little less, slower to raise | 230 g |
+| | Tony tube | 3 more shells. Slower still | 170 g |
 | Pump | Bernard pump | Needed | 220 g |
+| | Tony slots | Brings the places Left (torch), Right (laser) and Under (foregrip, finger stop) | 240 g |
 | Grip | Bernard grip, or the rubber or slim grip of the submachine gun | Needed | 130 g |
 | Trigger | Bernard trigger | Needed | 60 g |
 | Stock | Bernard stock | Without one: raised faster, kicks much more | 480 g |
+| | Slide whistle stock | Raised faster, kicks a little more | 430 g |
+| | Hula hoop stock | Folds over the top, and is a tile shorter then. One aims through it, and it kicks | 560 g |
 | Sight | Bernard sight, red dot or tube dot | As on the submachine gun | 30 g |
 | Side | Shell holder | Quicker reloads | 120 g |
 
 The gun without them weighs 1,480 g. The holo sight and the cheek rest do not fit it yet: its sights are so
-low that the cheek rest comes too near to the eye.
+low that the cheek rest comes too near to the eye. Scopes do not fit it either.
 
 | Place | Parts | What the second one does |
 | --- | --- | --- |
@@ -206,20 +216,31 @@ low that the cheek rest comes too near to the eye.
 
 Hardly anybody makes parts for the real one, so most of these are versions the factory made.
 
-Made: what it comes with. The table after it is still a proposal.
+Made, with sources in [research/2026-12-27-shotgun-parts.md](research/2026-12-27-shotgun-parts.md). The table
+after it is still a proposal. The first part in a place is what the gun comes with.
 
 | Place | Part | Effect | Weight |
 | --- | --- | --- | --- |
 | Barrel | ADD barrel | Needed. The shield has to come off first | 950 g |
+| Muzzle | ADD choke adapter | Brings the place Choke, for the same things as on the Bernard | 110 g |
+| | ADD duck bill | Shot spreads wide and flat: 2.6 times as wide, two thirds as high | 190 g |
+| Tube | Carbon copy tube | 1 more shell, for next to no weight | 80 g |
+| | ADD long tube | 2 more shells, the factory's most. Kicks a little less, slower to raise | 240 g |
 | Shield | ADD shield | Without one: raised faster, less steady from the hip | 180 g |
 | Pump | ADD pump | Needed | 350 g |
+| | Swiss pump (*invented*) | Brings the places Left, Right and Under | 380 g |
 | Grip | ADD grip, with the trigger guard | Needed. The trigger has to come off first | 400 g |
 | Trigger | ADD trigger | Needed | 60 g |
-| Stock | ADD stock | Without one: raised faster, kicks more | 520 g |
+| Rail | Bee square rail | Brings the place Sight, for every dot, and for scopes on a mount | 90 g |
+| | Tall order rail (*invented*) | The same, but higher: raised faster, kicks a little more | 160 g |
+| Stock | ADD stock | Folds. Without one: raised faster, kicks more | 520 g |
+| | Lumberjack stock | Wood. The steadiest and the slowest | 780 g |
+| | ADD fixed stock | Steady, a little less so | 610 g |
+| | Bare bones stock | Hardly slower than the folding one | 420 g |
 | Side | Shell holder | Quicker reloads | 120 g |
 
-The gun without them weighs 1,740 g. Its rear sight is part of it. On semi the pump is locked a little
-further ahead, as on the real one.
+The gun without them weighs 1,740 g. Its rear sight is part of it, and is seen along or through both rails. The
+stocks that do not fold make it a tile longer. On semi the pump is locked a little further ahead, as on the real one.
 
 | Place | Parts | What the second one does |
 | --- | --- | --- |
@@ -353,6 +374,19 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
 - **Changed on purpose:** barrels are swapped by hand, which owners of the first JAKL are not meant to do. Else there would be
   no second calibre.
 - **The HYNA's own stock folds** to the side. The one with a cheek rest does not.
+
+## Scopes
+
+A scope is two parts: a mount goes to the place Sight and brings the place Scope. They fit the submachine gun, the
+rifles, the Saba, and the ADD on a rail.
+
+| Place | Part | Effect | Weight |
+| --- | --- | --- | --- |
+| Sight | Scalawag leap | Quick: raised a little faster | 150 g |
+| | Bodger mount | Steady: calmer aim, raised a little slower | 200 g |
+| | Nosebleed mount | High: raised faster, less steady from the hip | 180 g |
+| Scope | Maelstrom hit eagle | 1x, 3x, 6x | 370 g |
+| | Maelstrom rasor | 1x, 2x, 4x, 6x. Steadier, heavier and slower | 610 g |
 
 ## The satisfying ones
 

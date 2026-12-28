@@ -261,7 +261,8 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     // What is in it now, or else what it usually fires.
     let loaded = magazine.map_or(rules.magazine.round, |magazine| magazine.round);
     let round = rules.round(loaded);
-    let off = degrees(rules.spread[1]) + degrees(round.pattern);
+    let [aside, up] = round.pattern;
+    let off = degrees(rules.spread[1]) + degrees(aside.max(up));
     let range = BODY / off.max(0.01).to_radians().tan();
     let positions = rules.selector.iter().flatten();
     let by_itself = positions
@@ -319,7 +320,9 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         numbers.push(number("Held on semi", format!("{rate:.0} a min")));
     }
     if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+        let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
+        numbers.push(number(what, value));
     }
     Ok(Details {
         name: weapon.name,
@@ -341,7 +344,7 @@ fn of_round(ammo: &Ammo) -> [Number; 5] {
         number("Speed", format!("{} m/s", ammo.speed)),
         // From where the sights point, which is where it goes at 50 metres.
         number(
-            "Drop at 100 m",
+            "Drop 100 m",
             format!("{:.0} cm", -100.0 * above_line(ammo.speed, 100.0)),
         ),
         number(
@@ -488,14 +491,13 @@ fn protects(
 
 /// What there is to choose a sight by.
 fn sees(dot: &Dot) -> Vec<Number> {
-    let mut numbers = vec![number("Dot", dot.size())];
-    if dot.is_scope() {
-        let steps: Vec<_> = dot.zoom.iter().map(f32::to_string).collect();
-        numbers.push(number("Zoom", format!("{}x", steps.join(", "))));
-    } else if let Some(switches) = dot.switches() {
-        numbers.push(number("V changes", switches));
-    }
-    numbers
+    let (what, value) = dot.zooms();
+    let what = match dot.switches() {
+        Some("brightness") => "Does not zoom, but dims",
+        Some("ring") => "Does not zoom, ring on/off",
+        _ => what,
+    };
+    vec![number("Dot", dot.size()), number(what, value)]
 }
 
 /// What a trigger that is pushed forward again does while it is held on semi.
@@ -560,6 +562,25 @@ fn plain(item: Item) -> Result<Details> {
         let only: Vec<_> = item.calibres.iter().map(|c| calibre_name(c)).collect();
         numbers.push(number("Only for", only.join(", ")));
     }
+    if item.more_shells > 0 {
+        numbers.push(Number {
+            tone: Tone::Better,
+            ..number("Shells", format!("+{}", item.more_shells))
+        });
+    }
+    if item.longer > 0 {
+        numbers.push(Number {
+            tone: Tone::Worse,
+            ..number("Gun is longer", format!("+{} tile", item.longer))
+        });
+    }
+    if item.changes.flat > 1.0 {
+        let flat = item.changes.flat;
+        numbers.push(number(
+            "Shot spreads",
+            format!("{flat:.0} x as wide as high"),
+        ));
+    }
     numbers.extend(changed(&item.changes));
     Ok(Details {
         name: item.name,
@@ -583,6 +604,7 @@ fn changed(changes: &Changes) -> impl Iterator<Item = Number> {
         ("Magazine in", changes.magazine_ms),
         ("Bolt home", changes.slide_ms),
         ("Shell in", changes.shell_ms),
+        ("Pellet spread", changes.pattern),
         ("Noise", changes.loud),
         ("Flash", changes.flash),
     ];
