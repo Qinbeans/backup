@@ -333,6 +333,7 @@ mod tests {
                 ("core:g9_magazine", "core:9mm"),
                 ("core:smg9_magazine", "core:9mm"),
                 ("core:saba_magazine", "core:00_buck"),
+                ("core:stanag_magazine", "core:5_56"),
             ],
             shells: vec!["core:00_buck"],
             armour: Vec::new(),
@@ -497,7 +498,9 @@ mod tests {
                 90,
             ),
         ];
-        let guns = ["g9", "smg9", "bernard", "add", "saba"];
+        let guns = [
+            "g9", "smg9", "bernard", "add", "saba", "novacain", "giselle", "mk4", "mk16",
+        ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
             let folder = |name| match name {
@@ -505,6 +508,10 @@ mod tests {
                 "smg9" => "weapons/smg9",
                 "bernard" => "weapons/bernard",
                 "add" => "weapons/add",
+                "novacain" => "weapons/novacain",
+                "giselle" => "weapons/giselle",
+                "mk4" => "weapons/mk4",
+                "mk16" => "weapons/mk16",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);
