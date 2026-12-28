@@ -4,6 +4,7 @@ use super::boxes::{Area, Boxes};
 use super::pages::{LEFT, LINE, Pages, SLIDER, VALUES};
 use super::screens::{Row, Screen};
 use crate::config::constants::PICTURE_HEIGHT;
+use crate::config::release;
 use crate::config::settings::Settings;
 
 const PLAIN: Color = Color::rgb(208, 214, 188);
@@ -143,6 +144,10 @@ impl Writing {
                 None => settings.keys.fill(line),
             };
             self.write(&line, left, pages.line_top(i), SMALL, color);
+        }
+        if pages.screen() == Screen::Title {
+            let foot = PICTURE_HEIGHT as f32 - 20.0;
+            self.write(release::title(), left, foot, SMALL, DIM);
         }
         for (i, row) in page.rows.iter().enumerate() {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;

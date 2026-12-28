@@ -1,0 +1,45 @@
+name: Windows
+
+# Tests the game on Windows, and keeps a build of it to download from the page of the run.
+# The tests that open windows are left out: these machines have no graphics card.
+#
+# Releases are built by release.yml, which does not run the tests here. Minutes on Windows count
+# double, so this only runs when somebody asks for it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # Or the backtraces in crash reports miss most of the game's own functions.
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build
+        run: cargo build --release --locked
+
+      # Also as a release, so that the engine is built only once.
+      - name: Test
+        run: cargo test --release --locked
+
+      - name: Package
+        run: ./tools/package-windows.ps1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backup-windows-x86_64
+          path: target/backup-*-windows-x86_64
+          if-no-files-found: error
+          retention-days: 7

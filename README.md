@@ -15,10 +15,12 @@ waves. After each a way out opens. Take it, or see who comes when you stay.
 
 ## Development
 
-Linux only. You need:
+On Linux or Windows. You need:
 
 - Rust 1.85 or newer
-- CMake, a C++17 compiler, and the X11 or Wayland development packages, for the engine
+- for the engine, on Linux: CMake, a C++17 compiler, and the X11 or Wayland development packages
+- for the engine, on Windows: Git, and Visual Studio or its Build Tools, with "Desktop
+  development with C++"
 
 Cargo fetches the engine, [beam](https://github.com/Qinbeans/beam), by itself.
 
@@ -113,7 +115,19 @@ to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:lef
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
 `~/.config/backup/`, and the stash and the character
-in `~/.local/share/backup/`. `--experience 700` starts as somebody with that much, who is not saved.
+in `~/.local/share/backup/`; on Windows in `%APPDATA%\backup` and `%LOCALAPPDATA%\backup`. `--experience 700` starts as somebody with that much, who is not saved.
+
+### A build for Windows
+
+On GitHub, choose **Actions**, **Windows**, then **Run workflow**. The game is then at the bottom of
+the page of that run, under **Artifacts**: unpack it and start `backup.exe`. It only runs when it is
+started by hand. To make the same yourself, on Windows, in PowerShell and with Python installed:
+
+```powershell
+$env:CARGO_PROFILE_RELEASE_DEBUG = 'line-tables-only'   # for the backtraces in crash reports
+cargo build --release
+./tools/package-windows.ps1   # makes target/packages/backup-VERSION-windows-x86_64.zip
+```
 
 ## Plans
 

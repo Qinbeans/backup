@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+GenericName=First-person shooter
+Comment=A small extraction shooter, built from voxels
+Exec=backup
+Icon=backup
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=shooter;fps;voxel;raid;

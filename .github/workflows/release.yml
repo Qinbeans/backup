@@ -1,0 +1,142 @@
+# Builds the packages of the version in the root Cargo.toml, for Linux and Windows, and leaves them
+# as a draft release that only we see until it is published. Started by hand only: Actions, Release,
+# Run workflow. See docs/RELEASES.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look whether this version can be released
+        id: version
+        run: |
+          version=$(tools/release/version.sh)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || found=$?
+          case $found in
+            0) echo "::error::v$version exists already: raise the version in Cargo.toml"; exit 1 ;;
+            2) ;;
+            *) exit "$found" ;;
+          esac
+          notes=docs/releases/$version.md
+          test -f "$notes" || { echo "::error::$notes is missing"; exit 1; }
+          if grep -q 'TO BE CHECKED' "$notes"; then
+            echo "::warning::$notes still has something in it that is to be checked"
+          fi
+      - name: Run the fast tests
+        run: tools/release/build.sh test
+      - name: Build and pack
+        run: tools/release/build.sh
+      - name: Add the notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: cp "docs/releases/$VERSION.md" target/packages/notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-linux
+          path: target/packages/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Minutes on Windows count double, so this waits until the one for Linux has worked, builds only
+  # once, and runs no tests: windows.yml does.
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      # A release is played alone. No address at all means the same.
+      BACKUP_SERVER: ""
+      # Or the backtraces in crash reports miss most of the game's own functions.
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      VERSION: ${{ needs.linux.outputs.version }}
+    steps:
+      # The same files as on Linux.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - name: Take the same Rust as for Linux
+        run: |
+          $found = Select-String '--default-toolchain (\S+)' tools/release/Containerfile
+          $rust = $found.Matches[0].Groups[1].Value
+          rustup toolchain install $rust --profile minimal --no-self-update
+          rustup default $rust
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release --locked --bin backup
+      - run: ./tools/package-windows.ps1
+      # These machines have no graphics card, so it cannot open a window.
+      - name: Start it from the archive
+        run: |
+          $name = "backup-$env:VERSION-windows-x86_64"
+          Expand-Archive "target/packages/$name.zip" "$env:RUNNER_TEMP/try"
+          $game = "$env:RUNNER_TEMP/try/$name/backup.exe"
+          # To list the maps that there are, it has to find and read its pack.
+          $maps = (& $game --map nowhere 2>&1) -join ' '
+          if ($maps -notmatch 'factory') { throw "it does not find its pack: $maps" }
+          $title = & $game --version
+          if ($LASTEXITCODE -or "$title" -notlike "backup $env:VERSION*") { throw "it says: $title" }
+          Write-Output $title
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-windows
+          path: target/packages/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # By itself, as it is the only one that may write, and it runs nothing that was built. If the one
+  # for Windows has failed, the draft has the others, and says so.
+  draft:
+    needs: [linux, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+      - name: Make the draft. The tag comes when it is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.linux.outputs.version }}
+          WINDOWS: ${{ needs.windows.result }}
+        run: |
+          cd packages
+          sha256sum -c SHA256SUMS
+          # Drafts have no tag yet, so the first job cannot see them.
+          drafts=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if grep -qxF "v$VERSION" <<<"$drafts"; then
+            echo "::error::there is a release or a draft for v$VERSION already"
+            exit 1
+          fi
+          files=("backup-$VERSION-linux-x86_64.tar.zst" "backup-$VERSION-1.x86_64.rpm")
+          if [ "$WINDOWS" = success ]; then
+            files+=("backup-$VERSION-windows-x86_64.zip")
+          else
+            printf '> **The archive for Windows is missing:** building it has failed.\n\n' |
+              cat - notes.md >with-warning.md
+            mv with-warning.md notes.md
+            echo "::warning::the draft has no archive for Windows"
+          fi
+          sha256sum -- "${files[@]}" >SHA256SUMS
+          gh release create "v$VERSION" "${files[@]}" SHA256SUMS --draft \
+            --target "$GITHUB_SHA" --title "$(cat title)" --notes-file notes.md

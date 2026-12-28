@@ -7,7 +7,7 @@ use anyhow::{Result, ensure};
 use clap::{Parser, ValueEnum};
 use uuid::Uuid;
 
-use crate::config::paths;
+use crate::config::{paths, release};
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
@@ -23,7 +23,7 @@ use crate::{logging, menus, render};
 
 /// Backup: a small first-person extraction shooter.
 #[derive(Debug, Parser)]
-#[command(version)]
+#[command(version = release::title())]
 pub struct Cli {
     /// Close after this many frames
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]

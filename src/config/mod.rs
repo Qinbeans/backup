@@ -6,5 +6,6 @@ pub mod constants;
 #[cfg(feature = "window")]
 pub mod keys;
 pub mod paths;
+pub mod release;
 #[cfg(feature = "window")]
 pub mod settings;

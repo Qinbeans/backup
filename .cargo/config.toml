@@ -1,0 +1,15 @@
+# For building on Windows. The engine's build script leaves out what CMake usually passes to
+# the compiler, and these make up for that:
+#
+# - NOGDI and NOUSER: windows.h and raylib.h each have a Rectangle, a CloseWindow and a
+#   ShowCursor. These leave out those of Windows, which the engine's C++ does not use. Not for
+#   C: GLFW needs them.
+# - EHsc: exceptions unwind.
+# - O2: raylib is optimized. The compiler reads CL by itself; from CXXFLAGS, the cmake crate
+#   would drop it.
+[env]
+CXXFLAGS_x86_64_pc_windows_msvc = "/DNOGDI /DNOUSER /EHsc"
+CL = "/O2"
+# Without NASM, which few computers have, one library takes what comes with it instead. Only looked
+# at on Windows.
+AWS_LC_SYS_PREBUILT_NASM = "1"
