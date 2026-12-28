@@ -1,5 +1,5 @@
 {
-  "_": "After a PSA JAKL with a 13.7 inch barrel, on the lower of an AR-15. It is only sold as semi-automatic. The long piston kicks more like an AK, the muzzle is heavy, and the bolt catch is hard to reach.",
+  "_": "A 13.7 inch barrel, on the lower of an AR-15. It is only sold as semi-automatic. The long piston kicks more like an AK, the muzzle is heavy, and the bolt catch is hard to reach.",
   "extends": "core:dna_base",
   "id": "hyna",
   "name": "HYNA",

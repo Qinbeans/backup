@@ -1,5 +1,5 @@
 {
-  "_": "After a PSA Olcan with a 14.5 inch barrel: the HYNA's upper half in a bullpup. Only sold as semi-automatic. Heavy, but its weight is at the shoulder, so it comes up quickly. No trigger of an AR-15 goes in it, and its magazine is hard to reach.",
+  "_": "A 14.5 inch barrel, and the HYNA's upper half in a bullpup. Only sold as semi-automatic. Heavy, but its weight is at the shoulder, so it comes up quickly. No trigger of an AR-15 goes in it, and its magazine is hard to reach.",
   "extends": "core:dna_base",
   "id": "canis",
   "name": "Canis",
