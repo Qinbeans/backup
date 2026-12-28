@@ -89,6 +89,9 @@ pub struct Cli {
     /// everything, it is a beginner without this
     #[arg(long, value_name = "N")]
     experience: Option<u32>,
+    /// Go to the main menu at once, with Messages open
+    #[arg(long)]
+    messages: bool,
     /// The launcher does this: signing in is up to it, and it is asked on the standard output and
     /// answers on the standard input
     #[arg(long, hide = true)]
@@ -227,6 +230,15 @@ fn start(text: &str) -> Result<Start, String> {
 }
 
 impl Cli {
+    /// What is open at first.
+    fn opening(&self) -> Opening {
+        match self.screen {
+            // They are in the main menu, and whoever asked for them does not wait for the title.
+            Opening::Splash | Opening::Title if self.messages => Opening::Main,
+            screen => screen,
+        }
+    }
+
     fn settings(&self) -> Store {
         let mut store = Store::open();
         store.override_with(|settings| {
@@ -314,12 +326,13 @@ impl Cli {
         let pack = locker.taken_along(raid::ROOM)?;
         let menu = menus::scene::new(
             &stage,
-            &self.screen.path(settings.map.number()),
+            &self.opening().path(settings.map.number()),
             self.seed,
             locker,
         )?;
-        let paused = self.screen == Opening::Paused;
-        if paused || self.screen == Opening::Room || self.start.is_some() {
+        let opening = self.opening();
+        let paused = opening == Opening::Paused;
+        if paused || opening == Opening::Room || self.start.is_some() {
             stage.add(&menu);
             let setup = Setup {
                 mode: "none",
@@ -340,7 +353,7 @@ impl Cli {
                 script: self.act.clone(),
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
-        } else if self.screen == Opening::Splash {
+        } else if opening == Opening::Splash {
             stage.add(&menu);
             stage.show_new(&splash::new(&stage, menus::scene::NAME)?);
         } else {
@@ -399,8 +412,10 @@ mod tests {
 
     #[test]
     fn the_launcher_starts_it_with_a_flag_that_there_is() {
-        let read = Cli::parse_from(["backup", crate::online::launcher::FLAG]);
-        assert!(read.from_launcher);
+        use crate::online::launcher::{FLAG, MESSAGES};
+        let read = Cli::parse_from(["backup", MESSAGES, FLAG]);
+        assert!(read.from_launcher && read.messages);
+        assert_eq!(read.opening(), Opening::Main);
     }
 
     #[test]

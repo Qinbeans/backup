@@ -16,6 +16,8 @@ use super::messages::Session;
 
 /// The game is started with this if there is a launcher to ask.
 pub const FLAG: &str = "--from-launcher";
+/// And with this to open Messages at once.
+pub const MESSAGES: &str = "--messages";
 
 /// How long the launcher may take. It has to ask the server.
 const ANSWERS: Duration = Duration::from_secs(40);
