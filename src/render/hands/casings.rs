@@ -23,7 +23,7 @@ const CASING: [Part; 3] = [
 
 const RED: Shade = [168, 44, 30];
 /// 20 mm across and 65 long, with its brass to the right.
-const SHELL: [Part; 4] = [
+pub const SHELL: [Part; 4] = [
     ([-13, -4, -3], [6, 4, 3], RED),
     ([-13, -3, -4], [6, 3, 4], RED),
     ([6, -4, -3], [12, 4, 3], BRASS),

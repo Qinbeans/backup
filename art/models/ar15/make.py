@@ -33,7 +33,7 @@ def pieces(gun):
         "grip": (small.GRIPS[gun](), small.GRIP, {}),
         "trigger": (small.TRIGGERS[gun](), small.TRIGGER, {}),
         "bolt": (small.BOLTS[gun](), small.BOLT, {}),
-        "charging_handle": (small.HANDLES[gun](), small.HANDLE, {}),
+        "charging_handle": (small.HANDLES[gun](), small.HANDLE, small.PULL),
         "magazine": (magazine.magazine(), magazine.JOINT, dict(round=magazine.ROUND)),
         "round": (magazine.cartridge(), magazine.ROUND, {}),
     }
@@ -56,7 +56,7 @@ def main(pack):
             ("mission_thirst_stock", "stock", stocks.mission_thirst(), stocks.START),
             ("feather_bolt", "bolt", small.feather_bolt(), small.BOLT),
             ("rapture_handle", "charging_handle", small.rapture_handle(), small.HANDLE)):
-        write_part(items / name, name, solid, {place: foot})
+        write_part(items / name, name, solid, {place: foot} | (small.PULL if place == "charging_handle" else {}))
 
 
 if __name__ == "__main__":

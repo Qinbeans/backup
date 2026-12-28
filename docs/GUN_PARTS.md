@@ -220,6 +220,64 @@ not its own are those of the submachine gun.
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.
 
+## NovaCain, Giselle, Mk4 and Mk16 (rifles, roughly four AR-15s)
+
+Made. The four are receivers with the same places, and any part goes on any of them. The research is in
+[research/2026-12-27-ar15.md](research/2026-12-27-ar15.md). The Mk4 and Mk16 are by Gate.
+What the rifles come with is first in each place, and effects are compared with the Mk4's own part.
+
+| Place | Part | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- |
+| Barrel | Mk4 barrel | | 850 g | M4A1 barrel, 14.5 in |
+| | Mk16 barrel | speed +6%, kick -20%, aimed spread -12%, time to aim +20%, time to draw +15% | 1050 g | M16A4 barrel, 20 in |
+| | NovaCain barrel | speed -2%, kick -8%, aimed spread -10%, time to aim +3% | 910 g | Noveske Infidel barrel, 13.7 in, mid gas |
+| | Giselle barrel | speed +2%, kick -12%, aimed spread -10%, time to aim +5%, time to draw +4% | 920 g | Geissele barrel, 16 in, its own gas length |
+| | Faxxon stub | speed -5%, kick +10%, aimed spread +12%, time to aim -12%, time to draw -10%, noise +12%, flash +40% | 680 g | Faxon 12.5 in, fluted |
+| Handguard | Mk4 handguard | | 320 g | Rail system by KAC |
+| | Mk16 handguard | time to aim -3%, hip spread -3% | 300 g | A2 ribbed handguard. The short rails are *invented* |
+| | NovaCain handguard | aimed spread -6%, hip spread -5% | 350 g | Noveske free-floating |
+| | Giselle handguard | aimed spread -9%, time to aim +3% | 360 g | Geissele free-floating |
+| Muzzle | Gate birdcage | flash -50%, kick -3% | 60 g | A2 birdcage |
+| | NovaCain pig | flash -30%, kick -5%, time to aim +2% | 150 g | Noveske KX3, the "flaming pig" |
+| | Shurfire prong | flash -90% | 110 g | SureFire three-prong |
+| | Titanic brake | kick -28%, noise +25%, flash +30%, time to aim +3% | 130 g | SJC Titan compensator |
+| | Shurfire hush | noise -58%, flash -100%, kick -12%, time to aim +12%, time to draw +10% | 480 g | SureFire RC2 silencer |
+| Sight | Mk4 irons | | 100 g | Fixed front, rear one on the rail |
+| | Mk16 handle | aimed spread -6%, time to aim +5% | 210 g | Carrying handle with its sight |
+| | NovaCain irons | time to aim -2% | 110 g | Folding steel sights |
+| | Giselle irons | time to aim -2% | 100 g | Geissele folding sights |
+| Stock | Mk4 stock | | 210 g | Sliding M4 stock |
+| | Mk16 stock | kick -8%, time to aim +6%, time to draw +5% | 400 g | Fixed A2 stock |
+| | NovaCain stock | kick -4%, time to aim +2% | 250 g | B5 Bravo |
+| | Giselle stock | aimed spread -5%, time to aim +2% | 235 g | B5 SOPMOD |
+| | Mission thirst stock | time to aim -8%, time to draw -5%, kick +6% | 165 g | Mission First Tactical Minimalist |
+| Grip | Gate grip | | 80 g | A2 grip |
+| | NovaCain grip | time to aim -4% | 75 g | B5 Type 23 |
+| | Giselle grip | hip spread -6% | 75 g | B5, as on the Super Duty |
+| Trigger | Mk4 trigger | | 70 g | Standard, 5.5 to 8.5 lb |
+| | Mk16 trigger | aimed spread +12% | 80 g | Burst trigger, with its uneven pull (disputed) |
+| | NovaCain trigger | aimed spread -5% | 60 g | Single-stage, 5 lb |
+| | Giselle trigger | aimed spread -18% | 60 g | Geissele SSA-E X, two-stage, 3.5 lb |
+| Bolt | Gate bolt | | 330 g | Standard carrier |
+| | NovaCain bolt | time to close the bolt -7% | 330 g | Noveske. Its effect is a guess |
+| | Giselle bolt | kick -3% | 330 g | Geissele. Its effect is a guess |
+| | Feather bolt | kick -8%, time to close the bolt -7% | 235 g | Lightweight carriers |
+| Charging handle | Gate handle | | 35 g | Standard |
+| | NovaCain handle | time to close the bolt -12% | 45 g | Ambidextrous, on the Infidel |
+| | Giselle handle | time to close the bolt -15% | 45 g | Geissele, ambidextrous |
+| | Rapture handle | time to close the bolt -25% | 40 g | Radian Raptor |
+
+Also as on the submachine gun: red dot, holo and tube dot; the rubber and the slim grip; the crisp trigger;
+the torch on the left; the slanted foregrip and the finger stop below.
+
+- **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
+  quicker, and the Giselle's large bolt catch closes it quicker.
+- **No part changes how a rifle fires.** The Mk16's trigger on a Mk4 is only a worse trigger.
+- **Changed on purpose:** every receiver has the same buffer tube, handguards are a little shorter than the real ones so that
+  none hides a muzzle, and the front sight tower is cut down to the rail, with the rest of it a part of the sights.
+- **Not possible yet:** the laser box, which is made for the right side, and there is no thirteenth place for it. The stocks
+  of the submachine gun do not go over the tube. A lighter bolt is pickier in reality, but nothing jams yet.
+
 ## The satisfying ones
 
 What owners talk about most is feel and sound, so these get their own sounds and animations first:

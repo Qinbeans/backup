@@ -1,5 +1,5 @@
 {
-  "_": "After a Geissele Super Duty. Its large bolt catch makes the last step of a reload quicker.",
+  "_": "Its large bolt catch makes the last step of a reload quicker.",
   "extends": "core:rifle_base",
   "id": "giselle",
   "name": "Giselle",

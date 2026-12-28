@@ -3,6 +3,7 @@ from stocks import POLY, POLY_DARK, POLY_LIGHT, RUBBER, RUBBER_EDGE
 from voxels import *
 
 NICKEL, NICKEL_DARK = ink("#8d9094"), ink("#6a6d71")
+PULL = dict(pull=(0, -2, 91))
 GRIP, TRIGGER, BOLT, HANDLE = (0, 9, 41), (0, 35, 59), (4, 54, 81), (0, 0, 88)
 COMB = (((Y - 0.5) + (Z - 0.5)) % 4 < 1) | (((Y - 0.5) - (Z - 0.5)) % 4 < 1)
 
@@ -63,7 +64,7 @@ def feather_bolt():
 
 def handle(color, edge, wide, is_both):
     s = Solid()
-    s.put(box(2, (-3, 38), (87, 89)), STEEL_DARK)                                   # inside, until it is pulled
+    s.put(box(2, (-3, 38), (85, 89)), GREY)                                         # inside, until it is pulled
     s.put(box(wide, (-5, 0), (87, 91)), color).put(box(3, (-7, -4), (87, 91)), color)
     s.put(block((-wide - 2, -4), (-6, 2), (87, 91)), color).paint(block((-wide - 2, -wide), (-6, 2), (87, 91)) & every(2, 1), edge)
     if is_both:

@@ -1,5 +1,5 @@
 {
-  "_": "After an M16A4.",
+  "_": "A burst fires all of its three rounds from one pull.",
   "extends": "core:rifle_base",
   "id": "mk16",
   "name": "Mk16",

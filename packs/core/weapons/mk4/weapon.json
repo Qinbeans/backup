@@ -1,5 +1,5 @@
 {
-  "_": "After an M4A1. The only one of the four that fires by itself.",
+  "_": "The only one of the four that fires by itself.",
   "extends": "core:rifle_base",
   "id": "mk4",
   "name": "Mk4",

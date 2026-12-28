@@ -501,6 +501,48 @@ mod tests {
         fitted
     }
 
+    /// Whatever one of them comes with goes on the others, and none is the best at everything.
+    #[test]
+    fn rifles_share_their_parts_and_differ_by_them() {
+        let load = |name| Weapon::load(&format!("weapons/{name}")).unwrap();
+        let all = ["novacain", "giselle", "mk4", "mk16"].map(load);
+        for weapon in &all {
+            for other in &all {
+                assert_eq!(weapon.places, other.places);
+                assert_eq!(weapon.takes(), other.takes());
+                let swapped = with(weapon, &[])
+                    .into_keys()
+                    .zip(with(other, &[]).into_values());
+                let rules = weapon.rules(&swapped.collect()).unwrap();
+                assert!(rules.is_whole, "{} with all of {}", weapon.id, other.id);
+            }
+        }
+        let [novacain, giselle, mk4, mk16] = all.map(|gun| gun.rules(&with(&gun, &[])).unwrap());
+        assert!(mk4.selector.contains(&Some(player::Mode::Auto)));
+        assert!(mk16.selector.contains(&Some(player::Mode::Burst(3))));
+        for other in [&novacain, &giselle, &mk4] {
+            assert!(mk16.recoil.up < other.recoil.up && mk16.aim_steps > other.aim_steps);
+        }
+        for other in [&novacain, &mk4, &mk16] {
+            assert!(giselle.spread[1] < other.spread[1]);
+        }
+        let back_in = |weapon: &player::Weapon| match weapon.loading {
+            Loading::Magazines { back_in, .. } => back_in,
+            Loading::Shells { .. } => unreachable!(),
+        };
+        assert!(back_in(&novacain) < back_in(&mk4), "its well is wide");
+    }
+
+    /// A better charging handle closes the bolt sooner.
+    #[test]
+    fn a_handle_makes_an_empty_reload_quicker() {
+        let forward = |fitted: &[&str]| match rules("mk4", fitted).loading {
+            Loading::Magazines { slide_forward, .. } => slide_forward,
+            Loading::Shells { .. } => unreachable!(),
+        };
+        assert!(forward(&["rapture_handle"]) < forward(&[]));
+    }
+
     fn rules(name: &str, fitted: &[&str]) -> player::Weapon {
         let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
         weapon.rules(&with(&weapon, fitted)).unwrap()
