@@ -4,6 +4,7 @@ use super::striking::Strength;
 use super::weapon::{Loading, Mode, Recoil, Weapon};
 use super::{Hands, Loaded, Magazine, Pressed, Shot, TUBE};
 use crate::protocol::{Command, Event, Why};
+use crate::wire::wire;
 
 /// The key to reload checks what is loaded instead when it is held for this many steps.
 const CHECK_AFTER: u16 = 18;
@@ -746,6 +747,24 @@ impl Doing {
         }
     }
 }
+
+wire!(
+    enum Stage {
+        MagazineOut,
+        MagazineIn,
+        SlideForward,
+        Shell,
+        Pump,
+        Check,
+        LookOver,
+        Count,
+        Chamber,
+        Adjust,
+        Fold,
+        Strike,
+    }
+);
+wire!(struct Doing { stage, done, takes });
 
 #[cfg(test)]
 mod tests {

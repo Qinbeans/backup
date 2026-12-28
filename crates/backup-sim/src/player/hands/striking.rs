@@ -1,6 +1,7 @@
 //! Striking somebody with the gun itself: how long it takes, and how hard it hits.
 
 use super::{Hands, Stage, Weapon};
+use crate::wire::wire;
 
 /// What the lightest and the heaviest gun weigh that make a difference, in grams.
 const LIGHT: u16 = 600;
@@ -104,6 +105,14 @@ impl Hands {
         })
     }
 }
+
+wire!(
+    enum Strength {
+        Full,
+        Spent,
+        Lying,
+    }
+);
 
 #[cfg(test)]
 mod tests {

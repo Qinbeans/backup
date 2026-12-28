@@ -3,6 +3,7 @@
 use crate::health::{Health, Limb, Side, Wound};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// A box around a limb, with the feet at the origin and the front towards -z.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,6 +160,10 @@ impl HitBox {
         (enters <= leaves).then_some(enters)
     }
 }
+
+wire!(struct HitBox { limb, low, high, guard, times });
+wire!(struct Guard { stops, rating });
+wire!(struct HitBoxes(one));
 
 #[cfg(test)]
 mod tests {

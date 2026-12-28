@@ -5,6 +5,7 @@ use super::movement::WALK_SPEED;
 use crate::STEP_RATE;
 use crate::character::Stats;
 use crate::protocol::Command;
+use crate::wire::wire;
 
 /// What sprinting takes at every step, and a jump at once. How much there is depends on how long
 /// somebody can sprint for.
@@ -129,6 +130,8 @@ impl Player {
         self.hands.fumble(takes);
     }
 }
+
+wire!(struct Running { sprints, full, breath, rests, is_out, held });
 
 #[cfg(test)]
 mod tests {

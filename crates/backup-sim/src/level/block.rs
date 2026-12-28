@@ -1,3 +1,5 @@
+use crate::wire::wire;
+
 /// What fills one cell of a level.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Block {
@@ -149,3 +151,57 @@ impl Block {
         }
     }
 }
+
+wire!(
+    enum Block {
+        Air,
+        Concrete,
+        Floor,
+        Rust,
+        Crate,
+        SodiumLamp,
+        GreenLamp,
+        DyingLamp,
+        DeadLamp,
+        Grating,
+        Rail,
+        Machine,
+        Pipe,
+        Tile,
+        Hazard,
+        WetFloor,
+        Earth,
+        Grass,
+        Gravel,
+        Water,
+        Rock,
+        Bark,
+        Needles,
+        Planks,
+        Roof,
+        Fence,
+        Asphalt,
+        RoadLine,
+        Sand,
+        Lake,
+        Brick,
+        Plaster,
+        PoliceSign,
+        GrocerySign,
+        Brink,
+    }
+);
+wire!(
+    enum Surface {
+        Concrete,
+        Metal,
+        Wood,
+        Grating,
+        Tile,
+        Wet,
+        Earth,
+        Grass,
+        Gravel,
+        Water,
+    }
+);

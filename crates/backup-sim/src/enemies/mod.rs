@@ -33,6 +33,7 @@ use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
+use crate::wire::{rounded, wire};
 
 /// Steps after which a dead one lies there.
 const LIES: u16 = 66;
@@ -295,6 +296,38 @@ impl Enemy {
         self.reeled < behaviour::SHAKEN
     }
 
+    /// The same as one gets to know it who only sees it: what is on its mind is not in it, and places
+    /// are rounded so little that nobody sees it.
+    pub(crate) fn as_seen(&self) -> Self {
+        let unknown = Self::new(self.kind, self.position.map(rounded), self.facing);
+        Self {
+            number: self.number,
+            before: self.before,
+            is_flood: self.is_flood,
+            lifted: rounded(self.lifted),
+            steps: rounded(self.steps),
+            health: self.health,
+            injuries: self.injuries,
+            mood: self.mood,
+            since: self.since,
+            goal: Vec3::ZERO,
+            next: Vec3::ZERO,
+            flinching: self.flinching,
+            fired: self.fired,
+            since_shot: self.since_shot,
+            foe: self.foe,
+            stalk: Stalk::default(),
+            ..unknown
+        }
+    }
+
+    /// What most likely has become of it after so many steps, so that nobody has to be told that.
+    pub(crate) fn later(mut self, steps: u16) -> Self {
+        self.since = self.since.saturating_add(steps);
+        self.since_shot = self.since_shot.saturating_add(steps);
+        self
+    }
+
     /// Everything about it as numbers, to compare it by.
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let Self {
@@ -344,3 +377,5 @@ impl Enemy {
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
+
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { stalk });

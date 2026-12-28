@@ -5,6 +5,7 @@ use super::behaviour::Around;
 use super::{Enemy, Friends, Whom};
 use crate::level::Level;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// What sprays it. Times are in steps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,3 +87,5 @@ impl Enemy {
         }
     }
 }
+
+wire!(struct Spray { reach, lasts, every, wide, turns });

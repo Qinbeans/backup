@@ -20,6 +20,7 @@ use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::level::collision::Body;
 use crate::utils::vec3::Vec3;
+use crate::wire::{rounded, wire};
 
 pub use hands::room;
 pub use hands::{
@@ -95,6 +96,22 @@ impl Player {
         }
     }
 
+    /// The same as others get to know them: without what is in their backpack, and places are rounded
+    /// so little that nobody sees it.
+    pub(crate) fn as_seen(&self) -> Self {
+        Self {
+            position: self.position.map(rounded),
+            velocity: self.velocity.map(rounded),
+            rising: rounded(self.rising),
+            walked: rounded(self.walked),
+            eyes: rounded(self.eyes),
+            lifted: rounded(self.lifted),
+            leaning: self.leaning.as_seen(),
+            hands: self.hands.as_seen(),
+            ..*self
+        }
+    }
+
     pub fn eye(&self) -> Vec3 {
         self.upright() + self.leaning.moved
     }
@@ -104,3 +121,5 @@ impl Player {
         self.position + Vec3::new(0.0, self.eyes + self.lifted, 0.0)
     }
 }
+
+wire!(struct Player { position, velocity, rising, stands, walked, touching, eyes, lifted, leaning, running, hands, health, injuries, treating, stats, grams });

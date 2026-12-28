@@ -1,6 +1,8 @@
 //! What a badly hurt body does for as long as it is: a chest with little left heaves, and arms
 //! with nothing left shake. It comes and goes smoothly, and is the same for everybody.
 
+use crate::wire::wire;
+
 mod heaving;
 mod shaking;
 
@@ -63,3 +65,5 @@ fn nearer(much: u8, wanted: u8, changes: u8) -> u8 {
 fn share(much: u8) -> f32 {
     f32::from(much) / f32::from(FULL)
 }
+
+wire!(struct Injuries { heaving, shaking });

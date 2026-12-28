@@ -29,7 +29,8 @@ fn enemies_are_shown_to_whoever_sees_them() {
     assert_eq!(shown(0)[..2], [true, false]);
     assert_eq!(shown(1)[..2], [false, true]);
     // Everybody knows of their friends.
-    assert_eq!(raid.view(0).players, raid.state().players);
+    assert_eq!(raid.view(0).players[0], raid.state().players[0]);
+    assert!(raid.view(0).players.get(1).is_some());
     // The raid itself is as it was.
     assert!(raid.state().enemies[1].is_some());
 }

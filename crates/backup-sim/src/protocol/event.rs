@@ -2,6 +2,7 @@ use crate::health::Wound;
 use crate::level::{Hit, Surface};
 use crate::player::{Fullness, Magazine, Mode, Stage};
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// Something that happened during a step, for the game to show, play or log. Which player it is about
 /// is in [`Told`](super::Told).
@@ -218,3 +219,46 @@ pub enum Pace {
     Walks,
     Runs,
 }
+
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped });
+wire!(
+    enum By {
+        Enemy(who),
+        Player(who),
+    }
+);
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died });
+wire!(
+    enum Harm {
+        Blow,
+        Shot,
+        Fire,
+        Walking,
+    }
+);
+wire!(
+    enum Why {
+        NoWeapon,
+        Incomplete,
+        OnSafe,
+        NoRoom,
+        Empty,
+        NoMagazine,
+        SlideBack,
+        Reloading,
+        Full,
+        NoSpare,
+        NoShells,
+        NothingToSet,
+        NothingToFold,
+        Lying,
+    }
+);
+wire!(struct Kick { up, right });
+wire!(
+    enum Pace {
+        Sneaks,
+        Walks,
+        Runs,
+    }
+);

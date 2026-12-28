@@ -8,6 +8,7 @@ use crate::party::Member;
 use crate::protocol::{Did, Events};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::wire;
 
 /// Those who stand together. Whoever belongs to none is only after the player, but hits back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -379,3 +380,12 @@ impl Foe {
         }
     }
 }
+
+wire!(
+    enum Faction {
+        Bandits,
+        Raiders,
+        Hunters,
+    }
+);
+wire!(enum Foe { Player(who), Enemy { who, before } });

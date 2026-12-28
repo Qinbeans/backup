@@ -16,6 +16,11 @@ impl Vec3 {
         Self { x, y, z }
     }
 
+    /// The same done to each of the three.
+    pub(crate) fn map(self, each: impl Fn(f32) -> f32) -> Self {
+        Self::new(each(self.x), each(self.y), each(self.z))
+    }
+
     pub fn dot(self, other: Self) -> f32 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }

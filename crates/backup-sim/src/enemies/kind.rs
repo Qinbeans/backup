@@ -1,6 +1,8 @@
 use super::{Charge, Faction, Flees, HitBoxes, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
+use crate::protocol::MOST_ENEMIES;
+use crate::wire::{Reader, Wire, Writer, wire};
 
 /// What the rules have to know about one kind of enemy. Times are in steps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,4 +81,37 @@ impl Kind {
 impl Attack {
     /// Blows from somebody as tall as a person.
     pub const LIMBS: [u8; 4] = [1, 3, 0, 0];
+}
+
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, spray, charge });
+
+wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, hears, tracks, startled, attack, flees, stalks });
+
+/// By its place among those that the other side knows, or in full the first time.
+impl Wire for Kind {
+    fn write(&self, _: Option<&Self>, to: &mut Writer) {
+        let known = to.kinds.iter().position(|known| known == self);
+        to.number(known.unwrap_or(to.kinds.len()) as u64);
+        if known.is_none() {
+            self.write_parts(to);
+            remember(&mut to.kinds, *self);
+        }
+    }
+
+    fn read(_: Option<&Self>, from: &mut Reader) -> Option<Self> {
+        let place = usize::try_from(from.number()?).ok()?;
+        if place != from.kinds.len() {
+            return from.kinds.get(place).copied();
+        }
+        let kind = Self::read_parts(from)?;
+        remember(&mut from.kinds, kind);
+        Some(kind)
+    }
+}
+
+/// There are never more of them than enemies.
+fn remember(kinds: &mut Vec<Kind>, kind: Kind) {
+    if kinds.len() < MOST_ENEMIES {
+        kinds.push(kind);
+    }
 }

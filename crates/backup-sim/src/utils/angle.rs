@@ -3,6 +3,8 @@
 //! The standard library's come from the system and may differ in the last bit between two
 //! machines, and one bit is enough for two runs of a raid to drift apart.
 
+use crate::wire::wire;
+
 /// A direction as a share of a full turn, in 65,536 steps. It wraps by itself, and is
 /// exactly what a command carries.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -106,3 +108,5 @@ mod tests {
         assert_eq!(Turn::from_degrees(360.0 * 1000.0 + 90.0), Turn(QUARTER));
     }
 }
+
+wire!(struct Turn(one));

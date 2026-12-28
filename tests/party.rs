@@ -15,6 +15,7 @@ use backup_sim::protocol::{Change, Command, Commands, Event, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
+use backup_sim::wire::{Hears, Sends, write_told};
 
 /// Nothing gets through this, for whoever has to see all of it.
 const PROOF: [Armour; 4] = [Armour {
@@ -154,6 +155,51 @@ fn four_friends_get_through_a_wave_together() {
         assert!(opens, "{map}: {kills:?}");
         let some = kills.iter().filter(|kills| **kills > 0).count();
         assert!(some >= 2, "{map}: {kills:?}");
+    }
+}
+
+/// How many bytes a view and what happens take, as one of four gets them 20 times a second.
+#[test]
+fn what_a_player_is_sent_is_small() {
+    for (map, minutes) in [("factory", 3), ("moor", 2)] {
+        let mut friends = Friends::new(map, 1, 4);
+        let (mut sends, mut hears) = (Sends::new(), Hears::new());
+        let (mut took, mut wrote, mut told) = (0.0, 0.0, Vec::new());
+        let (mut sizes, mut events, mut most, mut whole) = (Vec::new(), 0, 0, 0);
+        for step in 1..=STEP_RATE * 60 * minutes {
+            let happened = friends.step(25.0, &mut took);
+            told.extend(
+                happened
+                    .into_iter()
+                    .filter(|told| friends.raid.is_for(0, told)),
+            );
+            if step % 3 != 0 {
+                continue;
+            }
+            let view = friends.raid.view(0);
+            let since = Instant::now();
+            let bytes = sends.view(&view, step);
+            wrote += since.elapsed().as_secs_f64();
+            assert!(*hears.view(&bytes).unwrap().view == view, "{map}: {step}");
+            sizes.push(bytes.len());
+            events += write_told(step.into(), &told).len();
+            told.clear();
+            most = most.max(view.enemies.iter().flatten().count());
+            whole = whole.max(Sends::new().view(&view, step).len());
+        }
+        let first = sizes[0];
+        let count = sizes.len();
+        let mean = sizes.iter().sum::<usize>() / count;
+        sizes[1..].sort_unstable();
+        let (usual, longest) = (sizes[count / 2], sizes[count - 1]);
+        println!(
+            "{map}: a view {mean} bytes, half of them under {usual}, the longest {longest}, the first \
+             {first}, whole ones up to {whole} with {most} enemies; events {} bytes each time; \
+             {:.0} us to write",
+            events / count,
+            wrote / count as f64 * 1e6,
+        );
+        assert!(mean < 700 && longest < 4_000 && whole < 12_000, "{map}");
     }
 }
 

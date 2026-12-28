@@ -1,4 +1,5 @@
 use crate::player::Weapon;
+use crate::wire::wire;
 
 /// What somebody can get better at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,6 +128,8 @@ impl Stats {
         weapon.handled(self.handling())
     }
 }
+
+wire!(struct Stats(one));
 
 #[cfg(test)]
 mod tests {

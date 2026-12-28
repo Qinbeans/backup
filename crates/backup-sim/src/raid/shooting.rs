@@ -11,6 +11,7 @@ use crate::protocol::{By, Command, Did, Event, Events, Harm, Kick, MOST_ENEMIES}
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+use crate::wire::{rounded, wire};
 
 /// How many shots of each player can be on their way at once. The fastest guns fire about fifteen in
 /// the second or more that one needs for a kilometre.
@@ -115,6 +116,15 @@ impl Volley {
     /// The player whose shot is at this place among those that fly.
     pub fn by(place: usize) -> u8 {
         (place / FLYING_OF_EACH) as u8
+    }
+
+    /// The same as one gets to know it who only sees it fly.
+    pub(super) fn as_seen(&self) -> Self {
+        Self {
+            from: self.from.map(rounded),
+            flown: rounded(self.flown),
+            ..*self
+        }
     }
 
     /// Where something of it is that left in this direction, after so many metres.
@@ -350,6 +360,9 @@ pub fn ahead(yaw: Turn, pitch: Turn) -> Vec3 {
     let ((sin, cos), (up, flat)) = (yaw.sin_cos(), pitch.sin_cos());
     Vec3::new(sin * flat, up, -cos * flat)
 }
+
+wire!(struct Volley { from, yaw, pitch, rng, pellets, pattern, damage, penetration, flight, zero, flown, landed });
+wire!(struct Flight { speed, slows });
 
 #[cfg(test)]
 mod tests {

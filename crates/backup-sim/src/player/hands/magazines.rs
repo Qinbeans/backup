@@ -1,3 +1,5 @@
+use crate::wire::wire;
+
 /// One magazine, and what is left in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Magazine {
@@ -109,6 +111,18 @@ impl Magazines {
             .flat_map(move |place| [place.map_or(0, Magazine::number), place.map_or(0, id)])
     }
 }
+
+wire!(struct Magazine { kind, holds, rounds, round, id });
+wire!(
+    enum Fullness {
+        Empty,
+        NearlyEmpty,
+        AboutHalf,
+        NearlyFull,
+        Full,
+    }
+);
+wire!(struct Magazines(one));
 
 #[cfg(test)]
 mod tests {
