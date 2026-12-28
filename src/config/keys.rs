@@ -15,6 +15,12 @@ pub const HOME: i32 = 268;
 pub const END: i32 = 269;
 pub const CHOOSE: [i32; 2] = [257, 32]; // Enter and Space
 
+/// In the dialogue of messages, where letters are typed: the arrows, Enter and Backspace.
+pub const ARROW_UP: i32 = UP[0];
+pub const ARROW_DOWN: i32 = DOWN[0];
+pub const ENTER: i32 = CHOOSE[0];
+pub const ERASE: i32 = USUAL[1];
+
 /// To the next tab on that side.
 pub const TAB_LEFT: i32 = 81; // Q
 pub const TAB_RIGHT: i32 = 69; // E

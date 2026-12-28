@@ -140,13 +140,12 @@ Both have the same raid: waves, a lull, the lift, and losing what you carry.
   together; everyone else in The Arena is a rival.
 - **No marks through walls, not even for members.** They wear their Org's armband, so
   look before you shoot: members can hurt each other.
-- **Going in as a party needs an Org** (decided), even for two friends. Without one you can still
-  play both modes, alone on your own side.
+- **Going in as a party** needs no Org at first (decided): friends find each other through Messages. Orgs come
+  later, and what they are needed for is decided then.
 
 ### Multiplayer (by v1)
 
 The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
-
 - **The game is online by default** (decided), and there is no separate offline stash.
 - **No player ever hosts a raid with others** (decided). A raid alone in The Tunnels runs on your
   own machine.
@@ -175,6 +174,28 @@ The two modes and Orgs are decided. The rest, here and in the details above, is 
 - **Whoever loses the connection** goes on for a quarter of a second as before, and then stands there, looking the same way. They can be
   hurt meanwhile, or pulling the plug would be a way out of every fight.
 - **Friends can squeeze past each other**, so that nobody blocks a door.
+
+### Messages
+
+Decided. **Messages** is a button in the bottom right corner of the lounge and of every menu, but not of a raid. A red
+circle on it means that there is a new notification, until that has been looked at. A click opens a
+dialogue on top of the page, which is darker meanwhile and hears of nothing. Escape, a click beside it or the button closes it, and
+the page is as it was. `--messages` starts the game with it open.
+
+- **A name** is chosen the first time, for good: 3 to 16 letters, digits, `_` or `-`. No two differ only in small and
+  large letters.
+- **Friends** says who is online and whether they are in the lounge, which stands for any menu, or in a raid. **Add** lists
+  everybody who is online, to scroll through or to search by typing a part of the name. A right click, or an ordinary
+  one, on somebody offers "Add friend" and "Block", and on a friend "Invite to party" and "Remove".
+- **Notifications (2)** counts those that wait for an answer: somebody would like to be a friend, or asks one to a party.
+  Both have Accept and Deny. That somebody has accepted is told too. An invitation counts for ten minutes. Whoever
+  was denied is not told, and asking again does nothing for a day.
+- **The party** stands at the top: up to four, and who is ready. The first one leads, and a click on the map goes on to the next one.
+  After that everybody has to say anew that they are ready. The raid begins when all are, and are connected. Whoever
+  loses the connection keeps their place for two minutes, and gets everything back by themselves.
+- **Hidden** makes one look offline to everybody but the own party. **Blocked** people and whoever blocked them do not find each other;
+  they have a folder of their own, to unblock them.
+- Without a server, as in the demo, there is no button.
 
 ### Inventory
 

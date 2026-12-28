@@ -5,7 +5,8 @@ use uuid::Uuid;
 
 use super::Writing;
 use super::booth::Booth;
-use super::input::Input;
+use super::input::{Input, Typed};
+use super::messages::{self, Messages};
 use super::pages::{Outcome, Pages};
 use super::portrait::Portrait;
 use super::region::Region;
@@ -22,6 +23,7 @@ use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
 use crate::online::messages::Ticket;
+use crate::online::people::At;
 use crate::online::version::Version;
 use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
@@ -37,8 +39,14 @@ const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
 /// How much of the glass's own green is on the player's figure there. Colours have to be told apart.
 const GLASS: f32 = 0.12;
 
-/// The menu with these screens open, the last on top.
-pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) -> Result<Scene> {
+/// The menu with these screens open, the last on top, and over them perhaps the messages.
+pub fn new(
+    stage: &Stage,
+    path: &[Screen],
+    seed: Option<u64>,
+    locker: Locker,
+    messages: bool,
+) -> Result<Scene> {
     // Said here if a file of theirs is broken.
     traders::open()?;
     maps::open()?;
@@ -77,6 +85,8 @@ pub fn new(stage: &Stage, path: &[Screen], seed: Option<u64>, locker: Locker) ->
             writing: None,
             region: None,
             told: None,
+            messages: Messages::new(messages),
+            above: None,
             loading: None,
             time: 0.0,
         },
@@ -117,6 +127,9 @@ struct Menu {
     region: Option<Region>,
     /// The server's version, once the player has been told that it does not go with the game.
     told: Option<Version>,
+    /// Friends, notifications and the party, over everything else.
+    messages: Messages,
+    above: Option<messages::View>,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
     /// Seconds since the menu was first shown.
@@ -286,6 +299,19 @@ impl Menu {
         }
     }
 
+    /// The messages over the page. Returns what is left of the input for that.
+    fn messages(&mut self, input: Input, manager: &Manager, delta: f32) -> Input {
+        // On the title any key or click goes on, and the next key may be for something else.
+        let is_free = self.pages.screen() != Screen::Title
+            && self.pages.waiting().is_none()
+            && self.drag.held.is_none()
+            && !self.drag.asks();
+        let online = self.stage.online();
+        let (people, apart) = (online.people(), online.apart());
+        let input = (input, &Typed::read(manager));
+        self.messages.update(people, apart, input, is_free, delta)
+    }
+
     /// What is written beside the recipes, while the workbench is open.
     fn recipes(&mut self, width: f32) -> Vec<Words> {
         let is_open = self.pages.screen() == Screen::Workbench;
@@ -415,6 +441,10 @@ impl Menu {
             return false;
         };
         let ready = raid.go_on(&self.stage);
+        self.messages.close();
+        if let Some(above) = &mut self.above {
+            above.show(&self.messages, width);
+        }
         let share = raid.share();
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {
@@ -484,6 +514,7 @@ impl SceneBehavior for Menu {
         self.region = Some(Region::new(scene));
         self.writing = Some(Writing::new(scene));
         self.terminal = Some(terminal::View::new(scene, below));
+        self.above = Some(messages::View::new(scene));
         scene.init_children(manager);
     }
 
@@ -494,6 +525,9 @@ impl SceneBehavior for Menu {
         self.come_home(manager);
         let (online, character) = (self.stage.online(), self.stage.character());
         online.has(&self.locker, &character);
+        if let Some(people) = online.people() {
+            people.go(At::Lounge);
+        }
     }
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
@@ -504,6 +538,7 @@ impl SceneBehavior for Menu {
         }
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
+        let input = self.messages(input, manager, delta);
         let mut input = self.session.update(self.pages.screen(), input, delta);
         self.held.update(&mut input, self.pages.is_long(), delta);
         // Before moving along the rows, of which there may be more or fewer now.
@@ -569,6 +604,9 @@ impl SceneBehavior for Menu {
                 writing.show(&self.pages, &self.stage.settings(), self.time);
                 write(writing, words);
             }
+        }
+        if let Some(above) = &mut self.above {
+            above.show(&self.messages, width);
         }
         let seen = terminal::Seen {
             pages: &self.pages,

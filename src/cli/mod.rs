@@ -88,6 +88,10 @@ pub struct Cli {
     /// everything, it is a beginner without this
     #[arg(long, value_name = "N")]
     experience: Option<u32>,
+    /// Open the messages over the menu at once: friends, notifications and the party. Without a
+    /// server there are none
+    #[arg(long)]
+    messages: bool,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -306,12 +310,13 @@ impl Cli {
         let (online, character) = (stage.online(), stage.character());
         let going = online.going(Uuid::new_v4(), &locker, &character);
         let pack = locker.taken_along(raid::ROOM)?;
-        let menu = menus::scene::new(
-            &stage,
-            &self.screen.path(settings.map.number()),
-            self.seed,
-            locker,
-        )?;
+        // Over the title there is nothing.
+        let opening = match self.screen {
+            Opening::Splash | Opening::Title if self.messages => Opening::Main,
+            screen => screen,
+        };
+        let path = opening.path(settings.map.number());
+        let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
         let paused = self.screen == Opening::Paused;
         if paused || self.screen == Opening::Room || self.start.is_some() {
             stage.add(&menu);
@@ -334,7 +339,7 @@ impl Cli {
                 script: self.act.clone(),
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
-        } else if self.screen == Opening::Splash {
+        } else if opening == Opening::Splash {
             stage.add(&menu);
             stage.show_new(&splash::new(&stage, menus::scene::NAME)?);
         } else {
