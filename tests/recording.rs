@@ -147,12 +147,14 @@ fn a_way_out_ends_it() {
     assert!(player.raid.finish().is_none(), "only once");
 }
 
+type Key = (&'static str, fn(&mut Command));
+
 /// Each key that is held makes it another raid.
 #[test]
 fn every_key_is_played_again() {
     let core = Core::open().unwrap();
     let none = Command::default();
-    let keys: [(&str, fn(&mut Command)); 4] = [
+    let keys: [Key; 4] = [
         ("nothing", |_| {}),
         ("count", |command| command.count = true),
         ("chamber", |command| command.chamber = true),
