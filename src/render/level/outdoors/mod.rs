@@ -91,4 +91,36 @@ mod tests {
             }
         }
     }
+
+    /// Whoever stands below a roof does not see the sky through it.
+    #[test]
+    fn a_roof_is_seen_from_below() {
+        let level = woods(1);
+        let lights = Lights::of(&level, &Air::default());
+        let mut below = 0;
+        // Around the watchtower.
+        for corner in [[128, 128], [144, 128], [128, 144], [144, 144]] {
+            let mut meshes = Meshes::default();
+            add(&mut meshes, &level, &lights, corner);
+            let boards = meshes.0.iter().find(|(one, _)| *one == Material::Planks);
+            let seen = |at: Vec3| {
+                boards.is_some_and(|(_, arrays)| {
+                    let mut all = arrays.vertices.chunks_exact(3);
+                    all.any(|v| (Vec3::new(v[0], v[1], v[2]) - at).length() < 0.01)
+                })
+            };
+            let [from_x, from_z] = corner;
+            let columns = (from_x..from_x + CHUNK)
+                .flat_map(|x| (from_z..from_z + CHUNK).map(move |z| [x, z]));
+            for ([x, z], y) in columns.flat_map(|at| (1..level.size()[1]).map(move |y| (at, y))) {
+                let is = |y| level.block([x, y, z]);
+                if is(y) == Block::Roof && is(y - 1) == Block::Air {
+                    let at = [x, y, z].map(|n| n as f32 * BLOCK_SIZE);
+                    assert!(seen(Vec3::new(at[0], at[1], at[2])), "{x} {y} {z}");
+                    below += 1;
+                }
+            }
+        }
+        assert!(below > 50, "{below}");
+    }
 }

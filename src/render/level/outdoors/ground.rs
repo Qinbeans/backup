@@ -155,6 +155,12 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             faces.quad(Material::Water, corners, None, up, Lit::Shadowed);
         }
     }
+    // Whoever is below a roof looks up at its boards.
+    let below = level.block([x, y - 1, z]);
+    if block == Block::Roof && !below.is_sloped() && Material::of(below).is_none() {
+        let corners = [0, 2, 4, 6].map(|i| edge(i, bottom));
+        faces.quad(Material::Planks, corners, None, up * -1.0, Lit::Shadowed);
+    }
     for (side, [dx, dz]) in [[0, -1], [1, 0], [0, 1], [-1, 0]].into_iter().enumerate() {
         let next = [x + dx, y, z + dz];
         let other = level.block(next);
