@@ -33,6 +33,8 @@ pub enum FromGame {
         heard: Option<u32>,
     },
     Does(Does),
+    /// The game shows it no more. Whatever becomes of the player there does not change with that.
+    Away,
 }
 
 /// What the player does.
@@ -136,6 +138,7 @@ impl FromGame {
                 to.push(u8::from(*has_loaded) | u8::from(heard.is_some()) << 1);
                 to.extend(heard.unwrap_or(0).to_le_bytes());
             }
+            Self::Away => to.push(2),
             Self::Does(does) => {
                 to.push(1);
                 for number in [does.stamp, does.seen, does.heard] {
@@ -196,6 +199,7 @@ impl FromGame {
                     commands,
                 }))
             }
+            2 => from.done(Self::Away),
             _ => None,
         }
     }
@@ -298,6 +302,7 @@ mod tests {
                 first: 5,
                 commands: commands.into(),
             }),
+            FromGame::Away,
         ]
     }
 

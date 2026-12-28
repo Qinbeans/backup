@@ -94,6 +94,25 @@ pub struct Place<'a> {
     pub chance: u64,
 }
 
+/// With everybody who comes.
+fn filled(raid: Raid, cast: &Cast) -> Result<Raid> {
+    let kinds = cast.kinds()?;
+    let raid = raid.with_waves(cast.waves(&kinds));
+    Ok(cast.ends(raid, &kinds))
+}
+
+/// A raid of several who go together, and who comes in it. The place's own chance decides only
+/// that, and `secret` everything else.
+pub fn together(place: Place, secret: u64, loadouts: &[Loadout]) -> Result<(Raid, Cast)> {
+    let map = maps::open()?.iter().find(|map| map.id == place.map);
+    let map = map.context("there is no such map")?;
+    let (first, others) = loadouts.split_first().context("nobody goes")?;
+    let raid = Raid::new(map.build(place.seed)?, secret, first);
+    let raid = others.iter().fold(raid, Raid::with_player);
+    let cast = Cast::of_raid(&map.raid()?, 0, place.chance)?;
+    Ok((filled(raid, &cast)?, cast))
+}
+
 impl Core {
     pub fn open() -> Result<Self> {
         let kinds = placeholders::tagged()?.into_iter().map(|(kind, _)| kind);
@@ -127,10 +146,7 @@ impl Core {
         let map = maps::open()?.iter().find(|map| map.id == begin.map);
         let map = map.context("there is no such map")?;
         let raid = Raid::new(map.build(begin.seed)?, begin.chance, &begin.loadout);
-        let cast = self.cast(begin)?;
-        let kinds = cast.kinds()?;
-        let raid = raid.with_waves(cast.waves(&kinds));
-        Ok(cast.ends(raid, &kinds))
+        filled(raid, &self.cast(begin)?)
     }
 }
 

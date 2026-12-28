@@ -9,6 +9,8 @@
 mod course;
 pub mod messages;
 #[cfg(feature = "online")]
+mod open;
+#[cfg(feature = "online")]
 mod pace;
 pub mod pack;
 

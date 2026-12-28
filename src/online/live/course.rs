@@ -107,6 +107,14 @@ pub struct Live {
     measured: Measured,
 }
 
+impl Drop for Live {
+    fn drop(&mut self) {
+        if !self.is_elsewhere {
+            self.connection.send(FromGame::Away.write());
+        }
+    }
+}
+
 impl Deref for Live {
     type Target = Raid;
 
@@ -317,6 +325,8 @@ impl Live {
             self.times = times;
             self.measured.connections += 1;
             self.hears = Hears::new();
+            // Something may be left of a raid before.
+            self.connection.take();
             let here = FromGame::Here {
                 raid: self.begins.raid,
                 has_loaded: true,
@@ -411,7 +421,10 @@ impl Live {
                     self.others.push_back((at, told));
                 } else if !is_known_ahead(&told.event) {
                     let late = i64::from(ahead) - at as i64;
-                    if matches!(told.event, Event::Struck { .. } | Event::Knocked { .. }) {
+                    if matches!(
+                        told.event,
+                        Event::Struck { .. } | Event::Knocked { .. } | Event::Wounded { .. }
+                    ) {
                         let ms = late.max(0) as f32 * 1000.0 / STEP_RATE as f32;
                         keep(&mut self.measured.confirmed, ms);
                     }
