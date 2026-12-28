@@ -62,13 +62,18 @@ h1 {
   color: var(--dim);
 }
 
+#name {
+  margin-right: 14px;
+  color: var(--plain);
+}
+
 /* What is new is on a screen like the terminal's. */
 #changes {
   position: absolute;
   top: 60px;
   right: 32px;
-  width: 372px;
-  max-height: 268px;
+  width: 392px;
+  max-height: calc(100vh - 210px);
   overflow: hidden auto;
   padding: 16px 18px;
   color: var(--green);
@@ -109,7 +114,7 @@ main {
 
 .row {
   display: flex;
-  gap: 28px;
+  gap: 20px;
   align-items: center;
 }
 
@@ -134,7 +139,7 @@ button {
   border-color: rgb(255 214 150) rgb(150 92 24) rgb(150 92 24) rgb(255 214 150);
 }
 
-#press:hover:enabled {
+#press:hover:enabled:not(.stops) {
   background: rgb(255 200 116);
 }
 
@@ -147,6 +152,10 @@ button {
   color: var(--plain);
   background: var(--back);
   border-color: var(--groove);
+}
+
+#press.stops:hover {
+  color: var(--chosen);
 }
 
 #press:disabled {
@@ -168,7 +177,12 @@ button {
 }
 
 #news {
+  height: 40px;
+  padding: 0 14px;
   color: var(--green);
+  background: rgb(6 20 12 / 94%);
+  border: 4px solid var(--groove);
+  text-shadow: none;
 }
 
 #news:disabled {

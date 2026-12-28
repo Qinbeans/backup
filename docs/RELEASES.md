@@ -19,6 +19,20 @@ It is built in AlmaLinux 9, so that the program needs no newer C library than 2.
 from 2022 on. The build stops if that is ever no longer so, if somebody's home folder is named in the
 program, or if something in it has no licence.
 
+## The key for the launcher
+
+The launcher only installs releases whose manifest is signed ([LAUNCHER.md](LAUNCHER.md)). This is needed once, on a
+computer that is trusted:
+
+```sh
+minisign -G -E -p backup.pub -s backup.key
+```
+
+On GitHub, under Settings, Secrets and variables, Actions: the whole text of `backup.key` is the secret
+`BACKUP_RELEASE_SECRET_KEY`, its password the secret `BACKUP_RELEASE_PASSWORD`, and the second line of `backup.pub` the
+**variable** `BACKUP_RELEASE_KEY`. Launchers are built with that one, too. Keep a copy of `backup.key` elsewhere: launchers
+that are out there believe no other. Without the secret, a release has no manifest, and the workflow warns of it.
+
 ## Make one
 
 1. Raise the version in `Cargo.toml`, set the name, and write `docs/releases/VERSION.md`. The notes go into both

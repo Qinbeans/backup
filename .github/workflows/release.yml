@@ -98,10 +98,55 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # What the launcher goes by, signed. By itself, as it is the only one that sees the key, and it runs
+  # nothing that was built. Without a key there is none, and the launcher says that this release
+  # cannot be installed from there.
+  manifest:
+    needs: [linux, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+      - name: Write the manifest and sign it
+        env:
+          # The whole file that `minisign -G -E` makes, and its password if it has one.
+          KEY: ${{ secrets.BACKUP_RELEASE_SECRET_KEY }}
+          PASSWORD: ${{ secrets.BACKUP_RELEASE_PASSWORD }}
+          # What launchers are built with. If the two do not belong together, it stops here.
+          PUBLIC: ${{ vars.BACKUP_RELEASE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::there is no key, so the launcher cannot install this release"
+            exit 0
+          fi
+          sudo apt-get install -y minisign >/dev/null
+          python3 tools/release/manifest.py packages
+          key=$RUNNER_TEMP/key
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$KEY" >"$key")
+          cd packages
+          minisign -S -s "$key" -m manifest.json -x manifest.json.minisig \
+            -t "backup $(cat title)" <<<"$PASSWORD"
+          minisign -V -m manifest.json -x manifest.json.minisig -P "$PUBLIC"
+          mkdir ../signed
+          mv manifest.json manifest.json.minisig ../signed/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-manifest
+          path: signed/
+          if-no-files-found: ignore
+          retention-days: 1
+
   # By itself, as it is the only one that may write, and it runs nothing that was built. If the one
   # for Windows has failed, the draft has the others, and says so.
   draft:
-    needs: [linux, windows]
+    needs: [linux, windows, manifest]
     if: ${{ !cancelled() && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -136,6 +181,11 @@ jobs:
               cat - notes.md >with-warning.md
             mv with-warning.md notes.md
             echo "::warning::the draft has no archive for Windows"
+          fi
+          if [ -f manifest.json.minisig ]; then
+            files+=(manifest.json manifest.json.minisig)
+          else
+            echo "::warning::the draft has no manifest, so the launcher cannot install it"
           fi
           sha256sum -- "${files[@]}" >SHA256SUMS
           gh release create "v$VERSION" "${files[@]}" SHA256SUMS --draft \

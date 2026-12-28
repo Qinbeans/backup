@@ -85,6 +85,10 @@ impl Releases {
         self.files.lock().unwrap().insert(path.into(), file);
     }
 
+    pub fn forget(&self, path: &str) {
+        self.files.lock().unwrap().remove(path);
+    }
+
     /// What the manifest says of this archive.
     pub fn manifest(&self, version: &str, archive: &[u8], end: &str) -> Value {
         let hash = Sha256::digest(archive);
@@ -96,7 +100,10 @@ impl Releases {
             "name": "A Name",
             "released": "2027-01-31",
             "notes": format!("{}/tag/v{version}", self.address),
-            "changes": ["Deer graze on the Moor.", "Hunters follow them."],
+            "changes": [
+                "Friends and parties: up to four go into The Tunnels together.",
+                "Deer graze on the Moor and in the Forest.",
+            ],
             "builds": { PLATFORM: {
                 "url": format!("{}/download/{name}", self.address),
                 "size": archive.len(),

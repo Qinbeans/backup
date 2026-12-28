@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use backup_launcher::release::{Far, Installed, Latest, Stopped, install, look};
+use backup_launcher::release::{Far, Installed, Latest, Manifest, Stopped, install, look};
 use world::Scratch;
 use world::releases::{Releases, pressed, tar, zip};
 use world::web::Reply;
@@ -246,4 +246,34 @@ fn a_download_can_be_cancelled() {
     assert!(since.elapsed() < Duration::from_secs(3));
     assert_eq!(plays(&folder.0), None);
     assert!(!folder.0.join("download").exists());
+}
+
+/// The archive of 0.5.0 as GitHub sends it, with a manifest of our own as it has none.
+#[test]
+#[ignore = "downloads 24 MB from GitHub"]
+#[cfg(target_os = "linux")]
+fn a_real_release_is_installed() {
+    const REAL: &str = "https://github.com/Qinbeans/backup/releases";
+    const FILE: &str = "backup-0.5.0-linux-x86_64.tar.zst";
+    let (releases, folder) = (Releases::start(0), Scratch::new());
+    let text = serde_json::json!({
+        "schema": 1,
+        "version": "0.5.0",
+        "notes": format!("{REAL}/tag/v0.5.0"),
+        "builds": { "linux-x86_64": {
+            "url": format!("{REAL}/download/v0.5.0/{FILE}"),
+            "size": 23_954_994,
+            "sha256": "30dd56ad322ab80920b7b3bbf7a4d90f0c3d6d997bda824f5c40d81401340e84",
+        } },
+    });
+    let text = text.to_string();
+    let signature = releases.sign(&text);
+    let manifest = Manifest::read(&text, &signature, &releases.key, REAL).unwrap();
+    let mut installed = Installed::open(&folder.0);
+    install(&manifest, &mut installed, &AtomicBool::new(false), |_| {}).unwrap();
+    let said = std::process::Command::new(installed.program().unwrap())
+        .arg("--version")
+        .output();
+    let said = String::from_utf8(said.unwrap().stdout).unwrap();
+    assert!(said.starts_with("backup 0.5.0"), "{said}");
 }

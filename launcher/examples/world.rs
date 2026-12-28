@@ -3,7 +3,8 @@
 //!     cargo run --example world
 //!
 //! It prints what to build the launcher with, and then does what lines on its input say:
-//! `release VERSION ARCHIVE.tar.zst` puts out another one, and `send whole`, `send half` or
+//! `release VERSION ARCHIVE.tar.zst` puts out another one, `silent` is as if the newest said nothing of
+//! itself, and `send whole`, `send half` or
 //! `send slowly` is how it is downloaded.
 
 #[path = "../tests/world/mod.rs"]
@@ -29,6 +30,10 @@ fn main() {
                     Ok(archive) => releases.release(version, archive),
                     Err(error) => println!("{archive}: {error}"),
                 }
+                continue;
+            }
+            ["silent"] => {
+                releases.forget("latest/download/manifest.json");
                 continue;
             }
             ["send", "whole"] => Reply::ok,
