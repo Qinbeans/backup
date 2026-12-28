@@ -122,7 +122,7 @@ impl Drag {
     /// What there are details of under a point: a thing, or an empty place on a gun.
     fn subject(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> Option<Subject> {
         if let Some(id) = self.under(point, stash, all) {
-            return Some(Subject::Thing(id)).filter(|_| !self.unknown.contains(&id));
+            return (!self.unknown.contains(&id)).then_some(Subject::Thing(id));
         }
         let place = self.place_under(point, stash, all);
         place.map(|(gun, at)| Subject::Place(gun, at))
