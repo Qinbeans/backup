@@ -22,6 +22,9 @@ pub struct Planned {
     pub belongs: Belongs,
 }
 
+/// Voxels from the glass of a sight to where a hand sets it.
+const KNOB: f32 = 9.0;
+
 pub struct Plan {
     pub shape: Shape,
     pub parts: Vec<Planned>,
@@ -49,6 +52,8 @@ pub struct Plan {
     pub slide: Option<(usize, Vec3)>,
     /// Where shells go in, from below.
     pub gate: Option<Vec3>,
+    /// Where its sight is set, with its piece.
+    pub knob: Option<(usize, Vec3)>,
 }
 
 impl Plan {
@@ -107,8 +112,18 @@ impl Plan {
         let port = need("port")?[2];
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
         let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
+        let dot = items.values().find_map(|item| item.dot.as_ref());
+        let knob = dot.map(|dot| {
+            let [x, y, z] = aim;
+            // A scope is turned by its end, and others have buttons at their side.
+            let side = x - dot.glass[0] / 2.0 - KNOB;
+            let at = [side, y, if dot.is_scope() { z - 11.0 } else { z }];
+            let piece = shape.piece_with("aim").unwrap_or(0);
+            (piece, metres(minus(at, grip)))
+        });
         Ok(Self {
-            dot: items.values().find_map(|item| item.dot),
+            knob,
+            dot: items.values().find_map(|item| item.dot.clone()),
             shines: shines.collect(),
             flash: changes.flash,
             throws_shells: weapon.throws_shells(),
@@ -329,6 +344,10 @@ pub mod tests {
     fn the_sights_are_in_line_with_the_eye() {
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
+            if plan.dot.as_ref().is_some_and(Dot::is_scope) {
+                // The gun is gone once the eye is at that.
+                return;
+            }
             let corners = corners(&plan, plan.at_eye);
             // A line of sight just above the middle.
             // With the red dot it is in the glass, which nothing may hide at all.

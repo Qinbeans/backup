@@ -44,6 +44,7 @@ cannot be played yet. The place you went to last is chosen already. In a raid:
 | Right mouse button | hold to aim |
 | R | tap to reload, hold to check how much is loaded |
 | B | turn the fire selector to its next position: safe, semi, pump, auto or a burst, whatever the gun has |
+| V | set the sight: brighter or dimmer, its ring on or off, or the zoom of a scope |
 | T | look the gun over |
 | Control and R | count what is in the magazine or the tube. It takes longer than holding R |
 | Control and T | open the gun a little and see which kind of round is in the chamber |

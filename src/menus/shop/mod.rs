@@ -10,6 +10,7 @@ use super::input::Input;
 use super::screens::Screen;
 use super::stash::{Details, Other, Shown};
 use super::terminal::layout;
+use crate::content::pack;
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY, Trader};
 use crate::logging::events;
@@ -142,6 +143,15 @@ fn loaded(rounds: u16, parts: usize) -> String {
     }
 }
 
+/// How large the dot of a sight is, to choose by it without opening each.
+fn dot(kind: &str) -> Option<String> {
+    let folder = looks(kind).model.filter(|m| m.starts_with("items/"))?;
+    let dot = pack::Item::load(folder).ok()?.dot?;
+    let first = dot.sets.first()?;
+    let ring = if first.ring.is_some() { " + ring" } else { "" };
+    Some(format!("{} MOA{ring}", first.moa))
+}
+
 /// An offer of a thing, with so many parts on it.
 fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer {
     let kind = catalogue.kind(item);
@@ -166,7 +176,7 @@ fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer 
             format!("{count} rounds")
         }
         None => match parts {
-            0 => String::new(),
+            0 => dot(&item.kind).unwrap_or_default(),
             1 => "1 part".into(),
             parts => format!("{parts} parts"),
         },
@@ -416,6 +426,16 @@ mod tests {
                 .add_anywhere(&item, Grid::Stash, &locker.catalogue);
             added.unwrap();
         }
+    }
+
+    /// Whoever looks for a sight sees how large the dot is before buying it.
+    #[test]
+    fn sights_say_how_large_their_dot_is() {
+        let size = |kind: &str| dot(&format!("placeholder:{kind}"));
+        assert_eq!(size("maelstrom_sparq").as_deref(), Some("2 MOA"));
+        assert_eq!(size("eyeotek_holo").as_deref(), Some("1 MOA + ring"));
+        assert_eq!(size("bandage"), None);
+        assert_eq!(size("smg9"), None);
     }
 
     #[test]

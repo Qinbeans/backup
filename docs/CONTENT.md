@@ -271,6 +271,24 @@ The types to choose from on a trader's list follow from the same `tags`: `gun`, 
 gun that takes it, such as `sight` or `muzzle`, and one for a place that the game does not know is under
 PARTS. Anything else is under OTHER.
 
+### Optics
+
+An attachment with a `dot` is a sight that one looks through:
+
+```json
+"dot": {
+  "glass": [14, 19], "light": [255, 48, 28],
+  "sets": [{"moa": 1, "ring": 68, "mark": "lines"}, {"moa": 1}]
+}
+```
+
+- `glass` is how wide and high its glass is around the point `aim`, in voxels, and `light` a colour.
+- `sets` are what the key for sights goes through. `moa` is how wide the dot is and `ring` how wide the
+  ring around it, both in minutes of angle, `mark` is `lines`, `triangle` or `cross`, and `bright` goes
+  from 0 to 1.
+- `zoom`, such as `[1, 3, 6]`, makes it a scope: the key goes through the zooms, `sets` has one entry,
+  and `moa` counts at the last zoom.
+
 ### Gloves
 
 An item with `"hands": "work_gloves"` is worn on the hands, which then look

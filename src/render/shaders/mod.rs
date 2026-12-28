@@ -10,7 +10,7 @@ use beam::{Manager, Shader};
 
 pub use close::CloseShader;
 pub use picture::{PictureLook, PictureShader};
-pub use screen::{Reticle, ScreenShader};
+pub use screen::{Reticle, ScreenShader, minute};
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]

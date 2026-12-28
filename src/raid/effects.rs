@@ -64,7 +64,8 @@ impl Effects {
                 | Stage::Check
                 | Stage::LookOver
                 | Stage::Count
-                | Stage::Chamber => {}
+                | Stage::Chamber
+                | Stage::Adjust => {}
             },
             Event::Checked { magazine } => self.say(match magazine {
                 None => "No magazine",
@@ -101,8 +102,11 @@ impl Effects {
                     Why::Full => "Full",
                     Why::NoSpare => "No spare magazine",
                     Why::NoShells => "No shells",
+                    Why::NothingToSet => "Nothing to set on this sight",
                 })
             }
+            // Only the drawn gun knows what its sight has: the scene says it.
+            Event::SightSet { .. } => {}
             Event::PortalOpened => self.say("A way out has opened"),
             Event::WaveComes { number } => self.say(match number {
                 1 => "Wave 1",

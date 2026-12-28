@@ -219,28 +219,127 @@ impl Limb {
 }
 
 /// What is seen in the glass of a sight.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dot {
     /// How wide and high the glass is around its `aim` point, in voxels.
     pub glass: [f32; 2],
     /// Red, green and blue.
     pub light: [u8; 3],
-    /// How wide the dot is, in minutes of angle. One of them is 3 cm at 100 metres.
+    /// What it can show, one after the other with a key.
+    pub sets: Vec<Set>,
+    /// How many times nearer everything seems, for each way to set it. This makes it a scope,
+    /// and not a glass to look past.
+    #[serde(default)]
+    pub zoom: Vec<f32>,
+}
+
+/// One of the things that a sight can show.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Set {
+    /// How wide the dot is, in minutes of angle. One of them is 3 cm at 100 metres. In a scope,
+    /// that is how much it covers at the highest zoom.
     pub moa: f32,
     /// How wide the ring around the dot is, in the same, if it has one.
     pub ring: Option<f32>,
     /// What is on the ring.
     pub mark: Option<Mark>,
+    /// From 0 to 1.
+    #[serde(default = "Set::usual")]
+    pub bright: f32,
+}
+
+impl Set {
+    fn usual() -> f32 {
+        1.0
+    }
 }
 
 impl Dot {
     /// Its size, as it is written on a box.
     pub fn size(&self) -> String {
-        match self.ring {
-            Some(ring) => format!("{} MOA, ring {ring}", self.moa),
-            None => format!("{} MOA", self.moa),
+        let Some(first) = self.sets.first() else {
+            return "none".into();
+        };
+        match first.ring {
+            Some(ring) => format!("{} MOA, ring {ring}", first.moa),
+            None => format!("{} MOA", first.moa),
         }
+    }
+
+    /// How many ways there are to set it.
+    pub fn settings(&self) -> usize {
+        self.sets.len().max(self.zoom.len())
+    }
+
+    /// What it shows when it is set in this way.
+    pub fn set(&self, setting: u8) -> Option<Set> {
+        let last = self.sets.last();
+        self.sets.get(usize::from(setting)).or(last).copied()
+    }
+
+    pub fn is_scope(&self) -> bool {
+        !self.zoom.is_empty()
+    }
+
+    /// How many times nearer everything seems then.
+    pub fn zoom(&self, setting: u8) -> f32 {
+        self.zoom.get(usize::from(setting)).copied().unwrap_or(1.0)
+    }
+
+    /// What the key for it does.
+    pub fn switches(&self) -> Option<&'static str> {
+        if self.settings() < 2 {
+            return None;
+        }
+        let rings = self.sets.iter().map(|set| set.ring.is_some());
+        let rings: Vec<_> = rings.collect();
+        Some(if self.is_scope() {
+            "zoom"
+        } else if rings.windows(2).any(|two| two[0] != two[1]) {
+            "ring"
+        } else {
+            "brightness"
+        })
+    }
+
+    /// What is said when it was set in this way.
+    pub fn says(&self, setting: u8) -> String {
+        let Some(set) = self.set(setting) else {
+            return String::new();
+        };
+        match self.switches() {
+            Some("zoom") => format!("{}x", self.zoom(setting)),
+            Some("ring") if set.ring.is_some() => "Ring and dot".into(),
+            Some("ring") => "Dot only".into(),
+            _ if set.bright < 1.0 => "Dim".into(),
+            _ => "Bright".into(),
+        }
+    }
+
+    pub fn check(&self) -> Result<()> {
+        ensure!(!self.sets.is_empty(), "dot: there is nothing in sets");
+        ensure!(
+            self.sets.len() == 1 || self.zoom.is_empty(),
+            "dot: only one of sets and zoom can have several"
+        );
+        ensure!(
+            self.zoom.iter().all(|zoom| (1.0..=12.0).contains(zoom)),
+            "dot: zoom is from 1 to 12"
+        );
+        for set in &self.sets {
+            ensure!(set.moa > 0.0 && set.moa <= 30.0, "dot: moa is up to 30");
+            ensure!(
+                set.ring.is_none_or(|ring| ring > set.moa),
+                "dot: the ring goes around the dot"
+            );
+            ensure!(
+                set.bright > 0.0 && set.bright <= 1.0,
+                "dot: bright is up to 1"
+            );
+        }
+        Ok(())
     }
 }
 
@@ -251,6 +350,8 @@ pub enum Mark {
     Lines,
     /// A triangle at its bottom. That is where shots go at a few metres.
     Triangle,
+    /// Black lines to the sides and down, as they are etched into the glass of a scope.
+    Cross,
 }
 
 /// A torch or a laser.
@@ -388,6 +489,9 @@ impl Item {
             (1.0..=5.0).contains(&seen),
             "{shown}: shines.seen is {seen}, and has to be from 1 to 5"
         );
+        if let Some(dot) = &item.dot {
+            dot.check().with_context(|| shown.to_string())?;
+        }
         let lasts = item.armour.map_or(1, |armour| armour.lasts);
         ensure!(
             (1..=1000).contains(&lasts),

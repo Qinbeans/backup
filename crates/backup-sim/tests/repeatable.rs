@@ -55,6 +55,7 @@ fn loadout() -> Loadout {
         spread: [400, 30],
         rounds: [Some(BALL), None, None, None],
         check: 60,
+        settings: 2,
         seen: 150,
         grip: 0,
         barrel: 0,
@@ -96,6 +97,8 @@ fn loadout() -> Loadout {
 /// Somebody who keeps changing their mind.
 fn commands(seed: u64) -> Vec<Command> {
     let mut rng = Rng::new(seed);
+    // Its own, so that a new key leaves the rest of what they do as it was.
+    let mut sight = Rng::new(seed + 1000);
     let mut command = Command::default();
     let mut turning = 0;
     (0..STEPS)
@@ -110,6 +113,7 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.look_over = rng.below(6) == 0;
                 command.count = rng.below(3) == 0;
                 command.chamber = rng.below(8) == 0;
+                command.adjust = sight.below(8) == 0;
                 command.lean = rng.below(3) as i8 - 1;
                 command.posture = match rng.below(6) {
                     0 => Posture::Prone,
@@ -184,6 +188,7 @@ fn same_seed_and_commands_give_the_same_raid() {
             Stage::Pump,
             Stage::Check,
             Stage::Chamber,
+            Stage::Adjust,
         ] {
             let done = |e: &&Event| matches!(e, Event::Handled { stage } if *stage == wanted);
             assert!(events.iter().any(|e| done(&e)), "seed {seed}: {wanted:?}");
@@ -220,7 +225,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&1_272_209_550_089_734_984), 6_793_332_843_332_238_614)
+        (Some(&17_290_624_006_499_769_008), 9_349_070_335_280_124_046)
     );
 }
 

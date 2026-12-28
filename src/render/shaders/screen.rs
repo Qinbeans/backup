@@ -4,7 +4,7 @@
 use anyhow::{Context, Result};
 use beam::Shader;
 
-use crate::content::pack::{Dot, Mark};
+use crate::content::pack::{Mark, Set};
 
 /// What is seen in a sight. Places and sizes are in halves of the picture's height, from its
 /// middle to the right and up.
@@ -15,7 +15,11 @@ pub struct Reticle {
     pub glass: ([f32; 2], [f32; 2]),
     /// From 0 to 1.
     pub strength: f32,
-    pub dot: Dot,
+    /// The colour of the light.
+    pub light: [u8; 3],
+    pub set: Set,
+    /// How large a minute of angle is.
+    pub minute: f32,
 }
 
 pub struct ScreenShader {
@@ -30,6 +34,7 @@ pub struct ScreenShader {
     ring: i32,
     lines: i32,
     triangle: i32,
+    cross: i32,
 }
 
 impl ScreenShader {
@@ -47,13 +52,13 @@ impl ScreenShader {
             ring: shader.get_location("ringWide"),
             lines: shader.get_location("lines"),
             triangle: shader.get_location("triangle"),
+            cross: shader.get_location("etched"),
             shader,
         })
     }
 
-    /// Show this from now on, or nothing. `field_of_view` is that of the world, in degrees, so
-    /// that the light covers as much of a target as it would in truth.
-    pub fn show(&self, reticle: Option<&Reticle>, field_of_view: f32) {
+    /// Show this from now on, or nothing.
+    pub fn show(&self, reticle: Option<&Reticle>) {
         let shader = &self.shader;
         let Some(reticle) = reticle else {
             shader.set_float(self.strength, 0.0);
@@ -63,25 +68,30 @@ impl ScreenShader {
             at,
             glass: (middle, half),
             strength,
-            dot,
+            light,
+            set,
+            minute,
         } = *reticle;
-        shader.set_float(self.strength, strength);
+        shader.set_float(self.strength, strength * set.bright);
         shader.set_vec2(self.at, at[0], at[1]);
         shader.set_vec2(self.glass, middle[0], middle[1]);
         shader.set_vec2(self.half, half[0], half[1]);
-        let [r, g, b] = dot.light.map(|channel| f32::from(channel) / 255.0);
+        let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
         shader.set_vec3(self.light, r, g, b);
-        shader.set_float(self.minute, minute(field_of_view));
-        shader.set_float(self.dot, dot.moa);
-        shader.set_float(self.ring, dot.ring.unwrap_or(0.0));
-        let has = |mark| if dot.mark == Some(mark) { 1.0 } else { 0.0 };
+        shader.set_float(self.minute, minute);
+        shader.set_float(self.dot, set.moa);
+        shader.set_float(self.ring, set.ring.unwrap_or(0.0));
+        let has = |mark| if set.mark == Some(mark) { 1.0 } else { 0.0 };
         shader.set_float(self.lines, has(Mark::Lines));
         shader.set_float(self.triangle, has(Mark::Triangle));
+        shader.set_float(self.cross, has(Mark::Cross));
     }
 }
 
-/// How large a minute of angle is in the middle, in halves of the picture's height.
-fn minute(field_of_view: f32) -> f32 {
+/// How large a minute of angle is in the middle of the world, in halves of the picture's
+/// height, for a field of view in degrees. So the light covers as much of a target as it would
+/// in truth.
+pub fn minute(field_of_view: f32) -> f32 {
     (1.0_f32 / 60.0).to_radians().tan() / (field_of_view.to_radians() / 2.0).tan()
 }
 

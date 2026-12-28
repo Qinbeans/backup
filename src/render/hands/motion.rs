@@ -204,7 +204,7 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
         Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
-        Stage::Shell | Stage::LookOver => return None,
+        Stage::Shell | Stage::LookOver | Stage::Adjust => return None,
     };
     Some(Moment {
         clip,

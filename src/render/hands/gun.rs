@@ -6,7 +6,7 @@ use super::Beam;
 use super::arms::Arms;
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
-use super::dot::Dot;
+use super::dot::{Dot, Eye, Through};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL};
@@ -62,7 +62,7 @@ impl Gun {
                 });
             }
         }
-        let dot = plan.dot.map(|dot| Dot::new(dot, plan.eye));
+        let dot = plan.dot.clone().map(|dot| Dot::new(dot, plan.eye));
         Ok(Self {
             parts,
             dot,
@@ -75,15 +75,14 @@ impl Gun {
     }
 
     /// Show it `delta` seconds after the last time. `flash` is the number of the shot that
-    /// still flashes, and `ejects` that of the one whose casing flies out now. `zoom` is that of
-    /// the camera, as in [`Dot::seen`]. Returns where
-    /// everything on it shines that can.
+    /// still flashes, and `ejects` that of the one whose casing flies out now. `eye` is
+    /// how its sight is looked at. Returns where everything on it shines that can.
     pub fn show(
         &mut self,
         moment: &Moment,
         delta: f32,
         (flash, ejects): (Option<u32>, Option<u32>),
-        (tint, zoom): (Color, f32),
+        (tint, eye): (Color, &Eye),
         arms: &mut Arms,
     ) -> Vec<Beam> {
         let carried = self.carry.follow(&self.plan, moment, delta);
@@ -94,25 +93,32 @@ impl Gun {
             part.mesh.set_position(vector(at.by));
             part.mesh.set_euler(x, y, z);
             part.mesh.set_tint(tint);
-            part.mesh.set_active(part.belongs.is_seen(carried.magazine));
+            part.mesh
+                .set_active(!eye.through.hides() && part.belongs.is_seen(carried.magazine));
         }
         self.reticle = self.dot.as_ref().and_then(|dot| {
             // The glass moves with the slide, and the light is where the gun points.
             let away = Vec3::new(0.0, 0.0, -dot.away());
             let glass = self.on_piece(&carried, "sight", away - self.plan.at_eye);
             let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
-            dot.seen(glass, ahead, moment.aimed, zoom)
+            dot.seen(glass, ahead, eye)
         });
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
-            let flash = flash.filter(|_| self.plan.flash > 0.0);
+            let flash = flash.filter(|_| self.plan.flash > 0.0 && !eye.through.hides());
             self.flash.show(flash, muzzle, carried.held.turn);
         }
         if let (Some(shot), Some(port)) = (ejects, self.plan.point("port")) {
             self.casings.throw(carried.held.put(port), shot);
         }
         self.casings.update(delta);
-        self.casings.show(tint);
+        if eye.through.hides() {
+            // The gun is right below the eye, and so are they.
+            self.casings.hide();
+            arms.hide();
+        } else {
+            self.casings.show(tint);
+        }
         let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
         let shines = self.plan.shines.iter().map(|(place, shines)| {
             let named = [place.as_str(), "muzzle"];
@@ -135,6 +141,18 @@ impl Gun {
         let shape = &self.plan.shape;
         let piece = shape.piece_with(point).unwrap_or(0);
         in_hand(shape, carried.held, carried.placed[piece]).put(at)
+    }
+
+    /// How it is looked through when it is set in this way and so far up.
+    pub fn through(&self, setting: u8, aimed: f32) -> Through {
+        let dot = self.dot.as_ref();
+        dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))
+    }
+
+    /// What there is to say when its sight was set in this way.
+    pub fn says(&self, setting: u8) -> String {
+        let dot = self.plan.dot.as_ref();
+        dot.map_or_else(String::new, |dot| dot.says(setting))
     }
 
     /// What is seen in its sight now.

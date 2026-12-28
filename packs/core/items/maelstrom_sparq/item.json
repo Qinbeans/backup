@@ -5,6 +5,6 @@
   "price": 520,
   "tags": ["attachment"],
   "model": "maelstrom_sparq.vox",
-  "dot": {"glass": [14, 14], "light": [255, 36, 20], "moa": 2},
+  "dot": {"glass": [14, 14], "light": [255, 36, 20], "sets": [{"moa": 2}, {"moa": 2, "bright": 0.45}]},
   "changes": {"raise_ms": 0.88}
 }

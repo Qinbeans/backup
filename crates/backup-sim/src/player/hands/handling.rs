@@ -14,6 +14,8 @@ pub const SETTLES: u16 = 7;
 const LOOKING_OVER: u16 = 150;
 /// Opening it a little to see what is in the chamber.
 const PEEKING: u16 = 72;
+/// Setting its sight in another way.
+const ADJUSTING: u16 = 30;
 
 /// What hands do with a gun beside firing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub enum Stage {
     Count,
     /// Looking what is in the chamber.
     Chamber,
+    /// The other hand goes to the sight and sets it. The gun stays where it points.
+    Adjust,
 }
 
 impl Stage {
@@ -39,7 +43,12 @@ impl Stage {
     pub(super) fn loads(self) -> bool {
         match self {
             Self::MagazineOut | Self::MagazineIn | Self::SlideForward | Self::Shell => true,
-            Self::Pump | Self::Check | Self::LookOver | Self::Count | Self::Chamber => false,
+            Self::Pump
+            | Self::Check
+            | Self::LookOver
+            | Self::Count
+            | Self::Chamber
+            | Self::Adjust => false,
         }
     }
 
@@ -146,6 +155,7 @@ impl Hands {
             look_over,
             count,
             chamber,
+            adjust,
         } = self.before;
         self.before = Pressed {
             fire: command.fire,
@@ -154,6 +164,7 @@ impl Hands {
             look_over: command.look_over,
             count: command.count,
             chamber: command.chamber,
+            adjust: command.adjust,
         };
         self.waiting |= command.fire && !fire;
         self.cooling = self.cooling.saturating_sub(1);
@@ -177,18 +188,26 @@ impl Hands {
         if command.mode && !mode {
             self.change_mode(&weapon, events);
         }
+        let adjusts = command.adjust && !adjust;
+        if adjusts && weapon.settings < 2 {
+            let why = Why::NothingToSet;
+            events.push(Event::Refused { why });
+        }
         // The last one that was pressed.
         let look = [
             (command.look_over && !look_over, Stage::LookOver),
             (command.count && !count, Stage::Count),
             (command.chamber && !chamber, Stage::Chamber),
+            (adjusts && weapon.settings > 1, Stage::Adjust),
         ];
         let look = look.into_iter().rev().find(|(is, _)| *is);
         let look = look.map(|(_, stage)| stage);
         let looks = self.doing.map(|doing| doing.stage);
         if let Some(looks) = looks.filter(|stage| stage.only_looks()) {
             // One look follows another at once, but the same one is not begun again.
-            if (command.aiming && !aiming) || look.is_some_and(|look| look != looks) {
+            // A sight can be set with the eye at it.
+            let aims = command.aiming && !aiming && looks != Stage::Adjust;
+            if aims || look.is_some_and(|look| look != looks) {
                 self.break_off();
             }
         }
@@ -393,7 +412,7 @@ impl Hands {
                 self.inside().chamber();
                 None
             }
-            Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber => None,
+            Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber | Stage::Adjust => None,
         };
         match next {
             Some(stage) => self.doing = Some(Doing::new(stage, weapon)),
@@ -428,6 +447,13 @@ impl Hands {
                 let round = inside.chambered.then_some(inside.round);
                 let spent = inside.spent;
                 events.push(Event::ChamberSeen { round, spent });
+            }
+            Stage::Adjust => {
+                let settings = weapon.settings.max(1);
+                let inside = self.inside();
+                inside.set = (inside.set + 1) % settings;
+                let setting = inside.set;
+                events.push(Event::SightSet { setting });
             }
             Stage::Pump if self.inside().spent => {
                 self.inside().spent = false;
@@ -524,6 +550,7 @@ impl Doing {
             // It takes a closer look.
             (Stage::Count, _) => weapon.check + weapon.check / 2,
             (Stage::Chamber, _) => PEEKING,
+            (Stage::Adjust, _) => ADJUSTING,
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
             (Stage::MagazineIn, Loading::Magazines { back_in, .. }) => back_in,
@@ -577,6 +604,48 @@ mod tests {
         range.go(FIRE, 30);
         assert!(range.shots.is_empty());
         assert_eq!(range.events, [REFUSED(Why::Incomplete)]);
+    }
+
+    #[test]
+    fn a_sight_is_set_while_aiming_and_a_shot_breaks_that_off() {
+        let dot = Weapon {
+            settings: 2,
+            ..PISTOL
+        };
+        let mut range = Range::with([dot, PISTOL], &[]);
+        let set = |range: &Range| {
+            let sets = |e: &Event| matches!(e, Event::SightSet { .. });
+            let sets = range.events.iter().filter(|e| sets(e)).count();
+            (range.hands.setting(), sets)
+        };
+        let adjust = Command {
+            adjust: true,
+            ..AIM
+        };
+        range.go(AIM, 30);
+        range.go(adjust, 90);
+        assert_eq!(set(&range), (1, 1), "once for each press");
+        assert_eq!(range.hands.aimed(), 1.0, "the eye stays at it");
+        range.go(AIM, 1);
+        range.go(adjust, 90);
+        assert_eq!(set(&range), (0, 2), "round again");
+        // A shot does not wait for it.
+        range.go(AIM, 1);
+        range.go(adjust, 2);
+        range.go(Command { fire: true, ..AIM }, 1);
+        range.go(AIM, 90);
+        assert_eq!((range.shots.len(), set(&range)), (1, (0, 2)));
+        // The other one has nothing to set.
+        range.go(OTHER, 60);
+        range.events.clear();
+        range.go(
+            Command {
+                adjust: true,
+                ..OTHER
+            },
+            60,
+        );
+        assert_eq!(range.events, [REFUSED(Why::NothingToSet)]);
     }
 
     #[test]

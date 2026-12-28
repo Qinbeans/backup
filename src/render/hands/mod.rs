@@ -10,6 +10,7 @@ pub mod flash;
 mod gun;
 mod motion;
 mod plan;
+pub mod scope;
 #[cfg(test)]
 mod smooth;
 
@@ -27,11 +28,15 @@ pub use plan::VOXEL;
 
 use arms::Arms;
 use carry::Moment;
+use dot::Eye;
+pub use dot::Through;
 use gun::Gun;
 pub use motion::Motion;
 
 /// At the hip and at the eye.
 const FIELD_OF_VIEW: [f32; 2] = [50.0, 38.0];
+/// Seconds for most of turning a zoom.
+const TURNED_IN: f32 = 0.06;
 /// Metres walked to one full swing, two steps long.
 const SWING: f32 = 3.0;
 /// How much of the swing is left while aiming.
@@ -61,6 +66,11 @@ pub struct Holding {
     /// How far it has been taken out, and how far it is up to the eye, from 0 to 1.
     pub raised: f32,
     pub aimed: f32,
+    /// How the sight is set, and how it is looked through.
+    pub setting: u8,
+    pub through: Through,
+    /// The field of view of the world, in degrees.
+    pub field: f32,
     /// How far it is lowered to sprint, from 0 to 1.
     pub lowered: f32,
     /// How far its muzzle is up for want of room, from 0 to 1.
@@ -97,6 +107,8 @@ pub struct Hands {
     guns: [Option<Gun>; 2],
     /// How much of the light for looking a gun over is on it, from 0 to 1.
     lit: f32,
+    /// Of a scope, as it is shown.
+    zoom: f32,
 }
 
 impl Hands {
@@ -124,6 +136,7 @@ impl Hands {
             camera,
             shader,
             lit: 0.0,
+            zoom: 1.0,
         })
     }
 
@@ -146,6 +159,27 @@ impl Hands {
     /// To be added to the scene after the world's camera.
     pub fn camera(&self) -> &Camera3D {
         &self.camera
+    }
+
+    /// How far the player looks through the sight of the gun that is out, `delta` seconds after
+    /// the last time. The zoom of a scope is turned, and does not jump.
+    pub fn look_through(&mut self, out: usize, setting: u8, aimed: f32, delta: f32) -> Through {
+        let gun = self.guns.get(out).and_then(Option::as_ref);
+        let wanted = gun.map_or_else(Through::default, |gun| gun.through(setting, aimed));
+        if wanted.scoped <= 0.0 {
+            self.zoom = wanted.zoom;
+        }
+        self.zoom += (wanted.zoom - self.zoom) * (1.0 - (-delta / TURNED_IN).exp());
+        Through {
+            zoom: self.zoom,
+            ..wanted
+        }
+    }
+
+    /// What there is to say when the sight of a gun was set in this way.
+    pub fn says(&self, out: usize, setting: u8) -> String {
+        let gun = self.guns.get(out).and_then(Option::as_ref);
+        gun.map_or_else(String::new, |gun| gun.says(setting))
     }
 
     /// What was seen last in the sight of the gun that is out.
@@ -174,7 +208,13 @@ impl Hands {
         let [hip, eye] = FIELD_OF_VIEW;
         let field = hip + (eye - hip) * aimed;
         self.camera.set_fovy(field);
-        let zoom = 1.0 / (field.to_radians() / 2.0).tan();
+        let eye = Eye {
+            aimed,
+            setting: holding.setting,
+            through: holding.through,
+            field: holding.field,
+            near: 1.0 / (field.to_radians() / 2.0).tan(),
+        };
         let looked_over = matches!(holding.doing, Some((Stage::LookOver, _)));
         let lit = if looked_over { 1.0 } else { 0.0 };
         self.lit += (lit - self.lit) * (1.0 - (-delta / LIT_IN).exp());
@@ -188,7 +228,7 @@ impl Hands {
             match gun {
                 Some(gun) if i == holding.out => {
                     let shown = (holding.flash, holding.ejects);
-                    beams = gun.show(&moment, delta, shown, (tint, zoom), &mut self.arms);
+                    beams = gun.show(&moment, delta, shown, (tint, &eye), &mut self.arms);
                 }
                 Some(gun) => gun.hide(),
                 None => {}
