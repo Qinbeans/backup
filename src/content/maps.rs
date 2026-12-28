@@ -19,6 +19,7 @@ fn builder(name: &str) -> Option<Builder> {
     match name {
         "factory" => Some(rooms::factory),
         "forest" => Some(rooms::forest),
+        "dam" => Some(rooms::dam),
         _ => None,
     }
 }

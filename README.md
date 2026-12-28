@@ -3,13 +3,14 @@
 A small first-person extraction shooter: Tarkov's tension at a fraction of its size, built
 from voxels and drawn like a PS1 game.
 
-You go down into a dead factory, or out into the forest beside it, with what you chose to bring, and
+You go down into a dead factory, out into the forest beside it, or onto the dam above, with what you chose to bring, and
 hold out against what lives there, wave after wave. After each one the lift has power for a moment. Leave with
 what you found, or stay for one more? If you die, what you carried is gone. The radio says
 backup is on its way.
 
-**Status:** a first demo. There are menus, a stash to pack, five guns, and two places to go:
-the Factory, and the Forest, a valley at night that is 92 metres across. Bandits and raiders come in
+**Status:** a first demo. There are menus, a stash to pack, five guns, and three places to go:
+the Factory, the Forest, a valley at night that is 92 metres across, and the Dam, a road full of cars with
+galleries and a turbine hall below. Bandits and raiders come in
 waves. After each a way out opens. Take it, or see who comes when you stay.
 
 ## Development

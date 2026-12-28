@@ -1,0 +1,24 @@
+{
+  "_": "What can be in the cars that stand around. The code of a level says where there are containers and of which of these kinds. says: written over what is in it. full: the chance, in percent, that there is anything in it at all. things: what there can be then, each with its own chance as `loot`, and the same fields as in the inventory of an npc. The list can be as long as one likes: what finds no room is left out.",
+  "id": "car",
+  "says": "In the car",
+  "full": 45,
+  "things": [
+    {"item": "core:scrap", "loot": 45},
+    {"item": "core:wiring", "loot": 40},
+    {"item": "core:bandage", "loot": 40},
+    {"item": "core:bandage", "loot": 12},
+    {"item": "core:medkit", "loot": 14},
+    {"item": "core:9mm", "loot": 26, "count": [8, 30]},
+    {"item": "core:00_buck", "loot": 14, "count": [4, 12]},
+    {"item": "core:work_gloves", "loot": 16},
+    {"item": "core:hard_hat", "loot": 6},
+    {"item": "core:wrench", "loot": 14},
+    {"item": "core:sling_bag", "loot": 9},
+    {"item": "core:day_pack", "loot": 7},
+    {"item": "core:padded_jacket", "loot": 6, "left": 70},
+    {"item": "core:g9", "loot": 7},
+    {"item": "core:g9_magazine", "loot": 14, "count": [4, 15]},
+    {"item": "core:shurfire_torch", "loot": 6}
+  ]
+}

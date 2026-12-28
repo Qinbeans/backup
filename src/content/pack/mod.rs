@@ -3,6 +3,7 @@
 //! it is needed.
 
 mod ammo;
+mod container;
 mod extends;
 pub mod file;
 mod item;
@@ -19,6 +20,7 @@ use anyhow::{Context, Result, ensure};
 use crate::config::paths;
 
 pub use ammo::{Ammo, calibre_name};
+pub use container::Container;
 pub use item::{
     Armour, Changes, Dot, Item, Level, Limb, Medicine, POINT, Protection, SIDES, Shine, Shines,
 };

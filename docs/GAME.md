@@ -308,7 +308,8 @@ the others go further aside; a third of their blows miss, and the rest do half t
   half a metre, and what one sees stays within about a third of a metre of them, so it stops the shots
   that it seems to stop.
 - **Fog close in**, near-black with a sick green or sodium orange. In the Forest it is blue-grey and further
-  off, with the moon and stars above it. Light comes from a
+  off, with the moon and stars above it. On the Dam it is the colour of dusk, with mist low over the water, and near-black
+  again below. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
 - **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
   points at. A laser puts a dot there, which meets the shots at 8 metres. While one is on, enemies
@@ -326,8 +327,8 @@ floor; each enemy recognisable by ear; guns loud enough to be frightening. No mu
 tell which. What one does oneself is in the middle.
 
 **Steps** differ by floor: concrete, metal, wood, catwalks, tiles and puddles, and outdoors soil, grass,
-gravel and water. The road and the stream are loud, the forest floor is not. **Wind** blows quietly in
-the Forest.
+gravel and water. The road and the stream are loud, the forest floor is not. A car sounds of metal, and sand
+like soil. **Wind** blows quietly in the Forest, and more on the Dam.
 
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
@@ -360,6 +361,7 @@ For these, and any later song:
 | Kind | List |
 | --- | --- |
 | Forest | A valley at night: see The Forest below |
+| Dam | A road full of cars, and what is below it: see The Dam below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
@@ -417,7 +419,8 @@ in it.
   Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
-  them shoot: a raider is in the first wave, and there are three in the second and in the third.
+  them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
+  there is one in the first, three in the second and four in the third, with bandits in each.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.
@@ -447,6 +450,40 @@ get anywhere in it on foot.
 - **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
   them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
 - Below the trees it is dark. A torch helps, and gives one away.
+
+### The Dam
+
+A dam at dusk, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
+cliff, and a river far below. A road goes over it, 76 metres long and full of cars, which were left as if everybody
+had run.
+
+| Place | Where | What it is good for |
+| --- | --- | --- |
+| Road | All along the top | 27 cars, vans and a lorry: cover to all sides, and never a straight line to shoot along |
+| Checkpoints | At both ends of it | Booths, barriers and floodlights, and nobody there. The lamps always shine |
+| Beaches | Past those, at the water | One begins on one of the two. Rocks, trees, driftwood and a jetty |
+| Towers | Over the cliff, near both ends | Stairs down |
+| Hatches | In both walks beside the road | Stairs down, open to the sky |
+| Intake tower | In the lake, in the middle | The winch, stairs down, and a room with valves below |
+| Upper galleries | 5 metres down, two side by side | As long as the dam. Dark, with walls that stand out into them |
+| Lower gallery | 10 metres down | The way to the hall, on two sides |
+| Turbine hall | At the foot of the cliff | Three turbines, catwalks around it and across it |
+| Switches and store, control room and pumps | At both ends of the hall, on two floors | Doors above and below. The control room has a window over the hall |
+| Terrace | Before the hall, at the river | Open sky, and the whole cliff above |
+
+- **Five ways lead down** from the road, two on from there to the hall, and nothing is a dead end.
+- **Nobody falls off by accident, or on purpose:** there are parapets, and nobody gets over them, not from the
+  roof of a car either. One can wade into the lake for a few metres, and no further.
+- **Always the same:** the ground, all that was built, and where the cars stand. The seed chooses the beach where one
+  begins, the colours of the cars, which lamps are dead or dying, crates and driftwood.
+- **Cars are hit where they are seen:** shots pass over a bonnet, below a car and between its wheels. One can climb
+  onto them, and enemies go around.
+- **Cars can be searched** like bodies: "F  Search" beside one. There is something in less than half of the cars, in two
+  of three vans, and mostly in the lorry, always the same in the same raid. In one that was
+  opened the light stays on, so that one knows it again, and others see it too.
+- **Enemies come from both ends of the road, along the beaches and from below**, at least 17 metres away and out of
+  sight. The way out opens near the player, as everywhere.
+- **Below there is no daylight.** It gets a few metres down the stairs, and then there are only the lamps.
 
 ### Weapons
 
@@ -657,7 +694,8 @@ and then opens the lounge.
 | --- | --- |
 | Factory | Indoors, tight and dark |
 | Forest | Outdoors, by moonlight |
-| Dam, Quarry | Locked: only names so far, a proposal |
+| Dam | Outdoors at dusk, dark and narrow below |
+| Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is
 in it is a proposal:
@@ -750,7 +788,7 @@ even reach the engine, because multiplayer depends on that split:
 ```
 crates/backup-sim/src/   the rules; no window, no sound, no beam
   level/       voxel levels, collision, spawn points, finding the way
-    rooms/     the levels: the factory, the test room
+    rooms/     the levels: the factory, the forest, the dam, the test room
   player/      movement, injuries, inventory
   weapons/     guns, magazines, recoil, hits
   enemies/     senses, behaviour, kinds

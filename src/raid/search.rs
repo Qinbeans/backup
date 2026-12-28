@@ -1,9 +1,9 @@
-//! Going through bodies and one's own things. The raid goes on meanwhile.
+//! Going through bodies, cars and one's own things. The raid goes on meanwhile.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use backup_sim::character::Stats;
 use backup_sim::health::{Health, Limb};
 use backup_sim::player::{Begins, Hands, Loaded, Loading, Magazine, Weapon};
@@ -12,7 +12,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Color, Manager, Scene};
 
 use crate::content::kit::{Gun, Kit};
-use crate::content::pack::{self, Medicine, Npc, SIDES};
+use crate::content::pack::{self, Carried, Container, Medicine, Npc, SIDES};
 use crate::content::placeholders::{self, Loads};
 use crate::logging::events;
 use crate::menus::input::Input;
@@ -20,8 +20,10 @@ use crate::menus::stash::{Drag, SAID, View, Words};
 use crate::stage::Stage;
 use crate::storage::stash::{Locker, Stock};
 
-/// The tiles of a body.
+/// The tiles of a body, and of whatever else can be searched.
 pub const ROOM: Size = Size::new(7, 9);
+/// The numbers from which containers and bodies get their seeds are never the same.
+const FIRST_CONTAINER: u64 = 1 << 8;
 /// Seconds to find one thing.
 const FINDS: f32 = 0.8;
 /// Seconds for which it says why something was not used.
@@ -97,6 +99,8 @@ enum Where {
     Body(u8),
     /// What was put down at a place, by its number.
     Floor(usize),
+    /// By its number in the level.
+    Container(usize),
 }
 
 /// What is on a body that nobody is searching right now.
@@ -129,6 +133,8 @@ pub struct Search {
     floors: Vec<Vec3>,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
+    /// What is written over that.
+    title: String,
     /// What each magazine is called with a kind of round in it, and each kind of loose ones, by
     /// their numbers in the rules.
     kinds: Kinds,
@@ -208,6 +214,7 @@ impl Search {
             clicked: false,
             has_changed: false,
             open: None,
+            title: String::new(),
             weapons: weapons(&pack),
             inside: BTreeMap::new(),
             pack,
@@ -386,6 +393,23 @@ impl Search {
         self.refresh(manager)
     }
 
+    /// The same with the container of this number in the level.
+    pub fn open_container(
+        &mut self,
+        number: usize,
+        container: &Container,
+        chance: u64,
+        manager: &Manager,
+    ) -> Result<()> {
+        self.begin_container(number, container, chance)?;
+        self.refresh(manager)
+    }
+
+    /// Whether somebody has already looked into this container.
+    pub fn has_opened(&self, number: usize) -> bool {
+        self.bodies.contains_key(&Where::Container(number))
+    }
+
     /// Just look at what one has, at this place. There things can be put down too.
     pub fn look(&mut self, at: Vec3, manager: &Manager) -> Result<()> {
         self.begin_at(at)?;
@@ -401,6 +425,7 @@ impl Search {
         }
         let floor = Where::Floor(number);
         let body = self.bodies.remove(&floor).unwrap_or_else(Body::empty);
+        self.title = "On the floor".into();
         self.lay_out(floor, body)
     }
 
@@ -409,7 +434,18 @@ impl Search {
             Some(body) => body,
             None => self.body(npc, health, chance ^ u64::from(who) << 32)?,
         };
+        self.title = "On the body".into();
         self.lay_out(Where::Body(who), body)
+    }
+
+    fn begin_container(&mut self, number: usize, one: &Container, chance: u64) -> Result<()> {
+        let place = Where::Container(number);
+        let body = match self.bodies.remove(&place) {
+            Some(body) => body,
+            None => self.inside(one, chance ^ (FIRST_CONTAINER + number as u64) << 32)?,
+        };
+        self.title.clone_from(&one.says);
+        self.lay_out(place, body)
     }
 
     fn lay_out(&mut self, place: Where, body: Body) -> Result<()> {
@@ -470,10 +506,30 @@ impl Search {
 
     /// One that has not been searched yet. Broken armour is not worth finding.
     fn body(&self, npc: &Npc, health: &Health, chance: u64) -> Result<Body> {
-        let covers = npc.covers()?;
+        let loot = npc.loot(chance).collect();
+        let all = npc.things().collect();
+        self.filled(loot, all, Some((npc, health)), chance)
+    }
+
+    /// A container that nobody has opened yet.
+    fn inside(&self, one: &Container, chance: u64) -> Result<Body> {
+        let all = one.things.iter().collect();
+        self.filled(one.loot(chance).collect(), all, None, chance)
+    }
+
+    /// Something with this `loot` in it, out of `all` that it can have. `of` is whose body it is.
+    fn filled(
+        &self,
+        loot: Vec<&Carried>,
+        all: Vec<&Carried>,
+        of: Option<(&Npc, &Health)>,
+        chance: u64,
+    ) -> Result<Body> {
+        let covers = of.map_or_else(|| Ok(Vec::new()), |(npc, _)| npc.covers())?;
         let mut body = Body::empty();
-        let loot = npc.loot(chance);
-        let loot = loot.map(|thing| Ok((placeholders::kind(&thing.item)?, thing)));
+        let loot = loot
+            .into_iter()
+            .map(|thing| Ok((placeholders::kind(&thing.item)?, thing)));
         let mut loot = loot.collect::<Result<Vec<_>>>()?;
         // The largest first, or small things would take the room of a long gun.
         loot.sort_by_key(|(kind, _)| {
@@ -485,9 +541,10 @@ impl Search {
         });
         for (kind, thing) in loot {
             let part = thing.part.as_deref();
-            let is_worn = npc.wears(thing);
+            let worn_by = of.filter(|(npc, _)| npc.wears(thing));
             let covered = covers.iter().find(|(_, own)| Some(*own) == part);
-            let covered = covered.map(|(limb, _)| health.armour(*limb).holds);
+            let covered = covered.zip(of);
+            let covered = covered.map(|((limb, _), (_, health))| health.armour(*limb).holds);
             if covered == Some(0) {
                 continue;
             }
@@ -498,10 +555,13 @@ impl Search {
                 let chance = chance ^ u64::from(body.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
             }
-            let id = body
-                .things
-                .add_anywhere(&item, Grid::Stash, &self.pack.catalogue)
-                .map_err(|_| anyhow!("there is no room on the body for {kind}"))?;
+            let added = (body.things).add_anywhere(&item, Grid::Stash, &self.pack.catalogue);
+            let id = match added {
+                Ok(id) => id,
+                // They hold what they hold.
+                Err(_) if of.is_none() => continue,
+                Err(_) => bail!("there is no room on the body for {kind}"),
+            };
             let mut parts = placeholders::comes_with(kind)?;
             parts.remove(placeholders::MAGAZINE);
             for (place, on) in &thing.fitted {
@@ -511,9 +571,8 @@ impl Search {
                 let mut on = self.pack.catalogue.new_item(on);
                 if self.pack.catalogue.lasts(&on).is_some() {
                     let side = SIDES.iter().position(|side| side == place);
-                    let worn = side
-                        .filter(|_| is_worn)
-                        .map(|side| health.plates[side].holds);
+                    let worn = side.zip(worn_by);
+                    let worn = worn.map(|(side, (_, health))| health.plates[side].holds);
                     on.count = worn.unwrap_or(thing.left(on.count));
                     if on.count == 0 {
                         continue;
@@ -525,7 +584,7 @@ impl Search {
             let fed_by = body.things.fed_by(id, &self.pack.catalogue);
             if placeholders::usual_magazine(kind).is_some() {
                 // Of the same kind as the others that they had, if they had any.
-                let mut own = npc.things().filter_map(|thing| {
+                let mut own = all.iter().filter_map(|thing| {
                     let kind = placeholders::kind(&thing.item).ok()?;
                     fed_by.contains(&kind).then_some(kind)
                 });
@@ -635,10 +694,7 @@ impl Search {
         let title = if searching {
             "Searching..."
         } else {
-            match self.open {
-                Some((Where::Floor(_), _)) => "On the floor",
-                _ => "On the body",
-            }
+            &self.title
         };
         words.push(Words::plain(title, (14.0, 34.0)));
         words.push(Words::plain(
@@ -851,6 +907,64 @@ mod tests {
         for npc in &cast.npcs {
             let chance = chance(std::slice::from_ref(npc));
             search.body(npc, &holds(1, 1), chance).unwrap();
+        }
+    }
+
+    /// The same for the same raid, and it stays there until somebody takes it.
+    #[test]
+    fn a_container_keeps_what_is_in_it() {
+        let car = Container::load("car").unwrap();
+        let kinds = |search: &Search| {
+            let things = search.pack.stash.things();
+            let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
+            let there = things.filter(|(_, thing)| lies(thing.place));
+            let there = there.map(|(_, thing)| (thing.item.kind.clone(), thing.item.count));
+            there.collect::<Vec<_>>()
+        };
+        let (mut one, mut other) = (search(), search());
+        let mut different = BTreeSet::new();
+        for number in 0..40 {
+            assert!(!one.has_opened(number));
+            one.begin_container(number, &car, 5).unwrap();
+            assert_eq!(one.title, "In the car");
+            assert!(one.seen().is_none(), "it has no model that shows it");
+            let before = kinds(&one);
+            one.close([None; 2]).unwrap();
+            assert!(one.has_opened(number));
+            // Whoever looks into them the other way around finds the same.
+            other.begin_container(number, &car, 5).unwrap();
+            assert_eq!(kinds(&other), before);
+            other.close([None; 2]).unwrap();
+            different.insert(before);
+        }
+        let full = different.iter().filter(|things| !things.is_empty());
+        assert!(different.contains(&Vec::new()) && full.count() > 8);
+        // Whoever comes back does not have to look for it again.
+        let full = (0..40).find(|number| {
+            one.begin_container(*number, &car, 5).unwrap();
+            let there = kinds(&one).len();
+            let found = find_all(&mut one).len();
+            one.close([None; 2]).unwrap();
+            assert_eq!(found, there);
+            there > 0
+        });
+        one.begin_container(full.unwrap(), &car, 5).unwrap();
+        assert!(!kinds(&one).is_empty() && find_all(&mut one).is_empty());
+    }
+
+    /// However much there is by chance, it is no mistake.
+    #[test]
+    fn nothing_that_is_in_a_container_is_too_much() {
+        let search = search();
+        for id in ["car", "van", "lorry"] {
+            let one = Container::load(id).unwrap();
+            for chance in 0..400 {
+                search.inside(&one, chance).unwrap();
+            }
+            // Even with all of it, and then the rest is left out.
+            let all: Vec<_> = one.things.iter().collect();
+            let filled = search.filled(all.clone(), all, None, 1).unwrap();
+            assert!(filled.things.things().count() > 8, "{id}");
         }
     }
 

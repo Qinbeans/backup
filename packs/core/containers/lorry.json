@@ -1,0 +1,30 @@
+{
+  "_": "See car.json for what everything means. There are few of them, and what they carried was worth something.",
+  "id": "lorry",
+  "says": "In the lorry",
+  "full": 85,
+  "things": [
+    {"item": "core:scrap", "loot": 80},
+    {"item": "core:wiring", "loot": 60},
+    {"item": "core:medkit", "loot": 45},
+    {"item": "core:medkit", "loot": 20},
+    {"item": "core:bandage", "loot": 60},
+    {"item": "core:5_56", "loot": 45, "count": [20, 60]},
+    {"item": "core:9mm", "loot": 45, "count": [20, 60]},
+    {"item": "core:hiking_pack", "loot": 18},
+    {"item": "core:chest_rig", "loot": 20},
+    {"item": "core:combat_helmet", "loot": 12, "left": 90},
+    {"item": "core:level_iii_plate", "loot": 12, "left": 90},
+    {"item": "core:stanag_magazine", "loot": 25},
+    {"item": "core:mk4_handguard", "loot": 7},
+    {"item": "core:mk4_barrel", "loot": 6},
+    {"item": "core:novacain_stock", "loot": 5},
+    {"item": "core:add_barrel", "loot": 8},
+    {"item": "core:add_stock", "loot": 8},
+    {"item": "core:bernard_barrel", "loot": 8},
+    {"item": "core:bernard_stock", "loot": 8},
+    {"item": "core:bernard_trigger", "loot": 7},
+    {"item": "core:red_dot", "loot": 10},
+    {"item": "core:hush_can", "loot": 4}
+  ]
+}
