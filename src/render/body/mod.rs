@@ -1,6 +1,7 @@
 //! Somebody's body in a pose, with what is worn and held: an enemy, or the player as others see
 //! them. Whoever shows one says how its pieces are moved, where it is, and how light it is there.
 
+mod gun;
 mod hands;
 
 use anyhow::{Context, Result};
@@ -16,6 +17,7 @@ use crate::content::outfit::Outfit;
 use crate::content::pack::HELD;
 use crate::render::hands::arms::look;
 use crate::utils::rotation::Rotation;
+pub use gun::Front;
 use hands::Hand;
 
 /// Poses in a second, as in games of that time.

@@ -11,9 +11,9 @@ use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
-use backup_sim::level::{BLOCK_SIZE, Block, Level};
+use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Magazines, Player, WALK_SPEED};
-use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot};
+use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -25,6 +25,7 @@ use super::clock::Clock;
 use super::effects::Effects;
 use super::figure::{Figure, Spot};
 use super::floor::Giver;
+use super::friends::Acting;
 use super::hurt::Hurt;
 use super::input::{Aim, Keys, Stance, Weapons};
 use super::pain::{self, Pain};
@@ -36,6 +37,7 @@ use super::underway::Underway;
 use crate::audio::Sounds;
 use crate::config::bindings::Action;
 use crate::config::keys;
+use crate::content::appearance::Appearance;
 use crate::content::cast::Cast;
 use crate::content::kit::Kit;
 use crate::content::maps::{self, Map};
@@ -53,6 +55,7 @@ use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
+use crate::render::friend::{Friend, Moment, Shining};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
@@ -96,6 +99,9 @@ const DYING: f32 = 0.7;
 const FIGHTS: u64 = 12;
 /// How far ahead of somebody the end of a lance is that is not seen, in metres.
 const LANCE: f32 = 0.9;
+/// How far below the eyes a chest is, and how far a shot into the sky is seen to go, in metres.
+const CHEST: f32 = 0.4;
+const GONE: f32 = 150.0;
 /// Seconds after the way out until there is a menu.
 const GOES: f32 = 1.1;
 /// And after the server said that there is no raid any more.
@@ -169,6 +175,12 @@ pub struct Setup {
     pub hurt_enemies: Hurt,
     /// Open its menu at once.
     pub paused: bool,
+    /// The number of whoever plays, among the players of the raid. Alone it is 0.
+    pub me: u8,
+    /// Who else is there, by their numbers.
+    pub friends: Vec<(u8, Appearance)>,
+    /// What those do who are only made up, to try things on one computer.
+    pub acting: Option<Acting>,
     /// Keep aiming, to look at it.
     pub aiming: bool,
     /// Play by itself.
@@ -187,6 +199,8 @@ pub struct Prepared {
     pub air: Air,
     pub kit: Kit,
     pub cast: Option<Cast>,
+    pub friends: Vec<(u8, Appearance)>,
+    acting: Option<Acting>,
     mode: &'static str,
     /// The name of the level.
     place: &'static str,
@@ -215,6 +229,7 @@ pub struct Added {
     pub floor: Floor,
     /// By their numbers in the rules.
     pub creatures: Vec<Creature>,
+    pub friends: Vec<(u8, Friend)>,
     pub hands: Hands,
     pub beams: Beams,
     pub sounds: Sounds,
@@ -310,6 +325,9 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         hurt,
         hurt_enemies,
         paused,
+        me,
+        friends,
+        mut acting,
         aiming,
         script,
         together,
@@ -347,6 +365,9 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         .context("no thread for the building")?
     };
     let mut raid = Raid::new(room, chance, &loadout);
+    if let Some(acting) = &mut acting {
+        raid = acting.join(raid, aim.yaw)?;
+    }
     let cast = match waves {
         Some(skipped) => Some(Cast::of_raid(
             &map.context("waves come on a map")?.raid()?,
@@ -385,7 +406,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     let (building, lights) = drawn
         .join()
         .unwrap_or_else(|why| std::panic::resume_unwind(why))?;
-    let me = together.as_ref().map_or(0, |one| one.begins.me);
+    let me = together.as_ref().map_or(me, |one| one.begins.me);
     let raid = match together {
         Some(one) => Underway::Together(Box::new(Live::new(one.connection, one.begins, raid))),
         None => Underway::Alone(Box::new(Recorded::new(raid, begin.as_ref()))),
@@ -402,6 +423,8 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         chance,
         kit,
         cast,
+        friends,
+        acting,
         skipped: waves.unwrap_or(0) as u8,
         containers,
         going,
@@ -426,6 +449,8 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         chance,
         kit: _,
         cast,
+        friends: _,
+        acting,
         skipped,
         containers,
         going,
@@ -445,6 +470,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         gates,
         floor,
         creatures,
+        friends,
         hands,
         beams,
         sounds,
@@ -459,9 +485,11 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             under_way: None,
             has_lost: false,
             mode,
+            me,
+            friends,
+            acting,
             air,
             seed,
-            me,
             before: Box::new(raid.snapshot()),
             weapons: Weapons::with(raid.snapshot().players[me].hands.out()),
             stance: Stance::default(),
@@ -521,7 +549,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
 }
 
 /// The floor at a place that is the nearest to `near` in height.
-fn stands(level: &Level, body: Body, [x, near, z]: [f32; 3]) -> Option<Vec3> {
+pub(super) fn stands(level: &Level, body: Body, [x, near, z]: [f32; 3]) -> Option<Vec3> {
     let floors = (0..level.size()[1]).map(|y| Vec3::new(x, y as f32 * BLOCK_SIZE, z));
     let floors = floors.filter(|at| {
         // Nobody gets up onto a tree.
@@ -551,10 +579,13 @@ struct Playing {
     /// Whether what was taken along is lost already.
     has_lost: bool,
     mode: &'static str,
-    air: Air,
-    seed: u64,
     /// The number of whoever plays, among the players of the raid.
     me: u8,
+    /// The others, by their numbers.
+    friends: Vec<(u8, Friend)>,
+    acting: Option<Acting>,
+    air: Air,
+    seed: u64,
     raid: Underway,
     /// The state one step ago: what is shown lies between that and the present one.
     before: Box<Snapshot>,
@@ -1226,17 +1257,21 @@ impl Playing {
         self.weapons.seen();
         let mut commands = Commands::default();
         commands[usize::from(self.me)] = Some(command);
+        if let Some(acting) = &mut self.acting {
+            acting.command(&self.raid, self.me, &mut commands);
+        }
         let told = self.raid.step_all(&commands);
-        let own = told
-            .iter()
-            .filter(|told| told.who.is_none_or(|who| who == self.me));
-        let events: Vec<_> = own.map(|told| told.event).collect();
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
-            .step(before, &now, &events, command.fire, self.aim.yaw, volume);
+            .step(before, &now, &told, command.fire, self.aim.yaw, volume);
+        let events: Vec<_> = told.iter().map(|told| told.event).collect();
         self.distant.follow(&now, &events);
-        for event in events {
+        for (i, &Told { who, event }) in told.iter().enumerate() {
+            if let Some(who) = who.filter(|who| *who != self.me) {
+                self.follow_friend(who, &event, told.get(i + 1));
+                continue;
+            }
             let event = match event {
                 Event::WaveComes { number } => Event::WaveComes {
                     number: number + self.skipped,
@@ -1265,12 +1300,7 @@ impl Playing {
                     tracing::debug!(event = events::SHOT_FIRED, weapon, last);
                 }
                 Event::Struck { hit } => {
-                    let marked =
-                        self.marks
-                            .add(&hit, self.raid.level(), &self.lights, &self.stage.manager);
-                    if let Err(error) = marked {
-                        self.stage.fail(error);
-                    }
+                    self.mark(&hit);
                     tracing::trace!(event = events::SHOT_STRUCK, block = ?hit.block);
                 }
                 Event::Ejected => self.casing = true,
@@ -1323,14 +1353,7 @@ impl Playing {
                     weak,
                     how,
                 } => {
-                    let eye = self.player().eye();
-                    // Only a bullet strikes sparks from armour.
-                    let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
-                    let seen = Wound { stopped, ..wound };
-                    self.splashes.add(at, eye, &seen, &self.lights);
-                    if weak {
-                        self.flames.burst(at, if wound.killed { 60 } else { 14 });
-                    }
+                    self.splash(at, &wound, weak, how);
                     let how = tracing::field::debug(how);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, how, wound = ?wound, weak);
                     if wound.killed {
@@ -1389,6 +1412,107 @@ impl Playing {
             tracing::info!(event = events::THINGS_LEFT_BEHIND, count);
         }
         context::set_step(step);
+    }
+
+    fn mark(&mut self, hit: &Hit) {
+        let (level, manager) = (self.raid.level(), &self.stage.manager);
+        let marked = self.marks.add(hit, level, &self.lights, manager);
+        if let Err(error) = marked {
+            self.stage.fail(error);
+        }
+    }
+
+    /// Something alive was hit there.
+    fn splash(&mut self, at: Vec3, wound: &Wound, weak: bool, how: Harm) {
+        let eye = self.player().eye();
+        // Only a bullet strikes sparks from armour.
+        let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
+        let seen = Wound { stopped, ..*wound };
+        self.splashes.add(at, eye, &seen, &self.lights);
+        if weak {
+            self.flames.burst(at, if wound.killed { 60 } else { 14 });
+        }
+    }
+
+    /// Show what another player did, or what happened to them. `then` is what came right after it in the same step.
+    fn follow_friend(&mut self, who: u8, event: &Event, then: Option<&Told>) {
+        let now = self.raid.state();
+        let step = now.step;
+        let mut all = self.friends.iter_mut();
+        let Some((_, friend)) = all.find(|(number, _)| *number == who) else {
+            return;
+        };
+        friend.follow(event, step);
+        let Some(member) = now.players.get(who) else {
+            return;
+        };
+        match *event {
+            Event::Fired { .. } => {
+                let other = |then: &Told| now.players.get(then.who?);
+                let to = match then.map(|then| (then.event, other(then))) {
+                    Some((Event::Struck { hit }, _)) => hit.at,
+                    Some((Event::Wounded { at, .. }, _)) => at,
+                    Some((Event::Hurt { .. }, Some(other))) => other.player.eye(),
+                    // Into the sky.
+                    _ => member.player.eye() + Moment::still(member).ahead() * GONE,
+                };
+                self.distant.shot(friend.muzzle(member), to);
+            }
+            Event::Struck { hit } => self.mark(&hit),
+            Event::Wounded {
+                at,
+                wound,
+                weak,
+                how,
+                ..
+            } => self.splash(at, &wound, weak, how),
+            Event::Hurt {
+                by,
+                from,
+                how,
+                wound,
+            } => {
+                let chest = member.player.eye() - Vec3::new(0.0, CHEST, 0.0);
+                let at = chest + (from - chest).normalized() * 0.2;
+                self.splash(at, &wound, false, how);
+                let how = tracing::field::debug(how);
+                let by = tracing::field::debug(by);
+                tracing::debug!(event = events::FRIEND_HURT, who, by, how, wound = ?wound);
+                if wound.killed {
+                    tracing::info!(event = events::FRIEND_DIED, who);
+                }
+            }
+            Event::Escaped => tracing::info!(event = events::FRIEND_ESCAPED, who),
+            _ => {}
+        }
+    }
+
+    /// Draw the other players. Nothing marks them: they are told apart by their looks and what they have
+    /// on. Returns what shines on their guns.
+    fn show_friends(&self, eye: Vec3, sight: &Sight, time: f32) -> Vec<Shining> {
+        let now = self.raid.state();
+        let mut shining = Vec::new();
+        for (who, friend) in &self.friends {
+            let Some(member) = now.players.get(*who).filter(|one| one.out.is_none()) else {
+                friend.leave();
+                continue;
+            };
+            let moment = Moment {
+                before: self.before.players.get(*who).unwrap_or(member),
+                now: member,
+                step: now.step,
+                part: self.clock.part(),
+            };
+            let body = member.player.body();
+            let middle = member.player.position + Vec3::new(0.0, body.height / 2.0, 0.0);
+            if sight.has(middle, CREATURE) {
+                friend.show(&moment, time, eye, &self.lights);
+            } else {
+                friend.leave();
+            }
+            shining.extend(friend.shining(&moment));
+        }
+        shining
     }
 
     /// The player was hurt like this, which may have been the end.
@@ -1524,6 +1648,7 @@ impl Playing {
                 creature.leave();
             }
         }
+        let shining = self.show_friends(eye, &sight, time);
         self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
         // There is one light that changes, and the way out needs it more than a dying lamp.
         if let Some((at, bright)) = self.shown.flicker(self.time, eye)
@@ -1600,7 +1725,7 @@ impl Playing {
         }
         let shader = &self.stage.shader;
         self.beams
-            .show(&beams, head, &self.raid, &look, shader, manager);
+            .show((&beams, &shining), head, &self.raid, &look, shader, manager);
         let width = manager.get_screen_width() as f32;
         if let Some(rim) = &mut self.rim {
             scope::show(self.through, rim, width);
@@ -1802,6 +1927,7 @@ impl SceneBehavior for Playing {
         self.stage.shader.flash(0.0);
         self.stage.shader.glow(Vec3::ZERO, [0.0; 3]);
         self.stage.shader.fire(Vec3::ZERO, [0.0; 3]);
+        self.stage.shader.other_torch(None);
         self.stage.screen.show(None);
         self.stage.set_air(Air::default());
         self.report(None);

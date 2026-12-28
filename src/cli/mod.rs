@@ -14,7 +14,7 @@ use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::online::Keeper;
 use crate::online::launcher::Launcher;
-use crate::raid::{self, Appears, Hurt, Loading, Script, Setup, Start};
+use crate::raid::{self, Acting, Appears, Hurt, Loading, Script, Setup, Start};
 use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
@@ -60,6 +60,21 @@ pub struct Cli {
     /// hurts for long and magazines stay full: 1:fight*90000,1:proof*90000 plays a whole raid
     #[arg(long, value_name = "STEP:ACT,...")]
     act: Option<Script>,
+    /// With --start or --screen room: so many made-up friends are there too, up to 3. They stay with one and
+    /// shoot at whoever they see
+    #[arg(long, value_name = "N", default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=3))]
+    friends: u8,
+    /// With --friends: they stand in a row ahead of one and do this instead, as with --act
+    #[arg(long, value_name = "STEP:ACT,...", requires = "friends")]
+    friends_act: Option<Script>,
+    /// With --friends-act: how far they are turned to the right, in degrees. With 180 they look at one
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        default_value_t = 180.0,
+        allow_hyphen_values = true
+    )]
+    friends_turned: f32,
     /// With --start or --screen room: where an enemy is at first, as X,Z,YAW or somewhere.
     /// Once for each of them. Without this there are none
     #[arg(long, value_name = "PLACE", allow_hyphen_values = true)]
@@ -324,6 +339,7 @@ impl Cli {
         };
         let (online, character) = (stage.online(), stage.character());
         let going = online.going(Uuid::new_v4(), &locker, &character);
+        let going = going.filter(|_| self.friends == 0);
         let pack = locker.taken_along(raid::ROOM)?;
         let opening = self.opening();
         let path = opening.path(settings.map.number());
@@ -331,6 +347,14 @@ impl Cli {
         let paused = opening == Opening::Paused;
         if paused || opening == Opening::Room || self.start.is_some() {
             stage.add(&menu);
+            let (friends, acting) = match usize::from(self.friends) {
+                0 => (Vec::new(), None),
+                count => {
+                    let script = self.friends_act.clone();
+                    let (friends, acting) = Acting::new(count, script, self.friends_turned)?;
+                    (friends, Some(acting))
+                }
+            };
             let setup = Setup {
                 mode: "none",
                 map: self.map,
@@ -346,6 +370,10 @@ impl Cli {
                 hurt: self.hurt.unwrap_or_default(),
                 hurt_enemies: self.hurt_enemy.unwrap_or_default(),
                 paused,
+                me: 0,
+                // Nobody is told of a raid that somebody made up is in.
+                friends,
+                acting,
                 aiming: self.aim,
                 script: self.act.clone(),
                 together: None,

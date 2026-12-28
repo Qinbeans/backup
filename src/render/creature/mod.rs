@@ -10,38 +10,36 @@ mod splashes;
 use std::cell::Cell;
 use std::collections::BTreeSet;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Region;
 use backup_sim::protocol::Did;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
-use super::body::{Body, Dress};
+use super::body::{Body, Dress, Front};
 use super::hands::arms::look;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
 use crate::content::looks::Colours;
-use crate::content::models::{Placed, Shape};
-use crate::content::pack::{Npc, Weapon};
+use crate::content::models::Placed;
+use crate::content::pack::Npc;
 use crate::utils::rotation::Rotation;
 pub use behind::Behind;
 pub use distant::Distant;
 pub use flames::Flames;
 pub use splashes::Splashes;
 
-/// The edge of a voxel of the fire at its muzzle, and the steps for which that is there.
-const FIRE: f32 = 0.022;
-const FLASHES: u16 = 4;
+/// The edge of a voxel of the fire at a muzzle, and the steps for which that is there.
+pub(super) const FIRE: f32 = 0.022;
+pub(super) const FLASHES: u16 = 4;
 
 /// The fire of the gun in its hand.
 struct Muzzle {
-    /// In metres from the grip.
-    at: Vec3,
+    front: Front,
     flash: Flash,
-    flashes: bool,
 }
 
 pub struct Creature {
@@ -109,17 +107,9 @@ impl Creature {
         let name = format!("enemy {who}");
         let flash = || Flash::new(&name, FIRE, camera, shader, manager);
         let muzzle = npc.gun()?.map(|carried| -> Result<Muzzle> {
-            let gun = Shape::of_gun(&carried)?;
-            let changes = Weapon::load(carried.folder)?.changes(&carried.items()?);
-            let point = |name: &str| {
-                let at = gun.point(name);
-                let [x, y, z] = at.with_context(|| format!("there is no point {name}"))?;
-                anyhow::Ok(Vec3::new(x, y, z))
-            };
             Ok(Muzzle {
-                at: Body::on_gun(point("muzzle")? - point("grip")?),
+                front: Front::of(&carried)?,
                 flash: flash()?,
-                flashes: changes.flash > 0.0,
             })
         });
         let muzzle = muzzle.transpose()?;
@@ -229,8 +219,8 @@ impl Creature {
             flash.show(fires.then_some(self.shots), by, turn);
         }
         if let (Some(muzzle), Some(Placed { turn, by })) = (&self.muzzle, self.body.gun(&stance)) {
-            let fires = fires && muzzle.flashes;
-            let at = by + turn.turn(muzzle.at);
+            let fires = fires && muzzle.front.flashes;
+            let at = by + turn.turn(muzzle.front.muzzle);
             muzzle.flash.show(fires.then_some(self.shots), at, turn);
         }
     }

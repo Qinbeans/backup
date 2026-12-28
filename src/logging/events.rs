@@ -75,6 +75,9 @@ pub const PLAYER_TREATS: &str = "player_treats";
 pub const PLAYER_TREATED: &str = "player_treated";
 /// The player went through the portal.
 pub const PLAYER_ESCAPED: &str = "player_escaped";
+pub const FRIEND_HURT: &str = "friend_hurt";
+pub const FRIEND_DIED: &str = "friend_died";
+pub const FRIEND_ESCAPED: &str = "friend_escaped";
 /// For a kill: `experience`.
 pub const EXPERIENCE_EARNED: &str = "experience_earned";
 /// A point was put into a stat.

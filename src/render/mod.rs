@@ -9,6 +9,8 @@ pub mod creature;
 #[cfg(feature = "window")]
 pub mod floor;
 #[cfg(feature = "window")]
+pub mod friend;
+#[cfg(feature = "window")]
 pub mod hands;
 #[cfg(feature = "window")]
 pub mod level;

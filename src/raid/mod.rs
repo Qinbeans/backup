@@ -4,6 +4,7 @@ mod clock;
 mod effects;
 mod figure;
 mod floor;
+mod friends;
 mod hurt;
 mod input;
 mod loading;
@@ -15,6 +16,7 @@ mod search;
 mod sight_hint;
 mod underway;
 
+pub use friends::Acting;
 pub use hurt::Hurt;
 pub use loading::Loading;
 pub use scene::{Appears, NAME, Setup, Start};

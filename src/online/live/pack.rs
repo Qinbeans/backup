@@ -9,12 +9,23 @@ use backup_sim::health::{Health, Medicine};
 use backup_sim::player::{Hands, Loadout};
 use backup_sim::stash::{Id, Place};
 
+use crate::content::appearance::Appearance;
 use crate::content::kit::Gun;
+use crate::content::looks::Looks;
 use crate::content::placeholders;
 use crate::online::book::{self, Place as Raid};
+use crate::online::live::Mate;
 use crate::online::things::{Thing, stash, things};
 use crate::storage::keeping::{self, Kinds, ROOM, weapons};
 use crate::storage::stash::{Guard, Locker};
+
+/// What another player looks like when it begins, whatever their game says of it.
+pub fn appearance(mate: &Mate) -> Result<Appearance> {
+    let name = |number: usize| mate.looks.get(number).map_or("", String::as_str);
+    let looks = Looks::named([name(0), name(1), name(2), name(3)]);
+    let pack = packed(&mate.worn)?;
+    Ok(Appearance::new(pack.outfit(looks), pack.kit().weapons))
+}
 
 /// These things, as they are taken along.
 pub fn packed(taken: &[Thing]) -> Result<Locker> {

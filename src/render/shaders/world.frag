@@ -16,20 +16,34 @@ uniform vec3 mist; // up to which height it lies, over how many metres it fades,
 uniform vec3 torchAt;    // where it is, in metres
 uniform vec3 torchAhead; // where it points, one long
 uniform vec3 torchColor; // and how strong it is; black is none
+uniform vec3 otherAt;    // the same for that of somebody else
+uniform vec3 otherAhead;
+uniform vec3 otherColor;
+uniform float otherReach; // how far it is to the wall that it shines on
 
 out vec4 color;
 
 // A bright middle in a wider, fainter ring. Walls are too large to do this at their corners.
-vec3 torch() {
-    if (torchColor == vec3(0.0)) return vec3(0.0);
-    vec3 way = place - torchAt;
+vec3 cone(vec3 at, vec3 points, vec3 bright) {
+    vec3 way = place - at;
     float far = max(length(way), 0.01);
-    float ahead = dot(way / far, torchAhead);
+    float ahead = dot(way / far, points);
     float cone = smoothstep(0.86, 0.93, ahead) * 0.35 + smoothstep(0.94, 0.985, ahead) * 0.65;
     // Less on what it only grazes.
     vec3 side = cross(dFdx(place), dFdy(place));
     float straight = abs(dot(side, way)) / max(length(side) * far, 1e-9);
-    return torchColor * cone * (0.35 + 0.65 * straight) / (1.0 + far * far * 0.02);
+    return bright * cone * (0.35 + 0.65 * straight) / (1.0 + far * far * 0.02);
+}
+
+vec3 torches() {
+    vec3 all = vec3(0.0);
+    if (torchColor != vec3(0.0)) all += cone(torchAt, torchAhead, torchColor);
+    if (otherColor != vec3(0.0)) {
+        // One's own is where the eye is. This one would shine through walls.
+        float ends = 1.0 - smoothstep(otherReach + 0.5, otherReach + 2.0, distance(place, otherAt));
+        all += cone(otherAt, otherAhead, otherColor) * ends;
+    }
+    return all;
 }
 
 void main() {
@@ -50,7 +64,7 @@ void main() {
         plain = paint;
         own = paint;
     }
-    vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * fire + own * glow + paint * torch();
+    vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * fire + own * glow + paint * torches();
     if (colDiffuse.a < 0.99) lit = (0.6 + 0.4 * light.rgb) * colDiffuse.rgb * 2.0; // it shines by itself
     lit = min(lit, vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);

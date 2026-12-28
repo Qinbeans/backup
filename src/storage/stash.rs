@@ -13,6 +13,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{file, scopes};
 use crate::config::paths;
+use crate::content::appearance::Appearance;
 use crate::content::kit::{Gun, Kit};
 use crate::content::looks::Looks;
 use crate::content::outfit::Outfit;
@@ -467,6 +468,13 @@ impl Locker {
             gloves: self.worn(Slot::Gloves).and_then(folder),
             gun: gun.into_iter().find_map(|slot| self.gun(self.worn(slot)?)),
         }
+    }
+
+    /// What others see of them in a raid.
+    pub fn appearance(&self, looks: Looks) -> Appearance {
+        let guns = [Slot::FirstWeapon, Slot::SecondWeapon];
+        let guns = guns.map(|slot| self.gun(self.worn(slot)?));
+        Appearance::new(self.outfit(looks), guns)
     }
 
     /// What goes along into a raid: what is worn, in the backpack and in pockets. The tiles that are

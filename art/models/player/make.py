@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
 
 
 def load(name):
@@ -200,6 +201,9 @@ def still(own, turns):
 stand = still(b.stand, [(0, (2, 0, 0)), (0.4, (0, 0, 3)), (0.6, (0, 0, 3)), (1, (2, 0, 0))])
 hold = still(raider.stand, [(0, (4, 0, 0)), (0.5, (3, 0, 4)), (1, (4, 0, 0))])
 
+# As others see them in a raid.
+moves = importlib.import_module("moves").clips(b, raider)
+
 if __name__ == "__main__":
     out = Path(sys.argv[1]) / "player"
     out.mkdir(parents=True, exist_ok=True)
@@ -207,6 +211,6 @@ if __name__ == "__main__":
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", "player.vox")
-    whole = {"name": "Player", "parts": rig, "clips": dict(stand=stand, hold=hold)}
+    whole = {"name": "Player", "parts": rig, "clips": dict(stand=stand, hold=hold, **moves)}
     (out / "player.rig.json").write_text(json.dumps(whole, default=float))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

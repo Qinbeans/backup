@@ -176,6 +176,10 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
 - **Whoever loses the connection** goes on for a quarter of a second as before, and then stands there, looking the same way. They can be
   hurt meanwhile, or pulling the plug would be a way out of every fight.
 - **Friends can squeeze past each other**, so that nobody blocks a door.
+- **Nothing marks a friend** (decided): no name above them, neither from near nor when they are dead, and no arrow, outline, dot
+  or colour. They are told apart by their looks and gear.
+- **Friends are seen as they are:** with the looks and the gear of the character page, walking, crouching, lying down, leaning, aiming
+  and reloading. Their shots, steps and torches are where they are. Of several torches of others only the nearest one lights anything up.
 
 ### Messages
 
@@ -1182,6 +1186,8 @@ tools/                   scripts for development, such as drawing textures and p
 - Weapons, creatures, items and waves are JSON in packs that anyone can add to
   ([CONTENT.md](CONTENT.md)). No weapon or creature is named in the code.
 - Logging goes through a channel to its own thread, from the first test room on.
+- `--friends N` brings up to three made-up friends into a raid on one computer, to look at them and to try things. They stay with one
+  and fight, or stand in a row and do what `--friends-act` says.
 - As in Dungeon and Friends: `--frames N` closes after N frames and `--shot PATH` saves a
   picture, so an agent can check its own work. This game's shots must include the HUD.
 

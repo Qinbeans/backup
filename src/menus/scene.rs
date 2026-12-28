@@ -488,8 +488,14 @@ impl Menu {
         let map = map.context("there is no such map")?;
         let pack = live::pack::packed(&begins.things)?;
         let screen = Screen::Loading(map, begins.chance as usize);
+        let others = (0..).zip(&begins.players);
+        let others = others.filter(|(who, _)| *who != begins.me);
+        let friends = others.map(|(who, mate)| Ok((who, live::pack::appearance(mate)?)));
+        let friends = friends.collect::<Result<_>>()?;
         let setup = Setup {
             mode: "together",
+            me: begins.me,
+            friends,
             seed: begins.seed,
             chance: begins.chance,
             map: Some(maps::Id::of_number(map)),
