@@ -1,7 +1,7 @@
 //! Walking, sprinting and jumping: heavy, not slow. There is a little weight in starting and
 //! stopping. Steps of one block are walked up and down.
 
-use super::{BODY, Player};
+use super::{BODY, InTheWay, Player};
 use crate::STEP;
 use crate::level::collision::{Body, eased};
 use crate::level::{BLOCK_SIZE, Level, Surface};
@@ -190,18 +190,18 @@ impl Player {
         !self.body().is_stuck(level, there)
     }
 
-    /// Step out of a body at `at` that is `apart` metres away when they touch.
-    pub(crate) fn make_way(&mut self, level: &Level, at: Vec3, apart: f32) {
-        let mut away = self.position - at;
+    /// Step out of the body of somebody else.
+    pub(super) fn make_way(&mut self, level: &Level, other: &InTheWay) {
+        let mut away = self.position - other.at;
         if away.y.abs() > BODY.height {
             return; // on another floor
         }
         away.y = 0.0;
-        let inside = apart - away.length();
+        let inside = other.apart - away.length();
         if inside <= 0.0 {
             return;
         }
-        let out = away.normalized() * inside;
+        let out = away.normalized() * inside.min(other.most);
         for axis in [0, 2] {
             (self.position, _) = self.body().slide(level, self.position, axis, out[axis]);
         }

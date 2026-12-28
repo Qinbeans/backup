@@ -12,6 +12,7 @@ pub mod enemies;
 pub mod health;
 pub mod injuries;
 pub mod level;
+pub mod party;
 pub mod player;
 pub mod protocol;
 pub mod raid;

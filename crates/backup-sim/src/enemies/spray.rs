@@ -76,7 +76,7 @@ impl Enemy {
     /// Burn the friends who are in it.
     pub(super) fn burns_friends(&self, around: &mut Around, spray: &Spray) {
         let level = around.level;
-        let Friends { all, struck } = &mut around.friends;
+        let Friends { all, struck, .. } = &mut around.friends;
         for (who, friend) in all.iter().enumerate() {
             let friend = friend.as_ref().filter(|friend| !friend.is_dead());
             let Some(friend) = friend else { continue };

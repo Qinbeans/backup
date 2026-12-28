@@ -123,7 +123,7 @@ fn gets_near(posture: Posture, sprint: bool) -> f32 {
     for _ in 0..STEP_RATE * 200 {
         let now = raid.state();
         let deer = now.enemies[0].as_ref().unwrap();
-        let away = deer.position - now.player.position;
+        let away = deer.position - now.players[0].position;
         if deer.mood == Mood::Hunting {
             return away.length();
         }

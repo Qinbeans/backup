@@ -1,10 +1,11 @@
-//! Whom an enemy is after: the player, or somebody of another faction. Everything else that it does
+//! Whom an enemy is after: a player, or somebody of another faction. Everything else that it does
 //! works on a [`Whom`], and does not ask who that is.
 
 use super::behaviour::{Around, CHEST, REMEMBERS};
+use super::players::Another;
 use super::{Enemy, Mood, Role};
-use crate::player::Player;
-use crate::protocol::{Did, Event};
+use crate::party::Member;
+use crate::protocol::{Did, Events};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
@@ -17,16 +18,22 @@ pub enum Faction {
 }
 
 /// Whom one enemy is after.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Foe {
-    #[default]
-    Player,
+    /// The one with this number. It need not know anything of them.
+    Player(u8),
     /// The one with this number, who has had so many there before them.
     Enemy { who: u8, before: u16 },
 }
 
+impl Default for Foe {
+    fn default() -> Self {
+        Self::Player(0)
+    }
+}
+
 /// Whoever somebody is after, as far as that matters to them.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Whom {
     pub foe: Foe,
     /// Between the feet.
@@ -49,15 +56,15 @@ pub(crate) struct Whom {
 }
 
 /// They look round for others every so many steps.
-const LOOKS: u64 = 6;
+pub(super) const LOOKS: u64 = 6;
 /// So many steps they stay with whomever they have turned on, unless the player hits them.
-const HOLDS: u16 = 90;
+pub(super) const HOLDS: u16 = 90;
 /// After so many steps whoever does not hunt gives up on somebody, as there may be no way to them.
 /// Whoever has given up, or has turned on the player, stays with the player for so many.
 const TIRES: u16 = 60 * 25;
 const LEAVES_ALONE: u16 = 60 * 10;
 /// Somebody else has to be this much nearer to be worth turning round for.
-const NEARER: f32 = 0.5;
+pub(super) const NEARER: f32 = 0.5;
 /// Whoever is in a fight notices the player at once when they are as near as this, in metres.
 const UNDER_THE_NOSE: f32 = 4.0;
 /// Further off, one of so many looks finds them. With how often they look the other way, that takes
@@ -68,12 +75,14 @@ const HUNTERS_FIND: u32 = 15;
 /// How many of a hundred turn round for a shot of the player's meanwhile.
 const TURNS: u32 = 12;
 /// For so many seconds whoever hunts keeps to what they have learned.
-const KEEPS: u32 = 10;
+pub(super) const KEEPS: u32 = 10;
 
-impl From<&Player> for Whom {
-    fn from(player: &Player) -> Self {
+impl Whom {
+    /// The player with this number. Whoever has left is as good as dead.
+    pub fn player(who: u8, member: &Member) -> Self {
+        let player = &member.player;
         Self {
-            foe: Foe::Player,
+            foe: Foe::Player(who),
             position: player.position,
             eye: player.eye(),
             chest: player.position + Vec3::new(0.0, player.eyes * CHEST, 0.0),
@@ -81,7 +90,7 @@ impl From<&Player> for Whom {
             shows: player.shows(),
             seen: player.hands.seen(),
             grunts: player.grunts(),
-            is_dead: player.health.is_dead(),
+            is_dead: !member.is_there(),
             is_spared: player.health.is_whole(),
             // What the player does is in the events of the step.
             fired: None,
@@ -111,7 +120,7 @@ impl From<&Enemy> for Whom {
 
 impl Whom {
     pub fn is_player(&self) -> bool {
-        self.foe == Foe::Player
+        self.foe.is_player()
     }
 }
 
@@ -154,45 +163,53 @@ impl Enemy {
     }
 
     /// Decide whom it is after from now on.
-    pub(super) fn choose(
-        &mut self,
-        around: &Around,
-        player: &Player,
-        rng: &mut Rng,
-        events: &mut Vec<Event>,
-    ) -> Whom {
-        let player = Whom::from(player);
+    pub(super) fn choose(&mut self, around: &Around, rng: &mut Rng, events: &mut Events) -> Whom {
         self.held = self.held.saturating_add(1);
         let all = around.friends.all;
-        if self.foe != Foe::Player && !find(all, self.foe).is_some_and(|one| !one.is_dead()) {
-            self.let_go();
+        if !self.foe.is_player() && !find(all, self.foe).is_some_and(|one| !one.is_dead()) {
+            self.let_go(around);
         }
         if let Some(by) = self.struck_by.take().filter(|by| *by != self.foe) {
-            self.is_struck(by, all, &player, events);
+            self.is_struck(by, around, events);
         } else if !self.is_committed() {
-            if let Some((whom, is_sure)) = self.finds_another(around, &player, rng, events) {
+            if let Some((whom, is_sure)) = self.finds_another(around, rng, events) {
                 self.turn_on(&whom, is_sure, events);
             } else if self.has_lost_them() {
-                self.let_go();
-            } else if self.foe != Foe::Player && self.tires() {
-                self.let_go();
+                self.let_go(around);
+            } else if !self.foe.is_player() && self.tires() {
+                self.let_go(around);
                 self.held = 0;
+            } else {
+                match self.finds_player(around, events) {
+                    Some(Another::New(whom)) => self.begin_with(&whom),
+                    Some(Another::Better(whom)) => self.turn_on(&whom, true, events),
+                    None => {}
+                }
             }
         }
-        find(all, self.foe).map_or(player, Whom::from)
+        self.whom(around)
+    }
+
+    /// The one it is after, as they are now.
+    fn whom(&self, around: &Around) -> Whom {
+        match self.foe {
+            Foe::Player(who) => around.player(who),
+            Foe::Enemy { .. } => {
+                let one = find(around.friends.all, self.foe);
+                one.map_or_else(|| around.nearest_player(self.position), Whom::from)
+            }
+        }
     }
 
     /// Somebody else than it is after has hit it.
-    fn is_struck(
-        &mut self,
-        by: Foe,
-        all: &[Option<Enemy>],
-        player: &Whom,
-        events: &mut Vec<Event>,
-    ) {
+    fn is_struck(&mut self, by: Foe, around: &Around, events: &mut Events) {
+        // Of two players it does not turn to and fro between them with every shot.
+        let is_busy = self.foe.is_player()
+            && self.held < HOLDS
+            && self.sees(around.level, &self.whom(around));
         let whom = match by {
-            Foe::Player => Some(*player),
-            Foe::Enemy { .. } => find(all, by)
+            Foe::Player(who) => (!is_busy).then(|| around.player(who)),
+            Foe::Enemy { .. } => find(around.friends.all, by)
                 .filter(|one| !one.is_dead() && self.held >= HOLDS)
                 .filter(|one| self.kind.faction != one.kind.faction)
                 .map(Whom::from),
@@ -217,13 +234,13 @@ impl Enemy {
     fn finds_another(
         &self,
         around: &Around,
-        player: &Whom,
         rng: &mut Rng,
-        events: &[Event],
+        events: &Events,
     ) -> Option<(Whom, bool)> {
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         let away = |whom: &Whom| (whom.position - self.position).length();
-        if self.foe != Foe::Player && !player.is_dead {
+        let is_after_player = self.foe.is_player();
+        for player in around.living().filter(|_| !is_after_player) {
             if self.hears_shot(player, events).is_some() && rng.below(100) < TURNS {
                 return Some((*player, false));
             }
@@ -242,7 +259,7 @@ impl Enemy {
         }
         // All that comes after the last wave is for the player.
         let has_trail = self.kind.stalks.is_some() && self.stalk.is_fresh(KEEPS);
-        let is_left_alone = self.foe == Foe::Player && (self.held < LEAVES_ALONE || has_trail);
+        let is_left_alone = is_after_player && (self.held < LEAVES_ALONE || has_trail);
         if self.is_flood || is_left_alone || self.kind.faction.is_none() {
             return None;
         }
@@ -257,11 +274,11 @@ impl Enemy {
                 let whom = Whom::from(one);
                 self.hears_shot(&whom, events).map(|_| whom)
             });
-            if heard.is_some_and(|_| !self.sees(around.level, player)) {
+            if heard.is_some_and(|_| !self.sees(around.level, &self.whom(around))) {
                 return heard.map(|whom| (whom, false));
             }
         }
-        if !is_time || self.held < HOLDS && self.foe != Foe::Player {
+        if !is_time || self.held < HOLDS && !is_after_player {
             return None;
         }
         // One of them at a time, as looking so far takes long.
@@ -272,10 +289,7 @@ impl Enemy {
         if !self.sees(around.level, &whom) {
             return None;
         }
-        let now = match find(around.friends.all, self.foe) {
-            Some(now) => Whom::from(now),
-            None => *player,
-        };
+        let now = self.whom(around);
         // People come before animals.
         let has_game = self.hunts_game(around.friends.all);
         let is_game = find(around.friends.all, whom.foe).is_some_and(Self::is_game);
@@ -290,7 +304,7 @@ impl Enemy {
     /// Whether nothing keeps it from going after somebody whom it only hears.
     fn is_idle(&self) -> bool {
         let is_calm = matches!(self.mood, Mood::Standing | Mood::Roaming | Mood::Searching);
-        self.foe == Foe::Player
+        self.foe.is_player()
             && match self.kind.stalks {
                 Some(_) => is_calm && !self.stalk.is_fresh(KEEPS),
                 None => is_calm || self.knows == 0 || self.kind.tracks,
@@ -299,7 +313,7 @@ impl Enemy {
 
     /// It is after somebody of whom it knows nothing any more.
     fn has_lost_them(&self) -> bool {
-        self.foe != Foe::Player
+        !self.foe.is_player()
             && matches!(self.mood, Mood::Standing | Mood::Roaming)
             && match self.kind.stalks {
                 Some(_) => !self.stalk.is_fresh(KEEPS) && !self.stalk.knows(),
@@ -312,7 +326,7 @@ impl Enemy {
     }
 
     /// Be after them from now on.
-    fn turn_on(&mut self, whom: &Whom, is_sure: bool, events: &mut Vec<Event>) {
+    pub(super) fn turn_on(&mut self, whom: &Whom, is_sure: bool, events: &mut Events) {
         (self.foe, self.held) = (whom.foe, 0);
         if self.kind.stalks.is_some() {
             return self.stalk.turn_to(whom.position);
@@ -329,9 +343,10 @@ impl Enemy {
         }
     }
 
-    /// Be after nobody but the player again, of whom it knows nothing now.
-    fn let_go(&mut self) {
-        (self.foe, self.held) = (Foe::Player, LEAVES_ALONE);
+    /// Be after nobody but the nearest player again, of whom it knows nothing now.
+    fn let_go(&mut self, around: &Around) {
+        let player = around.nearest_player(self.position);
+        (self.foe, self.held) = (player.foe, LEAVES_ALONE);
         self.knows = 0;
         self.stalk.forget();
         if !self.is_flood && self.mood != Mood::Recovering {
@@ -350,10 +365,16 @@ fn find(all: &[Option<Enemy>], foe: Foe) -> Option<&Enemy> {
 }
 
 impl Foe {
+    pub fn is_player(self) -> bool {
+        matches!(self, Self::Player(_))
+    }
+
     /// As a number, to compare it by.
     pub(super) fn number(self) -> u32 {
         match self {
-            Self::Player => 0,
+            Self::Player(0) => 0,
+            // No enemy has had so many before them.
+            Self::Player(who) => u32::MAX - u32::from(who),
             Self::Enemy { who, before } => (u32::from(before) << 9 | u32::from(who)) + 1,
         }
     }

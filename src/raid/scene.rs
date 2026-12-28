@@ -12,8 +12,8 @@ use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
-use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Magazines, WALK_SPEED};
-use backup_sim::protocol::{Did, Event, Harm, Snapshot};
+use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Magazines, Player, WALK_SPEED};
+use backup_sim::protocol::{By, Did, Event, Harm, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -59,6 +59,8 @@ use crate::storage::file;
 use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
+/// The number of whoever plays, among the players of the raid. Alone there are no others.
+const ME: u8 = 0;
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
@@ -447,7 +449,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             air,
             seed,
             before: Box::new(raid.snapshot()),
-            weapons: Weapons::with(raid.snapshot().player.hands.out()),
+            weapons: Weapons::with(raid.snapshot().players[ME].hands.out()),
             stance: Stance::default(),
             always_aiming: aiming,
             script,
@@ -603,6 +605,11 @@ struct Playing {
 }
 
 impl Playing {
+    /// Whoever plays, as they are now.
+    fn player(&self) -> &Player {
+        &self.raid.state().players[ME]
+    }
+
     /// What can be searched here, with whether that has been done before. What the player put
     /// down and looks at comes first, then a container that nobody has opened or a body, and then
     /// whatever is nearest.
@@ -611,7 +618,7 @@ impl Playing {
         if self.pain.is_dead() || self.gone.is_some() {
             return None;
         }
-        let player = &self.raid.state().player;
+        let player = self.player();
         let feet = player.position;
         let floor = search.floor_near(feet, player.eye(), self.looking().ahead());
         if let Some((number, _, true)) = floor {
@@ -634,7 +641,7 @@ impl Playing {
     /// The body within reach that is nearest, and how far away it is.
     fn body(&self) -> Option<(u8, f32)> {
         self.cast.as_ref()?;
-        self.raid.state().body_near(SEARCHED_FROM)
+        self.raid.state().body_near(ME, SEARCHED_FROM)
     }
 
     fn is_searching(&self) -> bool {
@@ -646,8 +653,8 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        search.keep_count(&now.player.hands);
-        search.wear_down(&now.player.health);
+        search.keep_count(&now.players[ME].hands);
+        search.wear_down(&now.players[ME].health);
         let opened = match near {
             Near::Body(who) => {
                 let enemy = &now.enemies[usize::from(who)];
@@ -686,7 +693,7 @@ impl Playing {
 
     /// Look at what the player has with them.
     fn open_inventory(&mut self, manager: &Manager) {
-        let player = self.raid.state().player;
+        let player = self.raid.state().players[ME];
         let Some(search) = &mut self.search else {
             return;
         };
@@ -709,7 +716,7 @@ impl Playing {
         let Some((id, medicine)) = search.wanted() else {
             return;
         };
-        let player = self.raid.state().player;
+        let player = self.raid.state().players[ME];
         if self.raid.treat(medicine.rules()) {
             search.used_up(id);
             tracing::info!(event = events::PLAYER_TREATS, heals = medicine.heals);
@@ -731,7 +738,7 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        let player = self.raid.state().player;
+        let player = self.raid.state().players[ME];
         let hands = player.hands;
         search.keep_count(&hands);
         search.wear_down(&player.health);
@@ -771,8 +778,8 @@ impl Playing {
             self.raid.carry(place, armed);
         }
         // Nothing of the one before is left to be seen.
-        let now = self.raid.state().player.hands;
-        self.before.player.hands = now;
+        let now = self.player().hands;
+        self.before.players[ME].hands = now;
         self.weapons.out = now.out();
         Ok(())
     }
@@ -804,7 +811,7 @@ impl Playing {
             return;
         };
         // A reload that has begun goes on.
-        search.keep_count(&self.raid.state().player.hands);
+        search.keep_count(&self.raid.state().players[ME].hands);
         if let Some(thing) = search.update(&input, delta) {
             tracing::info!(event = events::THING_FOUND, thing);
             let (_, volume) = self.stage.settings().volumes();
@@ -842,7 +849,7 @@ impl Playing {
         self.treat();
         self.restock();
         let giver = Giver {
-            feet: self.raid.state().player.position,
+            feet: self.player().position,
             facing: Turn::from_degrees(self.aim.yaw),
         };
         let level = self.raid.level();
@@ -897,8 +904,8 @@ impl Playing {
         }
         let mut looted = 0;
         if let Some(mut search) = self.search.take() {
-            search.wear_down(&self.raid.state().player.health);
-            let pack = search.into_pack(&self.raid.state().player.hands);
+            search.wear_down(&self.player().health);
+            let pack = search.into_pack(&self.player().hands);
             let new = |(kind, now): (String, usize)| {
                 now.saturating_sub(self.brought.get(&kind).copied().unwrap_or(0))
             };
@@ -1018,14 +1025,14 @@ impl Playing {
         }
         self.weapons.light = !self.weapons.light;
         let (_, volume) = self.stage.settings().volumes();
-        let out = self.raid.state().player.hands.out();
+        let out = self.player().hands.out();
         self.sounds.swap(Some(out.into()), "selector", volume);
         tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
     }
 
     /// How near the eye is to the sights right now, from 0 to 1.
     fn aimed(&self) -> f32 {
-        let (before, now) = (self.before.player.hands, self.raid.state().player.hands);
+        let (before, now) = (self.before.players[ME].hands, self.player().hands);
         between(before.aimed(), now.aimed(), self.clock.part())
     }
 
@@ -1078,7 +1085,7 @@ impl Playing {
     /// way out.
     fn followed(&self) -> Option<Aim> {
         let now = self.raid.state();
-        let eye = now.player.eye();
+        let eye = now.players[ME].eye();
         let enemies = now.enemies.iter().flatten();
         let heads = enemies
             .filter(|enemy| !enemy.is_dead())
@@ -1096,7 +1103,7 @@ impl Playing {
     /// is all there is of them.
     fn fought(&self) -> Option<Aim> {
         let now = self.raid.state();
-        let eye = now.player.eye();
+        let eye = now.players[ME].eye();
         let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
         let seen = alive.filter_map(|one| {
             let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
@@ -1115,7 +1122,7 @@ impl Playing {
             rating: 250,
         };
         self.raid.wear([all; 4], [Armour::default(); 2]);
-        let hands = &self.raid.state().player.hands;
+        let hands = &self.player().hands;
         let inside = [0, 1].map(|place| {
             let magazine = hands.loaded(place)?.magazine?;
             let rounds = magazine.holds;
@@ -1179,7 +1186,7 @@ impl Playing {
                 }
                 Event::Jumped => tracing::debug!(event = events::PLAYER_JUMPED),
                 Event::Landed { speed, .. } => {
-                    let height = now.player.position.y;
+                    let height = now.players[ME].position.y;
                     tracing::debug!(event = events::PLAYER_LANDED, speed_mps = speed, height);
                 }
                 Event::Bumped { speed } => {
@@ -1221,7 +1228,7 @@ impl Playing {
                 Event::SightSet { setting } => {
                     tracing::debug!(event = events::SIGHT_SET, setting);
                     self.effects
-                        .say(self.hands.says(now.player.hands.out().into(), setting));
+                        .say(self.hands.says(now.players[ME].hands.out().into(), setting));
                 }
                 Event::Ranged { metres } => {
                     tracing::debug!(event = events::SCOPE_RANGED, metres);
@@ -1248,7 +1255,7 @@ impl Playing {
                     weak,
                     how,
                 } => {
-                    let eye = self.raid.state().player.eye();
+                    let eye = self.player().eye();
                     // Only a bullet strikes sparks from armour.
                     let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
                     let seen = Wound { stopped, ..wound };
@@ -1263,14 +1270,17 @@ impl Playing {
                     }
                 }
                 Event::Crossfire { who, by, at, wound } => {
-                    let eye = self.raid.state().player.eye();
+                    let eye = self.player().eye();
                     self.splashes.add(at, eye, &wound, &self.lights);
                     tracing::debug!(event = events::CROSSFIRE, who, by, wound = ?wound);
                 }
-                Event::Hurt {
-                    who, how, wound, ..
-                } => {
-                    tracing::debug!(event = events::PLAYER_HURT, who, how = ?how, wound = ?wound);
+                Event::Hurt { by, how, wound, .. } => {
+                    let (who, player) = match by {
+                        By::Enemy(who) => (Some(who), None),
+                        By::Player(who) => (None, Some(who)),
+                    };
+                    let how = tracing::field::debug(how);
+                    tracing::debug!(event = events::PLAYER_HURT, who, player, how, wound = ?wound);
                     self.feel(&wound);
                 }
                 Event::Hobbled { wound } => {
@@ -1298,7 +1308,7 @@ impl Playing {
                 }
             }
         }
-        let (before, now) = (self.before.player, self.raid.state().player);
+        let (before, now) = (self.before.players[ME], *self.player());
         if !now.health.is_dead() && self.gone.is_none() {
             self.count(before.position, now.position);
         }
@@ -1346,7 +1356,7 @@ impl Playing {
             };
             let (middle, nozzle) = (enemy.nozzle(), creature.nozzle());
             if enemy.mood == Mood::Spraying {
-                let mut to = now.player.eye() - middle;
+                let mut to = now.players[ME].eye() - middle;
                 let far = Vec3::new(to.x, 0.0, to.z).length().max(1.0);
                 to = enemy.ahead() + Vec3::new(0.0, to.y / far, 0.0);
                 let ahead = to.normalized();
@@ -1362,7 +1372,7 @@ impl Playing {
 
     fn show(&mut self, delta: f32) {
         let settings = self.stage.settings();
-        let (before, now) = (self.before.player, self.raid.state().player);
+        let (before, now) = (self.before.players[ME], *self.player());
         let step = self.raid.state().step;
         let fallen = self.pain.fallen();
         let mut eye = before.eye().lerp(now.eye(), self.clock.part());
@@ -1688,7 +1698,7 @@ impl SceneBehavior for Playing {
         self.effects.update(delta);
         self.marks.update(delta);
         self.splashes.update(delta);
-        self.flames.update(self.raid.state().player.eye(), delta);
+        self.flames.update(self.player().eye(), delta);
         self.beams.update(delta);
         self.pain.update(delta);
         self.figure.update(delta);

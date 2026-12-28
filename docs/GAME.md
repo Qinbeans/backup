@@ -159,6 +159,23 @@ The two modes and Orgs are decided. The rest, here and in the details above, is 
 - **Losing the connection during a raid alone** does not end it.
 - **More players, more enemies**, and not more loot.
 
+**A party in The Tunnels**, as the rules have it now (`crates/backup-sim/src/party`). It is all a proposal but the friendly fire:
+
+- **Up to four begin beside each other**, each with a number that they keep. Whoever is alone has the same raid as ever.
+- **Those who come are shared out:** each comes for another player in turn, and appears out of sight of everybody. The dead have
+  no share. The waves themselves are not larger yet.
+- **An enemy goes for whoever it notices first**, and of two for the nearer one. In a fight it stays with them, unless
+  another player hits it, is half as far away, or is in sight when the first is not. If they die or leave it goes for the next.
+- **Hunters follow the newest footprints** that they find, whose ever they are.
+- **Shots hurt friends** and whoever is in between, and flames everybody in them. Blows and charges, also those of players with
+  their guns, only hurt whom they are for. A shot at another enemy never hits a player, as before.
+- **The kills of all count for a wave**, and the experience is for whoever made them.
+- **Everybody leaves alone.** A way out that somebody has taken stays open for the others for as long as it would have.
+- **Whoever is dead stays dead**, and the raid is over when all are dead or out.
+- **Whoever loses the connection** goes on for a quarter of a second as before, and then stands there, looking the same way. They can be
+  hurt meanwhile, or pulling the plug would be a way out of every fight.
+- **Friends can squeeze past each other**, so that nobody blocks a door.
+
 ### Inventory
 
 Decided: a tile grid, like Tarkov's. Everything takes up a rectangle of tiles, and packing well is
@@ -1102,6 +1119,7 @@ even reach the engine, because multiplayer depends on that split:
 crates/backup-sim/src/   the rules; no window, no sound, no beam
   level/       voxel levels, collision, spawn points, finding the way
     rooms/     the levels: the factory, the forest, the dam, the test room
+  party/       the players of a raid, and one's own ahead of the answer of a server
   player/      movement, injuries, inventory
   weapons/     guns, magazines, recoil, hits
   enemies/     senses, behaviour, kinds

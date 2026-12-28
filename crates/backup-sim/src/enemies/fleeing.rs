@@ -5,8 +5,7 @@ use super::behaviour::{Around, GIVES_UP};
 use super::foes::Whom;
 use super::{Enemy, Foe, Mood};
 use crate::STEP_RATE;
-use crate::player::Player;
-use crate::protocol::{Did, Event};
+use crate::protocol::{Did, Events};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -64,9 +63,9 @@ impl Enemy {
         self.kind.flees.is_some()
     }
 
-    /// It has begun to run in this step, from the player.
-    pub(super) fn is_startled_by_player(&self) -> bool {
-        self.is_game() && self.mood == Mood::Hunting && self.since <= 1 && self.foe == Foe::Player
+    /// It has begun to run in this step, from this one.
+    pub(super) fn is_startled_by(&self, foe: Foe) -> bool {
+        self.is_game() && self.mood == Mood::Hunting && self.since <= 1 && self.foe == foe
     }
 
     /// Let one step pass for an animal.
@@ -74,14 +73,12 @@ impl Enemy {
         &mut self,
         flees: &Flees,
         around: &mut Around,
-        player: &Player,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
-        let player = Whom::from(player);
         self.held = self.held.saturating_add(1);
         self.knows = 0;
-        if let Some((whom, fear)) = self.fears(flees, around, &player, events) {
+        if let Some((whom, fear)) = self.fears(flees, around, events) {
             if fear != Fear::Wary {
                 self.run_from(flees, &whom, fear, around, rng, events);
             } else if matches!(self.mood, Mood::Standing | Mood::Roaming) {
@@ -135,17 +132,12 @@ impl Enemy {
     }
 
     /// Somebody whom it has noticed, and what it does about them.
-    fn fears(
-        &mut self,
-        flees: &Flees,
-        around: &Around,
-        player: &Whom,
-        events: &[Event],
-    ) -> Option<(Whom, Fear)> {
+    fn fears(&mut self, flees: &Flees, around: &Around, events: &Events) -> Option<(Whom, Fear)> {
         let all = around.friends.all;
+        let players = || around.players.iter().flatten().copied();
         if let Some(by) = self.struck_by.take() {
             let whom = match by {
-                Foe::Player => Some(*player),
+                Foe::Player(who) => Some(around.player(who)),
                 Foe::Enemy { who, .. } => all.get(usize::from(who))?.as_ref().map(Whom::from),
             };
             return whom.map(|whom| (whom, Fear::Runs));
@@ -154,7 +146,7 @@ impl Enemy {
         // Whoever fires now is heard now.
         let fired = |one: &&Enemy| one.since_shot == 0 && !one.is_game();
         let shooters = others.clone().filter(fired).map(Whom::from);
-        let mut shooters = shooters.chain([*player]);
+        let mut shooters = shooters.chain(players());
         let heard = shooters.find(|whom| {
             let shot = self.hears_shot(whom, events);
             shot.is_some()
@@ -173,11 +165,11 @@ impl Enemy {
         });
         if let Some(one) = runs.filter(|_| self.mood != Mood::Hunting) {
             let whom = match one.foe {
-                Foe::Player => *player,
-                Foe::Enemy { who, .. } => all
-                    .get(usize::from(who))
-                    .and_then(Option::as_ref)
-                    .map_or(*player, Whom::from),
+                Foe::Player(who) => around.player(who),
+                Foe::Enemy { who, .. } => {
+                    let from = all.get(usize::from(who)).and_then(Option::as_ref);
+                    from.map_or_else(|| around.nearest_player(self.position), Whom::from)
+                }
             };
             return Some((whom, Fear::Follows(one.goal)));
         }
@@ -186,7 +178,7 @@ impl Enemy {
         }
         let away = |whom: &Whom| (whom.position - self.position).length();
         let alive = others.filter(|one| !one.is_dead() && !one.is_game());
-        let near = alive.map(Whom::from).chain([*player]);
+        let near = alive.map(Whom::from).chain(players());
         let near = near.filter(|whom| !whom.is_dead && away(whom) < flees.near * WARY * RUNS);
         let nearest = near.min_by(|a, b| away(a).total_cmp(&away(b)))?;
         let moves = match nearest.velocity.length() {
@@ -215,7 +207,7 @@ impl Enemy {
         fear: Fear,
         around: &Around,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
         // Whoever runs already does not turn round for each shot.
         if self.mood == Mood::Hunting && self.since < 60 {

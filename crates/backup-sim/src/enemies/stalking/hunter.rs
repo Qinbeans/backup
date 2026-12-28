@@ -5,7 +5,7 @@ use super::{Stalks, eye, flat};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
 use crate::enemies::{Enemy, Foe, Mood, Whom};
-use crate::protocol::{Did, Event};
+use crate::protocol::{Did, Event, Events};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -49,7 +49,7 @@ impl Enemy {
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
         let away = (whom.position - self.position).length();
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
@@ -156,7 +156,7 @@ impl Enemy {
         knows: bool,
         is_time: bool,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
         let away = (whom.position - self.position).length();
         let is_in_reach = knows && away <= self.kind.attack.reach;
@@ -232,13 +232,26 @@ impl Enemy {
 
     /// Follow footprints, if there are any here that lead on.
     fn finds_prints(&mut self, around: &Around) -> bool {
-        // Only the player's are looked for.
-        if self.foe != Foe::Player {
+        // Only those of players are looked for, and the newest ones are followed, whose ever they are.
+        if !self.foe.is_player() {
             return false;
         }
-        let Some((found, next)) = around.trail.found(self.position, self.stalk.followed) else {
+        let all = around
+            .friends
+            .party
+            .iter()
+            .filter(|(_, member)| member.out.is_none());
+        let found = all.filter_map(|(who, member)| {
+            let (print, next) = member.trail.found(self.position, self.stalk.followed)?;
+            Some((Foe::Player(who), print, next))
+        });
+        let newest = found.max_by_key(|(foe, print, _)| (print.made, *foe == self.foe));
+        let Some((foe, found, next)) = newest else {
             return false;
         };
+        if foe != self.foe && around.living().any(|whom| whom.foe == foe) {
+            self.foe = foe;
+        }
         self.stalk.followed = found.made;
         self.stalk.tried = 0;
         // They know where somebody was, and not that they are still there.

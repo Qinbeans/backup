@@ -1,4 +1,4 @@
-//! Whoever hunts the player over a large level: they are never sure at once that somebody is there,
+//! Whoever hunts the players over a large level: they are never sure at once that somebody is there,
 //! remember where they last were, and shoot from so far off that their bullets take a while.
 
 mod hunter;
@@ -8,12 +8,12 @@ mod trail;
 
 pub use trail::Trail;
 
-use super::behaviour::{Around, Blow};
+use super::behaviour::{Around, Blow, Stray};
 use super::{Enemy, Mood, Whom};
 use crate::health::Region;
 use crate::level::BLOCK_SIZE;
 use crate::player::EYE_HEIGHT;
-use crate::protocol::{Did, Event};
+use crate::protocol::{Did, Event, Events};
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 use crate::{STEP, STEP_RATE};
@@ -78,7 +78,7 @@ const PAST: f32 = 20.0;
 pub(super) struct Stalk {
     /// How sure they are that somebody is there, up to [`SURE`], and whether they see them.
     sure: u16,
-    sees: bool,
+    pub(super) sees: bool,
     /// Where they believe the player to be, and the steps since they learned that.
     last: Vec3,
     age: u16,
@@ -221,7 +221,7 @@ impl Enemy {
         stalks: &Stalks,
         around: &mut Around,
         whom: &Whom,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) -> Option<Blow> {
         let mut rng = self.chances(around);
         self.stalk.age = self.stalk.age.saturating_add(1);
@@ -244,7 +244,7 @@ impl Enemy {
         around: &Around,
         whom: &Whom,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) {
         self.stalk.is_hit = std::mem::take(&mut self.knows) > 0;
         if whom.is_dead {
@@ -267,12 +267,7 @@ impl Enemy {
         }
         // Whoever watches the land sees animals run from somebody.
         if whom.is_player() && !self.stalk.is_fresh(5) {
-            let all = around.friends.all.iter().flatten();
-            let run = all.filter(|one| one.is_startled_by_player());
-            let seen = run
-                .map(|one| one.position)
-                .find(|at| (*at - self.position).length() < STARTLES && self.is_facing(*at));
-            if let Some(at) = seen {
+            if let Some(at) = self.sees_run_from(around, whom) {
                 self.stalk.wonder(at);
             }
         }
@@ -308,6 +303,14 @@ impl Enemy {
         }
     }
 
+    /// Where an animal has just begun to run from this player, if they see it.
+    pub(super) fn sees_run_from(&self, around: &Around, whom: &Whom) -> Option<Vec3> {
+        let all = around.friends.all.iter().flatten();
+        let run = all.filter(|one| one.is_startled_by(whom.foe));
+        run.map(|one| one.position)
+            .find(|at| (*at - self.position).length() < STARTLES && self.is_facing(*at))
+    }
+
     /// How long they aim from where they are.
     fn aims(&self, whom: &Whom) -> u16 {
         let far = (whom.position - self.position).length() / self.kind.attack.reach;
@@ -318,7 +321,7 @@ impl Enemy {
     }
 
     /// Fire at where somebody will be when it gets there.
-    fn fire(&mut self, stalks: &Stalks, whom: &Whom, rng: &mut Rng, events: &mut Vec<Event>) {
+    fn fire(&mut self, stalks: &Stalks, whom: &Whom, rng: &mut Rng, events: &mut Events) {
         let from = self.muzzle();
         let to = whom.chest;
         let far = (to - from).length();
@@ -344,7 +347,7 @@ impl Enemy {
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) -> Option<Blow> {
         let bullet = self.stalk.bullet.as_mut()?;
         bullet.arrives = bullet.arrives.saturating_sub(1);
@@ -370,7 +373,9 @@ impl Enemy {
             return (!is_caught).then_some(blow);
         }
         let near = (PAST / (to - from).length()).min(1.0);
-        self.miss(around, from, (to - from).normalized(), near, rng, events);
+        let ahead = (to - from).normalized();
+        let stray = Stray { from, ahead, near };
+        self.miss(around, whom, stray, rng, events);
         None
     }
 

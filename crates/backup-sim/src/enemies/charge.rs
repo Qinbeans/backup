@@ -5,7 +5,7 @@ use super::behaviour::{Around, Blow};
 use super::{Enemy, Mood, Whom};
 use crate::STEP;
 use crate::health::Region;
-use crate::protocol::{Did, Event, Harm};
+use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::vec3::Vec3;
 
 /// Times are in steps.
@@ -53,7 +53,7 @@ impl Enemy {
         charge: &Charge,
         around: &mut Around,
         whom: &Whom,
-        events: &mut Vec<Event>,
+        events: &mut Events,
     ) -> Option<Blow> {
         // Whoever is behind it already is safe.
         if self.ahead().dot(whom.position - self.position) > 0.0 {

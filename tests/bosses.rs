@@ -39,7 +39,7 @@ fn raid(map: &str, id: &str, chance: u64) -> Raid {
 
 /// Somebody who runs from one end of the map to the other, and cannot be hurt.
 fn runs(raid: &Raid, ways: &mut Paths, to: Vec3) -> Command {
-    let from = raid.state().player.position;
+    let from = raid.state().players[0].position;
     let next = ways.next(raid.level(), from, to).unwrap_or(to);
     let away = next - from;
     Command {
@@ -61,7 +61,7 @@ fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
                 raid.wear(PROOF, [Armour::default(); 2]);
                 // Every twenty seconds to somewhere else, and there they wait for him.
                 let to = places[(step / (STEP_RATE * 20)) as usize * 7919 % places.len()];
-                let is_there = (to - raid.state().player.position).length() < 1.0;
+                let is_there = (to - raid.state().players[0].position).length() < 1.0;
                 let command = match is_there {
                     true => Command::default(),
                     false => runs(&raid, &mut ways, to),

@@ -196,7 +196,7 @@ fn shots(raid: &mut Raid, held: Command, count: usize) -> Vec<(Sway, Sway)> {
         if !fire {
             continue;
         }
-        let player = raid.snapshot().player;
+        let player = raid.snapshot().players[0];
         let hit = events.iter().find_map(|event| match event {
             Event::Struck { hit } => Some(hit.at - player.eye()),
             _ => None,
@@ -239,7 +239,7 @@ fn whoever_is_only_a_little_hurt_notices_nothing() {
             ..WALK
         };
         assert_eq!(whole.step(&command), hurt.step(&command));
-        let players = [&whole, &hurt].map(|raid| raid.snapshot().player);
+        let players = [&whole, &hurt].map(|raid| raid.snapshot().players[0]);
         assert_eq!(players[0].position, players[1].position);
         for player in players {
             assert_eq!(player.injuries, Injuries::default());
@@ -264,7 +264,7 @@ fn a_weak_chest_carries_the_sights_up_and_down_and_the_shots_with_them() {
     assert!(low < -0.5 && high > 0.5, "{low} {high}");
     // 10 m away, that is never further than half a chest.
     assert!(shots.iter().all(|(went, _)| went.up.abs() < 0.8));
-    assert_eq!(raid.snapshot().player.trembles(), Sway::default());
+    assert_eq!(raid.snapshot().players[0].trembles(), Sway::default());
 }
 
 #[test]
@@ -324,7 +324,7 @@ fn handling(hurt: &[(Limb, u16)]) -> [usize; 2] {
         done.expect("it takes for ever")
     };
     let aims = steps(&mut raid, AIM, |raid, _| {
-        raid.snapshot().player.hands.aimed() == 1.0
+        raid.snapshot().players[0].hands.aimed() == 1.0
     });
     raid.restock([magazine(150)], [0; backup_sim::player::KINDS], [None; 2]);
     let reload = Command {
@@ -369,7 +369,7 @@ fn an_arm_that_breaks_does_not_take_the_eye_off_the_sights() {
         raid = raid.with_hurt(Limb::RightArm, left);
         for _ in 0..3 {
             raid.step(&AIM);
-            assert_eq!(raid.snapshot().player.hands.aimed(), 1.0);
+            assert_eq!(raid.snapshot().players[0].hands.aimed(), 1.0);
         }
     }
 }
@@ -382,7 +382,7 @@ fn walked(raid: &mut Raid, command: Command) -> (f32, usize) {
         let foot = |event: &&Event| matches!(event, Event::Footstep { .. });
         feet += events.iter().filter(foot).count();
     }
-    (raid.snapshot().player.velocity.length(), feet)
+    (raid.snapshot().players[0].velocity.length(), feet)
 }
 
 #[test]
@@ -412,14 +412,14 @@ fn broken_legs_walk_slowly_and_crawl_as_ever() {
     for hurt in &hurt[1..] {
         let mut raid = raid(hurt);
         walked(&mut raid, sprint);
-        assert!(!raid.snapshot().player.running.sprints);
+        assert!(!raid.snapshot().players[0].running.sprints);
     }
 }
 
 /// Go on like this for so many seconds, or until it is the end. How far that is, what was lost,
 /// and whether it was the end.
 fn goes(raid: &mut Raid, command: Command, seconds: u32) -> (f32, u16, bool) {
-    let before = raid.snapshot().player;
+    let before = raid.snapshot().players[0];
     let all = |health: Health| health.left.iter().sum::<u16>();
     let (mut lost, mut steps) = (0, 0);
     for _ in 0..STEP_RATE * seconds {
@@ -433,11 +433,11 @@ fn goes(raid: &mut Raid, command: Command, seconds: u32) -> (f32, u16, bool) {
                 _ => {}
             }
         }
-        if raid.snapshot().player.health.is_dead() {
+        if raid.snapshot().players[0].health.is_dead() {
             break;
         }
     }
-    let now = raid.snapshot().player;
+    let now = raid.snapshot().players[0];
     // The last step can do more than there was left.
     let less = all(before.health) - all(now.health);
     assert!((less..less + 3).contains(&lost), "{less} {lost}");
@@ -702,14 +702,14 @@ fn medicine_ends_all_of_it() {
     let hurt = [&NO_ARMS[..], &NO_LEGS, &[(Limb::Torso, 20)]].concat();
     let mut raid = raid(&hurt);
     let slow = walked(&mut raid, WALK).0;
-    let player = raid.snapshot().player;
+    let player = raid.snapshot().players[0];
     assert!(player.heaves() && player.limps() && player.shakes());
     assert_ne!(player.injuries, Injuries::default());
     let mut before = player.sways();
     assert!(raid.treat(MEDKIT));
     for _ in 0..STEP_RATE * 2 {
         raid.step(&STILL);
-        let sway = raid.snapshot().player.sways();
+        let sway = raid.snapshot().players[0].sways();
         let moved = (sway.up - before.up)
             .abs()
             .max((sway.right - before.right).abs());
@@ -719,7 +719,7 @@ fn medicine_ends_all_of_it() {
         );
         before = sway;
     }
-    let player = raid.snapshot().player;
+    let player = raid.snapshot().players[0];
     assert!(!player.heaves() && !player.limps() && !player.shakes());
     assert_eq!(player.injuries, Injuries::default());
     assert!(walked(&mut raid, WALK).0 > slow * 1.8);
@@ -737,7 +737,7 @@ fn a_bandage_is_enough_for_a_chest_but_not_for_legs() {
     };
     assert!(raid.treat(bandage));
     walked(&mut raid, STILL);
-    let player = raid.snapshot().player;
+    let player = raid.snapshot().players[0];
     assert_eq!(player.health.left(Limb::Torso), 40);
     assert!(!player.heaves() && player.limps());
 }
@@ -745,7 +745,7 @@ fn a_bandage_is_enough_for_a_chest_but_not_for_legs() {
 #[test]
 fn a_head_with_nothing_left_is_death() {
     let raid = raid(&[(Limb::Head, 0)]);
-    let player = raid.snapshot().player;
+    let player = raid.snapshot().players[0];
     assert!(player.health.is_dead() && !player.heaves());
     let mut weak = Health::default();
     weak.left[Limb::Head as usize] = 1;
@@ -759,10 +759,10 @@ fn where_the_view_goes_is_where_the_shot_goes() {
     for _ in 0..100 {
         raid.step(&AIM);
     }
-    let Sway { up, right } = raid.snapshot().player.sways();
+    let Sway { up, right } = raid.snapshot().players[0].sways();
     let to = ahead(Turn::from_degrees(right), Turn::from_degrees(up));
     let events = raid.step(&Command { fire: true, ..AIM });
-    let eye = raid.snapshot().player.eye();
+    let eye = raid.snapshot().players[0].eye();
     let hit = events.iter().find_map(|event| match event {
         Event::Struck { hit } => Some((hit.at - eye).normalized()),
         _ => None,

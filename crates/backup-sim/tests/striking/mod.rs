@@ -175,7 +175,7 @@ fn it_takes_breath_and_whoever_lies_down_cannot() {
     }
     let (first, last) = (lasts[0], *lasts.last().unwrap());
     assert!(last > first * 4 / 3, "{lasts:?}");
-    assert!(raid.snapshot().player.running.breath() < 0.2);
+    assert!(raid.snapshot().players[0].running.breath() < 0.2);
 
     let mut events = Vec::new();
     for step in 0..200 {

@@ -3,7 +3,8 @@ use crate::level::{Hit, Surface};
 use crate::player::{Fullness, Magazine, Mode, Stage};
 use crate::utils::vec3::Vec3;
 
-/// Something that happened during a step, for the game to show, play or log.
+/// Something that happened during a step, for the game to show, play or log. Which player it is about
+/// is in [`Told`](super::Told).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// A foot came down.
@@ -78,7 +79,7 @@ pub enum Event {
         at: Vec3,
         did: Did,
     },
-    /// The player hit an enemy here.
+    /// The player hit an enemy here. If that has killed it, it is their kill.
     Wounded {
         who: u8,
         at: Vec3,
@@ -104,9 +105,9 @@ pub enum Event {
     Ranged {
         metres: u16,
     },
-    /// The player was hit, by an enemy at this place.
+    /// The player was hit by somebody at this place.
     Hurt {
-        who: u8,
+        by: By,
         from: Vec3,
         how: Harm,
         wound: Wound,
@@ -125,12 +126,21 @@ pub enum Event {
     PortalOpened,
     /// It is about to close.
     PortalCloses,
-    /// It has closed, and nobody took it.
+    /// It has closed, and somebody is still there.
     PortalClosed,
     /// That was the last one. From now on there are always more enemies.
     FloodComes,
-    /// The player has taken it.
+    /// The player has taken it. The others can still do so until it closes.
     Escaped,
+}
+
+/// Who has hit a player.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    /// The enemy with this number.
+    Enemy(u8),
+    /// Another player, whose shot it was.
+    Player(u8),
 }
 
 /// What an enemy does.

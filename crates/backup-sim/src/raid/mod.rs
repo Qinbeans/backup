@@ -1,19 +1,22 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
+mod changing;
 mod portal;
 mod roamers;
 mod shooting;
+mod stepping;
 mod striking;
 mod waves;
 
 use std::thread;
 
-use crate::enemies::{Around, Blow, Enemy, Foe, Friends, Kind, Trail};
-use crate::health::{Armour, Health, Limb, Medicine, Side};
+use crate::enemies::{Enemy, Kind};
+use crate::health::{Health, Limb};
 use crate::level::collision::Body;
 use crate::level::{Level, Paths};
-use crate::player::{BODY, KINDS, Loaded, Loadout, Magazine, Player, Treating, Weapon};
-use crate::protocol::{Command, Event, MOST_ENEMIES, Snapshot};
+use crate::party::{MOST_PLAYERS, Out, Party};
+use crate::player::{BODY, Loadout, Player};
+use crate::protocol::{Event, Events, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -23,9 +26,6 @@ pub use portal::{
 pub use roamers::{Roamer, Roamers};
 pub use shooting::{FLYING, Flight, Volley, ZERO, ahead};
 pub use waves::{Flood, Hunt, MOST_OF_FLOOD, Wave};
-
-/// How much further a shot can be off for whoever fires it in a jump: 3 degrees.
-const IN_THE_AIR: u16 = 546;
 
 #[derive(Clone, Debug)]
 pub struct Raid {
@@ -49,7 +49,7 @@ pub struct Raid {
     came: [u16; MOST_ENEMIES],
 }
 
-/// If somebody of another faction is as near to the player as this, in metres, it matters from where
+/// If somebody of another faction is as near to a player as this, in metres, it matters from where
 /// an enemy comes. So many places are thought of then.
 const SIDED: f32 = 150.0;
 const SIDES: u64 = 4;
@@ -57,7 +57,7 @@ const SIDES: u64 = 4;
 const AGAINST: u32 = 60;
 
 impl Raid {
-    /// All chance in it comes from `seed`.
+    /// For one player. All chance in it comes from `seed`.
     pub fn new(level: Level, seed: u64, loadout: &Loadout) -> Self {
         let player = Player::new(&level, loadout);
         Self {
@@ -65,14 +65,13 @@ impl Raid {
             seed,
             state: Box::new(Snapshot {
                 step: 0,
-                player,
+                players: Party::new(player),
                 enemies: [None; MOST_ENEMIES],
                 wave: 0,
                 wave_since: 0,
                 kills_left: None,
                 portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
-                trail: Trail::default(),
             }),
             paths: Vec::new(),
             waves: Vec::new(),
@@ -84,6 +83,18 @@ impl Raid {
         }
     }
 
+    /// With one more player beside the first, up to [`MOST_PLAYERS`]. They have numbers in the order in
+    /// which they are added. Only before there is anybody else in it.
+    ///
+    /// # Panics
+    /// If there are too many.
+    pub fn with_player(mut self, loadout: &Loadout) -> Self {
+        let player = Player::new(&self.level, loadout);
+        let number = self.state.players.join(&self.level, player);
+        assert!(number.is_some(), "more than {MOST_PLAYERS} players");
+        self
+    }
+
     /// With one more enemy, of this kind, somewhere in it from the beginning.
     ///
     /// # Panics
@@ -91,7 +102,8 @@ impl Raid {
     pub fn with_enemy(mut self, kind: Kind) -> Self {
         self.know_ways([kind.body]);
         let number = self.in_waves();
-        let one = self.somewhere(kind, number, self.level.spawn);
+        let whom = self.whom_for(number);
+        let one = self.somewhere(kind, number, &whom);
         self.put(number, one);
         match &mut self.waves[..] {
             [] => self.waves.push(Wave::at_once(vec![kind])),
@@ -108,7 +120,9 @@ impl Raid {
     pub fn with_enemy_at(self, kind: Kind, at: Vec3, facing: Turn) -> Self {
         let mut raid = self.with_enemy(kind);
         let last = raid.in_waves() - 1;
-        raid.state.enemies[last] = Some(Enemy::new(kind, at, facing).numbered(last as u8));
+        let whom = raid.whom_for(last).first().map_or(0, |(who, _)| *who);
+        let one = Enemy::new(kind, at, facing).numbered(last as u8);
+        raid.state.enemies[last] = Some(one.sent_for(whom));
         raid
     }
 
@@ -132,7 +146,7 @@ impl Raid {
     /// comes.
     pub fn with_flood(mut self, flood: Flood, stays: u32) -> Self {
         self.know_ways(flood.who.iter().map(|kind| kind.body));
-        // The way out is for the player, whoever comes.
+        // The way out is for the players, whoever comes.
         if self.paths.iter().all(|(body, _)| body.height < BODY.height) {
             self.know_ways([BODY]);
         }
@@ -158,10 +172,10 @@ impl Raid {
         self
     }
 
-    /// The player has only so much left of a limb from the beginning, or as much as there is
+    /// The first player has only so much left of a limb from the beginning, or as much as there is
     /// of it. To try things out with.
     pub fn with_hurt(mut self, limb: Limb, left: u16) -> Self {
-        self.state.player.health.left[limb as usize] = left.min(Health::PERSON[limb as usize]);
+        self.state.players[0].health.left[limb as usize] = left.min(Health::PERSON[limb as usize]);
         self
     }
 
@@ -178,6 +192,13 @@ impl Raid {
     pub fn put_enemy(&mut self, number: usize, at: Vec3) {
         if let Some(enemy) = &mut self.state.enemies[number] {
             enemy.position = at;
+        }
+    }
+
+    /// The same with a player.
+    pub fn put_player(&mut self, who: u8, at: Vec3) {
+        if let Some(member) = self.state.players.get_mut(who) {
+            member.player.position = at;
         }
     }
 
@@ -209,7 +230,23 @@ impl Raid {
         self.paths.extend(learned);
     }
 
-    fn somewhere(&mut self, kind: Kind, number: usize, from: Vec3) -> Option<Enemy> {
+    /// For whom one with this number comes: for everybody who is there in turn, so that nobody of a
+    /// party has them all. That is the first of them, and then come the others, with where they are.
+    fn whom_for(&self, number: usize) -> Vec<(u8, Vec3)> {
+        let living = self.state.players.living();
+        let mut all: Vec<_> = living
+            .map(|(who, one)| (who, one.player.position))
+            .collect();
+        if !all.is_empty() {
+            let turn = (number + usize::from(self.came[number])) % all.len();
+            all.rotate_left(turn);
+        }
+        all
+    }
+
+    fn somewhere(&mut self, kind: Kind, number: usize, whom: &[(u8, Vec3)]) -> Option<Enemy> {
+        let (who, from) = *whom.first()?;
+        let seen_from: Vec<Vec3> = whom.iter().map(|(_, at)| *at).collect();
         let mut all = self.paths.iter_mut();
         let (_, paths) = all.find(|(body, _)| *body == kind.body)?;
         // Not where another is. After a few tries it does not matter.
@@ -231,7 +268,7 @@ impl Raid {
         let is_sided = kind.faction.is_some() && off(from, false).is_some_and(|off| off < SIDED);
         let (mut first, mut best) = (None, None);
         for i in 0..8 {
-            let one = Enemy::somewhere(kind, &self.level, paths, from, seed ^ i << 16)?;
+            let one = Enemy::somewhere(kind, &self.level, paths, &seen_from, seed ^ i << 16)?;
             let at = one.position;
             if is_free(at) {
                 let fits = off(at, true).unwrap_or(0.0) - off(at, false).unwrap_or(0.0);
@@ -245,10 +282,10 @@ impl Raid {
             first = first.or(Some(one));
         }
         let one = best.map(|(_, one)| one).or(first);
-        one.map(|one| one.numbered(number as u8))
+        one.map(|one| one.numbered(number as u8).sent_for(who))
     }
 
-    /// Whoever comes in a wave looks for the player, or first goes for the nearest one of another
+    /// Whoever comes in a wave looks for a player, or first goes for the nearest one of another
     /// faction. Without that they would hardly meet, as they come from different sides.
     fn sent(&self, one: Enemy) -> Enemy {
         let all = self.state.enemies.iter().flatten();
@@ -276,12 +313,18 @@ impl Raid {
     }
 
     /// Where something that goes straight on from here in this direction, which is one long,
-    /// meets a wall or somebody.
-    pub fn first_met(&self, from: Vec3, direction: Vec3) -> Vec3 {
+    /// meets a wall or somebody. It begins at the player `by`, whom it does not meet.
+    pub fn first_met(&self, by: u8, from: Vec3, direction: Vec3) -> Vec3 {
         let wall = (self.level.first_hit(from, direction).at - from).length();
         let enemies = self.state.enemies.iter().flatten();
         let met = enemies.filter_map(|enemy| enemy.first_hit(from, direction));
-        from + direction * met.fold(wall, |near, (away, _)| near.min(away))
+        let near = met.fold(wall, |near, (away, _)| near.min(away));
+        let others = self.state.players.living().filter(|(who, _)| *who != by);
+        let met = others.filter_map(|(_, other)| {
+            let yaw = other.wants.yaw;
+            other.player.first_hit(yaw, from, direction)
+        });
+        from + direction * met.fold(near, |near, (away, _)| near.min(away))
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -293,219 +336,32 @@ impl Raid {
         &self.state
     }
 
-    /// Let one step pass, and return what happened in it. For the dead only time passes.
-    pub fn step(&mut self, command: &Command) -> Vec<Event> {
-        let mut events = Vec::new();
-        self.state.step += 1;
-        if self.is_over() {
-            return events;
-        }
-        let Snapshot {
-            step,
-            player,
-            enemies,
-            flying,
-            trail,
-            ..
-        } = &mut *self.state;
-        if !player.health.is_dead() {
-            let mut command = *command;
-            if let Some(treating) = &mut player.treating {
-                treating.done += 1;
-                // There is no hand left for anything else.
-                command = Command {
-                    sprint: false,
-                    jump: false,
-                    aiming: false,
-                    fire: false,
-                    mode: false,
-                    reload: false,
-                    look_over: false,
-                    count: false,
-                    chamber: false,
-                    adjust: false,
-                    turn: 0,
-                    fold: false,
-                    strike: false,
-                    weapon: player.hands.out(),
-                    ..command
-                };
-                if treating.done >= treating.medicine.takes {
-                    player.health.heal(&treating.medicine);
-                    player.treating = None;
-                    events.push(Event::Treated);
-                }
-            }
-            let command = &command;
-            player.suffer();
-            player.take_posture(&self.level, command.posture);
-            let jumps = player.run(command);
-            let ahead = shooting::ahead(command.yaw, command.pitch);
-            let wall = self.level.first_hit(player.eye(), ahead).at;
-            player.hands.fit_into((wall - player.eye()).length());
-            player.gather_strength();
-            let shot = player.hands.step(command, &mut events);
-            if let Some(breath) = player.hands.strained() {
-                player.running.uses(breath);
-            }
-            player.walk(&self.level, command, jumps, &mut events);
-            for enemy in enemies.iter().flatten().filter(|enemy| !enemy.is_dead()) {
-                let apart = BODY.half_width + enemy.kind().body.half_width;
-                player.make_way(&self.level, enemy.position, apart);
-            }
-            let leans = !player.running.sprints;
-            let lean = if leans { command.lean } else { 0 };
-            player.lean(&self.level, &Command { lean, ..*command });
-            if let Some(strike) = player.hands.strike() {
-                let eye = player.eye();
-                striking::land(&self.level, enemies, eye, command, strike, &mut events);
-            }
-            if let Some(mut shot) = shot {
-                shot.steady(player.steadies());
-                if !player.stands {
-                    shot.spread += IN_THE_AIR;
-                }
-                let command = player.points(command);
-                let (fired, volley) = shooting::fire(self.seed, shot, player.eye(), &command);
-                events.push(fired);
-                shooting::launch(flying, volley);
-            }
-        }
-        if self.roamers.hunt() {
-            trail.lay(&self.level, player, *step);
-        }
-        // What has been fired flies on, whatever becomes of whoever fired it.
-        shooting::fly(&self.level, flying, enemies, &mut events);
-        for i in 0..enemies.len() {
-            // Out of the way while it acts, as it may hit any of the others.
-            let Some(mut enemy) = enemies[i].take() else {
-                continue;
-            };
-            let mut ways = self.paths.iter_mut();
-            let ways = ways.find(|(body, _)| *body == enemy.kind().body);
-            let (mut blow, mut struck) = (None, Vec::new());
-            if let Some((_, paths)) = ways {
-                let mut around = Around {
-                    level: &self.level,
-                    paths,
-                    friends: Friends {
-                        all: &enemies[..],
-                        struck,
-                    },
-                    trail,
-                    seed: self.seed,
-                    step: *step,
-                };
-                blow = enemy.step(&mut around, player, &mut events);
-                struck = around.friends.struck;
-            }
-            for one in struck {
-                one.land(&enemy, enemies, &mut events);
-            }
-            if let Some((Foe::Enemy { who, .. }, blow)) = blow {
-                if let Some(other) = &mut enemies[usize::from(who)] {
-                    blow.land(&enemy, other, &mut events);
-                }
-            }
-            enemies[i] = Some(enemy);
-            if let Some((Foe::Player, blow)) = blow {
-                let Blow {
-                    region,
-                    chance,
-                    damage,
-                    penetration,
-                    how,
-                } = blow;
-                let (who, from) = (enemy.number(), enemy.position);
-                let direction = player.position - from;
-                let side = Side::hit(direction, command.yaw);
-                let limb = region.hit(direction, command.yaw, chance);
-                let wound = player.health.hurt(limb, side, damage, penetration);
-                events.push(Event::Hurt {
-                    who,
-                    from,
-                    how,
-                    wound,
-                });
-            }
-        }
-        for i in 1..enemies.len() {
-            let (others, rest) = enemies.split_at_mut(i);
-            if let Some(enemy) = rest[0].as_mut().filter(|enemy| !enemy.is_dead()) {
-                for other in others.iter().flatten() {
-                    enemy.keep_apart(&self.level, other);
-                }
-            }
-        }
-        self.go_on(&mut events);
-        events
-    }
-
-    /// The player wears this armour from now on, by limb, and these plates in front and behind.
-    pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {
-        let health = &mut self.state.player.health;
-        (health.armour, health.plates) = (armour, plates);
-    }
-
-    /// The player has these magazines and loose rounds in the backpack from now on, and these
-    /// in the weapons that take any.
-    pub fn restock(
-        &mut self,
-        magazines: impl IntoIterator<Item = Magazine>,
-        shells: [u16; KINDS],
-        inside: [Option<Magazine>; 2],
-    ) {
-        let hands = &mut self.state.player.hands;
-        hands.restock(magazines, shells, inside);
-    }
-
-    /// The player has this weapon in one of the two places from now on, or none there.
-    pub fn carry(&mut self, place: u8, carried: Option<(Weapon, Loaded)>) {
-        let player = &mut self.state.player;
-        let carried = carried.map(|(weapon, loaded)| (player.stats.handle(weapon), loaded));
-        player.hands.carry(place, carried);
-    }
-
-    /// What everything the player has with them weighs from now on.
-    pub fn burden(&mut self, grams: u32) {
-        self.state.player.grams = grams;
-    }
-
-    /// The player begins to use this, which is used up from now on. Returns whether they do:
-    /// not if it would not help, or while they are at it already.
-    pub fn treat(&mut self, medicine: Medicine) -> bool {
-        let is_over = self.is_over();
-        let player = &mut self.state.player;
-        let begins = !is_over && player.treating.is_none() && player.health.is_helped(&medicine);
-        if begins {
-            player.treating = Some(Treating { medicine, done: 0 });
-        }
-        begins
-    }
-
-    /// Whether the player is gone, and nothing happens any more.
-    pub fn is_over(&self) -> bool {
-        let mut open = self.state.portals.iter().flatten();
-        open.any(|portal| portal.is_taken)
-    }
-
     /// The way out, and whoever comes next.
-    fn go_on(&mut self, events: &mut Vec<Event>) {
+    fn go_on(&mut self, events: &mut Events) {
         // For the dead nothing more happens.
-        if self.state.player.health.is_dead() {
+        if self.is_over() {
             return;
         }
         self.renew_roamers();
-        let player = self.state.player.position;
         // They all open and close at the same time.
         let mut left = None;
         for portal in self.state.portals.iter_mut().flatten() {
             portal.since += 1;
             portal.left = portal.left.saturating_sub(1);
             left = Some(portal.left);
-            if portal.takes(player) {
-                portal.is_taken = true;
-                events.push(Event::Escaped);
+            // Everybody leaves alone, and it stays open for the others.
+            for who in 0..MOST_PLAYERS as u8 {
+                let member = self.state.players.get_mut(who);
+                let Some(member) = member.filter(|member| member.is_there()) else {
+                    continue;
+                };
+                if portal.takes(member.player.position) {
+                    portal.is_taken = true;
+                    member.out = Some(Out::Escaped);
+                    events.tell(who, Event::Escaped);
+                }
+            }
+            if self.state.players.living().next().is_none() {
                 return;
             }
         }
@@ -545,7 +401,8 @@ impl Raid {
         let new: Vec<_> = (first..).zip(wave.who[..come].iter().copied()).collect();
         for (i, kind) in new {
             if self.state.enemies[i].is_none() {
-                let one = self.somewhere(kind, i, player);
+                let whom = self.whom_for(i);
+                let one = self.somewhere(kind, i, &whom);
                 let one = one.map(|one| self.sent(one));
                 self.put(i, one);
             }
@@ -562,17 +419,18 @@ impl Raid {
         }
     }
 
-    /// The wave is over: the player can leave.
-    fn open_ways(&mut self, events: &mut Vec<Event>) {
+    /// The wave is over: the players can leave.
+    fn open_ways(&mut self, events: &mut Events) {
         if self.flood.who.is_empty() {
             return;
         }
-        let player = self.state.player.position;
+        let players = self.whom_for(usize::from(self.state.wave));
+        let players: Vec<Vec3> = players.into_iter().map(|(_, at)| at).collect();
         let seed = self.seed ^ u64::from(self.state.wave) << 48;
         // Where one body can go that is not small, there is room for another.
         let stands = |(body, _): &&mut (Body, Paths)| body.height >= BODY.height;
         if let Some((_, paths)) = self.paths.iter_mut().find(stands) {
-            self.state.portals = Portal::open(&self.level, paths, player, self.ways_out, seed);
+            self.state.portals = Portal::open(&self.level, paths, &players, self.ways_out, seed);
             if self.state.portals[0].is_some() {
                 self.state.kills_left = None;
                 events.push(Event::PortalOpened);
@@ -581,7 +439,7 @@ impl Raid {
     }
 
     /// One more of the flood, if there is room for it.
-    fn pour_in(&mut self, since: u32, events: &mut Vec<Event>) {
+    fn pour_in(&mut self, since: u32, events: &mut Events) {
         if self.flood.who.is_empty() {
             return;
         }
@@ -597,7 +455,8 @@ impl Raid {
         let free = (first..last).find(|i| self.state.enemies[*i].as_ref().is_none_or(lies));
         if let Some(i) = free {
             let kind = self.flood.who[(i - first) % self.flood.who.len()];
-            let one = self.somewhere(kind, i, self.state.player.position);
+            let whom = self.whom_for(i);
+            let one = self.somewhere(kind, i, &whom);
             self.put(i, one.map(Enemy::of_flood));
         }
     }

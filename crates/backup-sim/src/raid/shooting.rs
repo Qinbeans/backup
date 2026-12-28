@@ -2,18 +2,20 @@
 //! something.
 
 use crate::STEP;
-use crate::enemies::{Enemy, Foe};
-use crate::health::Side;
+use crate::enemies::{Enemy, Foe, HitBox};
+use crate::health::{Limb, Side};
 use crate::level::Level;
+use crate::party::{MOST_PLAYERS, Party};
 use crate::player::{NEAREST, Shot};
-use crate::protocol::{Command, Did, Event, Harm, Kick};
+use crate::protocol::{By, Command, Did, Event, Events, Harm, Kick, MOST_ENEMIES};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 
-/// How many shots can be on their way at once. The fastest guns fire about fifteen in the second or
-/// more that one needs for a kilometre.
-pub const FLYING: usize = 24;
+/// How many shots of each player can be on their way at once. The fastest guns fire about fifteen in
+/// the second or more that one needs for a kilometre.
+const FLYING_OF_EACH: usize = 24;
+pub const FLYING: usize = FLYING_OF_EACH * MOST_PLAYERS;
 
 /// How far behind the front of a shot somebody who walks into it is still hit, in metres.
 const BEHIND: f32 = 0.3;
@@ -110,6 +112,11 @@ impl Flight {
 }
 
 impl Volley {
+    /// The player whose shot is at this place among those that fly.
+    pub fn by(place: usize) -> u8 {
+        (place / FLYING_OF_EACH) as u8
+    }
+
     /// Where something of it is that left in this direction, after so many metres.
     fn at(&self, direction: Vec3, metres: f32) -> Vec3 {
         let above = self.flight.above_line(self.zero.into(), metres);
@@ -151,10 +158,11 @@ impl Volley {
     }
 }
 
-/// Fire from `eye`. Every shot has chances of its own, worked out from the raid's seed and
-/// its number, so nothing else that is random changes them.
-pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Volley) {
-    let mut rng = Rng::new(Rng::new(seed).next_u64() ^ u64::from(shot.number));
+/// Fire from `eye`. Every shot has chances of its own, worked out from the raid's seed, who fires
+/// it and its number, so nothing else that is random changes them.
+pub(crate) fn fire(seed: u64, by: u8, shot: Shot, eye: Vec3, command: &Command) -> (Event, Volley) {
+    let own = u64::from(by) << 32 | u64::from(shot.number);
+    let mut rng = Rng::new(Rng::new(seed).next_u64() ^ own);
     let yaw = command.yaw.turned(off(&mut rng, shot.spread));
     let pitch = off(&mut rng, shot.spread) + i32::from(shot.above);
     let pitch = command.pitch.turned(pitch);
@@ -193,28 +201,43 @@ pub fn fire(seed: u64, shot: Shot, eye: Vec3, command: &Command) -> (Event, Voll
     (fired, volley)
 }
 
-/// Put a shot on its way. There is room, but if there were none, the oldest would give way.
-pub fn launch(flying: &mut [Option<Volley>; FLYING], volley: Volley) {
+/// Put a shot on its way. There is room, but if there were none, the oldest of the same player
+/// would give way.
+pub fn launch(flying: &mut [Option<Volley>; FLYING], by: u8, volley: Volley) {
+    let first = usize::from(by) * FLYING_OF_EACH;
+    let flying = &mut flying[first..first + FLYING_OF_EACH];
     let free = flying.iter().position(Option::is_none);
     let oldest = || {
         let flown = |i: &usize| flying[*i].map_or(0.0, |volley| volley.flown);
-        (0..FLYING).max_by(|a, b| flown(a).total_cmp(&flown(b)))
+        (0..FLYING_OF_EACH).max_by(|a, b| flown(a).total_cmp(&flown(b)))
     };
     if let Some(i) = free.or_else(oldest) {
         flying[i] = Some(volley);
     }
 }
 
-/// Let what is on its way fly for one step, and hit the level or an enemy.
+/// Whom something meets on its way.
+#[derive(Clone, Copy)]
+enum Met {
+    Nobody,
+    Enemy(usize, HitBox),
+    Player(u8, Limb),
+}
+
+/// Let what is on its way fly for one step, and hit the level, an enemy or another player.
 pub fn fly(
     level: &Level,
     flying: &mut [Option<Volley>; FLYING],
     enemies: &mut [Option<Enemy>],
-    events: &mut Vec<Event>,
+    players: &mut Party,
+    events: &mut Events,
 ) {
     let mut wounds = vec![Vec::new(); enemies.len()];
-    for place in flying {
+    // Who has hit each of them, and killed them if somebody has.
+    let mut hit_by = [0; MOST_ENEMIES];
+    for (i, place) in flying.iter_mut().enumerate() {
         let Some(volley) = place else { continue };
+        let by = Volley::by(i);
         let reach = volley.flight.next(volley.flown);
         let mut rng = volley.rng;
         for pellet in 0..volley.pellets {
@@ -230,7 +253,7 @@ pub fn fly(
             let way = volley.at(direction, reach) - from;
             let direction = way.normalized();
             let hit = level.first_hit(from, direction);
-            let mut nearest = ((hit.at - from).length(), None);
+            let mut nearest = ((hit.at - from).length(), Met::Nobody);
             let behind = BEHIND.min(volley.flown);
             for (who, enemy) in enemies.iter().enumerate() {
                 let met = enemy
@@ -238,7 +261,15 @@ pub fn fly(
                     .and_then(|enemy| enemy.first_hit(from - direction * behind, direction));
                 let met = met.map(|(near, part)| (near - behind, part));
                 if let Some((near, part)) = met.filter(|(near, _)| *near < nearest.0) {
-                    nearest = (near, Some((who, *part)));
+                    nearest = (near, Met::Enemy(who, *part));
+                }
+            }
+            for (who, other) in players.living().filter(|(who, _)| *who != by) {
+                let start = from - direction * behind;
+                let met = other.player.first_hit(other.wants.yaw, start, direction);
+                let met = met.map(|(near, limb)| (near - behind, limb));
+                if let Some((near, limb)) = met.filter(|(near, _)| *near < nearest.0) {
+                    nearest = (near, Met::Player(who, limb));
                 }
             }
             let (near, whom) = nearest;
@@ -246,29 +277,49 @@ pub fn fly(
                 continue;
             }
             volley.landed |= 1 << pellet;
-            let hurt = whom.and_then(|(who, part)| Some((who, part, enemies[who].as_mut()?)));
-            if hurt.is_none() && !hit.block.is_solid() {
-                continue; // Gone into the sky.
-            }
-            events.push(match hurt {
-                Some((who, part, enemy)) => {
+            let [hurts, pierces] = volley.flight.left(volley.flown + near);
+            let damage = (f32::from(volley.damage) * hurts).round() as u16;
+            let penetration = (f32::from(volley.penetration) * pierces).round() as u8;
+            match whom {
+                Met::Enemy(who, part) => {
+                    let Some(enemy) = &mut enemies[who] else {
+                        continue;
+                    };
                     let side = Side::hit(direction, enemy.facing);
-                    let [hurts, pierces] = volley.flight.left(volley.flown + near);
-                    let damage = (f32::from(volley.damage) * hurts).round() as u16;
-                    let penetration = (f32::from(volley.penetration) * pierces).round() as u8;
+                    let was_dead = enemy.health.is_dead();
                     let wound = part.hurt(&mut enemy.health, side, damage, penetration);
                     wounds[who].push(wound);
+                    if !was_dead {
+                        hit_by[who] = by;
+                    }
                     let (who, at) = (who as u8, from + direction * near);
-                    Event::Wounded {
+                    let event = Event::Wounded {
                         who,
                         at,
                         wound,
                         weak: part.is_weak(),
                         how: Harm::Shot,
-                    }
+                    };
+                    events.tell(by, event);
                 }
-                None => Event::Struck { hit },
-            });
+                Met::Player(who, limb) => {
+                    let Some(other) = players.get_mut(who) else {
+                        continue;
+                    };
+                    let side = Side::hit(direction, other.wants.yaw);
+                    let health = &mut other.player.health;
+                    let event = Event::Hurt {
+                        by: By::Player(by),
+                        from: volley.from,
+                        how: Harm::Shot,
+                        wound: health.hurt(limb, side, damage, penetration),
+                    };
+                    events.tell(who, event);
+                }
+                // Or it is gone into the sky.
+                Met::Nobody if hit.block.is_solid() => events.tell(by, Event::Struck { hit }),
+                Met::Nobody => {}
+            }
         }
         volley.flown = reach;
         if volley.is_done() {
@@ -284,7 +335,7 @@ pub fn fly(
                 did: Did::Died,
             });
         }
-        enemy.feel(wounds, Foe::Player);
+        enemy.feel(wounds, Foe::Player(hit_by[usize::from(who)]));
     }
 }
 

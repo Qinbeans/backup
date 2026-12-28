@@ -141,7 +141,7 @@ fn hall() -> Level {
 /// Looking at a height of the enemy, from `Raid::snapshot`.
 fn look_at(raid: &Raid, height: f32) -> Command {
     let now = raid.snapshot();
-    let to = now.enemies[0].unwrap().position + Vec3::new(0.0, height, 0.0) - now.player.eye();
+    let to = now.enemies[0].unwrap().position + Vec3::new(0.0, height, 0.0) - now.players[0].eye();
     let flat = Vec3::new(to.x, 0.0, to.z).length();
     // `towards` takes what is ahead as -z, and more to the right as +x: here that is up.
     Command {
@@ -214,7 +214,7 @@ fn it_finds_and_kills_whoever_does_nothing() {
             .collect();
         assert!((2..=4).contains(&hurt.len()), "seed {seed}: {hurt:?}");
         assert!(hurt.iter().rev().skip(1).all(|wound| !wound.killed));
-        assert!(raid.snapshot().player.health.is_dead(), "seed {seed}");
+        assert!(raid.snapshot().players[0].health.is_dead(), "seed {seed}");
         // Nobody is left to hunt.
         let mood = raid.snapshot().enemies[0].unwrap().mood;
         assert!(matches!(mood, Mood::Standing | Mood::Roaming), "{mood:?}");
@@ -241,7 +241,7 @@ fn stepping_back_in_time_is_a_way_out() {
                     } => warned = warned.or(Some(step)),
                     Event::Enemy {
                         did: Did::Swung, ..
-                    } => return raid.snapshot().player.health,
+                    } => return raid.snapshot().players[0].health,
                     _ => {}
                 }
             }
@@ -319,7 +319,7 @@ fn two_bodies_are_never_in_one_place() {
     raid = raid.with_enemy_at(kind, Vec3::new(5.0, 0.0, 9.0), Turn::default());
     let apart = |raid: &Raid| {
         let now = raid.snapshot();
-        (now.player.position - now.enemies[0].unwrap().position).length()
+        (now.players[0].position - now.enemies[0].unwrap().position).length()
     };
     for _ in 0..200 {
         raid.step(&Command {
@@ -376,11 +376,11 @@ fn one_with_a_gun_shoots_from_afar_and_not_through_walls() {
             fired += events.iter().filter(shots).count();
             let apart = raid.snapshot().enemies[0].unwrap().position;
             if fired > 0 {
-                let away = (apart - raid.snapshot().player.position).length();
+                let away = (apart - raid.snapshot().players[0].position).length();
                 assert!(away > 3.0, "it stays away: {away}");
             }
         }
-        (fired, raid.snapshot().player.health)
+        (fired, raid.snapshot().players[0].health)
     };
     let (fired, health) = play(false);
     assert!(fired >= 4, "{fired}");
@@ -396,7 +396,7 @@ fn one_with_a_gun_shoots_from_afar_and_not_through_walls() {
     for _ in 0..60 * 8 {
         raid.step(&Command::default());
     }
-    assert_eq!(raid.snapshot().player.health, Health::default());
+    assert_eq!(raid.snapshot().players[0].health, Health::default());
 }
 
 fn flood(kinds: &[Kind]) -> Flood {
@@ -421,7 +421,7 @@ fn after_both_are_dead(then: impl Fn(&Raid) -> Command, seconds: u32) -> (Raid, 
         let command = match [0, 1].into_iter().find(|i| alive(*i)) {
             Some(i) => {
                 let now = raid.snapshot();
-                let to = now.enemies[i].unwrap().position - now.player.eye();
+                let to = now.enemies[i].unwrap().position - now.players[0].eye();
                 let to = to + Vec3::new(0.0, 1.2, 0.0);
                 Command {
                     yaw: Turn::towards(to.x, to.z).unwrap(),
@@ -452,8 +452,8 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
             };
             let kind = bandit();
             let mut paths = Paths::new(raid.level(), kind.body);
-            let next = paths.next(raid.level(), now.player.position, portal.position);
-            let to = next.unwrap_or(portal.position) - now.player.position;
+            let next = paths.next(raid.level(), now.players[0].position, portal.position);
+            let to = next.unwrap_or(portal.position) - now.players[0].position;
             Command {
                 yaw: Turn::towards(to.x, to.z).unwrap_or_default(),
                 forward: 1,
@@ -470,14 +470,14 @@ fn a_portal_opens_once_both_are_dead_and_leads_out() {
         raid.snapshot().portals
     );
     assert!(raid.is_over());
-    assert!(!raid.snapshot().player.health.is_dead());
+    assert!(!raid.snapshot().players[0].health.is_dead());
 }
 
 #[test]
 fn whoever_stays_is_killed_by_the_flood() {
     let (raid, events) = after_both_are_dead(|_| Command::default(), 90);
     assert_eq!(count(&events, &Event::FloodComes), 1);
-    assert!(raid.snapshot().player.health.is_dead());
+    assert!(raid.snapshot().players[0].health.is_dead());
     let came = raid.snapshot().enemies.iter().flatten().count();
     assert!((4..=MOST_ENEMIES).contains(&came), "{came}");
     for enemy in raid.snapshot().enemies.iter().flatten() {
@@ -517,7 +517,7 @@ fn shoot_within(raid: &Raid, metres: f32) -> Command {
         .iter()
         .flatten()
         .filter(|enemy| !enemy.is_dead());
-    let to = alive.map(|enemy| enemy.position + Vec3::new(0.0, 1.2, 0.0) - now.player.eye());
+    let to = alive.map(|enemy| enemy.position + Vec3::new(0.0, 1.2, 0.0) - now.players[0].eye());
     let nearest = to.min_by(|a, b| a.length().total_cmp(&b.length()));
     let Some(to) = nearest else {
         return Command::default();
@@ -846,7 +846,7 @@ fn a_light_gives_one_away() {
                 light,
                 ..Command::default()
             });
-            assert_eq!(raid.snapshot().player.hands.is_lit(), light);
+            assert_eq!(raid.snapshot().players[0].hands.is_lit(), light);
             let mood = raid.snapshot().enemies[0].unwrap().mood;
             !matches!(mood, Mood::Standing | Mood::Roaming)
         })
@@ -860,14 +860,14 @@ fn a_laser_ends_at_whoever_is_in_its_way() {
     let mut raid = Raid::new(hall(), 1, &loadout(40));
     let from = Vec3::new(5.0, 1.2, 12.0);
     let ahead = Vec3::new(0.0, 0.0, -1.0);
-    let wall = raid.first_met(from, ahead);
+    let wall = raid.first_met(0, from, ahead);
     assert!((wall.z).abs() < 0.01, "{wall:?}");
     raid = raid.with_enemy_at(
         bandit(),
         Vec3::new(5.0, 0.0, 6.0),
         Turn::from_degrees(180.0),
     );
-    let met = raid.first_met(from, ahead);
+    let met = raid.first_met(0, from, ahead);
     assert!((5.8..6.5).contains(&met.z), "{met:?}");
 }
 
@@ -891,7 +891,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
         };
         let mut raid = Raid::new(map(seed), seed, &loadout(40));
         raid = raid.with_waves(vec![wave]).with_flood(flood, 60 * 20);
-        let eye = raid.snapshot().player.eye();
+        let eye = raid.snapshot().players[0].eye();
         let (mut noticed, mut way_out, mut reached) = (None, None, None);
         for step in 0..60 * 150 {
             let events = raid.step(&Command::default());
@@ -900,7 +900,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
                 let all: Vec<Enemy> = now.enemies.iter().flatten().copied().collect();
                 assert_eq!(all.len(), 3, "seed {seed}");
                 for enemy in all {
-                    let away = (enemy.position - now.player.position).length();
+                    let away = (enemy.position - now.players[0].position).length();
                     assert!((near..far).contains(&away), "seed {seed}: {away} m");
                     let head = enemy.position + Vec3::new(0.0, 1.6, 0.0);
                     assert!(!raid.level().is_open(eye, head), "seed {seed}: seen");
@@ -918,7 +918,7 @@ fn they_come_from_afar_and_get_there(map: fn(u64) -> Level, near: f32, far: f32)
                 noticed.get_or_insert(step / 60);
             }
             if let Some(portal) = now.portals[0] {
-                way_out.get_or_insert((portal.position - now.player.position).length());
+                way_out.get_or_insert((portal.position - now.players[0].position).length());
             }
             let swung =
                 |e: &Event| matches!(e, Event::Enemy { did: Did::Swung, who, .. } if *who >= 3);
@@ -1004,8 +1004,8 @@ fn one_can_walk_out_of_every_map_in_time() {
                 let now = raid.snapshot();
                 let mut command = Command::default();
                 if let Some(portal) = now.portals[0] {
-                    let next = paths.next(raid.level(), now.player.position, portal.position);
-                    let to = next.unwrap_or(portal.position) - now.player.position;
+                    let next = paths.next(raid.level(), now.players[0].position, portal.position);
+                    let to = next.unwrap_or(portal.position) - now.players[0].position;
                     command.forward = 1;
                     command.yaw = Turn::towards(to.x, to.z).unwrap_or_default();
                 }
@@ -1249,7 +1249,7 @@ fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn, further: u32) -> (f
     };
     set(0, if aiming { 60 } else { 0 });
     set(1, further);
-    let eye = raid.snapshot().player.eye().y;
+    let eye = raid.snapshot().players[0].eye().y;
     let (sin, cos) = pitch.sin_cos();
     for step in 0..300 {
         let events = raid.step(&Command {

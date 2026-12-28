@@ -49,7 +49,7 @@ fn raid(core: &Core) -> (Vec<u8>, Ending, u64) {
     // The sight comes off the first gun, with what is in it staying there.
     let mut gun = player.pack.kit().weapons[0].clone().unwrap();
     gun.fitted.remove("sight").unwrap();
-    let loaded = player.raid.snapshot().player.hands.loaded(0).unwrap();
+    let loaded = player.raid.snapshot().players[0].hands.loaded(0).unwrap();
     let carried = (named(&gun), gun.rules().unwrap(), loaded);
     player.raid.carry(0, Some(carried));
     for _ in 0..300 {

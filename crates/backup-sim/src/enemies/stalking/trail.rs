@@ -1,4 +1,4 @@
-//! Where the player has gone: footprints, which last for a while.
+//! Where a player has gone: footprints, which last for a while.
 
 use crate::STEP_RATE;
 use crate::level::{BLOCK_SIZE, Level, Surface};
@@ -23,7 +23,7 @@ pub struct Print {
     is_faint: bool,
 }
 
-/// The prints of the player, one in the place of the oldest each time.
+/// The prints of one player, one in the place of the oldest each time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trail {
     prints: [Option<Print>; MOST],
