@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Prints the licences of everything that is built into the program.
+"""Writes down the licences of everything that is built into the program.
 
-Reads them from the sources that the build has fetched, so it is run after it, in the same place:
+Reads them from the sources that the build has fetched, so it is run after it, in the same place.
+It puts LICENCES.txt and LICENCES-rust.html into a folder:
 
-    python3 tools/release/licences.py TARGET_FOLDER > LICENCES.txt
+    python3 tools/release/licences.py TARGET_FOLDER OUT_FOLDER [TRIPLE]
 
 Fails if something has no licence, so that nothing gets in unnoticed.
 """
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -30,14 +32,24 @@ qoi.h rltexgpu.h rprand.h sdefl.h sinfl.h stb_image.h stb_image_resize2.h stb_im
 stb_rect_pack.h stb_truetype.h stb_vorbis.c tinyobj_loader_c.h vox_loader.h""".split()
 
 HEAD = """\
-The licences of what Backup is built from.
-
-None has been chosen for the game itself yet, nor for beam, its engine, which is by the same
-author: https://github.com/Qinbeans/beam
-
-The C library, the C++ library and what draws and plays sound are those of your system. They are
-not in this package. Those of the standard library of Rust are in LICENCES-rust.html.
+The licences of what Backup is built from. Those of the game itself are in LICENSE and
+LICENSE-ART. Those of the standard library of Rust are in LICENCES-rust.html.
 """
+ON_LINUX = """
+The C library, the C++ library and what draws and plays sound are those of your system. They are
+not in this package.
+"""
+ON_WINDOWS = """
+msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll are the Visual C++ runtime. It is by Microsoft,
+who let it be passed on with programs that need it.
+"""
+
+# Its older releases have no file that says so.
+BEAM = "beam, the engine, by the author of the game: MIT, https://github.com/Qinbeans/beam"
+
+
+def read(path):
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def comments(text):
@@ -50,7 +62,7 @@ def comments(text):
 def in_comments(path):
     """The parts of comments that say what may be done with a file."""
     parts = []
-    for lines in comments(path.read_text(errors="replace")):
+    for lines in comments(read(path)):
         hits = [i for i, line in enumerate(lines) if GRANTS.search(line)]
         # A sentence may go over two lines.
         if not hits and GRANTS.search(" ".join(lines)):
@@ -66,7 +78,7 @@ def in_files(folder):
     files = [p for p in sorted(folder.iterdir()) if NAMES.match(p.name)]
     folders = [p for p in files if p.is_dir()]
     files = [p for p in files if p.is_file()] + [q for p in folders for q in sorted(p.iterdir())]
-    return [path.read_text(errors="replace").strip() for path in files]
+    return [read(path).strip() for path in files]
 
 
 def native(target):
@@ -87,20 +99,18 @@ def native(target):
 
 
 def run(*command):
-    return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(command, check=True, capture_output=True, encoding="utf-8").stdout
 
 
-def crates():
+def crates(packages, triple):
     """Those that end up in the program: name, licence and texts."""
-    host = "x86_64-unknown-linux-gnu"
     tree = run(
-        *("cargo", "tree", "--locked", "--package", "backup", "--target", host),
+        *("cargo", "tree", "--locked", "--package", "backup", "--target", triple),
         *("--edges", "normal,no-proc-macro", "--prefix", "none", "--no-dedupe"),
         *("--format", "{p}"),
     )
     linked = {tuple(line.split()[:2]) for line in tree.splitlines() if line}
-    metadata = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1"))
-    for package in sorted(metadata["packages"], key=lambda p: (p["name"], p["version"])):
+    for package in sorted(packages, key=lambda p: (p["name"], p["version"])):
         is_linked = (package["name"], "v" + package["version"]) in linked
         # The game's own crates, and the engine.
         if is_linked and "crates.io" in (package["source"] or ""):
@@ -110,10 +120,13 @@ def crates():
 
 
 def main():
-    target = Path(sys.argv[1])
+    target, out = Path(sys.argv[1]), Path(sys.argv[2])
+    triple = sys.argv[3] if len(sys.argv) > 3 else "x86_64-unknown-linux-gnu"
+    metadata = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1"))
+    packages = metadata["packages"]
     # The names of everything that has this very text.
     texts = {}
-    lines = []
+    lines = [f"  {BEAM}"]
     without = []
 
     def add(name, found):
@@ -122,25 +135,29 @@ def main():
             texts.setdefault(text, []).append(name)
         return bool(found)
 
+    engine = next(p for p in packages if p["name"] == "beam-engine")
+    add("beam", in_files(Path(engine["manifest_path"]).parents[1]))
     for name, found in native(target):
         lines.append(f"  {name}")
         if not add(name, found):
             without.append(name)
     bare = []
-    for name, licence, found in crates():
+    for name, licence, found in crates(packages, triple):
         lines.append(f"  {name}: {licence}")
         if not add(name, found):
             bare.append(f"  {name}: {licence}")
     if without:
         sys.exit("no licence was found for " + ", ".join(without))
 
-    print(HEAD)
-    print("\n".join(lines))
+    parts = [HEAD + (ON_WINDOWS if "windows" in triple else ON_LINUX), "\n".join(lines)]
     if bare:
-        print("\nThese come without a text of their own. It is that of the licence they name:\n")
-        print("\n".join(bare))
+        parts.append("\nThese come without a text of their own. It is that of the licence they name:\n")
+        parts.extend(bare)
     for text, names in texts.items():
-        print(f"\n{RULE}\n" + ", ".join(names) + f"\n{RULE}\n\n{text}")
+        parts.append(f"\n{RULE}\n" + ", ".join(names) + f"\n{RULE}\n\n{text}")
+    (out / "LICENCES.txt").write_bytes(("\n".join(parts) + "\n").encode())
+    rust = Path(run("rustc", "--print", "sysroot").strip()) / "share/doc/rust"
+    shutil.copyfile(rust / "COPYRIGHT-library.html", out / "LICENCES-rust.html")
 
 
 if __name__ == "__main__":

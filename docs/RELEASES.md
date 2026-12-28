@@ -1,7 +1,7 @@
 # Making a release
 
-What others install: an archive to unpack and an RPM, both with the same program in them. Everything takes the
-number from the root `Cargo.toml`. The name of the release is in `src/config/release.rs`, and the title
+What others install: for Linux an archive to unpack and an RPM, both with the same program in them, and for
+Windows an archive. Everything takes the number from the root `Cargo.toml`. The name of the release is in `src/config/release.rs`, and the title
 page and `backup --version` show both. `None` there shows only the number.
 
 ## Try it here
@@ -25,8 +25,17 @@ program, or if something in it has no licence.
    packages and onto the page of the release. Take out everything marked `TO BE CHECKED`.
 2. Merge it, then on GitHub: **Actions, Release, Run workflow**, or `gh workflow run release.yml`. It only runs when it is
    started by hand. It refuses a version that has a tag, a draft or no notes.
-3. It leaves a **draft**, which only we see. Download the packages from it, and play a raid on a computer that has
-   never had the game.
-4. **Publish** the draft. That makes the tag. To do it again instead, delete the draft first.
+3. It leaves a **draft**, which only we see. If only the part for Windows fails, the run is red, but the draft is
+   there with the packages for Linux, and says that Windows is missing. To try again, delete the draft
+   and run the failed jobs once more.
+4. **Try it:** download the packages from the draft, and play a raid on a computer that has never had the game.
+5. **Publish** the draft. That makes the tag. To do it again instead, delete the draft first.
+
+The archive for Windows is made by `tools/package-windows.ps1`, which also runs on any Windows computer. Its job
+builds and starts the program, but it has no graphics card to open a window with, and to save minutes it runs no
+tests. **Actions, Windows** runs them.
+
+The licences ask that whoever gets the packages can also get the source, so the tag has to stay, and whoever
+passes the packages on has to pass on the source too.
 
 Only what is in `packs/core` goes along, never the sources of the art, the documents or the tools.

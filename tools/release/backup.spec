@@ -3,8 +3,8 @@ Name:           backup
 Version:        %{number}
 Release:        1
 Summary:        A small first-person extraction shooter, built from voxels
-# None has been chosen for the game yet. Those of what it is built from are in LICENCES.txt.
-License:        LicenseRef-Not-Chosen-Yet
+# The code and the art. Those of what it is built from are in LICENCES.txt.
+License:        GPL-3.0-only AND CC-BY-SA-4.0
 URL:            https://github.com/Qinbeans/backup
 ExclusiveArch:  x86_64
 
@@ -49,7 +49,7 @@ install -Dm644 %{here}/backup.desktop %{buildroot}%{_datadir}/applications/backu
 install -Dm644 %{icon} %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/backup.png
 install -d %{buildroot}%{_docdir}/backup
 install -Dm644 %{built}/*.md -t %{buildroot}%{_docdir}/backup
-install -Dm644 %{built}/LICENCES* -t %{buildroot}%{_datadir}/licenses/backup
+install -Dm644 %{built}/LICENSE* %{built}/LICENCES* -t %{buildroot}%{_datadir}/licenses/backup
 
 %files
 /usr/lib/backup

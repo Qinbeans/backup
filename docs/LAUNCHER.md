@@ -1,8 +1,8 @@
 # The launcher
 
 A small Tauri window that installs Backup, keeps it up to date and starts it. Optional:
-the game also runs without it. Linux only for now. The game is also built for Windows, but not
-released there yet.
+the game also runs without it. Linux only for now, though the game
+itself is released for Windows too.
 
 ## What it does
 

@@ -37,15 +37,14 @@ stage=$(mktemp -d)
 mkdir -p "$stage/$name/packs"
 cp "$program" "$stage/$name/"
 cp -r packs/core "$stage/$name/packs/"
-cp tools/release/README.md "$stage/$name/"
+cp tools/release/README.md LICENSE LICENSE-ART "$stage/$name/"
 notes=docs/releases/$version.md
 if [ -f "$notes" ]; then
     cp "$notes" "$stage/$name/NOTES.md"
 else
     echo "warning: there are no notes in $notes" >&2
 fi
-python3 tools/release/licences.py "$CARGO_TARGET_DIR" >"$stage/$name/LICENCES.txt"
-cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$stage/$name/LICENCES-rust.html"
+python3 tools/release/licences.py "$CARGO_TARGET_DIR" "$stage/$name"
 find "$stage/$name" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
 chmod 755 "$stage/$name/backup"
 
