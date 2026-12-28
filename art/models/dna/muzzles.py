@@ -26,7 +26,7 @@ def sandbag_can():
     s = Solid().put(tube(8.2, (216, 280)), SAND_CAN).put(tube(7.2, (211, 217)), STEEL_DARK).put(tube(7.4, (279, 283)), STEEL)
     s.paint(tube(9, (217, 227)) & around(16, 0.42), SAND_CAN_DARK).paint(tube(9, (229, 230)) | tube(9, (272, 273)), SAND_CAN_DARK)
     for y in range(236, 268, 8):                                                    # flats along it
-        s.put((abs(X) > 7) & (Y > y) & (Y < y + 5) & (abs(Z - BORE) < 3), SAND_CAN_DARK)
+        s.put((abs(X) > 7) & (abs(X) < 9) & (Y > y) & (Y < y + 5) & (abs(Z - BORE) < 3), SAND_CAN_DARK)
     return s.wear([SAND_CAN], SAND_CAN_EDGE, 0.2, 61).paint(tube(8, (281, 283)) & around(3, 0.4), GROOVE), 283
 
 
