@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the textures of the Woods into packs/core/textures, like generate.py does for rooms.
+"""Draws the textures of the Forest into packs/core/textures, like generate.py does for rooms.
 
     python3 tools/textures/outdoors.py
 """

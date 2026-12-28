@@ -1,6 +1,6 @@
 {
   "_": "See factory.json for what everything means. More of them shoot than there, and they come from further off.",
-  "id": "woods",
+  "id": "forest",
   "waves": [
     {"groups": [{"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4}, {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1}], "together": 2, "every_s": 10, "lasts_s": 300},
     {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}], "together": 2, "every_s": 10, "lasts_s": 300},

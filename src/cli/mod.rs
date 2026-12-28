@@ -28,7 +28,7 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// Where to go: factory, woods or another of packs/core/maps. Without this it is the factory
+    /// Where to go: factory, forest or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,

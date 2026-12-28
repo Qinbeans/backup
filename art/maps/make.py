@@ -65,7 +65,7 @@ def main(out):
     color[farmed] = (tones[patch] * furrow[..., None])[farmed]
     color[farmed & hedge] *= 0.55
 
-    # The woods: crowns, each lit on one side, with clearings.
+    # The forest: crowns, each lit on one side, with clearings.
     wood = near(142, 78, 128, 82, 0.55, 12) + near(214, 24, 90, 40, 0.5, 13) * 0.8 + near(396, 214, 80, 40, 0.5, 14) * 0.7
     clearing = np.maximum(near(150, 92, 17, 10, 0.3, 15), near(100, 58, 12, 8, 0.3, 16))
     is_wood = (wood > 0.12 + noise(9, 17) * 0.12) & (clearing < 0.15) & (river > 5)

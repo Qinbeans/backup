@@ -3,7 +3,7 @@
 use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
-use backup_sim::level::rooms::{factory, test_room, woods};
+use backup_sim::level::rooms::{factory, forest, test_room};
 use backup_sim::level::{Block, Level, Paths};
 use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
@@ -733,7 +733,7 @@ fn a_laser_ends_at_whoever_is_in_its_way() {
 /// They come from out of sight and not from near by, and find whoever waits for them. The way
 /// out is not far, and the flood gets there.
 #[test]
-fn in_the_woods_they_come_from_afar_and_get_there() {
+fn in_the_forest_they_come_from_afar_and_get_there() {
     let harmless = |tracks| {
         let mut kind = Kind { tracks, ..bandit() };
         kind.attack.damage = 0;
@@ -748,7 +748,7 @@ fn in_the_woods_they_come_from_afar_and_get_there() {
             who: vec![harmless(true)],
             every: 120,
         };
-        let mut raid = Raid::new(woods(seed), seed, &loadout(40));
+        let mut raid = Raid::new(forest(seed), seed, &loadout(40));
         raid = raid.with_waves(vec![wave]).with_flood(flood, 60 * 20);
         let eye = raid.snapshot().player.eye();
         let (mut noticed, mut way_out, mut reached) = (None, None, None);
@@ -799,7 +799,7 @@ fn in_the_woods_they_come_from_afar_and_get_there() {
 fn one_can_walk_out_of_every_map_in_time() {
     let mut harmless = bandit();
     harmless.attack.damage = 0;
-    for (name, map) in [("factory", factory as fn(u64) -> Level), ("woods", woods)] {
+    for (name, map) in [("factory", factory as fn(u64) -> Level), ("forest", forest)] {
         for seed in 0..5 {
             let wave = Wave {
                 lasts: 30,

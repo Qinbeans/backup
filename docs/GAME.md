@@ -292,7 +292,7 @@ orange to red with what it has left, is dark when that is nothing, and lights up
 - **Outdoors, slopes and trees are drawn as what they are**, not as blocks: the rules know blocks of
   half a metre, and what one sees stays within about a third of a metre of them, so it stops the shots
   that it seems to stop.
-- **Fog close in**, near-black with a sick green or sodium orange. In the Woods it is blue-grey and further
+- **Fog close in**, near-black with a sick green or sodium orange. In the Forest it is blue-grey and further
   off, with the moon and stars above it. Light comes from a
   few lamps, muzzle flashes and your torch, which enemies also notice.
 - **Torches and lasers** are parts of a gun, and C switches them on and off. A torch lights what the gun
@@ -312,7 +312,7 @@ tell which. What one does oneself is in the middle.
 
 **Steps** differ by floor: concrete, metal, wood, catwalks, tiles and puddles, and outdoors soil, grass,
 gravel and water. The road and the stream are loud, the forest floor is not. **Wind** blows quietly in
-the Woods.
+the Forest.
 
 **Guns and steps are generated, not recorded**, decided by Ryan: made in code, with the low sample
 rate and 4-bit compression of the PS1.
@@ -344,7 +344,7 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
-| Woods | A valley at night: see The Woods below |
+| Forest | A valley at night: see The Forest below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**: slow, comes in numbers. **Crawler**: fast, low, uses vents. **Welder**: armoured, sprays fire, weak point on its back |
@@ -401,13 +401,13 @@ in it.
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
   Mk16 or a HYNA. The NovaCain and the Giselle are only sold.
 - **Everything they have can be found on them,** each thing by its own chance.
-- Who comes and when is data: `packs/core/raids/factory.json` and `woods.json`. In the Woods more of
+- Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third.
 
 Nothing is lost by dying yet. In the full game the lift is the way out, and the portal may
 stay as something rarer.
 
-### The Woods
+### The Forest
 
 A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
 get anywhere in it on foot.
@@ -642,7 +642,7 @@ and then opens the lounge.
 | Map | What it is |
 | --- | --- |
 | Factory | Indoors, tight and dark |
-| Woods | Outdoors, by moonlight |
+| Forest | Outdoors, by moonlight |
 | Dam, Quarry | Locked: only names so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is

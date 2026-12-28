@@ -15,7 +15,7 @@ pub fn page(mode: Mode) -> Page {
         title: mode.name(),
         rows: rows.chain([Row::Choice("Back", Act::Back)]).collect(),
         places: maps::all().iter().map(|map| map.place).collect(),
-        // Clear of the woods in the north.
+        // Clear of the trees in the north.
         body: (24.0, 46.0),
         ..Page::default()
     }

@@ -4,7 +4,7 @@
   "name": "Factory",
   "says": "Tight and dark. You hear them first",
   "place": [0.57, 0.44],
-  "roads": ["core:woods", "core:dam", "core:quarry"],
+  "roads": ["core:forest", "core:dam", "core:quarry"],
   "level": "factory",
   "raid": "core:factory",
   "air": {

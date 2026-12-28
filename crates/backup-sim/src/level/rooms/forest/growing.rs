@@ -83,7 +83,7 @@ impl Planter {
         self.take(at, size);
     }
 
-    /// Trees on the rocks around it all, so that one sees no end of the woods.
+    /// Trees on the rocks around it all, so that one sees no end of the forest.
     pub fn border(&self, level: &mut Level, rng: &mut Rng) {
         for z in (2..SIZE[2] - 2).step_by(5) {
             for x in (2..SIZE[0] - 2).step_by(5) {

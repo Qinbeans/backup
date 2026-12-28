@@ -18,7 +18,7 @@ type Builder = fn(u64) -> Level;
 fn builder(name: &str) -> Option<Builder> {
     match name {
         "factory" => Some(rooms::factory),
-        "woods" => Some(rooms::woods),
+        "forest" => Some(rooms::forest),
         _ => None,
     }
 }
@@ -131,6 +131,9 @@ fn known(file: &pack::Map, all: &[pack::Map]) -> Result<Map> {
     })
 }
 
+/// What maps were called once, for settings that remember that.
+const RENAMED: [(&str, &str); 1] = [("woods", "forest")];
+
 /// The id of a map, as settings remember it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
@@ -168,6 +171,9 @@ impl<'de> Deserialize<'de> for Id {
     fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
         // Settings are read once in a game, so that this is kept is no matter.
         let id = String::deserialize(from)?;
+        if let Some((_, now)) = RENAMED.iter().find(|(before, _)| *before == id) {
+            return Ok(Self(now));
+        }
         Ok(match id.len() <= Self::LONGEST {
             true => Self(id.leak()),
             false => Self::FIRST,
@@ -200,6 +206,15 @@ mod tests {
     fn a_map_that_is_gone_is_replaced_by_the_first() {
         let id: Id = serde_json::from_str("\"atlantis\"").unwrap();
         assert_eq!(id.number(), Id::FIRST.number());
-        assert_eq!(serde_json::to_string(&Id("woods")).unwrap(), "\"woods\"");
+        assert_eq!(serde_json::to_string(&Id("forest")).unwrap(), "\"forest\"");
+    }
+
+    #[test]
+    fn settings_that_remember_an_old_name_still_work() {
+        for (before, now) in RENAMED {
+            let id: Id = serde_json::from_str(&format!("{before:?}")).unwrap();
+            assert_eq!(id, Id(now));
+            assert!(number(now).is_some() && number(before).is_none());
+        }
     }
 }

@@ -6,8 +6,8 @@ use crate::utils::vec3::Vec3;
 
 #[test]
 fn it_is_the_same_for_a_seed_and_different_for_others() {
-    assert_eq!(woods(4), woods(4));
-    let (one, other) = (woods(1), woods(2));
+    assert_eq!(forest(4), forest(4));
+    let (one, other) = (forest(1), forest(2));
     assert_eq!(one.spawn, other.spawn);
     let same = one.trees.iter().filter(|tree| other.trees.contains(tree));
     let same = same.count();
@@ -24,7 +24,7 @@ fn all_the_ground_can_be_reached() {
         ..BODY
     };
     for seed in 0..8 {
-        let level = woods(seed);
+        let level = forest(seed);
         assert!(!BODY.is_stuck(&level, level.spawn), "seed {seed}");
         assert!(BODY.is_held(&level, level.spawn), "seed {seed}");
         let paths = Paths::new(&level, BODY);
@@ -69,7 +69,7 @@ fn corner_high(ground: &Ground, [x, z]: [i32; 2]) -> i32 {
 #[test]
 fn one_gets_onto_the_tower_and_into_the_houses() {
     for seed in 0..6 {
-        let level = woods(seed);
+        let level = forest(seed);
         let mut paths = Paths::new(&level, BODY);
         for (spot, up) in [(TOWER, buildings::TOWER_HIGH), (CABIN, 0), (RUIN, 0)] {
             let high = Ground::new().high(cell(spot)) + up;
@@ -84,12 +84,12 @@ fn one_gets_onto_the_tower_and_into_the_houses() {
     }
 }
 
-/// Pushing on wherever one happens to look, all through the woods.
+/// Pushing on wherever one happens to look, all through the forest.
 #[test]
 fn nobody_ever_gets_stuck_in_a_tree() {
     use crate::utils::angle::Turn;
     use crate::utils::rng::Rng;
-    let level = woods(3);
+    let level = forest(3);
     let mut rng = Rng::new(9);
     let mut touched = 0;
     for _ in 0..30 {
