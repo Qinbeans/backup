@@ -286,6 +286,10 @@ impl SceneBehavior for Menu {
         self.deal();
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input, delta);
+        if self.counter.turn(&input, &self.locker) {
+            self.pages.restart();
+            self.pages.list(self.counter.offers().len());
+        }
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
         let outcome = match asked {

@@ -20,14 +20,16 @@ pub const METRES: f32 = 0.001_87;
 /// Of the chosen thing. All pictures start and end between two strips.
 pub const LARGE: Area = Area {
     x: 202.0,
-    y: 68.0,
+    y: 80.0,
     wide: 66.0,
-    high: 56.0,
+    high: 48.0,
 };
 /// What is said about it, below.
-pub const ABOUT: f32 = 128.0;
+pub const ABOUT: f32 = 131.0;
 /// Whose list it is, and how much money there is.
 pub const HEADER: f32 = 54.0;
+/// The types of things on the list, to choose one.
+pub const TYPES: f32 = 67.0;
 /// What happened last, at the foot of a list.
 pub const SAID: f32 = 177.0;
 /// How wide a name of the list is lit.
@@ -74,6 +76,77 @@ pub fn tab(tab: Tab) -> Area {
         wide,
         high: 18.0,
     }
+}
+
+/// How far types are apart, and how wide the arrows at both ends are.
+pub const APART: f32 = 7.0;
+const ARROW: f32 = 10.0;
+
+/// How wide a word in capitals is, at most.
+fn word(word: &str) -> f32 {
+    let letter = |letter| match letter {
+        'M' | 'W' => 9.0,
+        _ => 6.5,
+    };
+    word.chars().map(letter).sum()
+}
+
+/// The types that are seen at once: as many as there is room for.
+pub struct Types {
+    /// Which, and where each can be clicked. Its name starts at the left of it.
+    pub names: Vec<(usize, Area)>,
+    /// Where arrows lead to those before and after.
+    pub before: Option<Area>,
+    pub next: Option<Area>,
+}
+
+/// Where the names of the types are while one is chosen. They stay where they are until that is
+/// one out of sight.
+pub fn types(names: &[&str], chosen: usize) -> Types {
+    let area = |x, wide| Area {
+        x,
+        y: TYPES - 2.0,
+        wide,
+        high: 13.0,
+    };
+    let end = LEFT + WIDE - ARROW;
+    let mut seen = Vec::new();
+    let mut x = LEFT + ARROW;
+    for (i, name) in names.iter().enumerate() {
+        let wide = word(name) + APART;
+        if x + wide > end {
+            if i > chosen {
+                break;
+            }
+            seen.clear();
+            x = LEFT + ARROW;
+        }
+        seen.push((i, area(x, wide)));
+        x += wide;
+    }
+    let first = seen.first().map_or(0, |(i, _)| *i);
+    let after = seen.last().map_or(0, |(i, _)| i + 1);
+    Types {
+        before: (first > 0).then(|| area(LEFT - 4.0, ARROW + 2.0)),
+        next: (after < names.len()).then(|| area(end, ARROW)),
+        names: seen,
+    }
+}
+
+/// The type at a point, or the nearest one out of sight if that is on an arrow.
+pub fn type_at(names: &[&str], chosen: usize, point: (f32, f32)) -> Option<usize> {
+    let types = types(names, chosen);
+    let on = |area: Option<Area>| area.is_some_and(|area| area.holds(point));
+    let first = types.names.first()?.0;
+    let last = types.names.last()?.0;
+    if on(types.before) {
+        return first.checked_sub(1);
+    }
+    if on(types.next) {
+        return Some(last + 1);
+    }
+    let mut names = types.names.into_iter();
+    names.find(|(_, area)| area.holds(point)).map(|(i, _)| i)
 }
 
 /// What is left of a strip beside these places, which do not overlap.

@@ -174,6 +174,7 @@ impl View {
             let money = format!("{money} {MONEY}");
             let x = layout::LARGE.x + shift;
             writing.plain(&money, x, layout::HEADER, AMBER);
+            self.types(counter, writing, &mut typist, shift);
             if counter.offers().is_empty() {
                 let nothing = "NOTHING HERE THAT I TAKE";
                 writing.plain(typist.type_out(nothing), left, pages.row_top(0), AMBER);
@@ -271,10 +272,35 @@ impl View {
         }
         writing.plain(">", left, PROMPT, GREEN);
         let keys = match dealing {
+            Some(_) if !counter.types().0.is_empty() => "A D types  F details",
             Some(_) if !counter.offers().is_empty() => "F details  ESC back",
             _ => "Q E tabs   ESC back",
         };
         writing.plain(keys, left + 90.0, PROMPT, FAINT);
+    }
+
+    /// The types of things on a list, with a line below the one that is shown.
+    fn types(&mut self, counter: &Counter, writing: &mut Writing, typist: &mut Typist, shift: f32) {
+        let (names, chosen) = counter.types();
+        let types = layout::types(&names, chosen);
+        for (i, area) in types.names {
+            let (x, y) = (area.x + shift, layout::TYPES);
+            let color = if i == chosen { GREEN } else { FAINT };
+            let words = typist.type_out(names[i]);
+            writing.plain(words, x, y, color);
+            if i == chosen {
+                let wide = area.wide - layout::APART;
+                let high = 1.0;
+                let y = y + 10.0;
+                self.below.fill(Area { x, y, wide, high }, GREEN);
+            }
+        }
+        for (arrow, area) in [("<", types.before), (">", types.next)] {
+            if let Some(area) = area {
+                let x = area.x + shift + if arrow == "<" { 4.0 } else { 0.0 };
+                writing.plain(arrow, x, layout::TYPES, GREEN);
+            }
+        }
     }
 
     /// Stands in for the picture of a thing without a model: the tiles it takes up.

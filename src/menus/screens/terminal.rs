@@ -10,7 +10,7 @@ use crate::content::traders::{self, Trader};
 #[cfg(test)]
 pub const LONGEST: usize = 32;
 /// Rows of things to buy or sell that are on the glass at once.
-pub const WINDOW: usize = 6;
+pub const WINDOW: usize = 5;
 /// More traders than this scroll, so that there is room below them.
 const TRADERS_AT_ONCE: usize = 4;
 
@@ -212,7 +212,7 @@ pub fn deals() -> Page {
     Page {
         rows: vec![Row::Choice("Back", Act::Back)],
         // Beside the small pictures, and as far as the large one.
-        body: (78.0, 77.0),
+        body: (78.0, 91.0),
         reach: 120.0,
         window: WINDOW,
         ..Page::default()

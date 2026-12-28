@@ -109,6 +109,12 @@ impl Pages {
         self.scroll = self.scroll.min(count.saturating_sub(window));
     }
 
+    /// Go to the first row of a list that is another now.
+    pub fn restart(&mut self) {
+        self.scroll = 0;
+        self.select(0);
+    }
+
     /// The first row of a long list that is seen.
     pub fn scroll(&self) -> usize {
         self.scroll
@@ -331,9 +337,11 @@ impl Pages {
         let (x, y) = input.pointer;
         let at = (x - layout::shift(self.width), y);
         let under = |tab: &Tab| input.click && layout::tab(*tab).holds(at);
-        if input.tab_left || input.left {
+        // On a list, the arrows go along the types of things.
+        let arrows = !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_));
+        if input.tab_left || (arrows && input.left) {
             now.beside(false)
-        } else if input.tab_right || input.right {
+        } else if input.tab_right || (arrows && input.right) {
             now.beside(true)
         } else {
             Tab::ALL.into_iter().find(under)
@@ -644,6 +652,14 @@ mod tests {
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
                 assert_eq!(pages.update(&to_traders), Some(Outcome::Opened(traders)));
                 assert_eq!(pages.update(&to_traders), None, "already there");
+                // From a list, where the arrows are for something else.
+                let mut list = Pages::new(&[Screen::Main, traders, Screen::Buy(1)]);
+                let right = Input {
+                    right: true,
+                    ..nothing
+                };
+                assert_eq!(list.update(&right), None);
+                assert_eq!(list.update(&key(false)), Some(Outcome::Opened(market)));
                 // From a trader, too.
                 choose(&mut pages, "MAGPIE");
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
@@ -679,8 +695,8 @@ mod tests {
             assert_eq!(pages.selected(), row);
             assert!(pages.shows(row), "{row}");
         }
-        assert_eq!((pages.scroll(), pages.more()), (14, [true, false]));
-        assert!(!pages.shows(13) && pages.shows(20), "Back stays");
+        assert_eq!((pages.scroll(), pages.more()), (15, [true, false]));
+        assert!(!pages.shows(14) && pages.shows(20), "Back stays");
         let choose = Input {
             choose: true,
             ..Input::default()
@@ -696,7 +712,7 @@ mod tests {
         assert_eq!((pages.selected(), pages.more()), (19, [true, false]));
         // Selling the last one leaves the new last one chosen.
         pages.list(19);
-        assert_eq!((pages.selected(), pages.scroll()), (18, 13));
+        assert_eq!((pages.selected(), pages.scroll()), (18, 14));
 
         // And with the mouse, by the edges.
         let click = |pages: &Pages, below: bool| {
@@ -707,11 +723,11 @@ mod tests {
                 ..Input::default()
             }
         };
-        for scroll in [7, 1, 0] {
+        for scroll in [9, 4, 0] {
             assert_eq!(pages.update(&click(&pages, false)), None);
             assert_eq!((pages.scroll(), pages.selected()), (scroll, scroll));
         }
-        for scroll in [6, 12, 13] {
+        for scroll in [5, 10, 14] {
             assert_eq!(pages.update(&click(&pages, true)), None);
             assert_eq!(pages.scroll(), scroll);
         }

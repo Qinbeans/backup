@@ -78,7 +78,8 @@ backpack, and drag that back onto the tiles to take it off.
 or **Sell**. You begin with 500 CR. What you buy goes into the stash, and what you sell comes out
 of its tiles, never from what you wear or have in the backpack. A gun, or a thing with something
 on it, is chosen a second time before it is sold. Long lists go on: walk on with the arrows, or
-click where it says more.
+click where it says more. The row above the list shows only one type of thing, such as AMMO or
+SIGHTS: change it with A and D, or click it.
 
 `cargo run -- --help` lists the options, such as `--screen stash` to start at a screen, `--map woods` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every

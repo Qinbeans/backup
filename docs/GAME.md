@@ -641,6 +641,10 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   line by line, quickly. Things keep enough of their own colour to be told apart.
 - **Traders have a picture too:** a bad, frozen camera image that never quite shows a face.
 - **Tabs are part of the text**, such as `[ TRADERS ]  MARKET`, and change with a click, Q and E.
+- **Types on a list**, decided: below the trader's name are ALL and the types of things that are on
+  the list, such as GUNS, AMMO, MAGS, SIGHTS, MUZZLES, BARRELS and GRIPS, for buying and for selling.
+  A and D, the arrow keys or a click choose one. More of them are behind the arrows at the ends. A list
+  with a single type has no such row, and after the last of a type is sold everything is shown again.
 - **Mouse and keyboard both work**, as in the other menus. There are no commands to type.
 - **Traders** are strangers: a call sign, what they deal in, and a line or two of talk. Each
   buys and sells its own kind of thing. They sell the basics, buy your loot, and one sells insurance.

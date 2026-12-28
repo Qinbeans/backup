@@ -4,12 +4,17 @@
 use anyhow::Result;
 use backup_sim::stash::{Catalogue, Denied, Id, Item, Rounds, asked, paid};
 
+mod types;
+
+use super::input::Input;
 use super::screens::Screen;
 use super::stash::{Details, Other, Shown};
+use super::terminal::layout;
 use crate::content::placeholders::{self, looks};
 use crate::content::traders::{self, MONEY, Trader};
 use crate::logging::events;
 use crate::storage::stash::Locker;
+use types::Type;
 
 /// Names on the list that are longer than this would run into the large picture.
 #[cfg(test)]
@@ -19,6 +24,7 @@ const LIST_LONGEST: usize = 24;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
     pub kind: String,
+    type_: Type,
     /// Which one is sold.
     id: Option<Id>,
     name: String,
@@ -68,7 +74,12 @@ impl Heard {
 #[derive(Debug, Default)]
 pub struct Counter {
     screen: Option<Screen>,
+    /// Those of the chosen type.
     offers: Vec<Offer>,
+    /// The types on the whole list, if there are several.
+    types: Vec<Type>,
+    /// Without one, everything is listed.
+    type_: Option<Type>,
     said: String,
     /// The row that has been chosen once and waits to be chosen again.
     asked: Option<usize>,
@@ -164,6 +175,7 @@ fn offer(item: &Item, parts: usize, price: u32, catalogue: &Catalogue) -> Offer 
     let is_gun = kind.is_some_and(|kind| !kind.fed_by.is_empty());
     Offer {
         kind: item.kind.clone(),
+        type_: types::of(&item.kind, catalogue),
         id: None,
         label: name.clone(),
         name,
@@ -249,16 +261,67 @@ impl Counter {
             self.screen = Some(screen);
             self.said.clear();
             self.asked = None;
+            self.type_ = None;
             self.list(screen, locker);
         }
     }
 
     fn list(&mut self, screen: Screen, locker: &Locker) {
-        self.offers = match dealing(screen) {
+        let mut offers = match dealing(screen) {
             Some((trader, true)) => buying(trader, locker),
             Some((trader, false)) => selling(trader, locker),
             None => Vec::new(),
         };
+        self.types = offers.iter().map(|offer| offer.type_).collect();
+        self.types.sort_unstable();
+        self.types.dedup();
+        if self.types.len() < 2 {
+            self.types.clear();
+        }
+        // The last of its type may have been sold.
+        self.type_ = self.type_.filter(|type_| self.types.contains(type_));
+        if let Some(type_) = self.type_ {
+            offers.retain(|offer| offer.type_ == type_);
+        }
+        self.offers = offers;
+    }
+
+    /// The names of the types to choose from, and which is chosen. There are none if all is of
+    /// one type.
+    pub fn types(&self) -> (Vec<&'static str>, usize) {
+        if self.types.is_empty() {
+            return (Vec::new(), 0);
+        }
+        let names = self.types.iter().map(|type_| type_.name());
+        let chosen = self.types.iter().position(|&one| Some(one) == self.type_);
+        let names = [types::ALL].into_iter().chain(names).collect();
+        (names, chosen.map_or(0, |chosen| chosen + 1))
+    }
+
+    /// Go to the type that a key or a click asks for. Returns whether the list is another now.
+    pub fn turn(&mut self, input: &Input, locker: &Locker) -> bool {
+        let Some(screen) = self.screen else {
+            return false;
+        };
+        let (names, now) = self.types();
+        let (x, y) = input.pointer;
+        let at = (x - layout::shift(input.width), y);
+        let under = || layout::type_at(&names, now, at).filter(|_| input.click);
+        let next = match (input.left, input.right) {
+            // Around, since there can be many.
+            (true, false) => now.checked_sub(1).or(names.len().checked_sub(1)),
+            (false, true) if now + 1 < names.len() => Some(now + 1),
+            (false, true) => Some(0),
+            _ => under(),
+        };
+        let Some(next) = next.filter(|&next| next != now) else {
+            return false;
+        };
+        self.type_ = next.checked_sub(1).map(|at| self.types[at]);
+        self.said.clear();
+        self.asked = None;
+        self.list(screen, locker);
+        true
     }
 
     pub fn offers(&self) -> &[Offer] {
@@ -414,6 +477,80 @@ mod tests {
         // The nurse has no use for them.
         let nurse = open(Screen::Sell(index("night_nurse")), &locker);
         assert!(nurse.offers().is_empty());
+    }
+
+    #[test]
+    fn one_type_at_a_time() {
+        let mut locker = Locker::unsaved().unwrap();
+        stash(&mut locker, &["red_dot", "bandage", "eyeotek_holo", "g9"]);
+        let key = |right: bool| Input {
+            left: !right,
+            right,
+            ..Input::default()
+        };
+        let (left, right) = (key(false), key(true));
+        let mut counter = open(Screen::Sell(index("magpie")), &locker);
+        assert_eq!(counter.types(), (vec!["ALL", "GUNS", "SIGHTS", "MEDS"], 0));
+        assert_eq!(counter.offers().len(), 4);
+        assert!(counter.turn(&right, &locker) && counter.turn(&right, &locker));
+        let labels: Vec<_> = counter.offers().iter().map(|o| o.label.as_str()).collect();
+        assert_eq!(labels, ["Eyeotek holo", "Red dot"]);
+        // It stays while there is something left of it.
+        counter.choose(1, &mut locker);
+        assert_eq!((counter.types().1, counter.offers().len()), (2, 1));
+        counter.choose(0, &mut locker);
+        assert_eq!(counter.types(), (vec!["ALL", "GUNS", "MEDS"], 0));
+        assert_eq!(counter.offers().len(), 2);
+        // Around both ends.
+        assert!(counter.turn(&left, &locker));
+        assert_eq!(counter.types().1, 2);
+        assert!(counter.turn(&right, &locker));
+        assert_eq!(counter.types().1, 0);
+        // A gun that waits to be chosen again does so no longer.
+        let g9 = row(&counter, "G9");
+        assert_eq!(counter.choose(g9, &mut locker), None);
+        counter.turn(&right, &locker);
+        assert_eq!(counter.said(), "");
+        assert_eq!(counter.choose(0, &mut locker), None);
+
+        // Every other list starts with everything, and one of a single type has no others.
+        counter.look(Screen::Buy(index("night_nurse")), &locker);
+        assert_eq!(counter.types(), (vec![], 0));
+        assert!(!counter.turn(&right, &locker) && !counter.turn(&left, &locker));
+        assert_eq!(counter.offers().len(), 2);
+    }
+
+    #[test]
+    fn every_type_can_be_clicked_and_fits_on_the_glass() {
+        let locker = Locker::unsaved().unwrap();
+        for trader in 0..traders::all().len() {
+            let mut counter = open(Screen::Buy(trader), &locker);
+            let (names, _) = counter.types();
+            let mut offered = 0;
+            for wanted in 1..names.len() {
+                let before = counter.types().1;
+                // Those that are out of sight come with the arrow.
+                let line = layout::types(&names, before);
+                let seen = line.names.iter().find(|(name, _)| *name == wanted);
+                let area = seen.map(|(_, area)| *area).or(line.next).unwrap();
+                assert!(area.x >= layout::LEFT - 4.0);
+                assert!(area.x + area.wide <= layout::LEFT + layout::WIDE);
+                let pointer = (area.x + 50.0 + 4.0, area.y + 4.0);
+                let click = Input {
+                    pointer,
+                    click: true,
+                    width: layout::NARROWEST + 100.0,
+                    ..Input::default()
+                };
+                assert!(counter.turn(&click, &locker), "{}", names[wanted]);
+                assert_eq!(counter.types().1, wanted);
+                assert!(!counter.offers().is_empty());
+                offered += counter.offers().len();
+            }
+            if !names.is_empty() {
+                assert_eq!(offered, traders::all()[trader].sells.len());
+            }
+        }
     }
 
     #[test]

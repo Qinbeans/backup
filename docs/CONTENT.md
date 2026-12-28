@@ -265,6 +265,11 @@ what a thing is worth, from 100 up and below 100, so that nothing is gained by b
 back. `place` is where on the list. A call sign has at most 12 letters, `deals_in` 15, and each line
 of `says` 30. A trader that the game has no picture of gets a plain one.
 
+The types to choose from on a trader's list follow from the same `tags`: `gun`, `ammo`, `magazine`,
+`armour`, `medicine`, and `backpack` or `clothes` as GEAR. An `attachment` is listed by the place on a
+gun that takes it, such as `sight` or `muzzle`, and one for a place that the game does not know is under
+PARTS. Anything else is under OTHER.
+
 ### Gloves
 
 An item with `"hands": "work_gloves"` is worn on the hands, which then look
