@@ -121,6 +121,8 @@ pub struct Search {
     floors: Floors,
     /// What armour the rules know of.
     guards: Vec<(Id, Guard)>,
+    /// Nothing can be moved.
+    only_looks: bool,
     /// What is open, and what can be seen on it.
     open: Option<(Where, Vec<(Id, String)>)>,
     /// What is written over that.
@@ -165,6 +167,7 @@ impl Search {
             clicked: false,
             has_changed: false,
             guards: Vec::new(),
+            only_looks: false,
             open: None,
             title: String::new(),
             flips: weapons(&pack).map(|gun| gun.is_some_and(|(_, gun)| gun.flipped)),
@@ -502,6 +505,10 @@ impl Search {
             .map_err(|why| anyhow!("there is no room for what is there: {why:?}"))?;
         self.pack.unknown = body.unknown.iter().map(|id| there[id]).collect();
         self.drag.fixed.clone_from(&self.pack.unknown);
+        if self.only_looks {
+            let all = self.pack.stash.things().map(|(id, _)| id);
+            self.drag.fixed.extend(all);
+        }
         self.drag.unknown.clone_from(&self.pack.unknown);
         self.drag.in_raid = true;
         if let Where::Floor(floor) = place {
@@ -537,11 +544,16 @@ impl Search {
         self.drag.close()
     }
 
+    /// Whether the player can only look at their things, and use them.
+    pub fn only_looking(self, only_looks: bool) -> Self {
+        Self { only_looks, ..self }
+    }
+
     /// What the player wants to use now. It is still there until it is [`Self::used_up`].
-    pub fn wanted(&mut self) -> Option<(Id, Medicine)> {
+    pub fn wanted(&mut self) -> Option<(Id, String, Medicine)> {
         let id = self.drag.used()?;
-        let medicine = placeholders::medicine(&self.pack.stash.get(id)?.item.kind)?;
-        Some((id, medicine))
+        let kind = &self.pack.stash.get(id)?.item.kind;
+        Some((id, kind.clone(), placeholders::medicine(kind)?))
     }
 
     pub fn used_up(&mut self, id: Id) {

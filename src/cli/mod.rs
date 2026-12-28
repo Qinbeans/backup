@@ -348,6 +348,7 @@ impl Cli {
                 paused,
                 aiming: self.aim,
                 script: self.act.clone(),
+                together: None,
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
         } else if opening == Opening::Splash {

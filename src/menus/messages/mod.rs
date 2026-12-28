@@ -72,6 +72,12 @@ impl Messages {
         }
     }
 
+    /// Open the dialogue and say this in it.
+    pub fn say(&mut self, words: &str) {
+        self.is_open = true;
+        self.said = Some((words.into(), SAID_FOR));
+    }
+
     /// Call every frame, before anything else of the menu. `is_free` is whether nothing of the
     /// page has to be closed or let go first. Returns what the page may know of the input.
     pub fn update(

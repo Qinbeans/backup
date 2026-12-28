@@ -542,6 +542,17 @@ impl Locker {
         Ok(())
     }
 
+    /// Have exactly this from now on, as somebody else has kept it meanwhile.
+    pub fn take_over(&mut self, stash: Stash, money: u32, made: BTreeSet<String>) {
+        (self.stash, self.money, self.made) = (stash, money, made);
+        self.save();
+    }
+
+    /// A small file beside the one that this is kept in, if it is kept.
+    pub fn beside(&self, name: &str) -> Option<PathBuf> {
+        Some(self.path.as_ref()?.with_file_name(name))
+    }
+
     /// Give the free kit to whoever has no gun that fires and cannot pay for one, so that there is
     /// always a next raid. Returns whether it was given now.
     pub fn help_out(&mut self) -> Result<bool> {

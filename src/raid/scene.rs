@@ -13,7 +13,7 @@ use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Magazines, Player, WALK_SPEED};
-use backup_sim::protocol::{By, Did, Event, Harm, Snapshot};
+use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -32,6 +32,7 @@ use super::recoil::Recoil;
 use super::script::Script;
 use super::search::{Armed, Search};
 use super::sight_hint::{self, SightHint};
+use super::underway::Underway;
 use crate::audio::Sounds;
 use crate::config::bindings::Action;
 use crate::config::keys;
@@ -46,6 +47,8 @@ use crate::menus::pages::{Outcome, Pages};
 use crate::menus::screens::{Earned, Screen};
 use crate::menus::stash::Words;
 use crate::menus::{self, Boxes, Writing};
+use crate::online::live::{Live, Together};
+use crate::online::people::{At, Raids};
 use crate::online::{self, Going, Report, book};
 use crate::render::beams::Beams;
 use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
@@ -59,8 +62,6 @@ use crate::storage::file;
 use crate::storage::stash::{Locker, Stock};
 
 pub const NAME: &str = "raid";
-/// The number of whoever plays, among the players of the raid. Alone there are no others.
-const ME: u8 = 0;
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
@@ -97,6 +98,8 @@ const FIGHTS: u64 = 12;
 const LANCE: f32 = 0.9;
 /// Seconds after the way out until there is a menu.
 const GOES: f32 = 1.1;
+/// And after the server said that there is no raid any more.
+const ENDS: f32 = 1.5;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
 const FALLEN: f32 = 0.28;
 const FALLEN_ROLL: f32 = 62.0;
@@ -170,11 +173,15 @@ pub struct Setup {
     pub aiming: bool,
     /// Play by itself.
     pub script: Option<Script>,
+    /// It goes on at the server, with others.
+    pub together: Option<Together>,
 }
 
 /// A raid before any of it is drawn or heard.
 pub struct Prepared {
-    pub raid: Raid,
+    /// The number of whoever plays, among the players of the raid. Alone it is 0.
+    pub me: u8,
+    pub raid: Underway,
     pub building: Building,
     pub lights: Arc<Lights>,
     pub air: Air,
@@ -188,7 +195,6 @@ pub struct Prepared {
     /// Waves that were left out.
     skipped: u8,
     containers: BTreeMap<&'static str, Container>,
-    begin: Option<Begin>,
     going: Option<(Going, book::Place<'static>)>,
     aim: Aim,
     aiming: bool,
@@ -306,6 +312,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         paused,
         aiming,
         script,
+        together,
     } = setup;
     let map = chosen(map, waves)?;
     let mut room = map.map_or_else(|| Ok(test_room(seed)), |map| map.build(seed))?;
@@ -349,7 +356,8 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         None if enemies.is_empty() => None,
         None => Some(Cast::new(enemies.len(), &who)?),
     };
-    if let Some(cast) = &cast {
+    // Who comes to one with others, and when, is up to the server.
+    if let Some(cast) = cast.as_ref().filter(|_| together.is_none()) {
         let kinds = cast.kinds()?;
         if waves.is_some() {
             raid = raid.with_waves(cast.waves(&kinds));
@@ -377,9 +385,15 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     let (building, lights) = drawn
         .join()
         .unwrap_or_else(|why| std::panic::resume_unwind(why))?;
+    let me = together.as_ref().map_or(0, |one| one.begins.me);
+    let raid = match together {
+        Some(one) => Underway::Together(Box::new(Live::new(one.connection, one.begins, raid))),
+        None => Underway::Alone(Box::new(Recorded::new(raid, begin.as_ref()))),
+    };
     Ok(Prepared {
         building,
         lights,
+        me,
         raid,
         mode,
         place,
@@ -390,7 +404,6 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         cast,
         skipped: waves.unwrap_or(0) as u8,
         containers,
-        begin,
         going,
         aim,
         aiming,
@@ -404,6 +417,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     let Prepared {
         building: _,
         lights,
+        me,
         raid,
         mode,
         place,
@@ -414,7 +428,6 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         cast,
         skipped,
         containers,
-        begin,
         going,
         aim,
         aiming,
@@ -448,8 +461,9 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             mode,
             air,
             seed,
+            me,
             before: Box::new(raid.snapshot()),
-            weapons: Weapons::with(raid.snapshot().players[ME].hands.out()),
+            weapons: Weapons::with(raid.snapshot().players[me].hands.out()),
             stance: Stance::default(),
             always_aiming: aiming,
             script,
@@ -480,14 +494,15 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             body_boxes: None,
             earned: Earned::default(),
             brought: search.as_ref().map(Search::carried).unwrap_or_default(),
-            search,
+            search: search.map(|search| search.only_looking(!raid.is_alone())),
             containers,
             chance,
             place,
             shown,
             gone: None,
+            ended: 0.0,
             pointer: (0.0, 0.0),
-            raid: Recorded::new(raid, begin.as_ref()),
+            raid,
             clock: Clock::default(),
             aim,
             lights,
@@ -538,7 +553,9 @@ struct Playing {
     mode: &'static str,
     air: Air,
     seed: u64,
-    raid: Recorded,
+    /// The number of whoever plays, among the players of the raid.
+    me: u8,
+    raid: Underway,
     /// The state one step ago: what is shown lies between that and the present one.
     before: Box<Snapshot>,
     clock: Clock,
@@ -593,6 +610,8 @@ struct Playing {
     shown: Shown,
     /// Seconds since the player went through the portal.
     gone: Option<f32>,
+    /// And since the server knows of no raid that they are in.
+    ended: f32,
     pointer: (f32, f32),
     lights: Arc<Lights>,
     camera: Camera3D,
@@ -607,7 +626,7 @@ struct Playing {
 impl Playing {
     /// Whoever plays, as they are now.
     fn player(&self) -> &Player {
-        &self.raid.state().players[ME]
+        &self.raid.state().players[self.me]
     }
 
     /// What can be searched here, with whether that has been done before. What the player put
@@ -615,7 +634,9 @@ impl Playing {
     /// whatever is nearest.
     fn near(&self) -> Option<(Near, bool)> {
         let search = self.search.as_ref()?;
-        if self.pain.is_dead() || self.gone.is_some() {
+        // What lies there belongs to nobody yet where there are others.
+        let is_alone = self.raid.is_alone();
+        if self.pain.is_dead() || self.gone.is_some() || !is_alone {
             return None;
         }
         let player = self.player();
@@ -641,7 +662,7 @@ impl Playing {
     /// The body within reach that is nearest, and how far away it is.
     fn body(&self) -> Option<(u8, f32)> {
         self.cast.as_ref()?;
-        self.raid.state().body_near(ME, SEARCHED_FROM)
+        self.raid.state().body_near(self.me, SEARCHED_FROM)
     }
 
     fn is_searching(&self) -> bool {
@@ -653,8 +674,8 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        search.keep_count(&now.players[ME].hands);
-        search.wear_down(&now.players[ME].health);
+        search.keep_count(&now.players[self.me].hands);
+        search.wear_down(&now.players[self.me].health);
         let opened = match near {
             Near::Body(who) => {
                 let enemy = &now.enemies[usize::from(who)];
@@ -693,7 +714,7 @@ impl Playing {
 
     /// Look at what the player has with them.
     fn open_inventory(&mut self, manager: &Manager) {
-        let player = self.raid.state().players[ME];
+        let player = self.raid.state().players[self.me];
         let Some(search) = &mut self.search else {
             return;
         };
@@ -713,11 +734,11 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        let Some((id, medicine)) = search.wanted() else {
+        let Some((id, kind, medicine)) = search.wanted() else {
             return;
         };
-        let player = self.raid.state().players[ME];
-        if self.raid.treat(medicine.rules()) {
+        let player = self.raid.state().players[self.me];
+        if self.raid.treat(&kind, medicine.rules()) {
             search.used_up(id);
             tracing::info!(event = events::PLAYER_TREATS, heals = medicine.heals);
             let (_, volume) = self.stage.settings().volumes();
@@ -738,7 +759,7 @@ impl Playing {
         let Some(search) = &mut self.search else {
             return;
         };
-        let player = self.raid.state().players[ME];
+        let player = self.raid.state().players[self.me];
         let hands = player.hands;
         search.keep_count(&hands);
         search.wear_down(&player.health);
@@ -779,7 +800,7 @@ impl Playing {
         }
         // Nothing of the one before is left to be seen.
         let now = self.player().hands;
-        self.before.players[ME].hands = now;
+        self.before.players[self.me].hands = now;
         self.weapons.out = now.out();
         Ok(())
     }
@@ -811,7 +832,7 @@ impl Playing {
             return;
         };
         // A reload that has begun goes on.
-        search.keep_count(&self.raid.state().players[ME].hands);
+        search.keep_count(&self.raid.state().players[self.me].hands);
         if let Some(thing) = search.update(&input, delta) {
             tracing::info!(event = events::THING_FOUND, thing);
             let (_, volume) = self.stage.settings().volumes();
@@ -877,11 +898,14 @@ impl Playing {
         }
         let experience = cast.npc(who.into()).experience;
         self.earned.add(experience);
+        tracing::info!(event = events::EXPERIENCE_EARNED, experience);
+        if !self.raid.is_alone() {
+            return;
+        }
         self.stage.change_character(|one| {
             one.earn(experience);
             one.record.kills += 1;
         });
-        tracing::info!(event = events::EXPERIENCE_EARNED, experience);
     }
 
     /// Count the way that the player went in this step, and the time.
@@ -901,6 +925,9 @@ impl Playing {
         self.weapons.let_go();
         if let Some(under_way) = &mut self.under_way {
             under_way.outcome = "escaped";
+        }
+        if !self.raid.is_alone() {
+            return;
         }
         let mut looted = 0;
         if let Some(mut search) = self.search.take() {
@@ -927,7 +954,7 @@ impl Playing {
     /// that closing the game does not help. Only a crash costs nothing.
     fn lose(&mut self) {
         let is_over = self.gone.is_some() || std::mem::replace(&mut self.has_lost, true);
-        if is_over || std::thread::panicking() {
+        if is_over || !self.raid.is_alone() || std::thread::panicking() {
             return;
         }
         let Some(search) = &self.search else { return };
@@ -945,6 +972,38 @@ impl Playing {
         }
         if let (Some(report), Some(end)) = (&self.report, self.raid.finish()) {
             report.over(end, pack);
+        }
+    }
+
+    /// Tell the server that the player gives up, if they are still in a raid there.
+    fn let_go(&mut self) {
+        let is_over = self.gone.is_some() || self.pain.is_dead();
+        let people = self.stage.online().people();
+        if let (Some(live), Some(people), false) = (self.raid.live(), people, is_over) {
+            people.leave(live.begins().raid);
+        }
+    }
+
+    /// The server may say that a raid with others is over while it goes on here, or have the player in
+    /// it with another game. Then there is nothing to see any more.
+    fn look_whether_it_ended(&mut self, delta: f32) {
+        let is_over = self.gone.is_some() || self.pain.is_dead();
+        let Some(live) = self.raid.live().filter(|_| !is_over) else {
+            return;
+        };
+        let known = self
+            .stage
+            .online()
+            .people()
+            .map(|people| people.known().raid);
+        if !live.is_elsewhere() && !matches!(known, Some(Raids::Nowhere)) {
+            self.ended = 0.0;
+            return;
+        }
+        // How it ended may still be on its way.
+        self.ended += delta;
+        if self.ended > ENDS {
+            self.stage.show(menus::scene::NAME);
         }
     }
 
@@ -1032,7 +1091,7 @@ impl Playing {
 
     /// How near the eye is to the sights right now, from 0 to 1.
     fn aimed(&self) -> f32 {
-        let (before, now) = (self.before.players[ME].hands, self.player().hands);
+        let (before, now) = (self.before.players[self.me].hands, self.player().hands);
         between(before.aimed(), now.aimed(), self.clock.part())
     }
 
@@ -1062,6 +1121,7 @@ impl Playing {
             }
             Outcome::Abandon => {
                 self.report(None);
+                self.let_go();
                 if let Some(under_way) = self.under_way.as_mut().filter(|_| self.gone.is_none()) {
                     under_way.outcome = match self.pain.is_dead() {
                         true => "died",
@@ -1085,7 +1145,7 @@ impl Playing {
     /// way out.
     fn followed(&self) -> Option<Aim> {
         let now = self.raid.state();
-        let eye = now.players[ME].eye();
+        let eye = now.players[self.me].eye();
         let enemies = now.enemies.iter().flatten();
         let heads = enemies
             .filter(|enemy| !enemy.is_dead())
@@ -1103,7 +1163,7 @@ impl Playing {
     /// is all there is of them.
     fn fought(&self) -> Option<Aim> {
         let now = self.raid.state();
-        let eye = now.players[ME].eye();
+        let eye = now.players[self.me].eye();
         let alive = now.enemies.iter().flatten().filter(|one| !one.is_dead());
         let seen = alive.filter_map(|one| {
             let head = one.feet() + Vec3::new(0.0, one.kind().eyes, 0.0);
@@ -1164,7 +1224,13 @@ impl Playing {
         command.aiming |= fights;
         command.fire |= target.is_some() && step % FIGHTS == 0;
         self.weapons.seen();
-        let events = self.raid.step(&command);
+        let mut commands = Commands::default();
+        commands[usize::from(self.me)] = Some(command);
+        let told = self.raid.step_all(&commands);
+        let own = told
+            .iter()
+            .filter(|told| told.who.is_none_or(|who| who == self.me));
+        let events: Vec<_> = own.map(|told| told.event).collect();
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
@@ -1186,7 +1252,7 @@ impl Playing {
                 }
                 Event::Jumped => tracing::debug!(event = events::PLAYER_JUMPED),
                 Event::Landed { speed, .. } => {
-                    let height = now.players[ME].position.y;
+                    let height = now.players[self.me].position.y;
                     tracing::debug!(event = events::PLAYER_LANDED, speed_mps = speed, height);
                 }
                 Event::Bumped { speed } => {
@@ -1227,8 +1293,10 @@ impl Playing {
                 }
                 Event::SightSet { setting } => {
                     tracing::debug!(event = events::SIGHT_SET, setting);
-                    self.effects
-                        .say(self.hands.says(now.players[ME].hands.out().into(), setting));
+                    self.effects.say(
+                        self.hands
+                            .says(now.players[self.me].hands.out().into(), setting),
+                    );
                 }
                 Event::Ranged { metres } => {
                     tracing::debug!(event = events::SCOPE_RANGED, metres);
@@ -1308,8 +1376,8 @@ impl Playing {
                 }
             }
         }
-        let (before, now) = (self.before.players[ME], *self.player());
-        if !now.health.is_dead() && self.gone.is_none() {
+        let (before, now) = (self.before.players[self.me], *self.player());
+        if !now.health.is_dead() && self.gone.is_none() && self.raid.is_alone() {
             self.count(before.position, now.position);
         }
         let step = self.raid.state().step;
@@ -1329,8 +1397,10 @@ impl Playing {
         self.figure.feel(wound.limb);
         if wound.killed {
             tracing::info!(event = events::PLAYER_DIED);
-            self.stage.change_character(|one| one.record.deaths += 1);
-            self.stage.save_character();
+            if self.raid.is_alone() {
+                self.stage.change_character(|one| one.record.deaths += 1);
+                self.stage.save_character();
+            }
             self.report(None);
         }
     }
@@ -1356,7 +1426,7 @@ impl Playing {
             };
             let (middle, nozzle) = (enemy.nozzle(), creature.nozzle());
             if enemy.mood == Mood::Spraying {
-                let mut to = now.players[ME].eye() - middle;
+                let mut to = now.players[self.me].eye() - middle;
                 let far = Vec3::new(to.x, 0.0, to.z).length().max(1.0);
                 to = enemy.ahead() + Vec3::new(0.0, to.y / far, 0.0);
                 let ahead = to.normalized();
@@ -1372,7 +1442,7 @@ impl Playing {
 
     fn show(&mut self, delta: f32) {
         let settings = self.stage.settings();
-        let (before, now) = (self.before.players[ME], *self.player());
+        let (before, now) = (self.before.players[self.me], *self.player());
         let step = self.raid.state().step;
         let fallen = self.pain.fallen();
         let mut eye = before.eye().lerp(now.eye(), self.clock.part());
@@ -1597,6 +1667,9 @@ impl Playing {
                         writing.plain(&settings.keys.fill(&words), at.0, at.1, color);
                     }
                 }
+                None if self.raid.is_cut() && !self.pain.is_dead() && self.gone.is_none() => {
+                    writing.say("No connection. You are still standing there");
+                }
                 None => match self.effects.said() {
                     Some(words) => writing.say(&settings.keys.fill(words)),
                     None if sets.is_some() => {
@@ -1664,14 +1737,21 @@ impl SceneBehavior for Playing {
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
         self.stage.set_air(self.air);
-        let id = self.report.as_mut().map(Report::began);
+        let id = match self.raid.live() {
+            Some(live) => Some(live.begins().raid),
+            None => self.report.as_mut().map(Report::began),
+        };
         let id = id.unwrap_or_else(Uuid::new_v4);
         self.under_way = Some(UnderWay {
             outcome: "closed",
             _in_raid: context::enter_raid(id),
         });
         self.earned = Earned::new(&self.stage.character());
-        self.stage.change_character(|one| one.record.raids += 1);
+        if self.raid.is_alone() {
+            self.stage.change_character(|one| one.record.raids += 1);
+        } else if let Some(people) = self.stage.online().people() {
+            people.go(At::Raid);
+        }
         let (mode, seed) = (self.mode, self.seed);
         tracing::info!(
             event = events::RAID_STARTED,
@@ -1689,7 +1769,7 @@ impl SceneBehavior for Playing {
         let keys = self.input(delta, manager);
         let steps = match self.script {
             Some(_) => 1,
-            None => self.clock.advance(delta),
+            None => self.clock.advance(delta * self.raid.rate()),
         };
         for _ in 0..steps {
             self.step(keys);
@@ -1703,6 +1783,7 @@ impl SceneBehavior for Playing {
         self.pain.update(delta);
         self.figure.update(delta);
         self.gone = self.gone.map(|gone| gone + delta);
+        self.look_whether_it_ended(delta);
         if self.pain.is_dead() {
             self.stop_search(manager);
         }
@@ -1724,6 +1805,10 @@ impl SceneBehavior for Playing {
         self.stage.screen.show(None);
         self.stage.set_air(Air::default());
         self.report(None);
+        // Whatever is still to be seen there, one does not go back for it.
+        if let (Some(live), Some(people)) = (self.raid.live(), self.stage.online().people()) {
+            people.let_be(live.begins().raid);
+        }
         self.under_way = None;
         self.stage.save_character();
     }

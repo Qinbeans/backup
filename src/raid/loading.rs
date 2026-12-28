@@ -86,7 +86,14 @@ impl Loading {
                     self.state = State::Adding(Box::new(Adding::new(stage, prepared?)?));
                 }
                 State::Adding(adding) if adding.left() > 0 => adding.step(stage)?,
-                State::Adding(_) => return self.finish(stage).map(Some),
+                State::Adding(adding) => {
+                    // The others may still be at it.
+                    let live = adding.prepared.raid.live();
+                    if live.is_some_and(|live| !live.has_begun()) {
+                        return Ok(None);
+                    }
+                    return self.finish(stage).map(Some);
+                }
             }
             if Instant::now() >= until {
                 return Ok(None);
@@ -102,6 +109,27 @@ impl Loading {
         let ms = self.since.elapsed().as_millis() as u64;
         tracing::info!(event = events::RAID_LOADED, ms);
         adding.done(stage, self.search.take())
+    }
+
+    /// Whom it waits for, once everything is loaded here.
+    pub fn waits_for(&mut self) -> Option<Vec<String>> {
+        let State::Adding(adding) = &mut self.state else {
+            return None;
+        };
+        let is_done = adding.left() == 0;
+        let live = adding.prepared.raid.live().filter(|_| is_done)?;
+        Some(live.waits_for().map(String::from).collect())
+    }
+
+    /// Whether the player is in it with another game now.
+    pub fn is_elsewhere(&mut self) -> bool {
+        match &mut self.state {
+            State::Adding(adding) => {
+                let live = adding.prepared.raid.live();
+                live.is_some_and(|live| live.is_elsewhere())
+            }
+            State::Preparing(_) => false,
+        }
     }
 
     /// How far it is, from 0 to 1.

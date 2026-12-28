@@ -17,9 +17,14 @@ pub mod pack;
 #[cfg(feature = "online")]
 pub use course::{Live, Measured};
 
+#[cfg(feature = "online")]
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+#[cfg(feature = "online")]
+use super::connection::Connection;
 use super::messages::Data;
 use super::things::{Person, Thing};
 
@@ -67,4 +72,19 @@ pub struct Begins {
     /// What this one took along.
     pub things: Vec<Thing>,
     pub person: Person,
+}
+
+/// Everything that it takes to be in one.
+#[cfg(feature = "online")]
+#[derive(Clone)]
+pub struct Together {
+    pub connection: Connection,
+    pub begins: Arc<Begins>,
+}
+
+#[cfg(feature = "online")]
+impl std::fmt::Debug for Together {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.begins.fmt(to)
+    }
 }

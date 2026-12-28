@@ -11,14 +11,16 @@ use std::collections::VecDeque;
 const LOOKS_AT: usize = 30;
 /// Commands are there for so many steps before they are needed, but for the worst of these answers: one
 /// of so many. What is on the way for much longer only now and then is not waited for.
-const EARLY: i16 = 3;
+const EARLY: i16 = 2;
 const WORST: usize = 5;
-/// After each time that they were not there, it is one step more, up to so many. It is one less after
-/// so many answers without that.
-const MOST_CUSHION: i16 = 6;
-const CALM: u32 = 300;
-/// Further off than this, in steps, one does not go faster but goes there.
+/// If they are not there again and again, it is one step more each time, up to so many. Once in so many
+/// answers is not worth it, and after as many without that it is one less.
+const MOST_CUSHION: i16 = 4;
+const CALM: u32 = 120;
+/// Further off than this, in steps, one does not go faster but goes there. At first nothing has been
+/// done yet, so that is of no harm: for so many answers, after the first few.
 const JUMPS: i32 = 12;
+const FIRST: std::ops::Range<u32> = 3..20;
 /// How much faster or slower for each step that one is off, and at most.
 const PULLS: f32 = 0.008;
 const MOST_PULL: f32 = 0.05;
@@ -30,6 +32,7 @@ pub struct Pace {
     cushion: i16,
     missed: u32,
     calm: u32,
+    answers: u32,
     /// Answers about a step before this one are from before the last jump.
     since: u32,
 }
@@ -41,9 +44,13 @@ impl Pace {
         if step < self.since {
             return;
         }
+        self.answers += 1;
         self.calm += 1;
-        if has_missed {
-            (self.calm, self.cushion) = (0, (self.cushion + 1).min(MOST_CUSHION));
+        if has_missed && self.answers > FIRST.end {
+            if self.calm < CALM {
+                self.cushion = (self.cushion + 1).min(MOST_CUSHION);
+            }
+            self.calm = 0;
         } else if self.calm > CALM {
             (self.calm, self.cushion) = (0, (self.cushion - 1).max(0));
         }
@@ -69,7 +76,12 @@ impl Pace {
     /// How many steps to do at once, beside the one after `step`.
     pub fn jumps(&mut self, step: u32) -> u32 {
         let lacks = self.lacks();
-        if lacks <= JUMPS {
+        let least = if FIRST.contains(&self.answers) {
+            0
+        } else {
+            JUMPS
+        };
+        if lacks <= least {
             return 0;
         }
         self.margins.clear();
@@ -194,9 +206,9 @@ mod tests {
         for way in [0, 2, 5, 12] {
             for differs in [0.0, 0.002, -0.002] {
                 let (last, jumps) = play(way, differs);
-                let is_good = |margin: &i16| (1..=7).contains(margin);
+                let is_good = |margin: &i16| (0..=6).contains(margin);
                 assert!(last.iter().all(is_good), "{way} {differs}: {last:?}");
-                assert!(jumps <= 2, "{way} {differs}: {jumps}");
+                assert!(jumps <= 3, "{way} {differs}: {jumps}");
             }
         }
     }

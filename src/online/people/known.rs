@@ -62,6 +62,8 @@ pub struct Known {
     pub went: Option<(Uuid, Went)>,
     /// What the player has, as it was asked for last, and how often it was told.
     pub home: Option<(u32, Arc<Data>)>,
+    /// The player gave this one up, and the server has not said yet that they are out of it.
+    pub leaves: Option<Uuid>,
 }
 
 #[derive(Default)]
@@ -69,6 +71,8 @@ struct Inside {
     known: Known,
     /// Where the player is.
     at: At,
+    /// A raid that they do not want to be told of any more, and whether they gave it up.
+    left: Option<(Uuid, bool)>,
 }
 
 type Shared = Arc<Mutex<Inside>>;
@@ -156,7 +160,15 @@ impl People {
     }
 
     pub fn known(&self) -> Known {
-        lock(&self.inside).known.clone()
+        let inside = lock(&self.inside);
+        let mut known = inside.known.clone();
+        if let (Raids::In(begins), Some((left, gave_up))) = (&inside.known.raid, inside.left) {
+            if begins.raid == left {
+                known.leaves = gave_up.then_some(left);
+                known.raid = Raids::Unknown;
+            }
+        }
+        known
     }
 
     pub fn wish(&self, wish: Wish) {
@@ -176,7 +188,16 @@ impl People {
 
     /// Give a raid up that goes on at the server.
     pub fn leave(&self, raid: Uuid) {
+        lock(&self.inside).left = Some((raid, true));
         let _ = self.ask.send(Ask::Leave(raid));
+    }
+
+    /// Do not go back into this one from here, whatever becomes of the player there.
+    pub fn let_be(&self, raid: Uuid) {
+        let left = &mut lock(&self.inside).left;
+        if left.is_none_or(|(which, _)| which != raid) {
+            *left = Some((raid, false));
+        }
     }
 
     /// Ask for everything that the player has, see [`Known::home`].

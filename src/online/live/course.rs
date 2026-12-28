@@ -96,10 +96,8 @@ pub struct Live {
     /// The number of the last message of what happened, and what of it is yet to be told here: to
     /// this player at once, and of others when they are seen to do it.
     heard: u32,
-    own: Vec<Event>,
+    own: Vec<Told>,
     others: VecDeque<(u64, Told)>,
-    /// What others did since it was last asked for.
-    seen: Vec<Told>,
     /// Who has loaded, as bits, until it begins.
     loaded: u8,
     is_elsewhere: bool,
@@ -172,7 +170,6 @@ impl Live {
             heard: 0,
             own: Vec::new(),
             others: VecDeque::new(),
-            seen: Vec::new(),
             loaded: 0,
             is_elsewhere: false,
             has_ended: false,
@@ -189,9 +186,11 @@ impl Live {
         &self.begins
     }
 
-    /// Say that everything is loaded, and hear whether it goes on. To be asked again and again.
+    /// Say that everything is loaded, and hear whether it goes on. To be asked again and again. From
+    /// then on everybody is in it, where they are now.
     pub fn has_begun(&mut self) -> bool {
         self.hear();
+        self.show();
         self.course.is_some()
     }
 
@@ -224,11 +223,6 @@ impl Live {
         &self.measured
     }
 
-    /// What others have done, as far as it is seen by now, since this was last asked.
-    pub fn others(&mut self) -> Vec<Told> {
-        std::mem::take(&mut self.seen)
-    }
-
     /// The player uses something of this kind. Returns whether that helps them.
     pub fn treat(&mut self, kind: &str, medicine: Medicine) -> bool {
         let change = Change::Treat(medicine);
@@ -243,8 +237,8 @@ impl Live {
         begins
     }
 
-    /// Let one step pass. Returns what happened to this player, and what is for all.
-    pub fn step(&mut self, command: &Command) -> Vec<Event> {
+    /// Let one step pass. Returns what is seen to happen in it.
+    pub fn step(&mut self, command: &Command) -> Vec<Told> {
         self.now += 1;
         self.silent = self.silent.saturating_add(1);
         self.hear();
@@ -268,7 +262,9 @@ impl Live {
             let more = course.pace.jumps(course.ahead.steps()) as usize;
             for command in std::iter::repeat_n(held, more).chain([command]) {
                 let level = self.raid.level();
-                events.extend(course.ahead.step(level, &course.newest, &command));
+                let own = course.ahead.step(level, &course.newest, &command);
+                let who = Some(self.begins.me);
+                events.extend(own.into_iter().map(|event| Told { who, event }));
                 self.commands.push(command);
             }
         }
@@ -281,10 +277,7 @@ impl Live {
             let Some((_, told)) = self.others.pop_front() else {
                 break;
             };
-            match told.who {
-                None => events.push(told.event),
-                Some(_) => self.seen.push(told),
-            }
+            events.push(told);
         }
         self.show();
         self.say();
@@ -429,14 +422,17 @@ impl Live {
                         keep(&mut self.measured.confirmed, ms);
                     }
                     self.has_ended |= matches!(told.event, Event::Escaped);
-                    self.own.push(told.event);
+                    self.own.push(told);
                 }
             }
         }
         // It happened, but over a connection that was cut long ago.
         let out = course.newest.players.get(me).and_then(|own| own.out);
         if out == Some(Out::Escaped) && !std::mem::replace(&mut self.has_ended, true) {
-            self.own.push(Event::Escaped);
+            self.own.push(Told {
+                who: Some(me),
+                event: Event::Escaped,
+            });
         }
         Some(())
     }

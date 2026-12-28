@@ -1,4 +1,6 @@
-use anyhow::Result;
+use std::sync::Arc;
+
+use anyhow::{Context, Result};
 use backup_sim::character::Stat;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
@@ -14,7 +16,9 @@ use super::screens::{Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
+use super::together::{Next, Together};
 use super::workbench::{self, Bench};
+use crate::config::keys;
 use crate::content::kit::Kit;
 use crate::content::looks;
 use crate::content::maps;
@@ -22,8 +26,11 @@ use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
 use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
-use crate::online::messages::Ticket;
-use crate::online::people::At;
+use crate::online::connection::Connection;
+use crate::online::live::{self, Begins};
+use crate::online::messages::{Data, Ticket};
+use crate::online::people::{At, Raids};
+use crate::online::things::stash;
 use crate::online::version::Version;
 use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
@@ -59,6 +66,7 @@ pub fn new(
         pages.select(stage.settings().map.number());
     }
     booth.look_from(pages.screen());
+    let together = Together::new(&locker);
     // The nodes have to be in the scene, which needs its behaviour first.
     let scene = Scene::with_behavior(
         NAME,
@@ -87,7 +95,9 @@ pub fn new(
             told: None,
             messages: Messages::new(messages),
             above: None,
+            together,
             loading: None,
+            goes: None,
             time: 0.0,
         },
     );
@@ -130,8 +140,12 @@ struct Menu {
     /// Friends, notifications and the party, over everything else.
     messages: Messages,
     above: Option<messages::View>,
+    /// The way of the party into a raid, and home again.
+    together: Together,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
+    /// Which one that is, if it is one with others.
+    goes: Option<Uuid>,
     /// Seconds since the menu was first shown.
     time: f32,
 }
@@ -377,6 +391,7 @@ impl Menu {
                 let stats = self.stage.character().stats();
                 let mut lines = vec![lounge::whither(map)];
                 lines.extend(lounge::lines(&self.locker, stats));
+                lines.extend(self.together.says().map(String::from));
                 self.pages.say(lines);
                 self.drag = Drag::default();
                 if let Some(view) = &mut self.view {
@@ -435,11 +450,110 @@ impl Menu {
 }
 
 impl Menu {
+    /// Go with the others when it is time, and take over what the server says of that.
+    fn go_together(&mut self, delta: f32) {
+        let online = self.stage.online().clone();
+        let Some(people) = online.people() else {
+            return;
+        };
+        let join = || online.join(&self.locker, &self.stage.character(), self.stage.looks());
+        match self.together.update(people, join, delta) {
+            Next::Nothing => {}
+            Next::Stay(why) => self.messages.say(why),
+            Next::Home(data) => {
+                if let Err(error) = self.take_over(&data) {
+                    self.stage.fail(error);
+                }
+            }
+            Next::Go(begins) => {
+                self.stage.hush();
+                self.drag = Drag::default();
+                let raid = begins.raid;
+                let begun = self.begin_together(begins, people.connection().clone());
+                match begun {
+                    Ok(loading) => (self.loading, self.goes) = (Some(loading), Some(raid)),
+                    Err(error) => self.stage.fail(error),
+                }
+            }
+        }
+    }
+
+    fn begin_together(
+        &self,
+        begins: Arc<Begins>,
+        connection: Connection,
+    ) -> Result<(Loading, Pages)> {
+        let maps = maps::open()?;
+        let map = maps.iter().position(|map| map.id == begins.map);
+        let map = map.context("there is no such map")?;
+        let pack = live::pack::packed(&begins.things)?;
+        let screen = Screen::Loading(map, begins.chance as usize);
+        let setup = Setup {
+            mode: "together",
+            seed: begins.seed,
+            chance: begins.chance,
+            map: Some(maps::Id::of_number(map)),
+            kit: Kit {
+                looks: self.stage.looks(),
+                ..pack.kit()
+            },
+            pack: Some(pack),
+            waves: Some(0),
+            together: Some(live::Together { connection, begins }),
+            ..Setup::default()
+        };
+        Ok((Loading::new(&self.stage, setup)?, Pages::new(&[screen])))
+    }
+
+    /// What the player has is what the server says, and nothing else.
+    fn take_over(&mut self, data: &Data) -> Result<()> {
+        let stash = stash(&data.things, &data.made, &self.locker.catalogue)?;
+        let character = data.person.character();
+        let character = character.context("nobody is like this")?;
+        self.drag = Drag::default();
+        self.locker.take_over(stash, data.money, data.made.clone());
+        self.stage.change_character(|one| *one = character);
+        self.stage.save_character();
+        self.together.is_home();
+        self.stage.online().has(&self.locker, &character);
+        let view = self.view.as_mut();
+        let made = view.map(|view| view.refresh(&self.locker, &self.stage.manager));
+        made.unwrap_or(Ok(()))
+    }
+
+    /// Whether the raid with others that is getting ready is no longer to be gone to.
+    fn stays(&mut self, back: bool) -> bool {
+        let online = self.stage.online().clone();
+        let (Some(goes), Some(people)) = (self.goes, online.people()) else {
+            return false;
+        };
+        let is_elsewhere = match &mut self.loading {
+            Some((raid, _)) => raid.is_elsewhere(),
+            None => return false,
+        };
+        if back {
+            people.leave(goes);
+        } else if is_elsewhere {
+            people.let_be(goes);
+        }
+        back || is_elsewhere || matches!(people.known().raid, Raids::Nowhere)
+    }
+
     /// Go on with the raid that is getting ready, and show that. Returns whether there is one.
-    fn wait(&mut self, width: f32, delta: f32) -> bool {
+    fn wait(&mut self, width: f32, delta: f32, back: bool) -> bool {
+        if self.stays(back) {
+            (self.loading, self.goes) = (None, None);
+        }
         let Some((raid, pages)) = &mut self.loading else {
             return false;
         };
+        if let Some(names) = raid.waits_for() {
+            let names = match names.is_empty() {
+                true => String::new(),
+                false => format!("Waiting for {}", names.join(", ")),
+            };
+            pages.say(vec![names, "Esc stays here".into()]);
+        }
         let ready = raid.go_on(&self.stage);
         self.messages.close();
         if let Some(above) = &mut self.above {
@@ -462,11 +576,11 @@ impl Menu {
         match ready {
             Ok(None) => {}
             Ok(Some(raid)) => {
-                self.loading = None;
+                (self.loading, self.goes) = (None, None);
                 self.stage.show_new(&raid);
             }
             Err(error) => {
-                self.loading = None;
+                (self.loading, self.goes) = (None, None);
                 self.stage.fail(error);
             }
         }
@@ -524,7 +638,9 @@ impl SceneBehavior for Menu {
         self.stage.forget(raid::NAME);
         self.come_home(manager);
         let (online, character) = (self.stage.online(), self.stage.character());
-        online.has(&self.locker, &character);
+        if !self.together.is_busy() {
+            online.has(&self.locker, &character);
+        }
         if let Some(people) = online.people() {
             people.go(At::Lounge);
         }
@@ -533,9 +649,11 @@ impl SceneBehavior for Menu {
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
         self.time += delta;
         let width = manager.get_screen_width() as f32;
-        if self.wait(width, delta) {
+        let back = self.goes.is_some() && manager.is_key_pressed(keys::ESCAPE);
+        if self.wait(width, delta, back) {
             return scene.update_children(delta, manager);
         }
+        self.go_together(delta);
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);

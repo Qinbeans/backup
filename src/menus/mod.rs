@@ -15,6 +15,7 @@ pub mod screens;
 pub mod shop;
 pub mod stash;
 mod terminal;
+mod together;
 mod turning;
 mod workbench;
 mod writing;

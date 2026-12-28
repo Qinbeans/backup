@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use super::book::Place;
 use super::launcher::Launcher;
+use super::live::Join;
 use super::messages::{Data, End, Start, Ticket};
 use super::people::{At as There, People};
 use super::sender::{self, Word};
@@ -24,6 +25,7 @@ use super::things::{Person, things};
 use super::version::Version;
 use super::waiting::{Raid, Waiting};
 use super::{account, address, book};
+use crate::content::looks::Looks;
 use crate::logging::events;
 use crate::storage::file;
 use crate::storage::stash::Locker;
@@ -270,6 +272,14 @@ impl Online {
     pub fn going(&self, raid: Uuid, locker: &Locker, character: &Character) -> Option<Going> {
         let data = self.0.as_ref().map(|_| data(locker, character))?;
         Some(Going { raid, data })
+    }
+
+    /// The same for a raid with others.
+    pub fn join(&self, locker: &Locker, character: &Character, looks: Looks) -> Join {
+        Join {
+            data: data(locker, character),
+            looks: looks.ids().map(String::from).into(),
+        }
     }
 
     /// The player has this now.

@@ -13,6 +13,7 @@ mod scene;
 mod script;
 mod search;
 mod sight_hint;
+mod underway;
 
 pub use hurt::Hurt;
 pub use loading::Loading;
