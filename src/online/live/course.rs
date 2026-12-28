@@ -10,13 +10,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use backup_sim::STEP_RATE;
+use backup_sim::health::Wound;
 use backup_sim::party::{Ahead, Out};
 use backup_sim::protocol::{Command, Event, Snapshot, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::wire::{self, Hears};
 
-use super::messages::{Does, FromGame, FromServer, MOST_ASKS, News, Tick};
+use super::messages::{Does, FromGame, FromServer, LATE_PARTS, MOST_ASKS, News, Tick};
 use super::pace::{Pace, Shown};
 use super::{Begins, SAID_EVERY};
 use crate::loot::{Answer, Ask};
@@ -39,6 +40,12 @@ const FAR: f32 = 1.5;
 const MOST_VIEWS: usize = 60;
 /// So many numbers are kept of what was measured.
 const MOST_MEASURED: usize = 50_000;
+/// What was seen to be hit here is the same as what the raid says was hit, if it is not further away
+/// from it than this, in steps and in metres.
+const SAME_STEPS: i64 = 8;
+const SAME_PLACE: f32 = 1.0;
+/// So many hits wait to be heard of at most.
+const MOST_GUESSED: usize = 256;
 
 /// How well it goes, for whoever tries it.
 #[derive(Clone, Debug, Default)]
@@ -49,6 +56,11 @@ pub struct Measured {
     pub confirmed: Vec<f32>,
     /// Milliseconds there and back, without the time that the other side took.
     pub trips: Vec<f32>,
+    /// Hits on enemies that were seen at once, those of them that really were some, and those that
+    /// were only known when the raid said so.
+    pub guessed: u32,
+    pub right: u32,
+    pub unseen: u32,
     /// Steps for which the server had no command.
     pub missed: u32,
     /// How often others stood still as there was nothing new of them, in steps.
@@ -77,6 +89,38 @@ struct Course {
     newest: Box<Snapshot>,
     /// How far the player is seen from where they are, after they were put right.
     off: Vec3,
+    /// How many steps late everybody else was seen when the last command was given.
+    late: f64,
+    /// What the shots of this player were seen to hit, and at which step.
+    guessed: VecDeque<(u32, Event)>,
+}
+
+impl Course {
+    /// Whether this was seen already when it happened.
+    fn has_seen(&mut self, at: u64, event: &Event) -> bool {
+        let is_same = |(step, one): &(u32, Event)| {
+            let is_then = (i64::from(*step) - at as i64).abs() <= SAME_STEPS;
+            let near = |a: Vec3, b: Vec3| (a - b).length() < SAME_PLACE;
+            is_then
+                && match (one, event) {
+                    (Event::Struck { hit }, Event::Struck { hit: real })
+                    | (Event::Knocked { hit }, Event::Knocked { hit: real }) => {
+                        near(hit.at, real.at)
+                    }
+                    (
+                        Event::Wounded { who, how, .. },
+                        Event::Wounded {
+                            who: real,
+                            how: really,
+                            ..
+                        },
+                    ) => who == real && how == really,
+                    _ => false,
+                }
+        };
+        let place = self.guessed.iter().position(is_same);
+        place.is_some_and(|place| self.guessed.remove(place).is_some())
+    }
 }
 
 /// A raid with others. It can be looked at like any other.
@@ -283,6 +327,16 @@ impl Live {
                 let who = Some(self.begins.me);
                 events.extend(own.into_iter().map(|event| Told { who, event }));
                 self.commands.push(command);
+                course.late = f64::from(course.ahead.steps()) - 1.0 - course.shown.at;
+                // What is on their screen while they do this.
+                for event in course.ahead.hits(level, self.raid.state()) {
+                    if course.guessed.len() == MOST_GUESSED {
+                        course.guessed.pop_front();
+                    }
+                    course.guessed.push_back((course.ahead.steps(), event));
+                    self.measured.guessed += u32::from(matches!(event, Event::Wounded { .. }));
+                    events.push(Told { who, event });
+                }
             }
         }
         events.append(&mut self.own);
@@ -320,6 +374,7 @@ impl Live {
                 stamp: self.began.elapsed().as_millis() as u32,
                 seen: course.newest.step as u32,
                 heard: self.heard,
+                late: (course.late.max(0.0) as f32 * LATE_PARTS) as u16,
                 asks,
                 first,
                 commands: commands.into(),
@@ -409,6 +464,8 @@ impl Live {
                 views: VecDeque::new(),
                 newest: seen.view.clone(),
                 off: Vec3::ZERO,
+                late: 0.0,
+                guessed: VecDeque::new(),
             });
         }
         let course = self.course.as_mut()?;
@@ -455,7 +512,40 @@ impl Live {
                         keep(&mut self.measured.confirmed, ms);
                     }
                     self.has_ended |= matches!(told.event, Event::Escaped);
-                    self.own.push(told);
+                    let has_seen = course.has_seen(at, &told.event);
+                    if let Event::Wounded { .. } = told.event {
+                        let measured = match has_seen {
+                            true => &mut self.measured.right,
+                            false => &mut self.measured.unseen,
+                        };
+                        *measured += 1;
+                    }
+                    match told.event {
+                        // The blow was seen, but not that it was the last.
+                        Event::Wounded {
+                            who,
+                            at,
+                            wound,
+                            how,
+                            ..
+                        } if has_seen && wound.killed => {
+                            let wound = Wound {
+                                damage: 0,
+                                stopped: 0,
+                                ..wound
+                            };
+                            let event = Event::Wounded {
+                                who,
+                                at,
+                                wound,
+                                weak: false,
+                                how,
+                            };
+                            self.own.push(Told { event, ..told });
+                        }
+                        _ if has_seen => {}
+                        _ => self.own.push(told),
+                    }
                 }
             }
         }
@@ -502,6 +592,7 @@ impl Live {
             own.player = *course.ahead.player();
             own.player.position += course.off;
         }
+        course.ahead.show_hits(&mut now, at);
         // Steps are counted here, and never go back.
         now.step = self.now;
         self.raid.show(&now);

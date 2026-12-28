@@ -1,15 +1,19 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
 mod changing;
+mod past;
 mod portal;
 mod roamers;
 mod shooting;
+mod shots;
 mod stepping;
 mod striking;
 mod view;
 mod waves;
 
 use std::thread;
+
+use past::Past;
 
 use crate::enemies::{Enemy, Kind};
 use crate::health::{Health, Limb};
@@ -21,12 +25,15 @@ use crate::protocol::{Event, Events, MOST_ENEMIES, Snapshot};
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+pub use past::MOST_LATE;
 pub use portal::{
     HIGH as PORTAL_HIGH, MOST_PORTALS, Portal, WARNS as PORTAL_WARNS, WIDE as PORTAL_WIDE, WaysOut,
 };
 pub use roamers::{Roamer, Roamers};
 pub(crate) use shooting::fire;
 pub use shooting::{FLYING, Flight, Volley, ZERO, ahead};
+pub(crate) use shots::Leaves;
+pub use shots::Shots;
 pub use waves::{Flood, Hunt, MOST_OF_FLOOD, Wave};
 
 #[derive(Clone, Debug)]
@@ -49,6 +56,8 @@ pub struct Raid {
     quiet: u32,
     /// How many have had each number so far.
     came: [u16; MOST_ENEMIES],
+    /// How enemies were a moment ago, if somebody plays from far away.
+    past: Option<Past>,
 }
 
 /// If somebody of another faction is as near to a player as this, in metres, it matters from where
@@ -82,6 +91,7 @@ impl Raid {
             roamers: Roamers::default(),
             quiet: 0,
             came: [0; MOST_ENEMIES],
+            past: None,
         }
     }
 
@@ -172,6 +182,24 @@ impl Raid {
             ..self.ways_out
         };
         self
+    }
+
+    /// With players who may be far away, and see everybody else later than they are: see
+    /// [`Raid::sees_late`].
+    pub fn from_afar(mut self) -> Self {
+        let mut past = Past::new();
+        past.keep(self.state.step, &self.state.enemies);
+        self.past = Some(past);
+        self
+    }
+
+    /// From the next step on, this player sees everybody else as they were so many steps ago, up to
+    /// [`MOST_LATE`]. What they fire and strike at is then hit where they see it. In a raid that is not
+    /// [`Raid::from_afar`] nobody is late.
+    pub fn sees_late(&mut self, who: u8, steps: f32) {
+        if let Some(past) = &mut self.past {
+            past.set_late(who, steps);
+        }
     }
 
     /// The first player has only so much left of a limb from the beginning, or as much as there is

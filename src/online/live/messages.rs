@@ -13,6 +13,9 @@ use crate::loot::{self, Answer, Ask, read_answer, read_ask};
 /// How many things can be asked for in one message.
 pub const MOST_ASKS: usize = 16;
 
+/// See [`Does::late`].
+pub const LATE_PARTS: f32 = 256.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum FromGame {
     /// The game wants to be in this raid from now on, over this connection. It is the first thing
@@ -37,6 +40,9 @@ pub struct Does {
     /// The step of the last view that has come, and the number of the last message of what happened.
     pub seen: u32,
     pub heard: u32,
+    /// How late everybody else was seen when the last of the commands was given: so many parts of a step
+    /// before the one that it is for, [`LATE_PARTS`] of them for each step.
+    pub late: u16,
     /// What is done with things. Each has its number, and is said until the server has heard of it.
     pub asks: Vec<(u32, Ask)>,
     /// The step of the raid that the first of them is for, and one for each step from there.
@@ -144,6 +150,7 @@ impl FromGame {
                 for number in [does.stamp, does.seen, does.heard] {
                     to.extend(number.to_le_bytes());
                 }
+                to.extend(does.late.to_le_bytes());
                 let asks = &does.asks[..does.asks.len().min(MOST_ASKS)];
                 to.push(asks.len() as u8);
                 for (number, ask) in asks {
@@ -171,6 +178,7 @@ impl FromGame {
             }
             1 => {
                 let (stamp, seen, heard) = (from.number()?, from.number()?, from.number()?);
+                let late = from.small()?;
                 let count = from.byte().filter(|n| usize::from(*n) <= MOST_ASKS)?;
                 let mut asks = Vec::new();
                 for _ in 0..count {
@@ -181,6 +189,7 @@ impl FromGame {
                     stamp,
                     seen,
                     heard,
+                    late,
                     asks,
                     first,
                     commands,
@@ -303,6 +312,7 @@ mod tests {
                 stamp: 1,
                 seen: 2,
                 heard: 3,
+                late: 700,
                 asks: vec![(4, Ask::Open(None)), (5, Ask::Use(7)), (6, Ask::Close)],
                 first: 5,
                 commands: commands.into(),

@@ -1,6 +1,7 @@
 //! One step of a raid: first the players, by their numbers, then what they have fired, then the
 //! enemies, and at the end whoever comes next.
 
+use super::past::Seen;
 use super::{Raid, shooting, striking};
 use crate::enemies::{Around, Foe, Friends, Whom};
 use crate::party::{MOST_PLAYERS, Party};
@@ -50,15 +51,20 @@ impl Raid {
             }
         }
         // What has been fired flies on, whatever becomes of whoever fired it.
-        shooting::fly(&self.level, flying, enemies, players, &mut events);
+        let past = self.past.as_ref().map(|past| (past, *step - 1));
+        shooting::fly(&self.level, past, flying, enemies, players, &mut events);
         self.let_enemies_act(&mut events);
         self.go_on(&mut events);
+        if let Some(past) = &mut self.past {
+            past.keep(self.state.step, &self.state.enemies);
+        }
         events.all
     }
 
     /// One step of one player.
     fn act(&mut self, who: u8, command: Option<&Command>, events: &mut Events) {
         let Snapshot {
+            step,
             players,
             enemies,
             flying,
@@ -77,12 +83,25 @@ impl Raid {
         own.into_iter().for_each(|event| events.tell(who, event));
         let eye = player.eye();
         if let Some(strike) = acts.strike {
-            striking::land(&self.level, who, enemies, eye, &command, strike, events);
+            let past = self.past.as_ref();
+            let seen = past.map_or(Seen::Now, |past| past.seen_by(who, *step - 1));
+            striking::land(
+                &self.level,
+                who,
+                (enemies, seen),
+                eye,
+                &command,
+                strike,
+                events,
+            );
         }
         if let Some((shot, pointed)) = acts.shot {
             let (fired, volley) = shooting::fire(self.seed, who, shot, eye, &pointed);
             events.tell(who, fired);
-            shooting::launch(flying, who, volley);
+            let place = shooting::launch(flying, who, volley);
+            if let (Some(past), Some(place)) = (&mut self.past, place) {
+                past.fired(place, who);
+            }
         }
     }
 

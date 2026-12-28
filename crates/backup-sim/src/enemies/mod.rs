@@ -37,6 +37,8 @@ use crate::wire::{rounded, wire};
 
 /// Steps after which a dead one lies there.
 const LIES: u16 = 66;
+/// Steps for which it stands still after a hit that it feels.
+const FLINCHES: u16 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Enemy {
@@ -224,12 +226,31 @@ impl Enemy {
     /// How far away what flies along `direction` hits it, and where. The dead are in nobody's
     /// way.
     pub(crate) fn first_hit(&self, from: Vec3, direction: Vec3) -> Option<(f32, &HitBox)> {
+        self.first_hit_at(self.feet(), self.facing, from, direction)
+    }
+
+    /// The same if its feet were there and it faced this way.
+    pub(crate) fn first_hit_at(
+        &self,
+        feet: Vec3,
+        facing: Turn,
+        from: Vec3,
+        direction: Vec3,
+    ) -> Option<(f32, &HitBox)> {
         if self.is_dead() {
             return None;
         }
-        self.kind
-            .boxes
-            .first(self.feet(), self.facing, from, direction)
+        self.kind.boxes.first(feet, facing, from, direction)
+    }
+
+    /// Let it be seen to feel something, for whoever knows of that before it is told.
+    pub(crate) fn seem_hurt(&mut self) {
+        self.flinching = self.flinching.max(FLINCHES);
+    }
+
+    /// Whether what it has just felt can be seen.
+    pub(crate) fn shows_it(&self) -> bool {
+        self.is_flinching() || matches!(self.mood, Mood::Recovering | Mood::Dead)
     }
 
     /// Step out of another one.
@@ -269,7 +290,7 @@ impl Enemy {
         } else if damage >= self.kind.staggers {
             self.become_(Mood::Recovering);
         } else if damage >= self.kind.flinches {
-            self.flinching = 8;
+            self.flinching = FLINCHES;
         }
     }
 
@@ -287,7 +308,7 @@ impl Enemy {
             self.become_(Mood::Recovering);
             self.reeled = 0;
         } else if pushes >= self.kind.flinches {
-            self.flinching = 8;
+            self.flinching = FLINCHES;
         }
     }
 

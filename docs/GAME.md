@@ -197,6 +197,8 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
   then 45 seconds to load. After that the others begin, and whoever is late comes into it when they have loaded.
 - **The raid goes on at the server.** The games only say which keys are held and where somebody looks. One's own steps and shots are seen
   at once all the same. Everything else is seen about a tenth of a second late, so that it moves evenly.
+  Shots and blows hit enemies where whoever aims sees them, up to 0.3 seconds back, and that is seen at once.
+  Whether it was the end of somebody, the server says a moment later. Friends are hit where they are.
 - **Nothing stops** while somebody looks at the menu or the inventory.
 - **What comes of it** is settled for each as soon as they are out. Whoever leaves through a way out has their things and
   experience at home while the others still fight. The dead, and those who give up, can go back to the lounge at once. They can
