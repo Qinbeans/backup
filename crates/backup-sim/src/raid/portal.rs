@@ -13,8 +13,10 @@ pub const HIGH: f32 = 1.95;
 const TAKES: (f32, f32, f32) = (0.55, 0.3, 1.0);
 /// It never opens on top of somebody.
 const AWAY: f32 = 3.0;
-/// The longest way to it, in metres, and how many places are tried at random.
+/// The longest way to it, in metres, and how many places are tried at random. Where there are
+/// several, whoever sets out at once and walks gets to the nearest: so many metres a second.
 const WALKS: f32 = 40.0;
+const WALKS_A_SECOND: f32 = 2.7;
 const TRIES: usize = 80;
 /// Steps from the last death until it opens.
 pub(super) const OPENS: u16 = (STEP_RATE * 2) as u16;
@@ -23,7 +25,7 @@ pub(super) const OPENS: u16 = (STEP_RATE * 2) as u16;
 pub(super) const STAYS: u32 = STEP_RATE * 60;
 pub const WARNS: u32 = STEP_RATE * 10;
 /// As many of them can be open at once.
-pub const MOST_PORTALS: usize = 3;
+pub const MOST_PORTALS: usize = 5;
 /// How high above it the sky has to be open, in metres, where there are several: they are looked
 /// for from afar.
 const SKY: f32 = 60.0;
@@ -31,7 +33,9 @@ const SKY: f32 = 60.0;
 /// How many ways out open at a time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaysOut {
-    pub count: usize,
+    /// From so many to so many, another number each time.
+    pub least: usize,
+    pub most: usize,
     /// How far each is from the others at least, in metres, if there is room for that.
     pub apart: f32,
     /// Steps for which they stay open.
@@ -41,7 +45,8 @@ pub struct WaysOut {
 impl Default for WaysOut {
     fn default() -> Self {
         Self {
-            count: 1,
+            least: 1,
+            most: 1,
             apart: 0.0,
             stays: STAYS,
         }
@@ -72,10 +77,13 @@ impl Portal {
         seed: u64,
     ) -> [Option<Self>; MOST_PORTALS] {
         let WaysOut {
-            count,
+            least,
+            most,
             apart,
             stays,
         } = ways_out;
+        let more = Rng::new(seed ^ 0x4d_414e_59).below((most - least + 1) as u32);
+        let count = least + more as usize;
         let mut open = [None; MOST_PORTALS];
         let mut rng = Rng::new(seed ^ 0x45_5849_5245);
         let mut fits = |at: Vec3| {
@@ -97,7 +105,7 @@ impl Portal {
         };
         let away = |at: Vec3| (at - player).length() > AWAY;
         let mut any = Rng::new(seed ^ 0x4f_5554);
-        let tried: Vec<Vec3> = (0..TRIES * count * count)
+        let tried: Vec<Vec3> = (0..TRIES * count * count.min(3))
             .filter_map(|_| paths.anywhere(&mut any))
             .collect();
         let good: Vec<_> = tried
@@ -115,7 +123,10 @@ impl Portal {
             return open;
         };
         // Where they are far apart, everything is.
-        let walks = WALKS.max(apart * 1.5);
+        let walks = match most {
+            1 => WALKS,
+            _ => WALKS.max((stays / STEP_RATE) as f32 * WALKS_A_SECOND),
+        };
         let near = good.iter().copied().find(|(at, _)| {
             paths
                 .far(level, *at, player)

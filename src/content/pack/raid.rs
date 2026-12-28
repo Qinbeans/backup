@@ -19,9 +19,9 @@ pub struct Raid {
     pub waves: Vec<Wave>,
     /// For how long the way out is open after each wave, in seconds.
     pub way_out_s: u32,
-    /// How many of them open then, all at once.
-    #[serde(default = "one")]
-    pub ways_out: usize,
+    /// How many of them open then, all at once: from so many to so many.
+    #[serde(default = "only_one")]
+    pub ways_out: [usize; 2],
     /// How far each is from the others at least, in metres, if there is room for that.
     #[serde(default)]
     pub ways_apart_m: f32,
@@ -87,6 +87,10 @@ fn one() -> usize {
     1
 }
 
+fn only_one() -> [usize; 2] {
+    [1, 1]
+}
+
 impl Raid {
     /// From `raids/<id>.json` in the core pack.
     pub fn load(id: &str) -> Result<Self> {
@@ -127,8 +131,9 @@ impl Raid {
                 "every time has to be from 1 to 3600 seconds"
             );
             ensure!(
-                (1..=MOST_PORTALS).contains(&raid.ways_out),
-                "ways_out has to be from 1 to {MOST_PORTALS}"
+                (1..=raid.ways_out[1]).contains(&raid.ways_out[0])
+                    && raid.ways_out[1] <= MOST_PORTALS,
+                "ways_out has to be two numbers from 1 to {MOST_PORTALS}, the smaller one first"
             );
             ensure!(
                 (0.0..=MOST_APART).contains(&raid.ways_apart_m),

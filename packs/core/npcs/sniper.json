@@ -9,7 +9,7 @@
   "equipped": {
     "item": "core:huntx",
     "fitted": {"sight": "core:spurr_mount", "scope": "core:nightfarce_attacker"},
-    "loot": 100
+    "loot": 30
   },
   "inventory": [
     {"item": "core:huntx_magazine", "loot": 100},

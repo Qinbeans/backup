@@ -26,8 +26,8 @@ pub struct Cast {
     flood_every: u32,
     /// Steps for which a way out is open.
     pub stays: u32,
-    /// How many of them open at once, and how far apart, in metres.
-    pub ways_out: usize,
+    /// How many of them open at once, from so many to so many, and how far apart, in metres.
+    pub ways_out: [usize; 2],
     pub apart: f32,
     /// Which of those who hunt keep together, one number for each of them. 0 is for whoever is
     /// alone.
@@ -68,7 +68,7 @@ impl Cast {
             waves: Vec::new(),
             flood_every: PLAIN_EVERY,
             stays: STEP_RATE * 60,
-            ways_out: 1,
+            ways_out: [1, 1],
             apart: 0.0,
             parties: Vec::new(),
             again: 0,

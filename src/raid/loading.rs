@@ -184,7 +184,7 @@ impl Adding {
         if self.around.is_none() {
             let of = (raid.level(), &*lights);
             building.follow(NAME, &mut self.shown, of, camera, shader, manager)?;
-            let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out);
+            let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out[1]);
             self.around = Some((
                 Sky::new(NAME, air, camera, manager)?,
                 Marks::new(camera, shader, manager)?,

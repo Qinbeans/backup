@@ -42,15 +42,15 @@ pub struct Effects {
     said: Option<(Cow<'static, str>, f32)>,
     /// They know why walking hurts.
     has_hobbled: bool,
-    /// How many ways out open at a time.
+    /// How many ways out are open, or were when there were some.
     ways_out: usize,
 }
 
 impl Effects {
-    pub fn new(ways_out: usize) -> Self {
-        Self {
-            ways_out,
-            ..Self::default()
+    /// So many ways out are open now.
+    pub fn count_ways_out(&mut self, open: usize) {
+        if open > 0 {
+            self.ways_out = open;
         }
     }
 
@@ -136,6 +136,8 @@ impl Effects {
             Event::PortalOpened => self.say(match self.ways_out {
                 2 => "Two ways out have opened",
                 3 => "Three ways out have opened",
+                4 => "Four ways out have opened",
+                5 => "Five ways out have opened",
                 _ => "A way out has opened",
             }),
             Event::WaveComes { number } => self.say(match number {

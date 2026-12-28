@@ -436,7 +436,6 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         search,
     } = added;
     let cameras = [camera.clone(), hands.camera().clone()];
-    let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out);
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -453,7 +452,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             always_aiming: aiming,
             script,
             recoil: Recoil::default(),
-            effects: Effects::new(ways_out),
+            effects: Effects::default(),
             sight_hint: SightHint::default(),
             range_hint: SightHint::default(),
             casing: false,
@@ -1167,6 +1166,8 @@ impl Playing {
                 },
                 event => event,
             };
+            let open = self.raid.state().portals.iter().flatten().count();
+            self.effects.count_ways_out(open);
             self.effects.follow(&event, step);
             match event {
                 Event::Footstep { surface, pace } => {

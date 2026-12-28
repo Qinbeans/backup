@@ -621,8 +621,8 @@ looked at from another.
   has moved on since has to be found.
 - **Not more than so many at once,** 6 in the first wave and 14 in the last. If it is full, whoever knows nothing of the player, is
   further than 90 metres away and out of sight makes room for somebody nearer. While the ways out are open, nobody new comes.
-- **Three ways out open at once**, for four minutes, at least 220 metres from each other, and at least one of them is near enough to
-  walk to. Each stands under the open sky and has a light above it that is seen over the ridges.
+- **Three to five ways out open at once**, decided, for a minute as everywhere else, at least 220 metres from each other. To find one
+  in that time is part of the challenge. At least one of them is near enough to walk to, if one sets out at once. Each stands under the open sky and has a light above it that is seen over the ridges.
 - **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever

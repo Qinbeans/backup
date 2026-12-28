@@ -98,8 +98,8 @@
       "together": 10, "every_s": 4, "kills": 25, "most": 14
     }
   ],
-  "way_out_s": 240,
-  "ways_out": 3,
+  "way_out_s": 60,
+  "ways_out": [3, 5],
   "ways_apart_m": 220,
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:raider_a", "core:raider_b", "core:raider_c"], "every_s": 5}
 }

@@ -133,15 +133,17 @@ impl Raid {
         self
     }
 
-    /// Not one way out opens at a time but so many, at least so many metres from each other if
-    /// there is room for that.
+    /// Not one way out opens at a time but from `least` to `most`, at least so many metres from
+    /// each other if there is room for that.
     ///
     /// # Panics
     /// If there are none, or too many.
-    pub fn with_ways_out(mut self, count: usize, apart: f32) -> Self {
-        assert!((1..=MOST_PORTALS).contains(&count), "{count} ways out");
+    pub fn with_ways_out(mut self, [least, most]: [usize; 2], apart: f32) -> Self {
+        let is_right = 1 <= least && least <= most && most <= MOST_PORTALS;
+        assert!(is_right, "{least} to {most} ways out");
         self.ways_out = WaysOut {
-            count,
+            least,
+            most,
             apart,
             ..self.ways_out
         };

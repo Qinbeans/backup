@@ -212,7 +212,7 @@ A raid on a large map can have more, which `raids/moor.json` does:
     ],
     "again_s": 200
   },
-  "ways_out": 3,
+  "ways_out": [3, 5],
   "ways_apart_m": 220
 }
 ```
@@ -225,8 +225,9 @@ A raid on a large map can have more, which `raids/moor.json` does:
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.
 - `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
-- `ways_out` is how many open at once, from 1, which it is without it, to 3. They are at least `ways_apart_m` from each other if
-  there is room for that, and up to 400. Give them a `way_out_s` that is long enough to walk to one. Where there are several, they
+- `ways_out` is how many open at once, from the first number to the second, another each time. There is one without it, and at
+  most 5. They are at least `ways_apart_m` from each other if there is room for that, and up to 400. Where there are several,
+  the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
 
 Whoever roams needs `hunts` in its file, and anybody else may have it too:

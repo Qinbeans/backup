@@ -154,44 +154,62 @@ fn opened(map: &str, chance: u64) -> Player {
     panic!("{map} {chance}: no way out opens");
 }
 
+/// Where the ways out are that are open now.
+fn ways_out(player: &Player) -> Vec<Vec3> {
+    let open = player.raid.state().portals.iter().flatten();
+    open.map(|portal| portal.position).collect()
+}
+
+/// How far it is to walk to each of them.
+fn walks(player: &mut Player) -> Vec<f32> {
+    let from = player.raid.state().player.position;
+    let all = ways_out(player).into_iter();
+    all.map(|to| {
+        let far = player.ways.far(player.raid.level(), from, to);
+        far.expect("there is a way to every one")
+    })
+    .collect()
+}
+
 #[test]
-fn three_ways_out_open_far_from_each_other_and_one_is_never_far() {
+fn three_to_five_ways_out_open_far_from_each_other_and_one_is_never_far() {
     let mut all = Vec::new();
-    for chance in 0..3 {
+    for chance in 0..6 {
         let mut player = opened("moor", chance);
         let now = player.raid.snapshot();
-        let places = now.portals.map(|portal| portal.unwrap().position);
+        let places = ways_out(&player);
+        assert!((3..=5).contains(&places.len()), "{chance}: {places:?}");
         for (i, one) in places.iter().enumerate() {
             for other in &places[..i] {
                 let apart = (*one - *other).length();
                 assert!(apart >= 220.0, "{chance}: {apart} m from {one:?}");
             }
         }
-        let far = places.map(|to| {
-            let level = player.raid.level();
-            let far = player.ways.far(level, now.player.position, to);
-            far.expect("there is a way to every one")
-        });
+        let far = walks(&mut player);
         // They do not keep the way out closed.
         let enemies = now.enemies.iter().flatten().filter(|one| !one.is_dead());
         assert!(enemies.filter(|one| one.kind().stalks.is_some()).count() > 7);
         let open = now.portals[0].unwrap().left / STEP_RATE;
+        assert_eq!(open, 60);
         // Whoever walks and never runs gets to the nearest while it is open.
-        let nearest = far.into_iter().fold(f32::INFINITY, f32::min);
+        let nearest = far.iter().copied().fold(f32::INFINITY, f32::min);
+        println!("{chance}: {far:?}");
         assert!(nearest < 3.0 * open as f32, "{chance}: {far:?}");
         all.push(places);
     }
-    let again = opened("moor", 2).raid.snapshot();
-    assert_eq!(again.portals.map(|one| one.unwrap().position), all[2]);
+    assert_eq!(ways_out(&opened("moor", 2)), all[2]);
     assert!(all.windows(2).all(|two| two[0] != two[1]), "{all:?}");
+    let counts: std::collections::BTreeSet<_> = all.iter().map(Vec::len).collect();
+    assert!(counts.len() > 1, "always {counts:?}");
 }
 
 #[test]
-fn one_can_leave_through_every_one_of_them() {
-    let opened = opened("moor", 6);
-    for which in 0..3 {
-        let mut player = opened.clone();
-        let to = player.raid.state().portals[which].unwrap().position;
+fn whoever_sets_out_at_once_gets_through_the_nearest() {
+    for chance in [2, 6] {
+        let mut player = opened("moor", chance);
+        let far = walks(&mut player);
+        let near = (0..far.len()).min_by(|a, b| far[*a].total_cmp(&far[*b]));
+        let to = ways_out(&player)[near.unwrap()];
         let mut left = false;
         let mut steps = 0;
         while !left && player.raid.state().is_open() {
@@ -199,8 +217,8 @@ fn one_can_leave_through_every_one_of_them() {
             left = events.contains(&Event::Escaped);
             steps += 1;
         }
-        println!("{which}: {} s", steps / STEP_RATE);
-        assert!(left, "{which}: {} m away", player.away(to));
+        println!("{chance}: {} s", steps / STEP_RATE);
+        assert!(left, "{chance}: {} m away", player.away(to));
         assert!(player.raid.is_over());
     }
 }
