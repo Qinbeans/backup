@@ -31,7 +31,7 @@
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box", "core:peck_15"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "barrel": "core:add_barrel", "shield": "core:add_shield", "pump": "core:add_pump",

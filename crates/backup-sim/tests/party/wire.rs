@@ -15,7 +15,8 @@ fn anything(rng: &mut Rng) -> Command {
     let mut is = |of: u32| rng.below(of) == 0;
     let (sprint, jump, aiming, fire) = (is(3), is(5), is(3), is(2));
     let (mode, reload, look_over, count) = (is(9), is(9), is(9), is(9));
-    let (chamber, adjust, fold, strike, light) = (is(9), is(9), is(9), is(9), is(2));
+    let (chamber, adjust, canted, magnifier) = (is(9), is(9), is(9), is(9));
+    let (fold, strike, light) = (is(9), is(9), is(2));
     let goggles = is(2);
     let mut any = |of: u32| rng.below(of);
     Command {
@@ -38,6 +39,8 @@ fn anything(rng: &mut Rng) -> Command {
         count,
         chamber,
         adjust,
+        canted,
+        magnifier,
         fold,
         strike,
         light,

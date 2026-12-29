@@ -104,10 +104,10 @@ silentco_salvage.put(can & (Y > 232) & (Y < 294), POLY).paint((Z > 59) | (Z < 37
 for i in range(5):                                                    # it is as long as one wants: a stack of these
     y = 232 + 12 * i
     silentco_salvage.paint((Y > y) & (Y < y + 1), GROOVE).paint((Y > y + 1) & (Y < y + 2), EDGE)
-silentco_salvage.put((Y > 292) & (abs(X) < 7) & (Z > 38) & (Z < 58) & (abs(X) + abs(Z - 48) > 14), PART)
-for x in (-6.5, 6.5):                                                 # the rods that hold it together
+silentco_salvage.put((Y > 292) & (Y < 294) & (abs(X) < 7) & (Z > 38) & (Z < 58) & (abs(X) + abs(Z - 48) > 14), PART)
+for x in (-6.5, 6.5):                                                 # the rods that hold it together, flush with the front
     for z in (39.5, 56.5):
-        silentco_salvage.put(tube(1.3, (293, 295), z, x), STEEL)
+        silentco_salvage.paint(tube(1.3, (293, 294), z, x), STEEL)
 silentco_salvage.put(tube(3, (286, 296), 52), 0).paint(tube(3, (285, 286), 52), GROOVE)
 silentco_salvage.paint((abs(X) > 8) & (Y > 262) & (Y < 274) & (Z > 45) & (Z < 50), TAN)
 

@@ -7,7 +7,7 @@
   "tags": ["sidearm", "gun"],
   "model": "g9.rig.json",
   "calibre": "core:9mm",
-  "magazines": ["core:g9_magazine"],
+  "magazines": ["core:g9_magazine", "core:g9_17_round_magazine", "core:g9_33_round_magazine", "core:g9_drum_magazine"],
   "muzzle": {"round": "core:9mm", "speed": 360},
   "selector": ["semi"],
   "fire": {"rounds_per_minute": 400},

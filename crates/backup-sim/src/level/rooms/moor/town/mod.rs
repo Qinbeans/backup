@@ -4,12 +4,11 @@
 mod grocery;
 mod houses;
 mod police;
-mod site;
 
 use super::lay::TOWN;
 use super::{Land, cell};
+use crate::level::rooms::site::Site;
 use crate::level::{Block, Tree, TreeKind};
-use site::Site;
 
 /// Their first blocks along x and z, from the middle of the town.
 const POLICE: [i32; 2] = [-56, -46];

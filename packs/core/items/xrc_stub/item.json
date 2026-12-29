@@ -1,0 +1,10 @@
+{
+  "id": "xrc_stub",
+  "name": "XRC stub",
+  "description": "Nine and a half inches for 8.6 BLK, which hardly needs more. Two violet rings.",
+  "price": 390,
+  "tags": ["attachment"],
+  "model": "xrc_stub.vox",
+  "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 310},
+  "changes": {"recoil": 1.08, "aimed": 1.12, "raise_ms": 0.84, "draw_ms": 0.86, "flash": 1.25}
+}

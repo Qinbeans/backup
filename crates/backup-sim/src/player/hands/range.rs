@@ -11,6 +11,8 @@ const MAGAZINE: Magazine = Magazine {
     holds: 5,
     rounds: 5,
     round: 0,
+    change: 100,
+    raise: 100,
     id: None,
 };
 pub const BALL: Round = Round {
@@ -53,6 +55,8 @@ pub const PISTOL: Weapon = Weapon {
     is_whole: true,
     fold: None,
     again: None,
+    canted: None,
+    magnifier: None,
     grams: 900,
 };
 pub const AUTOMATIC: Weapon = Weapon {
@@ -86,6 +90,8 @@ pub const PUMP: Weapon = Weapon {
         holds: 3,
         rounds: 3,
         round: 0,
+        change: 100,
+        raise: 100,
         id: None,
     },
     loading: Loading::Shells { each: 15, pump: 24 },
@@ -127,6 +133,8 @@ pub const NOTHING: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    canted: false,
+    magnifier: false,
     turn: 0,
     elevate: 0,
     fold: false,

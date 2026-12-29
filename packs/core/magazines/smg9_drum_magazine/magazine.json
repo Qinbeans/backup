@@ -1,0 +1,11 @@
+{
+  "id": "smg9_drum_magazine",
+  "name": "SMG9 drum magazine",
+  "description": "Fifty rounds, for whoever does not like to count. Heavy, and slow to change.",
+  "tags": ["magazine"],
+  "price": 430,
+  "calibres": ["core:9mm"],
+  "holds": 50,
+  "part_of": "core:smg9",
+  "changes": {"magazine_ms": 1.7, "raise_ms": 1.35}
+}

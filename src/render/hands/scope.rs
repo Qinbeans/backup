@@ -1,5 +1,5 @@
 //! What one sees around the glass of a scope: its rim, and the dark, which is all the darker the
-//! more it magnifies. In rows of the small picture, so that it is as coarse as everything else.
+//! more it magnifies. In rows of the small picture, so that it is as coarse as the HUD.
 
 use beam::Color;
 
@@ -33,7 +33,9 @@ fn half(radius: f32, up: f32) -> f32 {
 /// `wide` is how wide the picture is, in its pixels.
 pub fn show(through: Through, boxes: &mut Boxes, wide: f32) {
     boxes.clear();
-    let Through { scoped, zoom, .. } = through;
+    let Through {
+        scoped, zoom, view, ..
+    } = through;
     if scoped <= 0.01 {
         return;
     }
@@ -51,7 +53,7 @@ pub fn show(through: Through, boxes: &mut Boxes, wide: f32) {
     let (middle, size) = (wide / 2.0, high / 2.0);
     for y in (0..PICTURE_HEIGHT as usize).step_by(ROW) {
         let up = (y as f32 + ROW as f32 / 2.0) / size - 1.0;
-        let [glass, rim] = [RADIUS, RIM].map(|radius| (half(radius, up) * size).round());
+        let [glass, rim] = [RADIUS, RIM].map(|radius| (half(radius * view, up) * size).round());
         let mut row = |from: f32, to: f32, color| {
             if to > from {
                 let area = Area {

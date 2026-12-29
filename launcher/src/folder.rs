@@ -1,6 +1,6 @@
 //! Where the launcher keeps the game: `~/.local/share/backup-launcher`, or
-//! `%LOCALAPPDATA%\backup-launcher`. What the player owns is in the game's own folder beside it,
-//! and nothing here ever touches that.
+//! `%LOCALAPPDATA%\backup-launcher`. What the player owns is in the game's own folder, and nothing
+//! here ever touches that.
 
 use std::fs::{self, File, TryLockError};
 use std::path::PathBuf;
@@ -16,7 +16,7 @@ pub struct Folder {
 
 impl Folder {
     pub fn usual() -> Result<Self> {
-        Self::open(paths::share()?.with_file_name("backup-launcher"))
+        Self::open(paths::launcher()?)
     }
 
     /// Fails if another launcher is at work there.

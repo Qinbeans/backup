@@ -15,6 +15,7 @@ use crate::content::appearance::Appearance;
 use crate::content::kit::Gun;
 use crate::content::looks::Looks;
 use crate::content::placeholders;
+use crate::logging::events;
 use crate::storage::keeping::{self, Kinds, ROOM, weapons};
 use crate::storage::stash::{Guard, Locker, Stock};
 
@@ -148,18 +149,23 @@ impl Carrier {
     /// something is open, what was worn before still protects, and is hit.
     pub fn count(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) {
         let before = self.open.is_some().then(|| self.pack.stash.clone());
+        self.write_down(kinds, hands, health);
+        // What came out of a gun when none went in, or a smaller one, lies in the hands until there is
+        // room for it.
+        if hands.doing().is_none() {
+            self.lay_down_shells(kinds);
+            self.has_restocked |= keeping::take_in(&mut self.pack, kinds, hands).0;
+        }
+        self.is_stale |= before.is_some_and(|before| before != self.pack.stash);
+    }
+
+    fn write_down(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) {
         if self.open.is_none() {
             self.guards = self.pack.guards();
         }
         self.pack.wear_down(&self.guards, health);
         let guns = (&mut self.weapons, &mut self.flips);
         keeping::count(&mut self.pack, kinds, guns, hands);
-        // What came out of a gun when none went in lies in the hands until there is room for it.
-        if hands.doing().is_none() {
-            self.lay_down_shells(kinds);
-            self.has_restocked |= keeping::take_in(&mut self.pack, kinds, hands);
-        }
-        self.is_stale |= before.is_some_and(|before| before != self.pack.stash);
     }
 
     /// Whether they wear other weapons or armour than the rules know of.
@@ -295,7 +301,8 @@ impl Carrier {
     }
 
     /// Everything that they have, to take home. The guns are made safe: what was ready to fire comes
-    /// out of them.
+    /// out of them. A magazine that they still have in their hands, without room for it, goes back into
+    /// its gun, and the smaller one that is in there into a pocket.
     pub fn home(
         mut self,
         kinds: &Kinds,
@@ -303,7 +310,14 @@ impl Carrier {
         health: &Health,
         insides: &mut Insides,
     ) -> Locker {
-        self.count(kinds, hands, health);
+        self.write_down(kinds, hands, health);
+        self.lay_down_shells(kinds);
+        let (_, left) = keeping::take_in(&mut self.pack, kinds, hands);
+        for item in left {
+            if !keeping::put_back(&mut self.pack, &item) {
+                tracing::warn!(event = events::NO_ROOM, kind = item.kind);
+            }
+        }
         self.let_go(hands, insides);
         let guns = self.pack.stash.things().map(|(id, _)| id);
         let guns: Vec<_> = guns

@@ -7,7 +7,7 @@
   "tags": ["submachine_gun", "gun"],
   "model": "smg9.rig.json",
   "calibre": "core:9mm",
-  "magazines": ["core:smg9_magazine"],
+  "magazines": ["core:smg9_magazine", "core:smg9_15_round_magazine", "core:smg9_drum_magazine"],
   "muzzle": {"round": "core:9mm", "speed": 380},
   "selector": ["safe", "semi", "auto"],
   "fire": {"rounds_per_minute": 900},
@@ -31,9 +31,11 @@
     "grip": ["core:smg9_grip", "core:hoagie_grip", "core:skinny_grip"],
     "trigger": ["core:smg9_trigger", "core:giselle_trigger_smg9", "core:dtt_smg9"],
     "well": ["core:big_mouth_funnel"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box", "core:peck_15"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "parts": {
     "core:cheeky_stock": {"needs": [["core:rear_rail"]]},

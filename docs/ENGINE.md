@@ -67,6 +67,7 @@ Released in beam v1.6.0, in C++, Python and Rust.
 | --- | --- |
 | Look around | `manager.set_mouse_captured(true)`, `get_mouse_delta()`, `get_mouse_wheel()`, `is_window_focused()` |
 | The 240-line picture | `manager.set_virtual_size(0, 240)`: width follows the window. `(320, 240)` gives 4:3 with bars |
+| A finer world behind it | `manager.set_fine_height(480)`, and `set_fine(true)` for the cameras that draw it. The screen shader gets it as `fine` |
 | 15-bit colour, dithering | `manager.set_screen_shader(&shader)`, run while scaling up |
 | Fullscreen window | `manager.set_borderless(true)` right after opening; also `set_fullscreen` |
 | Textured meshes | `mesh.set_texture(&manager, "asset name")`, using the mesh's texcoords |
@@ -76,9 +77,10 @@ Released in beam v1.6.0, in C++, Python and Rust.
 
 ```mermaid
 flowchart LR
-  world["World camera"] --> small["Small picture<br/>240 lines"]
-  hands["Hands camera<br/>clears depth first"] --> small
-  hud["HUD nodes"] --> small
+  world["World camera"] --> fine["Fine picture<br/>480 lines"]
+  hands["Hands camera<br/>clears depth first"] --> fine
+  hud["HUD nodes, menus"] --> small["Small picture<br/>240 lines"]
+  fine -- "behind the small one" --> win
   small -- "screen shader:<br/>15-bit colour, dithering" --> win["Window"]
   small -. "load_image_from_screen" .-> a["Picture without the shader"]
   win -. "save_screenshot" .-> b["Picture as the player sees it"]
@@ -88,8 +90,10 @@ Good to know:
 
 - With a virtual size, node positions, the mouse and `get_screen_width` are all in small
   pixels. `get_mouse_delta` is in window pixels, so aiming does not change with it.
-- In the screen shader, `textureSize(texture0, 0)` is the small picture's size. Dither by
-  *its* pixels, not the window's.
+- In the screen shader, `textureSize(texture0, 0)` is the small picture's size, and that of
+  `fine` the world's. Dither by *their* pixels, not the window's.
+- Whatever is drawn before the first fine camera of a frame is lost behind the world. Menus
+  have none, and are drawn as if there were no fine picture.
 - **240 lines scale evenly at 1440p (6x) but not at 1080p (4.5x)**, where some pixels come
   out larger. 270 lines is exactly 4x there. Consider picking the nearest even fit.
 - Textures are unsmoothed unless told otherwise.

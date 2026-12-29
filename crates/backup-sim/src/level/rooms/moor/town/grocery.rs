@@ -1,7 +1,7 @@
 //! The grocery: large windows, rows of shelves that hide whoever stoops, and a store behind it.
 
-use super::site::Site;
 use crate::level::Block;
+use crate::level::rooms::site::Site;
 
 pub const SIZE: [i32; 2] = [40, 26];
 const HIGH: i32 = 7;

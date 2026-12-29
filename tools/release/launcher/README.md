@@ -11,9 +11,9 @@ Windows may say that it does not know who made it: we have not paid for that.
 | What | On Linux | On Windows |
 | --- | --- | --- |
 | The game | `~/.local/share/backup-launcher/` | `%LOCALAPPDATA%\backup-launcher\` |
-| Its log | `~/.local/state/backup/logs/` | `%LOCALAPPDATA%\backup\logs\` |
+| Its log | `~/.local/state/backup/logs/` | `%LOCALAPPDATA%\insat.io\Backup\logs\` |
 
-Removing the launcher leaves both, and also what you own in the game, which is in `backup` beside the first. That you have
+Removing the launcher leaves both, and also what you own in the game, which is in a folder of its own. That you have
 signed in is kept with your system's passwords. **Sign out** removes it.
 
 **A newer launcher** does not install itself. This one says when there is one, and opens the page that it is on.

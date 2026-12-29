@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use backup_sim::character::Stats;
 use backup_sim::stash::{Catalogue, Gives, Recipe};
 use serde::Deserialize;
@@ -58,6 +58,8 @@ struct Need {
 enum Given {
     /// So many rows of tiles in the stash, in all.
     StashRows(u8),
+    /// The range in the Workshop.
+    Range,
 }
 
 /// A recipe as the rules know it, and what is said about it.
@@ -108,10 +110,17 @@ pub fn can_be(made: &BTreeSet<String>) -> Result<bool> {
 /// How many rows of tiles somebody has at home who has made these.
 pub fn rows(made: &BTreeSet<String>) -> u8 {
     let made = made.iter().filter_map(|id| named(id));
-    let rows = made.map(|entry| match entry.recipe.gives {
-        Gives::Rows(rows) => rows,
+    let rows = made.filter_map(|entry| match entry.recipe.gives {
+        Gives::Rows(rows) => Some(rows),
+        Gives::Range => None,
     });
     rows.fold(STASH_SIZE.high, u8::max)
+}
+
+/// Whether somebody who has made these can go to the range.
+pub fn has_range(made: &BTreeSet<String>) -> bool {
+    let mut made = made.iter().filter_map(|id| named(id));
+    made.any(|entry| entry.recipe.gives == Gives::Range)
 }
 
 fn read(folder: &Path) -> Result<Vec<Entry>> {
@@ -189,6 +198,7 @@ fn check(file: &File, named: Option<&str>, catalogue: &Catalogue) -> Result<Entr
             );
             Gives::Rows(rows)
         }
+        Given::Range => Gives::Range,
     };
     // Kept for as long as the game runs.
     let keep = |words: &String| &*words.clone().leak();
@@ -205,14 +215,20 @@ fn check(file: &File, named: Option<&str>, catalogue: &Catalogue) -> Result<Entr
     })
 }
 
-/// What it comes after has to be there, and to give less. So none can wait for itself.
+/// What it comes after has to be there, and to give fewer rows. So none can wait for itself.
 fn follows<'a>(recipe: &Recipe, mut others: impl Iterator<Item = &'a Recipe>) -> Result<()> {
     let Some(after) = &recipe.after else {
         return Ok(());
     };
     let before = others.find(|other| other.id == *after);
     let before = before.with_context(|| format!("after: there is no recipe {after}"))?;
-    let (Gives::Rows(less), Gives::Rows(rows)) = (before.gives, recipe.gives);
+    let less = match before.gives {
+        Gives::Rows(rows) => rows,
+        Gives::Range => bail!("after: {after} gives no rows, so nothing can come after it"),
+    };
+    let Gives::Rows(rows) = recipe.gives else {
+        return Ok(());
+    };
     ensure!(
         less < rows,
         "gives: stash_rows is {rows}, and {after} gives {less} already"
@@ -230,8 +246,9 @@ mod tests {
     fn each_in_the_pack_is_dearer_than_the_one_before() {
         let all = open().unwrap();
         let names: Vec<_> = all.iter().map(|entry| entry.name).collect();
-        let expected = ["Extra shelf", "Second locker", "Wall racks", "Locked cage"];
-        assert_eq!(names, expected);
+        let shelves = ["Extra shelf", "Second locker", "Wall racks", "Locked cage"];
+        assert_eq!(names[..4], shelves);
+        assert_eq!(names[4..], ["Range"]);
         let catalogue = placeholders::catalogue().unwrap();
         let worth = |entry: &Entry| -> u32 {
             let needs = entry.recipe.needs.iter();
@@ -241,7 +258,11 @@ mod tests {
         };
         assert_eq!(all[0].recipe.after, None);
         assert!(all[0].recipe.level > Stats::FIRST, "nobody begins with it");
-        for pair in all.windows(2) {
+        // The range stands apart: it waits for none of them, and is no dearer than the first.
+        let range = &all[4];
+        assert_eq!(range.recipe.after, None);
+        assert!(worth(range) <= worth(&all[0]));
+        for pair in all[..4].windows(2) {
             let [before, next] = pair else { unreachable!() };
             assert_eq!(next.recipe.after.as_ref(), Some(&before.recipe.id));
             assert!(next.recipe.level > before.recipe.level, "{}", next.name);
@@ -268,6 +289,20 @@ mod tests {
         }
         assert_eq!(rows(&made), 31);
         assert_eq!(rows(&BTreeSet::from(["core:gone".into()])), 13);
+    }
+
+    #[test]
+    fn the_range_is_closed_until_it_is_made() {
+        let all = open().unwrap();
+        let mut made = BTreeSet::new();
+        for entry in all {
+            assert!(!has_range(&made), "{}", entry.name);
+            made.insert(entry.recipe.id.clone());
+        }
+        assert!(has_range(&made));
+        let alone = BTreeSet::from(["core:range".to_owned()]);
+        assert!(can_be(&alone).unwrap() && has_range(&alone));
+        assert_eq!(rows(&alone), 13);
     }
 
     #[test]

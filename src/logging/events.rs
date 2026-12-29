@@ -16,6 +16,8 @@ pub const SCREEN_OPENED: &str = "screen_opened";
 pub const SETTINGS_SAVED: &str = "settings_saved";
 /// A file of ours could not be read or written.
 pub const STORAGE_FAILED: &str = "storage_failed";
+/// `count` files of ours were moved to where they are kept now.
+pub const FILES_MOVED: &str = "files_moved";
 /// There is nothing to play sound on. The game goes on without.
 pub const NO_SOUND: &str = "no_sound";
 pub const SONG_STARTED: &str = "song_started";
@@ -30,6 +32,14 @@ pub const GROUND_MISSING: &str = "ground_missing";
 pub const RAID_LOADED: &str = "raid_loaded";
 pub const RAID_STARTED: &str = "raid_started";
 pub const RAID_ENDED: &str = "raid_ended";
+/// The player goes to the range in the Workshop, and leaves it after so many `shots` with so many
+/// `guns`. It is no raid, and nothing of it is kept.
+pub const RANGE_OPENED: &str = "range_opened";
+pub const RANGE_CLOSED: &str = "range_closed";
+/// Its targets stand again.
+pub const TARGETS_SET_UP: &str = "targets_set_up";
+/// Another kind of `round` is fired there.
+pub const ROUND_CHOSEN: &str = "round_chosen";
 pub const PLAYER_BUMPED: &str = "player_bumped";
 /// Any sound of a raid. There are many.
 pub const SOUND_PLAYED: &str = "sound_played";

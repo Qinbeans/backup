@@ -106,7 +106,7 @@ impl Portal {
             });
             way.map(|(facing, _)| (at, facing))
         };
-        let away = |at: Vec3| nearest(players, at) > AWAY;
+        let away = |at: Vec3| nearest(players, at) > AWAY && !level.is_guarded(at);
         let mut any = Rng::new(seed ^ 0x4f_5554);
         let tried: Vec<Vec3> = (0..TRIES * count * count.min(3))
             .filter_map(|_| paths.anywhere(&mut any))

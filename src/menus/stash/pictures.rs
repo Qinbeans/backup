@@ -21,6 +21,8 @@ const AWAY: f32 = 1.0;
 const FINE: i32 = 64;
 /// Between a picture and the edge of its tiles, in pixels.
 const EDGE: f32 = 2.0;
+/// The same of a magazine, as every pixel helps to tell its outline.
+const NARROW: f32 = 1.0;
 const LOOK: PictureLook = PictureLook {
     noise: 0.0,
     green: 0.12,
@@ -39,8 +41,8 @@ struct Picture {
 /// What a picture of a thing is made from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// With what is on it, and whether there is a magazine in it if it takes any.
-    Model(Gun, bool),
+    /// With what is on it, and the folder of the magazine in it, if there is any.
+    Model(Gun, Option<&'static str>),
     /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
     Still(String, Option<String>),
 }
@@ -51,9 +53,9 @@ impl Shown {
         let item = &locker.stash.get(id)?.item;
         Self::stills(&item.kind, item.count).or_else(|| {
             let (stash, catalogue) = (&locker.stash, &locker.catalogue);
-            let is_empty = stash.magazine_place(id, catalogue).is_some()
-                && stash.magazine_in(id, catalogue).is_none();
-            Some(Self::Model(locker.gun(id)?, !is_empty))
+            let inside = stash.magazine_in(id, catalogue);
+            let inside = inside.and_then(|(_, item)| placeholders::looks(&item.kind).model);
+            Some(Self::Model(locker.gun(id)?, inside))
         })
     }
 
@@ -73,7 +75,9 @@ impl Shown {
                 fitted: fitted.collect(),
                 flipped: false,
             };
-            Some(Self::Model(gun, true))
+            let magazine = placeholders::usual_magazine(kind);
+            let magazine = magazine.and_then(|kind| placeholders::looks(kind).model);
+            Some(Self::Model(gun, magazine))
         })
     }
 
@@ -94,10 +98,18 @@ impl Shown {
         }
     }
 
+    /// Between it and the edge of its tiles, in pixels.
+    fn edge(&self) -> f32 {
+        match self {
+            Self::Still(folder, _) if folder.starts_with("magazines/") => NARROW,
+            _ => EDGE,
+        }
+    }
+
     pub fn model(&self) -> Result<Model> {
         match self {
-            Self::Model(gun, with_magazine) => models::with_fitted(gun, *with_magazine),
-            Self::Still(folder, round) => models::still(folder, round.as_deref()),
+            Self::Model(gun, magazine) => models::with_fitted(gun, *magazine),
+            Self::Still(folder, round) => models::still(folder, [round.as_deref(), None]),
         }
     }
 
@@ -227,15 +239,16 @@ impl Pictures {
     /// Show a thing in the middle of an area, `scale` times as large as on its tiles, in a
     /// picture this wide, or as large as fits there. Returns whether there is a picture of it.
     pub fn show(&self, id: Id, area: Area, turned: bool, scale: f32, width: f32) -> bool {
-        let Some((Picture { node, .. }, _, size)) = self.shown.get(&id) else {
+        let Some((Picture { node, .. }, thing, size)) = self.shown.get(&id) else {
             return false;
         };
         let on = size.turned(turned);
-        let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * EDGE);
+        let edge = thing.edge();
+        let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * edge);
         // One that is made smaller keeps off the sides too, or it would seem cut off there.
         let mut wide = fits(area.wide, on.wide);
         if wide < 1.0 {
-            wide = fits(area.wide - 2.0 * EDGE, on.wide);
+            wide = fits(area.wide - 2.0 * edge, on.wide);
         }
         let scale = scale.min(wide).min(fits(area.high, on.high));
         let x = area.x + area.wide / 2.0 - width / 2.0;
@@ -251,7 +264,8 @@ impl Pictures {
 
 /// A thing with what is on it, as large as fits on its tiles.
 fn side(thing: &Shown, size: Size, pixel: f32) -> Result<MeshArrays> {
-    let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
+    let edge = thing.edge();
+    let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - edge) * pixel;
     let room = [half(size.wide), half(size.high)];
     let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
     Ok(side.facing_sideways())
@@ -273,8 +287,9 @@ mod tests {
             }
             let shown = |locker: &Locker| Shown::of(id, locker).unwrap().model().unwrap();
             let full = shown(&locker);
+            let edge = Shown::of(id, &locker).unwrap().edge();
             let size = placeholders::size(&item.kind);
-            let pixels = |tiles: u8| (f32::from(tiles) * TILE - 2.0 * EDGE) as i32;
+            let pixels = |tiles: u8| (f32::from(tiles) * TILE - 2.0 * edge) as i32;
             let [_, high, wide] = full.size();
             assert_eq!(
                 [wide, high],

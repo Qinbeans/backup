@@ -128,6 +128,15 @@ impl Hour {
     fn bright(&self) -> f32 {
         self.light.iter().sum()
     }
+
+    /// The light on what lies open below the sky.
+    fn lit(&self) -> [f32; 3] {
+        std::array::from_fn(|i| self.light[i] + self.shines[i] * 0.5)
+    }
+
+    fn brightest(&self) -> f32 {
+        self.lit().into_iter().fold(0.0, f32::max)
+    }
 }
 
 impl Day {
@@ -191,6 +200,14 @@ impl Air {
                 },
             }
         });
+        // They are lit like the ground below them.
+        let clouds = self.clouds.map(|clouds| {
+            let brightest = day.hours.iter().map(Hour::brightest).fold(0.01, f32::max);
+            let color = std::array::from_fn(|i| {
+                (f32::from(clouds.color[i]) * hour.lit()[i] / brightest) as u8
+            });
+            super::map::Clouds { color }
+        });
         let (above, way) = time.above();
         // One goes when the other comes, and nobody sees the light jump.
         let high = (way.min(1.0 - way) / LOW).clamp(0.0, 1.0);
@@ -208,6 +225,7 @@ impl Air {
                 way,
             }),
             inside,
+            clouds,
             ..*self
         }
     }
@@ -261,5 +279,18 @@ mod tests {
             assert_eq!(noon.sky.unwrap().stars, 0.0);
             assert_eq!(night.sky.unwrap().stars, 1.0);
         }
+    }
+
+    #[test]
+    fn clouds_are_as_dark_as_the_land_by_night() {
+        let maps = maps::open().unwrap();
+        let mut all = maps.iter().filter(|map| map.air.clouds.is_some());
+        let air = all.next().unwrap().air;
+        let bright = |time| -> u32 {
+            let color = air.at(time).clouds.unwrap().color;
+            color.into_iter().map(u32::from).sum()
+        };
+        let [noon, night] = [Time::NOON, Time::of_clock(0, 0)].map(bright);
+        assert!(noon > 400 && night * 3 < noon * 2, "{noon} {night}");
     }
 }

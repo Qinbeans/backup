@@ -12,7 +12,10 @@ uniform vec3 shines;  // the light of the sun or the moon
 uniform vec3 towards; // the way to it, one long
 uniform float isSun;
 
+uniform vec3 eye;     // in metres
+
 out vec3 color;
+out vec3 place; // in the world, as if it were as far away as the dome
 
 // Where the fog ends and where the sky has its own colour, as the sine of how high that is.
 const vec2 HAZE = vec2(0.052, 0.669);
@@ -34,6 +37,7 @@ void main() {
         at = side * at.x + cross(side, towards) * at.y - towards * at.z;
     }
     gl_Position = mvp * vec4(at, 1.0);
+    place = eye + at;
     color = dome(normalize(at));
     if (vertexTexCoord.x > 1.5) {
         float brightest = max(max(shines.r, shines.g), max(shines.b, 0.01));

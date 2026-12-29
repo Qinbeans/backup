@@ -40,6 +40,10 @@ pub struct Item {
     pub more_shells: u8,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
+    /// If it is a second sight, which sits at an angle beside the first one.
+    pub canted: Option<Canted>,
+    /// If it stands behind a sight and enlarges what is seen through that.
+    pub magnifier: Option<Magnifier>,
     /// If it can be switched on.
     pub shines: Option<Shines>,
     /// If it is worn before the eyes, on a helmet, and shows what little light there is.
@@ -373,6 +377,29 @@ pub struct Dot {
     pub thermal: bool,
 }
 
+/// What is seen through a sight with this behind it, until it is swung aside.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Magnifier {
+    pub zoom: f32,
+    /// How wide the view in it is, as a part of that in a scope.
+    pub view: f32,
+    /// How long it takes to raise the gun to the eye, and how far off shots are there, as parts of how
+    /// it is while it is aside.
+    pub raise_ms: f32,
+    pub aimed: f32,
+}
+
+/// How a gun is aimed with its second sight, as parts of how it is without any sight on its rail.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Canted {
+    /// How long it takes to raise it to the eye.
+    pub raise_ms: f32,
+    /// How far off shots are there.
+    pub aimed: f32,
+}
+
 /// One of the things that a sight can show.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -704,6 +731,37 @@ impl Item {
         }
         if let Some(dot) = &item.dot {
             dot.check().with_context(|| shown.to_string())?;
+        }
+        if let Some(Magnifier {
+            zoom,
+            view,
+            raise_ms,
+            aimed,
+        }) = item.magnifier
+        {
+            ensure!(
+                (1.0..=12.0).contains(&zoom) && (0.3..=1.0).contains(&view),
+                "{shown}: a magnifier has a zoom from 1 to 12, and a view from 0.3 to 1"
+            );
+            ensure!(
+                [raise_ms, aimed].iter().all(|by| (0.1..=10.0).contains(by)),
+                "{shown}: what a magnifier changes has to be from 0.1 to 10"
+            );
+        }
+        if let Some(canted) = &item.canted {
+            let all = [canted.raise_ms, canted.aimed];
+            ensure!(
+                all.iter().all(|by| (0.1..=10.0).contains(by)),
+                "{shown}: canted is {all:?}, and has to be from 0.1 to 10"
+            );
+            let is_plain = item
+                .dot
+                .as_ref()
+                .is_none_or(|dot| !dot.is_scope() && dot.settings() == 1);
+            ensure!(
+                is_plain,
+                "{shown}: a second sight cannot be set, and does not zoom"
+            );
         }
         let lasts = item.armour.map_or(1, |armour| armour.lasts);
         ensure!(

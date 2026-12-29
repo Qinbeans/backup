@@ -7,15 +7,16 @@ use backup_sim::player::{Magazine, SETTLES, Stage, room};
 use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
+use super::clear::arc;
 use super::motion::{Belongs, Motion};
-use super::plan::{Plan, VOXEL};
+use super::plan::{CANTED_BY, Plan, VOXEL};
 use crate::content::models::{FOLD, Placed, Shape};
 use crate::utils::rotation::Rotation;
 
 /// Degrees that a gun leans over halfway to the eye.
-const LEANING: f32 = 7.0;
+pub const LEANING: f32 = 7.0;
 /// How much of a shot's push back is left at the eye.
-const PUSHED_AIMED: f32 = 0.6;
+pub const PUSHED_AIMED: f32 = 0.6;
 /// How a gun is held to work on it: where to from the hip, in metres, and how far its muzzle
 /// goes up and to the left and its top to the left, in degrees. The magazine comes out towards the other hand.
 const WORKING: Vec3 = Vec3::new(-0.055, 0.105, -0.050);
@@ -121,6 +122,10 @@ const FOLDING_TURN: [f32; 3] = [8.0, 42.0, -8.0];
 const FOLDS: [f32; 2] = [0.30, 0.68];
 /// Seconds in which it would go all the way at most, also if it is let go of in the middle.
 const FOLDS_IN: f32 = 0.25;
+/// How far a magnifier swings, in degrees, so that all of it is below what one looks along, and the
+/// least that takes, in seconds.
+const SWINGS: f32 = 115.0;
+const SWINGS_IN: f32 = 0.2;
 
 /// How a gun is swung at somebody: where to from where it is held, in metres, and how far its
 /// muzzle goes up and to the left and its top to the left, in degrees. First it is drawn back, and
@@ -144,6 +149,10 @@ const HELD_UP: f32 = 0.75;
 pub struct Moment {
     /// From 0, at the hip, to 1, at the eye.
     pub aimed: f32,
+    /// How far it is rolled over to its second sight, from 0 to 1.
+    pub canted: f32,
+    /// How far its magnifier is swung aside, from 0 to 1.
+    pub aside: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// How far from there it is by walking and breathing, in metres.
@@ -203,6 +212,8 @@ pub struct Carried {
 pub struct Carry {
     /// How far the stock is from how it comes to the other way, from 0 to 1, if it was seen.
     stock: Option<f32>,
+    /// The same for a magnifier and its way aside.
+    swung: Option<f32>,
     stance: Stance,
     gun: Blend,
     pieces: Vec<Blend>,
@@ -292,6 +303,7 @@ impl Carry {
         let gun = self.gun.follow(wanted, delta);
         self.lever.follow(now.motion.position, delta);
         self.fold(now, delta);
+        self.swing(now, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
         let done = self.lever.done();
         let moves = |piece| self.lever.moves(&plan.shape, piece);
@@ -323,6 +335,13 @@ impl Carry {
         let most = delta / FOLDS_IN;
         let before = self.stock.unwrap_or(wanted);
         self.stock = Some(before + (wanted - before).clamp(-most, most));
+    }
+
+    /// However the rules leave it, it takes a while.
+    fn swing(&mut self, now: &Moment, delta: f32) {
+        let most = delta / SWINGS_IN;
+        let before = self.swung.unwrap_or(now.aside);
+        self.swung = Some(before + (now.aside - before).clamp(-most, most));
     }
 
     fn pieces(
@@ -377,6 +396,12 @@ impl Carry {
                 }
             }
         }
+        let swung = swung(self.swung.unwrap_or_default());
+        for (piece, wanted) in shape.pieces.iter().zip(&mut wanted) {
+            if Shape::swings(&piece.name) {
+                *wanted = swung;
+            }
+        }
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));
@@ -386,7 +411,7 @@ impl Carry {
 
 fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     match stage {
-        None | Some(Stage::Pump | Stage::Adjust) => Stance::Ready,
+        None | Some(Stage::Pump | Stage::Adjust | Stage::Cant | Stage::Swing) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
         Some(Stage::Fold) => Stance::Folding,
@@ -396,17 +421,41 @@ fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     }
 }
 
+/// How what is on the hinge of a magnifier is turned, so far aside. It goes over to the left.
+pub fn swung(aside: f32) -> Placed {
+    Placed {
+        turn: Rotation::about(2, SWINGS * eased(aside)),
+        by: Vec3::ZERO,
+    }
+}
+
 /// Slow to start and to stop.
 pub fn eased(part: f32) -> f32 {
     let part = part.clamp(0.0, 1.0);
     part * part * (3.0 - 2.0 * part)
 }
 
+/// What `eased` makes this of, near enough.
+pub fn uneased(part: f32) -> f32 {
+    0.5 - ((1.0 - 2.0 * part.clamp(0.0, 1.0)).asin() / 3.0).sin()
+}
+
 /// Where a gun would be if it had always been held like this.
 fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     let near = eased(now.aimed);
     let leaning = (near * std::f32::consts::PI).sin() * LEANING;
-    let by = plan.at_hip.lerp(plan.at_eye, near);
+    let behind = plan.magnifier.as_ref();
+    let first = behind.map_or(plan.at_eye, |magnified| {
+        magnified.at_eye.lerp(plan.at_eye, eased(now.aside))
+    });
+    let second = plan.canted.as_ref();
+    let at_eye = second.map_or(first, |canted| first.lerp(canted.at_eye, eased(now.canted)));
+    // Each only for what is on the gun, and the swing only while the first sight is used.
+    let [swinging, rolling] = plan.on_the_way;
+    let (aside, over) = (eased(now.aside), eased(now.canted));
+    let detour = swinging * arc(aside) * (1.0 - over) + rolling * arc(over);
+    let at_eye = at_eye + detour;
+    let by = plan.at_hip.lerp(at_eye, near);
     let ready = Placed {
         turn: Rotation::about(2, leaning),
         by,
@@ -502,6 +551,7 @@ fn hides(doing: Option<(Stage, f32)>) -> f32 {
 fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let Moment {
         aimed,
+        canted,
         thrown,
         above,
         nudged,
@@ -541,8 +591,11 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let across = turned(turn, runs);
     let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
+    // First of all, so that whatever throws it up does so for the eye.
+    let rolled = CANTED_BY * eased(aimed) * eased(canted);
     Placed {
-        turn: Rotation::about(0, up + off_up + room::tipped(crowded))
+        turn: Rotation::about(2, rolled)
+            .then(Rotation::about(0, up + off_up + room::tipped(crowded)))
             .then(Rotation::about(1, -off_right))
             .then(gun.turn)
             .then(across)

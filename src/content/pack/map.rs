@@ -33,6 +33,21 @@ pub struct Map {
     pub raid: Option<String>,
     #[serde(default)]
     pub air: Air,
+    /// What lies around there now and then.
+    #[serde(default)]
+    pub lies: Vec<Lies>,
+}
+
+/// Something that lies on the floor of a map, in some raids.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lies {
+    /// Its full id.
+    pub item: String,
+    /// The chance that it is there, in percent.
+    pub loot: u8,
+    /// Where it can be then, one of these: the feet of whoever put it down, in metres.
+    pub at: Vec<[f32; 3]>,
 }
 
 /// What one sees by, and through.
@@ -55,6 +70,8 @@ pub struct Air {
     pub wind: f32,
     /// What lies low over water.
     pub mist: Option<Mist>,
+    /// How those look that lie on a mountain. Where they are is a matter of the level.
+    pub clouds: Option<Clouds>,
     /// What it is like where no daylight gets to. Without it, that is as bright as outdoors.
     pub inside: Option<Inside>,
     /// How much dust or mist there is for light to be seen in, from 0, clear, to 1.
@@ -71,6 +88,13 @@ pub struct Mist {
     pub fades: f32,
     /// How much of what is far away it hides, from 0 to 1.
     pub hides: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Clouds {
+    /// Their colour from above. From below they are duller.
+    pub color: [u8; 3],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -154,6 +178,7 @@ impl Default for Air {
             sky: None,
             wind: 0.0,
             mist: None,
+            clouds: None,
             inside: None,
             thick: thick(),
             places: Places::default(),
@@ -191,7 +216,7 @@ impl Air {
         }
     }
 
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         let bright = |light: [f32; 3]| light.iter().all(|n| (0.0..=2.0).contains(n));
         ensure!(bright(self.light), "light has to be from 0 to 2");
         ensure!(
@@ -255,6 +280,10 @@ impl Map {
             self.level.is_some() == self.raid.is_some(),
             "a level needs a raid, and a raid a level"
         );
+        for Lies { item, loot, at } in &self.lies {
+            ensure!(*loot <= 100, "lies: {loot} percent of {item}");
+            ensure!(!at.is_empty(), "lies: {item} is nowhere");
+        }
         self.air.check().context("air")
     }
 }

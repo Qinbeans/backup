@@ -4,9 +4,10 @@
     cargo run -p backup-sim --example blocks -- 1 | python3 tools/levels/plan.py plan.png
     cargo run -p backup-sim --example blocks -- 1 dam | python3 tools/levels/plan.py plan.png dam
     cargo run -p backup-sim --example blocks -- 1 moor | python3 tools/levels/plan.py plan.png moor
+    cargo run -p backup-sim --example blocks -- 1 carpathia | python3 tools/levels/plan.py plan.png carpathia
 
 Needs PIL. Light is floor, dark is what one cannot walk through. Red: where enemies come from. Green
-dots: corners that one reaches on foot. The moor is drawn as one picture from above, reddish where
+dots: corners that one reaches on foot. The moor and the mountain are drawn as one picture each from above, reddish where
 nobody gets to, with yellow dots for what can be searched.
 """
 
@@ -85,7 +86,7 @@ def main(out, level="factory"):
 
 def land(out, blocks, arrivals, reached, cars, containers, start, size):
     """All of a level outdoors from above, lit from the north-west: brighter is higher."""
-    wide, _, long = size
+    wide, high, long = size
     scale = 3
     top = {}
     for (x, y, z), block in blocks.items():
@@ -96,7 +97,7 @@ def land(out, blocks, arrivals, reached, cars, containers, start, size):
     walked = {(int(x * 2), int(z * 2)) for x, _, z in reached}
     for (x, z), (y, block) in top.items():
         slope = y - top.get((x - 1, z - 1), (y, None))[0]
-        light = 0.45 + y / 70 + max(-0.35, min(0.35, slope * 0.13))
+        light = 0.45 + y * 1.83 / high + max(-0.35, min(0.35, slope * 0.13))
         colour = [int(min(255, c * light)) for c in shown(block)]
         if (x, z) not in walked:
             colour = [int(colour[0] * 0.8 + 40), int(colour[1] * 0.75), int(colour[2] * 0.75)]

@@ -1,7 +1,7 @@
 {
   "_": "After the M80, 147 grains. Speeds are those from a 20 inch barrel.",
   "id": "7_62",
-  "name": "7.62 ball",
+  "name": "7.62 NATO ball",
   "description": "What every army has a warehouse of. Heavy and honest, and stopped by a good plate.",
   "tags": ["ammo"],
   "price": 130,

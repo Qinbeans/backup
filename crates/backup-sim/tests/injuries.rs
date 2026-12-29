@@ -74,6 +74,8 @@ fn magazine(rounds: u8) -> Magazine {
         holds: 200,
         rounds,
         round: 0,
+        change: 100,
+        raise: 100,
         id: None,
     }
 }
@@ -118,6 +120,8 @@ fn loadout() -> Loadout {
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
+        magnifier: None,
         grams: 900,
         check: 60,
         settings: 1,
@@ -166,6 +170,8 @@ const STILL: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    canted: false,
+    magnifier: false,
     turn: 0,
     elevate: 0,
     fold: false,

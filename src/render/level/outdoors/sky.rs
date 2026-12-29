@@ -9,6 +9,7 @@ use beam::{Camera3D, Manager, Mesh3D, Shader};
 
 use super::faces::cross;
 use crate::content::pack::Air;
+use crate::render::shaders::{Clouds, CloudsAt, with_clouds};
 use crate::render::view::vector;
 use crate::render::vision::{Told, Vision, whole};
 use crate::render::voxel::{MeshArrays, node};
@@ -41,6 +42,8 @@ pub struct Sky {
     shines: i32,
     towards: i32,
     is_sun: i32,
+    fog_range: i32,
+    clouds: Clouds,
 }
 
 impl Sky {
@@ -56,7 +59,7 @@ impl Sky {
         }
         let shader = beam::load_shader_from_memory(
             Some(include_str!("sky.vert")),
-            Some(&whole(include_str!("sky.frag"))),
+            Some(&with_clouds(&whole(include_str!("sky.frag")))),
         )
         .context("the shader of the sky did not compile")?;
         let name = format!("{name} sky");
@@ -72,6 +75,8 @@ impl Sky {
             shines: shader.get_location("shines"),
             towards: shader.get_location("towards"),
             is_sun: shader.get_location("isSun"),
+            fog_range: shader.get_location("fogRange"),
+            clouds: Clouds::of(&shader),
             shader,
         }))
     }
@@ -81,8 +86,8 @@ impl Sky {
         self.told.tell(&self.shader, vision, time);
     }
 
-    /// Show it from there, as it is now.
-    pub fn show(&self, eye: Vec3, air: &Air) {
+    /// Show it from there, as it is now, behind those clouds.
+    pub fn show(&self, eye: Vec3, air: &Air, clouds: Option<CloudsAt>) {
         self.dome.set_position(vector(eye));
         let (Some(sky), Some(shines)) = (air.sky, air.shines) else {
             return;
@@ -91,6 +96,9 @@ impl Sky {
             let [r, g, b] = color.map(|channel| f32::from(channel) / 255.0);
             self.shader.set_vec3(place, r, g, b);
         }
+        self.shader
+            .set_vec2(self.fog_range, air.fog.from, air.fog.to);
+        self.clouds.set(&self.shader, clouds, eye);
         self.shader.set_float(self.stars, sky.stars);
         let [r, g, b] = shines.color;
         self.shader.set_vec3(self.shines, r, g, b);

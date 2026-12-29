@@ -1,0 +1,21 @@
+{
+  "_": "What the Shaft and the Threadcutter share: everything but what is behind the trigger. Weights and rates are in docs/research/2026-12-28-quiet-guns.md. built_in is the silencer, which is a part of the gun.",
+  "abstract": true,
+  "tags": ["rifle", "gun"],
+  "calibre": "core:9x39",
+  "muzzle": {"round": "core:9x39", "speed": 290},
+  "fire": {"rounds_per_minute": 900},
+  "built_in": {"loud": 0.3, "flash": 0.0},
+  "reload": [{"stage": "magazine_out", "ms": 640}, {"stage": "magazine_in", "ms": 960}, {"stage": "slide_forward", "ms": 680}],
+  "check_ms": 1450,
+  "places": {
+    "rail": ["core:quiet_rail_cover"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie"],
+    "scope": ["core:psst_scope"],
+    "handguard": ["core:quiet_handguard", "core:quiet_rail_guard"],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box", "core:peck_15"],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
+  },
+  "needs": ["handguard"]
+}

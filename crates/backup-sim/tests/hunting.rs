@@ -28,7 +28,7 @@ fn kind(role: Role) -> Kind {
     };
     let (sees, reach) = match role {
         Role::Sniper => (360.0, 360.0),
-        Role::Hunter => (130.0, 75.0),
+        _ => (130.0, 75.0),
     };
     Kind {
         faction: None,
@@ -214,6 +214,7 @@ fn followed(from: Vec3) -> Raid {
     let who = vec![Roamer {
         kind: kind(Role::Hunter),
         party: 0,
+        holds: false,
     }];
     let mut raid = raid.with_roamers(Roamers::new(who, 0));
     raid.put_enemy(hunter(&raid), from);
@@ -305,6 +306,8 @@ fn torch() -> Weapon {
         magazine: Magazine {
             kind: 0,
             holds: 30,
+            change: 100,
+            raise: 100,
             rounds: 30,
             round: 0,
             id: None,
@@ -332,6 +335,8 @@ fn torch() -> Weapon {
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
+        magnifier: None,
         grams: 900,
     }
 }
@@ -416,6 +421,7 @@ fn a_hunt_is_the_same_everywhere() {
     let who = who.map(|role| Roamer {
         kind: kind(role),
         party: u8::from(role == Role::Hunter),
+        holds: false,
     });
     let raid = Raid::new(level, 11, &Loadout::default());
     let mut raid = raid.with_roamers(Roamers::new(who.to_vec(), 600));
@@ -435,7 +441,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0x9890_ceba_8396_8969,
+        0xa6b8_43e0_db74_25d3,
         "{:#018x}",
         now.checksum()
     );

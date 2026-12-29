@@ -1,0 +1,11 @@
+{
+  "id": "mk7_10_round_magazine",
+  "name": "Mk7 10-round magazine",
+  "description": "Half of everything: rounds, weight, and time.",
+  "tags": ["magazine"],
+  "price": 70,
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
+  "holds": 10,
+  "part_of": "core:mk7",
+  "changes": {"magazine_ms": 0.85, "raise_ms": 0.95}
+}

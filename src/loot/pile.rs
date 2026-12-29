@@ -234,29 +234,61 @@ mod tests {
 
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
-        let casts = ["factory", "forest", "dam", "moor"].map(|id| {
+        let casts = ["factory", "forest", "dam", "moor", "carpathia"].map(|id| {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
         });
-        let npcs = || casts.iter().flat_map(|cast| &cast.npcs);
+        // Not each of them is in every raid.
+        let is_elite = |id: &str| id.starts_with("elite_");
+        let elite = Raid::load("moor").unwrap().elite.unwrap().of;
+        let elite = elite.iter().map(|one| one.is.trim_start_matches("core:"));
+        let elite: Vec<_> = elite.map(|id| Npc::load(id).unwrap()).collect();
+        let others = || casts.iter().flat_map(|cast| &cast.npcs);
+        let others = || others().filter(|npc| !is_elite(&npc.id));
+        let rick = Npc::load("rick").unwrap(); // Not in every raid.
+        let npcs = || {
+            others()
+                .filter(|npc| npc.id != "rick")
+                .chain(&elite)
+                .chain([&rick])
+        };
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
             "bandit_b",
             "bandit_c",
+            "bandit_d",
+            "bandit_e",
             "breaker_a",
             "breaker_b",
             "crawler",
+            "elite_raider_giselle",
+            "elite_raider_hyna",
+            "elite_raider_mk4",
+            "elite_raider_mk7",
+            "elite_raider_saba",
             "gunner_a",
             "gunner_b",
             "hind",
             "hunter",
+            "hunter_quiet",
+            "hunter_b",
             "raider_a",
             "raider_b",
             "raider_c",
+            "raider_d",
+            "raider_e",
+            "raider_close",
+            "raider_quiet",
+            "raider_f",
             "raider_owl",
             "raider_owl_b",
+            "rick",
             "sniper",
+            "solenya_a",
+            "solenya_b",
+            "solenya_c",
+            "solenya_d",
             "stag",
             "welder",
             "worker_a",
@@ -320,10 +352,18 @@ mod tests {
 
     #[test]
     fn raiders_have_guns_with_everything_on_them() {
-        for id in ["raider_a", "raider_b"] {
+        for (id, gun) in [
+            ("raider_a", "smg9"),
+            ("raider_b", "smg9"),
+            ("elite_raider_giselle", "giselle"),
+            ("elite_raider_hyna", "hyna"),
+            ("elite_raider_mk4", "mk4"),
+            ("elite_raider_mk7", "mk7"),
+            ("elite_raider_saba", "saba"),
+        ] {
             let npc = Npc::load(id).unwrap().with_everything();
             let there = body(&npc, &holds(9, 9), 0);
-            let gun = has(&there, "smg9").unwrap();
+            let gun = has(&there, gun).unwrap();
             let mut model = Locker::unsaved().unwrap();
             model.stash = there.things;
             assert_eq!(model.gun(gun), npc.gun().unwrap());

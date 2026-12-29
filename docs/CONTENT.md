@@ -47,6 +47,8 @@ packs/core/
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
+  papers/papers.json   what is written on the papers that can be read, beside their pictures and the letters of each hand.
+                       art/papers/make.py draws those
   containers/car.json  what can be in a car; van.json and lorry.json beside it
   cars/saloon.vox      what one looks like, in three colours. art/models/cars/make.py makes them
   traders/foreman.json
@@ -125,7 +127,7 @@ A gun that takes `magazines` has a place for one by itself, called `magazine`: i
 `places`, and no part can have that name. A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
 tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds. When
 one inspects them, rounds are shown as one of them, `round/round.vox`.
-`art/models/rounds/make.py` makes both.
+`art/models/magazines/tiles.py` makes those of magazines, and `art/models/rounds/make.py` those of rounds. For larger and smaller ones see [Magazines of more sizes](#magazines-of-more-sizes).
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
@@ -139,7 +141,7 @@ An npc's body and how it moves:
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
-| `faction` | `bandits`, `raiders` or `hunters`: they stand together, and fight the other factions. Without it one is only after the player |
+| `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
@@ -153,12 +155,14 @@ And in its `attack`:
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+| `lobs` | Shells in a high arc, for one whose `hunts.as` is `leader`: `from` and `to` how far away, after `wind_up_ms`, in the air for `flies_ms`, `every_ms` at most. They hurt whoever is less than `wide` metres from where one lands, up to `damage`, and land up to `aside` metres from where they were meant to |
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
-  `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, and one that charges also
-  `brace`, `charge` and `dazed`.
+  `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
+  `brace`, `charge` and `dazed`, and one that lobs also `brace` and `lob`.
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
+- **Eyes glow red** if the rig has the points `eye_left` and `eye_right`, until whoever it is dies. Fog does not hide them.
 - **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
   hands on the floor, and `art/models/giant.py` is the body that both bosses share.
 
@@ -180,6 +184,7 @@ Whatever a level says can be searched, apart from bodies, is a container. What i
 - `says` is written over what is in it. `full` is the chance, in percent, that there is anything in it at all. Then each
   of the `things` is there by its own chance, `loot`. They have the same fields as what an npc carries, but for
   `part`.
+- With `"on": "core:moor"` a thing is only there on that map, even if such containers stand on others too.
 - The list can be as long as one likes. What finds no room in the 7 by 9 tiles is left out, the smallest first.
 - The number of the raid and that of the container decide, so it is the same however often a raid is
   played again.
@@ -225,11 +230,45 @@ A raid on a large map can have more, which `raids/moor.json` does:
 - `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.
+- A group with `guards` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again for
+  them: `{"guards": {"who": "core:rick", "chance": 40}, "of": [...], "count": 4}`. `who` is there with them in so many of 100 raids.
 - `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
 - `ways_out` is how many open at once, from the first number to the second, another each time. There is one without it, and at
   most 5. They are at least `ways_apart_m` from each other if there is room for that, and up to 400. Where there are several,
   the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
+
+Somebody better than the others, who comes more often the longer a raid takes, is said by `elite`:
+
+```json
+{
+  "elite": {
+    "of": [{"is": "core:elite_raider_mk4", "share": 30}, {"is": "core:elite_raider_mk7", "share": 5}],
+    "instead_of": ["core:raider_a", "core:raider_b"],
+    "percent": [0, 0, 0, 15, 25, 35, 50, 65, 80, 95],
+    "second": [0, 0, 0, 0, 0, 0, 0, 10, 20, 35],
+    "at_once": 1
+  }
+}
+```
+
+- `percent` has a number for each wave: in so many of a hundred raids one of them comes in it. In `second` of a hundred there are
+  two in it. The numbers are the same for a party.
+- Who it is each time is drawn from `of`. One with a `share` of 30 comes twice as often as one with 15.
+- They take the place of the first of `instead_of` that is in that wave, so there are no more enemies for it. A wave with a number
+  needs a group of nobody but those, or the raid is refused.
+- With `every_s` the numbers are not for the waves but for so many seconds each, from the beginning of the raid, and there can be as many
+  as one likes. They come at any moment of that time, beside everybody else, and `instead_of` is not needed. The Moor has it, as its waves
+  last until enough are dead.
+- No more than `at_once` are alive at the same time. The next one waits until 20 seconds after the last one has died, and the wave waits
+  with them.
+
+What several npcs share can be said once, in the folder of their model: `npcs/elite_raider/elite_raider.json` is `abstract`, and
+`npcs/elite_raider_mk7.json` begins with `"extends": "core:elite_raider"` and says only what is different. Lists are replaced as a whole.
+**To add a type of elite raider:** copy one of the `npcs/elite_raider_*.json`, give it its `id`, the gun with its parts, the magazines and rounds in its
+`inventory`, an `attack` that suits the gun, and in `shown` a scarf of its own colour (`SCARVES` in
+`art/models/elite_raider/make.py`), and add it to `of` in the raids. It goes no further from a player than four fifths of
+its `reach`. The tests in `tests/elite.rs` and `tests/kinds.rs` have a list of all types.
 
 Whoever roams needs `hunts` in its file, and anybody else may have it too:
 
@@ -241,7 +280,11 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
 }
 ```
 
-- `as` is `sniper`, who watches from the `lookouts` of a level, or `hunter`, who walks around and follows footprints and sounds.
+- `as` is `sniper`, who watches from the `lookouts` of a level, `hunter`, who walks around and follows footprints and sounds,
+  or `elite`, who comes from the side like a hunter, but gets behind something when hit from afar and after `leaves_after` shots, and loads there.
+  With `tracks` in its `senses` an elite learns every 20 seconds about where the player is. Nobody comes in the place of a dead one.
+  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover. Neither goes further from there than `keeps` metres.
+  A `leader` needs `attack.lobs` and no gun.
 - `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
   more for who crouches, lies or keeps still.
 - `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere
@@ -290,6 +333,9 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - **`level` is code**: a function that makes one from a number, listed by name in `src/content/maps.rs`.
   A new map that uses one there needs no code at all.
 - Without `level` and `raid`, a map is shown with a lock.
+- `lies` is what is on the floor there in some raids: `[{"item": "core:dam_blueprint", "loot": 15, "at": [[62, 24, 12]]}]`.
+  `loot` is the chance in percent, and `at` are the places where it can be then, one of them: x, up and z in metres, where
+  somebody can stand.
 - `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
   painted. `fog` starts at `from` and hides everything at `to`, in metres. `wind` is how loud that is, from
   0 to 1. Without `air` it is as in the test room.
@@ -301,6 +347,9 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   are, and `stars` of an hour how much is seen of them, from 0 to 1. Without a `day` there is a ceiling, and it is always
   as light. A day takes three and a half hours, see `DAY` in `crates/backup-sim/src/time.rs`. To look at one hour:
   `--map forest --start 60,60,0,0 --time 21:30`.
+- `clouds`, also in `air`, is the `color` of those that lie on a mountain, seen from above at the brightest time of
+  the day; at others they are as dark as everything. Where they are is made with the level, in
+  `crates/backup-sim/src/level/clouds.rs`, as enemies do not see through them either. In a level without any it does nothing.
 - `thick`, also in `air`, is how much dust or mist hangs there, from 0 to 1. It is what the beams of
   lasers and torches are seen in, and does nothing else: at 0 a laser is hardly more than its dot, at 0.25 one has
   to look for its beam, and at 0.6 beams are plain. Without it, it is 0.25. `places` are up to 8 boxes
@@ -368,6 +417,10 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
 
+### Silencers that stay
+
+**`built_in`** on a gun are changes that nothing takes off, such as `{"loud": 0.3, "flash": 0.0}`.
+
 ### Another calibre
 
 A part can make its gun fire something else, with a `muzzle` like the gun's own:
@@ -390,6 +443,55 @@ A part can make its gun fire something else, with a `muzzle` like the gun's own:
   the magazine in the gun has rounds in it, the barrel cannot be changed to another calibre, and the
   game says to take it out first. An empty one can stay. A round that was ready to fire comes out
   when the barrel is changed in a raid.
+
+### Magazines of more sizes
+
+A gun can take magazines of several sizes, which all hold a different number. Its `magazines` lists them, and the first is what
+it comes with:
+
+```json
+"magazines": ["core:g9_magazine", "core:g9_17_round_magazine", "core:g9_33_round_magazine", "core:g9_drum_magazine"]
+```
+
+```json
+{
+  "id": "g9_drum_magazine",
+  "name": "G9 drum magazine",
+  "description": "Fifty rounds in a drum under a pistol. It weighs more than the pistol does.",
+  "tags": ["magazine"],
+  "price": 390,
+  "calibres": ["core:9mm"],
+  "holds": 50,
+  "part_of": "core:g9",
+  "changes": {"magazine_ms": 1.7, "raise_ms": 1.4}
+}
+```
+
+- **`changes`** is what handling a gun with it takes, as a part of what the gun says: `magazine_ms` for taking it out and for
+  putting it in, `raise_ms` for raising the gun to the eye. Both are 1 without it, and from 0.5 to 2.5.
+- **`part_of`** tells what it fits: whatever takes the first magazine of that gun. All that a gun lists have to be of one such
+  family. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
+  first, and all of them are `part_of` the same gun.
+- **Its model** is `ID.vox` with `ID.points.json` beside its magazine.json. The point `magazine` goes on the gun's point of that
+  name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
+  on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
+  there says how many layers more or fewer, and how large the drum is. Those of the K guns and of the Shaft come from
+  their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`, as they are bent too much for it.
+- **Its tiles** are `tile/tile.vox`, from `art/models/magazines/tiles.py`: the whole magazine from the side as it is in the gun, or
+  a drum from the front. A line in `ALL` names its family, on how many tiles it is, and how many rows are free at the foot. A line
+  in `FAMILIES` gives a family its colour, how wide it is, how it leans or bends, and what is on it, as on the real one. Only the number
+  of rounds is written on a tile, so that has to be enough to tell the gun: draw it large, and look at it beside the others.
+- **The rounds on its tiles** are level between its lips at the point `round`, with one of a second kind at `second`: `models::still`
+  takes both. Each kind of round has a `tile_round` as long as there is room in the magazines that it is for (4 pixels for 9 mm, 6 for
+  those of a STANAG, 7 for larger ones and shells), and a `tile_end` as it is seen from the front, in drums.
+
+To add one: a line in both scripts beside each other, its folder, its id in the `magazines` of its guns, a line in
+`src/content/placeholders/magazines.rs` with the id of the usual one, its weight without rounds and its tiles, and a trader. That line
+makes a thing for each round that the usual one is there with, called as that one but with the other name:
+`g9_drum_magazine_hollow_point`. Who has an enemy carry it can use those names too.
+
+How they compare: a short one has some two thirds of the rounds, takes one tile and is quicker (`magazine_ms` 0.85, `raise_ms` 0.95).
+A long one is a tile longer and slower (1.2 and 1.1). A drum takes four tiles or six, and is slow (from 1.7, and from 1.35).
 
 ### Prices and traders
 
@@ -446,6 +548,43 @@ An attachment with a `dot` is a sight that one looks through:
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 
+**A second sight** sits at an angle beside the first one, and the gun is rolled over by 45 degrees for it. It says so in `canted`:
+
+```json
+"canted": {"raise_ms": 0.88, "aimed": 1.35}
+```
+
+- That is how long it takes to raise the gun to it, and how far off shots are, as parts of what the gun does without the parts at `sight`
+  and `scope`. Whatever those change counts only for the first sight. The part's `changes` count for the gun as always.
+- It can have a `dot` with one entry in `sets`, and no `zoom` or `ranges_to_m`: it is always set for 50 m.
+- **A gun offers it with two things:** the place `canted` in its `places`, and a point `canted` in the middle of the top of a rail. Leave 6 voxels
+  of rail ahead of that point and 6 behind it. The point can be on any piece. If it is only on a part, such as a cover or a mount at the side that carries a rail, the place
+  is there with that part and goes with it, like `scope` with a mount.
+- For irons there is also a point `canted_front` further ahead, on top of a rail of the same height, with 4 voxels either way. Every handguard that can be
+  on the gun has its own. Without one there is no front, so do not offer irons there.
+- The part has the points `canted`, where it is clamped on, and `aim_canted`, where one looks through it. That is as far to the right and up
+  from the barrel as the first sight is above it: 18.4 voxels each way for one that is 26 above. With two pieces, `rear` has both, and `front` the point `front`.
+- The test `a_second_sight_has_room_beside_everything_else` finds what goes through it or hides what one sees.
+
+- **It needs something to aim with first**, `"needs": [["main_sight"]]`. So everything one aims with at `sight` or `scope`, irons too, has the tag
+  `main_sight`. A bare mount has not.
+
+**A magnifier** stands behind a holo or a dot and enlarges all of it. It says so in `magnifier`:
+
+```json
+"magnifier": {"zoom": 3.25, "view": 1.0, "raise_ms": 1.18, "aimed": 0.72}
+```
+
+- **`zoom`** is how much nearer things are, and `view` how much of the usual width one sees. `raise_ms` and `aimed` count only while it is up and
+  one does not use the second sight. The part's `changes` count always.
+- **It needs `[["tall_dot"]]`.** That is the tag of the sights whose window is 20 voxels above the rail. Behind a lower one it would hide the dot.
+- **A gun offers it with two things:** the place `magnifier`, and a point `magnifier` on top of the rail, 28 voxels behind the point `sight`. The rail goes
+  on for 12 voxels behind that. A part that carries a rail, such as a cover, can bring the point instead.
+- **Its model has two pieces.** `mount` has the point `magnifier`, where it is clamped on, and `hinge`, around which it swings. The other piece has to be called
+  `hinge`, and has the point `aim_magnifier` in the middle of the eyepiece.
+- A second sight that would be in its way goes to the point `canted_front`.
+- The test `a_magnifier_has_room_behind_the_sight_and_aside` finds what goes through it.
+
 ### What a part needs, and what it cannot be with
 
 Any attachment can say what has to be on the gun before it, and what cannot be there with it:
@@ -493,11 +632,44 @@ A file in `recipes` for each thing that can be made at the workbench:
   not guns, magazines, rounds, armour, or things that hold others.
 - **`level`** is the level of crafting, which is Intelligence, from 3 to 10.
 - **`after`** is the recipe that has to be made before. Without it there is none.
-- **`gives`** is one thing. So far there is only `stash_rows`, how many rows of tiles the stash has then, in all: more
-  than the 13 of the start and more than the recipe before, and at most 40. Another kind of thing to
-  make, such as an item, would be another name here.
+- **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
+  than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
+  Workshop, and no recipe comes after that one. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
+
+### The range
+
+`range/range.json` is what stands on the range. Distances are in metres, `away` from where one stands and `across` from the
+middle, to the right:
+
+- **`boards`** are plain ones, each with a sign by a wall that says how far away it is, by turns to the left and to the right.
+- **`targets`** are shaped like people. `npc` is one of `npcs/target_*.json`, and `moves` makes it ride on a rail from `across` to
+  `to` and back, at `speed` metres a second.
+- **`air`** is like that of a map.
+
+The lane is 310 metres long, and 6 wide to each side. **A target** is an npc that `extends` `core:target` and says what it `wears`. Its `name` is
+what is told of a hit, so it is short. It has as much health as a player, and never comes to a raid.
+
+### Papers
+
+A thing that is held up and read when it is inspected. The item and its model are like any other. What is on it is in
+`papers/papers.json`:
+
+```json
+{"item": "core:dam_blueprint", "picture": "dam_blueprint.png", "size": [288, 180], "lines": [
+  {"hand": "chalk", "ink": [232, 196, 120], "at": [22, 66], "says": "MIND"}
+]}
+```
+
+- **`says` can be changed freely**: nothing has to be made anew, and it is no part of what has to be equal to play together.
+- `picture` is drawn pixel for pixel, at most 292 by 184. `size` is how large it is.
+- `hand` is a font beside the file: `print`, `pencil`, `ink`, `chalk`, `grease` or `pen`. `print`, `chalk` and `grease` have
+  only capitals.
+- `at` is the upper left corner of a line, which is 11 pixels high. `cargo test papers` tells what does not fit, or is over
+  something else.
+- The pictures come from `art/papers/make.py`, out of the ground plan of each level. Do not add anything that would help a
+  player.
 
 ### Gloves
 
@@ -582,7 +754,8 @@ an item has no model of its own but says which piece of the gun's it is:
   with something on that one. What is on it comes off with it, and stays if the other is only replaced.
 - **A place can come with a part.** The gun lists it in `places`, but has no point of that name. It is there while
   a part that has the point is on, and only then: `choke` with a barrel that has threads, `sight` with a rail,
-  `left` and `under` with a slotted pump. In the stash, places that are not there yet are faint.
+  `left` and `under` with a slotted pump. Parts at several places can bring the same one: on a K47 a cover with a rail and a mount
+  at the side both bring `sight`, and `not_with` keeps them from being there together. In the stash, places that are not there yet are faint.
 - `"more_shells": 2` makes a tube hold two more. No tube holds more than 8. Shells that a shorter tube has no room for
   are given back.
 - `"longer": 1` makes the gun take one more tile while the part is on it. There has to be room for that.

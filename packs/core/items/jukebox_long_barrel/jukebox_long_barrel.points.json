@@ -1,0 +1,20 @@
+{
+  "model": "jukebox_long_barrel.vox",
+  "size": [
+    10,
+    168,
+    14
+  ],
+  "points": {
+    "barrel": [
+      5.0,
+      5.0,
+      5.0
+    ],
+    "muzzle": [
+      5.0,
+      168.0,
+      5.0
+    ]
+  }
+}

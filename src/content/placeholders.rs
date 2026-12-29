@@ -3,10 +3,16 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod eight_six;
+mod k_rifles;
 mod long_rifles;
+mod magazines;
 mod night;
+mod papers;
 mod places;
+mod quiet;
 mod rifles;
+mod rounds;
 mod scopes;
 mod shotguns;
 mod versions;
@@ -244,6 +250,16 @@ const THINGS: &[Thing] = &[
         grams: 4_000,
         color: [128, 40, 36],
         model: Some("items/venison"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:pickles",
+        name: "Jar of pickles",
+        short: "Jar",
+        grams: 2_300,
+        color: [88, 122, 40],
+        model: Some("items/pickles"),
         size: Size::new(2, 2),
         ..PLAIN
     },
@@ -746,6 +762,60 @@ const THINGS: &[Thing] = &[
         grams: 30,
         color: [60, 62, 60],
         model: Some("items/finger_stop"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:leaning_tower",
+        name: "Leaning tower",
+        short: "Lean",
+        grams: 75,
+        color: [51, 53, 47],
+        model: Some("items/leaning_tower"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:crooked_stub",
+        name: "Crooked stub",
+        short: "Stub",
+        grams: 55,
+        color: [106, 90, 74],
+        model: Some("items/crooked_stub"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:side_eye",
+        name: "Side eye",
+        short: "Side",
+        grams: 85,
+        color: [42, 43, 45],
+        model: Some("items/side_eye"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:eyeotek_g30",
+        name: "Eyeotek G30",
+        short: "G30",
+        grams: 320,
+        color: [48, 50, 52],
+        model: Some("items/eyeotek_g30"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:apollo_micro_d3x",
+        name: "Apollo Micro-D3X",
+        short: "D3X",
+        grams: 240,
+        color: [42, 43, 45],
+        model: Some("items/apollo_micro_d3x"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plan_b_irons",
+        name: "Plan B irons",
+        short: "PlnB",
+        grams: 80,
+        color: [42, 43, 45],
+        model: Some("items/plan_b_irons"),
         ..PLAIN
     },
     Thing {
@@ -1327,17 +1397,34 @@ const THINGS: &[Thing] = &[
 ];
 
 fn things() -> impl Iterator<Item = &'static Thing> {
+    base().chain(magazines::things())
+}
+
+/// All that are written down one by one.
+fn base() -> impl Iterator<Item = &'static Thing> {
     let packs = [
         THINGS,
         rifles::THINGS,
         dna::THINGS,
+        eight_six::THINGS,
         long_rifles::THINGS,
         night::THINGS,
+        k_rifles::THINGS,
+        rounds::THINGS,
+        quiet::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
         versions::THINGS,
+        papers::THINGS,
     ];
     packs.into_iter().flatten()
+}
+
+/// What feeds a gun: first what it names, and then the same rounds in larger and smaller magazines.
+fn feeds(gun: &Thing) -> Vec<&'static str> {
+    let named = gun.fed_by.iter().copied();
+    let others = named.clone().flat_map(magazines::sizes_of);
+    named.chain(others).collect()
 }
 
 /// What a gun without anything on it weighs, or something that goes on one, by its folder in the
@@ -1534,7 +1621,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let mounts = mounts.with_context(|| format!("{} is broken", thing.id))?;
         // First, so that it is there on the narrowest screen too.
         let magazine = usual_magazine(thing.id).map(|_| {
-            let takes = thing.fed_by.iter().map(|&kind| kind.into());
+            let takes = feeds(thing).into_iter().map(Into::into);
             Mount::new(MAGAZINE, takes.collect())
         });
         let mounts: Vec<_> = magazine.into_iter().chain(mounts).collect();
@@ -1549,7 +1636,7 @@ pub fn catalogue() -> Result<Catalogue> {
             lasts,
             worn: thing.worn,
             holds: thing.holds,
-            fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            fed_by: feeds(thing).into_iter().map(Into::into).collect(),
             calibre,
             suits: suits(thing)?,
             mounts,
@@ -1821,7 +1908,37 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..=250).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=1100).contains(&empty), "{kind}: {empty}");
+        }
+    }
+
+    /// Every gun takes all that its file names, with every round, and those hold more or fewer.
+    #[test]
+    fn every_size_of_a_magazine_feeds_its_guns() {
+        for gun in weapons() {
+            let weapon = weapon(thing(gun).unwrap()).unwrap().unwrap();
+            let Some(own) = weapon.magazines.first() else {
+                continue;
+            };
+            let family = Magazine::load(own).unwrap().family().unwrap();
+            let mut holds = Vec::new();
+            for id in &weapon.magazines {
+                let magazine = Magazine::load(id).unwrap();
+                assert_eq!(magazine.family().unwrap(), family, "{id} in {gun}");
+                assert!(!holds.contains(&magazine.holds), "{id} in {gun}");
+                holds.push(magazine.holds);
+            }
+            let mut fed_by = BTreeMap::<_, Vec<_>>::new();
+            for kind in feeds(thing(gun).unwrap()) {
+                let Some(Loads::Magazine(id, round)) = loads(kind) else {
+                    panic!("{kind} feeds {gun}");
+                };
+                fed_by.entry(id.to_owned()).or_default().push(round);
+            }
+            let own = &fed_by[own];
+            assert!(fed_by.values().all(|rounds| rounds == own), "{gun}");
+            assert!(fed_by.keys().all(|id| weapon.magazines.contains(id)));
+            assert_eq!(fed_by.len(), weapon.magazines.len(), "{gun}: {fed_by:?}");
         }
     }
 
@@ -1891,7 +2008,9 @@ mod tests {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         let mounts = format!("{mounts} spurr_mount");
-        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "huntx"] {
+        for gun in [
+            "mk4", "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
+        ] {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         // On any barrel.
@@ -1913,11 +2032,19 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 14,
-                "placeholder:mk4" | "placeholder:mk16" => 14,
-                "placeholder:hyna" | "placeholder:canis" => 14,
-                "placeholder:mk7" => 14,
-                "placeholder:huntx" => 13,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:hyna" | "placeholder:canis" => 16,
+                "placeholder:mk7" => 16,
+                "placeholder:huntx" => 15,
+                "placeholder:k47" => 16,
+                "placeholder:k74" => 15,
+                "placeholder:k74u" => 13,
+                "placeholder:k9" => 14,
+                "placeholder:shaft" | "placeholder:threadcutter" => 11,
+                "placeholder:thunderstorm" => 3,
+                "placeholder:jukebox" => 13,
+                "placeholder:xrc" => 14,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

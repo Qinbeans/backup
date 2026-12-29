@@ -13,6 +13,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES, GLOW};
+use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
@@ -211,7 +212,7 @@ impl Friend {
     pub fn follow(&mut self, event: &Event, step: u64) {
         match event {
             Event::Fired { .. } => self.shots = (self.shots.0.wrapping_add(1), Some(step)),
-            Event::Hurt { wound, .. } | Event::Hobbled { wound } => {
+            Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
                 if wound.killed {
                     self.died = Some(step);
@@ -257,7 +258,11 @@ impl Friend {
             .outfit
             .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
+        // They look through the sight at its side.
+        let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
         let stance = armed.body.stance(&moved, feet, turned);
+        let stance = stance.with_gun_rolled(rolled);
+        let stance = stance.with_magnifier_aside(player.hands.aside());
         let lit = |at: Vec3, piece: &str| {
             if sees == Sees::Heat {
                 return warmth(piece, dead);
@@ -299,8 +304,9 @@ impl Friend {
         let front = armed.front.as_ref().filter(|_| is_on);
         let pointed = self.pointed.get();
         let (who, away) = (self.who, below(moment));
-        // Where they look, as hands that only hold a gun do not hold it straight.
-        let ahead = moment.ahead();
+        // Along the gun and not where they look: whoever runs has it lowered, and it swings.
+        let along = |one: Pointed| one.grip.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+        let ahead = pointed.map_or_else(|| moment.ahead(), along);
         let shines = front.into_iter().flat_map(|front| &front.shines);
         shines.map(move |(shines, at)| Shining {
             who,

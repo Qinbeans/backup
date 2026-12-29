@@ -12,6 +12,13 @@ const LIMPS: [f32; 3] = [1.0, 0.7, 0.45];
 /// What every step does to the rest of the body with both of them broken: 30 are the end of
 /// somebody whole, after 45 m.
 const HOBBLES: u16 = 3;
+/// From how many metres a second on coming down hurts both legs and the rest of the body, and what each
+/// more does to them: that is after 2.8 and after 7 m. 5 m take half of a leg, 9 m break both, and
+/// nobody lives through 12.
+const FALLS_HARD: f32 = 9.5;
+const LEGS_TAKE: f32 = 6.0;
+const FALLS_DEEP: f32 = 15.0;
+const TORSO_TAKES: f32 = 12.0;
 /// How much the hands shake, and how long everything they do with a gun takes, by how many arms
 /// are broken, in percent.
 const SHAKES: [u8; 3] = [0, 45, 220];
@@ -63,6 +70,23 @@ impl Player {
         if self.hobbles() {
             let wound = self.health.hobble(HOBBLES);
             events.push(Event::Hobbled { wound });
+        }
+    }
+
+    /// Take in what coming down this fast does to them, in metres a second: to both legs, and to
+    /// the rest of the body if that was from very high.
+    pub(super) fn take_the_fall(&mut self, speed: f32, events: &mut Vec<Event>) {
+        let past = |from: f32, much: f32| ((speed - from).max(0.0) * much) as u16;
+        let falls = [
+            (Limb::LeftLeg, past(FALLS_HARD, LEGS_TAKE)),
+            (Limb::RightLeg, past(FALLS_HARD, LEGS_TAKE)),
+            (Limb::Torso, past(FALLS_DEEP, TORSO_TAKES)),
+        ];
+        for (limb, damage) in falls {
+            if damage > 0 && !self.health.is_dead() {
+                let wound = self.health.fall(limb, damage);
+                events.push(Event::Fell { wound });
+            }
         }
     }
 

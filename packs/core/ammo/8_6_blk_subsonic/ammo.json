@@ -1,0 +1,18 @@
+{
+  "_": "288 grains, slower than sound.",
+  "id": "8_6_blk_subsonic",
+  "name": "8.6 BLK subsonic",
+  "description": "As heavy as five of 5.56, and slower than sound. Quiet, and nobody shrugs it off.",
+  "tags": ["ammo"],
+  "price": 250,
+  "calibre": "core:8_6_blk",
+  "pellets": 1,
+  "damage": 72,
+  "penetration": 20,
+  "speed": 320,
+  "slows": 1.2,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 20
+}

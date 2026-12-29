@@ -62,7 +62,7 @@ impl Building {
     pub fn new(level: &Level, lights: &Lights) -> Result<Self> {
         let (mut squares, mut near) = (Vec::new(), Vec::new());
         let mut parts = VecDeque::new();
-        if is_large(level.size()) {
+        if is_large(level) {
             squares = land::squares(level);
             parts.extend(each(&squares, |square| {
                 let mut meshes = Meshes::default();
@@ -199,20 +199,22 @@ pub fn show(
     Ok(shown)
 }
 
-fn is_large(size: Cell) -> bool {
-    size[0].max(size[2]) > LARGE
+fn is_large(level: &Level) -> bool {
+    // Underground there are walls all around instead.
+    level.has_sky && level.size()[0].max(level.size()[2]) > LARGE
 }
 
-/// How large the chunks of a level of this size are.
-fn chunk_of(size: Cell) -> Cell {
-    match is_large(size) {
-        true => [land::SQUARE, size[1], land::SQUARE],
+/// How large the chunks of a level are.
+fn chunk_of(level: &Level) -> Cell {
+    match is_large(level) {
+        true => [land::SQUARE, level.size()[1], land::SQUARE],
         false => [CHUNK; 3],
     }
 }
 
-fn chunks(size: Cell) -> impl Iterator<Item = Cell> {
-    let steps = move |axis: usize| (0..size[axis]).step_by(chunk_of(size)[axis] as usize);
+fn chunks(level: &Level) -> impl Iterator<Item = Cell> + use<> {
+    let (size, long) = (level.size(), chunk_of(level));
+    let steps = move |axis: usize| (0..size[axis]).step_by(long[axis] as usize);
     steps(0).flat_map(move |x| steps(1).flat_map(move |y| steps(2).map(move |z| [x, y, z])))
 }
 
@@ -238,7 +240,7 @@ fn each<A: Copy + Sync, B: Send>(of: &[A], work: impl Fn(A) -> B + Sync) -> Vec<
 
 /// The meshes of all chunks that have any.
 fn all(level: &Level, lights: &Lights) -> Vec<Meshes> {
-    let corners: Vec<Cell> = chunks(level.size()).collect();
+    let corners: Vec<Cell> = chunks(level).collect();
     let mut all = each(&corners, |low| chunk(level, lights, low));
     all.retain(|meshes| !meshes.0.is_empty());
     all
@@ -264,21 +266,22 @@ fn rows(level: &Level, low: Cell, end: Cell) -> Option<[i32; 2]> {
 type Lit = HashMap<(Cell, Cell), Baked>;
 
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
-    let long = chunk_of(level.size());
+    let long = chunk_of(level);
     let mut high: Cell =
         std::array::from_fn(|axis| (low[axis] + long[axis]).min(level.size()[axis]));
     let mut meshes = Meshes::default();
     let mut lit = Lit::new();
     let cars = cars::near(level, low, high);
     let mut from = low;
-    if is_large(level.size()) {
+    if is_large(level) {
         // Most of it is only air, and ground that is drawn by something else.
         [from[1], high[1]] = rows(level, low, high).unwrap_or([0; 2]);
     }
     for tile in tiles(from, high, |cell| Material::of(level.block(cell))) {
         push(&mut meshes, &tile, &cars, lights, &mut lit);
     }
-    if level.has_sky && low[1] == 0 {
+    // Earth and sand can be indoors, too.
+    if low[1] == 0 {
         outdoors::add(&mut meshes, level, lights, [low[0], low[2]]);
     }
     meshes
@@ -322,7 +325,7 @@ mod tests {
         let level = test_room(1);
         let whole = tiles([0; 3], level.size(), |c| Material::of(level.block(c)));
         let lights = Lights::of(&level, &Air::default());
-        let parts: usize = chunks(level.size())
+        let parts: usize = chunks(&level)
             .flat_map(|corner| chunk(&level, &lights, corner).0)
             .map(|(_, arrays)| arrays.indices.len() / 6)
             .sum();
@@ -367,7 +370,7 @@ mod tests {
     fn the_factory_is_not_too_much_to_draw() {
         let level = factory(1);
         let lights = Lights::of(&level, &Air::default());
-        let chunks: Vec<_> = chunks(level.size())
+        let chunks: Vec<_> = chunks(&level)
             .map(|low| chunk(&level, &lights, low))
             .collect();
         let meshes: usize = chunks.iter().map(|chunk| chunk.0.len()).sum();

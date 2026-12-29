@@ -7,7 +7,7 @@ use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
-use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
+use backup_sim::player::{Canted, Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event, Harm, Snapshot};
 use backup_sim::raid::{Flight, Flood, Hunt, Raid, Wave};
@@ -84,6 +84,8 @@ fn loadout(damage: u16) -> Loadout {
             holds: 30,
             rounds: 30,
             round: 0,
+            change: 100,
+            raise: 100,
             id: None,
         },
         loading: Loading::Magazines {
@@ -122,6 +124,8 @@ fn loadout(damage: u16) -> Loadout {
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
+        magnifier: None,
         grams: 900,
         check: 60,
         settings: 1,
@@ -1229,6 +1233,17 @@ fn hits_wall_set(distance: f32, flight: Flight, further: u32) -> f32 {
 
 /// The same for one that the air slows, with the gun held up by an angle.
 fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn, further: u32) -> (f32, usize) {
+    flies_from(distance, flight, pitch, further, false)
+}
+
+/// The same with the eye at the main sight, or at the second one.
+fn flies_from(
+    distance: f32,
+    flight: Flight,
+    pitch: Turn,
+    further: u32,
+    second: bool,
+) -> (f32, usize) {
     let long = (distance / BLOCK_SIZE) as i32;
     let mut level = Level::filled([20, 60, long + 4], Block::Air);
     level.fill([0, 0, 0], [20, 60, 2], Block::Concrete);
@@ -1236,6 +1251,10 @@ fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn, further: u32) -> (f
     let mut loadout = loadout(10);
     let gun = loadout.weapons[0].as_mut().unwrap();
     gun.ranges = 8;
+    gun.canted = Some(Canted {
+        aim_steps: 20,
+        spread: 0,
+    });
     let round = gun.rounds[0].as_mut().unwrap();
     (round.speed, round.slows) = (flight.speed, flight.slows);
     let mut raid = Raid::new(level, 1, &loadout);
@@ -1254,6 +1273,16 @@ fn flies_to_wall(distance: f32, flight: Flight, pitch: Turn, further: u32) -> (f
     };
     set(0, if aiming { 60 } else { 0 });
     set(1, further);
+    if second {
+        for step in 0..30 {
+            raid.step(&Command {
+                aiming,
+                canted: step == 0,
+                ..Command::default()
+            });
+        }
+        assert!(raid.snapshot().players[0].hands.canted() == 1.0);
+    }
     let eye = raid.snapshot().players[0].eye().y;
     let (sin, cos) = pitch.sin_cos();
     for step in 0..300 {
@@ -1286,6 +1315,21 @@ fn bullets_fall_and_the_slow_ones_more() {
     assert!((slow + 0.259).abs() < 0.01, "{slow}");
     // Ten steps are a sixth of a second.
     assert_eq!((soon, late), (9, 19));
+}
+
+/// It is set for 50 metres for good, however far the scope beside it is set.
+#[test]
+fn a_second_sight_hits_near_and_misses_far_off() {
+    let flight = Flight {
+        speed: 910,
+        slows: 0,
+    };
+    let at = |metres| flies_from(metres, flight, Turn(0), 5, true).0;
+    for near in [5.0, 25.0, 50.0] {
+        assert!(at(near).abs() < 0.03, "{near}: {}", at(near));
+    }
+    assert!((at(300.0) - hits_wall_set(300.0, flight, 0)).abs() < 0.01);
+    assert!(at(300.0) < -0.4);
 }
 
 #[test]

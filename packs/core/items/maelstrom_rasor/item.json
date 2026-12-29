@@ -3,7 +3,7 @@
   "name": "Maelstrom rasor",
   "description": "Clear to the edge, and heavy. People who own one bring it up.",
   "price": 2200,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "maelstrom_rasor.vox",
   "dot": {
     "glass": [16, 16], "light": [255, 40, 26],

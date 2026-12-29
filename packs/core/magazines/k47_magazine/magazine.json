@@ -1,0 +1,10 @@
+{
+  "id": "k47_magazine",
+  "name": "K47 magazine",
+  "description": "Thirty rounds in ribbed steel, bent like a banana. Front end first, then rock it back.",
+  "tags": ["magazine"],
+  "price": 55,
+  "calibres": ["core:7_62x39"],
+  "holds": 30,
+  "part_of": "core:k47"
+}

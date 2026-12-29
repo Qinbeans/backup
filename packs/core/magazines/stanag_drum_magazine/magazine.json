@@ -1,0 +1,11 @@
+{
+  "id": "stanag_drum_magazine",
+  "name": "STANAG drum magazine",
+  "description": "Sixty rounds that go round and round. Two magazines in one, and it feels like three.",
+  "tags": ["magazine"],
+  "price": 560,
+  "calibres": ["core:5_56", "core:300_blk"],
+  "holds": 60,
+  "part_of": "core:mk4",
+  "changes": {"magazine_ms": 1.8, "raise_ms": 1.4}
+}

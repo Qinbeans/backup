@@ -172,6 +172,7 @@ impl Player {
             let surface = self.surface(level);
             let speed = -self.rising;
             events.push(Event::Landed { surface, speed });
+            self.take_the_fall(speed, events);
         }
         self.rising = 0.0;
     }

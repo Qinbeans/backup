@@ -12,7 +12,8 @@ const float AMBIENT = 0.32; // how warm whatever is not alive looks
 const float AIR = 0.09;     // and what is too far away
 
 float speck() {
-    vec2 at = floor(gl_FragCoord.xy) + vec2(grain * 61.7, grain * 113.3);
+    // As coarse as it would be in a picture of 240 lines, however fine this one is.
+    vec2 at = floor(gl_FragCoord.xy / max(floor(pixels.y / 240.0), 1.0)) + vec2(grain * 61.7, grain * 113.3);
     return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
 }
 

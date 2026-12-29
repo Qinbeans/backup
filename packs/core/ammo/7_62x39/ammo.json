@@ -1,0 +1,18 @@
+{
+  "_": "After the 57-N-231, 7.9 grams with a mild steel core. Speeds are those from a barrel of 415 mm.",
+  "id": "7_62x39",
+  "name": "7.62x39 ball",
+  "description": "Made by the billion. Hits harder than 5.56, kicks harder, and drops sooner.",
+  "tags": ["ammo"],
+  "price": 110,
+  "calibre": "core:7_62x39",
+  "pellets": 1,
+  "damage": 64,
+  "penetration": 29,
+  "speed": 718,
+  "slows": 11.8,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.35,
+  "stack": 40
+}

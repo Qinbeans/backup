@@ -39,7 +39,11 @@ const MADE: [Made; MOST_PLAYERS - 1] = [
         guns: [
             (
                 "smg9",
-                &[("left", "shurfire_torch"), ("right", "lazer_box")],
+                &[
+                    ("left", "shurfire_torch"),
+                    ("right", "lazer_box"),
+                    ("canted", "side_eye"),
+                ],
             ),
             PISTOL,
         ],

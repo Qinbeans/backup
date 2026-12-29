@@ -8,6 +8,7 @@ pub mod maps;
 pub mod models;
 pub mod outfit;
 pub mod pack;
+pub mod papers;
 pub mod placeholders;
 pub mod recipes;
 pub mod traders;

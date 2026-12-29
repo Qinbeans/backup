@@ -2,6 +2,7 @@
 
 mod behind;
 mod distant;
+mod eyes;
 mod flames;
 mod injuries;
 mod pose;
@@ -14,11 +15,12 @@ use anyhow::Result;
 use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Region;
+use backup_sim::level::Level;
 use backup_sim::protocol::Did;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
-use super::body::{Body, Dress, Front};
+use super::body::{Body, Dress, Front, Stance};
 use super::hands::arms::look;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
@@ -32,6 +34,7 @@ use crate::content::pack::Npc;
 use crate::utils::rotation::Rotation;
 pub use behind::Behind;
 pub use distant::Distant;
+use eyes::Eyes;
 pub use flames::Flames;
 pub use splashes::Splashes;
 
@@ -55,6 +58,8 @@ pub struct Creature {
     /// What fire comes out of: the piece that it is on, and where, in voxels of the whole. And
     /// where that was when it was last shown, in metres.
     nozzle: Option<(usize, Vec3)>,
+    /// If they glow.
+    eyes: Option<Eyes>,
     /// If it shoots with something that is a part of its model.
     flash: Option<Flash>,
     nozzle_at: Cell<Option<Vec3>>,
@@ -121,10 +126,12 @@ impl Creature {
         let nozzle = body.shape.point("nozzle");
         let nozzle = nozzle.zip(body.shape.piece_with("nozzle"));
         let is_own = nozzle.is_some() && npc.shoots() && muzzle.is_none();
+        let eyes = Eyes::new(&name, &body.shape, camera, shader, manager)?;
         let covers = npc.covers()?.into_iter();
         Ok(Self {
             nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             nozzle_at: Cell::new(None),
+            eyes,
             flash: is_own.then(flash).transpose()?,
             covers: covers.map(|(region, part)| (region, part.into())).collect(),
             body,
@@ -186,7 +193,46 @@ impl Creature {
         if let Some(muzzle) = &self.muzzle {
             muzzle.flash.hide();
         }
+        if let Some(eyes) = &self.eyes {
+            eyes.hide();
+        }
         self.body.hide();
+    }
+
+    /// How it stands `part` of the way from one step to the next. `time` is in seconds.
+    fn stance(&self, before: &Enemy, now: &Enemy, part: f32, time: f32) -> Stance {
+        let at = before.feet().lerp(now.feet(), part);
+        let turned = now.facing.0.wrapping_sub(before.facing.0) as i16;
+        let facing = f32::from(before.facing.0) + f32::from(turned) * part;
+        // The rules count to the right, and turning around y goes to the left.
+        let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
+        let (clip, seconds) = pose::of(now, self.has_struck, part, time);
+        // That it has them was checked when it was loaded.
+        let mut moved = self.body.moved(clip, seconds);
+        injuries::show(&self.body.shape, now, &mut moved);
+        self.body.stance(&moved, at, facing)
+    }
+
+    /// Show the eyes, if they glow, also where the fog hides the rest of it. `field` is how much one
+    /// sees from the top to the bottom, in degrees.
+    pub fn glow(
+        &self,
+        [before, now]: [&Enemy; 2],
+        [part, time]: [f32; 2],
+        level: &Level,
+        eye: Vec3,
+        (field, sees): (f32, Sees),
+    ) {
+        let Some(eyes) = &self.eyes else { return };
+        // They are bright, but not warm.
+        if now.is_dead() || sees == Sees::Heat {
+            return eyes.hide();
+        }
+        let stance = self.stance(before, now, part, time);
+        let placed = eyes
+            .spots
+            .map(|(piece, at)| self.body.put(&stance, piece, at));
+        eyes.show(placed, level, eye, field);
     }
 
     /// Show it `part` of the way from one step to the next. `time` is in seconds.
@@ -199,16 +245,7 @@ impl Creature {
         eye: Vec3,
         (lights, sees): (&Lights, Sees),
     ) {
-        let at = before.feet().lerp(now.feet(), part);
-        let turned = now.facing.0.wrapping_sub(before.facing.0) as i16;
-        let facing = f32::from(before.facing.0) + f32::from(turned) * part;
-        // The rules count to the right, and turning around y goes to the left.
-        let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
-        let (clip, seconds) = pose::of(now, self.has_struck, part, time);
-        // That it has them was checked when it was loaded.
-        let mut moved = self.body.moved(clip, seconds);
-        injuries::show(&self.body.shape, now, &mut moved);
-        let stance = self.body.stance(&moved, at, facing);
+        let stance = self.stance(before, now, part, time);
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
             let covers = self.covers.iter().find(|(_, part)| part == name);

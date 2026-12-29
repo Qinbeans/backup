@@ -22,7 +22,7 @@
     "choke": ["core:choke_artist", "core:loose_cannon", "core:silentco_salvage"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box", "core:peck_15"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "parts": {
     "core:red_dot": {"needs": [["core:eww_rail", "core:aimless_rail"]]},

@@ -29,6 +29,7 @@ const TALKS: &str = "0.6.0-rc1";
 
 type Browser = dyn Fn(&str) -> Result<()> + Send + Sync;
 type Changed = dyn Fn(&View) + Send + Sync;
+type Share = dyn Fn() -> Option<PathBuf> + Send + Sync;
 
 /// What is outside. Tests have something else there.
 pub struct Doors {
@@ -36,8 +37,8 @@ pub struct Doors {
     pub browser: Box<Browser>,
     /// Is told what to show, whenever that is something else.
     pub changed: Box<Changed>,
-    /// The folder of what the player owns. It is only read.
-    pub share: Option<PathBuf>,
+    /// The folder of what the player owns. It is only read, and a game may move it.
+    pub share: Box<Share>,
 }
 
 struct State {
@@ -327,7 +328,7 @@ impl Desk {
         let provider = Provider::find(&online.issuer, &online.client_id)?;
         let proof = provider.sign_in(&PORTS, &self.doors.browser, &self.cancel)?;
         // The account that the game has made for itself, before there was signing in.
-        let share = self.doors.share.as_ref();
+        let share = (self.doors.share)();
         let old = share
             .and_then(|share| account::Known::read(&share.join(account::FILE), &online.server));
         let signed = server.sign_in(&SignIn {

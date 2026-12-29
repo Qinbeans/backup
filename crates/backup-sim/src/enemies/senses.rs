@@ -44,7 +44,7 @@ impl Enemy {
             && (self.kind.sees_in_dark
                 || away <= bright * around.night.sees()
                 || around.night.shows(around.level, whom))
-            && around.level.is_seen(self.eye(), whom.eye)
+            && around.level.is_seen_by_enemies(self.eye(), whom.eye)
     }
 
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from

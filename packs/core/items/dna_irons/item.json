@@ -3,6 +3,6 @@
   "name": "DNA irons",
   "description": "They fold. Sold for rifles that come without any.",
   "price": 90,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "dna_irons.rig.json"
 }

@@ -1,0 +1,15 @@
+{
+  "model": "algae_trigger.vox",
+  "size": [
+    4,
+    6,
+    13
+  ],
+  "points": {
+    "trigger": [
+      2.0,
+      3.0,
+      11.0
+    ]
+  }
+}

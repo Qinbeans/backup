@@ -1,6 +1,7 @@
 //! The PS1 look: wobble, swim, fog, and 15-bit colour.
 
 mod close;
+mod clouds;
 mod picture;
 mod screen;
 
@@ -9,6 +10,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
 pub use close::CloseShader;
+pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
 
@@ -62,16 +64,16 @@ pub struct WorldShader {
     other_color: i32,
     other_reach: i32,
     told: Told,
+    clouds: Clouds,
 }
 
 impl WorldShader {
     /// Needs a window, as everything on the graphics card does.
     pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(
-            Some(include_str!("world.vert")),
-            Some(&whole(include_str!("world.frag"))),
-        )
-        .context("the world shader did not compile")?;
+        let fragment = with_clouds(&whole(include_str!("world.frag")));
+        let shader =
+            beam::load_shader_from_memory(Some(include_str!("world.vert")), Some(&fragment))
+                .context("the world shader did not compile")?;
         Ok(Self {
             screen: shader.get_location("screen"),
             wobble: shader.get_location("wobble"),
@@ -97,8 +99,14 @@ impl WorldShader {
             other_color: shader.get_location("otherColor"),
             other_reach: shader.get_location("otherReach"),
             told: Told::of(&shader),
+            clouds: Clouds::of(&shader),
             shader,
         })
+    }
+
+    /// Have clouds lie there, as they are seen from a place. They stay so, and none is none.
+    pub fn clouds(&self, clouds: Option<CloudsAt>, from: Vec3) {
+        self.clouds.set(&self.shader, clouds, from);
     }
 
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.

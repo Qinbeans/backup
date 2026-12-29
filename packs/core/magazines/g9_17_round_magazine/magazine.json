@@ -1,0 +1,10 @@
+{
+  "id": "g9_17_round_magazine",
+  "name": "G9 17-round magazine",
+  "description": "Two more than fit in the grip. The end looks out below, and nobody minds.",
+  "tags": ["magazine"],
+  "price": 75,
+  "calibres": ["core:9mm"],
+  "holds": 17,
+  "part_of": "core:g9"
+}

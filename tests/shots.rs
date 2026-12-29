@@ -47,6 +47,8 @@ fn how_many_kill_an_enemy() {
     let ids = [
         "bandit_a",
         "raider_a",
+        "raider_c",
+        "elite_raider_mk7",
         "worker_a",
         "crawler",
         "welder",
@@ -54,14 +56,18 @@ fn how_many_kill_an_enemy() {
         "gunner_a",
     ];
     println!(
-        "{:10} {:>18} {:>18} {:>18}",
+        "{:23} {:>13} {:>18} {:>18}",
         "", "chest", "whole body", "legs"
     );
     for id in ids {
-        for (name, round) in [("9 mm", (40, 20)), ("5.56", (50, 29))] {
+        for (name, round) in [
+            ("9 mm", (40, 20)),
+            ("5.56", (50, 29)),
+            ("6.8 hybrid", (78, 44)),
+        ] {
             let [chest, body, legs] =
                 [[0.68, 0.3], [0.55, 0.9], [0.22, 0.3]].map(|at| shots(id, round, at));
-            println!("{id:10} {name} {chest:13.2} {body:18.2} {legs:18.2}");
+            println!("{id:12} {name:10} {chest:13.2} {body:18.2} {legs:18.2}");
         }
     }
 }

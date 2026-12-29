@@ -22,6 +22,8 @@ uniform float otherReach; // how far it is to the wall that it shines on
 
 out vec4 color;
 
+// Here comes what is in clouds.glsl.
+
 // A bright middle in a wider, fainter ring. Walls are too large to do this at their corners.
 vec3 cone(vec3 at, vec3 points, vec3 bright) {
     vec3 way = place - at;
@@ -65,11 +67,12 @@ void main() {
     }
     vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * fire + own * glow + paint * torches();
     if (colDiffuse.a < 0.99) lit = (0.6 + 0.4 * light.rgb) * colDiffuse.rgb * 2.0; // it shines by itself
-    lit = min(lit, vec3(1.0));
+    lit = min(lit * shaded(), vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
     // It lies low, and what is near by is seen through it.
     float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
+    if (colDiffuse.a < 0.96) fog = 0.0; // it shines through all of it
     if (thermal > 0.0) {
         // Everything is about as warm as the air, and only a little warmer where fire is.
         vec3 side = normalize(cross(dFdx(place), dFdy(place)));
@@ -77,9 +80,10 @@ void main() {
         much += grey(glow + plain * fire) * 0.4;
         // What shines by itself is hot, and bodies are drawn as if they did.
         if (colDiffuse.a < 0.99) much = colDiffuse.r * (0.88 + 0.12 * abs(side.y));
-        color = vec4(warm(mix(much, AIR, fog)), 1.0);
+        color = vec4(warm(mix(much, AIR, max(fog, hiddenByClouds()))), 1.0);
         return;
     }
-    vec3 seen = mix(lit, fogColor, fog);
-    color = vec4(gain > 0.0 ? amplified(seen) : seen, 1.0);
+    lit = mix(lit, fogColor * shaded(), fog);
+    lit = behindClouds(lit, fogColor, fogRange, colDiffuse.a < 0.99 ? 1.0 : 0.0);
+    color = vec4(gain > 0.0 ? amplified(lit) : lit, 1.0);
 }

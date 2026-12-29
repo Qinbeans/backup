@@ -1,0 +1,8 @@
+{
+  "id": "xrc_trigger",
+  "name": "XRC trigger",
+  "description": "Two stages, and light enough. Triggers of an AR-15 do not go in.",
+  "price": 110,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:xrc", "piece": "trigger"}
+}

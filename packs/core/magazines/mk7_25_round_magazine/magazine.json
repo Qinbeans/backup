@@ -1,0 +1,11 @@
+{
+  "id": "mk7_25_round_magazine",
+  "name": "Mk7 25-round magazine",
+  "description": "Five more rounds of the thick ones. Your shoulder will count them.",
+  "tags": ["magazine"],
+  "price": 150,
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
+  "holds": 25,
+  "part_of": "core:mk7",
+  "changes": {"magazine_ms": 1.15, "raise_ms": 1.1}
+}

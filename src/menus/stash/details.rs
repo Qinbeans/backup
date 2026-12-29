@@ -9,7 +9,8 @@ use backup_sim::stash::{Grid, Id, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Item, Level, Magazine, POINT, Region, SIDES, Weapon, calibre_name,
+    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
+    calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -247,13 +248,15 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let weapon = Weapon::load(gun.folder)?;
     let fitted = gun.items()?;
     let rules = weapon.rules(&fitted)?;
-    let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
-    let degrees = |steps: u16| Turn::degrees(steps.into());
-
     let magazine = match rules.loading {
         Loading::Shells { .. } => Some(rules.magazine),
         Loading::Magazines { .. } => locker.magazine_in(id)?,
     };
+    // A large one is in the way.
+    let rules = rules.holding(magazine);
+    let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
+    let degrees = |steps: u16| Turn::degrees(steps.into());
+
     // What is in it now, or else what it usually fires.
     let loaded = magazine.map_or(rules.magazine.round, |magazine| magazine.round);
     let round = rules.round(loaded);
@@ -273,17 +276,17 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
             },
             format!("{:.1} s a shell", seconds(each)),
         ),
-        Loading::Magazines {
-            out,
-            back_in,
-            slide_forward,
-        } => (
+        Loading::Magazines { slide_forward, .. } => (
             // And with a bolt, for that.
             match rules.has_bolt() {
                 true => rules.between_shots.max(slide_forward),
                 false => rules.between_shots,
             },
-            format!("{:.1} s", seconds(out + back_in + slide_forward)),
+            {
+                // One like it comes out, and one like it goes in.
+                let [out, back_in] = rules.by_hand([magazine; 2]);
+                format!("{:.1} s", seconds(out + back_in + slide_forward))
+            },
         ),
     };
     let rate = 60.0 / seconds(each.max(1));
@@ -300,7 +303,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         rate / RATE,
         along(HANDLING, ready),
         1.0 - kick / KICK,
-        f32::from(holds.unwrap_or(0)) / CAPACITY,
+        (f32::from(holds.unwrap_or(0)) / CAPACITY).min(1.0),
     ];
     let mut numbers = vec![
         number("Damage", damage(round.pellets, round.damage)),
@@ -319,7 +322,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         let rate = 60.0 / seconds(again.between_shots.max(1));
         numbers.push(number("Held on semi", format!("{rate:.0} a min")));
     }
-    if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+    if let Some(dot) = first_dot(&fitted) {
         let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
         numbers.push(number(what, value));
@@ -381,6 +384,15 @@ fn shape_of_round(ammo: &Ammo) -> Shape {
 fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> {
     let ammo = Ammo::load(round)?;
     let mut numbers = vec![number("Rounds", format!("{count} of {}", magazine.holds))];
+    let Handled {
+        magazine_ms,
+        raise_ms,
+    } = magazine.changes;
+    // Only what is different from the gun as it comes.
+    let handled = [("Changing", magazine_ms), ("Aiming", raise_ms)];
+    for (name, by) in handled.into_iter().filter(|(_, by)| *by != 1.0) {
+        numbers.push(number(name, format!("{:+.0}%", (by - 1.0) * 100.0)));
+    }
     let is_loaded = count > 0;
     if is_loaded {
         numbers.extend(of_round(&ammo));
@@ -563,6 +575,15 @@ fn plain(item: Item) -> Result<Details> {
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
     }
+    if let Some(magnifier) = item.magnifier {
+        numbers.push(number("Magnifies", format!("{}x", magnifier.zoom)));
+        // Only while it is not aside.
+        numbers.extend(changed(&Changes {
+            raise_ms: magnifier.raise_ms * item.changes.raise_ms,
+            aimed: magnifier.aimed,
+            ..Changes::default()
+        }));
+    }
     if let Some(again) = item.again {
         numbers.extend(held(again));
     }
@@ -604,7 +625,12 @@ fn plain(item: Item) -> Result<Details> {
             format!("{flat:.0} x as wide as high"),
         ));
     }
-    numbers.extend(changed(&item.changes));
+    let aside = item.magnifier.map(|_| "To aim, aside");
+    let own = changed(&item.changes).map(|own| Number {
+        what: aside.filter(|_| own.what == "To aim").unwrap_or(own.what),
+        ..own
+    });
+    numbers.extend(own);
     Ok(Details {
         name: item.name,
         shape: None,

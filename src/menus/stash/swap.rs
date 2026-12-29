@@ -5,17 +5,18 @@ use std::collections::BTreeSet;
 
 use backup_sim::STEP_RATE;
 use backup_sim::player::Weapon;
-use backup_sim::stash::{Catalogue, Id, Stash};
+use backup_sim::stash::{Catalogue, Id, Item, Stash};
 
 use crate::loot::Deed;
+use crate::storage::stash::magazine;
 
 /// What becomes of the magazine in one gun.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Change {
     pub gun: Id,
     /// One comes out, and one goes in.
-    pub out: bool,
-    pub back_in: bool,
+    pub out: Option<Item>,
+    pub back_in: Option<Item>,
 }
 
 /// Something that is heard on the way, from one of the guns.
@@ -54,18 +55,22 @@ impl Swap {
     ) -> Option<Self> {
         let mut after = stash.clone();
         deed.carry_out(unknown, &mut after, catalogue).ok()?;
-        let inside = |stash: &Stash, gun| stash.magazine_in(gun, catalogue).map(|(id, _)| id);
+        let inside = |stash: &Stash, gun| {
+            let inside = stash.magazine_in(gun, catalogue);
+            inside.map(|(id, item)| (id, item.clone()))
+        };
         let changes = stash.things().filter_map(|(gun, _)| {
             let (before, now) = (inside(stash, gun), inside(&after, gun));
-            (before != now).then_some(Change {
+            let id = |inside: &Option<(Id, Item)>| inside.as_ref().map(|(id, _)| *id);
+            (id(&before) != id(&now)).then_some(Change {
                 gun,
-                out: before.is_some(),
-                back_in: now.is_some(),
+                out: before.map(|(_, item)| item),
+                back_in: now.map(|(_, item)| item),
             })
         });
         let mut changes: Vec<_> = changes.collect();
         // One that goes from a gun to another has to come out first.
-        changes.sort_by_key(|change| change.back_in);
+        changes.sort_by_key(|change| change.back_in.is_some());
         (!changes.is_empty()).then_some(Self {
             deed,
             changes,
@@ -84,11 +89,15 @@ impl Swap {
     pub fn takes(&mut self, guns: &[Weapon]) {
         let mut ends = 0.0;
         for (change, gun) in self.changes.iter().zip(guns) {
-            let [out, back_in] = gun.by_hand();
+            let known = [&change.out, &change.back_in].map(|item| {
+                let known = item.as_ref().map(magazine).transpose();
+                known.ok().flatten().flatten()
+            });
+            let [out, back_in] = gun.by_hand(known);
             let gun = change.gun;
             let stages = [
-                (change.out, out, "magazine_out"),
-                (change.back_in, back_in, "magazine_in"),
+                (change.out.is_some(), out, "magazine_out"),
+                (change.back_in.is_some(), back_in, "magazine_in"),
             ];
             for (_, steps, sound) in stages.into_iter().filter(|(is_done, ..)| *is_done) {
                 ends += f32::from(steps) / STEP_RATE as f32;

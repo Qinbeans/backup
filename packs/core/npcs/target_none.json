@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "Nothing stops anything.",
+  "id": "target_none",
+  "name": "Bare",
+  "wears": []
+}

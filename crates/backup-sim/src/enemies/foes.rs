@@ -16,6 +16,7 @@ pub enum Faction {
     Bandits,
     Raiders,
     Hunters,
+    Solenya,
 }
 
 /// Whom one enemy is after.
@@ -226,7 +227,12 @@ impl Enemy {
     fn is_committed(&self) -> bool {
         matches!(
             self.mood,
-            Mood::WindingUp | Mood::Spraying | Mood::Bracing | Mood::Charging | Mood::Dazed
+            Mood::WindingUp
+                | Mood::Spraying
+                | Mood::Bracing
+                | Mood::Charging
+                | Mood::Dazed
+                | Mood::Lobbing
         )
     }
 
@@ -385,6 +391,7 @@ wire!(
         Bandits,
         Raiders,
         Hunters,
+        Solenya,
     }
 );
 wire!(enum Foe { Player(who), Enemy { who, before } });

@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "Plates in front and behind, and nothing on the head.",
+  "id": "target_iii_plus",
+  "name": "III+",
+  "wears": [{"item": "core:plate_carrier", "part": "plate_carrier", "loot": 0, "fitted": {"front": "core:level_iii_plus_plate", "back": "core:level_iii_plus_plate"}}]
+}

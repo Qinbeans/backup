@@ -2,6 +2,7 @@
 
 mod alone;
 mod doubling;
+mod lying;
 
 use std::collections::{BTreeMap, BTreeSet};
 

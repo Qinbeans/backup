@@ -3,7 +3,7 @@
 use super::{Attack, Enemy, Foe, Friends, Night, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
-use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
+use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
 use crate::party::MOST_PLAYERS;
 use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
@@ -44,11 +44,11 @@ pub(super) const SHAKEN: u16 = 100;
 const DAZES: f32 = 0.5;
 /// How many of a hundred blows miss, by how many arms are broken, and how much is left of those
 /// that land, in percent.
-const FUMBLES: [u32; 3] = [0, 15, 40];
+pub(super) const FUMBLES: [u32; 3] = [0, 15, 40];
 const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
-const LUNGES: f32 = 0.35;
+pub(super) const LUNGES: f32 = 0.35;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
 /// What tells its choices from its other chances.
@@ -81,6 +81,8 @@ pub enum Mood {
     /// Looks for somebody from where it stands, and comes nearer quietly.
     Searching,
     Stalking,
+    /// Has just let a shell fly.
+    Lobbing,
 }
 
 /// Where it is and what time it is.
@@ -118,6 +120,14 @@ pub(crate) struct Blow {
     pub how: Harm,
 }
 
+/// So many blocks one gets down from a rock at once, if there is no other way.
+const DROPS: i32 = 7;
+
+/// Whether somebody who goes from one place to another would fall there, and stands before that.
+pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
+    body.ground(level, to).is_none() && body.ground(level, from).is_some()
+}
+
 impl Enemy {
     pub(super) fn become_(&mut self, mood: Mood) {
         self.mood = mood;
@@ -135,6 +145,8 @@ impl Enemy {
         let trembles = TREMBLES[self.broken_arms()];
         self.injuries
             .step(if self.heaves() { 100 } else { 0 }, trembles);
+        // It comes down whatever has become of whoever let it fly.
+        self.shell_flies(around, events);
         if self.is_dead() {
             return None;
         }
@@ -318,7 +330,7 @@ impl Enemy {
                 }
             }
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Dead => {}
+            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
         }
         None
     }
@@ -446,14 +458,14 @@ impl Enemy {
     }
 
     /// Of a dead one it does not matter.
-    fn broken_arms(&self) -> usize {
+    pub(super) fn broken_arms(&self) -> usize {
         match self.is_dead() {
             true => 0,
             false => self.health.broken(Limb::ARMS),
         }
     }
 
-    fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
+    pub(super) fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
         // A flame is as hot from a broken arm.
         let left = match how {
             Harm::Blow => WEAKENS[self.broken_arms()],
@@ -561,9 +573,20 @@ impl Enemy {
     pub(super) fn walk(&mut self, around: &Around, step: Vec3, stride: f32, events: &mut Events) {
         let before = self.position;
         let body = self.kind.body;
-        for axis in [0, 2] {
-            (self.position, _) = body.stride(around.level, self.position, axis, step[axis]);
-        }
+        let along = |axes: &[usize]| {
+            let stride = |at, &axis: &usize| body.stride(around.level, at, axis, step[axis]).0;
+            axes.iter().fold(before, stride)
+        };
+        // Down a slope the way can lead past a corner that is too deep. Along an edge it goes on.
+        let mut ways = [&[0, 2][..], &[0], &[2]].into_iter().map(along);
+        // Whoever has come to a rock that no way leads to has to get down from it.
+        let drops = |to: Vec3| {
+            let mut down = (1..=DROPS).map(|n| to - Vec3::new(0.0, n as f32 * BLOCK_SIZE, 0.0));
+            down.any(|at| body.is_held(around.level, at))
+                && around.paths.stands(before, BLOCK_SIZE * 2.0).is_none()
+        };
+        let there = ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || drops(*to));
+        self.position = there.unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;
@@ -631,5 +654,6 @@ wire!(
         Dazed,
         Searching,
         Stalking,
+        Lobbing,
     }
 );

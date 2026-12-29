@@ -97,6 +97,8 @@ pub fn loadout(damage: u16) -> Loadout {
         holds: 30,
         rounds: 30,
         round: 0,
+        change: 100,
+        raise: 100,
         id: None,
     };
     let round = Round {
@@ -136,6 +138,8 @@ pub fn loadout(damage: u16) -> Loadout {
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
+        magnifier: None,
         grams: 900,
         check: 60,
         settings: 1,
@@ -186,6 +190,8 @@ const QUIET: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    canted: false,
+    magnifier: false,
     turn: 0,
     elevate: 0,
     fold: false,

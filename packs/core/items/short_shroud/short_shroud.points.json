@@ -6,6 +6,11 @@
     29
   ],
   "points": {
+    "canted_front": [
+      8.0,
+      24.0,
+      29.0
+    ],
     "handguard": [
       8.0,
       0.0,

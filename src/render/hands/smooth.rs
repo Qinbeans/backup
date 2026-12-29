@@ -2,7 +2,8 @@
 //! are played for every gun, a frame for every step, and what is shown is compared from
 //! frame to frame.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 use backup_sim::STEP;
 use backup_sim::health::{Limb, Medicine};
@@ -16,11 +17,14 @@ use backup_sim::utils::vec3::Vec3;
 use super::arms::grasp::{Grasp, Hand, Pose, Shown};
 use super::arms::{self, COARSE};
 use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
+use super::clear::{BEGINS, is_cut, outside};
 use super::motion::{Belongs, Motion};
-use super::plan::{Plan, VOXEL, tests::each_gun};
+use super::plan::tests::{each_gun, each_of, magnified, with_second_sights};
+use super::plan::{Plan, VOXEL};
 use super::{FIELD_OF_VIEW, Holding, Through, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
+use crate::content::pack::{CANTED, MAGNIFIER};
 
 /// How far a gun may turn in a sixtieth of a second, in degrees, and how far it may move, in
 /// metres. The same goes for each part of it, seen from the gun.
@@ -346,10 +350,17 @@ fn kit(gun: &kit::Gun) -> Kit {
             ("core:saba_magazine", "core:00_buck"),
             ("core:stanag_magazine", "core:5_56"),
             ("core:stanag_magazine", "core:300_blk"),
+            ("core:k47_magazine", "core:7_62x39"),
+            ("core:k74_magazine", "core:5_45x39"),
+            ("core:k9_magazine", "core:9x39"),
             ("core:mk7_magazine", "core:6_8_spicy"),
             ("core:mk7_magazine", "core:7_62"),
+            ("core:mk7_magazine", "core:8_6_blk_subsonic"),
             ("core:huntx_magazine", "core:7_62"),
             ("core:huntx_magazine", "core:6_8_spicy"),
+            ("core:shaft_magazine", "core:9x39"),
+            ("core:threadcutter_magazine", "core:9x39"),
+            ("core:thunderstorm_magazine", "core:9x39"),
         ],
         shells: vec!["core:00_buck"],
         armour: Default::default(),
@@ -406,6 +417,8 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
             lowered: hands.lowered(),
             crowded: hands.crowded(),
             aimed: hands.aimed(),
+            canted: hands.canted(),
+            aside: hands.aside(),
             setting: hands.setting(),
             through: Through::default(),
             field: 70.0,
@@ -453,6 +466,115 @@ fn no_part_jumps_from_one_frame_to_the_next() {
             }
         }
     });
+}
+
+/// Going over to a second sight and back is one movement, whatever comes in between.
+#[test]
+fn a_gun_with_a_second_sight_does_not_jump_either() {
+    fn canted(command: &mut Command) {
+        aim(command);
+        command.canted = true;
+    }
+    fn canted_firing(command: &mut Command) {
+        aim(command);
+        command.fire = true;
+    }
+    let played: [&[Then]; 3] = [
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (90, canted_firing),
+            (92, aim),
+            (130, canted),
+            (132, aim),
+            (180, nothing),
+        ],
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (90, reload),
+            (93, aim),
+            (320, nothing),
+            (360, aim),
+            (420, nothing),
+        ],
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (56, nothing),
+            (90, sprint),
+            (130, aim),
+            (200, nothing),
+        ],
+    ];
+    for folder in [
+        "weapons/mk4",
+        "weapons/mk7",
+        "weapons/huntx",
+        "weapons/smg9",
+    ] {
+        let gun = kit::Gun::new(folder).with(CANTED, "items/side_eye");
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
+        for (which, played) in played.into_iter().enumerate() {
+            let frames = play(&gun, &plan, played);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{folder} with a second sight, {which}, step {}", step + 1);
+                compare(&plan, middle, &before.carried, &now.carried, shot, &what);
+            }
+            assert!(
+                frames.iter().any(|frame| frame.now.canted == 1.0),
+                "{folder}"
+            );
+        }
+    }
+}
+
+/// Nor when a magnifier is swung aside and back, with the eye at it or not.
+#[test]
+fn a_gun_with_a_magnifier_does_not_jump_either() {
+    fn swing(command: &mut Command) {
+        command.magnifier = true;
+    }
+    fn swing_aiming(command: &mut Command) {
+        aim(command);
+        swing(command);
+    }
+    let played: [&[Then]; 3] = [
+        &[
+            (10, aim),
+            (70, swing_aiming),
+            (72, aim),
+            (110, swing_aiming),
+            (112, aim),
+            (170, nothing),
+        ],
+        &[(20, swing), (22, reload), (25, nothing), (300, aim)],
+        // It is let go of in the middle.
+        &[(20, swing), (28, sprint), (70, aim), (130, nothing)],
+    ];
+    for folder in ["weapons/mk4", "weapons/mk7", "weapons/smg9"] {
+        let gun = kit::Gun::new(folder).with("sight", "items/eyeotek_holo");
+        let gun = gun.with(MAGNIFIER, "items/eyeotek_g30");
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
+        for (which, played) in played.into_iter().enumerate() {
+            let frames = play(&gun, &plan, played);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{folder} with a magnifier, {which}, step {}", step + 1);
+                compare(&plan, middle, &before.carried, &now.carried, shot, &what);
+            }
+            assert!(
+                frames.iter().any(|f| f.now.aside == 1.0),
+                "{folder} {which}"
+            );
+        }
+    }
 }
 
 /// Heaving and shaking begin, go on and end as smoothly, wherever the gun is.
@@ -618,7 +740,9 @@ fn aiming_does_not_go_by_way_of_the_hip() {
             let (_, played) = PLAYED.into_iter().find(|(n, _)| *n == name).unwrap();
             let frames = play(&gun, &plan, played);
             let start = frames[from - 1].carried.held.by.x;
-            let furthest = start.max(plan.at_eye.x) + 0.02;
+            // With a magnifier it comes up slower, and drifts a little further on the way.
+            let drift = if plan.magnifier.is_some() { 0.03 } else { 0.02 };
+            let furthest = start.max(plan.at_eye.x) + drift;
             for frame in &frames[from..from + 30] {
                 let side = frame.carried.held.by.x;
                 assert!(side < furthest, "{gun:?} {name}: {side} m, from {start} m");
@@ -708,6 +832,100 @@ fn above_the_edge(plan: &Plan, piece: &Piece, placed: Placed) -> f32 {
     above.fold(f32::MIN, f32::max)
 }
 
+/// Nothing of a gun that is in view is nearer to the eye than the picture begins, or one sees into it.
+#[test]
+fn nothing_of_a_second_sight_or_a_magnifier_is_cut_open() {
+    fn canted(command: &mut Command) {
+        aim(command);
+        command.canted = true;
+    }
+    fn swing(command: &mut Command) {
+        command.magnifier = true;
+    }
+    fn swing_aiming(command: &mut Command) {
+        aim(command);
+        swing(command);
+    }
+    fn fire_aiming(command: &mut Command) {
+        aim(command);
+        command.fire = true;
+    }
+    // At the hip and up, to the second sight and back, and all of that once more with the magnifier aside.
+    let played: &[Then] = &[
+        (10, aim),
+        (50, canted),
+        (52, aim),
+        (90, canted),
+        (92, aim),
+        (130, swing_aiming),
+        (132, aim),
+        (170, canted),
+        (172, aim),
+        (210, nothing),
+        (250, aim),
+        (290, canted),
+        (292, aim),
+        (330, swing_aiming),
+        (332, aim),
+        (370, nothing),
+        (410, swing),
+        (412, aim),
+        (450, fire_aiming),
+        (452, aim),
+        (490, canted),
+        (492, fire_aiming),
+        (530, nothing),
+        (570, nothing),
+    ];
+    let mut all = magnified();
+    all.extend(magnified().into_iter().map(|mut gun| {
+        gun.fitted.remove(CANTED);
+        gun
+    }));
+    all.extend(with_second_sights());
+    let wrong = Mutex::new(BTreeMap::new());
+    each_of(&all, |gun| {
+        let plan = Plan::new(&gun).unwrap();
+        let outsides: Vec<_> = plan.parts.iter().map(outside).collect();
+        for frame in play(&gun, &plan, played).iter().step_by(2) {
+            let now = &frame.now;
+            let [hip, eye] = FIELD_OF_VIEW;
+            let half = ((hip + (eye - hip) * now.aimed) / 2.0).to_radians().tan();
+            for (part, cells) in plan.parts.iter().zip(&outsides) {
+                if !part.belongs.is_seen(frame.carried.magazine) {
+                    continue;
+                }
+                let placed = in_hand(
+                    &plan.shape,
+                    frame.carried.held,
+                    frame.carried.placed[part.piece],
+                );
+                for cell in cells {
+                    let at = placed.put(*cell);
+                    let away = -at.z;
+                    if is_cut(at, half, BEGINS) {
+                        let what = format!(
+                            "{} {} {:?} {:?} canted {:.0} aside {:.0} aimed {:.0}",
+                            gun.folder,
+                            part.name,
+                            gun.fitted.get("magnifier"),
+                            gun.fitted.get("scope"),
+                            now.canted * 2.0,
+                            now.aside * 2.0,
+                            now.aimed * 2.0
+                        );
+                        let mut wrong = wrong.lock().unwrap();
+                        let nearest = wrong.entry(what).or_insert(away);
+                        *nearest = nearest.min(away);
+                    }
+                }
+            }
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// Whatever is in front of somebody, and however long the gun is.
 #[test]
 fn no_muzzle_goes_into_a_wall() {
@@ -737,6 +955,8 @@ fn no_muzzle_goes_into_a_wall() {
                 lowered: 0.0,
                 crowded: hands.crowded(),
                 aimed: 0.0,
+                canted: 0.0,
+                aside: 0.0,
                 setting: 0,
                 through: Through::default(),
                 field: 70.0,

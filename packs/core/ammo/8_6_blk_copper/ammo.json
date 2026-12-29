@@ -1,0 +1,18 @@
+{
+  "_": "210 grains of solid copper. Speeds are those from a barrel of 12 inches.",
+  "id": "8_6_blk_copper",
+  "name": "8.6 BLK copper",
+  "description": "The same case with less bullet and twice the speed. Solid copper, and a kick to match.",
+  "tags": ["ammo"],
+  "price": 360,
+  "calibre": "core:8_6_blk",
+  "pellets": 1,
+  "damage": 80,
+  "penetration": 33,
+  "speed": 600,
+  "slows": 8.9,
+  "pattern": 1.0,
+  "recoil": 1.35,
+  "loud": 1.45,
+  "stack": 20
+}

@@ -155,7 +155,7 @@ impl Sheet {
     /// Whoever was saved, or a beginner. A file that cannot be used is put aside. Whoever
     /// `is_online` is somebody else, who at first looks like the one here.
     pub fn open(is_online: bool) -> Self {
-        match paths::owned(is_online) {
+        match paths::whose(is_online) {
             Ok(folder) => {
                 let path = folder.join("character.json");
                 let is_first = is_online && !path.exists();

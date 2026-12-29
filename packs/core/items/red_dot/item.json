@@ -4,7 +4,7 @@
   "name": "Red dot",
   "description": "Small sight with a single dot. Look, and it is there.",
   "price": 380,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "red_dot.vox",
   "dot": {"glass": [8, 10], "light": [255, 40, 24], "sets": [{"moa": 3.25}, {"moa": 3.25, "bright": 0.45}]}
 }
