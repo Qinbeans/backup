@@ -47,6 +47,11 @@ def k9_cover():
     return leaf(smooth_cover(), NOTCH)
 
 
+def second(sight, front):
+    """Where a second sight goes, behind the first one or, with a magnifier there, ahead of it."""
+    return dict(magnifier=(0, sight - 28, 100), canted=(0, sight - 32, 100), canted_front=(0, front - 9, 100))
+
+
 def rail(s, back, front, color):
     s.put(box(4, (back, front), (94, 100)), color)
     return s.put(box(5, (back, front), (99, 100)) & every(4, 2), 0).paint(box(4, (back, front), (98, 99)) & every(4, 2), GROOVE)
@@ -57,7 +62,7 @@ def fib_cover():
     s = rail(shell(POLY, POLY_LIGHT), 10, 84, POLY)
     s.paint((abs(X) > 3) & (Z > 87) & (Z < 89) & (Y > 14) & (Y < 50), POLY_DARK).put(cross(2.4, (-6.4, 6.4), 7, 88), STEEL_EDGE)
     open_port(s).wear([POLY], POLY_LIGHT, 0.08, 75)
-    return leaf(s, NOTCH), dict(cover=COVER, sight=(0, 48, 100))
+    return leaf(s, NOTCH), dict(cover=COVER, sight=(0, 56, 100), **second(56, 84))
 
 
 def hinged(back, front, pin, notch):
@@ -74,12 +79,12 @@ def hinged(back, front, pin, notch):
 
 
 def hind_leg_cover():
-    return hinged(6, 106, 104, NOTCH + 8), dict(cover=COVER, sight=(0, 52, 100))
+    return hinged(6, 106, 104, NOTCH + 8), dict(cover=COVER, sight=(0, 52, 100), **second(52, 104))
 
 
 def hind_leg_u_cover():
     """The same on the hinge that the short one has anyway, further back and with a rail as short as the gun."""
-    return hinged(6, 92, 101, 86), dict(cover=COVER, sight=(0, 50, 100))
+    return hinged(6, 92, 101, 86), dict(cover=COVER, sight=(0, 50, 100), **second(50, 92))
 
 
 OWN = {"k47": k47_cover, "k74": k74_cover, "k74u": k74u_cover, "k9": k9_cover}

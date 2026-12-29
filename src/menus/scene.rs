@@ -442,9 +442,6 @@ impl Menu {
         let stat = Stat::ALL.get(self.pages.selected()).copied();
         let character = self.stage.character();
         self.points.at(stat.filter(|_| is_character), &character);
-        let Locker {
-            stash, catalogue, ..
-        } = &mut self.locker;
         match self.pages.screen() {
             Screen::Lounge(_, map) => {
                 let stats = self.stage.character().stats();
@@ -466,7 +463,7 @@ impl Menu {
                 return Vec::new();
             }
             Screen::Stash => {
-                if self.drag.update(input, stash, catalogue, delta) {
+                if self.drag.go_on(input, &mut self.locker, delta) {
                     self.locker.save();
                     let online = self.stage.online();
                     online.moved(&self.locker, &self.stage.character());
@@ -498,7 +495,7 @@ impl Menu {
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
-                if self.drag.inspected.is_some() {
+                if self.drag.covers_all() {
                     self.pages.say(vec!["Esc goes back".into()]);
                     return words.unwrap_or_default();
                 }
@@ -506,7 +503,13 @@ impl Menu {
                 let money = format!("{} {MONEY}", self.locker.money);
                 words.push(Words::plain(&money, MONEY_AT));
                 if let Some(view) = &mut self.view {
-                    view.show_details(&self.locker, &self.drag, input.width, &mut words);
+                    view.show_details(
+                        &self.locker,
+                        &self.drag,
+                        input.pointer,
+                        input.width,
+                        &mut words,
+                    );
                 }
                 return words;
             }

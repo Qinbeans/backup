@@ -21,6 +21,8 @@
   "check_ms": 1500,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.24, "raise_ms": 250, "draw_ms": 580, "stow_ms": 420},
   "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "cover": ["core:k74u_cover", "core:hind_leg_u_cover"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie"],
     "muzzle": ["core:k74u_booster", "core:jaymack_brake_k74", "core:woolverine_can"],
@@ -30,7 +32,7 @@
     "trigger": ["core:k47_trigger"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "cover": "core:k74u_cover",

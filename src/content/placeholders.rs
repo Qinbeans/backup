@@ -753,6 +753,60 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:leaning_tower",
+        name: "Leaning tower",
+        short: "Lean",
+        grams: 75,
+        color: [51, 53, 47],
+        model: Some("items/leaning_tower"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:crooked_stub",
+        name: "Crooked stub",
+        short: "Stub",
+        grams: 55,
+        color: [106, 90, 74],
+        model: Some("items/crooked_stub"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:side_eye",
+        name: "Side eye",
+        short: "Side",
+        grams: 85,
+        color: [42, 43, 45],
+        model: Some("items/side_eye"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:eyeotek_g30",
+        name: "Eyeotek G30",
+        short: "G30",
+        grams: 320,
+        color: [48, 50, 52],
+        model: Some("items/eyeotek_g30"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:apollo_micro_d3x",
+        name: "Apollo Micro-D3X",
+        short: "D3X",
+        grams: 240,
+        color: [42, 43, 45],
+        model: Some("items/apollo_micro_d3x"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plan_b_irons",
+        name: "Plan B irons",
+        short: "PlnB",
+        grams: 80,
+        color: [42, 43, 45],
+        model: Some("items/plan_b_irons"),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:shurfire_torch",
         name: "Shurfire torch",
         short: "Trch",
@@ -1959,19 +2013,19 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 14,
-                "placeholder:mk4" | "placeholder:mk16" => 14,
-                "placeholder:hyna" | "placeholder:canis" => 14,
-                "placeholder:mk7" => 14,
-                "placeholder:huntx" => 13,
-                "placeholder:k47" => 14,
-                "placeholder:k74" => 13,
-                "placeholder:k74u" => 11,
-                "placeholder:k9" => 12,
-                "placeholder:shaft" | "placeholder:threadcutter" => 9,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:hyna" | "placeholder:canis" => 16,
+                "placeholder:mk7" => 16,
+                "placeholder:huntx" => 15,
+                "placeholder:k47" => 16,
+                "placeholder:k74" => 15,
+                "placeholder:k74u" => 13,
+                "placeholder:k9" => 14,
+                "placeholder:shaft" | "placeholder:threadcutter" => 11,
                 "placeholder:thunderstorm" => 3,
-                "placeholder:jukebox" => 11,
-                "placeholder:xrc" => 12,
+                "placeholder:jukebox" => 13,
+                "placeholder:xrc" => 14,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

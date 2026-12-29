@@ -1,0 +1,1 @@
+{"name": "Eyeotek G30", "parts": [{"name": "mount", "model": "eyeotek_g30.vox#0", "joint": [12.0, 18.0, -89.0], "attach": [0.0, 0.0, 0.0], "points": {"magnifier": [12.0, 18.0, 3.0], "hinge": [2.5, 18.0, 8.0]}}, {"name": "hinge", "model": "eyeotek_g30.vox#1", "joint": [1.5, 38.0, 2.0], "attach": [2.5, 18.0, 8.0], "parent": "mount", "points": {"aim_magnifier": [11.0, 0.0, 17.0]}}]}

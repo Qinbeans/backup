@@ -116,7 +116,7 @@ fn every_player_matters() {
 fn a_party_is_the_same_in_every_build() {
     let commands = commands(4, 1, 3000);
     let (_, sum, _) = play(4, 1, &commands);
-    assert_eq!(sum, 11_764_130_743_829_867_864);
+    assert_eq!(sum, 8_981_522_250_643_994_791);
 }
 
 /// Alone it does not matter which way a step is asked for.

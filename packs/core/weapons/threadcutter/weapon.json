@@ -11,7 +11,9 @@
   "recoil": {"up": 1.15, "side": 0.35, "recover_ms": 130, "jump": 4.5, "push": 0.02},
   "spread": {"hip": 3.0, "aimed": 0.08},
   "handling": {"held": [0.121, -0.176, -0.37], "eye": 0.33, "raise_ms": 310, "draw_ms": 720, "stow_ms": 500},
-  "places": {"stock": ["core:birch_stock", "core:alloy_stock"]},
+  "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],"stock": ["core:birch_stock", "core:alloy_stock"]},
   "comes_with": {"scope": "core:psst_scope", "handguard": "core:quiet_handguard", "stock": "core:birch_stock"},
   "needs": ["handguard", "stock"]
 }

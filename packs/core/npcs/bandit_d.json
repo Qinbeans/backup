@@ -4,7 +4,7 @@
   "name": "Bandit",
   "experience": 55,
   "faction": "bandits",
-  "model": "bandit/bandit.rig.json",
+  "model": "bandit_rifle/bandit_rifle.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
   "tint": [0.9, 1.0, 0.72],

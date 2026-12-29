@@ -86,6 +86,8 @@ impl Effects {
                 | Stage::Count
                 | Stage::Chamber
                 | Stage::Adjust
+                | Stage::Cant
+                | Stage::Swing
                 | Stage::Fold
                 | Stage::Strike => {}
             },

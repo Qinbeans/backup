@@ -1,0 +1,12 @@
+{
+  "id": "apollo_micro_d3x",
+  "name": "Apollo Micro-D3X",
+  "description": "Half a magnifier for half the money. Quick, and like looking through a keyring.",
+  "price": 340,
+  "tags": ["attachment"],
+  "model": "apollo_micro_d3x.rig.json",
+  "magnifier": {"zoom": 3, "view": 0.78, "raise_ms": 1.09, "aimed": 0.82},
+  "needs": [["tall_dot"]],
+  "not_with": ["core:plan_b_irons"],
+  "changes": {"raise_ms": 1.02}
+}

@@ -3,7 +3,7 @@
   "name": "Kobold dot",
   "description": "A window under a small roof, on an arm of its own. Made for guns that have no rail on top.",
   "price": 420,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "kobold_dot.vox",
   "dot": {"glass": [8, 10], "light": [255, 44, 24], "sets": [{"moa": 1.8, "ring": 20, "mark": "lines"}, {"moa": 1.8}, {"moa": 1.8, "bright": 0.45}]},
   "changes": {"raise_ms": 1.04}

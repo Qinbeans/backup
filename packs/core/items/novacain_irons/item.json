@@ -3,7 +3,7 @@
   "name": "NovaCain irons",
   "description": "Folding steel sights. They are always up.",
   "price": 240,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "novacain_irons.rig.json",
   "changes": {"raise_ms": 0.98}
 }

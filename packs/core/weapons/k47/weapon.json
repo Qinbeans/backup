@@ -21,6 +21,8 @@
   "check_ms": 1600,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 330, "draw_ms": 740, "stow_ms": 520},
   "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "cover": ["core:k47_cover", "core:k74_cover", "core:fib_cover", "core:hind_leg_cover"],
     "rail": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
@@ -33,7 +35,7 @@
     "trigger": ["core:k47_trigger", "core:algae_trigger", "core:dtt_k47"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "cover": "core:k47_cover",

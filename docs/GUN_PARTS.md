@@ -334,7 +334,7 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Rapture handle | time to close the bolt -25% | 40 g | Radian Raptor |
 
 Also as on the submachine gun: red dot, holo and tube dot; the rubber and the slim grip; the crisp trigger;
-the torch on the left; the slanted foregrip and the finger stop below.
+the torch on the left; the slanted foregrip and the finger stop below. The second sights and leaning grips have a chapter of their own.
 
 - **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
   quicker, and the Giselle's large bolt catch closes it quicker.
@@ -546,6 +546,40 @@ from the magazine of the Mk7, and barrels with violet rings are for that. The fi
 - **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
 - **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
 - **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
+## Second sights and leaning grips
+
+All guns with a rail all along the top take a second sight at an angle: the Mk4, Mk16, NovaCain, Giselle, HYNA, Canis, Mk7, HUNTX and SMG9. The
+grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29-canted.md](research/2026-12-29-canted.md).
+
+| Place | Part | What it changes | Weight | After |
+|---|---|---|---|---|
+| Canted sight | Side eye | second sight with a dot of 5 MOA: time to aim -12%, aimed spread +35%, both against the gun without a sight. Time to aim with the first one +2% | 85 g | Small dots on a 45 degree mount |
+| | Plan B irons | second sight: time to aim -3%, aimed spread +60%. With the first one, time to aim +1% | 80 g | Offset folding irons |
+| Lower rail | Leaning tower | kick -20%, time to aim +7% | 75 g | A3 vertical grip, canted forward |
+| | Slanted foregrip | kick -15% | 80 g | (to compare) |
+| | Crooked stub | kick -8%, time to aim -3%, hip spread -7% | 55 g | BCM KAG |
+| | Finger stop | kick -5%, time to aim -8% | 30 g | (to compare) |
+
+- **It needs a first sight or a scope,** whichever, irons too. Taking that off takes it off as well; another one in its place keeps it. A bare mount is
+  nothing to aim with, so the scope has to be on it first.
+- **It is always beside a first sight, never instead of it.** What a scope costs in time does not count for it, and that is what it is for.
+- **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
+- **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.
+
+## Magnifiers
+
+They stand on the rail behind a sight and swing aside with H. The same nine guns take them as take a second sight. Sources are in
+[research/2026-12-29-magnifiers.md](research/2026-12-29-magnifiers.md).
+
+| Part | Zoom | View | While it is up | Always | Weight | Price | After |
+|---|---|---|---|---|---|---|---|
+| Eyeotek G30 | 3.25x | as wide as a scope | time to aim +18%, aimed spread -28% | time to aim +5% | 320 g | 690 | EOTECH G33 |
+| Apollo Micro-D3X | 3x | 78% of that | time to aim +9%, aimed spread -18% | time to aim +2% | 240 g | 340 | Holosun HM3X-MICRO |
+
+- **Behind** the Eyeotek holo, the Maelstrom hughie and the Maelstrom sparq. The Red dot and the Maelstrom venim are too low, and a scope needs none.
+- **With a second sight** there is room for both: that goes to the front of the rail. Not with the Plan B irons, which need the front for themselves.
+- **Not on** the Saba, Bernard, ADD and G9: no room behind the sight.
 
 ## The DTTs
 

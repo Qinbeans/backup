@@ -44,9 +44,11 @@
     ],
     "trigger": ["core:mk7_trigger", "core:dtt_mk7"],
     "charging_handle": ["core:mk7_handle", "core:mk7_backward_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

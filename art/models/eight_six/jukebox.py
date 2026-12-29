@@ -7,7 +7,7 @@ SLIDES = 45                                                                     
 POINTS = dict(
     grip=GRIP, trigger=TRIGGER, sight=(0, 40, TOP), aim=(0, 40, SEEN), magazine=MAGAZINE, barrel=START, charging_handle=HANDLE,
     port=(9, 56, 81), stock=STOCK, left=(-7, 142, 80), right=(7, 142, 80), under=(0, 136, 72), support=(0, 136, 72),
-    front_on_handguard=(0, END - 9, TOP))
+    front_on_handguard=(0, END - 9, TOP), canted=(0, 8, TOP), magnifier=(0, 12, TOP), canted_front=(0, END - 22, TOP))
 
 
 def body():

@@ -6,10 +6,11 @@ use super::Beam;
 use super::arms::Arms;
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
-use super::dot::{Dot, Eye, Through};
+use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL, is_seen};
+use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
 use crate::render::view::vector;
@@ -28,6 +29,8 @@ pub struct Gun {
     /// The origin of all is the grip. Most have too many voxels for one mesh.
     parts: Vec<Part>,
     dot: Option<Dot>,
+    /// That of its second sight.
+    canted: Option<Dot>,
     /// What was seen in it last.
     reticle: Option<Reticle>,
     flash: Flash,
@@ -66,9 +69,14 @@ impl Gun {
             }
         }
         let dot = plan.dot.clone().map(|dot| Dot::new(dot, plan.eye));
+        let canted = plan.canted.as_ref().and_then(|canted| {
+            let away = -(canted.at_eye.z + canted.aim.z);
+            Some(Dot::new(canted.dot.clone()?, away))
+        });
         Ok(Self {
             parts,
             dot,
+            canted,
             reticle: None,
             flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
@@ -99,13 +107,34 @@ impl Gun {
             let is_seen = is_seen(part.belongs, part.sizes.as_deref(), carried.magazine);
             part.mesh.set_active(!eye.through.hides() && is_seen);
         }
-        self.reticle = self.dot.as_ref().and_then(|dot| {
+        let is_canted = eye.canted > 0.5;
+        let magnified = match self.plan.magnifier {
+            Some(_) => 1.0 - moment.aside,
+            None => 0.0,
+        };
+        let eye = &Eye { magnified, ..*eye };
+        self.reticle = self.dot.as_ref().filter(|_| !is_canted).and_then(|dot| {
             // The glass moves with the slide, and the light is where the gun points.
             let away = Vec3::new(0.0, 0.0, -dot.away());
             let glass = self.on_piece(&carried, "sight", away - self.plan.at_eye);
             let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
             dot.seen(glass, ahead, eye)
         });
+        if let Some((dot, canted)) = self.canted.as_ref().zip(self.plan.canted.as_ref())
+            && is_canted
+        {
+            let glass = self.on_piece(&carried, CANTED, canted.aim);
+            let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+            self.reticle = dot.seen(
+                glass,
+                ahead,
+                &Eye {
+                    setting: 0,
+                    magnified: 0.0,
+                    ..*eye
+                },
+            );
+        }
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
             let flash = flash.filter(|_| self.plan.flash > 0.0 && !eye.through.hides());
@@ -147,8 +176,15 @@ impl Gun {
     }
 
     /// How it is looked through when it is set in this way and so far up.
-    pub fn through(&self, setting: u8, aimed: f32) -> Through {
+    pub fn through(&self, setting: u8, aimed: f32, aside: f32) -> Through {
         let dot = self.dot.as_ref();
+        if let (Some(magnified), Some(_)) = (&self.plan.magnifier, dot) {
+            return Through {
+                scoped: scoped(aimed * (1.0 - aside)),
+                zoom: magnified.by.zoom,
+                view: magnified.by.view,
+            };
+        }
         dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))
     }
 

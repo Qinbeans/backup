@@ -23,6 +23,8 @@
   "check_ms": 1500,
   "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.17, "raise_ms": 380, "draw_ms": 770, "stow_ms": 540},
   "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "sight": [
       "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim",
       "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount",
@@ -42,7 +44,7 @@
     "trigger": ["core:xrc_trigger", "core:straight_answer"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

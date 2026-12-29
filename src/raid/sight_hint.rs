@@ -43,6 +43,22 @@ pub fn words(sets: &str, has_key: bool) -> String {
     }
 }
 
+/// The same about a magnifier, wherever it is now.
+pub fn magnifier(is_aside: bool) -> &'static str {
+    match is_aside {
+        true => "[Magnifier]: magnifier back",
+        false => "[Magnifier]: magnifier aside",
+    }
+}
+
+/// The same about a second sight, for whoever looks through the one or the other.
+pub fn other(is_canted: bool) -> &'static str {
+    match is_canted {
+        true => "[Canted sight]: back to the main sight",
+        false => "[Canted sight]: second sight",
+    }
+}
+
 /// The same about the distance that a scope is set for.
 pub const RANGES: &str = "[Range up], [Range down]: distance";
 

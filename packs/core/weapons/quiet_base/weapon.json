@@ -15,7 +15,7 @@
     "handguard": ["core:quiet_handguard", "core:quiet_rail_guard"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "needs": ["handguard"]
 }

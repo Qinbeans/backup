@@ -113,7 +113,7 @@ def quiet_rail_cover():
     s.put(capsule(5.9, 78, 84.5, (3, 91)), 0)
     for y in (12, 80):
         s.put(cross(1.6, (-8, 8), y, 87) & (abs(X) > 5), BLUED_EDGE)
-    return s, dict(rail=RAIL, sight=(0, 34, RAIL_TOP))
+    return s, dict(rail=RAIL, sight=(0, 50, RAIL_TOP), magnifier=(0, 22, RAIL_TOP), canted=(0, 18, RAIL_TOP), canted_front=(0, 77, RAIL_TOP))
 
 
 def shaft_stock():
