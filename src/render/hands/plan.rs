@@ -288,8 +288,11 @@ pub mod tests {
         }
         assert!(guns.len() >= 8);
         // Those that others carry.
-        for npc in ["raider_a", "raider_b", "elite_raider"] {
-            let npc = Npc::load(npc).unwrap();
+        let elite = ["giselle", "hyna", "mk4", "mk7", "saba"];
+        let elite = elite.map(|gun| format!("elite_raider_{gun}"));
+        let raiders = ["raider_a", "raider_b"].map(str::to_owned);
+        for npc in raiders.into_iter().chain(elite) {
+            let npc = Npc::load(&npc).unwrap();
             guns.push(npc.gun().unwrap().expect("a gun"));
         }
         guns.extend(loaded_with_parts());

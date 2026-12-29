@@ -1,0 +1,39 @@
+{
+  "extends": "core:elite_raider",
+  "_": "Two heavy copper rounds, and hardly a sound.",
+  "id": "elite_raider_hyna",
+  "equipped": {
+    "item": "core:hyna",
+    "fitted": {
+      "sight": "core:maelstrom_hughie",
+      "barrel": "core:dna_300_barrel",
+      "muzzle": "core:jaymack_brake_30",
+      "silencer": "core:sandbag_can",
+      "stock": "core:midwife_stock",
+      "grip": "core:kung_foo_grip",
+      "trigger": "core:dtt_hyna",
+      "bolt": "core:second_cut_bolt",
+      "charging_handle": "core:klaw_handle",
+      "right": "core:lazer_box",
+      "under": "core:slanted_foregrip"
+    }
+  },
+  "shown": ["scarf_green"],
+  "inventory": [
+    {"item": "core:stanag_magazine_300_blk_copper", "loot": 100},
+    {"item": "core:stanag_magazine_300_blk_copper", "loot": 25},
+    {"item": "core:300_blk_copper", "loot": 30, "count": [8, 20]},
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:bandage", "loot": 60}
+  ],
+  "attack": {
+    "reach": 36,
+    "wind_up_ms": 2000,
+    "recover_ms": 1400,
+    "damage": 24,
+    "penetration": 34,
+    "hits": 58,
+    "shots": 2,
+    "between_ms": 240
+  }
+}

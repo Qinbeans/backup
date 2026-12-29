@@ -232,15 +232,37 @@ A raid on a large map can have more, which `raids/moor.json` does:
   the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
 
-Somebody who comes seldom, and never twice in a raid, is said by `elite`:
+Somebody better than the others, who comes more often the longer a raid takes, is said by `elite`:
 
 ```json
-{"elite": {"is": "core:elite_raider", "instead_of": ["core:raider_a", "core:raider_b"], "percent": 33, "waves": [5, 8]}}
+{
+  "elite": {
+    "of": [{"is": "core:elite_raider_mk4", "share": 30}, {"is": "core:elite_raider_mk7", "share": 5}],
+    "instead_of": ["core:raider_a", "core:raider_b"],
+    "percent": [0, 0, 0, 15, 25, 35, 50, 65, 80, 95],
+    "second": [0, 0, 0, 0, 0, 0, 0, 10, 20, 35],
+    "at_once": 1
+  }
+}
 ```
 
-- In `percent` of all raids they come, in one of the waves from the first number to the second. The first wave is 1.
-- They take the place of the first in that wave who is one of `instead_of`, so there are no more enemies for it. Waves without
-  one of those are left out.
+- `percent` has a number for each wave: in so many of a hundred raids one of them comes in it. In `second` of a hundred there are
+  two in it. The numbers are the same for a party.
+- Who it is each time is drawn from `of`. One with a `share` of 30 comes twice as often as one with 15.
+- They take the place of the first of `instead_of` that is in that wave, so there are no more enemies for it. A wave with a number
+  needs a group of nobody but those, or the raid is refused.
+- With `every_s` the numbers are not for the waves but for so many seconds each, from the beginning of the raid, and there can be as many
+  as one likes. They come at any moment of that time, beside everybody else, and `instead_of` is not needed. The Moor has it, as its waves
+  last until enough are dead.
+- No more than `at_once` are alive at the same time. The next one waits until 20 seconds after the last one has died, and the wave waits
+  with them.
+
+What several npcs share can be said once, in the folder of their model: `npcs/elite_raider/elite_raider.json` is `abstract`, and
+`npcs/elite_raider_mk7.json` begins with `"extends": "core:elite_raider"` and says only what is different. Lists are replaced as a whole.
+**To add a type of elite raider:** copy one of the `npcs/elite_raider_*.json`, give it its `id`, the gun with its parts, the magazines and rounds in its
+`inventory`, an `attack` that suits the gun, and in `shown` a scarf of its own colour (`SCARVES` in
+`art/models/elite_raider/make.py`), and add it to `of` in the raids. It goes no further from a player than four fifths of
+its `reach`. The tests in `tests/elite.rs` and `tests/kinds.rs` have a list of all types.
 
 Whoever roams needs `hunts` in its file, and anybody else may have it too:
 
