@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "Plates in front and behind, and a helmet of the same level.",
+  "id": "target_iii",
+  "name": "III",
+  "wears": [{"item": "core:plate_carrier", "part": "plate_carrier", "loot": 0, "fitted": {"front": "core:level_iii_plate", "back": "core:level_iii_plate"}}, {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 0}]
+}

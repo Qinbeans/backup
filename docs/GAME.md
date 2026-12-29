@@ -998,8 +998,9 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Second locker | 5 | 8 scrap, 6 nuts and bolts, 2 welding rods | 200 |
 | Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
+| Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
 
-- **One after another.** Each needs the one before.
+- **One after another.** Each part of the stash needs the one before. The range needs none, and nothing needs the range.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
@@ -1007,13 +1008,30 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
   have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
 - **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
   leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
-  third raid makes it half as many again.
+  third raid makes it half as many again. The range takes about as many as the first shelf, and both together
+  take 6 and about 3.
 - **What counts** is what lies in the stash, the backpack and the pockets, and it is taken in that
   order. What is worn or fitted to something is never used up.
 - **The page says why not:** the level needed and one's own, how many of each there are, and what
   has to be made before. Making uses things up, so it is chosen twice.
 - **It is saved at once**, what was used up and what was made together, so that a crash cannot
   take one without the other.
+
+## The range
+
+Decided: a place to try out the guns one owns, in the Workshop, closed until it is built at the workbench. What is
+not owned cannot be tried, and nothing is for sale there.
+
+- **It works on a copy** of the stash. Nothing done there is saved: no rounds, wear, parts, experience or
+  statistics. It is no raid, so closing the game there costs nothing. That it was built is all that is kept.
+- **Rounds are free**, and every kind that fits the gun can be chosen.
+- **The lane** has boards at 10, 25, 50, 100, 200 and 300 metres. At 15 metres stand six targets shaped like people: one
+  without armour, and one for each level. More stand up to 300 metres away, and three go from side to side.
+- **They are hit by the rules of a raid**, with the health of a player, armour that wears, and weak parts. They never shoot back.
+- **What a hit did** is told in the corner, for the last four: the target, the distance, the part of the body, the
+  damage, what the armour stopped and what it has left. Once one is down it says after how many shots and how long.
+- **Compare guns** has a line for each of the last eight pairs of gun and round.
+- **One is alone there**, also with a party. The others see one in the lounge, and when their raid is called the range closes and one goes along.
 
 ## Menus
 
@@ -1031,6 +1049,7 @@ list is a proposal.
 
 Anything that does not exist yet can still be chosen. It opens a screen with its name, "WIP" (work
 in progress), and a **Back** button. Nothing is hidden, greyed out or silently does nothing.
+The one exception is **Range**, decided later: it is grey until it is built, and says so.
 
 | Screen | In the booth | What it does |
 | --- | --- | --- |
@@ -1040,7 +1059,8 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench, Back |
+| Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
+| Range | A lane of its own | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |

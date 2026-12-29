@@ -187,13 +187,22 @@ impl Writing {
         for (i, row) in page.rows.iter().enumerate() {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;
             let chosen = i == pages.selected();
-            let color = if chosen { CHOSEN } else { PLAIN };
+            let shut = pages.why_shut(i);
+            let color = match (shut, chosen) {
+                (Some(_), _) => DIM,
+                (None, true) => CHOSEN,
+                (None, false) => PLAIN,
+            };
             // Those in the region have a frame.
             let left = pages.row_left(i);
             if chosen && pages.dot(i).is_none() {
                 self.write(">", left - 10.0, y, SMALL, color);
             }
             self.write(row.label(), left, y, SMALL, color);
+            if let Some(why) = shut {
+                let x = left + row.label().len() as f32 * 6.5 + 12.0;
+                self.write(why, x, y, SMALL, DIM);
+            }
             if let Row::Slide(setting) = row {
                 let share = setting.share(settings).unwrap_or_default();
                 self.slider(y, share, color);

@@ -107,6 +107,16 @@ impl Cast {
         })
     }
 
+    /// Just these, by their ids, each with the number of its place. Nobody comes after them.
+    pub fn only(who: &[&str]) -> Result<Self> {
+        let npcs = who.iter().map(|id| Npc::load(pack::name(id)?));
+        Ok(Self {
+            npcs: npcs.collect::<Result<_>>()?,
+            slots: (0..who.len()).collect(),
+            ..Self::new(0, &[])?
+        })
+    }
+
     /// Those of a raid from the pack, without the first `skipped` waves. `chance` decides
     /// who it is.
     pub fn of_raid(raid: &pack::Raid, skipped: usize, chance: u64) -> Result<Self> {

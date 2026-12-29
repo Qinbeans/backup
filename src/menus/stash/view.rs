@@ -235,8 +235,14 @@ impl View {
             Subject::Place(gun, at) => mount_on(locker, gun, at),
         };
         let Some(area) = area else { return };
-        self.card
-            .show(locker, subject, drag.in_raid, area, width, words);
+        self.card.show(
+            locker,
+            subject,
+            drag.in_raid || drag.to_try,
+            area,
+            width,
+            words,
+        );
     }
 
     fn show_things(

@@ -1,3 +1,5 @@
+mod on_range;
+
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -41,7 +43,7 @@ use crate::content::cast::Cast;
 use crate::content::kit::{Gun, Kit};
 use crate::content::looks::Looks;
 use crate::content::maps::{self, Map};
-use crate::content::pack::Air;
+use crate::content::pack::{self, Air};
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::loot::{Answer, Answers, OPENED_FROM, SEARCHED_FROM, Store, Where};
@@ -53,6 +55,7 @@ use crate::menus::{self, Boxes, Writing};
 use crate::online::live::{Live, Together};
 use crate::online::people::{At, Raids};
 use crate::online::{self, Going, Report, book};
+use crate::range::{self, Rack, Range, Signs, Targets};
 use crate::render::beams::Beams;
 use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
@@ -172,6 +175,8 @@ pub struct Setup {
     pub script: Option<Script>,
     /// It goes on at the server, with others.
     pub together: Option<Together>,
+    /// In place of all that, it is the range, with a copy of what the player owns.
+    pub range: Option<Locker>,
 }
 
 /// A raid before any of it is drawn or heard.
@@ -201,6 +206,15 @@ pub struct Prepared {
     aiming: bool,
     paused: bool,
     script: Option<Script>,
+    /// If it is the range: what stands there.
+    pub range: Option<(pack::Range, Targets)>,
+}
+
+/// What the player carries, as they see it. It stays where it is drawn.
+#[derive(Default)]
+pub struct Seen {
+    search: Option<Search>,
+    rack: Option<Rack>,
 }
 
 /// All that is drawn and heard in it.
@@ -220,7 +234,8 @@ pub struct Added {
     pub hands: Hands,
     pub beams: Beams,
     pub sounds: Sounds,
-    pub search: Option<Search>,
+    pub signs: Option<Signs>,
+    pub seen: Seen,
 }
 
 /// The map to go to. Without one, a raid is in the test room, to try things in.
@@ -239,10 +254,15 @@ pub struct Packed {
     begin: Option<Begin>,
     /// Who is told of the raid, and where it is then.
     going: Option<(Going, book::Place<'static>)>,
+    /// If it is the range.
+    range: Option<pack::Range>,
 }
 
 /// The first part, which is quick: take what is packed out of `setup`. `stats` are the player's.
-pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)> {
+pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Seen)> {
+    if let Some(copy) = setup.range.take() {
+        return on_range::pack(copy, stats);
+    }
     let (pack, going) = (setup.pack.take(), setup.going.take());
     let place = chosen(setup.map, setup.waves)?.map_or("test_room", |map| map.id);
     // Only what can be had from the menus: the whole raid, from its beginning.
@@ -294,8 +314,10 @@ pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)>
         pack,
         begin,
         going: going.map(|going| (going, which)),
+        range: None,
     };
-    Ok((packed, search))
+    let seen = Seen { search, rack: None };
+    Ok((packed, seen))
 }
 
 /// What can be worked out before any of it is drawn or heard, on any thread.
@@ -321,10 +343,21 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         aiming,
         script,
         together,
+        range: _,
     } = setup;
     let map = chosen(map, waves)?;
-    let mut room = map.map_or_else(|| Ok(test_room(seed)), |map| map.build(seed))?;
-    let (place, air) = map.map_or(("test_room", Air::default()), |map| (map.id, map.air));
+    let Packed {
+        loadout,
+        pack,
+        begin,
+        going,
+        range,
+    } = packed;
+    let (mut room, place, air) = match (&range, map) {
+        (Some(range), _) => (range::level(&range.boards), "range", range.air),
+        (None, Some(map)) => (map.build(seed)?, map.id, map.air),
+        (None, None) => (test_room(seed), "test_room", Air::default()),
+    };
     // The room is long in x, so look along it.
     let mut aim = Aim::new(90.0, 0.0);
     if let Some(start) = start {
@@ -333,12 +366,6 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         room.spawn = spawn.with_context(|| format!("there is no room to stand at {start:?}"))?;
         aim = Aim::new(start.yaw, start.pitch);
     }
-    let Packed {
-        loadout,
-        pack,
-        begin,
-        going,
-    } = packed;
     // What is drawn can be made while the rules learn the ways. A copy shares what is in it.
     let drawn = {
         let (level, air) = (room.clone(), air);
@@ -353,7 +380,13 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     if let Some(acting) = &mut acting {
         raid = acting.join(raid, aim.yaw)?;
     }
+    let range = match range {
+        Some(range) => Some(on_range::fill(range, &mut raid)?),
+        None => None,
+    };
+    let (range, targets) = range.unzip();
     let cast = match waves {
+        _ if targets.is_some() => targets,
         Some(skipped) => Some(Cast::of_raid(
             &map.context("waves come on a map")?.raid()?,
             skipped,
@@ -363,7 +396,10 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         None => Some(Cast::new(enemies.len(), &who)?),
     };
     // Who comes to one with others, and when, is up to the server.
-    if let Some(cast) = cast.as_ref().filter(|_| together.is_none()) {
+    if let Some(cast) = cast
+        .as_ref()
+        .filter(|_| together.is_none() && range.is_none())
+    {
         let kinds = cast.kinds()?;
         if waves.is_some() {
             raid = raid.with_waves(cast.waves(&kinds));
@@ -403,6 +439,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     let me = together.as_ref().map_or(me, |one| one.begins.me);
     let raid = match together {
         Some(one) => Underway::Together(Box::new(Live::new(one.connection, one.begins, raid))),
+        None if range.is_some() => Underway::Range(Box::new(raid)),
         None => Underway::Alone(Box::new(Recorded::new(raid, begin.as_ref()))),
     };
     Ok(Prepared {
@@ -426,6 +463,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         aiming,
         paused,
         script,
+        range,
     })
 }
 
@@ -452,6 +490,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         aiming,
         paused,
         script,
+        range,
     } = prepared;
     let Added {
         camera,
@@ -468,8 +507,12 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         hands,
         beams,
         sounds,
-        search,
+        signs,
+        seen: Seen { search, rack },
     } = added;
+    let range = range.zip(rack).zip(signs);
+    let range = range
+        .map(|(((range, targets), rack), signs)| Range::new(rack, targets, range.boards, signs));
     let cameras = [camera.clone(), hands.camera().clone()];
     let scene = Scene::with_behavior(
         NAME,
@@ -536,6 +579,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             sounds,
             writing: None,
             menu: paused.then(|| Pages::new(&[Screen::Paused])),
+            range,
             time: 0.0,
         },
     );
@@ -648,6 +692,8 @@ struct Playing {
     writing: Option<Writing>,
     /// What Escape opens. The raid goes on behind it.
     menu: Option<Pages>,
+    /// What there is beside that on the range.
+    range: Option<Range>,
     time: f32,
 }
 
@@ -929,6 +975,9 @@ impl Playing {
 
     /// The player learns from killing this one.
     fn learn(&mut self, who: u8) {
+        if self.range.is_some() {
+            return;
+        }
         let Some(cast) = &self.cast else { return };
         // There is nothing to learn from a deer.
         if cast.npc(who.into()).is_game() {
@@ -1052,6 +1101,9 @@ impl Playing {
     fn input(&mut self, delta: f32, manager: &Manager) -> Keys {
         if let Some(pages) = &mut self.menu {
             let input = Input::read(manager, &self.stage.settings().keys);
+            if let Some(range) = &self.range {
+                on_range::fill_in(range, pages, self.raid.state().players[self.me].hands.out());
+            }
             let outcome = pages.update(&input);
             if let Some(outcome) = outcome {
                 self.follow(outcome, manager);
@@ -1082,6 +1134,9 @@ impl Playing {
             if scripted || opens {
                 self.stop_search(manager);
             }
+            return Keys::default();
+        }
+        if self.range.is_some() && self.try_out(delta, manager, [scripted, opens]) {
             return Keys::default();
         }
         let settings = self.stage.settings();
@@ -1161,6 +1216,13 @@ impl Playing {
                 self.menu = None;
                 manager.set_mouse_captured(true);
             }
+            Outcome::Abandon if self.range.is_some() => self.stage.show(menus::scene::NAME),
+            Outcome::SetUp => {
+                self.set_up();
+                self.menu = None;
+                manager.set_mouse_captured(true);
+            }
+            Outcome::Round(round) => self.choose_round(round, manager),
             Outcome::Abandon => {
                 self.report(None);
                 self.let_go();
@@ -1176,6 +1238,8 @@ impl Playing {
             Outcome::Exit => manager.close(),
             // Those are in the main menu.
             Outcome::Start(..)
+            | Outcome::Range
+            | Outcome::Refused
             | Outcome::Spend(_)
             | Outcome::Wear(..)
             | Outcome::Deal(..)
@@ -1272,6 +1336,7 @@ impl Playing {
             acting.command(&self.raid, self.me, &mut commands);
         }
         let told = self.raid.step_all(&commands);
+        self.note(&told);
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
@@ -1662,7 +1727,9 @@ impl Playing {
                 creature.leave();
             }
             let steps = [same.unwrap_or(now), now];
-            creature.glow(steps, [part, time], self.raid.level(), eye, field);
+            if self.range.is_none() {
+                creature.glow(steps, [part, time], self.raid.level(), eye, field);
+            }
         }
         let shining = self.show_friends(eye, &sight, time);
         self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
@@ -1731,7 +1798,11 @@ impl Playing {
         self.hands.hurt(hurt);
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         // It is drawn over everything, so also over an inventory or the dark.
-        let is_open = self.is_searching() || self.menu.is_some();
+        let tries = self
+            .range
+            .as_ref()
+            .is_some_and(|range| range.rack.is_open());
+        let is_open = self.is_searching() || self.menu.is_some() || tries;
         let is_over = self.gone.is_some() || self.pain.is_dead();
         let reticle = self.hands.reticle().filter(|_| !is_open && !is_over);
         self.stage.screen.show(reticle);
@@ -1777,8 +1848,9 @@ impl Playing {
         }
         let explains = explains && self.range_hint.is_shown(times);
         if let Some(boxes) = &mut self.body_boxes {
-            let inspects = self.search.as_ref().is_some_and(Search::is_inspecting);
-            let is_covered = inspects || self.menu.is_some() || self.gone.is_some();
+            let inspects = self.search.as_ref().is_some_and(Search::is_inspecting) || tries;
+            let is_covered =
+                inspects || self.range.is_some() || self.menu.is_some() || self.gone.is_some();
             let spot = match is_searching {
                 true => Spot::Inventory,
                 false => Spot::Corner,
@@ -1789,6 +1861,7 @@ impl Playing {
                 self.figure.show(&now.health, spot, boxes);
             }
         }
+        let on_range = self.said_on_range(is_open, width);
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
             writing.range(range, width);
@@ -1797,6 +1870,7 @@ impl Playing {
             writing.kills_left(left, width);
             match &self.menu {
                 Some(pages) => writing.show(pages, &settings, self.time),
+                None if tries => writing.clear(),
                 None if is_searching => {
                     writing.clear();
                     let search = self.search.as_mut();
@@ -1840,6 +1914,9 @@ impl Playing {
                     },
                 },
             }
+            for Words { words, at, color } in on_range {
+                writing.plain(&settings.keys.fill(&words), at.0, at.1, color);
+            }
         }
     }
 }
@@ -1871,6 +1948,9 @@ impl SceneBehavior for Playing {
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
             self.stage.fail(error);
         }
+        if let Some(Err(error)) = self.range.as_mut().map(|r| r.init(scene, &self.stage)) {
+            self.stage.fail(error);
+        }
         self.writing = Some(Writing::new(scene));
         scene.init_children(manager);
     }
@@ -1878,6 +1958,10 @@ impl SceneBehavior for Playing {
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
         self.stage.set_air(self.air);
+        if self.range.is_some() {
+            // It is no raid, and nobody is told or writes down that there was one.
+            return tracing::info!(event = events::RANGE_OPENED);
+        }
         let id = match self.raid.live() {
             Some(live) => Some(live.begins().raid),
             None => self.report.as_mut().map(Report::began),
@@ -1907,6 +1991,9 @@ impl SceneBehavior for Playing {
         let passed = delta;
         let delta = if self.script.is_some() { STEP } else { delta };
         self.time += delta;
+        if self.is_called() {
+            return self.stage.show(menus::scene::NAME);
+        }
         let keys = self.input(delta, manager);
         let steps = match self.script {
             Some(_) => 1,
@@ -1946,6 +2033,9 @@ impl SceneBehavior for Playing {
         self.stage.shader.other_torch(None);
         self.stage.screen.show(None);
         self.stage.set_air(Air::default());
+        if let Some(range) = &self.range {
+            return on_range::closed(range);
+        }
         self.report(None);
         // Whatever is still to be seen there, one does not go back for it.
         if let (Some(live), Some(people)) = (self.raid.live(), self.stage.online().people()) {

@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "Soft armour all around, and a helmet of the same level.",
+  "id": "target_iiia",
+  "name": "IIIA",
+  "wears": [{"item": "core:assault_carrier", "part": "assault_carrier", "loot": 0}, {"item": "core:combat_helmet", "part": "combat_helmet", "loot": 0}]
+}

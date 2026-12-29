@@ -116,7 +116,18 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
+**The range**, also in the **Workshop**, is closed until you have built it at the workbench. There you try out the guns
+you own, alone and also without a connection. It works on a copy: nothing there is used up, lost, learned or saved, and rounds are free. Boards stand from 10
+to 300 metres away, and targets shaped like people wear armour of every level. Some of them move, and none shoots back.
+The corner says what each hit did, and how many shots and how long it took until one was down. The keys are those of a raid, except for:
+
+| Key | On the range |
+| --- | --- |
+| F | set the targets up again |
+| Tab | open your guns and parts, and close them. A gun is put in your hands there, and right click changes its parts. Nothing is for sale |
+| Escape | menu: **Rounds** is which kind is in your gun, **Compare guns** is how each did, and **Leave** goes back to the Workshop |
+
+`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

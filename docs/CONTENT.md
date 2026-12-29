@@ -519,11 +519,24 @@ A file in `recipes` for each thing that can be made at the workbench:
   not guns, magazines, rounds, armour, or things that hold others.
 - **`level`** is the level of crafting, which is Intelligence, from 3 to 10.
 - **`after`** is the recipe that has to be made before. Without it there is none.
-- **`gives`** is one thing. So far there is only `stash_rows`, how many rows of tiles the stash has then, in all: more
-  than the 13 of the start and more than the recipe before, and at most 40. Another kind of thing to
-  make, such as an item, would be another name here.
+- **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
+  than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
+  Workshop, and no recipe comes after that one. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
+
+### The range
+
+`range/range.json` is what stands on the range. Distances are in metres, `away` from where one stands and `across` from the
+middle, to the right:
+
+- **`boards`** are plain ones, each with a sign that says how far away it is.
+- **`targets`** are shaped like people. `npc` is one of `npcs/target_*.json`, and `moves` makes it go from `across` to
+  `to` and back, at `speed` metres a second.
+- **`air`** is like that of a map.
+
+The lane is 310 metres long, and 10 wide to each side. **A target** is an npc that `extends` `core:target` and says what it `wears`. Its `name` is
+what is told of a hit, so it is short. It has as much health as a player, and never comes to a raid.
 
 ### Gloves
 
