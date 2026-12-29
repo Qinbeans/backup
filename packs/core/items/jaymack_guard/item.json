@@ -1,0 +1,9 @@
+{
+  "id": "jaymack_guard",
+  "name": "Jaymack guard",
+  "description": "Metal with slots for the K74U, as long as it dares to be.",
+  "price": 240,
+  "tags": ["attachment"],
+  "model": "jaymack_guard.vox",
+  "changes": {"hip": 0.97}
+}

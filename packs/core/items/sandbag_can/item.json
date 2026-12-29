@@ -2,7 +2,7 @@
   "id": "sandbag_can",
   "name": "Sandbag can",
   "description": "A silencer wide enough for 7.62, and good for 5.56. It locks onto a Jaymack brake.",
-  "needs": [["core:jaymack_brake", "core:jaymack_brake_30"]],
+  "needs": [["core:jaymack_brake", "core:jaymack_brake_30", "core:jaymack_brake_k47"]],
   "price": 1050,
   "tags": ["attachment"],
   "model": "sandbag_can.vox",

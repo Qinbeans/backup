@@ -664,6 +664,7 @@ mod tests {
             ("g9", "dtt_g9"),
             ("giselle", "dtt_ar15"),
             ("hyna", "dtt_hyna"),
+            ("k47", "dtt_k47"),
             ("mk16", "dtt_ar15"),
             ("mk4", "dtt_ar15"),
             ("mk7", "dtt_mk7"),
@@ -675,12 +676,15 @@ mod tests {
             "bernard",
             "canis",
             "huntx",
+            "k74",
+            "k74u",
+            "k9",
             "saba",
             "shaft",
             "threadcutter",
             "thunderstorm",
-        ];
-        let none = none.map(|name| (name, ""));
+        ]
+        .map(|name| (name, ""));
         for (name, own) in none.iter().chain(&takes) {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
             let all = weapon.places.iter();

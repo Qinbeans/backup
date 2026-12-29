@@ -1,28 +1,35 @@
 {
-  "_": "See bandit_a.json for what everything means. Short gun, heavy rounds, and it comes closer than the others.",
+  "_": "See bandit_a.json for what everything means.",
   "id": "raider_e",
   "name": "Raider",
-  "experience": 110,
+  "experience": 95,
   "faction": "raiders",
   "model": "raider/raider.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
-  "tint": [0.9, 0.84, 0.7],
+  "tint": [0.7, 0.72, 0.78],
   "wears": [
     {"item": "core:combat_helmet", "part": "combat_helmet", "left": 90, "loot": 70},
     {"item": "core:plate_carrier", "part": "plate_carrier", "left": 55, "loot": 65},
     {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
   ],
-  "equipped": {"item": "core:thunderstorm", "loot": 45},
+  "equipped": {"item": "core:k9", "fitted": {"silencer": "core:k9_can", "under": "core:finger_stop"}, "loot": 45},
   "inventory": [
-    {"item": "core:thunderstorm_magazine", "loot": 100},
-    {"item": "core:thunderstorm_magazine", "loot": 40},
-    {"item": "core:9x39", "loot": 70, "count": [8, 24]},
+    {"item": "core:9x39", "loot": 60, "count": [10, 25]},
+    {"item": "core:k9_magazine", "loot": 100},
+    {"item": "core:k9_magazine", "loot": 50},
+    {"item": "core:k9_magazine_armour_piercing", "loot": 25},
     {"item": "core:medkit", "loot": 50},
-    {"item": "core:thunderstorm_can", "loot": 8},
-    {"item": "core:welding_rods", "loot": 40}
+    {"item": "core:cordless_drill", "loot": 20}
   ],
-  "health": {"head": 35, "torso": 90, "left_arm": 35, "right_arm": 35, "left_leg": 35, "right_leg": 35},
+  "health": {
+    "head": 35,
+    "torso": 90,
+    "left_arm": 35,
+    "right_arm": 35,
+    "left_leg": 35,
+    "right_leg": 35
+  },
   "limbs": {
     "head": ["head"],
     "torso": ["torso"],
@@ -31,16 +38,28 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "moves": {"half_width": 0.3, "height": 1.85, "roams": 1.2, "hunts": 2.1, "turns_per_second": 260},
-  "senses": {"eyes": 1.65, "sees": 20, "hears": 10, "startled_ms": 350, "tracks": true},
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 1.2,
+    "hunts": 2.1,
+    "turns_per_second": 260
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 20,
+    "hears": 10,
+    "startled_ms": 350,
+    "tracks": true
+  },
   "attack": {
     "reach": 12,
     "wind_up_ms": 650,
-    "recover_ms": 1100,
+    "recover_ms": 1200,
     "damage": 16,
     "penetration": 23,
     "hits": 38,
-    "shots": 4,
-    "between_ms": 83
+    "shots": 3,
+    "between_ms": 86
   }
 }

@@ -11,6 +11,7 @@ from dna import SOUNDS as DNA
 from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
+from k_rifles import SOUNDS as K_RIFLES
 from long_rifles import SOUNDS as LONG
 from npcs import BANDIT, CRAWLER, DEER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from quiet import SOUNDS as QUIET
@@ -36,7 +37,7 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | QUIET).items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | K_RIFLES | QUIET).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])

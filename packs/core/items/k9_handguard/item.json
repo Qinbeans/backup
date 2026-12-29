@@ -1,0 +1,8 @@
+{
+  "id": "k9_handguard",
+  "name": "K9 handguard",
+  "description": "Black plastic with a rail below, for something to hold on to.",
+  "price": 150,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k9", "piece": "handguard"}
+}

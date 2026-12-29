@@ -1,6 +1,6 @@
 {
   "_": "See hunter.json. This one does not want to be heard: a Threadcutter, and rounds that are slower than sound.",
-  "id": "hunter_b",
+  "id": "hunter_quiet",
   "name": "Hunter",
   "experience": 130,
   "faction": "hunters",

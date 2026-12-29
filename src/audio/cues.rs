@@ -881,6 +881,10 @@ mod tests {
             "canis",
             "mk7",
             "huntx",
+            "k47",
+            "k74",
+            "k74u",
+            "k9",
             "shaft",
             "threadcutter",
             "thunderstorm",
@@ -903,6 +907,10 @@ mod tests {
                 "shaft" => "weapons/shaft",
                 "threadcutter" => "weapons/threadcutter",
                 "thunderstorm" => "weapons/thunderstorm",
+                "k47" => "weapons/k47",
+                "k74" => "weapons/k74",
+                "k74u" => "weapons/k74u",
+                "k9" => "weapons/k9",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);

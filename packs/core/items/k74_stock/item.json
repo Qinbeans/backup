@@ -1,0 +1,8 @@
+{
+  "id": "k74_stock",
+  "name": "K74 stock",
+  "description": "Wood with a groove on each side, so that a hand can tell it from that of the K47 in the dark.",
+  "price": 95,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k74", "piece": "stock"}
+}

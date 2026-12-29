@@ -1,0 +1,9 @@
+{
+  "id": "k74u_stock",
+  "name": "K74U stock",
+  "description": "A triangle of bent sheet metal that folds to the left. Cold on the cheek.",
+  "price": 140,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k74u", "piece": "stock"},
+  "folds": {"ms": 950, "longer": -1, "changes": {"recoil": 1.65, "hip": 1.1, "aimed": 2.0, "raise_ms": 0.8, "draw_ms": 0.77}}
+}

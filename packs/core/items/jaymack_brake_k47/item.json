@@ -1,0 +1,10 @@
+{
+  "id": "jaymack_brake_k47",
+  "name": "Jaymack brake K47",
+  "description": "Two mouths to each side and a thread that turns the wrong way. A Sandbag can locks onto it.",
+  "price": 190,
+  "tags": ["attachment"],
+  "model": "jaymack_brake_k47.vox",
+  "calibres": ["core:7_62x39"],
+  "changes": {"recoil": 0.78, "loud": 1.2, "flash": 1.2, "raise_ms": 1.02}
+}

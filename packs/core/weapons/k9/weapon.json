@@ -1,0 +1,38 @@
+{
+  "_": "After the AK-9. Sources do not agree on its weight, and none says how fast its bullet is: that is the speed from an AS Val, whose barrel is as long.",
+  "id": "k9",
+  "name": "K9",
+  "description": "Black, short, and polite once its silencer is on. The rounds are heavy, slow and not cheap.",
+  "price": 2400,
+  "tags": ["rifle", "gun"],
+  "model": "k9.rig.json",
+  "calibre": "core:9x39",
+  "magazines": ["core:k9_magazine"],
+  "muzzle": {"round": "core:9x39", "speed": 290},
+  "selector": ["safe", "auto", "semi"],
+  "fire": {"rounds_per_minute": 700},
+  "recoil": {"up": 1.45, "side": 0.5, "recover_ms": 150, "jump": 5.2, "push": 0.026},
+  "spread": {"hip": 2.6, "aimed": 0.24},
+  "reload": [
+    {"stage": "magazine_out", "ms": 720},
+    {"stage": "magazine_in", "ms": 1000},
+    {"stage": "slide_forward", "ms": 700}
+  ],
+  "check_ms": 1500,
+  "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 290, "draw_ms": 650, "stow_ms": 470},
+  "places": {
+    "rail": ["core:peso_scope"],
+    "muzzle": ["core:k9_hider"],
+    "silencer": ["core:k9_can"],
+    "handguard": ["core:k9_handguard"],
+    "stock": ["core:k9_stock"],
+    "grip": ["core:k9_grip"],
+    "trigger": ["core:k9_trigger"],
+    "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
+  "comes_with": {
+    "muzzle": "core:k9_hider", "handguard": "core:k9_handguard", "stock": "core:k9_stock", "grip": "core:k9_grip", "trigger": "core:k9_trigger"
+  },
+  "needs": ["handguard", "grip", "trigger"],
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
+}
