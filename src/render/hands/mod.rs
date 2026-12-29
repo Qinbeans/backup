@@ -125,6 +125,12 @@ impl Hands {
         self.arms.hurt = arms;
     }
 
+    /// The left hand turns goggles up or down from now on: how much it is there instead of at the gun, from 0 to
+    /// 1, and how far above the middle of the view they are, in halves of its height.
+    pub fn lift(&mut self, there: f32, raised: f32) {
+        self.arms.lifts = (there, raised);
+    }
+
     /// All of the guns is made here, so that changing weapons is not held up later.
     /// `gloves` is the folder of what is on the hands, and `looks` decide about the rest of the
     /// arms.
@@ -275,6 +281,10 @@ impl Hands {
         self.lit += (lit - self.lit) * (1.0 - (-delta / LIT_IN).exp());
         let light = light.map(|channel| channel * (1.0 + LIT * self.lit));
         let (moment, tint) = (moment(&holding), tint(light));
+        if holding.doing.is_some() {
+            // It has something else to do.
+            self.arms.lifts.0 = 0.0;
+        }
         let mut beams = Vec::new();
         if self.guns.get(holding.out).is_none_or(Option::is_none) {
             self.arms.hide();

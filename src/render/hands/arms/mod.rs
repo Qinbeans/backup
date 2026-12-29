@@ -18,7 +18,7 @@ use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
 use crate::render::voxel::{MeshArrays, boxes};
 use crate::utils::rotation::Rotation;
-use grasp::{Grasp, Pose, Shown, Wrists};
+use grasp::{Grasp, Hand, Pose, Shown, Wrists};
 use reach::Side;
 
 /// The edge of one of their voxels, in metres. They are as coarse as people are, and not as
@@ -48,6 +48,8 @@ pub struct Arms {
     grasp: Grasp,
     /// Which of them are broken, the left and the right one.
     pub hurt: [bool; 2],
+    /// How much the left one is at the goggles, and how high those are.
+    pub lifts: (f32, f32),
 }
 
 impl Arms {
@@ -86,6 +88,7 @@ impl Arms {
             wrists: [Vec3::ZERO; Pose::ALL.len()],
             grasp: Grasp::default(),
             hurt: [false; 2],
+            lifts: (0.0, 0.0),
         };
         arms.wear(gloves, camera, shader, manager)?;
         Ok(arms)
@@ -124,7 +127,10 @@ impl Arms {
 
     /// Show them at a gun, `delta` seconds after the last time.
     pub fn show(&mut self, plan: &Plan, carried: &Carried, now: &Moment, delta: f32, tint: Color) {
-        let Shown { hands, shell } = self.grasp.follow(plan, &self.wrists, carried, now, delta);
+        let Shown { mut hands, shell } = self.grasp.follow(plan, &self.wrists, carried, now, delta);
+        if self.lifts.0 > 0.0 {
+            hands[1] = lifting(hands[1], self.lifts);
+        }
         let own = |side: Side| match self.hurt[side as usize] {
             true => bloody(tint),
             false => tint,
@@ -158,6 +164,31 @@ impl Arms {
             .for_each(Limb::hide);
         self.shell.set_active(false);
         self.grasp.put_away();
+    }
+}
+
+/// Where the left hand holds goggles that are before the eyes, seen from those, and how it is turned there: from
+/// below, the fingers up. And how far up it goes with them, for each half of the view's height, and at most.
+const AT_GOGGLES: Vec3 = Vec3::new(-0.085, -0.085, -0.25);
+const AT_GOGGLES_TURN: [f32; 3] = [62.0, -24.0, 0.0];
+const WITH_GOGGLES: (f32, f32) = (0.13, 1.5);
+
+/// The left hand on its way from what it does to the goggles.
+fn lifting(hand: Hand, (there, raised): (f32, f32)) -> Hand {
+    let [up, left, over] = AT_GOGGLES_TURN;
+    let turn = Rotation::about(0, up)
+        .then(Rotation::about(1, left))
+        .then(Rotation::about(2, over));
+    let (metres, most) = WITH_GOGGLES;
+    let at = AT_GOGGLES + Vec3::new(0.0, raised.min(most) * metres, 0.0);
+    let from = hand.wrist;
+    let way = from.turn.back().then(turn).as_one() * there;
+    Hand {
+        pose: if there > 0.5 { Pose::Guard } else { hand.pose },
+        wrist: Placed {
+            turn: from.turn.then(Rotation::of_one(way)),
+            by: from.by + (at - from.by) * there,
+        },
     }
 }
 

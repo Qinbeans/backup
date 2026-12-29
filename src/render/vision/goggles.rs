@@ -8,7 +8,9 @@ use crate::content::pack::Night;
 use crate::menus::{Area, Boxes};
 
 /// Seconds in which they are turned down or up.
-const TURNS: f32 = 0.45;
+const TURNS: f32 = 0.6;
+/// The part of that in which they move. Before it a hand gets to them, and after it that lets go.
+const MOVES: (f32, f32) = (0.3, 0.8);
 /// How far above the middle they are when they are up, in halves of the height of the picture: out of sight.
 const RAISED: f32 = 2.3;
 /// Where the edge of a picture in them begins to get dark, as parts of its size, and how dark it is there.
@@ -104,7 +106,13 @@ impl Goggles {
 
     /// How far they are down. They begin and end slowly.
     fn lowered(&self) -> f32 {
-        self.down * self.down * (3.0 - 2.0 * self.down)
+        smooth((self.down - MOVES.0) / (MOVES.1 - MOVES.0))
+    }
+
+    /// How much of the way from the gun to them a hand is that turns them, from 0 to 1, and how far they are raised.
+    pub fn hand(&self) -> (f32, f32) {
+        let there = (self.down / MOVES.0).min((1.0 - self.down) / (1.0 - MOVES.1));
+        (smooth(there), RAISED * (1.0 - self.lowered()))
     }
 
     pub fn round(&self, pixels: [f32; 2]) -> Round {
@@ -113,6 +121,11 @@ impl Goggles {
             ..self.tubes.round(pixels)
         }
     }
+}
+
+fn smooth(part: f32) -> f32 {
+    let part = part.clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part)
 }
 
 /// `wide` is how wide the picture is, in its pixels.

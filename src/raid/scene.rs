@@ -2030,6 +2030,8 @@ impl Playing {
         let manager = &self.stage.manager;
         let hurt = Limb::ARMS.map(|arm| now.health.is_broken(arm));
         self.hands.hurt(hurt);
+        let (there, raised) = self.goggles.hand();
+        self.hands.lift(there, raised);
         let mut beams = self.hands.show(holding, delta, light, &look, manager);
         // It is drawn over everything, so also over an inventory or the dark.
         let tries = self
