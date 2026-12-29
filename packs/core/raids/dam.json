@@ -104,7 +104,7 @@
       {"is": "core:elite_raider_hyna", "share": 17},
       {"is": "core:elite_raider_mk7", "share": 5}
     ],
-    "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f", "core:raider_close", "core:raider_quiet", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"],
+    "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f", "core:raider_close", "core:raider_quiet", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_owl", "core:raider_owl_b"],
     "percent": [0, 0, 0, 15, 25, 35, 50, 65, 80, 95],
     "second": [0, 0, 0, 0, 0, 0, 0, 10, 20, 35],
     "at_once": 1
