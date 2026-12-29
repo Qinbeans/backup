@@ -26,6 +26,7 @@ use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
 use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
+use crate::render::vision::Vision;
 pub use carry::swung;
 pub use plan::{CANTED_BY, VOXEL};
 
@@ -227,6 +228,11 @@ impl Hands {
     /// The glass that enlarges, on the gun that is out.
     pub fn lens(&self) -> Option<scope::Lens> {
         self.guns.iter().flatten().find_map(Gun::looked_through)
+    }
+
+    /// Draw them as they are seen through this. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.shader.see(vision, time);
     }
 
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light

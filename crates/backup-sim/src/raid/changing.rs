@@ -46,12 +46,14 @@ impl Raid {
         magazines: impl IntoIterator<Item = Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     ) {
         let magazines = magazines.into_iter().collect();
         let change = Change::Restock {
             magazines,
             shells,
             inside,
+            chambers,
         };
         self.change(0, &change);
     }

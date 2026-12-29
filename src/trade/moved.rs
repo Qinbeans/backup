@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::content::placeholders;
-use crate::online::things::{Contents, Part, Thing};
+use crate::online::things::{Contents, Thing, all};
 
 /// What has become of things that were moved, fitted, loaded and unloaded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,16 +16,17 @@ pub enum Moved {
 
 /// How many there are of each thing that wears out, by how much is left of it.
 fn worn(things: &[Thing]) -> BTreeMap<(&str, u16), i64> {
-    let mut all = BTreeMap::new();
-    for thing in things {
-        let on = thing.on.values().map(|Part { kind, count }| (kind, *count));
+    let mut worn = BTreeMap::new();
+    for thing in all(things) {
+        let on = thing.on.values().map(|part| (&part.kind, part.count));
         for (kind, count) in on.chain([(&thing.kind, thing.count)]) {
-            if placeholders::loads(kind).is_none() {
-                *all.entry((kind.as_str(), count)).or_default() += 1;
+            // Shells in the tube of a gun are counted with all others.
+            if placeholders::loads(kind).is_none() && !placeholders::is_gun(kind) {
+                *worn.entry((kind.as_str(), count)).or_default() += 1;
             }
         }
     }
-    all
+    worn
 }
 
 /// Compare what there is `now` with what there was. Rounds go from one magazine into another,

@@ -17,7 +17,7 @@ const MOST: usize = crate::STEP_RATE as usize * 4;
 enum Deed {
     Command(Command),
     /// With its number, from 1.
-    Change(u32, Change),
+    Change(u32, Box<Change>),
 }
 
 /// It only ever says what will happen to the player themselves: how they move, what their hands do
@@ -99,13 +99,18 @@ impl Ahead {
         self.shots.show(seen, at);
     }
 
+    /// Let what they have fired be where it is for them, and not where the raid last had it.
+    pub fn show_shots(&self, seen: &mut Snapshot) {
+        self.shots.show_flying(self.who, seen);
+    }
+
     /// Do something with their things, before the next step. The raid has to do it at the same place.
     pub fn change(&mut self, change: &Change) -> bool {
         let is_done = self.player.change(change);
         if is_done {
             self.changes += 1;
             // It belongs to the step that comes.
-            let deed = Deed::Change(self.changes, change.clone());
+            let deed = Deed::Change(self.changes, Box::new(change.clone()));
             self.waiting.push_back((self.step + 1, deed));
         }
         is_done

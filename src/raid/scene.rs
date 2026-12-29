@@ -1,6 +1,7 @@
 mod on_range;
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::str::FromStr;
 use std::sync::Arc;
 use std::thread;
@@ -40,13 +41,15 @@ use super::sight_hint::{self, SightHint};
 use super::underway::Underway;
 use crate::audio::Sounds;
 use crate::config::bindings::Action;
+use crate::config::constants::WORLD_HEIGHT;
 use crate::config::keys;
 use crate::content::appearance::Appearance;
 use crate::content::cast::Cast;
 use crate::content::kit::{Gun, Kit};
 use crate::content::looks::Looks;
 use crate::content::maps::{self, Map};
-use crate::content::pack::{self, Air};
+use crate::content::pack::{self, Air, Shine};
+use crate::content::placeholders;
 use crate::logging::context::{self, InRaid};
 use crate::logging::events;
 use crate::loot::{Answer, Answers, OPENED_FROM, SEARCHED_FROM, Store, Where};
@@ -66,7 +69,10 @@ use crate::render::friend::{Friend, Moment, Shining};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
+use crate::render::shaders::{Look, Reticle};
+use crate::render::tracers::Tracers;
 use crate::render::view::{self, Head};
+use crate::render::vision::{self, Goggles, Sees, Veil, Vision};
 use crate::stage::Stage;
 use crate::storage::file;
 use crate::storage::stash::Locker;
@@ -102,6 +108,8 @@ const DYING: f32 = 0.7;
 const FIGHTS: u64 = 12;
 /// How far ahead of somebody the end of a lance is that is not seen, in metres.
 const LANCE: f32 = 0.9;
+/// The lamps of machines light nothing up from further away, in metres.
+const LAMPS: f32 = 22.0;
 /// How far the fire of a shell gets, in metres.
 const BLAST: f32 = 4.0;
 /// How far below the eyes a chest is, in metres.
@@ -235,6 +243,7 @@ pub struct Added {
     pub splashes: Splashes,
     pub flames: Flames,
     pub distant: Distant,
+    pub tracers: Tracers,
     pub gates: Gates,
     pub floor: Floor,
     /// By their numbers in the rules.
@@ -497,7 +506,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         air,
         seed,
         chance,
-        kit: _,
+        kit,
         cast,
         friends: _,
         acting,
@@ -518,6 +527,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         splashes,
         flames,
         distant,
+        tracers,
         gates,
         floor,
         creatures,
@@ -532,8 +542,11 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     let range = range
         .map(|(((range, targets), rack), signs)| Range::new(rack, targets, range.boards, signs));
     let cameras = [camera.clone(), hands.camera().clone()];
-    let glass = Glass::new(&camera, &stage.shader);
+    let sky = sky.map(Rc::new);
+    let glass = Glass::new(&camera, &stage.shader, sky.clone());
     let in_glass = glass.node().clone();
+    let mut goggles = Goggles::default();
+    goggles.wear(kit.goggles.and_then(placeholders::night));
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -565,18 +578,23 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             flames,
             shells: Vec::new(),
             distant,
+            tracers,
             behind: Behind::default(),
             gates,
             floor,
             beams,
             glow: [0.0; 3],
             can_shine: false,
+            shining: Vec::new(),
             cast,
             skipped,
             creatures,
             pain: Pain::default(),
             glass,
             through: Through::default(),
+            goggles,
+            veil: Veil::default(),
+            before_the_eyes: None,
             red: None,
             figure: Figure::new(),
             body_boxes: None,
@@ -670,13 +688,14 @@ struct Playing {
     magnifier_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
-    sky: Option<Sky>,
+    sky: Option<Rc<Sky>>,
     marks: Marks,
     splashes: Splashes,
     flames: Flames,
     /// Those that are in the air.
     shells: Vec<Shell>,
     distant: Distant,
+    tracers: Tracers,
     behind: Behind,
     gates: Gates,
     floor: Floor,
@@ -685,6 +704,8 @@ struct Playing {
     glow: [f32; 3],
     /// Whether the gun that is out has a torch or a laser.
     can_shine: bool,
+    /// What the others had switched on in the last frame.
+    shining: Vec<Shining>,
     cast: Option<Cast>,
     /// Waves that were left out.
     skipped: u8,
@@ -696,6 +717,11 @@ struct Playing {
     /// What is in the glass of a scope, and how the player looks through it.
     glass: Glass,
     through: Through,
+    /// What is on the player's helmet to see in the dark with, the dark around its picture, and what
+    /// dazzles them in it.
+    goggles: Goggles,
+    veil: Veil,
+    before_the_eyes: Option<Boxes>,
     /// How one's own body is.
     figure: Figure,
     body_boxes: Option<Boxes>,
@@ -857,6 +883,8 @@ impl Playing {
             Answer::Carries { place, gun } => self.carry(*place, gun.as_ref(), manager)?,
             Answer::Looks { who, looks } if *who == self.me => {
                 self.hands.wear(looks.worn.gloves, manager)?;
+                let night = looks.worn.goggles.and_then(placeholders::night);
+                self.goggles.wear(night);
             }
             Answer::Looks { who, looks } => {
                 let mut friends = self.friends.iter_mut();
@@ -1193,6 +1221,9 @@ impl Playing {
         if bindings.is_pressed(Action::Light, manager) {
             self.switch();
         }
+        if bindings.is_pressed(Action::Goggles, manager) {
+            self.turn_goggles();
+        }
         let moved = manager.get_mouse_delta();
         // As much slower as things look larger.
         let slower = 1.0 + (CLOSER - 1.0) * self.aimed();
@@ -1216,6 +1247,74 @@ impl Playing {
         let out = self.player().hands.out();
         self.sounds.swap(Some(out.into()), "selector", volume);
         tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
+    }
+
+    /// Turn what is on the helmet down before the eyes, or up.
+    fn turn_goggles(&mut self) {
+        if !self.goggles.has_any() {
+            return self.effects.say("No goggles on your helmet");
+        }
+        self.weapons.goggles = !self.weapons.goggles;
+        let (_, volume) = self.stage.settings().volumes();
+        let out = self.player().hands.out();
+        self.sounds.swap(Some(out.into()), "selector", volume);
+        tracing::debug!(event = events::GOGGLES_TURNED, down = self.weapons.goggles);
+    }
+
+    /// How everything is seen now, with the eye here and this much light from one's own shot.
+    fn vision(&mut self, eye: Vec3, shining: &[Shining], delta: f32) -> Vision {
+        let light = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
+        // The moon is only on one side of everything, and what lies in shadow matters.
+        let light = light.map(|light| light.iter().sum::<f32>() / 3.0);
+        let light = [light[0].min(light[1]), light[0]];
+        let is_down = self.player().goggles && !self.player().health.is_dead();
+        self.goggles.follow(is_down, light, delta);
+        let is_scoped = self.through.hides();
+        let is_thermal = is_scoped && self.through.thermal;
+        // Whoever has a free eye takes that one for a scope.
+        let goggles = match self.goggles.sees() {
+            _ if is_thermal || is_scoped && self.goggles.leaves_an_eye() => Sees::Eye,
+            sees => sees,
+        };
+        let has_goggles = goggles != Sees::Eye;
+        // Of the finer picture, in which the world is drawn.
+        let picture = &self.stage.manager;
+        let shape = picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32;
+        let lines = WORLD_HEIGHT as f32;
+        let pixels = [(lines * shape).round(), lines];
+        let flash = self.effects.light(self.raid.state().step);
+        let level = self.raid.level();
+        let torches = shining.iter().filter(|one| one.shines.kind == Shine::Torch);
+        let torches = torches.filter(|one| level.is_open(one.at, eye));
+        let veil = self
+            .veil
+            .follow(torches.map(|one| [one.at, one.ahead]), flash, eye, delta);
+        Vision {
+            sees: goggles,
+            round: self.goggles.round(pixels),
+            veil: if has_goggles {
+                veil.max(self.goggles.glare())
+            } else {
+                0.0
+            },
+            // Two pictures one behind the other, neither of which is where the eye wants it.
+            blur: if has_goggles && is_scoped { 1.0 } else { 0.0 },
+        }
+    }
+
+    /// How everything is seen in the glass of a scope, if the rest is seen like this.
+    fn see_in_glass(&self, all: Vision, around: Look) -> (Vision, Look) {
+        let sees = match self.through.thermal && self.through.scoped > 0.0 {
+            true => Sees::Heat,
+            false => all.sees,
+        };
+        let vision = Vision { sees, ..all };
+        let (air, settings) = (self.stage.air(), self.stage.settings());
+        let look = vision.look(settings.look(&air));
+        let inside = (vision, look, vision.furthest(&air));
+        let around = (all, around, all.furthest(&air));
+        self.glass.see([inside, around], self.time);
+        (vision, look)
     }
 
     /// How near the eye is to the sights right now, from 0 to 1.
@@ -1326,9 +1425,10 @@ impl Playing {
             let rounds = magazine.holds;
             Some(Magazine { rounds, ..magazine })
         });
+        let chambers = [0, 1].map(|place| hands.loaded(place)?.ready());
         let is_low = hands.loaded(0).and_then(|loaded| loaded.magazine);
         if is_low.is_some_and(|magazine| magazine.rounds * 4 < magazine.holds) {
-            self.raid.restock(Vec::new(), [0; KINDS], inside);
+            self.raid.restock(Vec::new(), [0; KINDS], inside, chambers);
         }
     }
 
@@ -1381,6 +1481,7 @@ impl Playing {
         self.sounds.hush(if hidden { WIND_IN_CLOUDS } else { 1.0 });
         self.sounds
             .step(before, &now, &told, command.fire, self.aim.yaw, volume);
+        self.tracers.follow(&now, &told, self.raid.level());
         for &Told { who, event } in &told {
             if let Some(who) = who.filter(|who| *who != self.me) {
                 self.follow_friend(who, &event);
@@ -1480,7 +1581,8 @@ impl Playing {
                     weak,
                     how,
                 } => {
-                    self.splash(at, &wound, weak, how);
+                    let is_machine = self.is_machine(who);
+                    self.splash(at, &wound, (weak, is_machine), how);
                     let how = tracing::field::debug(how);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, how, wound = ?wound, weak);
                     if wound.killed {
@@ -1489,7 +1591,8 @@ impl Playing {
                 }
                 Event::Crossfire { who, by, at, wound } => {
                     let eye = self.player().eye();
-                    self.splashes.add(at, eye, &wound, &self.lights);
+                    let is_machine = self.is_machine(who);
+                    self.splashes.add(at, eye, &wound, &self.lights, is_machine);
                     tracing::debug!(event = events::CROSSFIRE, who, by, wound = ?wound);
                 }
                 Event::Hurt { by, how, wound, .. } => {
@@ -1515,7 +1618,7 @@ impl Playing {
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
                 }
-                Event::PortalCloses => {}
+                Event::PortalCloses | Event::Traced { .. } => {}
                 Event::PortalClosed => tracing::info!(event = events::PORTAL_CLOSED),
                 Event::FloodComes => tracing::info!(event = events::FLOOD_CAME),
                 Event::Treated => tracing::info!(event = events::PLAYER_TREATED),
@@ -1565,13 +1668,19 @@ impl Playing {
         }
     }
 
-    /// Something alive was hit there.
-    fn splash(&mut self, at: Vec3, wound: &Wound, weak: bool, how: Harm) {
+    /// Whether the enemy with this number is one.
+    fn is_machine(&self, who: u8) -> bool {
+        let cast = self.cast.as_ref();
+        cast.is_some_and(|cast| cast.npc(who.into()).is_machine())
+    }
+
+    /// Somebody was hit there, maybe at a weak point, or a machine.
+    fn splash(&mut self, at: Vec3, wound: &Wound, (weak, is_machine): (bool, bool), how: Harm) {
         let eye = self.player().eye();
         // Only a bullet strikes sparks from armour.
         let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
         let seen = Wound { stopped, ..*wound };
-        self.splashes.add(at, eye, &seen, &self.lights);
+        self.splashes.add(at, eye, &seen, &self.lights, is_machine);
         if weak {
             self.flames.burst(at, if wound.killed { 60 } else { 14 });
         }
@@ -1592,12 +1701,15 @@ impl Playing {
         match *event {
             Event::Struck { hit } => self.mark(&hit),
             Event::Wounded {
+                who,
                 at,
                 wound,
                 weak,
                 how,
-                ..
-            } => self.splash(at, &wound, weak, how),
+            } => {
+                let is_machine = self.is_machine(who);
+                self.splash(at, &wound, (weak, is_machine), how);
+            }
             Event::Hurt {
                 by,
                 from,
@@ -1606,7 +1718,7 @@ impl Playing {
             } => {
                 let chest = member.player.eye() - Vec3::new(0.0, CHEST, 0.0);
                 let at = chest + (from - chest).normalized() * 0.2;
-                self.splash(at, &wound, false, how);
+                self.splash(at, &wound, (false, false), how);
                 let how = tracing::field::debug(how);
                 let by = tracing::field::debug(by);
                 tracing::debug!(event = events::FRIEND_HURT, who, by, how, wound = ?wound);
@@ -1621,7 +1733,7 @@ impl Playing {
 
     /// Draw the other players. Nothing marks them: they are told apart by their looks and what they have
     /// on. Returns what shines on their guns.
-    fn show_friends(&self, eye: Vec3, sight: &Sight, time: f32) -> Vec<Shining> {
+    fn show_friends(&self, eye: Vec3, sight: &Sight, time: f32, sees: Sees) -> Vec<Shining> {
         let now = self.raid.state();
         let mut shining = Vec::new();
         for (who, friend) in &self.friends {
@@ -1638,7 +1750,7 @@ impl Playing {
             let body = member.player.body();
             let middle = member.player.position + Vec3::new(0.0, body.height / 2.0, 0.0);
             if sight.has(middle, CREATURE) {
-                friend.show(&moment, time, eye, &self.lights);
+                friend.show(&moment, time, eye, (&self.lights, sees));
             } else {
                 friend.leave();
             }
@@ -1671,7 +1783,7 @@ impl Playing {
             .show(sight, &self.lights, self.script.is_some(), manager)
     }
 
-    /// The fire of those that have any: a small one at the lance, or what they spray.
+    /// The fire of those that have any: a small one at the lance, or what they spray. And the smoke of machines.
     fn burn(&mut self, delta: f32, eye: Vec3) {
         let now = self.raid.state();
         self.shells.retain(|shell| shell.is_there(now.step));
@@ -1679,6 +1791,9 @@ impl Playing {
             self.flames.trail(shell.at(now.step), delta);
         }
         for (enemy, creature) in now.enemies.iter().zip(&self.creatures) {
+            if let Some(at) = enemy.as_ref().and_then(|enemy| creature.smokes(enemy)) {
+                self.flames.smoke(at, delta);
+            }
             let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
                 continue;
             };
@@ -1754,17 +1869,28 @@ impl Playing {
         if let Some(sky) = &self.sky {
             sky.show(head.eye, &air, clouds);
         }
+        // Where the others are does not depend on how they are seen, but their lights are part of that.
+        let shining = std::mem::take(&mut self.shining);
+        let vision = self.vision(eye, &shining, delta);
+        self.stage.see(vision, self.time);
+        self.hands.see(&vision, self.time);
+        if let Some(sky) = &self.sky {
+            sky.see(&vision, self.time);
+        }
         self.stage.set_air(air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
         self.stage.shader.clouds(clouds, eye);
         let look = self.stage.look();
         let picture = &self.stage.manager;
+        let (in_glass, look_in_glass) = self.see_in_glass(vision, look);
+        // Bodies are only marked as warm while there is a glass that shows it.
+        let bodies = in_glass.sees;
         let sight = Sight::new(
             eye,
             head.turn(Vec3::new(0.0, 0.0, -1.0)),
             field,
             picture.get_screen_width() as f32 / picture.get_screen_height().max(1) as f32,
-            look.fog_range[1],
+            look.fog_range[1].max(look_in_glass.fog_range[1]),
         );
         if let Err(error) = self.shown.follow(eye, &self.stage.manager) {
             tracing::warn!(event = events::GROUND_MISSING, error = %format!("{error:#}"));
@@ -1776,6 +1902,7 @@ impl Playing {
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
         self.behind.next();
+        let mut lamps = Vec::new();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
             let Some(now) = &present.enemies[who] else {
                 creature.hide();
@@ -1789,16 +1916,28 @@ impl Playing {
             let is_seen = sight.has(now.middle(), CREATURE)
                 && !self.behind.has(who, now, eye, self.raid.level());
             if is_seen {
-                creature.show(same.unwrap_or(now), now, part, time, eye, &self.lights);
+                let lights = (&*self.lights, bodies);
+                creature.show(same.unwrap_or(now), now, part, time, eye, lights);
             } else {
                 creature.leave();
             }
             let steps = [same.unwrap_or(now), now];
+            // One sees its light before one sees it.
+            if (now.position - eye).length() < LAMPS {
+                lamps.extend(creature.shining(steps, [part, time]));
+            }
             if self.range.is_none() {
-                creature.glow(steps, [part, time], self.raid.level(), eye, field);
+                creature.glow(
+                    steps,
+                    [part, time],
+                    self.raid.level(),
+                    eye,
+                    (field, vision.sees),
+                );
             }
         }
-        let shining = self.show_friends(eye, &sight, time);
+        let mut shining = self.show_friends(eye, &sight, time, bodies);
+        shining.extend(lamps);
         self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
         // There is one light that changes, and the way out needs it more than a dying lamp.
         if let Some((at, bright)) = self.shown.flicker(self.time, eye)
@@ -1810,6 +1949,8 @@ impl Playing {
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
         self.distant.show(&self.raid, eye, field, self.time);
+        self.tracers
+            .show(self.raid.level(), eye, field, time, look.fog_range[1]);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);
@@ -1874,17 +2015,36 @@ impl Playing {
         let is_open = self.is_searching() || self.menu.is_some() || tries;
         let is_over = self.gone.is_some() || self.pain.is_dead();
         let reticle = self.hands.reticle().filter(|_| !is_open && !is_over);
-        self.stage.screen.show(reticle);
+        // In goggles it has their colour, and is lost where they are out of focus.
+        let reticle = reticle.filter(|_| vision.blur <= 0.0).copied();
+        let reticle = reticle.map(|reticle| Reticle {
+            light: vision.light(reticle.light),
+            ..reticle
+        });
+        self.stage.screen.show(reticle.as_ref());
         self.can_shine = !beams.is_empty();
         if !now.hands.is_lit() {
             beams.clear();
         }
         let shader = &self.stage.shader;
-        self.beams
-            .show((&beams, &shining), head, &self.raid, &look, shader, manager);
+        self.beams.show(
+            (&beams, &shining),
+            head,
+            &self.raid,
+            (&look, &vision),
+            shader,
+            manager,
+        );
+        self.shining = shining;
         let width = manager.get_screen_width() as f32;
         let lens = self.hands.lens();
         self.glass.show(lens, self.through, head, half, width);
+
+        if let Some(boxes) = &mut self.before_the_eyes {
+            // An eye that looks through a scope sees nothing of them.
+            let is_in_the_way = vision.is_night() || !self.through.hides();
+            vision::show(&self.goggles, boxes, width, is_in_the_way);
+        }
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);
             pain::breath(now.running.breath(), red, width);
@@ -2043,6 +2203,7 @@ impl Drop for Playing {
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.
+        self.before_the_eyes = Some(Boxes::new(scene, vision::BOXES));
         self.red = Some(Boxes::new(scene, 16));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         self.compass_boxes = Some(Boxes::new(scene, Compass::MOST));
@@ -2133,6 +2294,7 @@ impl SceneBehavior for Playing {
         self.stage.shader.fire(Vec3::ZERO, [0.0; 3]);
         self.stage.shader.other_torch(None);
         self.stage.screen.show(None);
+        self.stage.see(Vision::default(), 0.0);
         self.stage.set_air(Air::default());
         if let Some(range) = &self.range {
             return on_range::closed(range);

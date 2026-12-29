@@ -52,6 +52,7 @@ fn kind(role: Role) -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees,
+        sees_in_dark: false,
         hears: 9.0,
         tracks: false,
         startled: 40,
@@ -77,6 +78,8 @@ fn kind(role: Role) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -297,6 +300,7 @@ fn torch() -> Weapon {
         noise: 36,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     Weapon {
         aim_steps: 10,
@@ -309,6 +313,7 @@ fn torch() -> Weapon {
             raise: 100,
             rounds: 30,
             round: 0,
+            mixed: Default::default(),
             id: None,
         },
         loading: Loading::Magazines {
@@ -324,7 +329,7 @@ fn torch() -> Weapon {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         check: 60,
         settings: 1,
         ranges: 1,
@@ -343,12 +348,16 @@ fn torch() -> Weapon {
 /// The first step in which somebody on the hill notices a player who carries this and does that, `away`
 /// metres before them.
 fn notices(level: Level, time: Time, away: f32, light: bool) -> Option<u32> {
+    one_notices(kind(Role::Sniper), level, time, away, light)
+}
+
+fn one_notices(who: Kind, level: Level, time: Time, away: f32, light: bool) -> Option<u32> {
     let loadout = Loadout {
         weapons: [Some(torch()), None],
         ..Loadout::default()
     };
     let raid = Raid::new(level, 3, &loadout).with_time(time);
-    let mut raid = raid.with_enemy_at(kind(Role::Sniper), HILL, Turn::default());
+    let mut raid = raid.with_enemy_at(who, HILL, Turn::default());
     raid.put_player(0, HILL + Vec3::new(0.0, 0.0, away));
     let command = Command {
         light,
@@ -367,6 +376,16 @@ fn the_dark_hides_whoever_has_no_light_and_is_not_near() {
     // A torch is seen as far as ever.
     let torch = notices(land(), Time::NOON, 200.0, true);
     assert_eq!(notices(land(), night, 200.0, true), torch);
+}
+
+#[test]
+fn nobody_hides_in_the_dark_from_night_vision() {
+    let mut who = kind(Role::Sniper);
+    who.sees_in_dark = true;
+    let [night, noon] =
+        [Time::of_clock(0, 0), Time::NOON].map(|time| one_notices(who, land(), time, 200.0, false));
+    assert!(night.is_some());
+    assert_eq!(night, noon);
 }
 
 #[test]

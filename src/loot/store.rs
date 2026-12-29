@@ -14,9 +14,8 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::carrier::{Armed, Carrier, FINDS};
 use super::ground::{Grounds, REACH};
-use super::inside::Insides;
 use super::messages::{Answer, Ask, Floor, Laid};
-use super::pile::{Pile, Where};
+use super::pile::{Found, Pile, Where};
 use super::rules::Rules;
 use super::written::There;
 use crate::content::cast::Cast;
@@ -61,7 +60,6 @@ pub struct Store {
     carriers: [Option<Carrier>; MOST_PLAYERS],
     piles: BTreeMap<Where, Pile>,
     grounds: Grounds,
-    insides: Insides,
     /// The number of the next thing that nobody has.
     next: Id,
     /// To see with what lies there looks like when it is worn.
@@ -85,7 +83,6 @@ impl Store {
             carriers: Default::default(),
             piles: BTreeMap::new(),
             grounds: Grounds::default(),
-            insides: Insides::new(),
             next: PILES,
             model: Locker::unsaved()?,
             answers: Answers::new(),
@@ -152,8 +149,8 @@ impl Store {
         let place = self.carriers.get_mut(usize::from(who));
         let place = place.filter(|place| place.is_none());
         ensure!(place.is_some(), "there is somebody with the number {who}");
-        let carrier = Carrier::new(pack, looks);
-        carrier.fill_tubes(&mut self.insides)?;
+        let mut carrier = Carrier::new(pack, looks);
+        carrier.make_ready();
         if let Some(place) = place {
             *place = Some(carrier);
         }
@@ -193,6 +190,9 @@ impl Store {
                 continue;
             }
             self.count(who, rules)?;
+            let at = self.open(who);
+            let is_coming = |at| self.piles.get(at).is_some_and(|pile| pile.coming.is_some());
+            let is_coming = at.as_ref().is_some_and(is_coming);
             let Some(carrier) = self.carrier_mut(who) else {
                 continue;
             };
@@ -200,14 +200,29 @@ impl Store {
             if carrier.wait > 0 {
                 continue;
             }
+            if is_coming {
+                // Somebody else has just found something there. Theirs is found a step later.
+                continue;
+            }
             carrier.wait = FINDS;
-            let pile = carrier
-                .open
-                .and_then(|at| Some((at, self.piles.get_mut(&at)?)));
-            let found = pile.and_then(|(at, pile)| Some((at, pile.unknown.pop_first()?)));
-            if let Some((at, id)) = found {
-                for other in self.those_at(at) {
-                    self.answers.push((Some(other), Answer::Found(id)));
+            let pile = at.and_then(|at| Some((at, self.piles.get_mut(&at)?)));
+            let found = pile.and_then(|(at, pile)| Some((at, pile.next_found()?, pile)));
+            let Some((at, found, pile)) = found else {
+                continue;
+            };
+            match found {
+                Found::Lying(id) => {
+                    pile.unknown.remove(&id);
+                    self.say_found(at, id);
+                }
+                Found::Held(id) => {
+                    pile.coming = Some(id);
+                    self.lay_again(at);
+                }
+                Found::All(bag) => {
+                    pile.things.open_up(bag);
+                    pile.told.open_up(bag);
+                    self.lay_again(at);
                 }
             }
         }
@@ -225,6 +240,32 @@ impl Store {
             }
         }
         self.tell(rules)
+    }
+
+    fn say_found(&mut self, at: Where, id: Id) {
+        for other in self.those_at(at) {
+            self.answers.push((Some(other), Answer::Found(id)));
+        }
+    }
+
+    /// Tell all who are there what lies there now.
+    fn lay_again(&mut self, at: Where) {
+        for other in self.those_at(at) {
+            if let Some(other) = self.carrier_mut(other) {
+                other.is_stale = true;
+            }
+        }
+    }
+
+    /// What was on its way out of a bag is found.
+    fn come(&mut self, at: Option<Where>) {
+        let pile = at.and_then(|at| Some((at, self.piles.get_mut(&at)?)));
+        let Some((at, pile)) = pile else { return };
+        if let Some(id) = pile.coming.take()
+            && pile.unknown.remove(&id)
+        {
+            self.say_found(at, id);
+        }
     }
 
     /// A player asks for these, in their order. Whatever was heard before is not done again.
@@ -265,7 +306,12 @@ impl Store {
                         let Locker {
                             stash, catalogue, ..
                         } = &mut carrier.pack;
-                        deed.carry_out(&pile.unknown, stash, catalogue).is_ok()
+                        let is_blind = deed.concerns_closed(stash);
+                        let is_done = deed.carry_out(&pile.unknown, stash, catalogue).is_ok();
+                        stash.keep_unknown(&mut pile.unknown);
+                        // They could not know how it goes, or have just got to know it.
+                        carrier.is_stale |= is_blind;
+                        is_done
                     });
                     self.done(who, is_done, rules.raid().state());
                     if let Some(carrier) = self.carrier_mut(who).filter(|_| is_done) {
@@ -337,7 +383,7 @@ impl Store {
         let home = carrier.zip(member).map(|(carrier, member)| {
             let player = &member.player;
             let (hands, health) = (&player.hands, &player.health);
-            carrier.home(&self.kinds, hands, health, &mut self.insides)
+            carrier.home(&self.kinds, hands, health)
         });
         Ok(home)
     }
@@ -367,14 +413,17 @@ impl Store {
         let Some(carrier) = self.carriers[usize::from(who)].as_mut() else {
             return Ok(());
         };
+        let catalogue = carrier.pack.catalogue.clone();
         let (hands, health) = (&member.player.hands, &member.player.health);
-        let had = carrier.fall(&self.kinds, hands, health, &mut self.insides)?;
+        let had = carrier.fall(&self.kinds, hands, health)?;
         let pile = Pile {
             things: had.things,
             worn: had.worn,
             unknown: had.packed,
             ..Pile::empty("On your friend", 0)
         };
+        let mut pile = pile;
+        pile.things.close_all(&catalogue);
         let pile = pile.told();
         self.piles.insert(Where::Friend(who), pile);
         Ok(())
@@ -514,7 +563,12 @@ impl Store {
     fn floor(&self, number: u16) -> Option<Floor> {
         let ground = self.grounds.get(number)?;
         let things = self.piles.get(&Where::Floor(number));
-        let things = things.into_iter().flat_map(|pile| pile.things.things());
+        // What is in a bag is not seen, and nobody is told of it who does not look into it.
+        let is_seen = |stash: &Stash, id| stash.under(id).is_some_and(|(_, at)| lies_there(at));
+        let things = things.into_iter().flat_map(|pile| {
+            let all = pile.things.things();
+            all.filter(move |(id, _)| is_seen(&pile.things, *id))
+        });
         let (feet, facing) = ground.giver;
         Some(Floor {
             number,
@@ -606,15 +660,12 @@ impl Store {
             (carrier.open, carrier.wait, carrier.is_stale) = (Some(at), FINDS, true);
             carrier.stands = feet;
         }
-        let mut insides = std::mem::take(&mut self.insides);
-        let filled = self.with(who, |carrier, _| Some(carrier.fill_tubes(&mut insides)));
-        self.insides = insides;
-        filled.unwrap_or(Ok(()))
+        Ok(())
     }
 
     /// What is there when somebody looks for the first time.
     fn fill(&mut self, at: Where, raid: &Raid) -> Result<Option<Pile>> {
-        let all = (&mut self.insides, &self.model.catalogue);
+        let all = &self.model.catalogue;
         let pile = match at {
             Where::Friend(_) => return Ok(None),
             Where::Floor(_) => Pile::empty(ON_THE_FLOOR, self.next),
@@ -624,7 +675,8 @@ impl Store {
                     return Ok(None);
                 };
                 let chance = Npc::chance((who, before), self.chance);
-                Pile::body(cast.npc(who.into()), &enemy.health, chance, self.next, all)?
+                let (npc, left) = (cast.npc(who.into()), enemy.left());
+                Pile::body(npc, (&enemy.health, left), chance, self.next, all)?
             }
             Where::Container(number) => {
                 let one = &raid.level().containers[usize::from(number)];
@@ -660,16 +712,7 @@ impl Store {
                 return Ok(());
             }
         }
-        let Some(member) = rules.raid().state().players.get(who) else {
-            return Ok(());
-        };
-        let hands = member.player.hands;
-        let kinds = self.kinds.clone();
-        let mut insides = std::mem::take(&mut self.insides);
-        let settled = self.with(who, |carrier, _| {
-            Some(carrier.settle(&kinds, &hands, &mut insides))
-        });
-        self.insides = insides;
+        let settled = self.with(who, |carrier, _| Some(carrier.settle()));
         let Some(changed) = settled.transpose()? else {
             return Ok(());
         };
@@ -765,13 +808,17 @@ impl Store {
                 } = &mut carrier.pack;
                 stash.lay_open(&mut pile.things);
                 let room = stash.room(Grid::Stash, catalogue);
-                let mut laid = Laid::new(carrier.done, (at, &pile.title), stash, room);
-                laid.unknown = pile.unknown.iter().copied().collect();
+                let there = (&pile.unknown, pile.coming);
+                let laid = Laid::new(carrier.done, (at, &pile.title), stash, room, there);
                 pile.things = stash.put_away(next);
                 self.answers.push((Some(who), Answer::Laid(Box::new(laid))));
             } else if !has_heard {
                 self.answers.push((Some(who), Answer::Done(carrier.done)));
             }
+        }
+        let coming = self.piles.iter().filter(|(_, pile)| pile.coming.is_some());
+        for at in coming.map(|(at, _)| *at).collect::<Vec<_>>() {
+            self.come(Some(at));
         }
         Ok(std::mem::take(&mut self.answers))
     }
@@ -781,43 +828,22 @@ impl Store {
     pub fn take_home(&mut self, who: u8, raid: &Raid) -> Locker {
         let player = &raid.state().players[who];
         let carrier = self.carriers[usize::from(who)].take().unwrap();
-        carrier.home(
-            &self.kinds,
-            &player.hands,
-            &player.health,
-            &mut self.insides,
-        )
+        carrier.home(&self.kinds, &player.hands, &player.health)
     }
 
     /// What a player has with what is in front of them, and what they have not found of that.
     #[cfg(test)]
     pub fn sees(&mut self, who: u8) -> Option<(Stash, BTreeSet<Id>)> {
         self.with(who, |carrier, pile| {
-            Some((carrier.pack.stash.clone(), pile?.unknown.clone()))
+            let pile = pile?;
+            let Locker {
+                stash, catalogue, ..
+            } = &carrier.pack;
+            let there = (Where::Floor(0), "");
+            let room = stash.room(Grid::Stash, catalogue);
+            let laid = Laid::new(0, there, stash, room, (&pile.unknown, pile.coming));
+            Some((laid.stash(), laid.unknown.iter().copied().collect()))
         })
-    }
-
-    /// How many rounds are in guns and not in a magazine, and lie in hands.
-    #[cfg(test)]
-    pub fn rounds_in_guns(&self, raid: &Raid) -> u64 {
-        let mut inside = self.insides.clone();
-        let mut all = 0;
-        for (who, one) in (0u8..).zip(&self.carriers) {
-            let Some(one) = one else { continue };
-            let (guns, shells) = one.holds(&raid.state().players[who].hands);
-            all += shells as u64;
-            let guns = guns.into_iter();
-            inside.extend(guns.map(|(id, loaded)| (id, super::inside::Inside::Left(loaded))));
-        }
-        for (id, item) in self.everything() {
-            let Some(super::inside::Inside::Left(loaded)) = inside.get(&id) else {
-                continue;
-            };
-            let takes_any = placeholders::usual_magazine(&item.kind).is_some();
-            let tube = loaded.magazine.filter(|_| !takes_any);
-            all += u64::from(loaded.chambered) + tube.map_or(0, |tube| u64::from(tube.rounds));
-        }
-        all
     }
 
     /// Everything that there is, wherever it is.

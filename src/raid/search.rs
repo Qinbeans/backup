@@ -185,15 +185,21 @@ impl Search {
         self.drag.in_raid = true;
         self.know();
         let Locker {
-            stash, catalogue, ..
+            stash,
+            catalogue,
+            unknown,
+            ..
         } = &mut self.pack;
         for (_, ask) in &self.asked {
             if let Ask::Do(deed) = ask {
                 // If it cannot be done any more, that will be said.
                 let _ = deed.carry_out(&self.drag.unknown, stash, catalogue);
+                stash.keep_unknown(&mut self.drag.unknown);
             }
         }
         self.drag.forget(stash);
+        stash.keep_unknown(unknown);
+        self.know();
         self.open = Some((laid.at, laid.title.clone()));
         self.has_changed = true;
     }
@@ -293,9 +299,13 @@ impl Search {
 
     fn act(&mut self, deed: Deed) -> bool {
         let Locker {
-            stash, catalogue, ..
+            stash,
+            catalogue,
+            unknown,
+            ..
         } = &mut self.pack;
         let is_done = self.drag.act(deed, stash, catalogue).is_ok();
+        stash.keep_unknown(unknown);
         self.has_changed |= is_done;
         self.ask_for_deeds();
         is_done
@@ -344,6 +354,7 @@ impl Search {
         let was_at_work = self.drag.work.is_some();
         let had_window = self.drag.parts.as_ref().map(|parts| parts.gun);
         let moved = self.drag.go_on(input, &mut self.pack, delta);
+        self.pack.stash.keep_unknown(&mut self.pack.unknown);
         // One key may both tell more of a gun and end the search.
         let has_window = self.drag.parts.as_ref().map(|parts| parts.gun);
         self.has_used_key = input.details && (had_window.is_some() || has_window.is_some());
@@ -401,7 +412,7 @@ impl Search {
         let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
         let named = named.filter(|id| !self.pack.unknown.contains(id));
         let name = named.and_then(|id| Some(self.pack.named(&stash.get(id)?.item)));
-        let searching = !self.pack.unknown.is_empty();
+        let searching = !self.pack.unknown.is_empty() || stash.closed().next().is_some();
         let title = match &self.open {
             _ if searching => "Searching...",
             Some((_, title)) => title,

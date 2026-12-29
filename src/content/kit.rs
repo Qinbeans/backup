@@ -22,6 +22,8 @@ pub struct Kit {
     pub armour: Protection,
     /// That of what is worn on the hands.
     pub gloves: Option<&'static str>,
+    /// That of what is on the helmet, before the eyes.
+    pub goggles: Option<&'static str>,
     /// What they look like, which the rules do not have to know.
     pub looks: Looks,
 }
@@ -162,6 +164,7 @@ mod tests {
         armour.add(plate.armour.unwrap(), Some("back"), 300);
         let kit = Kit {
             gloves: None,
+            goggles: None,
             looks: Default::default(),
             weapons: [Some(Gun::new("weapons/smg9")), Some(Gun::new("weapons/g9"))],
             magazines: vec![

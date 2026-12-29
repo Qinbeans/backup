@@ -134,7 +134,7 @@ mod tests {
         let text = include_str!("settings/before_melee.json");
         for (text, melee, sight) in [
             (text.to_owned(), "V", "X"),
-            (text.replace(r#""C""#, r#""X""#), "V", "N"),
+            (text.replace(r#""C""#, r#""X""#), "V", "J"),
         ] {
             fs::write(&path, text).unwrap();
             let mut store = Store::at(path.clone());

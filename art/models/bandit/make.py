@@ -22,10 +22,9 @@ GRIME = [ink(38, 40, 36), ink(46, 42, 34)]
 BOOT = [ink(30, 28, 26), ink(38, 34, 30)]
 SOLE = ink(18, 17, 16)
 GLOVE = [ink(96, 74, 44), ink(82, 62, 38)]
-SKIN = [ink(146, 142, 126), ink(132, 130, 114)]                     # pale, and long out of the sun
-RUBBER = [ink(26, 28, 28), ink(34, 36, 35)]
-GLASS = [ink(206, 178, 84), ink(244, 220, 130)]                     # the eyes of the mask catch the lamps
-CAN = [ink(104, 108, 96), ink(84, 88, 80)]
+# Nothing has these any more, but the palettes of what one can wear go on as they were.
+for old in ((146, 142, 126), (132, 130, 114), (26, 28, 28), (34, 36, 35), (206, 178, 84), (244, 220, 130), (104, 108, 96), (84, 88, 80)):
+    ink(*old)
 HAT = [ink(196, 136, 30), ink(178, 120, 26), ink(212, 154, 42)]
 SCRAPE = ink(116, 92, 52)
 VEST = [ink(158, 74, 30), ink(142, 64, 28), ink(170, 84, 36)]
@@ -150,24 +149,6 @@ def vest(x, y, z):
     return worn(x, y, z, VEST, GRIME, 0.12)
 
 
-def head(x, y, z):
-    if z < 50:
-        return pick(SKIN) if rounded(x, y, 0, -0.4, 2.2, 2.2, 2) else 0
-    if not rounded(x, y, 0, 0, 3.7, 4.0, 2.6):
-        # the mask's two cans and what one breathes through
-        for cx in (-2.6, 2.6):
-            if 4 <= y < 6 and 50 <= z < 53 and abs(x + 0.5 - cx) <= 1.6:
-                return pick(CAN)
-        return pick(RUBBER) if 3 <= y < 5 and 50 <= z < 54 and abs(x + 0.5) <= 1.5 else 0
-    if y >= 1 and z < 58:                                             # the mask over the face
-        if y >= 3 and 54 <= z < 57 and 0.9 < abs(x + 0.5) < 3.2:
-            return GLASS[1] if z == 56 else GLASS[0]
-        return pick(RUBBER)
-    if z in (54, 55):
-        return STRAP
-    return pick(SKIN)
-
-
 def hard_hat(x, y, z):
     r = 4.9 - max(0, z - 59) * 0.75
     dome = rounded(x, y, 0, 0, r, r + 0.4, 2.3) and z >= 58
@@ -259,10 +240,18 @@ def wrench(x, y, z):
     return 0
 
 
+def later(part, draws):
+    """One that is painted after the others. So many colours were drawn for it once, and are again, so that the dirt
+    on those stays where it was."""
+    for _ in range(draws):
+        rng.integers(2)
+    return part
+
+
 parts = [
     Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(torso),
     Part("vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(vest),
-    Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso").fill(head),
+    later(Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso"), 524),
     Part("hard_hat", (-6, -6, 57), (6, 7, 64), (0, 0, 57), "head").fill(hard_hat),
     *arm(-1), *arm(1),
     Part("wrench", (8, -4, 22), (11, 19, 28), (9, 0, 24), "forearm_right").fill(wrench),
@@ -274,16 +263,18 @@ parts = [
     Part("soft_vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(soft_vest),
 ]
 parts = with_hands(parts, "loose")
+# What one can wear knows only the colours until here.
+WORN = len(PALETTE)
 
 
-def vox(path, models):
+def vox(path, models, colours=None):
     chunk = lambda name, body: name + struct.pack("<II", len(body), 0) + body
     body = b""
     for cells in models:
         at = np.argwhere(cells)
         body += chunk(b"SIZE", struct.pack("<III", *cells.shape))
         body += chunk(b"XYZI", struct.pack("<I", len(at)) + b"".join(bytes([*map(int, a), int(cells[tuple(a)])]) for a in at))
-    colors = b"".join(bytes([*c, 255]) for c in PALETTE).ljust(1024, b"\0")
+    colors = b"".join(bytes([*c, 255]) for c in list(PALETTE)[:colours]).ljust(1024, b"\0")
     body += chunk(b"RGBA", colors)
     path.write_bytes(b"VOX " + struct.pack("<I", 150) + b"MAIN" + struct.pack("<II", 0, len(body)) + body)
 
@@ -384,11 +375,8 @@ def gait(metres, carries, ahead, lift, kick, hip, bounce, peak, lean, sway, turn
     return clip(1.0, tracks, {"torso": moves}, True)
 
 
-walk = gait(1.10, 0.60, 11.5, 2.6, 1.0, 26.9, 0.45, 0.30, -5, 0.9, 3,
-            {"left": (2, 15, 16, 8, 6), "right": (4, 9, 26, 5, 6)})
-run = gait(1.70, 0.36, 8.5, 5.0, 8.0, 25.6, 1.3, 0.43, -15, 0.5, 6,
-           {"left": (8, 38, 74, 16, 9), "right": (34, 24, 76, 12, 10)})
-stand = clip(3.2, {
+# The player stands like this too.
+at_ease = clip(3.2, {
     "leg_left": [(0, (9, 3, 0)), (0.5, (7, 4, 0)), (1, (9, 3, 0))], "leg_right": [(0, (3, -4, 0)), (0.5, (5, -3, 0)), (1, (3, -4, 0))],
     "shin_left": [(0, (-18, 0, 0)), (0.5, (-13, 0, 0)), (1, (-18, 0, 0))], "shin_right": [(0, (-7, 0, 0)), (0.5, (-12, 0, 0)), (1, (-7, 0, 0))],
     "torso": [(0, (-5, 0, 0)), (0.4, (-2, 0, 0)), (0.6, (-2, 0, 0)), (1, (-5, 0, 0))],
@@ -396,58 +384,6 @@ stand = clip(3.2, {
     "arm_left": [(0, (2, 5, 0)), (0.4, (-2, 8, 0)), (0.6, (-2, 8, 0)), (1, (2, 5, 0))],
     "arm_right": [(0, (2, -5, 0)), (0.4, (-2, -8, 0)), (0.6, (-2, -8, 0)), (1, (2, -5, 0))],
 }, None, True)
-startled = clip(0.5, {
-    "torso": [(0, (-3, 0, 0)), (0.3, (9, 0, 0)), (1, (-8, 0, 0))],
-    "head": [(0, (-5, 0, 0)), (0.3, (14, 0, 0)), (1, (6, 0, 0))],
-    "arm_left": [(0, (0, 6, 0)), (0.3, (18, 14, 0)), (1, (22, 8, 0))],
-    "arm_right": [(0, (0, -6, 0)), (0.3, (24, -14, 0)), (1, (56, -8, 0))],
-    "forearm_right": [(0, (24, 0, 0)), (1, (52, 0, 0))],
-    "leg_left": [(0, (9, 3, 0)), (0.3, (26, 4, 0)), (1, (22, 2, 0))], "leg_right": [(0, (3, -4, 0)), (1, (-8, -3, 0))],
-    "shin_left": [(0, (-18, 0, 0)), (0.3, (-40, 0, 0)), (1, (-26, 0, 0))], "shin_right": [(0, (-7, 0, 0)), (1, (-22, 0, 0))],
-}, {"torso": [(0, (0, 0, 0)), (0.3, (0, -1, -1.4)), (1, (0, 0, -1))]})
-wind_up = clip(0.65, {
-    "torso": [(0, (-10, 0, 0)), (0.55, (12, 0, -26)), (1, (14, 0, -30))],
-    "head": [(0, (8, 0, 0)), (0.55, (-6, 0, 24)), (1, (-6, 0, 28))],
-    "arm_right": [(0, (56, -10, 0)), (0.55, (164, -14, 0)), (1, (176, -16, 0))],
-    "forearm_right": [(0, (52, 0, 0)), (0.55, (44, 0, 0)), (1, (58, 0, 0))],
-    "arm_left": [(0, (22, 10, 0)), (0.55, (52, 14, 0)), (1, (58, 14, 0))],
-    "leg_left": [(0, (10, 0, 0)), (1, (20, 0, 0))], "leg_right": [(0, (-10, 0, 0)), (1, (-18, 0, 0))],
-    "shin_right": [(0, (-4, 0, 0)), (1, (-14, 0, 0))],
-}, {"torso": [(0, (0, 0, 0)), (1, (0, -1, -1))]})
-swing = clip(0.75, {
-    "torso": [(0, (14, 0, -30)), (0.12, (-30, 0, 24)), (0.4, (-34, 0, 28)), (1, (-10, 0, 0))],
-    "head": [(0, (-6, 0, 28)), (0.12, (20, 0, -18)), (0.4, (22, 0, -18)), (1, (8, 0, 0))],
-    "arm_right": [(0, (176, -16, 0)), (0.12, (38, 12, 0)), (0.4, (20, 16, 0)), (1, (56, -10, 0))],
-    "forearm_right": [(0, (58, 0, 0)), (0.12, (8, 0, 0)), (0.4, (12, 0, 0)), (1, (52, 0, 0))],
-    "arm_left": [(0, (58, 14, 0)), (0.12, (-20, 20, 0)), (0.4, (-24, 18, 0)), (1, (22, 10, 0))],
-    "leg_left": [(0, (20, 0, 0)), (0.12, (34, 0, 0)), (1, (10, 0, 0))], "leg_right": [(0, (-18, 0, 0)), (0.12, (-24, 0, 0)), (1, (-10, 0, 0))],
-    "shin_left": [(0, (0, 0, 0)), (0.12, (-28, 0, 0)), (1, (-4, 0, 0))], "shin_right": [(0, (-14, 0, 0)), (1, (-4, 0, 0))],
-}, {"torso": [(0, (0, -1, -1)), (0.12, (0, 3, -3)), (0.4, (0, 3, -3)), (1, (0, 0, 0))]})
-# With a pistol in his right hand.
-aim = clip(0.7, {
-    "torso": [(0, (-10, 0, 0)), (0.3, (-2, 0, 14)), (1, (0, 0, 16))],
-    "head": [(0, (8, 0, 0)), (0.3, (0, -4, -14)), (1, (0, -6, -16))],
-    "arm_right": [(0, (56, -10, 0)), (0.3, (92, 0, 0)), (0.45, (86, 4, -6)), (1, (88, 4, -6))],
-    "forearm_right": [(0, (52, 0, 0)), (0.3, (14, 0, 0)), (0.45, (0, 0, 0)), (1, (0, 0, 0))],
-    "arm_left": [(0, (22, 10, 0)), (0.4, (4, 14, 0)), (1, (0, 16, 0))],
-    "leg_left": [(0, (18, 0, 0)), (0.4, (30, 6, 0)), (1, (30, 6, 0))], "leg_right": [(0, (-6, 0, 0)), (0.4, (-4, -8, 0)), (1, (-4, -8, 0))],
-    "shin_left": [(0, (-20, 0, 0)), (0.4, (-34, 0, 0)), (1, (-34, 0, 0))], "shin_right": [(0, (-20, 0, 0)), (0.4, (-30, 0, 0)), (1, (-30, 0, 0))],
-}, {"torso": [(0, (0, 0, -1)), (0.4, (0, 0, -2)), (1, (0, 0, -2))]})
-shoot = clip(0.8, {
-    "torso": [(0, (6, 0, 20)), (0.2, (0, 0, 16)), (0.7, (0, 0, 16)), (1, (-8, 0, 0))],
-    "head": [(0, (-4, -6, -18)), (0.2, (0, -6, -16)), (0.7, (0, -6, -16)), (1, (6, 0, 0))],
-    "arm_right": [(0, (101, 4, -6)), (0.2, (88, 4, -6)), (0.7, (86, 4, -6)), (1, (58, -8, 0))],
-    "forearm_right": [(0, (5, 0, 0)), (0.2, (0, 0, 0)), (0.7, (0, 0, 0)), (1, (48, 0, 0))],
-    "arm_left": [(0, (0, 18, 0)), (1, (14, 12, 0))],
-    "leg_left": [(0, (32, 6, 0)), (0.2, (30, 6, 0)), (0.7, (30, 6, 0)), (1, (18, 0, 0))], "leg_right": [(0, (-6, -8, 0)), (0.7, (-4, -8, 0)), (1, (-6, 0, 0))],
-    "shin_left": [(0, (-32, 0, 0)), (0.7, (-34, 0, 0)), (1, (-20, 0, 0))], "shin_right": [(0, (-34, 0, 0)), (0.7, (-30, 0, 0)), (1, (-20, 0, 0))],
-}, {"torso": [(0, (0, -1, -2)), (0.2, (0, 0, -2)), (0.7, (0, 0, -2)), (1, (0, 0, -1))]})
-hurt = clip(0.14, {
-    "torso": [(0, (10, 0, 12)), (1, (0, 0, 0))], "head": [(0, (-14, 0, 8)), (1, (0, 0, 0))],
-    "arm_left": [(0, (24, 22, 0)), (1, (0, 6, 0))], "arm_right": [(0, (30, -20, 0)), (1, (20, -6, 0))],
-    "leg_left": [(0, (22, 4, 0)), (1, (9, 3, 0))], "shin_left": [(0, (-40, 0, 0)), (1, (-18, 0, 0))],
-    "leg_right": [(0, (10, -4, 0)), (1, (3, -4, 0))], "shin_right": [(0, (-30, 0, 0)), (1, (-8, 0, 0))],
-})
 # Knees first, then on his back: what is on him can be seen and taken.
 die = clip(1.1, {
     "torso": [(0, (6, 0, 0)), (0.22, (-14, 4, 0)), (0.48, (-6, 6, 0)), (0.78, (78, 4, 6)), (0.86, (84, 3, 7)), (1, (88, 3, 8))],
@@ -463,12 +399,28 @@ die = clip(1.1, {
 }, {"torso": [(0, (0, 0, 0)), (0.3, (0, 1, -12)), (0.48, (0, 0, -14)), (0.78, (0, -2, -22)), (0.84, (0, -2, -21)), (0.9, (0, -2, -23.5)), (1, (0, -2, -23.5))]})
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from types import SimpleNamespace
+
+    import faces
+    import people
+    import posing
+
+    me = SimpleNamespace(**globals())
+    face = faces.Face(me, 3, ((168, 128, 102), (156, 117, 92)), (62, 46, 34))
+    next(part for part in parts if part.name == "head").fill(face.bare())
+    # Each of them has something else about the face, which nobody can take.
+    parts += [
+        Part("bandana", (-5, -6, 46), (5, 6, 55), (0, 0, 52), "head").fill(face.bandana([ink(122, 44, 36), ink(108, 38, 32)], ink(176, 150, 122))),
+        Part("knit_cap", (-5, -6, 55), (5, 5, 63), (0, 0, 57), "head").fill(face.knit_cap([ink(58, 66, 74), ink(50, 58, 66), ink(66, 74, 82)], [ink(44, 50, 58), ink(38, 44, 52)])),
+        Part("beard", (-5, 0, 49), (5, 6, 54), (0, 0, 52), "head").fill(face.beard()),
+    ]
+    parts = posing.with_feet(me, parts, people.ANKLE)
     pack = Path(sys.argv[1])
     out = pack / "npcs/bandit"
     out.mkdir(parents=True, exist_ok=True)
     vox(out / "bandit.vox", [p.cells for p in parts])
-    clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=die)
-    whole = {"name": "Bandit", "parts": rig(parts), "clips": clips}
+    whole = {"name": "Bandit", "parts": rig(parts), "clips": people.unarmed(me, die)}
     (out / "bandit.rig.json").write_text(json.dumps(whole, default=float))
     for name in ("helmet", "hard_hat", "vest", "padded_jacket", "soft_vest", "backpack", "wrench"):
         part = next(p for p in parts if p.name == name)
@@ -476,6 +428,6 @@ if __name__ == "__main__":
         folder.mkdir(parents=True, exist_ok=True)
         # The stash shows things from the right, and these are only something from the front.
         cells = np.rot90(part.cells, -1) if name in ("padded_jacket", "soft_vest") else part.cells
-        vox(folder / f"{name}.vox", [cells])
+        vox(folder / f"{name}.vox", [cells], WORN)
         (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(PALETTE), "colours")

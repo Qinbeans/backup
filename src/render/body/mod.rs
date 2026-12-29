@@ -238,28 +238,28 @@ impl Body {
         v * GUN
     }
 
-    /// `lit` says how light it is at a place, and `is_there` whether it still has something, by
+    /// `lit` says how light it is at a place for a piece, or how warm that is, and `is_there` whether it still has something, by
     /// the name of the piece, of the gloves, or [`HELD`].
     pub fn show(
         &self,
         stance: &Stance,
-        lit: &impl Fn(Vec3) -> Color,
+        lit: &impl Fn(Vec3, &str) -> Color,
         is_there: &impl Fn(&str) -> bool,
     ) {
         for part in &self.parts {
             // Its mesh is around the feet.
             let world = self.put(stance, part.piece, self.feet);
-            place(&part.mesh, &world, lit(world.put(part.middle)));
             let name = &self.shape.pieces[part.piece].name;
+            place(&part.mesh, &world, lit(world.put(part.middle), name));
             part.mesh.set_active(is_there(name));
         }
         for hand in &self.hands {
             let Placed { turn, by } = self.put(stance, hand.piece, hand.at);
             let turn = hand.rest.then(turn);
-            hand.show(&Placed { turn, by }, lit(by), is_there);
+            hand.show(&Placed { turn, by }, lit(by, "hand"), is_there);
         }
         if let (Some(held), Some(at)) = (&self.held, self.gun(stance)) {
-            let light = lit(at.by);
+            let light = lit(at.by, HELD);
             for mesh in &held.meshes {
                 place(mesh, &at, light);
                 mesh.set_active(is_there(HELD));

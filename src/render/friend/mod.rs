@@ -12,15 +12,16 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::body::{Body, Dress, Front};
-use super::creature::{FIRE, FLASHES};
+use super::creature::{FIRE, FLASHES, GLOW};
 use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
+use super::vision::{Sees, warmth};
 use super::voxel::{self, MeshArrays};
 use crate::content::appearance::Appearance;
 use crate::content::models::Placed;
-use crate::content::outfit::Outfit;
+use crate::content::outfit::{Outfit, glows};
 use crate::content::pack::Shines;
 use crate::logging::events;
 use crate::utils::rotation::Rotation;
@@ -229,7 +230,7 @@ impl Friend {
     }
 
     /// `time` is in seconds.
-    pub fn show(&self, moment: &Moment, time: f32, eye: Vec3, lights: &Lights) {
+    pub fn show(&self, moment: &Moment, time: f32, eye: Vec3, (lights, sees): (&Lights, Sees)) {
         let Moment {
             before, now, step, ..
         } = *moment;
@@ -251,17 +252,25 @@ impl Friend {
             since_hurt: self.hurt.map_or(f32::MAX, since),
             time,
         };
-        let moved = pose::of(&armed.body.shape, seen);
+        let dead = seen.dead;
+        let mut moved = pose::of(&armed.body.shape, seen);
+        armed
+            .outfit
+            .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
         // They look through the sight at its side.
         let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
         let stance = armed.body.stance(&moved, feet, turned);
         let stance = stance.with_gun_rolled(rolled);
         let stance = stance.with_magnifier_aside(player.hands.aside());
-        let lit = |at: Vec3| {
+        let lit = |at: Vec3, piece: &str| {
             let light = lights.at(at, (eye - at).normalized());
+            let light = light.map(|much| if glows(piece) { much.max(GLOW) } else { much });
             let [r, g, b] = light.map(to_color);
-            Color::rgb(r, g, b)
+            match sees {
+                Sees::Heat => warmth(piece, dead, Color::rgb(r, g, b)),
+                Sees::Eye | Sees::Night { .. } => Color::rgb(r, g, b),
+            }
         };
         armed.body.show(&stance, &lit, &|_| true);
         let grip = armed.body.gun(&stance);

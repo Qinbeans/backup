@@ -610,6 +610,7 @@ rifles, and the Saba and the ADD on a rail.
 | Scope | Maelstrom hit eagle | 1x, 3x, 6x | 370 g |
 | | Maelstrom rasor | 1x, 2x, 4x, 6x. Steadier, heavier and slower | 610 g |
 | | Nightfarce attacker | 4x, 8x, 12x: rifles only. Aimed spread -30%, time to aim +38%, and never less than 4x | 1010 g |
+| Sight | Tripecon reaper | A thermal scope with a mount of its own: 2x, 4x, 8x. Rifles only. Slow to raise | 799 g |
 
 ## The satisfying ones
 

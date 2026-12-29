@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Id, Place, Refusal, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Stash};
 use serde::{Deserialize, Serialize};
 
 use super::written;
@@ -23,12 +23,16 @@ pub enum Deed {
         #[serde(with = "written::place")]
         place: Place,
     },
-    /// At most so many of these loose rounds onto others, or into a magazine.
+    /// At most so many of these loose rounds onto others, or on top of what is in a magazine or a tube.
     Fill { from: Id, to: Id, most: u16 },
     /// The same with any loose ones of a kind.
     Load { kind: String, to: Id, most: u16 },
-    /// At most so many rounds out of a magazine.
+    /// At most so many rounds out of a magazine or a tube.
     Unload { id: Id, most: u16 },
+    /// One loose round of a kind into the chamber of a gun.
+    Chamber { kind: String, gun: Id },
+    /// Take the round out that is ready to fire in a gun.
+    Clear(Id),
     /// Wherever there is room on the other side.
     Across(Id),
     /// Into the backpack or a pocket, though it could be worn.
@@ -53,7 +57,11 @@ impl Deed {
     /// The things that it is done with.
     fn things(&self) -> [Option<Id>; 2] {
         let on = |place: &Place| match place {
-            Place::Fitted { to, .. } => Some(*to),
+            Place::Fitted { to, .. }
+            | Place::Tiles {
+                grid: Grid::Inside(to),
+                ..
+            } => Some(*to),
             _ => None,
         };
         match self {
@@ -66,11 +74,19 @@ impl Deed {
             } => [Some(*one), Some(*other)],
             Self::Load { to: id, .. }
             | Self::Unload { id, .. }
+            | Self::Chamber { gun: id, .. }
+            | Self::Clear(id)
             | Self::Across(id)
             | Self::Pack(id)
             | Self::Flip(id)
             | Self::ThrowAway(id) => [Some(*id), None],
         }
+    }
+
+    /// Whether it is done with a bag that nobody has looked through, or with something in it.
+    pub fn concerns_closed(&self, stash: &Stash) -> bool {
+        let mut things = self.things().into_iter().flatten();
+        things.any(|id| stash.is_closed(id) || stash.closed_around(id).is_some())
     }
 
     /// Do it. Nothing is changed if it is refused, and nothing can be done with what is `unknown`.
@@ -82,7 +98,8 @@ impl Deed {
     ) -> Result<(), Refusal> {
         for id in self.things().into_iter().flatten() {
             let (under, _) = stash.under(id).ok_or(Refusal::Unknown)?;
-            if unknown.contains(&under) {
+            let (bag, _) = stash.outermost(id).ok_or(Refusal::Unknown)?;
+            if unknown.contains(&under) || unknown.contains(&bag) {
                 return Err(Refusal::Unknown);
             }
         }
@@ -104,6 +121,11 @@ impl Deed {
                 Ok(())
             }
             Self::Unload { id, most } => stash.empty(*id, *most, catalogue).map(|_| ()),
+            Self::Chamber { kind, gun } => {
+                let from = stash.next_for(*gun, kind, unknown);
+                stash.chamber(from.ok_or(Refusal::Unknown)?, *gun, catalogue)
+            }
+            Self::Clear(gun) => stash.clear(*gun, catalogue),
             Self::Across(id) => stash.quick_move(*id, catalogue),
             Self::Pack(id) => stash.stow(*id, catalogue),
             Self::Flip(id) => stash.flip(*id, catalogue),

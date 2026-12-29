@@ -5,12 +5,13 @@ use crate::player::{KINDS, Loaded, Magazine, Weapon};
 /// where those come from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
-    /// They have these magazines and loose rounds in the backpack from now on, and these magazines
-    /// in the weapons that take any.
+    /// They have these magazines and loose rounds in the backpack from now on, and these magazines and
+    /// tubes in the weapons, with the kinds of rounds that are ready to fire there.
     Restock {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     },
     /// They have this weapon in one of the two places from now on, or none there.
     Carry {

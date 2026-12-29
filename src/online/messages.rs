@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::things::{Person, Thing};
+use crate::trade::market::Market;
 use crate::trade::{Ask, Why};
 
 /// Raised when a message means something else. It is a part of every address.
@@ -95,6 +96,9 @@ pub struct Home {
     pub raid: Option<Uuid>,
     /// Whether they may bring once what they have on their computer.
     pub brings: bool,
+    /// What they got just now for what others bought from them. It is in their money already.
+    #[serde(default)]
+    pub earned: u32,
 }
 
 /// The most that can be asked for at once.
@@ -112,6 +116,15 @@ pub struct Asks {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Answered {
     pub refused: Option<(Why, Home)>,
+}
+
+/// What came of a bid, and how everything is then.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Traded {
+    /// None if it is done now, or was before.
+    pub refused: Option<Why>,
+    pub home: Home,
+    pub market: Market,
 }
 
 /// The next raid that the player can begin.

@@ -5,7 +5,7 @@
   "experience": 130,
   "faction": "hunters",
   "model": "hunter/hunter.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "hunter/sounds",
   "voxel": 0.03,
   "tint": [2.1, 1.85, 1.7],
   "equipped": {"item": "core:threadcutter", "loot": 40},

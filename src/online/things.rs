@@ -4,16 +4,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::{Character, Record, Stat, Stats};
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Place, Slot, Stash};
 use serde::{Deserialize, Serialize};
 
 use crate::content::placeholders::{self, Loads};
 use crate::content::recipes;
 use crate::storage::fitting;
-use crate::storage::stash::{Locker, present_name};
+use crate::storage::stash::{Locker, fill_gun, present_name};
 
-/// The most things that anybody has at once. There are not even as many tiles.
-const MOST: usize = 512;
+/// The most things that anybody has at once. There are not even as many tiles, with all those in bags.
+const MOST: usize = 2048;
 
 /// One thing with everything that is on it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -23,6 +23,13 @@ pub struct Thing {
     /// How many rounds it is or holds, or how much it can still take if it is armour.
     #[serde(default)]
     pub count: u16,
+    /// The kinds of those rounds from the bottom up, if there are several, and always for a gun with a
+    /// tube. One without it is from before that was kept, and is full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<Layers>,
+    /// The kind of round that is ready to fire in a gun.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chamber: Option<String>,
     /// How the selector and the sight of a gun are set.
     #[serde(default, skip_serializing_if = "is_untouched")]
     pub dials: [u8; 3],
@@ -30,6 +37,31 @@ pub struct Thing {
     /// By the names of the places on it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub on: BTreeMap<String, Part>,
+    /// What is in it, if it is a bag or a vest that is not worn, each [`At::Bag`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holds: Vec<Thing>,
+}
+
+/// All of them, and what is in them.
+pub fn all(things: &[Thing]) -> impl Iterator<Item = &Thing> {
+    in_order(things).into_iter().map(|(_, thing)| thing)
+}
+
+/// The same with the number in this list of the bag that each is in, which comes before it. Worn
+/// things are first: without a backpack or pockets there is no room in them.
+fn in_order(things: &[Thing]) -> Vec<(Option<usize>, &Thing)> {
+    let (worn, others): (Vec<_>, Vec<_>) =
+        (things.iter()).partition(|thing| matches!(thing.at, At::Worn { .. }));
+    let mut all: Vec<_> = (worn.into_iter().chain(others))
+        .map(|thing| (None, thing))
+        .collect();
+    let mut bag = 0;
+    while let Some((_, thing)) = all.get(bag) {
+        let held = thing.holds.iter().map(|held| (Some(bag), held));
+        all.extend(held.collect::<Vec<_>>());
+        bag += 1;
+    }
+    all
 }
 
 fn is_untouched(dials: &[u8; 3]) -> bool {
@@ -43,6 +75,9 @@ pub struct Part {
     pub kind: String,
     #[serde(default)]
     pub count: u16,
+    /// If it is a magazine with several kinds of rounds: those from the bottom up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<Layers>,
 }
 
 /// Where it is.
@@ -68,6 +103,12 @@ pub enum At {
     Worn {
         slot: u8,
     },
+    /// In the bag that has it.
+    Bag {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
 }
 
 impl At {
@@ -78,6 +119,7 @@ impl At {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
                 slot: Slot::ALL.iter().position(|s| *s == slot)? as u8,
@@ -86,12 +128,18 @@ impl At {
         })
     }
 
+    /// None in a bag: which one it is, only that says.
     pub fn place(self) -> Option<Place> {
+        self.place_in(None)
+    }
+
+    fn place_in(self, bag: Option<Id>) -> Option<Place> {
         let tiles = |grid, x, y, turned| Some(Place::Tiles { grid, x, y, turned });
         match self {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(usize::from(slot)).copied().map(Place::Worn),
         }
     }
@@ -108,22 +156,48 @@ pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
 }
 
 fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
+    let is_apart = |place| {
+        !matches!(
+            place,
+            Place::Tiles {
+                grid: Grid::Inside(_),
+                ..
+            }
+        )
+    };
+    some_of(stash, catalogue, &|place| is_apart(place) && there(place))
+}
+
+/// The things at such places, and what is in them.
+fn some_of(stash: &Stash, catalogue: &Catalogue, there: &dyn Fn(Place) -> bool) -> Vec<Thing> {
     let things = stash.things().filter(|(_, packed)| there(packed.place));
     let things = things.filter_map(|(id, packed)| {
+        let is_in = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Inside(id));
         let mounts = &catalogue.kind(&packed.item)?.mounts;
         let on = stash.fitted(id).filter_map(|(at, _, on)| {
             let part = Part {
                 kind: on.item.kind.clone(),
                 count: on.item.count,
+                rounds: Some(on.item.layers.clone()).filter(|layers| !layers.is_empty()),
             };
             Some((mounts.get(usize::from(at))?.name.clone(), part))
         });
+        let layers = Some(packed.item.layers.clone());
+        let is_told = |layers: &Layers| !layers.is_empty() || catalogue.has_tube(&packed.item);
         Some(Thing {
             kind: packed.item.kind.clone(),
             count: packed.item.count,
+            rounds: layers.filter(is_told),
+            chamber: packed.item.chamber.clone(),
             dials: packed.item.dials,
             at: At::of(packed.place)?,
             on: on.collect(),
+            holds: {
+                // The same whatever they were numbered.
+                let mut held = some_of(stash, catalogue, &is_in);
+                held.sort();
+                held
+            },
         })
     });
     things.collect()
@@ -143,16 +217,59 @@ pub fn left(kind: &str) -> String {
 impl Contents {
     pub fn of(things: &[Thing]) -> Self {
         let mut all = Self::default();
-        for Thing {
-            kind, count, on, ..
-        } in things
-        {
-            all.add(kind, *count);
-            for Part { kind, count } in on.values() {
-                all.add(kind, *count);
+        for thing in self::all(things) {
+            let Thing {
+                kind, count, on, ..
+            } = thing;
+            let rounds = thing.rounds.as_deref().unwrap_or_default();
+            match thing.rounds {
+                // It is from before that was kept.
+                None if placeholders::is_gun(kind) => {
+                    let parts = on.values().map(|part| part.kind.as_str());
+                    let holds = [kind.as_str()].into_iter().chain(parts);
+                    // One that is not known holds nothing.
+                    let holds = holds
+                        .map(|kind| placeholders::shells(kind).unwrap_or(0))
+                        .sum();
+                    let usual = placeholders::usual_shell(kind).filter(|_| holds > 0);
+                    all.add_with(kind, 0, &[]);
+                    usual.into_iter().for_each(|usual| all.add(usual, holds));
+                }
+                _ => all.add_with(kind, *count, rounds),
+            }
+            if let Some(round) = &thing.chamber {
+                all.add(round, 1);
+            }
+            for part in on.values() {
+                let rounds = part.rounds.as_deref().unwrap_or_default();
+                all.add_with(&part.kind, part.count, rounds);
             }
         }
         all
+    }
+
+    /// The same for something as it lies in a stash, without what is on it.
+    pub fn add_item(&mut self, item: &Item) {
+        self.add_with(&item.kind, item.count, &item.layers);
+        if let Some(round) = &item.chamber {
+            self.add(round, 1);
+        }
+    }
+
+    /// One more thing with these rounds in it, if they are not all what its kind says.
+    fn add_with(&mut self, kind: &str, count: u16, rounds: &[(String, u16)]) {
+        let is_gun = placeholders::is_gun(kind);
+        self.add(
+            kind,
+            if is_gun || !rounds.is_empty() {
+                0
+            } else {
+                count
+            },
+        );
+        for (round, many) in rounds {
+            self.add(round, *many);
+        }
     }
 
     /// One more thing of a kind, with so many rounds, or so much that it can still take.
@@ -191,32 +308,72 @@ impl Contents {
 /// A stash with these in it, as large as what was made at the workbench makes it. Everything
 /// goes through the rules, so that no more fits than fits.
 pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -> Result<Stash> {
+    let things = in_order(things);
     ensure!(things.len() <= MOST, "there are too many things");
     ensure!(recipes::can_be(made)?, "nobody can have made {made:?}");
     let mut stash = Stash::new(placeholders::STASH_SIZE);
     stash.grow(recipes::rows(made));
-    // Worn things first: without a backpack or pockets there is no room in them.
-    let (worn, others): (Vec<_>, Vec<_>) =
-        (things.iter()).partition(|thing| matches!(thing.at, At::Worn { .. }));
-    for thing in worn.into_iter().chain(others) {
+    let mut ids: Vec<Id> = Vec::new();
+    for (bag, thing) in things {
         let kind = &thing.kind;
-        let place = thing.at.place();
+        let place = thing.at.place_in(bag.and_then(|bag| ids.get(bag).copied()));
         let place = place.with_context(|| format!("{kind} is worn nowhere"))?;
         // Folded, it may lie where there is no room for it otherwise.
         let item = Item {
             dials: thing.dials,
-            ..item(kind, thing.count, catalogue)?
+            ..item(kind, thing.count, thing.rounds.as_ref(), catalogue)?
         };
         let is_folded = item.is_flipped();
         let id = stash.add(item, place, catalogue);
         let id = id.map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
+        ids.push(id);
         fit(&mut stash, id, &thing.on, catalogue)?;
+        fill_gun(
+            &mut stash,
+            id,
+            thing.rounds.clone(),
+            thing.chamber.clone(),
+            catalogue,
+        );
+        let there = stash.get(id).map(|packed| &packed.item.chamber);
+        ensure!(there == Some(&thing.chamber), "{kind} does not fire that");
         ensure!(
             !is_folded || stash.can_flip(id, catalogue),
             "{kind} does not fold"
         );
     }
     Ok(stash)
+}
+
+/// This thing where there is room for it in the stash beside all others. None if there is none.
+pub fn with_room(thing: &Thing, stash: &Stash, catalogue: &Catalogue) -> Result<Option<Thing>> {
+    let new = Item {
+        dials: thing.dials,
+        ..item(&thing.kind, thing.count, thing.rounds.as_ref(), catalogue)?
+    };
+    let room = stash.room(Grid::Stash, catalogue);
+    let tiles = (0..room.high).flat_map(|y| (0..room.wide).map(move |x| (x, y)));
+    for (turned, (x, y)) in tiles.flat_map(|at| [(false, at), (true, at)]) {
+        let place = Place::Tiles {
+            grid: Grid::Stash,
+            x,
+            y,
+            turned,
+        };
+        let mut stash = stash.clone();
+        let Ok(id) = stash.add(new.clone(), place, catalogue) else {
+            continue;
+        };
+        let fits = fit(&mut stash, id, &thing.on, catalogue).is_ok();
+        if fits && (!new.is_flipped() || stash.can_flip(id, catalogue)) {
+            let at = At::Stash { x, y, turned };
+            return Ok(Some(Thing {
+                at,
+                ..thing.clone()
+            }));
+        }
+    }
+    Ok(None)
 }
 
 /// These things as they are since parts only fit where their real ones do, and what is to be paid for those
@@ -228,20 +385,16 @@ pub fn like_real_ones(
     made: &BTreeSet<String>,
     catalogue: &Catalogue,
 ) -> Result<(Vec<Thing>, u32)> {
-    let read = |kind: &str, count| item(&present_name(kind.into()), count, catalogue);
-    let bare = things.iter().map(|thing| Thing {
-        kind: present_name(thing.kind.clone()),
-        on: BTreeMap::new(),
-        ..thing.clone()
-    });
-    let mut worn_first: Vec<_> = things.iter().collect();
-    worn_first.sort_by_key(|thing| !matches!(thing.at, At::Worn { .. }));
-    let mut all = stash(&bare.collect::<Vec<_>>(), made, catalogue)?;
+    let read = |part: &Part| {
+        let kind = present_name(part.kind.clone());
+        item(&kind, part.count, part.rounds.as_ref(), catalogue)
+    };
+    let mut all = stash(&bare(things), made, catalogue)?;
     let ids: Vec<Id> = all.things().map(|(id, _)| id).collect();
     let mut off = Vec::new();
-    for (id, thing) in ids.into_iter().zip(worn_first) {
+    for (id, (_, thing)) in ids.into_iter().zip(in_order(things)) {
         let on = thing.on.iter();
-        let on = on.map(|(name, on)| Ok((name.clone(), read(&on.kind, on.count)?)));
+        let on = on.map(|(name, on)| Ok((name.clone(), read(on)?)));
         let on = on.collect::<Result<Vec<_>>>()?;
         off.extend(fitting::take_over(&mut all, id, on, true, catalogue)?);
     }
@@ -249,9 +402,29 @@ pub fn like_real_ones(
     Ok((of_stash(&all, catalogue, |_| true), owed))
 }
 
-fn item(kind: &str, count: u16, catalogue: &Catalogue) -> Result<Item> {
+/// The same with nothing on them, by the names that they have now.
+fn bare(things: &[Thing]) -> Vec<Thing> {
+    let bare = things.iter().map(|thing| Thing {
+        kind: present_name(thing.kind.clone()),
+        on: BTreeMap::new(),
+        holds: bare(&thing.holds),
+        ..thing.clone()
+    });
+    bare.collect()
+}
+
+fn item(kind: &str, count: u16, rounds: Option<&Layers>, catalogue: &Catalogue) -> Result<Item> {
     let most = catalogue.new_item(kind);
     ensure!(catalogue.kind(&most).is_some(), "there is no {kind}");
+    if let Some(rounds) = rounds {
+        let filled = catalogue.filled(&most, rounds.clone());
+        let filled = filled.filter(|item| item.count == count && item.kind == kind);
+        return filled.with_context(|| format!("{kind} is not loaded like that"));
+    }
+    if catalogue.has_tube(&most) {
+        // It is filled once everything is on it.
+        return Ok(most);
+    }
     ensure!(count <= most.count, "there cannot be {count} of {kind}");
     Ok(Item { count, ..most })
 }
@@ -262,8 +435,8 @@ fn fit(
     on: &BTreeMap<String, Part>,
     catalogue: &Catalogue,
 ) -> Result<()> {
-    let on = on.iter().map(|(name, Part { kind, count })| {
-        let item = item(kind, *count, catalogue)?;
+    let on = on.iter().map(|(name, part)| {
+        let item = item(&part.kind, part.count, part.rounds.as_ref(), catalogue)?;
         Ok((name.as_str(), item))
     });
     let on = on.collect::<Result<Vec<_>>>()?;
@@ -399,6 +572,9 @@ mod tests {
             dials: [0; 3],
             at: At::Worn { slot: 0 },
             on: BTreeMap::new(),
+            holds: Vec::new(),
+            rounds: None,
+            chamber: None,
         };
         let before = [thing("9mm", 30), thing("g9_magazine_subsonic", 0)];
         let after = [thing("9mm", 20), thing("g9_magazine", 10)];
@@ -432,8 +608,12 @@ mod tests {
                 Part {
                     kind: plate.into(),
                     count: 7,
+                    rounds: None,
                 },
             )]),
+            holds: Vec::new(),
+            rounds: None,
+            chamber: None,
         };
         let pocket = Thing {
             kind: "placeholder:bandage".into(),
@@ -445,6 +625,9 @@ mod tests {
                 turned: false,
             },
             on: BTreeMap::new(),
+            holds: Vec::new(),
+            rounds: None,
+            chamber: None,
         };
         let sent = [pocket, worn];
         locker.stash = stash(&sent, &locker.made, &locker.catalogue).unwrap();

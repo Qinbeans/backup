@@ -188,6 +188,7 @@ impl Gun {
                 scoped: scoped(aimed * (1.0 - aside)),
                 zoom: magnified.by.zoom,
                 view: magnified.by.view,
+                thermal: false,
             };
         }
         dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))

@@ -118,7 +118,5 @@ if __name__ == "__main__":
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", "elite_raider.vox")
-    clips = dict(stand=r.stand, walk=r.walk, run=r.run, startled=r.startled, wind_up=r.aim, swing=r.swing, aim=r.aim,
-                 shoot=r.shoot, hurt=r.hurt, die=b.die)
-    (out / "elite_raider.rig.json").write_text(json.dumps({"name": "Elite raider", "parts": rig, "clips": clips}, default=float))
+    (out / "elite_raider.rig.json").write_text(json.dumps({"name": "Elite raider", "parts": rig, "clips": r.clips}, default=float))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

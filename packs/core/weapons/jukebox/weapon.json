@@ -28,7 +28,7 @@
     "sight": [
       "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim",
       "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount",
-      "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons"
+      "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons", "core:tripecon_reaper"
     ],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": ["core:jukebox_barrel", "core:jukebox_long_barrel"],
@@ -40,7 +40,7 @@
       "core:skinny_grip"
     ],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {

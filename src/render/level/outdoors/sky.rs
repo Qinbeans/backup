@@ -11,6 +11,7 @@ use super::faces::cross;
 use crate::content::pack::Air;
 use crate::render::shaders::{Clouds, CloudsAt, with_clouds};
 use crate::render::view::vector;
+use crate::render::vision::{Told, Vision, whole};
 use crate::render::voxel::{MeshArrays, node};
 
 /// Metres to it, at least: it is beyond all that is drawn.
@@ -34,6 +35,7 @@ const SHINES: f32 = 2.0;
 pub struct Sky {
     dome: Mesh3D,
     shader: Shader,
+    told: Told,
     low: i32,
     top: i32,
     stars: i32,
@@ -57,7 +59,7 @@ impl Sky {
         }
         let shader = beam::load_shader_from_memory(
             Some(include_str!("sky.vert")),
-            Some(&with_clouds(include_str!("sky.frag"))),
+            Some(&with_clouds(&whole(include_str!("sky.frag")))),
         )
         .context("the shader of the sky did not compile")?;
         let name = format!("{name} sky");
@@ -65,6 +67,7 @@ impl Sky {
         dome.set_shader(&shader);
         camera.add(&dome);
         Ok(Some(Self {
+            told: Told::of(&shader),
             dome,
             low: shader.get_location("low"),
             top: shader.get_location("top"),
@@ -76,6 +79,11 @@ impl Sky {
             clouds: Clouds::of(&shader),
             shader,
         }))
+    }
+
+    /// Draw it as it is seen through this. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.told.tell(&self.shader, vision, time);
     }
 
     /// Show it from there, as it is now, behind those clouds.

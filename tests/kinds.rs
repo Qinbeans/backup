@@ -9,10 +9,12 @@ use backup_sim::health::{Limb, Region};
 use backup_sim::protocol::{Command, Event, Harm};
 use backup_sim::raid::Raid;
 
-const KINDS: [&str; 9] = [
+const KINDS: [&str; 11] = [
     "worker_a",
     "worker_b",
-    "crawler",
+    "ugv_saw",
+    "ugv_ram",
+    "ugv_mast",
     "welder",
     "elite_raider_mk7",
     "elite_raider_mk4",
@@ -56,18 +58,18 @@ fn each_of_them_gets_to_a_player() {
 }
 
 #[test]
-fn a_crawler_is_low_and_bites_legs() {
-    let crawler = kind("crawler");
+fn a_ugv_is_low_and_goes_for_legs() {
+    let saw = kind("ugv_saw");
     let high = |kind: Kind| {
         kind.boxes
             .iter()
             .map(|part| part.high.y)
             .fold(0.0, f32::max)
     };
-    assert!(high(crawler) < 0.6 && high(kind("worker_a")) > 1.6);
+    assert!(high(saw) < 0.6 && high(kind("worker_a")) > 1.6);
     let mut limbs = Vec::new();
     for chance in 0..6 {
-        let mut raid = raid("factory", "crawler", chance);
+        let mut raid = raid("factory", "ugv_saw", chance);
         for _ in 0..STEP_RATE * 60 {
             for event in raid.step(&Command::default()) {
                 if let Event::Hurt { how, wound, .. } = event {

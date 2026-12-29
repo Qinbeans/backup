@@ -16,12 +16,48 @@ pub const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
 pub const ROWS: u8 = STASH_SIZE.high;
 
 /// What is seen of all that there is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Seen {
     /// The thing whose places are shown.
     pub selected: Option<Id>,
     /// The first row of the stash that is on the screen.
     pub top: u8,
+    /// The bag that somebody looks into.
+    pub open: Option<Open>,
+}
+
+/// The window of a bag, over all other tiles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Open {
+    pub bag: Id,
+    pub area: Area,
+    /// The top left corner of its own tiles.
+    pub tiles: (f32, f32),
+}
+
+impl Seen {
+    /// The top left corner of a grid, if that is on the screen.
+    pub fn corner(&self, name: Grid) -> Option<(f32, f32)> {
+        match name {
+            Grid::Inside(bag) => {
+                let open = self.open.filter(|open| open.bag == bag);
+                open.map(|open| open.tiles)
+            }
+            _ => Some(grid(name)),
+        }
+    }
+
+    /// Whether the window of a bag is over something at this place.
+    pub fn hides(&self, place: Place, area: Area) -> bool {
+        let is_in = matches!(
+            place,
+            Place::Tiles {
+                grid: Grid::Inside(_),
+                ..
+            }
+        );
+        !is_in && self.open.is_some_and(|open| open.area.meets(area))
+    }
 }
 
 /// Where the tiles of the stash are seen.
@@ -72,10 +108,10 @@ pub fn top_at(y: f32, rows: u8) -> u8 {
     (along.clamp(0.0, 1.0) * f32::from(last_top(rows))).round() as u8
 }
 
-/// The top left corner of a grid.
+/// The top left corner of a grid that has its own place on the screen.
 pub fn grid(grid: Grid) -> (f32, f32) {
     match grid {
-        Grid::Stash => (14.0, 48.0),
+        Grid::Stash | Grid::Inside(_) => (14.0, 48.0),
         Grid::Backpack => (252.0, 48.0),
         Grid::Vest => (205.0, 206.0),
     }
@@ -102,10 +138,10 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
 }
 
 /// Where the name of the selected carrier is, and under it the places of its plates.
-pub const SELECTED: (f32, f32) = (252.0, 129.0);
+pub const SELECTED: (f32, f32) = (252.0, 181.0);
 pub const MOST_PLATES: usize = SIDES.len();
 /// What there is room for on the screen.
-pub const LARGEST_PACK: Size = Size::new(5, 6);
+pub const LARGEST_PACK: Size = Size::new(5, 10);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
 
 /// The place of a plate in what carries it, as large as the plate. Its name is over it, and the
@@ -171,7 +207,7 @@ pub fn whole(
             y,
             turned,
         } => {
-            let (left, top) = grid(name);
+            let (left, top) = seen.corner(name)?;
             let above = if name == Grid::Stash { seen.top } else { 0 };
             let size = size.turned(turned);
             Area {
@@ -184,10 +220,9 @@ pub fn whole(
     })
 }
 
-/// The tile of a grid at a point, if there is one. `top_row` is the first row of the stash on the
-/// screen.
-fn tile(name: Grid, room: Size, top_row: u8, (x, y): (f32, f32)) -> Option<(u8, u8)> {
-    let (left, top) = grid(name);
+/// The tile of a grid at a point, if there is one.
+fn tile(name: Grid, room: Size, seen: Seen, (x, y): (f32, f32)) -> Option<(u8, u8)> {
+    let (left, top) = seen.corner(name)?;
     let tile = |at: f32, count: u8| {
         let tile = (at / TILE).floor();
         (0.0..f32::from(count))
@@ -195,7 +230,7 @@ fn tile(name: Grid, room: Size, top_row: u8, (x, y): (f32, f32)) -> Option<(u8, 
             .then_some(tile as u8)
     };
     let (above, most) = match name {
-        Grid::Stash => (top_row, ROWS),
+        Grid::Stash => (seen.top, ROWS),
         _ => (0, u8::MAX),
     };
     let high = room.high.saturating_sub(above).min(most);
@@ -208,15 +243,12 @@ pub fn place(
     point: (f32, f32),
     held_by: (u8, u8),
     turned: bool,
-    top: u8,
+    seen: Seen,
     stash: &Stash,
     catalogue: &Catalogue,
 ) -> Option<Place> {
-    if let Some(slot) = Slot::ALL.into_iter().find(|s| slot(*s).0.holds(point)) {
-        return Some(Place::Worn(slot));
-    }
-    GRIDS.into_iter().find_map(|grid| {
-        let (x, y) = tile(grid, stash.room(grid, catalogue), top, point)?;
+    let on = |grid| {
+        let (x, y) = tile(grid, stash.room(grid, catalogue), seen, point)?;
         // Held near its end at the edge of the grid, it goes as far as there are tiles.
         Some(Place::Tiles {
             grid,
@@ -224,7 +256,15 @@ pub fn place(
             y: y.saturating_sub(held_by.1),
             turned,
         })
-    })
+    };
+    if let Some(open) = seen.open.filter(|open| open.area.holds(point)) {
+        // Never what is behind the window.
+        return on(Grid::Inside(open.bag));
+    }
+    if let Some(slot) = Slot::ALL.into_iter().find(|s| slot(*s).0.holds(point)) {
+        return Some(Place::Worn(slot));
+    }
+    GRIDS.into_iter().find_map(on)
 }
 
 #[cfg(test)]

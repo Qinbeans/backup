@@ -20,6 +20,7 @@ fn enemy(hits: Option<u8>) -> Kind {
     };
     let wide = [-0.25, 0.25];
     Kind {
+        sees_in_dark: false,
         faction: None,
         body: Body {
             half_width: 0.3,
@@ -60,6 +61,8 @@ fn enemy(hits: Option<u8>) -> Kind {
             noise: 0,
             is_muffled: false,
             limbs: Attack::LIMBS,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },

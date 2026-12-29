@@ -38,6 +38,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         HitBox::new(limb, from, to)
     };
     Kind {
+        sees_in_dark: false,
         faction: Some(Faction::Solenya),
         body: Body {
             half_width: 0.3,
@@ -83,6 +84,8 @@ fn kind(role: Role, sees: f32) -> Kind {
             between: 8,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -156,6 +159,7 @@ fn loadout() -> Loadout {
             holds: 15,
             rounds: 15,
             round: 0,
+            mixed: Default::default(),
             id: None,
             change: 100,
             raise: 100,
@@ -185,7 +189,9 @@ fn loadout() -> Loadout {
                 noise: 36,
                 muffled: false,
                 slows: 1_300,
+                traces: [0; 2],
             }),
+            None,
             None,
             None,
             None,

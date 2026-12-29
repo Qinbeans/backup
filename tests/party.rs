@@ -63,6 +63,7 @@ impl Friends {
             for who in 0..self.raid.state().players.count() as u8 {
                 let loaded = self.raid.state().players[who].hands.loaded(0);
                 let inside = [loaded.and_then(|loaded| loaded.magazine), None];
+                let chambers = [loaded.and_then(|loaded| loaded.ready()), None];
                 let magazines = new.magazines.iter().collect();
                 let shells = new.shells;
                 self.raid.change(
@@ -71,6 +72,7 @@ impl Friends {
                         magazines,
                         shells,
                         inside,
+                        chambers,
                     },
                 );
                 let (armour, plates) = (PROOF, [Armour::default(); 2]);

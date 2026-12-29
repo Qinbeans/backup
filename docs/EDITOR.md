@@ -110,7 +110,7 @@ GitHub Actions, on the `Qinbeans` account:
 6. Release workflow (the test workflow comes with step 1)
 
 After steps 2, 4 and 5 the customer makes something real with it and reports back: a
-crate, then a pistol, then the Crawler.
+crate, then a pistol, then the UGV Saw.
 
 ## Decided
 

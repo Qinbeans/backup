@@ -23,7 +23,7 @@ pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
-pub use kind::{Attack, Kind};
+pub use kind::{Attack, Kind, Load, PATTERN};
 pub(crate) use night::Night;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
@@ -76,6 +76,8 @@ pub struct Enemy {
     /// the last one.
     pub(crate) fired: u8,
     pub since_shot: u16,
+    /// The rounds in its gun. Whoever hunts counts them there.
+    left: u8,
     /// Steps until it can charge again.
     rests: u16,
     /// Steps since a blow made it stagger.
@@ -113,6 +115,7 @@ impl Enemy {
             flinching: 0,
             fired: 0,
             since_shot: u16::MAX,
+            left: kind.attack.holds,
             rests: 0,
             reeled: u16::MAX,
             foe: Foe::default(),
@@ -224,6 +227,11 @@ impl Enemy {
 
     pub fn is_flinching(&self) -> bool {
         self.flinching > 0
+    }
+
+    /// Seconds since it began to.
+    pub fn flinched(&self) -> f32 {
+        f32::from(FLINCHES.saturating_sub(self.flinching)) * crate::STEP
     }
 
     /// How far away what flies along `direction` hits it, and where. The dead are in nobody's
@@ -343,6 +351,7 @@ impl Enemy {
             fired: self.fired,
             since_shot: self.since_shot,
             foe: self.foe,
+            left: 0,
             stalk: Stalk::default(),
             ..unknown
         }
@@ -376,6 +385,7 @@ impl Enemy {
             flinching,
             fired,
             since_shot,
+            left,
             rests,
             reeled,
             foe,
@@ -401,8 +411,9 @@ impl Enemy {
             .chain(health.numbers())
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
+            .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, stalk });

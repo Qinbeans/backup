@@ -21,7 +21,11 @@ pub mod shaders;
 #[cfg(feature = "window")]
 pub mod textures;
 #[cfg(feature = "window")]
+pub mod tracers;
+#[cfg(feature = "window")]
 pub mod view;
+#[cfg(feature = "window")]
+pub mod vision;
 pub mod voxel;
 #[cfg(feature = "window")]
 pub mod window;

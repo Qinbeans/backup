@@ -1,0 +1,9 @@
+{
+  "id": "hoot_14",
+  "name": "Hoot 14 goggles",
+  "description": "One tube for the left eye. The other one sees as badly as ever, and is not blinded.",
+  "price": 1400,
+  "tags": ["clothes"],
+  "model": "hoot_14.vox",
+  "night": {"phosphor": [70, 255, 96], "tubes": 1}
+}

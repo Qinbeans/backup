@@ -1,18 +1,19 @@
 //! Things and places as they are sent.
 
-use backup_sim::stash::{Grid, Id, Item, Packed, Place, Slot};
+use backup_sim::stash::{Grid, Id, Item, Layers, Packed, Place, Slot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::content::appearance::Appearance;
 use crate::content::kit::Gun;
 
 /// Where something is: in a grid, by its number in [`GRIDS`], with the tile and whether it is turned;
-/// worn, by the number in `Slot::ALL`; or on another thing.
+/// worn, by the number in `Slot::ALL`; on another thing; or in a bag that lies there.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 enum At {
     In(u8, u8, u8, bool),
     Worn(u8),
     On(Id, u8),
+    Inside(Id, u8, u8, bool),
 }
 
 const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
@@ -21,6 +22,12 @@ impl From<Place> for At {
     fn from(place: Place) -> Self {
         let number = |at: Option<usize>| at.unwrap_or(0) as u8;
         match place {
+            Place::Tiles {
+                grid: Grid::Inside(bag),
+                x,
+                y,
+                turned,
+            } => Self::Inside(bag, x, y, turned),
             Place::Tiles { grid, x, y, turned } => {
                 Self::In(number(GRIDS.iter().position(|g| *g == grid)), x, y, turned)
             }
@@ -39,6 +46,10 @@ impl At {
             }
             Self::Worn(slot) => Place::Worn(*Slot::ALL.get(usize::from(slot))?),
             Self::On(to, at) => Place::Fitted { to, at },
+            Self::Inside(bag, x, y, turned) => {
+                let grid = Grid::Inside(bag);
+                Place::Tiles { grid, x, y, turned }
+            }
         })
     }
 }
@@ -64,6 +75,10 @@ pub struct There {
     pub id: Id,
     kind: String,
     count: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    layers: Layers,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chamber: Option<String>,
     dials: [u8; 3],
     #[serde(with = "place")]
     place: Place,
@@ -76,6 +91,8 @@ impl There {
             id,
             kind: item.kind.clone(),
             count: item.count,
+            layers: item.layers.clone(),
+            chamber: item.chamber.clone(),
             dials: item.dials,
             place: *place,
         }
@@ -85,6 +102,8 @@ impl There {
         let item = Item {
             kind: self.kind.clone(),
             count: self.count,
+            layers: self.layers.clone(),
+            chamber: self.chamber.clone(),
             dials: self.dials,
         };
         let place = self.place;

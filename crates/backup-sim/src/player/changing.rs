@@ -11,9 +11,10 @@ impl Player {
                 magazines,
                 shells,
                 inside,
+                chambers,
             } => {
                 let magazines = magazines.iter().copied();
-                self.hands.restock(magazines, *shells, *inside);
+                self.hands.restock(magazines, *shells, *inside, *chambers);
             }
             Change::Carry { place, carried } => {
                 let carried = carried.map(|(weapon, loaded)| (self.stats.handle(weapon), loaded));

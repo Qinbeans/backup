@@ -8,6 +8,7 @@ const RIFLE_MAGAZINES: &[&str] = &[
     "placeholder:stanag_magazine_green_tip",
     "placeholder:stanag_magazine_armour_piercing",
     "placeholder:stanag_magazine_open_tip",
+    "placeholder:stanag_magazine_tracer",
     "placeholder:stanag_magazine_300_blk",
     "placeholder:stanag_magazine_300_blk_copper",
     "placeholder:stanag_magazine_300_blk_subsonic",

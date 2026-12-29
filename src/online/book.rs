@@ -10,7 +10,7 @@ use backup_recording::{Begin, Book, hash};
 use backup_sim::character::Stats;
 use backup_sim::player::{Begins, Loadout, Magazines, Weapon};
 use backup_sim::raid::Raid;
-use backup_sim::stash::{Id, Slot};
+use backup_sim::stash::Slot;
 use backup_sim::time::Time;
 
 use crate::config::paths;
@@ -59,10 +59,15 @@ pub fn loadout(taken: &Locker, stats: Stats) -> Result<Loadout> {
     let mut begins = [Begins::Full; 2];
     for (begins, slot) in begins.iter_mut().zip(slots) {
         let gun = taken.worn(slot);
-        let takes = |id: &Id| taken.stash.magazine_place(*id, &taken.catalogue).is_some();
-        if let Some(id) = gun.filter(takes) {
-            *begins = Begins::With(taken.magazine_in(id)?);
-        }
+        let Some((id, gun)) = gun.and_then(|id| Some((id, taken.gun(id)?))) else {
+            continue;
+        };
+        let inside = taken.tube_in(id, &gun.rules()?)?;
+        let inside = inside.or(taken.magazine_in(id)?);
+        *begins = match taken.chamber_of(id)? {
+            Some(round) => Begins::Ready(inside, round),
+            None => Begins::With(inside),
+        };
     }
     Ok(Loadout {
         begins,

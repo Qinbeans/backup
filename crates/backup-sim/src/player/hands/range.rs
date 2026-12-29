@@ -1,7 +1,7 @@
 //! Guns and somebody to try them out, for tests.
 
 use super::{
-    Again, Hands, Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Shot, Weapon,
+    Again, Hands, Loading, Loadout, Magazine, Magazines, Mixed, Mode, Recoil, Round, Shot, Weapon,
 };
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
@@ -11,6 +11,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 5,
     rounds: 5,
     round: 0,
+    mixed: Mixed::NONE,
     change: 100,
     raise: 100,
     id: None,
@@ -26,6 +27,7 @@ pub const BALL: Round = Round {
     noise: 36,
     muffled: false,
     slows: 0,
+    traces: [0; 2],
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -45,7 +47,7 @@ pub const PISTOL: Weapon = Weapon {
         recover: 10,
     },
     spread: [300, 20],
-    rounds: [Some(BALL), None, None, None],
+    rounds: [Some(BALL), None, None, None, None],
     check: 50,
     settings: 1,
     ranges: 1,
@@ -90,6 +92,7 @@ pub const PUMP: Weapon = Weapon {
         holds: 3,
         rounds: 3,
         round: 0,
+        mixed: Mixed::NONE,
         change: 100,
         raise: 100,
         id: None,
@@ -110,6 +113,7 @@ pub const PUMP: Weapon = Weapon {
         }),
         None,
         None,
+        None,
     ],
     ..PISTOL
 };
@@ -124,6 +128,7 @@ pub const NOTHING: Command = Command {
     sprint: false,
     jump: false,
     light: false,
+    goggles: false,
     aiming: false,
     fire: false,
     mode: false,

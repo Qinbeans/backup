@@ -49,6 +49,7 @@ impl Dot {
         Through {
             scoped: scoped(aimed),
             zoom: self.dot.zoom(setting),
+            thermal: self.dot.thermal,
             view: 1.0,
         }
     }
@@ -130,6 +131,8 @@ pub struct Through {
     pub scoped: f32,
     /// How many times nearer everything in it seems.
     pub zoom: f32,
+    /// It shows how warm everything is.
+    pub thermal: bool,
     /// How wide the view in it is, as a part of the usual.
     pub view: f32,
 }
@@ -139,6 +142,7 @@ impl Default for Through {
         Self {
             scoped: 0.0,
             zoom: 1.0,
+            thermal: false,
             view: 1.0,
         }
     }
@@ -148,6 +152,11 @@ impl Through {
     /// How many times nearer everything is now.
     pub fn zoomed(&self) -> f32 {
         1.0 + (self.zoom - 1.0) * self.scoped
+    }
+
+    /// Whether an eye is at it, and not at what is around it.
+    pub fn hides(&self) -> bool {
+        self.scoped > 0.5
     }
 }
 
@@ -168,6 +177,7 @@ mod tests {
         magnified: 0.0,
         setting: 0,
         through: Through {
+            thermal: false,
             scoped: 0.0,
             zoom: 1.0,
             view: 1.0,
@@ -241,6 +251,7 @@ mod tests {
             scoped: 1.0,
             zoom: 3.0,
             view: 0.5,
+            thermal: false,
         };
         let half = (EYE.field.to_radians() / 2.0).tan() / through.zoomed();
         let behind = Eye {

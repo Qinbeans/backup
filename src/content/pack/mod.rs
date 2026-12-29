@@ -23,13 +23,13 @@ use anyhow::{Context, Result, ensure};
 
 use crate::config::paths;
 
-pub use ammo::{Ammo, calibre_name};
+pub use ammo::{Ammo, Tracer, calibre_name};
 pub use container::Container;
 pub use day::{Day, Skylight};
 pub use elite::{Elite, Type as EliteType};
 pub use item::{
     Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Magnifier, Mark,
-    Medicine, POINT, Protection, Region, SIDES, Set, Shine, Shines,
+    Medicine, Night, POINT, Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::{Handled, Magazine};
 pub use map::{Air, Fog, Lies, Map, Place, Sky};

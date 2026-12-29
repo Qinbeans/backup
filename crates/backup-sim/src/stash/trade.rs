@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Catalogue, Grid, Id, Item, Packed, Place, Rounds, Stash};
+use super::{Catalogue, Grid, Id, Item, Kind, Packed, Place, Rounds, Stash};
 
 /// Why nothing was bought or sold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,6 +13,8 @@ pub enum Denied {
     NoRoom,
     /// There is no such thing, or it does not lie in the stash.
     Unknown,
+    /// There are still things in it, which nobody means to sell with it.
+    NotEmpty,
 }
 
 /// So many percent of a value, rounded up: what a trader asks for it.
@@ -39,19 +41,18 @@ impl Catalogue {
             u32::try_from(all).unwrap_or(u32::MAX)
         };
         match &kind.rounds {
-            None => match kind.lasts {
-                // What is used up is worth nothing.
-                Some(lasts) => share(kind.price, item.count, lasts),
-                None => kind.price,
-            },
             Some(Rounds::Loose { most }) => share(kind.price, item.count, *most),
-            Some(Rounds::Magazine { of, .. }) => {
-                let loose = self.kind(&self.new_item(of));
-                let rounds = loose.map_or(0, |loose| {
+            None if kind.lasts.is_some() => {
+                // What is used up is worth nothing.
+                share(kind.price, item.count, kind.lasts.unwrap_or(1))
+            }
+            _ => {
+                let worth = |(loose, count): (&Kind, u16)| {
                     let most = loose.rounds.as_ref().map_or(1, Rounds::most);
-                    share(loose.price, item.count, most)
-                });
-                kind.price.saturating_add(rounds)
+                    share(loose.price, count, most)
+                };
+                let inside = self.loose_in(item).map(worth);
+                inside.fold(kind.price, u32::saturating_add)
             }
         }
     }
@@ -83,7 +84,7 @@ impl Stash {
             }
             let fitted = self.fitted(id);
             let mut on: Vec<_> = fitted
-                .map(|(at, _, p)| (at, p.item.kind.as_str(), p.item.count))
+                .map(|(at, _, p)| (at, p.item.kind.as_str(), p.item.count, &p.item.layers))
                 .collect();
             on.sort_unstable();
             // Empty, it is the same magazine whatever was in it.
@@ -92,7 +93,10 @@ impl Stash {
                 Some(Rounds::Magazine { family, .. }) if item.count == 0 => family,
                 _ => &item.kind,
             };
-            let same = all.entry((kind.as_str(), item.count, on));
+            // A bag with things in it is like no other.
+            let full = self.holds_any(id).then_some(id);
+            let of = (kind.as_str(), item.count, &item.layers, &item.chamber, on);
+            let same = all.entry((of, full));
             same.or_insert((id, 0)).1 += 1;
         }
         all.into_values().collect()
@@ -120,7 +124,8 @@ impl Stash {
         Ok(price)
     }
 
-    /// Sell what lies in the stash, with all that is on it, for `pays` percent of its value.
+    /// Sell what lies in the stash, with all that is on it, for `pays` percent of its value. A bag
+    /// has to be empty.
     /// Returns what was paid.
     pub fn sell(
         &mut self,
@@ -132,6 +137,9 @@ impl Stash {
         let place = self.get(id).ok_or(Denied::Unknown)?.place;
         if !matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
             return Err(Denied::Unknown);
+        }
+        if self.holds_any(id) {
+            return Err(Denied::NotEmpty);
         }
         let price = paid(self.value(id, catalogue), pays);
         self.throw_away(id, catalogue)

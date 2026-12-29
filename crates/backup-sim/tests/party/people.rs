@@ -5,7 +5,9 @@ use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
 use backup_sim::party::MOST_PLAYERS;
-use backup_sim::player::{Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Weapon};
+use backup_sim::player::{
+    Loading, Loadout, Magazine, Magazines, Mixed, Mode, Recoil, Round, Weapon,
+};
 use backup_sim::protocol::{Command, Commands, Event, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
@@ -41,6 +43,7 @@ pub fn gunner() -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 30.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 20,
@@ -58,6 +61,8 @@ pub fn gunner() -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -82,6 +87,7 @@ pub fn brawler() -> Kind {
 pub fn dummy() -> Kind {
     Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         roams: 0.0,
         ..brawler()
@@ -95,6 +101,7 @@ pub fn loadout(damage: u16) -> Loadout {
         holds: 30,
         rounds: 30,
         round: 0,
+        mixed: Mixed::NONE,
         change: 100,
         raise: 100,
         id: None,
@@ -110,6 +117,7 @@ pub fn loadout(damage: u16) -> Loadout {
         noise: 36,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     let gun = Weapon {
         aim_steps: 10,
@@ -129,7 +137,7 @@ pub fn loadout(damage: u16) -> Loadout {
             recover: 5,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         seen: 200,
         grip: 0,
         barrel: 0,
@@ -195,6 +203,7 @@ const QUIET: Command = Command {
     fold: false,
     strike: false,
     light: false,
+    goggles: false,
     weapon: 0,
 };
 

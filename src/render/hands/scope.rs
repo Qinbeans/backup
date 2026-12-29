@@ -1,15 +1,18 @@
 //! The glass of a scope or a magnifier: a second and narrower picture of the world, which lies on the
 //! gun where its glass is. Everything around it stays as it is.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Rectangle, Vector2, Vector3, View3D};
+use beam::{Camera3D, Color, Manager, Rectangle, Vector2, Vector3, View3D};
 
 use super::dot::Through;
 use crate::config::constants::PICTURE_HEIGHT;
-use crate::render::shaders::WorldShader;
+use crate::render::level::Sky;
+use crate::render::shaders::{Look, WorldShader};
 use crate::render::view::{Head, vector};
+use crate::render::vision::{Round, Vision};
 
 /// How large the glass looks when it is wholly at the eye, in halves of the picture's height.
 pub const RADIUS: f32 = 0.66;
@@ -28,29 +31,78 @@ pub struct Lens {
     pub ahead: Vec3,
 }
 
+/// How the world is seen: through what, how far, and the colour where there is nothing.
+#[derive(Clone, Copy)]
+struct Seen {
+    vision: Vision,
+    look: Look,
+    furthest: [u8; 3],
+    /// Seconds.
+    time: f32,
+}
+
+/// The shaders of the world, which are told how it is seen.
+struct Shaders {
+    world: Rc<WorldShader>,
+    sky: Option<Rc<Sky>>,
+}
+
+impl Shaders {
+    fn tell(&self, seen: Option<Seen>, manager: &Manager) {
+        let Some(seen) = seen else { return };
+        self.world.apply(&seen.look, manager);
+        self.world.see(&seen.vision, seen.time);
+        if let Some(sky) = &self.sky {
+            sky.see(&seen.vision, seen.time);
+        }
+        let [r, g, b] = seen.furthest;
+        manager.set_background_color(Color::rgb(r, g, b));
+    }
+}
+
 pub struct Glass {
     view: View3D,
+    /// How the world is seen in it, and around it.
+    seen: Rc<Cell<[Option<Seen>; 2]>>,
 }
 
 impl Glass {
     /// To be added to the scene after the hands.
-    pub fn new(world: &Camera3D, shader: &Rc<WorldShader>) -> Self {
+    pub fn new(world: &Camera3D, shader: &Rc<WorldShader>, sky: Option<Rc<Sky>>) -> Self {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let view = View3D::new("glass", Vector3::default(), ahead, PIXELS, PIXELS);
         view.show(world);
         view.set_fine(true);
         view.set_active(false);
-        let of_glass = Rc::clone(shader);
-        view.on_begin(move |_, _| {
+        let seen: Rc<Cell<[Option<Seen>; 2]>> = Rc::default();
+        let shaders = Rc::new(Shaders {
+            world: Rc::clone(shader),
+            sky,
+        });
+        let (told, now) = (Rc::clone(&shaders), Rc::clone(&seen));
+        view.on_begin(move |_, manager| {
+            told.tell(now.get()[0], manager);
+            // Corners snap to its own pixels.
             let pixels = PICTURE_HEIGHT as f32 * RADIUS;
-            of_glass.picture(pixels, pixels);
+            told.world.picture(pixels, pixels);
         });
-        let of_all = Rc::clone(shader);
-        view.on_end(move |_, manager| {
-            let [wide, high] = [manager.get_screen_width(), manager.get_screen_height()];
-            of_all.picture(wide as f32, high as f32);
+        let now = Rc::clone(&seen);
+        view.on_end(move |_, manager| shaders.tell(now.get()[1], manager));
+        Self { view, seen }
+    }
+
+    /// How the world is seen from now on, in the glass and around it: through what, how far, and the
+    /// colour where there is nothing.
+    pub fn see(&self, both: [(Vision, Look, [u8; 3]); 2], time: f32) {
+        let [mut inside, around] = both.map(|(vision, look, furthest)| Seen {
+            vision,
+            look,
+            furthest,
+            time,
         });
-        Self { view }
+        // All of the glass is seen through goggles, and not only what is in their round pictures.
+        inside.vision.round = Round::one(3.0, [PIXELS as f32; 2]);
+        self.seen.set([Some(inside), Some(around)]);
     }
 
     pub fn node(&self) -> &View3D {

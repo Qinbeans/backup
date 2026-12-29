@@ -1,6 +1,6 @@
 {
   "extends": "core:elite_raider",
-  "_": "Comes close, and faster than the others.",
+  "_": "Comes close, and faster than the others. See damage in docs/CONTENT.md: what it does is less with these rounds.",
   "id": "elite_raider_giselle",
   "equipped": {
     "item": "core:giselle",
@@ -21,8 +21,8 @@
   },
   "shown": ["scarf_yellow"],
   "inventory": [
-    {"item": "core:stanag_magazine_armour_piercing", "loot": 100},
-    {"item": "core:stanag_magazine_armour_piercing", "loot": 25},
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 100},
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 25},
     {"item": "core:5_56_armour_piercing", "loot": 30, "count": [8, 20]},
     {"item": "core:medkit", "loot": 40},
     {"item": "core:bandage", "loot": 60}
@@ -32,8 +32,7 @@
     "reach": 28,
     "wind_up_ms": 2000,
     "recover_ms": 1000,
-    "damage": 17,
-    "penetration": 49,
+    "damage": 22,
     "hits": 60,
     "shots": 3,
     "between_ms": 190
