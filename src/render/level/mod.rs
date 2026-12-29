@@ -9,6 +9,7 @@ mod material;
 mod meshes;
 mod outdoors;
 mod shown;
+mod tops;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;

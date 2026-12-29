@@ -11,7 +11,7 @@ use super::map::{Air, Fog, Sky};
 /// The most moments that a day can have.
 const HOURS: usize = 10;
 /// For so much of its way after it has risen and before it sets, the sun and the moon are dimmed.
-const LOW: f32 = 0.07;
+const LOW: f32 = 0.065;
 /// Daylight that gets everywhere: so much of the light in rooms does not go with that outdoors.
 const STAYS: f32 = 0.35;
 
