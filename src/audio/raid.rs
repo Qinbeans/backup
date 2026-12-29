@@ -232,7 +232,7 @@ impl Sounds {
             // What shoots without a gun of the pack has the sound of that beside its own.
             let folder = match gun {
                 Some(gun) => Some(pack.join(gun.folder).join("sounds")),
-                None => npc.shoots().then(|| pack.join(npc.sounds())),
+                None => (npc.shoots() || npc.lobs()).then(|| pack.join(npc.sounds())),
             };
             let gun = folder.map(|folder| bank(&folder)).transpose()?;
             let voice = bank(&pack.join(npc.sounds()))?;

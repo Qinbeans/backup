@@ -139,7 +139,7 @@ An npc's body and how it moves:
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
-| `faction` | `bandits`, `raiders` or `hunters`: they stand together, and fight the other factions. Without it one is only after the player |
+| `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
@@ -153,10 +153,11 @@ And in its `attack`:
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
+| `lobs` | Shells in a high arc, for one whose `hunts.as` is `leader`: `from` and `to` how far away, after `wind_up_ms`, in the air for `flies_ms`, `every_ms` at most. They hurt whoever is less than `wide` metres from where one lands, up to `damage`, and land up to `aside` metres from where they were meant to |
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
-  `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, and one that charges also
-  `brace`, `charge` and `dazed`.
+  `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
+  `brace`, `charge` and `dazed`, and one that lobs also `brace` and `lob`.
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
 - **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
@@ -225,6 +226,8 @@ A raid on a large map can have more, which `raids/moor.json` does:
 - `roamers` are there from the beginning, between the waves as well, and count for none of them. `together` is how many
   of them keep to each other. After `again_s` somebody else comes for one who is dead, far from the player; with 0 nobody does.
   Without `roamers` there are only the waves.
+- A group with `guards` holds the guarded place of a level (`Level::guarded`), all of them together, and nobody comes again for
+  them: `{"guards": {"who": "core:rick", "chance": 40}, "of": [...], "count": 4}`. `who` is there with them in so many of 100 raids.
 - `quiet_s` is how long the first wave is waited for. For nothing but the hunt give the waves few enemies.
 - `ways_out` is how many open at once, from the first number to the second, another each time. There is one without it, and at
   most 5. They are at least `ways_apart_m` from each other if there is room for that, and up to 400. Where there are several,
@@ -242,6 +245,8 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
 ```
 
 - `as` is `sniper`, who watches from the `lookouts` of a level, or `hunter`, who walks around and follows footprints and sounds.
+  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover. Neither goes further from there than `keeps` metres.
+  A `leader` needs `attack.lobs` and no gun.
 - `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
   more for who crouches, lies or keeps still.
 - `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere

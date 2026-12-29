@@ -1,11 +1,16 @@
 {
-  "_": "See factory.json and moor.json for what everything means. There are only two snipers, as one is on the tops for a part of the time and in the clouds for the rest.",
+  "_": "See factory.json and moor.json for what everything means. There are only two snipers, as one is on the tops for a part of the time and in the clouds for the rest. guards: whom a group guards in the camp, and in how many of a hundred raids. In the others they are there alone. A bandit with a worn K47 comes now and then.",
   "id": "carpathia",
   "quiet_s": 60,
   "roamers": {
     "groups": [
       {"of": ["core:sniper"], "count": 2},
-      {"of": ["core:hunter"], "count": 4, "together": 2},
+      {
+        "guards": {"who": "core:rick", "chance": 40},
+        "of": ["core:solenya_d", "core:solenya_a", "core:solenya_b", "core:solenya_c"], "count": 4
+      },
+      {"of": ["core:solenya_a", "core:solenya_b", "core:solenya_c"], "count": 4, "together": 2},
+      {"of": ["core:hunter"], "count": 2, "together": 2},
       {"of": ["core:hunter"], "count": 1},
       {"of": ["core:hind", "core:hind", "core:hind", "core:stag"], "count": 4, "together": 4}
     ],
@@ -14,29 +19,29 @@
   "waves": [
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 4},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 1}
       ],
       "together": 3, "every_s": 15, "kills": 5, "most": 6
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
       ],
       "together": 4, "every_s": 13, "kills": 7, "most": 7
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2}
       ],
       "together": 4, "every_s": 12, "kills": 8, "most": 8
     },
@@ -50,10 +55,10 @@
     {
       "groups": [
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2},
         {"of": ["core:crawler"], "count": 4},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 2},
         {"of": ["core:crawler"], "count": 3}
       ],
       "together": 5, "every_s": 10, "kills": 11, "most": 9
@@ -61,10 +66,10 @@
     {
       "groups": [
         {"of": ["core:breaker_b"], "count": 1},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:crawler"], "count": 4},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 4},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3}
       ],
       "together": 6, "every_s": 9, "kills": 13, "most": 10
@@ -80,11 +85,11 @@
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:crawler"], "count": 5},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:crawler"], "count": 4}
       ],

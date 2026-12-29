@@ -24,7 +24,7 @@ pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
 pub use spray::Spray;
-pub use stalking::{Role, Stalks, Trail};
+pub use stalking::{Lobs, Role, Stalks, Trail};
 
 use stalking::Stalk;
 
@@ -120,6 +120,7 @@ impl Enemy {
             velocity: Vec3::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
+        .at_post()
     }
 
     /// The same, as one of several.

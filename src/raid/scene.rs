@@ -31,6 +31,7 @@ use super::pain::{self, Pain};
 use super::recoil::Recoil;
 use super::script::Script;
 use super::search::Search;
+use super::shell::Shell;
 use super::sight_hint::{self, SightHint};
 use super::underway::Underway;
 use crate::audio::Sounds;
@@ -96,6 +97,8 @@ const DYING: f32 = 0.7;
 const FIGHTS: u64 = 12;
 /// How far ahead of somebody the end of a lance is that is not seen, in metres.
 const LANCE: f32 = 0.9;
+/// How far the fire of a shell gets, in metres.
+const BLAST: f32 = 4.0;
 /// How far below the eyes a chest is, in metres.
 const CHEST: f32 = 0.4;
 /// Seconds after the way out until there is a menu.
@@ -500,6 +503,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             marks,
             splashes,
             flames,
+            shells: Vec::new(),
             distant,
             behind: Behind::default(),
             gates,
@@ -604,6 +608,8 @@ struct Playing {
     marks: Marks,
     splashes: Splashes,
     flames: Flames,
+    /// Those that are in the air.
+    shells: Vec<Shell>,
     distant: Distant,
     behind: Behind,
     gates: Gates,
@@ -1316,6 +1322,19 @@ impl Playing {
                     self.recoil.add(kick);
                     tracing::debug!(event = events::SHOT_FIRED, weapon, last);
                 }
+                Event::Lobbed {
+                    who,
+                    from,
+                    to,
+                    flies,
+                } => {
+                    self.shells.push(Shell::new([from, to], step, flies));
+                    tracing::debug!(event = events::ENEMY_ACTED, who, did = "Lobbed");
+                }
+                Event::Burst { at, .. } => {
+                    self.flames.blast(at, BLAST);
+                    tracing::debug!(event = events::ENEMY_ACTED, did = "Burst");
+                }
                 Event::Struck { hit } => {
                     self.mark(&hit);
                     tracing::trace!(event = events::SHOT_STRUCK, block = ?hit.block);
@@ -1554,6 +1573,10 @@ impl Playing {
     /// The fire of those that have any: a small one at the lance, or what they spray.
     fn burn(&mut self, delta: f32, eye: Vec3) {
         let now = self.raid.state();
+        self.shells.retain(|shell| shell.is_there(now.step));
+        for shell in &self.shells {
+            self.flames.trail(shell.at(now.step), delta);
+        }
         for (enemy, creature) in now.enemies.iter().zip(&self.creatures) {
             let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
                 continue;

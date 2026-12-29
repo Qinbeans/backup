@@ -27,7 +27,7 @@ fn kind(role: Role) -> Kind {
     };
     let (sees, reach) = match role {
         Role::Sniper => (360.0, 360.0),
-        Role::Hunter => (130.0, 75.0),
+        _ => (130.0, 75.0),
     };
     Kind {
         faction: None,
@@ -212,6 +212,7 @@ fn followed(from: Vec3) -> Raid {
     let who = vec![Roamer {
         kind: kind(Role::Hunter),
         party: 0,
+        holds: false,
     }];
     let mut raid = raid.with_roamers(Roamers::new(who, 0));
     raid.put_enemy(hunter(&raid), from);
@@ -297,6 +298,7 @@ fn a_hunt_is_the_same_everywhere() {
     let who = who.map(|role| Roamer {
         kind: kind(role),
         party: u8::from(role == Role::Hunter),
+        holds: false,
     });
     let raid = Raid::new(level, 11, &Loadout::default());
     let mut raid = raid.with_roamers(Roamers::new(who.to_vec(), 600));

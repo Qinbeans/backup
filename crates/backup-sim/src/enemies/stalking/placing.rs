@@ -18,17 +18,19 @@ const DRAWN: usize = 80;
 const GAME_AWAY: f32 = 32.0;
 /// Two who belong together are this near each other, in metres.
 const TOGETHER: f32 = 4.0;
+/// The same for those who stand guard.
+const AROUND: f32 = 8.0;
 
 impl Enemy {
-    /// Somebody who hunts, near another one if there is one they belong to, or else where nobody
-    /// is. None if there is no such place.
+    /// Somebody who hunts, near another one if there is one they belong to, or at a place of their own,
+    /// or else where nobody is. None if there is no such place.
     pub(crate) fn who_hunts(
         kind: Kind,
         level: &Level,
         paths: &Paths,
         players: &[Vec3],
         others: &[Vec3],
-        beside: Option<Vec3>,
+        (beside, own): (Option<Vec3>, Option<Vec3>),
         seed: u64,
     ) -> Option<Self> {
         let mut rng = Rng::new(seed ^ 0x48_554e_5453);
@@ -36,8 +38,12 @@ impl Enemy {
             let mut players = players.iter();
             players.all(|player| !level.is_seen(eye(*player), eye(at)))
         };
+        let role = kind.stalks.map(|stalks| stalks.role);
+        let is_guard = matches!(role, Some(Role::Guard { .. }));
+        let together = if is_guard { AROUND } else { TOGETHER };
         let place = match beside {
-            Some(beside) => paths.anywhere_near(beside, TOGETHER, &mut rng),
+            Some(beside) => paths.anywhere_near(beside, together, &mut rng),
+            None if own.is_some() => own.and_then(|own| paths.stands(own, 6.0)),
             None if kind.flees.is_some() => {
                 let drawn = (0..DRAWN).filter_map(|_| paths.anywhere(&mut rng));
                 // Under the sky, and not on a roof or in a house.
@@ -50,9 +56,7 @@ impl Enemy {
                 drawn.find(|at| away(at) > AWAY || hidden(at))
             }
             None => {
-                let is_sniper = kind
-                    .stalks
-                    .is_some_and(|stalks| stalks.role == Role::Sniper);
+                let is_sniper = role == Some(Role::Sniper);
                 let places = match is_sniper && !level.lookouts.is_empty() {
                     true => &level.lookouts,
                     false => &level.arrivals.places,

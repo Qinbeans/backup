@@ -13,6 +13,7 @@ mod recoil;
 mod scene;
 mod script;
 mod search;
+mod shell;
 mod sight_hint;
 mod underway;
 

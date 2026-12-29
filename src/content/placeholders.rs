@@ -249,6 +249,16 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:pickles",
+        name: "Jar of pickles",
+        short: "Jar",
+        grams: 2_300,
+        color: [88, 122, 40],
+        model: Some("items/pickles"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:g9",
         name: "G9",
         short: "G9",

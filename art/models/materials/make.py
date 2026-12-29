@@ -1,5 +1,5 @@
 """make.py PACK: what is used up at the workbench, as it lies on its tiles: scrap, wiring, nuts and bolts,
-welding rods, a cordless drill and a piece of venison."""
+welding rods, a cordless drill, a piece of venison and a jar of pickles."""
 import json
 import struct
 import sys
@@ -169,6 +169,55 @@ def venison():
     return cells
 
 
+def pickles():
+    """A large jar with a lid of tin. In front, against the glass, is a pickle that somebody has given arms
+    and legs: four toothpicks. It has no face."""
+    brine, dill, skin = shades(136, 150, 88, 5), shades(72, 98, 40, 8), shades(66, 104, 30, 8)
+    wart, wood, tip = ink(104, 142, 52), shades(226, 200, 146, 8), ink(196, 160, 104)
+    glass, shine, lid, rim = ink(150, 176, 160), ink(206, 222, 212), shades(150, 46, 34, 8), shades(120, 112, 92, 8)
+    cells = np.zeros((36, 36, 44), int)
+    across, deep = np.arange(36) + 0.5 - 18, np.arange(36) + 0.5 - 18
+    for x, y, z in np.ndindex(*cells.shape):
+        out = np.hypot(deep[x], across[y])
+        wide = 17.4 if 2 <= z < 33 else 16.6 if z < 2 else 17.4 - (z - 32) * 0.9
+        if z < 37 and out < wide:
+            edge = out > wide - 1.2
+            lies = (y + z // 9 * 4) % 11                              # the others, behind the brine
+            cells[x, y, z] = glass if z in (0, 36) else pick(brine)
+            if edge and 3 <= z < 31 and 2 < lies < 9 and z % 15 > 1:
+                cells[x, y, z] = pick(dill)
+            if edge and across[y] in (-13.5, -12.5) and 6 <= z < 30:
+                cells[x, y, z] = shine
+        elif 37 <= z < 43 and out < 15.4:
+            cells[x, y, z] = pick(rim) if z == 37 else pick(lid) if z < 42 or out < 14 else 0
+
+    def stick(start, end):
+        """A toothpick, from the pickle to its pointed end, on the glass."""
+        (ay, az), (by, bz) = start, end
+        for part in np.linspace(0, 1, 60):
+            y, z = ay + (by - ay) * part, az + (bz - az) * part
+            for dy, dz in ((0, 0), (1, 0), (0, 1), (1, 1)) if part < 0.85 else ((0, 0),):
+                at = int(y) + dy, int(z) + dz
+                front = int(18 + np.sqrt(max(0, 17.4 ** 2 - (at[0] - 17.5) ** 2)))
+                cells[max(front - 3, 0):min(front, 35) + 1, at[0], at[1]] = tip if part > 0.85 else pick(wood)
+
+    # Clear brine around it, so that one sees it at once.
+    for y, z in np.ndindex(36, 44):
+        if 3 <= z < 32 and abs(across[y]) < 13:
+            column = np.flatnonzero(cells[:, y, z])
+            cells[column[-1] - 1:column[-1] + 1, y, z] = brine[2]
+    stick((21, 21), (28, 27))
+    stick((14, 21), (7, 27))
+    stick((20, 11), (24, 3))
+    stick((15, 11), (11, 3))
+    for y, z in np.ndindex(36, 44):
+        bend = np.sin((z - 8) / 22 * np.pi) * 0.9
+        if ((across[y] - bend) / 5.0) ** 2 + ((z + 0.5 - 19.5) / 11) ** 2 < 1:
+            front = int(18 + np.sqrt(17.4 ** 2 - across[y] ** 2))
+            cells[front - 4:min(front + 1, 36), y, z] = wart if (y * 5 + z * 7) % 17 == 0 else pick(skin)
+    return cells
+
+
 def save(folder, name, cells):
     chunk = lambda name, body: name + struct.pack("<II", len(body), 0) + body
     at = np.argwhere(cells)
@@ -183,5 +232,5 @@ def save(folder, name, cells):
 
 if __name__ == "__main__":
     items = Path(sys.argv[1]) / "items"
-    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill, venison):
+    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill, venison, pickles):
         save(items / make.__name__, make.__name__, make())

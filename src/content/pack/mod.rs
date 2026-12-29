@@ -29,7 +29,7 @@ pub use item::{
 pub use magazine::Magazine;
 pub use map::{Air, Fog, Map, Moon, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
-pub use raid::Raid;
+pub use raid::{Guarded, Raid};
 pub use terms::Terms;
 pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
 

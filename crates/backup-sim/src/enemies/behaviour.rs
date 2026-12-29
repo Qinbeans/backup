@@ -44,11 +44,11 @@ pub(super) const SHAKEN: u16 = 100;
 const DAZES: f32 = 0.5;
 /// How many of a hundred blows miss, by how many arms are broken, and how much is left of those
 /// that land, in percent.
-const FUMBLES: [u32; 3] = [0, 15, 40];
+pub(super) const FUMBLES: [u32; 3] = [0, 15, 40];
 const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
-const LUNGES: f32 = 0.35;
+pub(super) const LUNGES: f32 = 0.35;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
 /// What tells its choices from its other chances.
@@ -81,6 +81,8 @@ pub enum Mood {
     /// Looks for somebody from where it stands, and comes nearer quietly.
     Searching,
     Stalking,
+    /// Has just let a shell fly.
+    Lobbing,
 }
 
 /// Where it is and what time it is.
@@ -139,6 +141,8 @@ impl Enemy {
         let trembles = TREMBLES[self.broken_arms()];
         self.injuries
             .step(if self.heaves() { 100 } else { 0 }, trembles);
+        // It comes down whatever has become of whoever let it fly.
+        self.shell_flies(around, events);
         if self.is_dead() {
             return None;
         }
@@ -322,7 +326,7 @@ impl Enemy {
                 }
             }
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Dead => {}
+            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
         }
         None
     }
@@ -450,14 +454,14 @@ impl Enemy {
     }
 
     /// Of a dead one it does not matter.
-    fn broken_arms(&self) -> usize {
+    pub(super) fn broken_arms(&self) -> usize {
         match self.is_dead() {
             true => 0,
             false => self.health.broken(Limb::ARMS),
         }
     }
 
-    fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
+    pub(super) fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
         // A flame is as hot from a broken arm.
         let left = match how {
             Harm::Blow => WEAKENS[self.broken_arms()],
@@ -638,5 +642,6 @@ wire!(
         Dazed,
         Searching,
         Stalking,
+        Lobbing,
     }
 );

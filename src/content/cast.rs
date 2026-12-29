@@ -7,7 +7,7 @@ use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::raid::{Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::rng::Rng;
 
-use super::pack::{self, Npc};
+use super::pack::{self, Guarded, Npc};
 
 /// Those of a raid without waves, in turns.
 const PLAIN: [&str; 2] = ["bandit_a", "bandit_b"];
@@ -29,9 +29,9 @@ pub struct Cast {
     /// How many of them open at once, from so many to so many, and how far apart, in metres.
     pub ways_out: [usize; 2],
     pub apart: f32,
-    /// Which of those who hunt keep together, one number for each of them. 0 is for whoever is
-    /// alone.
-    parties: Vec<u8>,
+    /// Which of those who hunt keep together, one number for each of them, and whether they
+    /// hold the guarded place. 0 is for whoever is alone.
+    parties: Vec<(u8, bool)>,
     /// Steps until somebody comes in the place of one of them, and before the first wave.
     again: u32,
     quiet: u32,
@@ -120,10 +120,22 @@ impl Cast {
         for group in raid.roamers.iter().flat_map(|roamers| &roamers.groups) {
             let of = group.of.iter().map(&mut number);
             let of = of.collect::<Result<Vec<_>>>()?;
+            if let Some(Guarded { who, chance: often }) = &group.guards {
+                party += 1;
+                // Whether they are there does not change who the others are.
+                if Rng::new(chance ^ 0x0ca5_7001).below(100) < *often {
+                    slots.push(number(who)?);
+                    parties.push((party, true));
+                }
+                slots.extend(draw(&of, group.count, &mut rng));
+                parties.extend((0..group.count).map(|_| (party, true)));
+                continue;
+            }
             slots.extend(draw(&of, group.count, &mut rng));
             for i in 0..group.count {
                 party += u8::from(i % group.together == 0);
-                parties.push(if group.together > 1 { party } else { 0 });
+                let own = if group.together > 1 { party } else { 0 };
+                parties.push((own, false));
             }
         }
         ensure!(
@@ -194,9 +206,10 @@ impl Cast {
             return raid;
         }
         let who = hunt.iter().zip(&self.parties);
-        let who = who.map(|(kind, party)| Roamer {
+        let who = who.map(|(kind, (party, holds))| Roamer {
             kind: *kind,
             party: *party,
+            holds: *holds,
         });
         raid.with_quiet(self.quiet)
             .with_roamers(Roamers::new(who.collect(), self.again))
