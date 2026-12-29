@@ -451,10 +451,6 @@ mod tests {
         let locker = Locker::unsaved().unwrap();
         for (kind, tags) in placeholders::tagged().unwrap() {
             let belongs = ["attachment", "magazine", "ammo"];
-            // No gun fires these yet.
-            if kind.contains(":8_6_blk") {
-                continue;
-            }
             if tags.iter().any(|tag| belongs.contains(&tag.as_str())) {
                 let item = locker.catalogue.new_item(kind);
                 let fits = Fits::of(&locker, &item).unwrap_or_else(|| panic!("{kind}"));

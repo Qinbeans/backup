@@ -48,6 +48,7 @@ const OTHERS: &[Other] = &[
     other([STANAG, "core:stanag_20_round_magazine", "STANAG 20-round magazine"], 100, [1, 1]),
     other([STANAG, "core:stanag_40_round_magazine", "STANAG 40-round magazine"], 180, [1, 3]),
     other([STANAG, "core:stanag_drum_magazine", "STANAG drum magazine"], 565, [2, 3]),
+    other([MK7, "core:mk7_10_round_magazine", "Mk7 10-round magazine"], 110, [1, 1]),
     other([MK7, "core:mk7_25_round_magazine", "Mk7 25-round magazine"], 185, [1, 2]),
     other([MK7, "core:mk7_drum_magazine", "Mk7 drum magazine"], 680, [2, 3]),
     other([SABA, "core:saba_5_round_magazine", "Saba 5-round magazine"], 180, [1, 1]),

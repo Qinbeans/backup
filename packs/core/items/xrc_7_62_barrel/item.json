@@ -1,0 +1,10 @@
+{
+  "id": "xrc_7_62_barrel",
+  "name": "XRC 7.62 NATO barrel",
+  "description": "One screw later it fires 7.62 NATO from the same magazines. Two copper rings.",
+  "price": 420,
+  "tags": ["attachment"],
+  "model": "xrc_7_62_barrel.vox",
+  "muzzle": {"round": "core:7_62", "speed": 812},
+  "changes": {"recoil": 1.3}
+}

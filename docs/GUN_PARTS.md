@@ -514,6 +514,39 @@ Made, in 9x39. The first two are one gun with two backs, and the silencer that i
 - **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
 - **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
 
+## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
+
+Made. The research is in [research/2026-12-28-jukebox-and-xrc.md](research/2026-12-28-jukebox-and-xrc.md). Both fire 8.6 BLK, one shot at a time,
+from the magazine of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
+
+| Place | Part | On | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Barrel | Jukebox barrel | Jukebox | 8.6 BLK, 320 m/s with the slow round and 600 with the fast one | 700 g | Boombox, 12 in |
+| | Jukebox long barrel | Jukebox | speed +2%, kick -6%, aimed spread -12%, time to aim +12%, time to draw +8% | 860 g | Boombox, 16 in |
+| | XRC barrel | XRC | 8.6 BLK, speed +2% | 1300 g | XCR-M, 16 in |
+| | XRC stub | XRC | speed -3%, kick +8%, aimed spread +12%, time to aim -16%, time to draw -14%, flash +25% | 900 g | XCR-M, 9.5 in |
+| | XRC 7.62 NATO barrel | XRC | **7.62 NATO**, 812 m/s, kick +30% | 1320 g | XCR-M in .308, 16 in |
+| | XRC 7.62 NATO long barrel | XRC | **7.62 NATO**, 828 m/s, kick +23%, aimed spread -14%, time to aim +12%, time to draw +8% | 1500 g | the same, 18.6 in |
+| Muzzle | Sherry bomb | Jukebox | kick -14%, noise +12%, flash -20% | 90 g | Q Cherry Bomb for 8.6, M18x1.5 |
+| | Sherry bomb XRC | XRC, 8.6 | the same | 90 g | the same with 5/8-24 |
+| | Silentco hider 30, Jaymack brake 30 | XRC, 7.62 | as on the Mk7 | | |
+| Silencer | Pork shop | either Sherry bomb | noise -68%, no flash, kick -5%, time to aim +10%, time to draw +10% | 340 g | Q Porq Chop |
+| | Sandbag can | XRC, 7.62 | on the Jaymack brake 30 | | |
+| Stock | Jukebox stock | Jukebox | **Slides in**, a tile shorter then | 260 g | Boombox |
+| | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
+| | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
+| Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
+| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
+| Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
+| | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
+
+- **From the AR-15s:** sights, scopes, grips, torch, laser and foregrips go on both. The XRC comes with a Gate grip. Triggers, DTTs, stocks and
+  barrels of others do not, as with the real ones.
+- **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
+- **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
+- **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

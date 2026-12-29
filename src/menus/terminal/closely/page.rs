@@ -77,7 +77,7 @@ impl Places {
         let (mut x, mut y) = (start, 0.0);
         for (name, host) in &compared.hosts {
             if x + width(name) > RIGHT {
-                (x, y) = (start, y + LINE);
+                (x, y) = (start, y + ABOUT);
             }
             hosts.push((*name, *host, (x, y)));
             x += width(name) + HOSTS;

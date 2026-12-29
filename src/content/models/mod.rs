@@ -741,6 +741,8 @@ mod tests {
             ("weapons/shaft", 2),
             ("weapons/threadcutter", 2),
             ("weapons/thunderstorm", 1),
+            ("weapons/jukebox", 3),
+            ("weapons/xrc", 3),
         ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);

@@ -375,7 +375,7 @@ pub mod tests {
         // Those that others carry.
         let elite = ["giselle", "hyna", "mk4", "mk7", "saba"];
         let elite = elite.map(|gun| format!("elite_raider_{gun}"));
-        let raiders = ["raider_a", "raider_b"].map(str::to_owned);
+        let raiders = ["raider_a", "raider_b", "raider_f", "hunter_b"].map(str::to_owned);
         for npc in raiders.into_iter().chain(elite) {
             let npc = Npc::load(&npc).unwrap();
             guns.push(npc.gun().unwrap().expect("a gun"));

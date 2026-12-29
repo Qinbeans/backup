@@ -685,6 +685,8 @@ mod tests {
             "shaft",
             "threadcutter",
             "thunderstorm",
+            "jukebox",
+            "xrc",
         ]
         .map(|name| (name, ""));
         for (name, own) in none.iter().chain(&takes) {
@@ -776,6 +778,40 @@ mod tests {
                 );
                 assert_ne!(changed.magazine.round, plain.magazine.round);
             }
+        }
+    }
+
+    /// Sizes and weights are from docs/research/2026-12-28-jukebox-and-xrc.md.
+    #[test]
+    fn the_jukebox_is_quick_and_the_xrc_steady() {
+        use player::Mode::{Safe, Semi};
+        let [jukebox, xrc, mk7] = ["jukebox", "xrc", "mk7"].map(|gun| rules(gun, &[]));
+        for gun in [jukebox, xrc] {
+            assert_eq!(gun.selector, [Some(Safe), Some(Semi), None, None]);
+            assert_eq!(gun.magazine.holds, mk7.magazine.holds);
+            assert!(gun.round(gun.magazine.round).speed < 340);
+        }
+        assert!(jukebox.aim_steps < xrc.aim_steps && jukebox.draw < xrc.draw);
+        assert!(xrc.recoil.up < jukebox.recoil.up && xrc.spread[1] < jukebox.spread[1]);
+    }
+
+    #[test]
+    fn an_xrc_fires_7_62_nato_with_another_barrel_and_a_jukebox_never() {
+        let number =
+            |id: &str| crate::content::pack::number("ammo", &format!("core:{id}")).unwrap();
+        let [sub, copper, nato, spicy] =
+            ["8_6_blk_subsonic", "8_6_blk_copper", "7_62", "6_8_spicy"].map(number);
+        let fires = |gun: &str, with: &[&str]| {
+            let gun = rules(gun, with);
+            [sub, copper, nato, spicy].map(|kind| gun.fires(kind))
+        };
+        let eight_six = [true, true, false, false];
+        assert_eq!(fires("jukebox", &[]), eight_six);
+        assert_eq!(fires("jukebox", &["jukebox_long_barrel"]), eight_six);
+        assert_eq!(fires("xrc", &[]), eight_six);
+        assert_eq!(fires("xrc", &["xrc_stub"]), eight_six);
+        for barrel in ["xrc_7_62_barrel", "xrc_7_62_long_barrel"] {
+            assert_eq!(fires("xrc", &[barrel]), [false, false, true, false]);
         }
     }
 

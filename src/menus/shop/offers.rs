@@ -87,6 +87,8 @@ pub fn short(name: &str) -> String {
             "armour piercing" => "AP",
             "hollow point" => "HP",
             "subsonic" => "sub",
+            "8.6 BLK subsonic" => "8.6 sub",
+            "8.6 BLK copper" => "8.6 cppr",
             "00 buck" => "00",
             "No. 4 buck" => "#4",
             "flechette" => "flch",
@@ -117,6 +119,8 @@ pub fn short(name: &str) -> String {
     let name = name.replace("choke barrel", "choke brl");
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
+    let name = name.replace("7.62 NATO long", "7.62 long");
+    let name = name.replace("NATO barrel", "NATO brl");
     let name = name.replace("long barrel", "long brl");
     let name = name.replace("Mk7 7.62 NATO", "Mk7 NATO");
     let name = name.replace("backward handle", "back handle");
@@ -321,6 +325,8 @@ mod tests {
             "shaft",
             "threadcutter",
             "thunderstorm",
+            "jukebox",
+            "xrc",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

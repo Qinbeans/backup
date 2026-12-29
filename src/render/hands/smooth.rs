@@ -350,6 +350,7 @@ fn kit(gun: &kit::Gun) -> Kit {
             ("core:k9_magazine", "core:9x39"),
             ("core:mk7_magazine", "core:6_8_spicy"),
             ("core:mk7_magazine", "core:7_62"),
+            ("core:mk7_magazine", "core:8_6_blk_subsonic"),
             ("core:huntx_magazine", "core:7_62"),
             ("core:huntx_magazine", "core:6_8_spicy"),
             ("core:shaft_magazine", "core:9x39"),

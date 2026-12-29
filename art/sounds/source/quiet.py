@@ -12,6 +12,8 @@ rifles.PITCH.update(PITCH)
 rifles.LOOSE.update(LOOSE)
 dna.PITCH.update(PITCH)
 dna.LOOSE.update(LOOSE)
+# How big each is, for `muffled.py`: what one hears of those that have a silencer on them.
+SHOT = {"shaft": dict(body=0.090), "threadcutter": dict(body=0.100), "thunderstorm": dict(body=0.105)}
 GAS = {"shaft": (0.040, 0.30), "threadcutter": (0.050, 0.22)}                     # how long it takes to leave, and how loud the bolt is beside it
 
 

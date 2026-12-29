@@ -108,7 +108,7 @@ ALL = {
     "g9_magazine": ("g9", 1, 1), "g9_17_round_magazine": ("g9", 1, 0), "g9_33_round_magazine": ("g9", 2, 0), "g9_drum_magazine": ("g9", 2, "drum"),
     "smg9_magazine": ("smg9", 2, 0), "smg9_15_round_magazine": ("smg9", 1, 0), "smg9_drum_magazine": ("smg9", 2, "drum"),
     "stanag_magazine": ("stanag", 2, 0), "stanag_20_round_magazine": ("stanag", 1, 0), "stanag_40_round_magazine": ("stanag", 3, 4), "stanag_drum_magazine": ("stanag", 3, "drum"),
-    "mk7_magazine": ("mk7", 2, 4), "mk7_25_round_magazine": ("mk7", 2, 0), "mk7_drum_magazine": ("mk7", 3, "drum"),
+    "mk7_magazine": ("mk7", 2, 4), "mk7_10_round_magazine": ("mk7", 1, 0), "mk7_25_round_magazine": ("mk7", 2, 0), "mk7_drum_magazine": ("mk7", 3, "drum"),
     "huntx_magazine": ("huntx", 2, 8),
     "saba_magazine": ("saba", 2, 1), "saba_5_round_magazine": ("saba", 1, 0), "saba_10_round_magazine": ("saba", 3, 6), "saba_drum_magazine": ("saba", 3, "drum"),
     "k47_magazine": ("k47", 2, 0), "k47_20_round_magazine": ("k47", 1, 0), "k47_40_round_magazine": ("k47", 3, 3), "k47_drum_magazine": ("k47", 3, "drum"),

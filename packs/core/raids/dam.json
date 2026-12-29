@@ -90,7 +90,7 @@
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:breaker_b"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f"], "count": 2}
       ],
       "together": 8, "every_s": 6, "lasts_s": 300
     }
@@ -104,7 +104,7 @@
       {"is": "core:elite_raider_hyna", "share": 17},
       {"is": "core:elite_raider_mk7", "share": 5}
     ],
-    "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"],
+    "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f", "core:raider_close", "core:raider_quiet", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"],
     "percent": [0, 0, 0, 15, 25, 35, 50, 65, 80, 95],
     "second": [0, 0, 0, 0, 0, 0, 0, 10, 20, 35],
     "at_once": 1

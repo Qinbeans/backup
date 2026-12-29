@@ -6,7 +6,7 @@
   "says": ["I built half of that place.", "Take a gun. Take two."],
   "sells": [
     "core:g9", "core:smg9", "core:bernard", "core:add", "core:mk4", "core:mk16", "core:giselle",
-    "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx",
+    "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx", "core:jukebox", "core:xrc",
     "core:shaft", "core:threadcutter", "core:thunderstorm",
     "core:g9_magazine", "core:g9_17_round_magazine", "core:g9_33_round_magazine", "core:g9_drum_magazine",
     "core:smg9_magazine", "core:smg9_15_round_magazine", "core:smg9_drum_magazine",
@@ -61,7 +61,7 @@
     "core:hyna_bolt", "core:canis_bolt", "core:second_cut_bolt", "core:hyna_handle",
     "core:canis_handle", "core:klaw_handle", "core:folding_handle", "core:canis_cheek",
     "core:mutton_chop",
-    "core:mk7_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine", "core:huntx_magazine", "core:6_8_spicy", "core:6_8_spicy_hybrid", "core:7_62",
+    "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine", "core:huntx_magazine", "core:6_8_spicy", "core:6_8_spicy_hybrid", "core:7_62",
     "core:7_62_match", "core:7_62_armour_piercing", "core:7_62_subsonic", "core:mk7_barrel",
     "core:mk7_long_barrel", "core:mk7_7_62_barrel", "core:mk7_7_62_long_barrel", "core:mk7_handguard",
     "core:mk7_long_handguard", "core:mk7_stock", "core:mk7_grip", "core:mk7_trigger",
@@ -84,7 +84,11 @@
     "core:dtt_k47",
     "core:shaft_magazine", "core:threadcutter_magazine", "core:shaft_30_round_magazine", "core:thunderstorm_magazine",
     "core:psst_scope", "core:quiet_handguard", "core:quiet_rail_guard", "core:quiet_rail_cover", "core:shaft_stock",
-    "core:birch_stock", "core:alloy_stock", "core:sleeve_grip", "core:thunderstorm_can"
+    "core:birch_stock", "core:alloy_stock", "core:sleeve_grip", "core:thunderstorm_can",
+    "core:jukebox_barrel", "core:jukebox_long_barrel", "core:jukebox_stock", "core:reptile_grip",
+    "core:sherry_bomb", "core:sherry_bomb_xrc", "core:pork_shop", "core:xrc_barrel", "core:xrc_stub",
+    "core:xrc_7_62_barrel", "core:xrc_7_62_long_barrel", "core:xrc_stock", "core:xrc_trigger",
+    "core:straight_answer"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,
