@@ -43,7 +43,7 @@ pub enum Entry {
     Same(u32),
     /// One step with a new one.
     Step(Command),
-    Call(Call),
+    Call(Box<Call>),
     End(Ending),
 }
 
@@ -307,7 +307,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
     if what != STEP && changed != 0 {
         return Err(Wrong::Broken("there is no such entry"));
     }
-    Ok(Entry::Call(match what {
+    Ok(Entry::Call(Box::new(match what {
         SAME => return Ok(Entry::Same(from.number()?)),
         STEP => {
             let mut command = *before;
@@ -363,7 +363,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
         CLOSE => Call::Close,
         END => return Ok(Entry::End(read_end(from)?)),
         _ => return Err(Wrong::Broken("there is no such entry")),
-    }))
+    })))
 }
 
 #[cfg(test)]

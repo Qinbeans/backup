@@ -309,7 +309,7 @@ mod tests {
         let mut found = BTreeMap::new();
         for (_, packed) in stash.things() {
             let own = (packed.item.kind.clone(), packed.item.count);
-            let own = Some(own).filter(|_| all.is_loose(&packed.item));
+            let own = all.is_loose(&packed.item).then_some(own);
             let chamber = packed.item.chamber.clone().map(|kind| (kind, 1));
             let inside = all.layers(&packed.item).into_iter();
             for (kind, many) in inside.chain(own).chain(chamber) {

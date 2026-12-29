@@ -20,7 +20,7 @@ pub trait Book {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Happened {
     Step(Vec<Event>),
-    Call(Call),
+    Call(Box<Call>),
 }
 
 /// Plays a recording again, one thing after the other.
