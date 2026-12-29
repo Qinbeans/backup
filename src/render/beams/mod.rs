@@ -302,6 +302,7 @@ mod tests {
     fn laser(at: Vec3) -> Beam {
         Beam {
             shines: Shines {
+                infrared: false,
                 kind: Shine::Laser,
                 light: [0, 255, 0],
                 seen: 1.2,

@@ -112,7 +112,7 @@ vec3 through(vec3 seen, ivec2 at, ivec2 size) {
         much += halo * bloom * (1.0 - much);
         seen = phosphor * much;
     }
-    return mix(seen, phosphor, veil * inside);
+    return mix(seen, phosphor, 0.85 * veil * inside);
 }
 
 void main() {

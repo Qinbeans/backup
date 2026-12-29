@@ -41,6 +41,7 @@ pub fn gunner() -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 30.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 20,
@@ -82,6 +83,7 @@ pub fn brawler() -> Kind {
 pub fn dummy() -> Kind {
     Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         roams: 0.0,
         ..brawler()
@@ -189,6 +191,7 @@ const QUIET: Command = Command {
     fold: false,
     strike: false,
     light: false,
+    goggles: false,
     weapon: 0,
 };
 

@@ -856,15 +856,15 @@ What it is made after is in [research/2026-12-28-night-vision.md](research/2026-
   them down and up. The Hoot 15 is heavy and green, the Hoot 31 light and white.
 - **They make much of little light:** a round picture of one colour, with noise where there is hardly any light. Folded
   up they do nothing.
-- **Light dazzles them:** a torch that shines into them, a lamp nearby, and the flash of one's own gun. One's own torch makes everything
-  near white.
+- **Light dazzles them:** a torch that shines into them, a lamp nearby, and the flash of one's own gun. One's own torch
+  makes whoever stands in its light harder to see, not easier.
 - **A red dot works with them, a scope does not:** through one that zooms everything is blurred.
 - **The Tripecon reaper** shows how warm things are, in coarse grey: people bright, heads and hands the brightest, what they wear less so. It
   shows them in the dark and through most of the fog, but not behind walls or glass. Goggles do not help and do not hurt. The dead cool down: half
   of their warmth is gone after 90 seconds. It is heavy, and only for rifles.
 - **The Peck 15** is a laser that only goggles show. Without them one sees nothing of it, and neither do enemies.
-- **Some raiders in the Forest wear goggles** from the third wave on. Their lenses glow a little, and the laser on their gun
-  is seen with goggles on. The dark does not hide anybody from them.
+- **Some raiders in the Forest wear goggles** from the third wave on. Their lenses glow a little. The laser on their
+  gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
 - **Friends** are seen with the goggles that they wear, down or up.
 
 ### Changing guns

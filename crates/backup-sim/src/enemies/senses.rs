@@ -41,7 +41,9 @@ impl Enemy {
             && away <= bright
             && (away < FELT || self.is_facing(whom.position))
             // Looking for a lamp takes longer than all of that.
-            && (away <= bright * around.night.sees() || around.night.shows(around.level, whom))
+            && (self.kind.sees_in_dark
+                || away <= bright * around.night.sees()
+                || around.night.shows(around.level, whom))
             && around.level.is_seen(self.eye(), whom.eye)
     }
 

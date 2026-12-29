@@ -159,6 +159,7 @@ mod tests {
         sprint: false,
         jump: false,
         light: false,
+        goggles: false,
         aiming: false,
         fire: false,
         mode: false,

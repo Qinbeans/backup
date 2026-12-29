@@ -151,6 +151,7 @@ mod tests {
         aimed: 1.0,
         setting: 0,
         through: Through {
+            thermal: false,
             scoped: 0.0,
             zoom: 1.0,
         },

@@ -26,7 +26,7 @@ use backup_sim::STEP_RATE;
 use backup_sim::health::Limb;
 
 /// Raised when what is written means something else.
-pub const FORMAT: u8 = 6;
+pub const FORMAT: u8 = 7;
 
 /// Tells these rules from all others.
 pub const RULES: u64 = u64::from_le_bytes(*include_bytes!(concat!(env!("OUT_DIR"), "/rules")));

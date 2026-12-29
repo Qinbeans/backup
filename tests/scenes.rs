@@ -77,6 +77,7 @@ impl SceneBehavior for Ready {
             mode: "test",
             seed: self.raids as u64,
             kit: Kit {
+                goggles: None,
                 looks: Looks::default().with(Kind::Shirt, self.raids + 1),
                 gloves: Some("items/work_gloves"),
                 weapons: WORN[self.raids]

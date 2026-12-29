@@ -336,6 +336,7 @@ fn other(command: &mut Command) {
 /// The gun twice, with something to load it with, whatever it takes.
 fn kit(gun: &kit::Gun) -> Kit {
     Kit {
+        goggles: None,
         gloves: None,
         looks: Default::default(),
         weapons: [Some(gun.clone()), Some(gun.clone())],

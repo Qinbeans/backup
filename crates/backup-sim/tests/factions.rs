@@ -39,6 +39,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 20.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 20,

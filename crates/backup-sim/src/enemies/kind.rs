@@ -32,6 +32,8 @@ pub struct Kind {
     /// How far it sees, and how far off it hears somebody walk, in metres. Shots are heard
     /// everywhere.
     pub sees: f32,
+    /// Nobody can hide from it in the dark: it has night vision.
+    pub sees_in_dark: bool,
     pub hears: f32,
     /// It always knows where to go.
     pub tracks: bool,
@@ -85,7 +87,7 @@ impl Attack {
 
 wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, spray, charge });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, hears, tracks, startled, attack, flees, stalks });
+wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {

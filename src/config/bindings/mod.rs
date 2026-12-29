@@ -476,8 +476,8 @@ mod tests {
         assert_eq!(read(&[("Light or laser", "X")]), ["V", "G"]);
         assert_eq!(read(&[("Reload", "X"), ("Jump", "G")]), ["V", "H"]);
         // The sight, and what is on V, as somebody wanted them.
-        assert_eq!(read(&[("Set sight", "N")]), ["V", "N"]);
-        assert_eq!(read(&[("Set sight", "N"), ("Reload", "V")]), ["G", "N"]);
+        assert_eq!(read(&[("Set sight", "Y")]), ["V", "Y"]);
+        assert_eq!(read(&[("Set sight", "Y"), ("Reload", "V")]), ["G", "Y"]);
         // Whoever has melee and still wants the sight on V has it there.
         let mut own = old.clone();
         own.insert("Melee".into(), "G".into());

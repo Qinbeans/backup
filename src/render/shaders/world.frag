@@ -73,7 +73,7 @@ void main() {
     if (thermal > 0.0) {
         // Everything is about as warm as the air, and only a little warmer where fire is.
         vec3 side = normalize(cross(dFdx(place), dFdy(place)));
-        float much = AMBIENT * (0.55 + 0.6 * grey(own)) * (0.85 + 0.15 * abs(side.y) + 0.08 * side.x);
+        float much = AMBIENT * (0.15 + 1.4 * sqrt(grey(own))) * (0.65 + 0.35 * abs(side.y) + 0.1 * side.x);
         much += grey(glow + plain * fire) * 0.4;
         // What shines by itself is hot, and bodies are drawn as if they did.
         if (colDiffuse.a < 0.99) much = colDiffuse.r * (0.88 + 0.12 * abs(side.y));

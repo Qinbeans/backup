@@ -6,7 +6,7 @@ uniform float grain;   // another number for each picture
 
 const float NOISE = 0.13;  // of night vision, where there is hardly any light
 const float FAINT = 0.05;  // and of warmth
-const float AMBIENT = 0.16; // how warm whatever is not alive looks
+const float AMBIENT = 0.32; // how warm whatever is not alive looks
 const float AIR = 0.09;     // and what is too far away
 
 float speck() {
