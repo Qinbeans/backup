@@ -3,7 +3,7 @@
   "id": "carpathia",
   "name": "Carpathia",
   "says": "The clouds do not stay where they are",
-  "place": [0.405, 0.145],
+  "place": [0.42, 0.145],
   "roads": ["core:factory"],
   "level": "carpathia",
   "raid": "core:carpathia",

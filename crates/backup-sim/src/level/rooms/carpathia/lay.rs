@@ -30,6 +30,9 @@ pub const VALLEY: Spot = [200.0, 334.0];
 /// Behind the mountain: a place where wood was sawn.
 pub const YARD: Spot = [150.0, 52.0];
 
+/// A camp on the slope behind the mountain that Rick and his people of Solenya hold: see `camp.rs`.
+pub const CAMP: Spot = [236.0, 92.0];
+
 /// Where the pylons of the cable car stand. No cable hangs on them any more.
 pub const PYLONS: [Spot; 3] = [[200.0, 304.0], [200.0, 273.0], [200.0, 218.0]];
 
@@ -49,7 +52,7 @@ pub const ROADS: [&[Spot]; 2] = [
     &[[200.0, 367.0], [200.0, 342.0]],
 ];
 
-pub const PATHS: [&[Spot]; 9] = [
+pub const PATHS: [&[Spot]; 11] = [
     // Up to the station in the middle.
     &[
         [200.0, 326.0],
@@ -114,6 +117,15 @@ pub const PATHS: [&[Spot]; 9] = [
         [206.0, 126.0],
         [246.0, 150.0],
     ],
+    // Through the camp, and up to it from the north.
+    &[
+        [214.0, 96.0],
+        [226.0, 92.0],
+        [246.0, 92.0],
+        [272.0, 88.0],
+        [306.0, 100.0],
+    ],
+    &[[230.0, 36.0], [246.0, 58.0], [236.0, 82.0]],
     // To the two mouths of the tunnel.
     &[[16.0, 372.0], [34.0, 300.0], [30.0, 235.0], [36.0, 196.0]],
     &[

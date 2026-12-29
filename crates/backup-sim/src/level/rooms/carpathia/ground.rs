@@ -54,6 +54,7 @@ fn evened() -> Vec<Even> {
         one(MIDDLE, 11.0, 18.0),
         one(VALLEY, 15.0, 24.0),
         one(YARD, 12.0, 20.0),
+        one(CAMP, 14.5, 25.0),
         // Where there are cars before the station.
         one([200.0, 356.0], 14.0, 22.0),
     ];
