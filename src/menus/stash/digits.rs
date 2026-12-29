@@ -100,6 +100,22 @@ pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
     }
 }
 
+/// A question mark instead of a number.
+pub fn write_unknown(boxes: &mut Boxes, area: Area, color: Color) {
+    const MARK: [[f32; 4]; 4] = [
+        [0.0, 0.0, 3.0, 1.0],
+        [2.0, 1.0, 1.0, 1.0],
+        [1.0, 2.0, 2.0, 1.0],
+        [1.0, 4.0, 1.0, 1.0],
+    ];
+    let left = (area.x + (area.wide - f32::from(WIDE)) / 2.0).floor();
+    let top = (area.y + (area.high - f32::from(HIGH)) / 2.0).floor();
+    for [x, y, wide, high] in MARK {
+        let (x, y) = (left + x, top + y);
+        boxes.fill(Area { x, y, wide, high }, color);
+    }
+}
+
 /// Write one into the lower right corner of an area, over a picture. What is around the digits gets
 /// darker, and all else is still seen.
 pub fn write_corner(boxes: &mut Boxes, area: Area, number: u16, [color, shade]: [Color; 2]) {

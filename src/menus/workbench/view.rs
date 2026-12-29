@@ -66,7 +66,7 @@ impl View {
         }
         Ok(Self {
             boxes: Boxes::new(scene, Self::MOST),
-            pictures: Pictures::new("materials", scene, stage, &all, 0)?,
+            pictures: Pictures::new("materials", scene, stage, &all, 0, |_| true)?,
             samples,
         })
     }

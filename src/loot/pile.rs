@@ -4,9 +4,9 @@
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use backup_sim::health::Health;
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Slot, Stash, put_on};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Place, Slot, Stash, Worn, put_on};
 use serde::{Deserialize, Serialize};
 
 use crate::content::pack::{Carried, Container, Npc, SIDES};
@@ -35,6 +35,8 @@ pub struct Pile {
     /// What of it the others were told.
     pub told: Stash,
     pub unknown: BTreeSet<Id>,
+    /// The one in a bag that is found next, once everybody there was told of it.
+    pub coming: Option<Id>,
     /// What can be seen on its model, and the part that shows it.
     pub seen: Vec<(Id, String)>,
     /// What a dead player had on.
@@ -54,6 +56,16 @@ struct Has<'a> {
     chance: u64,
 }
 
+/// One step of looking through a pile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    Lying(Id),
+    /// In a bag.
+    Held(Id),
+    /// Everything that is in this bag.
+    All(Id),
+}
+
 impl Pile {
     /// Things there have numbers from `next` on.
     pub fn empty(title: &str, next: Id) -> Self {
@@ -61,6 +73,7 @@ impl Pile {
             things: Stash::numbered(ROOM, next),
             told: Stash::new(ROOM),
             unknown: BTreeSet::new(),
+            coming: None,
             seen: Vec::new(),
             worn: Vec::new(),
             title: title.into(),
@@ -160,12 +173,14 @@ impl Pile {
                 let own = own.or(all.iter().find(same).copied());
                 item = mixed(item, own.map_or(&[], |own| &own.pattern), catalogue)?;
             }
-            let id = match self.things.add_anywhere(&item, Grid::Stash, catalogue) {
-                Ok(id) => id,
-                // They hold what they hold.
-                Err(_) if of.is_none() => continue,
-                Err(_) => bail!("there is no room on the body for {kind}"),
+            let id = match of {
+                // A body has as many rows as it takes, and a container holds what it holds.
+                Some(_) => self.things.add_below(&item, catalogue),
+                None => (self.things)
+                    .add_anywhere(&item, Grid::Stash, catalogue)
+                    .ok(),
             };
+            let Some(id) = id else { continue };
             let mut parts = placeholders::comes_with(kind)?;
             parts.remove(placeholders::MAGAZINE);
             for (place, on) in &thing.fitted {
@@ -214,7 +229,48 @@ impl Pile {
             self.unknown.insert(id);
             self.seen.extend(part.map(|part| (id, part.to_owned())));
         }
+        if of.is_some() {
+            self.pack_up(catalogue);
+        }
+        self.things.close_all(catalogue);
         Ok(())
+    }
+
+    /// What is found next: first what lies there, then what is in the bags, one after the other. A
+    /// bag was looked through when nothing more is found in it, and that takes as long again.
+    pub fn next_found(&self) -> Option<Found> {
+        let mut unknown = self.unknown.iter().copied();
+        let lies = unknown.find(|id| self.things.closed_around(*id).is_none());
+        if let Some(id) = lies {
+            return Some(Found::Lying(id));
+        }
+        let bag = self.things.closed().next()?;
+        let mut unknown = self.unknown.iter().copied();
+        let held = unknown.find(|id| self.things.closed_around(*id) == Some(bag));
+        Some(held.map_or(Found::All(bag), Found::Held))
+    }
+
+    /// Whoever has a bag on their back had with them what is in it: all that is not seen on them, as
+    /// far as there is room.
+    fn pack_up(&mut self, catalogue: &Catalogue) {
+        let is_seen = |id: Id| self.seen.iter().any(|(seen, _)| *seen == id);
+        let is_bag = |item: &Item| {
+            let kind = catalogue.kind(item);
+            kind.is_some_and(|kind| kind.worn == Some(Worn::Backpack) && kind.holds.is_some())
+        };
+        let bag = (self.things.things())
+            .find(|(id, packed)| is_seen(*id) && is_bag(&packed.item))
+            .map(|(id, _)| id);
+        let Some(bag) = bag else { return };
+        let loose = self.things.things().filter(|(id, p)| {
+            let lies = matches!(p.place, Place::Tiles { .. });
+            lies && !is_seen(*id)
+        });
+        let loose: Vec<Id> = loose.map(|(id, _)| id).collect();
+        for id in loose {
+            // What has no room in it lies beside it.
+            let _ = (self.things).lay_down(id, Grid::Inside(bag), catalogue);
+        }
     }
 }
 
@@ -266,6 +322,7 @@ mod tests {
 
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
+        let catalogue = placeholders::catalogue().unwrap();
         let casts = ["factory", "forest", "dam", "moor", "carpathia"].map(|id| {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
@@ -330,8 +387,29 @@ mod tests {
         ];
         assert_eq!(ids, BTreeSet::from(all));
         for npc in npcs() {
-            body(&npc.clone().with_everything(), &holds(1, 1), 0);
+            let (all, health) = (npc.clone().with_everything(), holds(1, 1));
+            let there = kinds(&body(&all, &health, 0)).len();
+            // Whatever is in its file, there are more rows, and no raid ends for that.
+            let things: Vec<_> = all.things().collect();
+            let has = Has {
+                loot: things.repeat(8),
+                all: things,
+                of: Some((&all, &health)),
+                chance: 0,
+                left: 0,
+            };
+            let mut pile = Pile::empty("", 1);
+            pile.fill(&has, &catalogue).unwrap();
+            assert_eq!(kinds(&pile).len(), 8 * there, "{}", npc.id);
         }
+        // The largest pack is rarely on the breaker.
+        let breaker = Npc::load("breaker_b").unwrap();
+        let has_one = |chance: &u64| {
+            let mut loot = breaker.loot(*chance);
+            loot.any(|thing| thing.item == "core:expedition_pack")
+        };
+        let with = (0..1000).filter(has_one).count();
+        assert!((20..90).contains(&with), "{with} of 1000");
     }
 
     /// However much there is by chance, it is no mistake, and the same for the same raid.

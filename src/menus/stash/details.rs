@@ -114,16 +114,20 @@ fn damage(pellets: u8, each: u16) -> String {
     }
 }
 
+/// What a thing weighs with what is on it, in grams.
+fn heavy(locker: &Locker, id: Id) -> u32 {
+    let on = locker.stash.fitted(id).map(|(_, _, on)| on);
+    let all = locker.stash.get(id).into_iter().chain(on);
+    all.map(|packed| locker.catalogue.grams(&packed.item)).sum()
+}
+
 impl Details {
     pub fn of(locker: &Locker, id: Id) -> Result<Option<Self>> {
         let Some(packed) = locker.stash.get(id) else {
             return Ok(None);
         };
         let kind = packed.item.kind.as_str();
-        let mut grams = locker.catalogue.grams(&packed.item);
-        for (_, _, on) in locker.stash.fitted(id) {
-            grams += locker.catalogue.grams(&on.item);
-        }
+        let grams = heavy(locker, id);
         let mut details = if placeholders::weapons().any(|gun| gun == kind) {
             gun(locker, id)?
         } else {
@@ -177,6 +181,19 @@ impl Details {
             }
         };
         details.numbers.push(weight(grams));
+        let held: Vec<Id> = locker.stash.held_in(id).map(|(held, _)| held).collect();
+        if locker.stash.is_closed(id) {
+            // Nor how heavy it is, as that would tell.
+            details.numbers.push(number("Inside", "?"));
+        } else if !held.is_empty() {
+            let things = if held.len() == 1 { "thing" } else { "things" };
+            details
+                .numbers
+                .push(number("Inside", format!("{} {things}", held.len())));
+            let all = held.iter().map(|id| heavy(locker, *id)).sum::<u32>();
+            let Number { value, .. } = weight(grams + all);
+            details.numbers.push(number("With them", value));
+        }
         details.fits = fits(locker, &packed.item);
         Ok(Some(details))
     }

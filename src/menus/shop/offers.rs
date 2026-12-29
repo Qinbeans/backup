@@ -304,7 +304,9 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
             })
             .collect();
         on.sort_unstable();
-        Some((kind.as_str(), *count, layers, chamber, on))
+        // One with things in it is like no other.
+        let full = stash.holds_any(id).then_some(id);
+        Some((kind.as_str(), *count, layers, chamber, on, full))
     };
     let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
     let this = looks(id);

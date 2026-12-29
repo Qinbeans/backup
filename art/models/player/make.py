@@ -15,6 +15,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
+bags = importlib.import_module("bags")
 
 
 def load(name):
@@ -184,6 +185,9 @@ parts = [
 ]
 parts = b.with_hands(parts, "loose")
 parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").fill(small_vest))
+# Last, so that the dirt on the others stays where it was.
+at = next(i for i, p in enumerate(parts) if p.name == "backpack")
+parts += bags.bags(b, of, parts.pop(at), parts[0])
 # With a gun, the left hand is below it.
 left = next(p for p in parts if p.name == "hand_left")
 left.points["support"] = left.points["loose"]
@@ -203,6 +207,9 @@ hold = still(raider.at_ease, [(0, (4, 0, 0)), (0.5, (3, 0, 4)), (1, (4, 0, 0))])
 
 # As others see them in a raid.
 moves = importlib.import_module("moves").clips(b, raider)
+for name in ("prone", "crawl", "prone_work"):
+    moves[name] = bags.leaning(moves[name])
+moves["die"] = bags.fallen_on(moves["die"])
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]) / "player"

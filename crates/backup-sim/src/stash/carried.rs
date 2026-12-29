@@ -2,11 +2,11 @@ use super::{Catalogue, Grid, Id, Packed, Place, Stash};
 
 impl Place {
     /// Whether what is there goes wherever its owner goes. What is fitted to something does
-    /// if that does.
+    /// if that does. A bag that is not worn stays, with all that is in it.
     pub fn goes_along(self) -> bool {
         match self {
             Self::Worn(_) => true,
-            Self::Tiles { grid, .. } => grid != Grid::Stash,
+            Self::Tiles { grid, .. } => matches!(grid, Grid::Backpack | Grid::Vest),
             Self::Fitted { .. } => false,
         }
     }

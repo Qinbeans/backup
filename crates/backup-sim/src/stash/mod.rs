@@ -1,6 +1,7 @@
 //! What a player owns, and where it is packed. Everything takes up tiles, and packing well
 //! is part of the game.
 
+mod bags;
 mod calibre;
 mod carried;
 mod catalogue;

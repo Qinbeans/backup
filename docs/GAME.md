@@ -151,8 +151,10 @@ Both have the same raid: waves, a lull, the lift, and losing what you carry.
 The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
 
 - **Two stashes** (0.6.1): whoever has signed in has theirs at the server, and begins there like everybody. Whoever plays without
-  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash.json`,
-  which is only what was seen last, and `stash.json`.
+  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash2.json`,
+  which is only what was seen last, and `stash2.json`. Up to 0.6.2 both were called `stash.json`. That is read once if there is
+  no newer one, and stays as it is, as those games would throw away what is in bags. Whoever opens an older game finds
+  there what they had before. A game does not begin with a file from a later version, and does not touch it.
 - **At home the server decides** what is bought, sold, made, moved and thrown away, and what a raid is begun with. The game does it
   at once and asks for it (`src/online/post.rs`), and both do it with the same functions (`src/trade`). If the server says
   otherwise, what one has is put right, and that is said. Each question has an id and is done once, however often it is asked.
@@ -405,6 +407,8 @@ The real standard has no level I and no III+: the first is ours, the second what
 
 Enemies wear used armour, so what is taken from them has fewer points.
 
+Every bag is seen on the back of whoever wears it, on friends and on the dead too.
+
 | Bag | Room | Weight |
 | --- | --- | --- |
 | Sling bag | 3 x 3 | 0.5 kg |
@@ -412,6 +416,28 @@ Enemies wear used armour, so what is taken from them has fewer points.
 | Backpack | 4 x 5 | 1.2 kg |
 | Hiking pack | 5 x 5 | 2.1 kg |
 | Rucksack | 5 x 6 | 3 kg |
+| Expedition pack | 5 x 10 | 3.75 kg |
+
+The expedition pack is for whoever takes several guns along: four rifles of 5 x 2 and five magazines fill it. It takes
+4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. The breaker rarely has one. Full of rifles it
+weighs some 22 kg, and whoever is not strong goes at three quarters of their speed.
+
+**Bags keep what is in them**, decided. Taken off, put down, thrown on the floor or changed for another, everything stays on
+its tiles, and whoever picks the bag up has all of it, a friend too. So do the bags of the dead.
+
+- **Look inside** with a click on a bag that is not worn, or a right click: at home, on the floor and on a body. A
+  small window opens beside it that is moved by its title. Things are dragged in and out, and at home a click with
+  shift takes them in and out too. In a raid what is in there has to be found first, one by one, and then
+  the bag itself counts as searched, which takes as long as one thing more. It can be taken unsearched, and whoever wears it knows it.
+- **A number and a line** on its tile say that something is in it, and how many things. In a raid there is a **?** until the bag was searched,
+  also on an empty one, and its weight is not told. What somebody put down is known to all, and what one has searched too.
+- **All of it weighs something**, and it needs only the tiles of the bag.
+- **Only an empty bag goes into another**, so that nobody packs ten into one. At home it lies on the tiles or is worn.
+- **Another bag put on** changes places with the worn one, if there is room for that one where the other lay.
+- **Nobody buys a bag with things in it.** Throwing one away asks first and says how many things are in it.
+- **Vests with pockets** do the same, as pockets are small bags. Plates are parts of the vest as before.
+- **An enemy's bag** has in it whatever they carried loosely, if it can be seen on their back.
+- **Whoever dies** loses only what they had with them. Bags at home keep everything.
 
 Pockets hold magazines and rounds first when things are picked up, and guns are loaded from there as from the bag.
 

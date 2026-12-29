@@ -1,6 +1,10 @@
-//! The stash file: `~/.local/share/backup/stash.json`.
+//! The stash file: `~/.local/share/backup/stash2.json`.
+//!
+//! Up to 0.6.2 it was `stash.json`. Those games read whatever is in that, leave out what they do not
+//! know, such as things in bags, and write it again without. So this is another file, which they do
+//! not touch, and theirs is only read, by whoever has none of these yet.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
@@ -48,6 +52,21 @@ const FIRST_MONEY: u32 = 500;
 /// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
 /// go where the real ones do.
 const VERSION: u32 = fitting::LIKE_REAL_ONES;
+
+pub const FILE: &str = "stash2.json";
+/// What it was called up to 0.6.2.
+const OLD_FILE: &str = "stash.json";
+
+/// Whether this is from a later version, which may know of things that would be lost here.
+fn is_newer(path: &Path) -> bool {
+    #[derive(Deserialize)]
+    struct Of {
+        #[serde(default)]
+        version: u32,
+    }
+    let of = file::read::<Of>(path).ok().flatten();
+    of.is_some_and(|of| of.version > VERSION)
+}
 
 /// The first version in which what this gun comes with could be taken off.
 fn in_parts_since(kind: &str) -> u32 {
@@ -112,6 +131,10 @@ struct Thing {
     /// new is not in here.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     left: BTreeMap<String, u16>,
+    /// What is in it, if it is a bag or a vest that is not worn. Files from before that was kept do
+    /// not have it, and then nothing is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    holds: Vec<Thing>,
     /// How the selector, the sight and the stock of a gun were left, if not as they are at
     /// first. Files from before stocks folded have two of them.
     #[serde(
@@ -134,10 +157,30 @@ fn read_dials<'de, D: Deserializer<'de>>(from: D) -> Result<[u8; 3], D::Error> {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "in", rename_all = "snake_case")]
 enum SavedPlace {
-    Stash { x: u8, y: u8, turned: bool },
-    Backpack { x: u8, y: u8, turned: bool },
-    Vest { x: u8, y: u8, turned: bool },
-    Worn { slot: usize },
+    Stash {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
+    Backpack {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
+    Vest {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
+    Worn {
+        slot: usize,
+    },
+    /// In the bag that it is saved with.
+    Bag {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
 }
 
 impl SavedPlace {
@@ -148,6 +191,7 @@ impl SavedPlace {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
                 slot: Slot::ALL.iter().position(|s| *s == slot).unwrap_or(0),
@@ -156,12 +200,14 @@ impl SavedPlace {
         })
     }
 
-    fn place(&self) -> Option<Place> {
+    /// `bag` is what it is saved with, if anything.
+    fn place(&self, bag: Option<Id>) -> Option<Place> {
         let tiles = |grid, x, y, turned| Some(Place::Tiles { grid, x, y, turned });
         match *self {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(slot).copied().map(Place::Worn),
         }
     }
@@ -216,7 +262,7 @@ impl Locker {
     /// server, and it has a file of its own.
     pub fn open(is_online: bool) -> Result<Self> {
         match paths::whose(is_online) {
-            Ok(folder) => Self::at(folder.join("stash.json")),
+            Ok(folder) => Self::of(&folder),
             Err(error) => {
                 file::failed(&error);
                 Self::unsaved()
@@ -224,11 +270,23 @@ impl Locker {
         }
     }
 
-    /// What is in a file, to take it over elsewhere. None if there is nothing or it cannot be read.
+    /// The one that is kept in a folder.
+    pub fn of(folder: &Path) -> Result<Self> {
+        Self::at(folder.join(FILE))
+    }
+
+    /// What is in a folder, to take it over elsewhere. None if there is nothing or it cannot be read.
     /// It stays as it is.
-    pub fn kept(path: &Path) -> Option<Self> {
+    pub fn kept(folder: &Path) -> Option<Self> {
         let mut locker = Self::unsaved().ok()?;
-        let kept = read(path, &locker.catalogue).unwrap_or_else(|error| {
+        let mut path = folder.join(FILE);
+        if !path.try_exists().unwrap_or(true) {
+            path = folder.join(OLD_FILE);
+        }
+        if is_newer(&path) {
+            return None;
+        }
+        let kept = read(&path, &locker.catalogue).unwrap_or_else(|error| {
             file::failed(&error);
             None
         });
@@ -298,6 +356,18 @@ impl Locker {
     /// The same with another file.
     pub fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
+        ensure!(
+            !is_newer(&path),
+            "What you own was saved by a newer version of the game. Please update this one"
+        );
+        if let Some(folder) = path.parent().filter(|_| path.ends_with(FILE))
+            && !path.try_exists().unwrap_or(true)
+        {
+            // What an older game has saved, if there is any. It stays as it is.
+            locker = Self::kept(folder).unwrap_or(locker);
+            locker.path = Some(path);
+            return Ok(locker);
+        }
         match read(&path, &locker.catalogue) {
             Ok(Some((stash, money, made, was_helped))) => {
                 (locker.stash, locker.money, locker.made) = (stash, money, made);
@@ -489,7 +559,7 @@ impl Locker {
     pub fn stock(&self) -> Result<Stock> {
         let mut stock = Stock::default();
         for (id, Packed { item, place }) in self.stash.things() {
-            if !matches!(place, Place::Tiles { grid, .. } if *grid != Grid::Stash) {
+            if !matches!(place, Place::Tiles { .. }) || !place.goes_along() {
                 continue;
             }
             match placeholders::loads(&item.kind) {
@@ -718,43 +788,65 @@ impl Locker {
         self.stash.room(Grid::Stash, &self.catalogue).high
     }
 
+    /// A thing as it is saved, with what is on it and in it. None for what is saved with another.
+    fn written(&self, id: Id, packed: &Packed) -> Option<Thing> {
+        let kind = self.catalogue.kind(&packed.item)?;
+        let has_tube = self.catalogue.has_tube(&packed.item);
+        let own = Some(&packed.item);
+        let (count, rounds) = match self.stash.magazine_place(id, &self.catalogue) {
+            Some(_) => {
+                let magazine = self.stash.magazine_in(id, &self.catalogue);
+                let magazine = magazine.map(|(_, item)| item);
+                (Some(magazine.map_or(0, |item| item.count)), magazine)
+            }
+            None if kind.rounds.is_some() || kind.lasts.is_some() || has_tube => {
+                (Some(packed.item.count), own)
+            }
+            None => (None, own),
+        };
+        let rounds = rounds.map(|item| item.layers.clone());
+        let rounds = rounds.filter(|layers| has_tube || !layers.is_empty());
+        let left = self.stash.fitted(id).filter_map(|(at, _, on)| {
+            let is_used = self.catalogue.lasts(&on.item)? > on.item.count;
+            let mount = kind.mounts.get(usize::from(at)).filter(|_| is_used)?;
+            Some((mount.name.clone(), on.item.count))
+        });
+        let fitted = self.fitted(id).into_iter();
+        let fitted = fitted.map(|(place, kind)| (place.into(), kind.into()));
+        Some(Thing {
+            kind: packed.item.kind.clone(),
+            place: SavedPlace::of(packed.place)?,
+            fitted: (!kind.mounts.is_empty()).then(|| fitted.collect()),
+            count,
+            rounds,
+            chamber: packed.item.chamber.clone(),
+            left: left.collect(),
+            holds: self.held_apart(id),
+            dials: packed.item.dials,
+        })
+    }
+
+    /// What is in a bag that is not worn. What is in one that is has a grid of its own.
+    fn held_apart(&self, bag: Id) -> Vec<Thing> {
+        let is_in = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Inside(bag));
+        let held = self.stash.things().filter(|(_, p)| is_in(p.place));
+        held.filter_map(|(id, packed)| self.written(id, packed))
+            .collect()
+    }
+
     pub fn save(&self) {
         let Some(path) = &self.path else { return };
-        let things = self.stash.things().filter_map(|(id, packed)| {
-            let kind = self.catalogue.kind(&packed.item)?;
-            let has_tube = self.catalogue.has_tube(&packed.item);
-            let own = Some(&packed.item);
-            let (count, rounds) = match self.stash.magazine_place(id, &self.catalogue) {
-                Some(_) => {
-                    let magazine = self.stash.magazine_in(id, &self.catalogue);
-                    let magazine = magazine.map(|(_, item)| item);
-                    (Some(magazine.map_or(0, |item| item.count)), magazine)
+        let is_apart = |place| {
+            !matches!(
+                place,
+                Place::Tiles {
+                    grid: Grid::Inside(_),
+                    ..
                 }
-                None if kind.rounds.is_some() || kind.lasts.is_some() || has_tube => {
-                    (Some(packed.item.count), own)
-                }
-                None => (None, own),
-            };
-            let rounds = rounds.map(|item| item.layers.clone());
-            let rounds = rounds.filter(|layers| has_tube || !layers.is_empty());
-            let left = self.stash.fitted(id).filter_map(|(at, _, on)| {
-                let is_used = self.catalogue.lasts(&on.item)? > on.item.count;
-                let mount = kind.mounts.get(usize::from(at)).filter(|_| is_used)?;
-                Some((mount.name.clone(), on.item.count))
-            });
-            let fitted = self.fitted(id).into_iter();
-            let fitted = fitted.map(|(place, kind)| (place.into(), kind.into()));
-            Some(Thing {
-                kind: packed.item.kind.clone(),
-                place: SavedPlace::of(packed.place)?,
-                fitted: (!kind.mounts.is_empty()).then(|| fitted.collect()),
-                count,
-                rounds,
-                chamber: packed.item.chamber.clone(),
-                left: left.collect(),
-                dials: packed.item.dials,
-            })
-        });
+            )
+        };
+        let things = self.stash.things().filter(|(_, p)| is_apart(p.place));
+        let things = things.filter_map(|(id, packed)| self.written(id, packed));
         let things = things.collect();
         let saved = Saved {
             version: VERSION,
@@ -867,20 +959,22 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     // The pack may give more for it now.
     stash.grow(recipes::rows(&made));
     let (mut bare, mut inside) = (Vec::new(), Vec::new());
-    for Thing {
-        kind,
-        place,
-        fitted,
-        count,
-        rounds,
-        chamber,
-        left,
-        dials,
-    } in things
-    {
+    let mut left_to_read: VecDeque<_> = things.into_iter().map(|thing| (None, thing)).collect();
+    while let Some((bag, thing)) = left_to_read.pop_front() {
+        let Thing {
+            kind,
+            place,
+            fitted,
+            count,
+            rounds,
+            chamber,
+            left,
+            holds,
+            dials,
+        } = thing;
         let kind = present_name(kind);
         let place = place
-            .place()
+            .place(bag)
             .ok_or_else(|| anyhow!("{kind} is worn nowhere"))?;
         let mut item = catalogue.new_item(&kind);
         // No more than fit, whatever the file says.
@@ -893,6 +987,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
         let id = stash
             .add(item, place, catalogue)
             .map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
+        left_to_read.extend(holds.into_iter().map(|held| (Some(id), held)));
         inside.push((id, rounds.clone(), chamber));
         let fitted = match fitted {
             Some(mut fitted) => {

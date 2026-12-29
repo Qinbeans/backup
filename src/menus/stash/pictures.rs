@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use backup_sim::stash::{Id, Size};
+use backup_sim::stash::{Id, Place, Size};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
 use super::layout::{Area, TILE};
@@ -135,6 +135,8 @@ pub struct Pictures {
     /// Each with what it shows.
     shown: HashMap<Id, (Picture, Shown, Size)>,
     spare: Vec<Picture>,
+    /// Whether it shows things that are at such a place.
+    of: fn(Place) -> bool,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
 }
@@ -148,6 +150,7 @@ impl Pictures {
         stage: &Stage,
         locker: &Locker,
         more: usize,
+        of: fn(Place) -> bool,
     ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new(name, Vector3::default(), ahead);
@@ -162,7 +165,7 @@ impl Pictures {
         let things = locker
             .stash
             .things()
-            .filter(|(id, _)| Shown::of(*id, locker).is_some());
+            .filter(|(id, packed)| of(packed.place) && Shown::of(*id, locker).is_some());
         let mut spare = Vec::new();
         for i in 0..things.count() + more {
             let key = format!("{name} {i}, from the side");
@@ -179,6 +182,7 @@ impl Pictures {
             shader,
             shown: HashMap::new(),
             spare,
+            of,
             pixel,
         };
         pictures.refresh(locker, &stage.manager)?;
@@ -196,7 +200,11 @@ impl Pictures {
         let gone: Vec<Id> = self
             .shown
             .iter()
-            .filter(|(id, (_, shown, _))| Shown::of(**id, locker).as_ref() != Some(shown))
+            .filter(|(id, (_, shown, _))| {
+                let packed = locker.stash.get(**id);
+                let is_shown = packed.is_some_and(|packed| (self.of)(packed.place));
+                !is_shown || Shown::of(**id, locker).as_ref() != Some(shown)
+            })
             .map(|(id, _)| *id)
             .collect();
         for (picture, ..) in gone.iter().filter_map(|id| self.shown.remove(id)) {
@@ -206,7 +214,7 @@ impl Pictures {
         // Things that look the same are worked out once.
         let mut made: Vec<(Shown, &str, MeshArrays)> = Vec::new();
         for (id, packed) in locker.stash.things() {
-            if self.shown.contains_key(&id) {
+            if self.shown.contains_key(&id) || !(self.of)(packed.place) {
                 continue;
             }
             let Some(thing) = Shown::of(id, locker) else {

@@ -1064,6 +1064,18 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:expedition_pack",
+        name: "Expedition pack",
+        short: "Expd",
+        grams: 3_750,
+        color: [112, 86, 40],
+        model: Some("items/expedition_pack"),
+        size: Size::new(4, 5),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(5, 10)),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:combat_helmet",
         name: "Combat helmet",
         short: "Helm",
@@ -1481,6 +1493,13 @@ pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
         gun = gun.with(place, model.context("it has no model")?);
     }
     Ok(Some(gun))
+}
+
+/// The folder of everything that is worn on the back.
+#[cfg(test)]
+pub fn bags() -> std::collections::BTreeSet<&'static str> {
+    let worn = things().filter(|thing| thing.worn == Some(Worn::Backpack));
+    worn.filter_map(|thing| thing.model).collect()
 }
 
 /// What the core pack calls by this folder, if somebody can own it.

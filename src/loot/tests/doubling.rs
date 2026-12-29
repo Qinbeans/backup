@@ -118,12 +118,20 @@ fn whoever_dies_while_taking_leaves_everything_there_once() {
     world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
     let (at, _, unknown) = world.seen[1].clone().unwrap();
     assert_eq!(at, Where::Friend(0));
-    assert!(unknown.contains(&medkit), "it was in the backpack");
+    assert_eq!(
+        world.find(1, "medkit", true),
+        None,
+        "nobody has looked through the backpack"
+    );
+    assert!(
+        !unknown.contains(&medkit),
+        "and nobody says that there is something"
+    );
     let gun = world.sees(1, "bernard");
     assert!(!unknown.contains(&gun), "one sees that");
     world.ask(1, [Ask::Do(Deed::Across(medkit))]);
     assert_eq!(world.find(1, "medkit", false), None, "it is not found yet");
-    world.wait(48 * 2);
+    world.wait(48 * 6);
     let place = Place::Worn(WEAPONS[1]);
     world.ask(
         1,
@@ -153,6 +161,355 @@ fn whoever_dies_while_taking_leaves_everything_there_once() {
     assert_eq!((looks.guns, looks.worn.gear.len()), ([None, None], 2));
     let home = world.store.leave(0, &mut world.raid).unwrap();
     assert!(home.is_none(), "nobody who is dead takes anything home");
+}
+
+/// Four rifles and their magazines are on the body of whoever carried them, on as many rows as that takes, and somebody
+/// without a pack can put on theirs and take all of it.
+#[test]
+fn the_largest_pack_is_found_on_a_body_with_all_that_was_in_it() {
+    let heavy = crate::storage::packed::four_rifles(Stash::new(ROOM));
+    let mut world = World::new(vec![heavy, pack("g9", &[])]);
+    let small = world.has(1, "backpack");
+    world.ask(
+        1,
+        [Ask::Open(None), Ask::Do(Deed::ThrowAway(small)), Ask::Close],
+    );
+    let before = world.whole();
+    world.kill_the_first();
+    world.wait(1);
+    assert_eq!(world.whole(), before);
+    world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
+    world.wait(48 * 13);
+    let big = world.sees(1, "expedition_pack");
+    // One can look into it where it lies, and it goes with all that is in it.
+    let first = world.sees(1, "mk4");
+    let (_, there, _) = world.seen[1].clone().unwrap();
+    assert_eq!(there.outermost(first).unwrap().0, big);
+    world.ask(1, [Ask::Do(Deed::Across(big))]);
+    assert_eq!(world.has(1, "expedition_pack"), big);
+    for gun in ["mk4", "giselle", "hyna", "mk7"] {
+        world.has(1, gun);
+    }
+    assert_eq!(world.find(1, "stanag_magazine", true), None);
+    assert_eq!(world.whole(), before);
+}
+
+/// What is told of a bag that nobody has looked through is the same whether it is full or empty.
+#[test]
+fn nobody_is_told_what_is_in_a_bag_before_it_was_searched() {
+    let mut world = World::new(vec![
+        pack("g9", &["medkit", "bandage"]),
+        pack("g9", &[]),
+        pack("g9", &[]),
+    ]);
+    let bag = world.has(0, "backpack");
+    let held = [world.has(0, "medkit"), world.has(0, "bandage")];
+    world.kill_the_first();
+    world.wait(1);
+    let there = Where::Friend(0);
+    world.ask(1, [Ask::Open(Some(there))]);
+    let before = world.told.len();
+    let seen = |world: &World, who: usize| {
+        let (_, stash, unknown) = world.seen[who].clone().unwrap();
+        let found = held.map(|id| stash.get(id).is_some() && !unknown.contains(&id));
+        let says = held.iter().any(|id| unknown.contains(id));
+        (
+            stash.is_closed(bag),
+            found.iter().filter(|is| **is).count(),
+            says,
+        )
+    };
+    assert_eq!(seen(&world, 1), (true, 0, false));
+    let bytes = |answers: &[(Option<u8>, Answer)]| -> String {
+        let all = answers.iter().map(|(_, answer)| write(answer));
+        all.map(|bytes| String::from_utf8(bytes).unwrap()).collect()
+    };
+    assert!(
+        !bytes(&world.told).contains("medkit"),
+        "not even the kind is sent"
+    );
+    // It cannot be packed, which would tell whether it is empty, and nothing goes into it.
+    let own = world.has(1, "backpack");
+    let into = Place::Tiles {
+        grid: Grid::Inside(bag),
+        x: 3,
+        y: 3,
+        turned: false,
+    };
+    let gun = world.has(1, "g9");
+    world.ask(
+        1,
+        [
+            Ask::Do(Deed::Pack(bag)),
+            Ask::Do(Deed::Put {
+                id: gun,
+                place: into,
+            }),
+        ],
+    );
+    assert_eq!((world.has(1, "g9"), world.has(1, "backpack")), (gun, own));
+    // One after the other, and then the bag itself. Whoever comes sees what others have found.
+    let mut steps = Vec::new();
+    for _ in 0..48 * 12 {
+        world.wait(1);
+        world.compare();
+        if steps.last() != Some(&seen(&world, 1)) {
+            steps.push(seen(&world, 1));
+        }
+    }
+    let wanted = [
+        (true, 0, false),
+        (true, 1, false),
+        (true, 2, false),
+        (false, 2, false),
+    ];
+    assert_eq!(steps, wanted);
+    let found = world.told[before..].iter();
+    let found =
+        found.filter(|(_, answer)| matches!(answer, Answer::Found(id) if held.contains(id)));
+    assert_eq!(found.count(), 2, "each is said once");
+    world.ask(2, [Ask::Open(Some(there))]);
+    assert_eq!(seen(&world, 2), (false, 2, false));
+}
+
+/// An empty one has to be searched too, and whoever puts it on or has packed it knows it.
+#[test]
+fn an_empty_bag_is_searched_too_and_ones_own_never() {
+    let mut world = World::new(vec![
+        pack("g9", &[]),
+        pack("g9", &["medkit"]),
+        pack("g9", &[]),
+    ]);
+    let (bag, own) = (world.has(0, "backpack"), world.has(1, "backpack"));
+    let is_closed = |world: &World, who: usize, bag| {
+        let (_, stash, _) = world.seen[who].as_ref().unwrap();
+        stash.is_closed(bag)
+    };
+    world.kill_the_first();
+    world.wait(1);
+    world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
+    assert!(is_closed(&world, 1, bag));
+    // They change it for their own, unseen, and what they had packed is known to all.
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.wait(48 * 4);
+    assert!(!is_closed(&world, 1, bag), "after a while it was searched");
+    world.ask(1, [Ask::Do(on)]);
+    world.ask(2, [Ask::Open(Some(Where::Friend(0)))]);
+    for who in [1, 2] {
+        assert!(!is_closed(&world, who, own) && !is_closed(&world, who, bag));
+        world.sees(who as u8, "medkit");
+    }
+    world.compare();
+}
+
+/// Taken without a look, all of it is there at once, and it is no secret when it is put down again.
+#[test]
+fn a_bag_that_was_taken_unsearched_is_known() {
+    let mut world = World::new(vec![pack("g9", &["medkit"]), pack("g9", &[])]);
+    let before = world.whole();
+    let (bag, medkit) = (world.has(0, "backpack"), world.has(0, "medkit"));
+    world.kill_the_first();
+    world.wait(1);
+    world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
+    world.wait(48 * 3);
+    let Some((_, stash, unknown)) = &world.seen[1] else {
+        panic!("it is not open");
+    };
+    if stash.is_closed(bag) && !unknown.contains(&bag) {
+        assert_eq!(stash.get(medkit), None);
+    }
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.ask(1, [Ask::Do(on)]);
+    assert_eq!(world.has(1, "medkit"), medkit);
+    world.compare();
+    world.ask(1, [Ask::Close, Ask::Open(None), Ask::Do(Deed::Across(bag))]);
+    world.compare();
+    let (_, stash, unknown) = world.seen[1].as_ref().unwrap();
+    assert!(!stash.is_closed(bag) && unknown.is_empty());
+    assert_eq!(stash.held_in(bag).count(), 1);
+    assert_eq!(world.whole(), before);
+}
+
+/// Mixed rounds and one ready to fire stay as they are in a bag that is dropped, taken by a friend, brought
+/// home, saved, and sent.
+#[test]
+fn a_mixed_magazine_and_a_loaded_gun_come_home_in_a_bag() {
+    use crate::online::things::{stash as stash_of, things};
+
+    let mut full = pack("g9", &["bandage"]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut full;
+    let mix = vec![
+        (kind("9mm"), 3),
+        (kind("9mm_subsonic"), 2),
+        (kind("9mm"), 4),
+    ];
+    let magazine = |mix| {
+        let magazine = catalogue.new_item(&kind("g9_magazine"));
+        catalogue.filled(&magazine, mix).unwrap()
+    };
+    let mixed = magazine(mix.clone());
+    stash
+        .add_anywhere(&mixed, Grid::Backpack, catalogue)
+        .unwrap();
+    let mut gun = catalogue.new_item(&kind("g9"));
+    gun.chamber = Some(kind("9mm_subsonic"));
+    let gun = stash.add_anywhere(&gun, Grid::Backpack, catalogue).unwrap();
+    placeholders::fit_usual(stash, gun, catalogue).unwrap();
+    assert!(stash.set_magazine(gun, Some(mixed.clone()), catalogue));
+
+    let mut world = World::new(vec![full, pack("g9", &[])]);
+    let before = world.whole();
+    let bag = world.has(0, "backpack");
+    let inside = |stash: &Stash| {
+        let mut all = Vec::new();
+        let bag = stash
+            .things()
+            .find(|(_, p)| p.item.kind == kind("backpack"));
+        for (id, held) in stash.held_in(bag.unwrap().0) {
+            all.push(held.item.clone());
+            all.extend(stash.fitted(id).map(|(.., on)| on.item.clone()));
+        }
+        all.sort_by_key(|item| format!("{item:?}"));
+        all
+    };
+    let had = inside(&world.store.pack(0).unwrap().stash);
+    let loaded = |all: &[Item]| {
+        all.iter()
+            .filter(|item| item.layers == mixed.layers)
+            .count()
+    };
+    assert_eq!(loaded(&had), 2);
+    assert!(
+        had.iter()
+            .any(|item| item.chamber == Some(kind("9mm_subsonic")))
+    );
+
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.ask(1, [Ask::Open(None), Ask::Do(on), Ask::Close]);
+    world.compare();
+    assert_eq!(world.whole(), before);
+    let pack = world.store.pack(1).unwrap().clone();
+    assert_eq!(inside(&pack.stash), had);
+
+    let folder = std::env::temp_dir().join(format!("backup-mixed-{}", uuid::Uuid::new_v4()));
+    let mut home = Locker::of(&folder).unwrap();
+    home.stash = Stash::new(placeholders::STASH_SIZE);
+    home.bring_home(&pack).unwrap();
+    assert_eq!(inside(&home.stash), had);
+    // Taken off at home, and the bag lies there with all of it.
+    let worn = home.stash.things().find(|(_, p)| p.place == worn_bag());
+    let worn = worn.unwrap().0;
+    home.stash.quick_move(worn, &home.catalogue).unwrap();
+    home.save();
+    let again = Locker::of(&folder).unwrap();
+    assert_eq!(inside(&again.stash), had, "saved");
+    let sent = serde_json::to_string(&things(&again, |_| true)).unwrap();
+    let sent: Vec<crate::online::things::Thing> = serde_json::from_str(&sent).unwrap();
+    let there = stash_of(&sent, &again.made, &again.catalogue).unwrap();
+    assert_eq!(inside(&there), had, "sent");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+fn worn_bag() -> Place {
+    Place::Worn(Slot::Backpack)
+}
+
+/// Where a thing that this player has or sees is.
+fn place(world: &World, who: u8, id: Id) -> Option<Place> {
+    let seen = world.seen[usize::from(who)].as_ref();
+    let own = || Some(world.store.pack(who)?.stash.get(id)?.place);
+    match seen {
+        Some((_, stash, _)) => stash.get(id).map(|packed| packed.place),
+        None => own(),
+    }
+}
+
+#[test]
+fn a_bag_is_put_down_and_whoever_takes_it_has_what_is_in_it() {
+    let mut world = World::new(vec![
+        pack("g9", &["medkit", "g9_magazine"]),
+        pack("g9", &[]),
+    ]);
+    let before = (world.whole(), world.rounds());
+    let (bag, medkit) = (world.has(0, "backpack"), world.has(0, "medkit"));
+    let packed = place(&world, 0, medkit).unwrap();
+    let all = world.store.pack(0).unwrap().grams();
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    world.wait(3);
+    assert!(
+        world.store.pack(0).unwrap().grams() < all,
+        "that is off their back"
+    );
+    // The others see the bag, and are not told what is in it.
+    let floor = world
+        .told
+        .iter()
+        .rev()
+        .find_map(|(_, answer)| match answer {
+            Answer::Floor(floor) => Some(floor.stash()),
+            _ => None,
+        });
+    let floor = floor.unwrap();
+    assert!(floor.get(bag).is_some() && floor.get(medkit).is_none());
+    // Instead of their own, which they leave there.
+    let own = world.has(1, "backpack");
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.ask(1, [Ask::Open(None), Ask::Do(on), Ask::Close]);
+    world.compare();
+    assert_eq!(place(&world, 1, medkit), Some(packed), "on the same tiles");
+    assert_eq!(world.store.pack(1).unwrap().stash.get(own), None);
+    assert_eq!((world.whole(), world.rounds()), before);
+    let magazines = world.store.pack(1).unwrap().stock().unwrap().magazines;
+    assert_eq!(magazines.len(), 1, "their gun can be loaded with it");
+}
+
+#[test]
+fn two_who_take_the_same_bag_at_once_have_it_once() {
+    let mut world = World::new(vec![
+        pack("g9", &["medkit"]),
+        pack("g9", &["bandage"]),
+        pack("g9", &[]),
+    ]);
+    let bag = world.has(0, "backpack");
+    let medkit = world.has(0, "medkit");
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    world.ask(1, [Ask::Open(None)]);
+    world.ask(2, [Ask::Open(None)]);
+    let before = world.whole();
+    // One takes something out of it, and both put it on.
+    let on = || {
+        let place = worn_bag();
+        Ask::Do(Deed::Put { id: bag, place })
+    };
+    let into = Deed::Pack(medkit);
+    world.ask(2, [Ask::Do(into), on(), Ask::Do(Deed::Across(medkit))]);
+    world.ask(1, [on(), Ask::Do(Deed::Across(medkit)), on()]);
+    world.compare();
+    assert_eq!(world.whole(), before);
+    let have = (1..3).filter(|who| place(&world, *who, bag) == Some(worn_bag()));
+    assert_eq!(have.collect::<Vec<_>>(), [2]);
+    // The same again, as after a connection that dropped, does nothing.
+    let last = world.last[2];
+    let asked = [(last - 2, Ask::Do(Deed::Pack(medkit))), (last - 1, on())];
+    let answers = world.store.hear(2, &asked, &mut world.raid).unwrap();
+    world.hears(answers);
+    world.compare();
+    assert_eq!(world.whole(), before);
 }
 
 #[test]
@@ -302,6 +659,7 @@ fn nothing_is_there_twice_whatever_is_asked() {
         "slug",
         "shurfire_prong",
         "shurfire_hush",
+        "sling_bag",
     ];
     let guns = ["g9", "bernard", "smg9", "mk16"];
     let packs = guns.map(|gun| pack(gun, &kinds));
@@ -341,7 +699,12 @@ fn nothing_is_there_twice_whatever_is_asked() {
                 at: any(15),
             },
             _ => Place::Tiles {
-                grid: [Grid::Stash, Grid::Backpack, Grid::Vest][usize::from(any(3))],
+                grid: match any(5) {
+                    0 | 1 => Grid::Stash,
+                    2 => Grid::Backpack,
+                    3 => Grid::Vest,
+                    _ => Grid::Inside(other),
+                },
                 x: any(8),
                 y: any(10),
                 turned: any(2) > 0,
@@ -385,6 +748,16 @@ fn nothing_is_there_twice_whatever_is_asked() {
         let shown = format!("{turn}: {who} {ask:?}");
         let was = [who].map(|who| world.store.pack(who).map(|pack| pack.stash.clone()));
         world.ask(who, [ask.clone()]);
+        if turn % 5 == 0 {
+            // The answer was lost, so they ask again.
+            let again = [(world.last[usize::from(who)], ask.clone())];
+            let answers = world.store.hear(who, &again, &mut world.raid).unwrap();
+            world.hears(answers);
+        }
+        if turn % 97 == 0 {
+            let answers = world.store.again(who, &mut world.raid).unwrap();
+            world.hears(answers);
+        }
         world.compare();
         let is = [who].map(|who| world.store.pack(who).map(|pack| pack.stash.clone()));
         if let (Ask::Do(deed), true) = (&ask, was != is) {
