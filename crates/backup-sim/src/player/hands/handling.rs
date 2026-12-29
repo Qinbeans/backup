@@ -753,8 +753,10 @@ impl Hands {
     /// What a reload has to do now, from however the gun was left, or why it does nothing.
     fn next(&self, weapon: &Weapon) -> Result<Stage, Why> {
         let inside = self.loaded[usize::from(self.out)];
-        let own = inside.magazine.unwrap_or(weapon.magazine);
-        let is_full = inside.rounds() >= own.holds;
+        let is_changed = matches!(weapon.loading, Loading::Magazines { .. });
+        // A tube is a part of its gun, and a magazine can be larger than the usual one.
+        let own = inside.magazine.filter(|_| is_changed);
+        let is_full = inside.rounds() >= own.unwrap_or(weapon.magazine).holds;
         match weapon.loading {
             Loading::Shells { .. } if is_full => Err(Why::Full),
             Loading::Shells { .. } if self.next_shell(weapon).is_none() => Err(Why::NoShells),
