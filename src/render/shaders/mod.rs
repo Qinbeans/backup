@@ -5,12 +5,16 @@ mod picture;
 mod screen;
 
 use anyhow::{Context, Result};
+use backup_sim::level::clouds::{ALONG, BOTTOM, HALF, HIDES, Layer, TOP};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
 pub use close::CloseShader;
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
+
+/// Where that is put into the shader for everything.
+const CLOUDS: &str = "// Here comes what is in clouds.glsl.\n";
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,16 +53,35 @@ pub struct WorldShader {
     other_ahead: i32,
     other_color: i32,
     other_reach: i32,
+    eye: i32,
+    clouds: i32,
+    cloud_color: i32,
+}
+
+/// What the picture of the clouds has from the rules, and how they are drawn.
+fn clouds() -> String {
+    let number = |name: &str, n: f32| format!("const float {name} = {n:?};\n");
+    let along = |name: &str, [x, z]: [f32; 2]| format!("const vec2 {name} = vec2({x:?}, {z:?});\n");
+    [
+        &number("HALF", HALF),
+        &number("TOP", TOP),
+        &number("BOTTOM", BOTTOM),
+        &number("HIDES", HIDES),
+        &along("ALONG_ONE", ALONG[0]),
+        &along("ALONG_TWO", ALONG[1]),
+        include_str!("clouds.glsl"),
+    ]
+    .concat()
 }
 
 impl WorldShader {
     /// Needs a window, as everything on the graphics card does.
     pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(
-            Some(include_str!("world.vert")),
-            Some(include_str!("world.frag")),
-        )
-        .context("the world shader did not compile")?;
+        let own = include_str!("world.frag");
+        let fragment = ["#version 330\n", &own.replace(CLOUDS, &clouds())].concat();
+        let shader =
+            beam::load_shader_from_memory(Some(include_str!("world.vert")), Some(&fragment))
+                .context("the world shader did not compile")?;
         Ok(Self {
             screen: shader.get_location("screen"),
             wobble: shader.get_location("wobble"),
@@ -79,8 +102,22 @@ impl WorldShader {
             other_ahead: shader.get_location("otherAhead"),
             other_color: shader.get_location("otherColor"),
             other_reach: shader.get_location("otherReach"),
+            eye: shader.get_location("eye"),
+            clouds: shader.get_location("clouds"),
+            cloud_color: shader.get_location("cloudColor"),
             shader,
         })
+    }
+
+    /// Have clouds of this colour lie there, as they are seen from a place. They stay so, and none is none.
+    pub fn clouds(&self, layer: Option<Layer>, color: [u8; 3], from: Vec3) {
+        let ([one, two], middle) = layer.map_or(([0.0; 2], 0.0), |all| (all.waves, all.middle));
+        let is_there = f32::from(u8::from(layer.is_some()));
+        self.shader
+            .set_vec4(self.clouds, middle, one, two, is_there);
+        let [r, g, b] = color.map(|channel| f32::from(channel) / 255.0);
+        self.shader.set_vec3(self.cloud_color, r, g, b);
+        self.shader.set_vec3(self.eye, from.x, from.y, from.z);
     }
 
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.

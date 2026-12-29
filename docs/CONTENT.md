@@ -293,6 +293,8 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
   colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
   in the factory.
+- `clouds`, also in `air`, is the `color` of those that lie on a mountain, seen from above. Where they are is made with the level, in
+  `crates/backup-sim/src/level/clouds.rs`, as enemies do not see through them either. In a level without any it does nothing.
 - `thick`, also in `air`, is how much dust or mist hangs there, from 0 to 1. It is what the beams of
   lasers and torches are seen in, and does nothing else: at 0 a laser is hardly more than its dot, at 0.25 one has
   to look for its beam, and at 0.6 beams are plain. Without it, it is 0.25. `places` are up to 8 boxes

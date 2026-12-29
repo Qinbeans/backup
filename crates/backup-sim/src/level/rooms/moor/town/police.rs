@@ -1,7 +1,7 @@
 //! The police station: two storeys and a terrace, and a roof from which one sees both streets.
 
-use super::site::Site;
 use crate::level::Block;
+use crate::level::rooms::site::Site;
 
 /// Along x and z. The upper storey is only as wide as `UPPER`, and beside it there is the terrace.
 pub const SIZE: [i32; 2] = [40, 32];

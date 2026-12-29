@@ -175,6 +175,7 @@ impl Effects {
             | Event::Crossfire { .. }
             | Event::Hurt { .. }
             | Event::Hobbled { .. }
+            | Event::Fell { .. }
             | Event::Escaped
             | Event::Swung
             | Event::Footstep { .. }

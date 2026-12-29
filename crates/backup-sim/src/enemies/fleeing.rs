@@ -188,7 +188,7 @@ impl Enemy {
             _ => 1.0,
         };
         let notices = flees.near * moves * nearest.shows;
-        let is_seen = || around.level.is_seen(self.eye(), nearest.eye);
+        let is_seen = || around.level.is_seen_by_enemies(self.eye(), nearest.eye);
         let far = away(&nearest);
         // Right beside them it smells them.
         let is_noticed = far < notices * WARY && (far < flees.near * 0.25 || is_seen());

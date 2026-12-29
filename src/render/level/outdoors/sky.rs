@@ -5,10 +5,11 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use anyhow::Result;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Manager, Mesh3D};
+use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::faces::cross;
 use crate::content::pack::Air;
+use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
 use crate::render::voxel::{MeshArrays, node};
 
@@ -28,6 +29,9 @@ const BEFORE: f32 = 0.97;
 const STAR: f32 = 0.22;
 const MOON: f32 = 3.2;
 
+/// By this the shader knows that no fog is before it.
+const IS_SKY: u8 = 254;
+
 pub struct Sky {
     dome: Mesh3D,
 }
@@ -38,6 +42,7 @@ impl Sky {
         name: &str,
         air: &Air,
         camera: &Camera3D,
+        shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Option<Self>> {
         if air.sky.is_none() {
@@ -47,6 +52,11 @@ impl Sky {
         let mesh = arrays(air).upload()?;
         // It has a shader that knows of no fog: the engine's own.
         let dome = node(&name, mesh, manager)?;
+        // But for one that has clouds before it.
+        if air.clouds.is_some() {
+            dome.set_shader(&shader.shader);
+            dome.set_tint(Color::new(128, 128, 128, IS_SKY));
+        }
         camera.add(&dome);
         Ok(Some(Self { dome }))
     }

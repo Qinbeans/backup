@@ -1,7 +1,7 @@
 use super::car::Hull;
 use super::cells::Cells;
 use super::scattered::Scattered;
-use super::{Block, Car, Container, Shape, Surface, Tree, TreeKind, Upright, Uprights};
+use super::{Block, Car, Clouds, Container, Shape, Surface, Tree, TreeKind, Upright, Uprights};
 use crate::utils::vec3::Vec3;
 
 /// The edge of a block, in metres. A power of two, so corners have exact coordinates.
@@ -58,6 +58,8 @@ pub struct Level {
     pub containers: Vec<Container>,
     /// How high the still water of a lake stands, in metres.
     pub lake: Option<f32>,
+    /// What drifts over a mountain, where there is one.
+    pub clouds: Option<Clouds>,
     /// What stops shots and sight in place of those blocks, for each tree.
     pub(super) shapes: Vec<Shape>,
     pub(super) scattered: Scattered,
@@ -85,6 +87,7 @@ impl Level {
             cars: Vec::new(),
             containers: Vec::new(),
             lake: None,
+            clouds: None,
             shapes: Vec::new(),
             scattered: Scattered::new(size),
             hulls: Vec::new(),

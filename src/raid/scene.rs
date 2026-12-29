@@ -105,6 +105,8 @@ const ENDS: f32 = 1.5;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
 const FALLEN: f32 = 0.28;
 const FALLEN_ROLL: f32 = 62.0;
+/// How much of the wind is left within clouds.
+const WIND_IN_CLOUDS: f32 = 0.25;
 
 /// Where an enemy is at first.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1272,6 +1274,14 @@ impl Playing {
         let told = self.raid.step_all(&commands);
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
+        // The wind is loud on the tops, and in the clouds one hears who walks there.
+        let ears = now.players[self.me].eye();
+        let hidden = self
+            .raid
+            .level()
+            .clouds
+            .is_some_and(|all| all.now().has(ears));
+        self.sounds.hush(if hidden { WIND_IN_CLOUDS } else { 1.0 });
         self.sounds
             .step(before, &now, &told, command.fire, self.aim.yaw, volume);
         for &Told { who, event } in &told {
@@ -1381,7 +1391,7 @@ impl Playing {
                     tracing::debug!(event = events::PLAYER_HURT, who, player, how, wound = ?wound);
                     self.feel(&wound);
                 }
-                Event::Hobbled { wound } => {
+                Event::Hobbled { wound } | Event::Fell { wound } => {
                     let how = Harm::Walking;
                     tracing::debug!(event = events::PLAYER_HURT, how = ?how, wound = ?wound);
                     self.feel(&wound);
@@ -1614,6 +1624,11 @@ impl Playing {
         self.stage
             .set_air(self.air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
+        let clouds = self.raid.level().clouds.zip(self.air.clouds);
+        let (layer, color) = clouds.map_or((None, [0; 3]), |(clouds, looks)| {
+            (Some(clouds.at(step, part)), looks.color)
+        });
+        self.stage.shader.clouds(layer, color, eye);
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let sight = Sight::new(

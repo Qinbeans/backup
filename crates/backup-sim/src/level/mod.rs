@@ -3,6 +3,7 @@
 mod block;
 pub mod car;
 pub mod cells;
+pub mod clouds;
 pub mod collision;
 mod container;
 mod grid;
@@ -15,6 +16,7 @@ mod upright;
 
 pub use block::{Block, Surface};
 pub use car::{Car, CarKind};
+pub use clouds::Clouds;
 pub use container::Container;
 pub use grid::{Arrivals, BLOCK_SIZE, Cell, Level};
 pub use paths::Paths;
