@@ -738,6 +738,9 @@ mod tests {
             ("weapons/canis", 5),
             ("weapons/mk7", 6),
             ("weapons/huntx", 4),
+            ("weapons/shaft", 2),
+            ("weapons/threadcutter", 2),
+            ("weapons/thunderstorm", 1),
         ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);

@@ -7,6 +7,7 @@ mod k_rifles;
 mod long_rifles;
 mod magazines;
 mod places;
+mod quiet;
 mod rifles;
 mod rounds;
 mod scopes;
@@ -1341,6 +1342,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         long_rifles::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
+        quiet::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
         versions::THINGS,
@@ -1962,6 +1964,8 @@ mod tests {
                 "placeholder:k74" => 13,
                 "placeholder:k74u" => 11,
                 "placeholder:k9" => 12,
+                "placeholder:shaft" | "placeholder:threadcutter" => 9,
+                "placeholder:thunderstorm" => 3,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

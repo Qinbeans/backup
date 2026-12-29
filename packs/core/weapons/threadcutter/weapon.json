@@ -1,0 +1,17 @@
+{
+  "_": "The same gun with a barrel made for single shots. It can do more than those, as the real one can, though its magazine is empty at once.",
+  "extends": "core:quiet_base",
+  "id": "threadcutter",
+  "name": "Threadcutter",
+  "description": "Wood, a scope, and ten heavy rounds that make no fuss.",
+  "price": 2900,
+  "model": "threadcutter.rig.json",
+  "magazines": ["core:threadcutter_magazine", "core:shaft_magazine", "core:shaft_30_round_magazine"],
+  "selector": ["safe", "semi", "auto"],
+  "recoil": {"up": 1.15, "side": 0.35, "recover_ms": 130, "jump": 4.5, "push": 0.02},
+  "spread": {"hip": 3.0, "aimed": 0.08},
+  "handling": {"held": [0.121, -0.176, -0.37], "eye": 0.33, "raise_ms": 310, "draw_ms": 720, "stow_ms": 500},
+  "places": {"stock": ["core:birch_stock", "core:alloy_stock"]},
+  "comes_with": {"scope": "core:psst_scope", "handguard": "core:quiet_handguard", "stock": "core:birch_stock"},
+  "needs": ["handguard", "stock"]
+}

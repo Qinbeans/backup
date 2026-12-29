@@ -81,6 +81,16 @@ def smooth(x, y, wide, rows):
     return (12, 13, 14) if x == wide - 3 and y > 1 else None
 
 
+def cuts(x, y, wide, rows):
+    """Cut across, so that a hand in the dark can tell it."""
+    return (14, 15, 16) if y > 2 and y % 3 == 0 and 1 < x < wide - 2 and y < rows - 2 else None
+
+
+def crossed(x, y, wide, rows):
+    """Of steel, with two wide bands around it."""
+    return (74, 79, 86) if y in (rows // 3, rows // 3 + 1, 2 * rows // 3, 2 * rows // 3 + 1) else None
+
+
 FAMILIES = {
     "g9": Family((27, 29, 32), 6, lambda share: -4.0 * share, holes, 2, 2),
     "smg9": Family((27, 30, 37), 6, lambda share: 0.0, smoke, 2, 2),
@@ -91,6 +101,8 @@ FAMILIES = {
     "k47": Family((30, 33, 40), 7, lambda share: 4.0 * share**1.4, lines, 2, 1),
     "k74": Family((112, 48, 24), 7, lambda share: 2.6 * share**1.5, speckled, 2, 1),
     "k9": Family((30, 32, 33), 8, lambda share: 1.2 * share, smooth, 1, 1),
+    "shaft": Family((42, 43, 46), 8, lambda share: 2.4 * share**1.6, cuts, 2, 1),
+    "thunderstorm": Family((40, 43, 48), 9, lambda share: 0.0, crossed, 1, 1),
 }
 ALL = {
     "g9_magazine": ("g9", 1, 1), "g9_17_round_magazine": ("g9", 1, 0), "g9_33_round_magazine": ("g9", 2, 0), "g9_drum_magazine": ("g9", 2, "drum"),
@@ -102,6 +114,8 @@ ALL = {
     "k47_magazine": ("k47", 2, 0), "k47_20_round_magazine": ("k47", 1, 0), "k47_40_round_magazine": ("k47", 3, 3), "k47_drum_magazine": ("k47", 3, "drum"),
     "k74_magazine": ("k74", 2, 0), "k74_20_round_magazine": ("k74", 1, 0), "k74_45_round_magazine": ("k74", 3, 2),
     "k9_magazine": ("k9", 2, 6),
+    "shaft_magazine": ("shaft", 2, 5), "threadcutter_magazine": ("shaft", 1, 0), "shaft_30_round_magazine": ("shaft", 2, 0),
+    "thunderstorm_magazine": ("thunderstorm", 2, 4),
 }
 
 

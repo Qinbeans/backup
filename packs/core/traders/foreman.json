@@ -7,6 +7,7 @@
   "sells": [
     "core:g9", "core:smg9", "core:bernard", "core:add", "core:mk4", "core:mk16", "core:giselle",
     "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx",
+    "core:shaft", "core:threadcutter", "core:thunderstorm",
     "core:g9_magazine", "core:g9_17_round_magazine", "core:g9_33_round_magazine", "core:g9_drum_magazine",
     "core:smg9_magazine", "core:smg9_15_round_magazine", "core:smg9_drum_magazine",
     "core:saba_magazine", "core:saba_5_round_magazine", "core:saba_10_round_magazine", "core:saba_drum_magazine",
@@ -80,7 +81,10 @@
     "core:k47_cover", "core:k74_cover", "core:k74u_cover", "core:k9_cover", "core:fib_cover", "core:hind_leg_cover", "core:hind_leg_u_cover",
     "core:midwife_mount", "core:kobold_dot", "core:peso_scope", "core:woolverine_can", "core:jaymack_brake_k47",
     "core:jaymack_brake_k74", "core:midwife_guard", "core:jaymack_guard", "core:marshall_stock", "core:algae_trigger",
-    "core:dtt_k47"
+    "core:dtt_k47",
+    "core:shaft_magazine", "core:threadcutter_magazine", "core:shaft_30_round_magazine", "core:thunderstorm_magazine",
+    "core:psst_scope", "core:quiet_handguard", "core:quiet_rail_guard", "core:quiet_rail_cover", "core:shaft_stock",
+    "core:birch_stock", "core:alloy_stock", "core:sleeve_grip", "core:thunderstorm_can"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

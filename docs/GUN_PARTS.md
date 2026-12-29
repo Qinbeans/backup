@@ -489,6 +489,31 @@ How they compare, each as it is sold:
 | Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
 | Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
 | Rounds | 30 | 30 | 20 | 10 |
+## Shaft, Threadcutter and Thunderstorm (roughly an AS Val, a VSS and an OTs-14-4A)
+
+Made, in 9x39. The first two are one gun with two backs, and the silencer that is half of it does not come off. The research is in
+[research/2026-12-28-quiet-guns.md](research/2026-12-28-quiet-guns.md). What the guns come with is first in each place.
+
+| Place | Part | Goes on | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Handguard | Quiet handguard | Shaft, Threadcutter | | 90 g | |
+| | Quiet rail guard | the same | kick -4%, time to aim +4%, and places for a torch, a laser and a grip | 210 g (estimate) | ASM, VSSM |
+| Rail | Quiet rail cover | the same | A place for any dot | 160 g (estimate) | ASM, VSSM |
+| Scope | Psst scope | all three | 4x, always. Time to aim +20%, aimed spread -20%. Not with the rail cover | 580 g | PSO-1-1 |
+| Stock | Shaft stock | Shaft | Folds to the left | 400 g (estimate) | |
+| | Birch stock | Threadcutter | | 580 g (estimate) | |
+| | Alloy stock | Threadcutter | aimed spread -12%, kick -6%, time to aim +5% | 620 g (estimate) | VSSM |
+| Front | Sleeve grip | Thunderstorm | | 190 g | OTs-14-4A-01 |
+| | Thunderstorm can | Thunderstorm | noise -65%, no flash, kick -10%, time to aim +14% | 480 g | OTs-14-4A-03 |
+| Magazine | Shaft magazine | Shaft, Threadcutter | 20 rounds | 190 g empty (estimate) | |
+| | Threadcutter magazine | the same | 10 rounds | 120 g empty (estimate) | |
+| | Shaft 30-round magazine | the same | 30 rounds | 250 g empty (estimate) | SR-3M |
+| | Thunderstorm magazine | Thunderstorm | 20 rounds | 230 g empty (estimate) | |
+
+- **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
+- **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

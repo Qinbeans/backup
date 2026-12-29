@@ -33,6 +33,7 @@ const SMG9: &str = "core:smg9_magazine";
 const STANAG: &str = "core:stanag_magazine";
 const MK7: &str = "core:mk7_magazine";
 const SABA: &str = "core:saba_magazine";
+const SHAFT: &str = "core:shaft_magazine";
 const K47: &str = "core:k47_magazine";
 const K74: &str = "core:k74_magazine";
 
@@ -52,6 +53,8 @@ const OTHERS: &[Other] = &[
     other([SABA, "core:saba_5_round_magazine", "Saba 5-round magazine"], 180, [1, 1]),
     other([SABA, "core:saba_10_round_magazine", "Saba 10-round magazine"], 315, [1, 3]),
     other([SABA, "core:saba_drum_magazine", "Saba drum magazine"], 1000, [2, 3]),
+    // For the Threadcutter too, which comes with one for ten.
+    other([SHAFT, "core:shaft_30_round_magazine", "Shaft 30-round magazine"], 250, [1, 2]),
     // Of these the weight of the 45 has a source, in docs/research/2026-12-28-new-guns.md.
     other([K47, "core:k47_20_round_magazine", "K47 20-round magazine"], 250, [1, 1]),
     other([K47, "core:k47_40_round_magazine", "K47 40-round magazine"], 400, [1, 3]),

@@ -588,6 +588,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
   Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
   Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9.
+  Some raiders have a Shaft or a Thunderstorm, and some hunters on the Moor a Threadcutter.
 - **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
   in the tenth. On the Factory they begin with the fifth. On the Moor it is the time that counts, and they begin after ten
   minutes. Late in a raid a second one may come, but not before the first is dead. All look the same but for the scarf and the gun,
@@ -805,6 +806,9 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | K74 (rifle) | AK-74, 415 mm | 20, 30 or 45, 5.45x39 | The calmest of them, as long as its loud brake is on |
 | K74U (rifle) | AKS-74U, 206.5 mm | 20, 30 or 45, those of the K74 | Short and quick to raise. Its rounds are slow, it spreads and it flashes. Its stock folds |
 | K9 (rifle) | AK-9, 200 mm | 20, 9x39 | Slower than sound with every round. Silencer is extra. Its stock folds |
+| Shaft (rifle) | AS Val, 200 mm | 20, or 10 and 30, 9x39 | Fifteen shots a second that hardly anybody hears. Its silencer does not come off. The rounds fall fast. Its stock folds |
+| Threadcutter (rifle) | VSS, 200 mm | 10, or 20 and 30, 9x39 | The same gun in wood, with a scope and a finer barrel, for one shot at a time |
+| Thunderstorm (rifle) | OTs-14-4A, 240 mm | 20, 9x39 | A bullpup, a tile shorter than others. Quick to raise, slow to reload, and loud until its silencer takes the place of the front grip |
 
 #### Optics
 
@@ -839,7 +843,7 @@ corner says so.
 
 These are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`. The real makers' names never appear in the game: where one
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`, `shaft`, `threadcutter`, `thunderstorm`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
