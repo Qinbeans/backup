@@ -288,7 +288,7 @@ pub mod tests {
         }
         assert!(guns.len() >= 8);
         // Those that others carry.
-        for npc in ["raider_a", "raider_b"] {
+        for npc in ["raider_a", "raider_b", "raider_d", "hunter_b"] {
             let npc = Npc::load(npc).unwrap();
             guns.push(npc.gun().unwrap().expect("a gun"));
         }

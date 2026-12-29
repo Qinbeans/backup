@@ -6,7 +6,7 @@
   "says": ["I built half of that place.", "Take a gun. Take two."],
   "sells": [
     "core:g9", "core:smg9", "core:bernard", "core:add", "core:mk4", "core:mk16", "core:giselle",
-    "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx",
+    "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx", "core:jukebox", "core:xrc",
     "core:g9_magazine", "core:smg9_magazine", "core:saba_magazine", "core:stanag_magazine", "core:9mm", "core:9mm_hollow_point",
     "core:9mm_armour_piercing", "core:9mm_subsonic", "core:00_buck", "core:no_4_buck",
     "core:slug", "core:flechette", "core:5_56", "core:5_56_green_tip",
@@ -64,7 +64,11 @@
     "core:slacks_can", "core:huntx_barrel", "core:huntx_long_barrel", "core:huntx_6_8_pipe",
     "core:huntx_6_8_long_pipe", "core:huntx_stock", "core:huntx_fixed_stock", "core:huntx_trigger",
     "core:tuba_stage_trigger", "core:huntx_bolt", "core:greased_bolt", "core:huntx_brake",
-    "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker"
+    "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker",
+    "core:jukebox_barrel", "core:jukebox_long_barrel", "core:jukebox_stock", "core:reptile_grip",
+    "core:sherry_bomb", "core:sherry_bomb_xrc", "core:pork_shop", "core:xrc_barrel", "core:xrc_stub",
+    "core:xrc_7_62_barrel", "core:xrc_7_62_long_barrel", "core:xrc_stock", "core:xrc_trigger",
+    "core:straight_answer"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

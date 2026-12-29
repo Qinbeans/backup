@@ -1,0 +1,9 @@
+{
+  "id": "xrc_stock",
+  "name": "XRC stock",
+  "description": "Folds to the side, slides, and has a rest for the cheek. Metal, and solid as a rock.",
+  "price": 280,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:xrc", "piece": "stock"},
+  "folds": {"ms": 1100, "longer": -1, "changes": {"recoil": 1.6, "hip": 1.12, "aimed": 2.0, "raise_ms": 0.82, "draw_ms": 0.78}}
+}

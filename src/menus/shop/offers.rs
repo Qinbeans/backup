@@ -87,6 +87,8 @@ pub fn short(name: &str) -> String {
             "armour piercing" => "AP",
             "hollow point" => "HP",
             "subsonic" => "sub",
+            "8.6 BLK subsonic" => "8.6 sub",
+            "8.6 BLK copper" => "8.6 cppr",
             "00 buck" => "00",
             "No. 4 buck" => "#4",
             "flechette" => "flch",
@@ -301,6 +303,7 @@ mod tests {
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
             "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
+            "jukebox", "xrc",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

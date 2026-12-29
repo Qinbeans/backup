@@ -3,6 +3,7 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod eight_six;
 mod long_rifles;
 mod places;
 mod rifles;
@@ -1330,6 +1331,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         THINGS,
         rifles::THINGS,
         dna::THINGS,
+        eight_six::THINGS,
         long_rifles::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
@@ -1884,7 +1886,9 @@ mod tests {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         let mounts = format!("{mounts} spurr_mount");
-        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "huntx"] {
+        for gun in [
+            "mk4", "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
+        ] {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         // On any barrel.
@@ -1911,6 +1915,8 @@ mod tests {
                 "placeholder:hyna" | "placeholder:canis" => 14,
                 "placeholder:mk7" => 14,
                 "placeholder:huntx" => 13,
+                "placeholder:jukebox" => 10,
+                "placeholder:xrc" => 11,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

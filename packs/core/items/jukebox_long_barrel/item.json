@@ -1,0 +1,10 @@
+{
+  "id": "jukebox_long_barrel",
+  "name": "Jukebox long barrel",
+  "description": "Sixteen inches. A little faster, a little steadier, and no longer short.",
+  "price": 560,
+  "tags": ["attachment"],
+  "model": "jukebox_long_barrel.vox",
+  "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 326},
+  "changes": {"recoil": 0.94, "aimed": 0.88, "raise_ms": 1.12, "draw_ms": 1.08}
+}

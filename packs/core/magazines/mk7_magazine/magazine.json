@@ -4,7 +4,7 @@
   "description": "Twenty rounds, and as thick as a sandwich. 6.8 and 7.62 are the same to it.",
   "tags": ["magazine"],
   "price": 90,
-  "calibres": ["core:6_8_spicy", "core:7_62"],
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
   "holds": 20,
   "part_of": "core:mk7"
 }

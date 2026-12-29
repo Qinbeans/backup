@@ -33,7 +33,7 @@
         {"of": ["core:breaker_a"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
         {"of": ["core:crawler"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d"], "count": 3},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3}
       ],
       "together": 6, "every_s": 8, "lasts_s": 300
@@ -71,7 +71,7 @@
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3},
         {"of": ["core:gunner_a"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d"], "count": 3},
         {"of": ["core:crawler"], "count": 4},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
         {"of": ["core:welder"], "count": 1}
