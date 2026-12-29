@@ -30,7 +30,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["cables", "dust_mask"],
+  "shown": ["dust_mask"],
   "moves": {
     "half_width": 0.3,
     "height": 1.85,

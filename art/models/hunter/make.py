@@ -9,6 +9,11 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import faces
+import people
+import posing
+
 spec = importlib.util.spec_from_file_location("raider", Path(__file__).parent.parent / "raider/make.py")
 r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)
@@ -32,28 +37,6 @@ def dress(seed, suit, grime, boot, sole, glove, strap, pad):
     b.SUIT[:], b.GRIME[:], b.BOOT[:], b.GLOVE[:], b.PAD[:] = map(shades, (suit, grime, boot, glove, pad))
     b.SOLE, b.STRAP, b.BLOOD = ink(*sole), ink(*strap), ink(*suit[0])
     b.STEEL[:] = shades([(110, 104, 84), (96, 92, 76), (124, 118, 96)])
-
-
-def face(beard, skins=((168, 128, 98), (154, 116, 88))):
-    skin, hair = [ink(*c) for c in skins], [ink(*beard), ink(*(c - 12 for c in beard))]
-    eyes = ink(28, 24, 22)
-
-    def head(x, y, z):
-        if z < 50:
-            return pick(skin) if rounded(x, y, 0, -0.4, 2.3, 2.3, 2) else 0
-        if not rounded(x, y, 0, 0, 3.7, 4.0, 2.6):
-            if 4 <= y < 5 and abs(x + 0.5) < 2.6 and 50 <= z < 53:
-                return pick(hair)                                     # the beard sticks out
-            return pick(skin) if 4 <= y < 5 and 54 <= z < 56 and abs(x + 0.5) < 1 else 0   # the nose
-        if y >= 2 and z < 54 and not (z == 53 and abs(x + 0.5) < 1.5):
-            return pick(hair)
-        if y >= 3 and z == 55 and 1 < abs(x + 0.5) < 3:
-            return eyes
-        if y < 1 and z < 57 or z >= 58:
-            return pick(hair)
-        return pick(skin)
-
-    return head
 
 
 def coat(cloth, seam, low=17):
@@ -158,13 +141,27 @@ def cape():
     return Part("cape", (-11, -9, 20), (11, 6, 50), (0, 0, 31), "torso").fill(part)
 
 
+def painted(head):
+    """Two broad stripes of paint across a face, so that it does not shine, and a scarf up to the mouth."""
+    paint, scarf = [ink(92, 92, 60), ink(70, 76, 48)], [ink(96, 90, 62), ink(84, 80, 54)]
+
+    def part(x, y, z):
+        color = head(x, y, z)
+        if color and z < 52:
+            return scarf[(x + z) % 2]
+        if color and y >= 2 and z in (53, 54) and abs(x + 0.5) > 1 and (x + z) % 5 < 3:
+            return paint[z % 2]
+        return color
+    return part
+
+
 def body(head, *clothes):
     parts = [
         Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(b.torso),
         Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso").fill(head),
         *b.arm(-1), *b.arm(1), *b.leg(-1), *b.leg(1), *clothes,
     ]
-    return b.with_hands(parts, "support")
+    return posing.with_feet(b, b.with_hands(parts, "support"), people.ANKLE)
 
 
 def write(pack, name, parts):
@@ -174,8 +171,7 @@ def write(pack, name, parts):
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", f"{name}.vox")
-    clips = dict(stand=r.stand, walk=r.walk, run=r.run, startled=r.startled, wind_up=r.aim, swing=r.swing, aim=r.aim,
-                 shoot=r.shoot, hurt=r.hurt, die=b.die)
+    clips = people.armed(b, people.CALM, r.arms, r.seen_from, b.die)
     whole = {"name": name.capitalize(), "parts": rig, "clips": clips}
     (out / f"{name}.rig.json").write_text(json.dumps(whole, default=float))
     print(name, {p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")
@@ -188,13 +184,14 @@ def main(pack):
           several((60, 50, 38), (52, 44, 34)))
     b.STEEL[:] = [ink(*c) for c in several((110, 104, 84), (96, 92, 76), (124, 118, 96))]
     cloth = [ink(*c) for c in several((70, 66, 44), (62, 58, 38), (78, 74, 50))]
-    head = face(dark(92, 70, 48), several((168, 128, 98), (154, 116, 88)))
+    # Grey in his beard, and red from the wind.
+    head = faces.Face(b, 5, several((172, 126, 100), (160, 115, 90)), dark(104, 88, 70), dark(44, 38, 32)).bare(beard=1)
     write(pack, "hunter", body(head, coat(cloth, ink(*dark(44, 38, 26))), bright_vest(), cap()))
 
     dress(22, [(70, 72, 46), (62, 64, 40), (80, 80, 52)], [(52, 48, 32), (92, 82, 52)], [(50, 44, 32), (58, 52, 38)],
           (26, 24, 20), [(58, 56, 40), (50, 48, 34)], (40, 38, 28), [(66, 62, 42), (56, 54, 36)])
     cloth = [ink(66, 68, 42), ink(58, 60, 38), ink(76, 76, 48)]
-    write(pack, "sniper", body(face((62, 54, 44)), coat(cloth, ink(42, 42, 28), 22), cape(), hood()))
+    write(pack, "sniper", body(painted(faces.Face(b, 6, ((160, 124, 98), (148, 113, 88)), (62, 54, 44)).bare()), coat(cloth, ink(42, 42, 28), 22), cape(), hood()))
 
 
 if __name__ == "__main__":

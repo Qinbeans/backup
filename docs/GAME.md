@@ -588,14 +588,14 @@ stay as something rarer.
 
 ### The enemies
 
-All of them are people, or were. Each is told apart by its outline and by what one hears.
+All of them are people. Each is told apart by its outline and by what one hears.
 
 | Who | What they do | How to beat them |
 | --- | --- | --- |
 | **Bandit** | A wrench, or a G9 | Any gun |
 | **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
 | **Elite raider** | Black, with a white scarf and white bands around the arms, both with red stripes, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. A silenced Mk7 with hybrid rounds and a scope, the best armour there is. Comes from the side, fires three at a time, and after six is behind something, loads, and comes from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
-| **Worker** | A grey-blue overall, bent and slow. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
+| **Worker** | A grey-blue overall, unshaven and worn out, with heavy steps. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
 | **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |

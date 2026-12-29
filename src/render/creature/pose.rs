@@ -11,6 +11,9 @@ use crate::render::body::POSES;
 /// How much slower a stagger is than a flinch.
 const STAGGER: f32 = 4.0;
 
+/// What not everybody has.
+const SEARCH: &str = "search";
+
 const CLIPS: [&str; 6] = ["stand", "walk", "run", "startled", "hurt", "die"];
 
 /// Whether a model has all that its npc does.
@@ -33,7 +36,20 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
 
 /// The clip, and how many seconds into it. `time` is what standing around goes by, and
 /// `has_struck` whether it recovers from its own blow and not from a hit.
-pub fn of(enemy: &Enemy, has_struck: bool, part: f32, time: f32) -> (&'static str, f32) {
+pub fn of(
+    shape: &Shape,
+    enemy: &Enemy,
+    has_struck: bool,
+    part: f32,
+    time: f32,
+) -> (&'static str, f32) {
+    // Those go round and round, and each is as long as it is.
+    let around = |name| {
+        (
+            name,
+            time % shape.clip(name).map_or(1.0, |clip| clip.seconds()),
+        )
+    };
     let since = (f32::from(enemy.since) + part) * STEP;
     // Clips of steps are a second long, have two steps, and end as they began.
     let walked = (enemy.steps / 2.0).fract();
@@ -41,11 +57,13 @@ pub fn of(enemy: &Enemy, has_struck: bool, part: f32, time: f32) -> (&'static st
     let shoots = enemy.kind().attack.hits.is_some();
     let (clip, seconds) = match enemy.mood {
         Mood::Dead => ("die", since),
-        _ if enemy.is_flinching() => return ("hurt", 0.07),
-        Mood::Standing => ("stand", time % 3.2),
+        _ if enemy.is_flinching() => ("hurt", enemy.flinched() + part * STEP),
+        Mood::Standing => around("stand"),
         // With its head up.
-        Mood::Searching if enemy.is_game() => ("alert", time % 3.2),
-        Mood::Searching => ("stand", time % 3.2),
+        Mood::Searching if enemy.is_game() => around("alert"),
+        // With the gun up, if they know how to.
+        Mood::Searching if shape.clip(SEARCH).is_ok() => around(SEARCH),
+        Mood::Searching => around("stand"),
         Mood::Roaming | Mood::Stalking => ("walk", walked),
         Mood::Startled => ("startled", since),
         Mood::Hunting => ("run", walked),

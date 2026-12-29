@@ -140,4 +140,4 @@ def lying(b, raider):
 
 
 def clips(b, raider):
-    return {**gaits(b), **stands(b), **held(b, raider), **lying(b, raider), "die": b.die, "hurt": upper(raider.hurt)}
+    return {**gaits(b), **stands(b), **held(b, raider), **lying(b, raider), "die": b.die, "hurt": upper(raider.struck)}

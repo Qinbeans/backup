@@ -1,5 +1,6 @@
 """make.py PACK: every gun, case, footstep and enemy, as small PS1-like WAV files, where the game looks for them."""
 import sys
+from inspect import signature
 from pathlib import Path
 from zlib import crc32
 
@@ -12,7 +13,10 @@ from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
 from long_rifles import SOUNDS as LONG
-from npcs import BANDIT, CRAWLER, DEER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from npcs import STEPS as NPC_STEPS
+from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from people import BANDIT, CRAWLER, HUNTER, RAIDER, WORKER
+from people import STEPS as PEOPLE_STEPS
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
 from steps import FLOOR, land, step
@@ -42,14 +46,15 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("worker", WORKER), ("crawler", CRAWLER), ("welder", WELDER), ("deer", DEER), *BOSSES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("crawler", CRAWLER), ("welder", WELDER), ("deer", DEER), *BOSSES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
-                save(out / f"npcs/{npc}/sounds", n, make(seed(npc, name, k)), loud)
-    for npc, (make, count, loud) in (STEPS | BOSS_STEPS).items():
+                told = (seed(npc, name, k), k)[: len(signature(make).parameters)]
+                save(out / f"npcs/{npc}/sounds", n, make(*told), loud)
+    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS).items():
         for k, n in enumerate(names("step", count)):
             save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
-    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/bandit/sounds", MASKED, True), ("npcs/welder/sounds", MASKED, True)):
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter"))):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)

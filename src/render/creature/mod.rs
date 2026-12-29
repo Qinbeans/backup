@@ -1,5 +1,6 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod bearing;
 mod behind;
 mod distant;
 mod eyes;
@@ -29,6 +30,7 @@ use crate::content::looks::Colours;
 use crate::content::models::Placed;
 use crate::content::pack::Npc;
 use crate::utils::rotation::Rotation;
+use bearing::Bearing;
 pub use behind::Behind;
 pub use distant::Distant;
 use eyes::Eyes;
@@ -62,8 +64,10 @@ pub struct Creature {
     tint: [f32; 3],
     /// Parts that somebody took off it.
     bare: BTreeSet<String>,
-    /// How many had its number before the one that it is.
+    /// Its number, and how many had that before the one that it is.
+    who: usize,
     before: u16,
+    bearing: Bearing,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
     /// So that no two shots look the same.
@@ -133,7 +137,9 @@ impl Creature {
             muzzle,
             tint: npc.tint,
             bare: BTreeSet::new(),
+            who,
             before: 0,
+            bearing: Bearing::new(who, 0),
             has_struck: false,
             shots: 0,
         })
@@ -164,6 +170,7 @@ impl Creature {
     pub fn is_now(&mut self, before: u16) {
         if self.before != before {
             self.before = before;
+            self.bearing = Bearing::new(self.who, before);
             self.bare.clear();
         }
     }
@@ -201,10 +208,13 @@ impl Creature {
         let facing = f32::from(before.facing.0) + f32::from(turned) * part;
         // The rules count to the right, and turning around y goes to the left.
         let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
-        let (clip, seconds) = pose::of(now, self.has_struck, part, time);
+        let shape = &self.body.shape;
+        let own = self.bearing.time(time);
+        let (clip, seconds) = pose::of(shape, now, self.has_struck, part, own);
         // That it has them was checked when it was loaded.
         let mut moved = self.body.moved(clip, seconds);
-        injuries::show(&self.body.shape, now, &mut moved);
+        self.bearing.show(shape, now, time, &mut moved);
+        injuries::show(shape, now, &mut moved);
         self.body.stance(&moved, at, facing)
     }
 

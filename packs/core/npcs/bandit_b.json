@@ -7,11 +7,7 @@
   "model": "bandit/bandit.rig.json",
   "sounds": "bandit/sounds",
   "voxel": 0.03,
-  "tint": [
-    1.15,
-    0.85,
-    0.7
-  ],
+  "tint": [1.1, 0.92, 0.8],
   "wears": [
     {"item": "core:backpack", "part": "backpack", "loot": 100},
     {"item": "core:soft_vest", "part": "soft_vest", "left": 40, "loot": 60},
@@ -43,6 +39,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
+  "shown": ["knit_cap"],
   "moves": {
     "half_width": 0.3,
     "height": 1.85,

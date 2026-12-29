@@ -32,6 +32,8 @@ fn loud(gun: &Gun) -> Result<f32> {
 
 /// Metres that sound comes in a second.
 const SOUND: f32 = 343.0;
+/// What an enemy may have beside its voice: the sound of what it carries.
+const GEAR: &str = "gear";
 /// What a shot sounds like from far away. A gun without it is not heard there.
 const FAR_SHOT: &str = "fire_far";
 
@@ -389,6 +391,12 @@ impl Sounds {
                 || (is_voice && self.injuries.play_from(name, volume, from));
             if played {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = name);
+            }
+            // What hangs on them moves with every step.
+            if let Source::EnemySteps(who) = cue.source
+                && let Some((voice, ..)) = voices(who)
+            {
+                voice.play_from(GEAR, volume, from);
             }
         }
         let (due, later) = self.rolling.iter().partition(|shot| shot.due <= now.step);

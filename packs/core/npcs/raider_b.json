@@ -5,7 +5,7 @@
   "experience": 100,
   "faction": "raiders",
   "model": "raider/raider.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "raider/sounds",
   "voxel": 0.03,
   "tint": [0.82, 0.9, 1.0],
   "wears": [

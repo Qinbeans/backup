@@ -517,8 +517,11 @@ impl Npc {
         placeholders::gun(item, fitted)
     }
 
-    /// Whether a part of the model is there: those of its limbs, and what it has.
+    /// Whether a part of the model is there: those of its limbs, with the feet on its shins, and what
+    /// it has.
     pub fn shows(&self, part: &str) -> bool {
+        let shin = part.strip_prefix("foot_").map(|side| format!("shin_{side}"));
+        let part = shin.as_deref().unwrap_or(part);
         let mut limbs = self.limbs.0.iter().flatten().chain(&self.shown);
         limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
     }

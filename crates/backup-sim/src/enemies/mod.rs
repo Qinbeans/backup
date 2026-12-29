@@ -223,6 +223,11 @@ impl Enemy {
         self.flinching > 0
     }
 
+    /// Seconds since it began to.
+    pub fn flinched(&self) -> f32 {
+        f32::from(FLINCHES.saturating_sub(self.flinching)) * crate::STEP
+    }
+
     /// How far away what flies along `direction` hits it, and where. The dead are in nobody's
     /// way.
     pub(crate) fn first_hit(&self, from: Vec3, direction: Vec3) -> Option<(f32, &HitBox)> {

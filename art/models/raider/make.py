@@ -10,6 +10,11 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import faces
+import people
+import posing
+
 spec = importlib.util.spec_from_file_location("bandit", Path(__file__).parent.parent / "bandit/make.py")
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
@@ -38,23 +43,6 @@ MASK = [ink(26, 28, 28), ink(34, 36, 36)]
 FRAME = ink(20, 20, 20)
 LENS = [ink(66, 104, 112), ink(120, 164, 168)]
 SKIN = [ink(158, 124, 98), ink(146, 112, 88)]
-
-
-def head(x, y, z):
-    """A balaclava with goggles, which catch the light."""
-    if z < 50:
-        return pick(MASK) if rounded(x, y, 0, -0.4, 2.4, 2.4, 2) else 0
-    if not rounded(x, y, 0, 0, 3.7, 4.0, 2.6):
-        return FRAME if 4 <= y < 5 and 54 <= z < 57 and abs(x + 0.5) < 3.4 else 0
-    if 54 <= z < 57 and y >= 3:
-        if abs(x + 0.5) > 3.2:
-            return FRAME
-        return LENS[1] if z == 56 and x < 0 else LENS[0]
-    if z in (54, 55, 56):
-        return FRAME                                                  # their strap
-    if z == 53 and y >= 3 and abs(x + 0.5) < 2.5:
-        return pick(SKIN)
-    return pick(MASK)
 
 
 def combat_helmet(x, y, z):
@@ -149,7 +137,7 @@ def heavy_suit(x, y, z):
 parts = [
     Part("torso", (-9, -4, 28), (9, 4, 50), (0, 0, 28), points={"feet": (0, 0, 0)}).fill(b.torso),
     Part("plate_carrier", (-9, -5, 31), (9, 7, 49), (0, 0, 31), "torso").fill(plate_carrier),
-    Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso").fill(head),
+    b.later(Part("head", (-4, -4, 48), (4, 6, 60), (0, 0, 49), "torso"), 396),
     Part("combat_helmet", (-6, -6, 53), (6, 7, 64), (0, 0, 57), "head").fill(combat_helmet),
     *b.arm(-1), *b.arm(1),
     *b.leg(-1), *b.leg(1),
@@ -162,6 +150,11 @@ parts = [
 
 WRIST, HAND = b.WRIST, 24
 parts = b.with_hands(parts, "support")
+# What one can wear knows only the colours until here.
+WORN = len(b.PALETTE)
+face = faces.Face(b, 4, ((166, 128, 104), (154, 117, 94)), (58, 46, 36))
+next(part for part in parts if part.name == "head").fill(face.balaclava(MASK, FRAME))
+parts = posing.with_feet(b, parts, people.ANKLE)
 
 # Both hands on the gun, which the right one holds by its grip and the left one from below. Where
 # the gun is says where the arms are: the grip, beside the right shoulder and ahead of it, in voxels
@@ -254,68 +247,25 @@ def arms(keys, steps=1):
     return tracks
 
 
-def carried(own, swing):
-    """The bandit's legs and body, with the gun held still but for a little sway."""
-    tracks = []
-    for track in own["tracks"]:
-        name = track["part"]
-        if "arm" in name:
-            continue
-        tracks.append(track)
-    x, y, z, up, left = READY
-    keys = []
-    for i in range(13):
-        by = np.sin(4 * np.pi * i / 12)
-        keys.append((i / 12, (x, y + swing * 0.12 * by, z - swing * 0.1 * by, up + swing * by, left)))
-    for name, turns in arms(keys).items():
-        tracks.append({"part": name, "keys": [[round(at * own["duration"], 4), list(v)] for at, v in turns]})
-    return {**own, "tracks": sorted(tracks, key=lambda t: t["part"])}
-
-
-walk = carried(b.walk, 1.5)
-run = carried(b.run, 4)
-# Aiming, the left shoulder comes ahead, and the head and feet stay where they were.
-LEANS = (-7, 0, -22)
-AIM = seen_from(LEANS, (5.0, 9.5, 44.5))
-KICKED = seen_from((-4, 0, -21), (5.0, 8.3, 45.2))
-KICKED = (*KICKED[:3], KICKED[3] + 5, KICKED[4])
-HALF = tuple((a + c) / 2 for a, c in zip(READY, AIM))
-stand = clip(3.2, {
+# The player stands with a gun like this too, and is hit like this.
+at_ease = clip(3.2, {
     "leg_left": [(0, (12, 4, 0)), (0.5, (10, 4, 0)), (1, (12, 4, 0))], "leg_right": [(0, (0, -5, 0)), (0.5, (2, -5, 0)), (1, (0, -5, 0))],
     "shin_left": [(0, (-20, 0, 0)), (0.5, (-17, 0, 0)), (1, (-20, 0, 0))], "shin_right": [(0, (-10, 0, 0)), (0.5, (-13, 0, 0)), (1, (-10, 0, 0))],
     "torso": [(0, (-6, 0, 0)), (0.5, (-4, 0, 0)), (1, (-6, 0, 0))],
     "head": [(0, (2, 0, 0)), (0.3, (2, 0, 22)), (0.5, (2, 0, 22)), (0.8, (2, 0, -20)), (1, (2, 0, 0))],
     **arms([(0, READY), (0.5, (*READY[:2], READY[2] + 0.5, *READY[3:])), (1, READY)], 3),
 }, None, True)
-startled = clip(0.35, {
-    "torso": [(0, (-5, 0, 0)), (0.4, (3, 0, -4)), (1, (-6, 0, -10))],
-    "head": [(0, (2, 0, 0)), (1, (4, 0, 10))],
-    "leg_left": [(0, (12, 4, 0)), (1, (24, 4, 10))], "leg_right": [(0, (0, -5, 0)), (1, (-10, -5, 10))],
-    "shin_left": [(0, (-20, 0, 0)), (1, (-30, 0, 0))], "shin_right": [(0, (-10, 0, 0)), (1, (-22, 0, 0))],
-    **arms([(0, READY), (0.3, READY), (1, HALF)], 6),
-}, {"torso": [(0, (0, 0, 0)), (1, (0, 0, -1))]})
-LEGS = {
-    "leg_left": [(0, (28, 5, 22))], "leg_right": [(0, (-6, -7, 22))],
-    "shin_left": [(0, (-32, 0, 0))], "shin_right": [(0, (-28, 0, 0))],
-}
-HEAD = (6, 7, 22)
-DOWN = {"torso": [(0, (0, 0, -1.8))]}
-aim = clip(0.7, {
-    "torso": [(0, (-6, 0, -10)), (0.35, LEANS), (1, LEANS)], "head": [(0, (4, 0, 10)), (0.35, HEAD), (1, HEAD)],
-    **arms([(0, HALF), (0.35, AIM), (1, AIM)], 6), **LEGS,
-}, DOWN)
-swing = clip(0.6, {"torso": [(0, LEANS)], "head": [(0, HEAD)], **arms([(0, AIM)]), **LEGS}, DOWN)
-shoot = clip(0.8, {
-    "torso": [(0, (-4, 0, -21)), (0.12, LEANS), (1, LEANS)],
-    "head": [(0, (4, 7, 21)), (0.12, HEAD), (1, HEAD)],
-    **arms([(0, KICKED), (0.12, AIM), (1, AIM)], 4), **LEGS,
-}, DOWN)
-hurt = clip(0.14, {
+struck = clip(0.14, {
     "torso": [(0, (9, 0, 10)), (1, (-4, 0, 0))], "head": [(0, (-12, 0, 8)), (1, (2, 0, 0))],
     **arms([(0, (*READY[:3], READY[3] - 14, READY[4] + 8)), (1, READY)], 3),
     "leg_left": [(0, (24, 4, 0)), (1, (12, 4, 0))], "shin_left": [(0, (-40, 0, 0)), (1, (-20, 0, 0))],
     "leg_right": [(0, (8, -5, 0)), (1, (0, -5, 0))], "shin_right": [(0, (-28, 0, 0)), (1, (-10, 0, 0))],
 })
+
+clips = people.armed(b, people.DRILLED, arms, seen_from, b.die)
+# By their names, for whoever is built like him.
+stand, walk, run, startled, aim, swing, shoot, search, hurt = (
+    clips[name] for name in ("stand", "walk", "run", "startled", "aim", "swing", "shoot", "search", "hurt"))
 
 if __name__ == "__main__":
     pack = Path(sys.argv[1])
@@ -325,7 +275,6 @@ if __name__ == "__main__":
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", "raider.vox")
-    clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=aim, swing=swing, aim=aim, shoot=shoot, hurt=hurt, die=b.die)
     (out / "raider.rig.json").write_text(json.dumps({"name": "Raider", "parts": rig, "clips": clips}, default=float))
     for name in ("plate_carrier", "combat_helmet", "heavy_suit", "heavy_helmet"):
         part = next(p for p in parts if p.name == name)
@@ -333,6 +282,6 @@ if __name__ == "__main__":
         folder.mkdir(parents=True, exist_ok=True)
         # The stash shows things from the right, and this one is only something from the front.
         cells = np.rot90(part.cells, -1) if name in ("plate_carrier", "heavy_suit", "heavy_helmet") else part.cells
-        b.vox(folder / f"{name}.vox", [cells])
+        b.vox(folder / f"{name}.vox", [cells], WORN)
         (folder / f"{name}.points.json").write_text(json.dumps({"size": list(cells.shape), "points": {}}))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

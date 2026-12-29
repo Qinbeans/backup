@@ -32,7 +32,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["muzzle", "hammer"],
+  "shown": ["hammer"],
   "guards": {
     "plate": {"level": "III", "stops": 70}
   },
