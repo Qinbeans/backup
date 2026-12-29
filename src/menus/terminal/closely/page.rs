@@ -35,7 +35,7 @@ const NARROW: Column = Column {
     end: 204.0,
 };
 /// How far they are apart, if there is room, and if there is not.
-const PITCH: (f32, f32) = (12.0, 8.0);
+const PITCH: (f32, f32) = (12.0, 7.5);
 const RADAR: Radar = Radar {
     middle: (254.0, 137.0),
     radius: 23.0,
