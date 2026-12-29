@@ -79,12 +79,12 @@ def hinged(back, front, pin, notch):
 
 
 def hind_leg_cover():
-    return hinged(6, 106, 104, NOTCH + 8), dict(cover=COVER, sight=(0, 52, 100), **second(52, 104))
+    return hinged(6, 106, 104, NOTCH + 8), dict(cover=COVER, sight=(0, 52, 100), **second(52, 108))
 
 
 def hind_leg_u_cover():
     """The same on the hinge that the short one has anyway, further back and with a rail as short as the gun."""
-    return hinged(6, 92, 101, 86), dict(cover=COVER, sight=(0, 50, 100), **second(50, 92))
+    return hinged(6, 92, 101, 86), dict(cover=COVER, sight=(0, 50, 100), **second(50, 91))
 
 
 OWN = {"k47": k47_cover, "k74": k74_cover, "k74u": k74u_cover, "k9": k9_cover}
