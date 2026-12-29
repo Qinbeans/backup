@@ -69,15 +69,23 @@ pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
     let top = (area.y + (area.high - f32::from(HIGH)) / 2.0).floor();
     for (at, digit) in (0..).zip(digits) {
         let left = left + f32::from(at * (WIDE + GAP));
-        for [x, y, wide, high] in shape(*digit).iter().map(|part| part.map(f32::from)) {
-            let part = Area {
-                x: left + x,
-                y: top + y,
-                wide,
-                high,
-            };
-            boxes.fill(part, color);
-        }
+        self::digit(boxes, (left, top), 1.0, *digit, color);
+    }
+}
+
+/// One digit with its top left corner at a point, so many times as large.
+pub fn digit(boxes: &mut Boxes, (left, top): (f32, f32), large: f32, digit: u8, color: Color) {
+    for [x, y, wide, high] in shape(digit)
+        .iter()
+        .map(|part| part.map(|n| f32::from(n) * large))
+    {
+        let part = Area {
+            x: left + x,
+            y: top + y,
+            wide,
+            high,
+        };
+        boxes.fill(part, color);
     }
 }
 

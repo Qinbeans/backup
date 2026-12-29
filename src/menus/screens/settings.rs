@@ -11,6 +11,7 @@ pub enum Setting {
     Monitor,
     FrameLimit,
     Fps,
+    Compass,
     FieldOfView,
     Sensitivity,
     Wobble,
@@ -70,7 +71,13 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 4] = [Self::Borderless, Self::Monitor, Self::FrameLimit, Self::Fps];
+    pub const SHOWN: [Self; 5] = [
+        Self::Borderless,
+        Self::Monitor,
+        Self::FrameLimit,
+        Self::Fps,
+        Self::Compass,
+    ];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
     pub fn label(self) -> &'static str {
@@ -79,6 +86,7 @@ impl Setting {
             Self::Monitor => "Screen",
             Self::FrameLimit => "FPS limit",
             Self::Fps => "Show FPS",
+            Self::Compass => "Compass",
             Self::FieldOfView => "Field of view",
             Self::Sensitivity => "Mouse speed",
             Self::Wobble => "Wobble",
@@ -106,6 +114,8 @@ impl Setting {
             Self::FrameLimit => settings.frame_limit.to_string(),
             Self::Fps if settings.show_fps => "on".into(),
             Self::Fps => "off".into(),
+            Self::Compass if settings.show_compass => "on".into(),
+            Self::Compass => "off".into(),
             Self::FieldOfView => format!("{:.0}", settings.field_of_view),
             Self::Sensitivity => format!("{:.2}", settings.sensitivity),
             Self::Wobble if settings.wobble == 0.0 => "off".into(),
@@ -149,6 +159,7 @@ impl Setting {
                 settings.frame_limit = next.unwrap_or(settings.frame_limit);
             }
             Self::Fps => settings.show_fps = !settings.show_fps,
+            Self::Compass => settings.show_compass = !settings.show_compass,
             Self::FieldOfView => settings.field_of_view = step(settings.field_of_view, 5.0),
             Self::Sensitivity => settings.sensitivity = step(settings.sensitivity, 0.01),
             Self::Wobble => settings.wobble = step(settings.wobble, 0.5),
@@ -208,6 +219,7 @@ mod tests {
                     Setting::Borderless
                         | Setting::Monitor
                         | Setting::Fps
+                        | Setting::Compass
                         | Setting::Aiming
                         | Setting::Leaning
                 ) {

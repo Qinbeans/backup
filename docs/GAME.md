@@ -411,6 +411,12 @@ In a raid an outline of your body at the top left shows it, seen from behind, wi
 orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
 left, and lights up when it is hit. The inventory shows the same outline with a small number beside every limb.
 
+**A compass** at the top in the middle tells which way you look: a strip with N, E, S and W, a mark every 15
+degrees and a number every 30, and under it the heading from 000 to 359. North is 0 and east is 90, on every map and for
+everybody in a raid, so "contact at 240" means the same to all of you. North is also at the top of the map of the
+region. It shows nothing else: no friends, enemies, shots, loot or ways out. It is away in the inventory, in menus
+and once you are dead, and **Compass**, under Settings and Interface, turns it off.
+
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
 | Head black | Death | A helmet, before |
@@ -1042,7 +1048,7 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
+| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter, compass), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, give up (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
