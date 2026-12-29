@@ -45,7 +45,7 @@ def k9_hider():
 
 def k9_can():
     """Long and plain, with a wide ring behind that locks it to the hider. The barrel is seen between it and the gun."""
-    s = Solid().put(ring(7.6, (215, 287)), BLUED).put(ring(9, (207, 217)), BLUED).paint(ring(9.4, (208, 216)) & turned(18, 0.5), BLUED_DARK)
+    s = Solid().put(ring(6.9, (215, 287)), BLUED).put(ring(8, (207, 217)), BLUED).paint(ring(8.4, (208, 216)) & turned(18, 0.5), BLUED_DARK)
     s.paint(ring(8, (219, 220)) | ring(8, (238, 239)), BLUED_DARK).paint(ring(8, (286, 287)), BLUED_EDGE)
     return s, 287
 

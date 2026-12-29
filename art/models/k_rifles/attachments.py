@@ -75,17 +75,18 @@ def jaymack_brake_k74():
     return two_mouths(False)
 
 
-def railed(low_to, high_to, shape=halves, behind=15):
+def railed(low_to, high_to, shape=halves, behind=12):
     """Metal in two halves with slots, for a hand and for what hangs on it."""
-    s, middle = shape(Solid(), low_to, high_to, POLY, 7.6), (FRONT + low_to) // 2
+    s, middle = shape(Solid(), low_to, high_to, POLY, 7.6, behind, METAL), (FRONT + low_to) // 2
     for at in range(FRONT + 5, low_to - 7, 11):
-        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 78) & (Z < 82), GROOVE)
-        s.paint((abs(X) < 2) & (Y > at) & (Y < at + 7) & (Z < 73), GROOVE)
-    for at in range(FRONT + 19, high_to - 6, 11):
-        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 93) & (Z < 95), GROOVE)
-    s.paint((Y > low_to - 2) & (Z < 90) | (Y > high_to - 2), POLY_LIGHT).wear([POLY], POLY_LIGHT, 0.08, 74)
+        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 74) & (Z < 78), GROOVE)
+        s.paint((abs(X) < 2) & (Y > at) & (Y < at + 7) & (Z < under(METAL, Y) + 2), GROOVE)
+    for at in range(FRONT + 16, high_to - 6, 11):
+        s.paint((abs(X) > 3) & (Y > at) & (Y < at + 7) & (Z > 89) & (Z < 91), GROOVE)
+    s.paint((Y > low_to - 2) & (Z < 86) | (Y > high_to - 2), POLY_LIGHT).wear([POLY], POLY_LIGHT, 0.08, 74)
+    low = lambda y: int(under(METAL, y))
     return hollow(s, low_to, high_to, behind), dict(
-        handguard=GUARD, support=(0, middle, 72), left=(-8, middle + 8, 81), right=(8, middle + 8, 81), under=(0, middle + 4, 72))
+        handguard=GUARD, support=(0, middle, low(middle)), left=(-8, middle + 8, 77), right=(8, middle + 8, 77), under=(0, middle + 4, low(middle + 4)))
 
 
 def midwife_guard():
@@ -93,7 +94,7 @@ def midwife_guard():
 
 
 def jaymack_guard():
-    return railed(157, 157, closed, 8)
+    return railed(159, 159, closed, 8)
 
 
 def marshall_stock():

@@ -73,13 +73,12 @@ def k74u_body():
 
 
 def k74u_handguard():
-    """Thick and closed, from the receiver to the gas block."""
-    s = closed(Solid(), 157, 157, PALE, 8)
-    s.put(side(6.6, (FRONT + 1, 73), (FRONT + 4, 69), (FRONT + 26, 69), (FRONT + 42, 73)), PALE)
-    s.paint((abs(X) > 7) & (Y > FRONT + 10) & (Y < 151) & (Z > 84) & (Z < 85), PALE_DARK)
+    """Thick where it meets the receiver, and rising up to the gas block."""
+    s = closed(Solid(), 159, 159, PALE, 8)
+    s.paint((abs(X) > 7) & (Y > FRONT + 8) & (Y < 151) & (Z > 79) & (Z < 81), PALE_DARK)
     grain(s, PALE, PALE_LIGHT, PALE_DARK, 41)
-    s.paint(box(9, (155, 158), (68, 100)), BLUED).paint((Z > 90) & (Y < FRONT + 10), BLUED)
-    return hollow(s, 157, 157, 8), dict(support=(0, 130, 71))
+    s.paint(box(9, (156, 159), (60, 100)), BLUED).paint((Z > 86) & (Y < FRONT + 10), BLUED)
+    return hollow(s, 159, 159, 8), dict(support=(0, 130, 67))
 
 
 def frame_stock():
@@ -95,15 +94,19 @@ def k9_body():
     return short_pipe(receiver(False, leaf), 168, 158), points(168)
 
 
+# Deep behind, for the hand, then a step, and slimmer up to the gas block.
+STEPPED = ((0, 66), (3, 64.6), (15, 65), (20, 69.4), (58, 72))
+
+
 def k9_handguard():
-    """Plastic with long grooves, closed, and with a rail for grips below its front."""
-    s = closed(Solid(), 166, 157, POLY, 8)
-    s.put(side(6.6, (FRONT + 1, 73), (FRONT + 4, 68), (FRONT + 20, 68), (FRONT + 24, 73)), POLY)
-    s.paint((abs(X) > 6) & (Y > FRONT + 4) & (Y < 150) & (Z > 76) & (Z < 88) & ((Z - 0.5) % 3 < 1), POLY_DARK)
+    """Plastic with long grooves that gets slimmer to its front, and a low rail for grips below that."""
+    s = closed(Solid(), 163, 158, POLY, 8, of=STEPPED, slim=1.8)
+    s.paint((abs(X) > 5) & (Y > FRONT + 4) & (Y < 150) & (Z > 72) & (Z < 82) & ((Z - 0.5) % 3 < 1), POLY_DARK)
     s.paint((Z > 91) & (Y > FRONT + 14) & (Y < 151) & (abs(X) < 1), POLY_LIGHT)
-    s.put(box(3, (FRONT + 24, 165), (70, 73)), POLY_DARK).put(box(4, (FRONT + 24, 165), (68, 71)), POLY_DARK).put(box(4.4, (FRONT + 24, 165), (67, 69)) & every(4, 2), 0)
-    s.put(box(9, (157, 167), (88, 100)), 0)                                           # below the gas block
-    return hollow(s, 166, 157, 8), dict(support=(0, 136, 68), under=(0, 145, 68))
+    rail = (abs(X) < 3) & (Y > FRONT + 23) & (Y < 160)
+    s.put(rail & (Z > under(STEPPED, Y) - 2) & (Z < under(STEPPED, Y) + 1), POLY_DARK).put(rail & (Z < under(STEPPED, Y) - 1) & every(4, 2), 0)
+    s.put(box(9, (158, 167), (84, 100)), 0)                                           # below the gas block
+    return hollow(s, 163, 158, 8), dict(support=(0, 134, 69), under=(0, 145, 69))
 
 
 def k9_stock():
@@ -123,8 +126,8 @@ def k9_grip():
 
 
 def k9_magazine():
-    """Twenty thick ones, smooth, and hardly bent."""
-    return magazine(160, 11.8, 22, POLY, POLY_LIGHT, POLY_DARK, "step")
+    """Twenty thick ones, smooth, and nearly straight."""
+    return magazine(300, 11.8, 11.8, POLY, POLY_LIGHT, POLY_DARK, "step")
 
 
 class Wide(Solid):
