@@ -82,6 +82,8 @@ fn whoever_finds_it_sees_what_it_is() {
     world.wait(1);
     let (_, there, unknown) = world.seen[0].as_ref().unwrap();
     assert!(unknown.is_empty(), "nobody has to search the floor");
-    let kinds: Vec<_> = there.things().map(|(_, one)| &*one.item.kind).collect();
-    assert_eq!(kinds, [placeholders::kind("core:dam_blueprint").unwrap()]);
+    let blueprint = placeholders::kind("core:dam_blueprint").unwrap();
+    // Beside what they have with them.
+    let mut kinds = there.things().map(|(_, one)| &*one.item.kind);
+    assert!(kinds.any(|kind| kind == blueprint));
 }

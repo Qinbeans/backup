@@ -111,6 +111,8 @@ pub fn all() -> Result<&'static [Paper]> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::content::maps;
     use crate::content::pack::Container;
@@ -120,7 +122,7 @@ mod tests {
     ];
 
     /// The width and height that a picture says it has.
-    fn size(path: &PathBuf) -> [u32; 2] {
+    fn size(path: &Path) -> [u32; 2] {
         let bytes = file::bytes(path).unwrap();
         [16, 20].map(|at| u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()))
     }
