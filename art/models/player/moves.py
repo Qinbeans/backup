@@ -99,6 +99,12 @@ def held(b, raider):
     )
 
 
+# A pack as high as the head: how it is turned and moved down the back of whoever lies on their belly, to leave room
+# for the head, and how it is pressed flat below whoever fell on it.
+PACK = "expedition_pack"
+SLIPS, FLAT = ((6, 0, 0), (0, -1.5, -15)), (0, 8, -9)
+
+
 def lying(b, raider):
     """On the belly, with the elbows on the floor. The eyes are over the place where one is, and the rest behind it."""
     turn = (-80, 0, 0)
@@ -136,8 +142,17 @@ def lying(b, raider):
     fumble = b.clip(1.0, {"torso": [(0, turn)], "head": [(0, (60, 0, 0))],
                           **raider.arms([(0, gun), (0.2, tilted), (0.8, tilted), (1, gun)], 4), **legs},
                     {"torso": [(0, move)]})
-    return dict(prone=prone, crawl=crawl, prone_work=fumble)
+    clips = dict(prone=prone, crawl=crawl, prone_work=fumble)
+    for clip in clips.values():
+        clip["tracks"] += [{"part": PACK, "keys": [[0, SLIPS[0]]], "moves": [[0, SLIPS[1]]]}]
+    return clips
+
+
+def falls(b):
+    ends = b.die["duration"]
+    pack = {"part": PACK, "keys": [[0, (0, 0, 0)]], "moves": [[0, (0, 0, 0)], [ends / 3, (0, 0, 0)], [ends, FLAT]]}
+    return {**b.die, "tracks": [*b.die["tracks"], pack]}
 
 
 def clips(b, raider):
-    return {**gaits(b), **stands(b), **held(b, raider), **lying(b, raider), "die": b.die, "hurt": upper(raider.hurt)}
+    return {**gaits(b), **stands(b), **held(b, raider), **lying(b, raider), "die": falls(b), "hurt": upper(raider.hurt)}

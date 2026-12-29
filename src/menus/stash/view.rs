@@ -763,11 +763,11 @@ mod tests {
 
     #[test]
     fn there_are_boxes_for_a_full_stash() {
-        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 2 plates
+        // 130 tiles and a pack of 50 with a magazine on each, 6 things worn and 2 plates
         // with their edges and what is under them, and the lines of two grids.
-        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 2) + 26 + 13) };
+        const { assert!(View::MOST >= 2 * (130 + 50) + 4 * (6 + 2) + 26 + 17) };
         let catalogue = placeholders::catalogue().unwrap();
-        for kind in placeholders::weapons().chain(["placeholder:backpack"]) {
+        for kind in placeholders::weapons().chain(["placeholder:expedition_pack"]) {
             let kind = catalogue.kind(&catalogue.new_item(kind)).unwrap();
             let holds = kind.holds.unwrap_or(layout::LARGEST_PACK);
             assert!(holds.wide <= layout::LARGEST_PACK.wide);

@@ -14,7 +14,7 @@ use crate::utils::rotation::Rotation;
 
 /// How long the things are, in metres, whose voxels are not as large as those of guns: the longest
 /// side of the model in each folder.
-const LONG: [(&str, f32); 34] = [
+const LONG: [(&str, f32); 35] = [
     ("items/assault_carrier", 0.58),
     ("items/backpack", 0.48),
     ("items/bandage", 0.07),
@@ -23,6 +23,7 @@ const LONG: [(&str, f32); 34] = [
     ("items/cordless_drill", 0.24),
     ("items/dark_gloves", 0.26),
     ("items/day_pack", 0.46),
+    ("items/expedition_pack", 0.93),
     ("items/hard_hat", 0.3),
     ("items/heavy_helmet", 0.32),
     ("items/heavy_suit", 0.8),

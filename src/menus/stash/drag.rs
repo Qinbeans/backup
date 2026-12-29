@@ -818,6 +818,8 @@ mod tests {
     use backup_sim::stash::{Grid, Slot};
 
     use super::*;
+    use crate::content::placeholders::STASH_SIZE;
+    use crate::storage::packed;
     use crate::storage::stash::Locker;
 
     /// The middle of a tile.
@@ -1066,6 +1068,62 @@ mod tests {
         ));
         assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
         assert!(locker.stash.missing(&locker.catalogue).is_empty());
+    }
+
+    /// Every tile of the largest pack can be reached, down to its last row, and it stays on.
+    #[test]
+    fn the_largest_pack_is_filled_and_emptied_with_the_mouse() {
+        let mut locker = packed::four_rifles(Stash::new(STASH_SIZE));
+        let empty = Stash::new(STASH_SIZE);
+        let room = locker.stash.room(Grid::Backpack, &locker.catalogue);
+        for (x, y) in (0..room.high).flat_map(|y| (0..room.wide).map(move |x| (x, y))) {
+            let point = tile(Grid::Backpack, x, y);
+            assert!(point.1 < 240.0 && point.0 < 320.0);
+            let found = Drag::default().under(point, &locker.stash, &locker.catalogue);
+            assert!(found.is_some(), "{x}, {y}");
+        }
+        // A smaller bag does not take its place, and nothing falls out.
+        let (count, bag) = (locker.stash.things().count(), packed::kind("sling_bag"));
+        let bag = locker.catalogue.new_item(&bag);
+        locker.stash.add(bag, at(0, 0), &locker.catalogue).unwrap();
+        let back = worn(Slot::Backpack);
+        assert!(!drag(&mut locker, tile(Grid::Stash, 0, 0), back, false));
+        assert!(!drag(&mut locker, back, tile(Grid::Stash, 5, 5), false));
+        assert_eq!(locker.stash.things().count(), count + 1);
+
+        // The last row goes home and comes back, turned on its way.
+        let (last, home) = (tile(Grid::Backpack, 4, 8), tile(Grid::Stash, 3, 3));
+        assert!(drag(&mut locker, last, home, true));
+        assert!(drag(&mut locker, home, last, true));
+        let mut drag = Drag::default();
+        for y in [0, 2, 4, 6, 8, 8, 8, 8, 8] {
+            let x = (0..5).find(|x| {
+                let point = tile(Grid::Backpack, *x, y);
+                let found = drag.under(point, &locker.stash, &locker.catalogue);
+                found.is_some()
+            });
+            let input = Input {
+                pointer: tile(Grid::Backpack, x.unwrap(), y),
+                click: true,
+                holding: true,
+                quick: true,
+                ..Input::default()
+            };
+            assert!(drag.update(&input, &mut locker.stash, &locker.catalogue, 0.1));
+        }
+        assert!(packed::is_empty(&locker));
+        assert!(drag_with(
+            &mut drag,
+            &mut locker,
+            back,
+            tile(Grid::Stash, 6, 8),
+            false
+        ));
+        assert_eq!(locker.stash.things().count(), count + 1);
+        assert_eq!(
+            locker.stash.room(Grid::Backpack, &locker.catalogue),
+            empty.room(Grid::Backpack, &locker.catalogue)
+        );
     }
 
     #[test]

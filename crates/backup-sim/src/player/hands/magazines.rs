@@ -43,12 +43,19 @@ impl Magazine {
 }
 
 /// The magazines that are carried but not in a gun.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Magazines([Option<Magazine>; Self::MOST + 2]);
 
+impl Default for Magazines {
+    fn default() -> Self {
+        Self([None; Self::MOST + 2])
+    }
+}
+
 impl Magazines {
-    /// To begin with. There is room for two more, the ones in the guns.
-    pub const MOST: usize = 25;
+    /// To begin with: one on every tile of the largest pack, which has 50, and of the most pockets.
+    /// There is room for two more, the ones in the guns.
+    pub const MOST: usize = 56;
 
     /// From now on there are these beside the ones that are nowhere in the backpack, which are
     /// in the hands just then. If those are not `busy`, one that is there now and was not before is

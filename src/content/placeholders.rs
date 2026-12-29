@@ -992,6 +992,18 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:expedition_pack",
+        name: "Expedition pack",
+        short: "Expd",
+        grams: 3_750,
+        color: [154, 122, 54],
+        model: Some("items/expedition_pack"),
+        size: Size::new(4, 5),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(5, 10)),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:combat_helmet",
         name: "Combat helmet",
         short: "Helm",

@@ -5,6 +5,8 @@ pub mod file;
 pub mod fitting;
 pub mod keeping;
 pub mod moving;
+#[cfg(test)]
+pub mod packed;
 mod scopes;
 #[cfg(feature = "window")]
 pub mod settings;

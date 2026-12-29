@@ -162,6 +162,30 @@ def small_vest(x, y, z):
     return seam if z in (34, 46) else pick(cloth)
 
 
+def expedition_pack(x, y, z):
+    """The largest: wider than his shoulders with its side pockets, and with the roll as high as his ears. The top
+    slopes away from the head, which needs that room to look up."""
+    canvas, lids = [of("9a7a36"), of("8c6e30"), of("a68642")], [of("4e4a3a"), of("46422f")]
+    seam, dark = of("5e4a20"), of("1a1c1c")
+    side = abs(x + 0.5)
+    if z >= 54:                                                       # the roll, under two straps
+        if side < 10.6 and np.hypot(y + 13.5, z + 0.5 - 56.6) < 2.7:
+            return dark if 4.4 < side < 6 else of("6e7264") if side > 9.6 else pick([of("565c4e"), of("4c5246")])
+        return 0
+    if -16 <= y < (-5 if z > 43 else -4) and 28 <= z and z < 54 - max(0, y + 11) * 0.9:
+        if (side / 8.8) ** 5 + (abs(y + 10.5) / 6.4) ** 6 <= 1:
+            if z >= 46:                                               # the lid
+                return seam if z == 46 or side > 7.6 else pick(lids)
+            if y == -16 and 4.4 < side < 6 or z in (33, 41) and side > 6:
+                return dark                                           # straps down the back and around the sides
+            return b.worn(x, y, z, canvas, [seam], 0.05)
+    if -19 <= y < -16 and 29 <= z < 43 and side < 6.6:                # two pockets, one over the other
+        return seam if z in (35, 36, 42) or side > 5.6 or side < 0.6 and z > 36 else pick(canvas)
+    if 8 <= side < 12 and -15 <= y < -6 and 29 <= z < 45:             # one on each side
+        return dark if z == 40 else seam if z == 44 or side > 11 and y in (-15, -7) else pick(canvas)
+    return 0
+
+
 def theirs(whose, name):
     parts, colours = THEIRS[whose]
     part = next(p for p in parts if p.name == name)
@@ -184,6 +208,8 @@ parts = [
 ]
 parts = b.with_hands(parts, "loose")
 parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").fill(small_vest))
+# Last, so that the dirt on the others stays where it was.
+parts.append(Part("expedition_pack", (-12, -19, 28), (12, -4, 60), (0, -4, 30), "torso").fill(expedition_pack))
 # With a gun, the left hand is below it.
 left = next(p for p in parts if p.name == "hand_left")
 left.points["support"] = left.points["loose"]

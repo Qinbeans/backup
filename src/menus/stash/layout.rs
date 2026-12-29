@@ -102,10 +102,10 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
 }
 
 /// Where the name of the selected carrier is, and under it the places of its plates.
-pub const SELECTED: (f32, f32) = (252.0, 129.0);
+pub const SELECTED: (f32, f32) = (252.0, 181.0);
 pub const MOST_PLATES: usize = SIDES.len();
 /// What there is room for on the screen.
-pub const LARGEST_PACK: Size = Size::new(5, 6);
+pub const LARGEST_PACK: Size = Size::new(5, 10);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
 
 /// The place of a plate in what carries it, as large as the plate. Its name is over it, and the

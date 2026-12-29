@@ -1,0 +1,8 @@
+{
+  "id": "expedition_pack",
+  "name": "Expedition pack",
+  "description": "Four rifles and what goes in them. Everybody sees you coming, and nobody sees you run.",
+  "price": 2600,
+  "tags": ["backpack"],
+  "model": "expedition_pack.vox"
+}

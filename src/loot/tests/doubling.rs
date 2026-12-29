@@ -155,6 +155,45 @@ fn whoever_dies_while_taking_leaves_everything_there_once() {
     assert!(home.is_none(), "nobody who is dead takes anything home");
 }
 
+/// Four rifles and their magazines are on the body of whoever carried them, on as many rows as that takes, and somebody
+/// without a pack can put on theirs and take all of it.
+#[test]
+fn the_largest_pack_is_found_on_a_body_with_all_that_was_in_it() {
+    let heavy = crate::storage::packed::four_rifles(Stash::new(ROOM));
+    let mut world = World::new(vec![heavy, pack("g9", &[])]);
+    let small = world.has(1, "backpack");
+    world.ask(
+        1,
+        [Ask::Open(None), Ask::Do(Deed::ThrowAway(small)), Ask::Close],
+    );
+    let before = world.whole();
+    world.kill_the_first();
+    world.wait(1);
+    assert_eq!(world.whole(), before);
+    world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
+    world.wait(48 * 12);
+    let big = world.sees(1, "expedition_pack");
+    world.ask(1, [Ask::Do(Deed::Across(big))]);
+    assert_eq!(world.has(1, "expedition_pack"), big);
+    for gun in ["mk4", "giselle", "hyna", "mk7"] {
+        let id = world.sees(1, gun);
+        world.ask(1, [Ask::Do(Deed::Pack(id))]);
+        assert_eq!(world.has(1, gun), id);
+    }
+    for _ in 0..5 {
+        let id = world.sees(1, "stanag_magazine");
+        world.ask(1, [Ask::Do(Deed::Pack(id))]);
+    }
+    assert_eq!(world.find(1, "stanag_magazine", true), None);
+    // Full, it is neither put down nor given away.
+    world.ask(
+        1,
+        [Ask::Do(Deed::Across(big)), Ask::Do(Deed::ThrowAway(big))],
+    );
+    assert_eq!(world.has(1, "expedition_pack"), big);
+    assert_eq!(world.whole(), before);
+}
+
 #[test]
 fn whoever_leaves_while_taking_takes_what_they_have_and_no_more() {
     let mut world = two().with_a_body();
