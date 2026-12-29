@@ -13,7 +13,7 @@ use super::pages::{Outcome, Pages};
 use super::party::{self, Agree, Goes};
 use super::portrait::Portrait;
 use super::region::Region;
-use super::screens::{Mode, Screen, Tab, lounge, maps as places};
+use super::screens::{Act, Mode, Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
@@ -320,9 +320,11 @@ impl Menu {
                 }
                 self.hear(heard);
             }
+            Outcome::Range => self.go_to_range(),
+            Outcome::Refused => self.stage.deal_sound(Heard::Refusal.sound()),
             Outcome::Exit => self.stage.manager.close(),
-            // Only there is something to go back to in a raid's own menu.
-            Outcome::Resume | Outcome::Abandon => {}
+            // Only there is something to go back to in a raid's own menu, and on the range.
+            Outcome::Resume | Outcome::Abandon | Outcome::SetUp | Outcome::Round(_) => {}
         }
     }
 }
@@ -561,6 +563,22 @@ impl Menu {
             self.follow(outcome);
         }
     }
+    /// To the range, with a copy of everything that the player owns. Nothing is told to anybody, and
+    /// nothing of it is ever written.
+    fn go_to_range(&mut self) {
+        if !recipes::has_range(&self.locker.made) {
+            return self.stage.deal_sound(Heard::Refusal.sound());
+        }
+        self.stage.hush();
+        let setup = Setup::on_the_range(self.locker.to_try(), self.stage.looks());
+        match Loading::new(&self.stage, setup) {
+            Ok(range) => {
+                self.loading = Some((range, Pages::new(&[Screen::RangeLoading])));
+            }
+            Err(error) => self.stage.fail(error),
+        }
+    }
+
     /// Whom the player would go with now, and whether there is a connection to them.
     fn others(&self) -> Option<(Goes, bool)> {
         let known = self.stage.online().people()?.known();
@@ -832,6 +850,9 @@ impl SceneBehavior for Menu {
         }
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
+        let is_open = recipes::has_range(&self.locker.made);
+        self.pages
+            .shut((!is_open).then_some((Act::Range, "Build it at the workbench")));
         let outcome = match asked {
             true if input.back => {
                 self.drag.close();

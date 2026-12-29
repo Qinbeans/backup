@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "A thin vest, and nothing on the head.",
+  "id": "target_iia",
+  "name": "IIA",
+  "wears": [{"item": "core:soft_vest", "part": "soft_vest", "loot": 0}]
+}

@@ -86,6 +86,8 @@ pub struct Drag {
     pub parts: Option<Parts>,
     /// During a raid some things can be used.
     pub in_raid: bool,
+    /// On the range nothing is sold, and nothing is thrown away.
+    pub to_try: bool,
     /// What the player wants to use now.
     uses: Option<Id>,
     /// The magazine that is being loaded or unloaded in a raid.
@@ -103,6 +105,15 @@ pub struct Drag {
 }
 
 impl Drag {
+    /// For a copy of one's things on the range, with the row that was seen first.
+    pub fn to_try(top: u8) -> Self {
+        Self {
+            to_try: true,
+            top,
+            ..Self::default()
+        }
+    }
+
     /// What lies under a point.
     pub fn under(&self, point: (f32, f32), stash: &Stash, catalogue: &Catalogue) -> Option<Id> {
         if self.parts.as_ref().is_some_and(|parts| parts.holds(point)) {
@@ -323,7 +334,7 @@ impl Drag {
         let is_free = self.context.is_none() && self.asked.is_none() && self.inspected.is_none();
         let is_held = self.held.is_some();
         if let Some(parts) = &mut self.parts {
-            parts.look(locker, &self.fixed, self.in_raid);
+            parts.look(locker, &self.fixed, self.in_raid || self.to_try);
             (left.up, left.down, left.left, left.right) = (false, false, false, false);
             if is_free && !is_held {
                 let gun = parts.gun;
@@ -356,7 +367,7 @@ impl Drag {
         moved |= self.update(&left, &mut locker.stash, &locker.catalogue, delta);
         self.forget(&locker.stash);
         if let Some(parts) = &mut self.parts {
-            parts.look(locker, &self.fixed, self.in_raid);
+            parts.look(locker, &self.fixed, self.in_raid || self.to_try);
         }
         moved
     }
@@ -371,6 +382,9 @@ impl Drag {
             Wish::Ask(id) => {
                 let (at, width) = (input.pointer, input.width);
                 self.context = Context::new(id, at, width, stash, all, &self.fixed, self.in_raid);
+                if self.to_try {
+                    self.context = self.context.take().map(Context::harmless);
+                }
             }
             Wish::Pull(id) => {
                 let is_loose = !self.fixed.contains(&id) && stash.get(id).is_some();
@@ -484,6 +498,9 @@ impl Drag {
             let (at, width, in_raid) = (input.pointer, input.width, self.in_raid);
             self.context = id
                 .and_then(|id| Context::new(id, at, width, stash, catalogue, &self.fixed, in_raid));
+            if self.to_try {
+                self.context = self.context.take().map(Context::harmless);
+            }
             return false;
         }
         if input.click

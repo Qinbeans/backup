@@ -11,6 +11,7 @@ use crate::config::{paths, release};
 use crate::content::kit::Kit;
 use crate::content::maps;
 use crate::content::pack::Air;
+use crate::content::recipes;
 use crate::menus::screens::{Mode, Screen, Tab};
 use crate::online::Keeper;
 use crate::online::launcher::Launcher;
@@ -147,6 +148,8 @@ enum Opening {
     Workshop,
     /// What can be made there
     Workbench,
+    /// The range there, if it has been built
+    Range,
     Stash,
     Terminal,
     /// What one of the traders in it sells
@@ -190,7 +193,7 @@ impl Opening {
             Self::Tunnels => path.extend(lounge(Mode::Tunnels)),
             Self::Arena => path.extend(lounge(Mode::Arena)),
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
-            Self::Workshop => path.push(Screen::Workshop),
+            Self::Workshop | Self::Range => path.push(Screen::Workshop),
             Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Buy => path.extend([Screen::Terminal(Tab::Traders), Screen::Buy(1)]),
@@ -353,9 +356,21 @@ impl Cli {
         let pack = locker.taken_along(raid::ROOM)?;
         let opening = self.opening();
         let path = opening.path(settings.map.number());
+        // To try it without having built it, but not in a game that is given to anybody.
+        let is_open = cfg!(debug_assertions) || recipes::has_range(&locker.made);
+        let range = (opening == Opening::Range && is_open).then(|| locker.to_try());
         let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
         let paused = opening == Opening::Paused;
-        if paused || opening == Opening::Room || self.start.is_some() {
+        if let Some(copy) = range {
+            stage.add(&menu);
+            let setup = Setup {
+                aiming: self.aim,
+                start: self.start,
+                script: self.act.clone(),
+                ..Setup::on_the_range(copy, stage.looks())
+            };
+            stage.show_new(&Loading::at_once(&stage, setup)?);
+        } else if paused || opening == Opening::Room || self.start.is_some() {
             stage.add(&menu);
             let (friends, acting) = match usize::from(self.friends) {
                 0 => (Vec::new(), None),
@@ -387,6 +402,7 @@ impl Cli {
                 aiming: self.aim,
                 script: self.act.clone(),
                 together: None,
+                range: None,
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
         } else if opening == Opening::Splash {

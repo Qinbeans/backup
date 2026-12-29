@@ -213,7 +213,7 @@ impl Air {
         }
     }
 
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         let bright = |light: [f32; 3]| light.iter().all(|n| (0.0..=2.0).contains(n));
         ensure!(bright(self.light), "light has to be from 0 to 2");
         ensure!(

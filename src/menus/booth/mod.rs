@@ -41,9 +41,14 @@ struct Place {
 fn place(screen: Screen) -> Place {
     let (x, y, z, yaw, pitch) = match screen {
         Screen::Title => (4.75, 4.35, 9.7, -12.0, -6.0),
-        Screen::Main | Screen::Paused | Screen::GiveUp | Screen::Died | Screen::Escaped => {
-            (5.0, 4.75, 11.3, -4.0, -9.0)
-        }
+        Screen::Main
+        | Screen::Paused
+        | Screen::RangePaused
+        | Screen::RangeRounds
+        | Screen::RangeGuns
+        | Screen::GiveUp
+        | Screen::Died
+        | Screen::Escaped => (5.0, 4.75, 11.3, -4.0, -9.0),
         Screen::Play => (5.0, 4.8, 9.4, 3.0, -14.0),
         Screen::Maps(_) => (map::BEFORE.x, map::BEFORE.y, map::BEFORE.z, 180.0, 0.0),
         Screen::Lounge(..) | Screen::Loading(..) => (4.3, 4.6, 9.3, 152.0, -6.0),
@@ -56,9 +61,11 @@ fn place(screen: Screen) -> Place {
         | Screen::Sell(_)
         | Screen::Records
         | Screen::Looks(_) => (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0),
-        Screen::Workshop | Screen::Workbench | Screen::Wip(_) | Screen::Apart(_) => {
-            (5.2, 4.6, 10.4, 68.0, -12.0)
-        }
+        Screen::Workshop
+        | Screen::RangeLoading
+        | Screen::Workbench
+        | Screen::Wip(_)
+        | Screen::Apart(_) => (5.2, 4.6, 10.4, 68.0, -12.0),
     };
     Place {
         eye: Vec3::new(x, y, z),

@@ -1,0 +1,13 @@
+{
+  "_": "What the targets of the range that are shaped like people share. Each has a file of its own beside this folder, such as ../target_iv.json, which says what it wears and is called by the level of that. They stand where range/range.json says, never come to a raid, do nothing, and have as much health as a player.",
+  "abstract": true,
+  "extends": "core:elite_raider",
+  "experience": 0,
+  "tint": [1.0, 0.86, 0.7],
+  "wears": [],
+  "equipped": null,
+  "inventory": [],
+  "shown": ["scarf_orange"],
+  "hunts": null,
+  "attack": {"reach": 1, "wind_up_ms": 0, "recover_ms": 0, "damage": 0, "penetration": 0}
+}

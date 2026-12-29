@@ -189,7 +189,9 @@ impl Writing {
         for (i, row) in page.rows.iter().enumerate() {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;
             let chosen = i == pages.selected();
+            let shut = pages.why_shut(i);
             let color = match row {
+                _ if shut.is_some() => DIM,
                 _ if chosen => CHOSEN,
                 Row::Adjust(setting) if setting.is_idle(settings) => IDLE,
                 _ => PLAIN,
@@ -200,6 +202,10 @@ impl Writing {
                 self.write(">", left - 10.0, y, SMALL, color);
             }
             self.write(row.label(), left, y, SMALL, color);
+            if let Some(why) = shut {
+                let x = left + row.label().len() as f32 * 6.5 + 12.0;
+                self.write(why, x, y, SMALL, DIM);
+            }
             if let Row::Slide(setting) = row {
                 let share = setting.share(settings).unwrap_or_default();
                 self.slider(y, share, color);

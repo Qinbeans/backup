@@ -13,7 +13,7 @@ const HIGH: u8 = 5;
 const GAP: u8 = 1;
 
 /// The rectangles of a digit, as x, y, width and height in pixels.
-const fn shape(digit: u8) -> &'static [[u8; 4]] {
+pub const fn shape(digit: u8) -> &'static [[u8; 4]] {
     match digit {
         0 => &[[0, 0, 1, 5], [2, 0, 1, 5], [1, 0, 1, 1], [1, 4, 1, 1]],
         1 => &[[1, 0, 1, 4], [0, 1, 1, 1], [0, 4, 3, 1]],
