@@ -45,8 +45,8 @@ impl Stall {
             return Vec::new();
         };
         match trade {
-            Trade::Buy => offers::on_sale(&market.offers, locker),
-            Trade::Own => offers::on_sale(&market.own, locker),
+            Trade::Buy => offers::on_sale(&market.offers, false, locker),
+            Trade::Own => offers::on_sale(&market.own, true, locker),
             Trade::Sell => offers::to_offer(locker),
         }
     }

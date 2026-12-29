@@ -9,7 +9,7 @@ mod types;
 
 use super::fits;
 use super::input::Input;
-use super::screens::{Screen, Trade};
+use super::screens::Screen;
 use crate::content::placeholders::looks;
 use crate::content::traders::{self, Trader};
 use crate::logging::events;
@@ -165,7 +165,7 @@ impl Counter {
             },
         };
         self.guns.clear();
-        if matches!(screen, Screen::Buy(_) | Screen::Market(Trade::Buy)) {
+        if matches!(screen, Screen::Buy(_)) {
             let takes = |gun| self.all.iter().any(|offer| offer.takers.contains(&gun));
             self.guns = worn(locker);
             self.guns.retain(|(gun, _)| takes(*gun));

@@ -257,8 +257,9 @@ pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
     offers
 }
 
-/// What is on the market. A kind that this game does not know is left out.
-pub(super) fn on_sale(listed: &[Listed], locker: &Locker) -> Vec<Offer> {
+/// What is on the market. A kind that this game does not know is left out. `tells` if it matters what
+/// has become of each.
+pub(super) fn on_sale(listed: &[Listed], tells: bool, locker: &Locker) -> Vec<Offer> {
     let catalogue = &locker.catalogue;
     let known = listed.iter().filter_map(|one| {
         let Thing {
@@ -289,7 +290,9 @@ pub(super) fn on_sale(listed: &[Listed], locker: &Locker) -> Vec<Offer> {
             Stands::Over => "too old",
             Stands::Sold => "SOLD",
         };
-        new.notes = vec![("It is", says.into())];
+        if tells {
+            new.notes = vec![("It is", says.into())];
+        }
         Some(new)
     });
     known.collect()
