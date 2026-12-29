@@ -2,9 +2,9 @@
 //! where enemies come from, the corners of its cars and what one can reach on foot, and then a line
 //! for each block that is not air, or of the moor and the mountain for the uppermost in each column.
 //!
-//!     cargo run -p backup-sim --example blocks -- SEED [factory | dam | moor | summit]
+//!     cargo run -p backup-sim --example blocks -- SEED [factory | dam | moor | carpathia]
 
-use backup_sim::level::rooms::{dam, factory, moor, summit};
+use backup_sim::level::rooms::{carpathia, dam, factory, moor};
 use backup_sim::level::{Block, Level, Paths};
 use backup_sim::player::BODY;
 
@@ -14,7 +14,7 @@ fn main() {
     let level = match words.next().as_deref() {
         Some("dam") => dam(seed),
         Some("moor") => moor(seed),
-        Some("summit") => summit(seed),
+        Some("carpathia") => carpathia(seed),
         _ => factory(seed),
     };
     print(&level);

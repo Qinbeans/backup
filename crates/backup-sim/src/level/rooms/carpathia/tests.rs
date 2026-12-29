@@ -11,7 +11,7 @@ use crate::utils::angle::Turn;
 /// One of them, as each takes a while.
 fn one() -> &'static Level {
     static ONE: OnceLock<Level> = OnceLock::new();
-    ONE.get_or_init(|| summit(1))
+    ONE.get_or_init(|| carpathia(1))
 }
 
 fn land() -> &'static Ground {
@@ -30,8 +30,8 @@ fn high(spot: Spot) -> f32 {
 #[test]
 fn it_is_the_same_for_a_seed_and_different_for_others() {
     // Never written out: they are too long for that.
-    let (one, other) = (one(), summit(2));
-    assert!(*one == summit(1));
+    let (one, other) = (one(), carpathia(2));
+    assert!(*one == carpathia(1));
     assert!(*one != other);
     assert_eq!(one.cars, other.cars, "the cars never move");
     assert_ne!(one.spawn, other.spawn, "one starts at another gate");
@@ -66,7 +66,7 @@ fn it_is_high_enough_for_the_clouds() {
 #[test]
 fn all_of_it_can_be_reached_and_nobody_gets_out() {
     for seed in [1, 2] {
-        let level = if seed == 1 { one() } else { &summit(seed) };
+        let level = if seed == 1 { one() } else { &carpathia(seed) };
         assert!(!BODY.is_stuck(level, level.spawn), "seed {seed}");
         assert!(BODY.is_held(level, level.spawn), "seed {seed}");
         let paths = Paths::new(level, BODY);

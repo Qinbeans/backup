@@ -4,7 +4,7 @@
     cargo run -p backup-sim --example blocks -- 1 | python3 tools/levels/plan.py plan.png
     cargo run -p backup-sim --example blocks -- 1 dam | python3 tools/levels/plan.py plan.png dam
     cargo run -p backup-sim --example blocks -- 1 moor | python3 tools/levels/plan.py plan.png moor
-    cargo run -p backup-sim --example blocks -- 1 summit | python3 tools/levels/plan.py plan.png summit
+    cargo run -p backup-sim --example blocks -- 1 carpathia | python3 tools/levels/plan.py plan.png carpathia
 
 Needs PIL. Light is floor, dark is what one cannot walk through. Red: where enemies come from. Green
 dots: corners that one reaches on foot. The moor and the mountain are drawn as one picture each from above, reddish where
