@@ -2,14 +2,14 @@
   "model": "k74_45_round_magazine.vox",
   "size": [
     10,
-    54,
-    116
+    49,
+    108
   ],
   "points": {
     "magazine": [
       5.0,
       24.0,
-      108.0
+      100.0
     ]
   }
 }
