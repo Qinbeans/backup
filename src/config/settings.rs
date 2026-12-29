@@ -46,6 +46,8 @@ pub struct Settings {
     pub range_hints: u8,
     /// And how a gun is aimed with its second sight.
     pub canted_hints: u8,
+    /// And how its magnifier is swung aside.
+    pub magnifier_hints: u8,
 }
 
 impl Default for Settings {
@@ -70,6 +72,7 @@ impl Default for Settings {
             sight_hints: 0,
             range_hints: 0,
             canted_hints: 0,
+            magnifier_hints: 0,
         }
     }
 }
@@ -100,6 +103,7 @@ impl Settings {
             sight_hints: self.sight_hints,
             range_hints: self.range_hints,
             canted_hints: self.canted_hints,
+            magnifier_hints: self.magnifier_hints,
         }
     }
 

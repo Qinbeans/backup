@@ -285,6 +285,8 @@ mod tests {
             ("bernard", "eww_rail", "red_dot"),
             ("g9", "zebra_slide", "red_dot"),
             ("mk4", "scalawag_leap", "maelstrom_rasor"),
+            ("mk4", "eyeotek_holo", "eyeotek_g30"),
+            ("smg9", "maelstrom_sparq", "apollo_micro_d3x"),
         ] {
             let needs = Err(Refusal::NothingToBeOn);
             assert_eq!(try_on(gun, &[], part).0, needs, "{part} on {gun}");

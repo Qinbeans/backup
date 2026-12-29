@@ -6,7 +6,7 @@ use super::Beam;
 use super::arms::Arms;
 use super::carry::{Carried, Carry, Moment, in_hand};
 use super::casings::Casings;
-use super::dot::{Dot, Eye, Through};
+use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL};
@@ -105,6 +105,11 @@ impl Gun {
                 .set_active(!eye.through.hides() && part.belongs.is_seen(carried.magazine));
         }
         let is_canted = eye.canted > 0.5;
+        let magnified = match self.plan.magnifier {
+            Some(_) => 1.0 - moment.aside,
+            None => 0.0,
+        };
+        let eye = &Eye { magnified, ..*eye };
         self.reticle = self.dot.as_ref().filter(|_| !is_canted).and_then(|dot| {
             // The glass moves with the slide, and the light is where the gun points.
             let away = Vec3::new(0.0, 0.0, -dot.away());
@@ -117,7 +122,15 @@ impl Gun {
         {
             let glass = self.on_piece(&carried, CANTED, canted.aim);
             let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
-            self.reticle = dot.seen(glass, ahead, &Eye { setting: 0, ..*eye });
+            self.reticle = dot.seen(
+                glass,
+                ahead,
+                &Eye {
+                    setting: 0,
+                    magnified: 0.0,
+                    ..*eye
+                },
+            );
         }
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
@@ -160,8 +173,15 @@ impl Gun {
     }
 
     /// How it is looked through when it is set in this way and so far up.
-    pub fn through(&self, setting: u8, aimed: f32) -> Through {
+    pub fn through(&self, setting: u8, aimed: f32, aside: f32) -> Through {
         let dot = self.dot.as_ref();
+        if let (Some(magnified), Some(_)) = (&self.plan.magnifier, dot) {
+            return Through {
+                scoped: scoped(aimed * (1.0 - aside)),
+                zoom: magnified.by.zoom,
+                view: magnified.by.view,
+            };
+        }
         dot.map_or_else(Through::default, |dot| dot.through(setting, aimed))
     }
 

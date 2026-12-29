@@ -42,6 +42,7 @@
     "bolt": ["core:hyna_bolt", "core:canis_bolt", "core:second_cut_bolt"],
     "charging_handle": ["core:hyna_handle", "core:canis_handle", "core:klaw_handle", "core:folding_handle"],
     "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
     "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]

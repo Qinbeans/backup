@@ -79,6 +79,10 @@ fn loadout() -> Loadout {
             aim_steps: 9,
             spread: 60,
         }),
+        magnifier: Some(backup_sim::player::Magnifier {
+            aim: 120,
+            spread: 80,
+        }),
         grams: 2_400,
     };
     let pump = Weapon {
@@ -137,6 +141,7 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.chamber = rng.below(8) == 0;
                 command.adjust = sight.below(8) == 0;
                 command.canted = second.below(3) == 0;
+                command.magnifier = second.below(5) == 0;
                 command.fold = sight.below(12) == 0;
                 command.strike = blows.below(20) == 0 && !command.chamber;
                 command.turn = match blows.below(30) {
@@ -283,7 +288,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&11_020_947_675_370_446_656), 9_074_971_327_893_884_594)
+        (Some(&9_521_610_922_073_650_748), 17_569_272_974_034_644_721)
     );
 }
 

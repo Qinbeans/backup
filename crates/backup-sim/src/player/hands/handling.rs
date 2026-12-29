@@ -20,6 +20,10 @@ const PEEKING: u16 = 72;
 const ADJUSTING: u16 = 30;
 /// Rolling it over from one sight to the other.
 const CANTING: u16 = 15;
+/// Swinging a magnifier aside, or back.
+const SWINGING: u16 = 18;
+/// The bit of what its sight is set to that says that its magnifier is aside.
+const ASIDE: u8 = 7;
 
 /// What hands do with a gun beside firing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +47,8 @@ pub enum Stage {
     Adjust,
     /// The gun is rolled over, from its first sight to the second one or back.
     Cant,
+    /// The magnifier is swung aside, or back behind the sight. The gun stays where it points.
+    Swing,
     /// The stock is folded, or opened again.
     Fold,
     /// Somebody is struck with it.
@@ -61,13 +67,14 @@ impl Stage {
             | Self::Chamber
             | Self::Adjust
             | Self::Cant
+            | Self::Swing
             | Self::Fold
             | Self::Strike => false,
         }
     }
 
     fn only_looks(self) -> bool {
-        !self.loads() && !matches!(self, Self::Pump | Self::Cant | Self::Strike)
+        !self.loads() && !matches!(self, Self::Pump | Self::Cant | Self::Swing | Self::Strike)
     }
 }
 
@@ -108,9 +115,13 @@ impl Loaded {
     }
 
     /// How many positions its selector and its sight were turned on, and 1 if its stock is set
-    /// the other way.
+    /// the other way. The highest bit of the second one says that its magnifier is aside.
     pub fn dials(&self) -> [u8; 3] {
-        [self.turned, self.set, self.flipped.into()]
+        [
+            self.turned,
+            self.set | u8::from(self.aside) << ASIDE,
+            self.flipped.into(),
+        ]
     }
 
     /// With the stock like this, if it folds.
@@ -128,7 +139,8 @@ impl Loaded {
         let turned = turned % weapon.positions();
         Self {
             turned: if is_safe { 0 } else { turned },
-            set: set % weapon.settings.max(1),
+            set: (set & !(1 << ASIDE)) % weapon.settings.max(1),
+            aside: set >> ASIDE != 0 && weapon.magnifier.is_some(),
             flipped: flipped != 0 && weapon.fold.is_some(),
             ..self
         }
@@ -224,6 +236,7 @@ impl Hands {
             chamber,
             adjust,
             canted,
+            magnifier,
             fold,
             strike,
         } = self.before;
@@ -236,6 +249,7 @@ impl Hands {
             chamber: command.chamber,
             adjust: command.adjust,
             canted: command.canted,
+            magnifier: command.magnifier,
             fold: command.fold,
             strike: command.strike,
         };
@@ -258,7 +272,7 @@ impl Hands {
         };
         if !ready {
             self.break_off();
-            (self.burst, self.crossing) = (0, false);
+            (self.burst, self.crossing, self.swinging) = (0, false, false);
             self.let_go(&weapon);
             return None;
         }
@@ -273,6 +287,7 @@ impl Hands {
         // It only matters to an eye at the sights.
         self.crossing |= command.canted && !canted && weapon.canted.is_some();
         self.crossing &= command.aiming;
+        self.swinging |= command.magnifier && !magnifier && weapon.magnifier.is_some();
         self.turn(command, &weapon);
         self.elevate(command, &weapon, events);
         if self.wound_up && self.strength == Strength::Lying {
@@ -337,7 +352,7 @@ impl Hands {
         (self.waiting, self.tapped, self.burst) = (false, false, 0);
         self.pushed = false;
         (self.wound_up, self.turning) = (false, 0);
-        (self.canted, self.crossing) = (false, false);
+        (self.canted, self.crossing, self.swinging) = (false, false, false);
         self.held = if self.held > 0 { TAKEN } else { 0 };
     }
 
@@ -431,7 +446,7 @@ impl Hands {
         let can = inside.chambered || (weapon.is_worked() && inside.rounds() > 0);
         match self.doing.map(|doing| doing.stage) {
             // It waits for these.
-            Some(Stage::Pump | Stage::Cant | Stage::Strike) => return None,
+            Some(Stage::Pump | Stage::Cant | Stage::Swing | Stage::Strike) => return None,
             Some(stage) if stage.only_looks() || can => self.break_off(),
             // It does not break off a reload: that is what is needed now.
             Some(_) => {
@@ -573,6 +588,13 @@ impl Hands {
                 self.with_eye_there(|hands| hands.canted = !hands.canted);
                 None
             }
+            Stage::Swing => {
+                self.with_eye_there(|hands| {
+                    let inside = hands.inside();
+                    inside.aside = !inside.aside;
+                });
+                None
+            }
             Stage::Fold => {
                 let inside = self.inside();
                 inside.flipped = !inside.flipped;
@@ -685,6 +707,8 @@ impl Hands {
             next.ok()
         } else if self.burst == 0 && std::mem::take(&mut self.crossing) {
             Some(Stage::Cant)
+        } else if self.burst == 0 && std::mem::take(&mut self.swinging) {
+            Some(Stage::Swing)
         } else {
             look
         };
@@ -746,6 +770,7 @@ impl Doing {
             (Stage::Chamber, _) => PEEKING,
             (Stage::Adjust, _) => ADJUSTING,
             (Stage::Cant, _) => CANTING,
+            (Stage::Swing, _) => SWINGING,
             (Stage::Fold, _) => weapon.fold.map_or(1, |fold| fold.takes),
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
@@ -779,6 +804,7 @@ wire!(
         Chamber,
         Adjust,
         Cant,
+        Swing,
         Fold,
         Strike,
     }
@@ -788,7 +814,7 @@ wire!(struct Doing { stage, done, takes });
 #[cfg(test)]
 mod tests {
     use super::super::range::*;
-    use super::super::{Fullness, Loadout, Weapon};
+    use super::super::{Fullness, Loadout, Magnifier, Weapon};
     use super::*;
     use crate::player::{Canted, Fold};
 
@@ -988,6 +1014,66 @@ mod tests {
             (0.0, false)
         );
         assert_eq!(cross(&mut range), 0.0);
+    }
+
+    #[test]
+    fn a_magnifier_is_swung_aside_and_stays_so() {
+        const SWING: Command = Command {
+            magnifier: true,
+            ..AIM
+        };
+        let gun = Weapon {
+            aim_steps: 20,
+            spread: [900, 100],
+            magnifier: Some(Magnifier {
+                aim: 150,
+                spread: 60,
+            }),
+            settings: 2,
+            ..PISTOL
+        };
+        let steps = |range: &Range| {
+            let weapon = range.hands.weapon(0).unwrap();
+            (weapon.aim_steps, weapon.spread)
+        };
+        let mut range = Range::with([gun, PISTOL], &[]);
+        assert_eq!((range.hands.aside(), steps(&range)), (0.0, (30, [900, 60])));
+        range.go(AIM, 40);
+        range.go(SWING, 1);
+        // A shot waits for it.
+        range.go(Command { fire: true, ..AIM }, 1);
+        assert!(range.shots.is_empty());
+        range.go(AIM, 30);
+        assert_eq!(range.shots.len(), 1);
+        assert_eq!((range.hands.aside(), range.hands.aimed()), (1.0, 1.0));
+        assert_eq!(steps(&range), (20, [900, 100]), "as if there was none");
+        // It stays with the gun, and the sight is set as before.
+        range.go(
+            Command {
+                adjust: true,
+                ..AIM
+            },
+            60,
+        );
+        range.go(OTHER, 60);
+        range.go(NOTHING, 60);
+        assert_eq!((range.hands.aside(), range.hands.setting()), (1.0, 1));
+        let loaded = range.hands.loaded(0).unwrap();
+        let again = Loaded::default().dialled(loaded.dials(), &gun);
+        assert_eq!((again.aside, again.set), (true, 1));
+        let without = Weapon {
+            magnifier: None,
+            ..gun
+        };
+        let again = Loaded::default().dialled(loaded.dials(), &without);
+        assert_eq!((again.aside, again.set), (false, 1));
+        // From the hip too, and once for each press.
+        let at_hip = Command {
+            magnifier: true,
+            ..NOTHING
+        };
+        range.go(at_hip, 90);
+        assert_eq!(range.hands.aside(), 0.0);
     }
 
     #[test]

@@ -551,6 +551,15 @@ fn plain(item: Item) -> Result<Details> {
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
     }
+    if let Some(magnifier) = item.magnifier {
+        numbers.push(number("Magnifies", format!("{}x", magnifier.zoom)));
+        // Only while it is not aside.
+        numbers.extend(changed(&Changes {
+            raise_ms: magnifier.raise_ms * item.changes.raise_ms,
+            aimed: magnifier.aimed,
+            ..Changes::default()
+        }));
+    }
     if let Some(again) = item.again {
         numbers.extend(held(again));
     }
@@ -589,7 +598,12 @@ fn plain(item: Item) -> Result<Details> {
             format!("{flat:.0} x as wide as high"),
         ));
     }
-    numbers.extend(changed(&item.changes));
+    let aside = item.magnifier.map(|_| "To aim, aside");
+    let own = changed(&item.changes).map(|own| Number {
+        what: aside.filter(|_| own.what == "To aim").unwrap_or(own.what),
+        ..own
+    });
+    numbers.extend(own);
     Ok(Details {
         name: item.name,
         shape: None,

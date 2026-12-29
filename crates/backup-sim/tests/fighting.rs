@@ -122,6 +122,7 @@ fn loadout(damage: u16) -> Loadout {
         fold: None,
         again: None,
         canted: None,
+        magnifier: None,
         grams: 900,
         check: 60,
         settings: 1,

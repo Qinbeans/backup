@@ -257,6 +257,7 @@ impl Friend {
         let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
         let stance = armed.body.stance(&moved, feet, turned);
         let stance = stance.with_gun_rolled(rolled);
+        let stance = stance.with_magnifier_aside(player.hands.aside());
         let lit = |at: Vec3| {
             let light = lights.at(at, (eye - at).normalized());
             let [r, g, b] = light.map(to_color);

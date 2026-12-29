@@ -21,7 +21,7 @@ use super::plan::{Plan, VOXEL, tests::each_gun};
 use super::{FIELD_OF_VIEW, Holding, Through, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
-use crate::content::pack::CANTED;
+use crate::content::pack::{CANTED, MAGNIFIER};
 
 /// How far a gun may turn in a sixtieth of a second, in degrees, and how far it may move, in
 /// metres. The same goes for each part of it, seen from the gun.
@@ -407,6 +407,7 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
             crowded: hands.crowded(),
             aimed: hands.aimed(),
             canted: hands.canted(),
+            aside: hands.aside(),
             setting: hands.setting(),
             through: Through::default(),
             field: 70.0,
@@ -517,6 +518,49 @@ fn a_gun_with_a_second_sight_does_not_jump_either() {
             assert!(
                 frames.iter().any(|frame| frame.now.canted == 1.0),
                 "{folder}"
+            );
+        }
+    }
+}
+
+/// Nor when a magnifier is swung aside and back, with the eye at it or not.
+#[test]
+fn a_gun_with_a_magnifier_does_not_jump_either() {
+    fn swing(command: &mut Command) {
+        command.magnifier = true;
+    }
+    fn swing_aiming(command: &mut Command) {
+        aim(command);
+        swing(command);
+    }
+    let played: [&[Then]; 3] = [
+        &[
+            (10, aim),
+            (70, swing_aiming),
+            (72, aim),
+            (110, swing_aiming),
+            (112, aim),
+            (170, nothing),
+        ],
+        &[(20, swing), (22, reload), (25, nothing), (300, aim)],
+        // It is let go of in the middle.
+        &[(20, swing), (28, sprint), (70, aim), (130, nothing)],
+    ];
+    for folder in ["weapons/mk4", "weapons/mk7", "weapons/smg9"] {
+        let gun = kit::Gun::new(folder).with("sight", "items/eyeotek_holo");
+        let gun = gun.with(MAGNIFIER, "items/eyeotek_g30");
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
+        for (which, played) in played.into_iter().enumerate() {
+            let frames = play(&gun, &plan, played);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{folder} with a magnifier, {which}, step {}", step + 1);
+                compare(&plan, middle, &before.carried, &now.carried, shot, &what);
+            }
+            assert!(
+                frames.iter().any(|f| f.now.aside == 1.0),
+                "{folder} {which}"
             );
         }
     }
@@ -805,6 +849,7 @@ fn no_muzzle_goes_into_a_wall() {
                 crowded: hands.crowded(),
                 aimed: 0.0,
                 canted: 0.0,
+                aside: 0.0,
                 setting: 0,
                 through: Through::default(),
                 field: 70.0,

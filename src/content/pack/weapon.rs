@@ -68,7 +68,19 @@ pub type Fitted = BTreeMap<String, Item>;
 
 /// The place for a second sight, and those of the first one.
 pub const CANTED: &str = "canted";
+/// The place behind a sight, for what enlarges that.
+pub const MAGNIFIER: &str = "magnifier";
 const FIRST_SIGHT: [&str; 2] = ["sight", "scope"];
+
+/// What a magnifier on a gun does to it in the rules, if there is one.
+fn magnifier(fitted: &Fitted) -> Option<player::Magnifier> {
+    let own = fitted.get(MAGNIFIER)?.magnifier?;
+    let percent = |by: f32| (by * 100.0).round() as u16;
+    Some(player::Magnifier {
+        aim: percent(own.raise_ms),
+        spread: percent(own.aimed),
+    })
+}
 
 /// What is seen in the first sight of a gun, if there is anything.
 pub fn first_dot(fitted: &Fitted) -> Option<&Dot> {
@@ -554,6 +566,7 @@ impl Weapon {
             settings: first_dot(fitted).map_or(1, |dot| dot.settings() as u8),
             ranges: first_dot(fitted).map_or(1, Dot::ranges),
             canted: self.canted(fitted),
+            magnifier: magnifier(fitted),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
             grip: 0,

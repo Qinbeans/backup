@@ -90,6 +90,8 @@ fn read_ways(ways: u8, command: &mut Command) -> Result<(), Wrong> {
 const SIGHT: u8 = 13;
 /// And after that, whether the key for the other sight is held.
 const CANTED: u8 = 16;
+/// And the one for the magnifier.
+const MAGNIFIER: u8 = 17;
 const SIGHTS: [(i8, i8); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
 
 fn sight(command: &Command) -> usize {
@@ -119,6 +121,7 @@ fn keys(command: &Command) -> u32 {
         chamber,
         adjust,
         canted,
+        magnifier,
         fold,
         strike,
         turn: _,
@@ -130,12 +133,14 @@ fn keys(command: &Command) -> u32 {
         strike,
     ];
     let held: u32 = (0..).zip(all).map(|(bit, on)| u32::from(on) << bit).sum();
-    held | (sight(command) as u32) << SIGHT | u32::from(canted) << CANTED
+    held | (sight(command) as u32) << SIGHT
+        | u32::from(canted) << CANTED
+        | u32::from(magnifier) << MAGNIFIER
 }
 
 fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     let sight = SIGHTS.get((keys >> SIGHT & 7) as usize);
-    let sight = sight.filter(|_| keys >> CANTED <= 1);
+    let sight = sight.filter(|_| keys >> CANTED <= 3);
     let sight = sight.ok_or(Wrong::Broken("there is no such key"))?;
     let on = |bit: u8| keys & 1 << bit != 0;
     command.sprint = on(0);
@@ -152,6 +157,7 @@ fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     command.fold = on(11);
     command.strike = on(12);
     command.canted = on(CANTED);
+    command.magnifier = on(MAGNIFIER);
     (command.turn, command.elevate) = *sight;
     Ok(())
 }
@@ -371,7 +377,8 @@ mod tests {
         for ways in 0..162 {
             for keys in [
                 0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff, 0x1000, 0x2000, 0x4000,
-                0x3fff, 0x5fff, 0x6000, 0x7fff, 0x8000, 0x9fff, 0x1_0000, 0x1_9fff,
+                0x3fff, 0x5fff, 0x6000, 0x7fff, 0x8000, 0x9fff, 0x1_0000, 0x1_9fff, 0x2_0000,
+                0x3_9fff,
             ] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
@@ -392,7 +399,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 17] {
+        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 18] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());

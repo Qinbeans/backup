@@ -162,6 +162,8 @@ fn during(
         Stage::LookOver => &[("look_over", AfterStart(50))],
         Stage::Adjust => &[("optic", AfterStart(210))],
         Stage::Cant => &[("look_over", AfterStart(20))],
+        // Its hinge gives way, and holds again.
+        Stage::Swing => &[("optic", AfterStart(20)), ("selector", BeforeEnd(60))],
         // The latch gives way, and holds again.
         Stage::Fold => &[("look_over", AfterStart(50)), ("selector", BeforeEnd(250))],
         // The rules say when it is swung.
@@ -712,6 +714,7 @@ mod tests {
         chamber: false,
         adjust: false,
         canted: false,
+        magnifier: false,
         fold: false,
         strike: false,
         turn: 0,

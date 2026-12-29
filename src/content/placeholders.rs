@@ -775,6 +775,24 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:eyeotek_g30",
+        name: "Eyeotek G30",
+        short: "G30",
+        grams: 320,
+        color: [48, 50, 52],
+        model: Some("items/eyeotek_g30"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:apollo_micro_d3x",
+        name: "Apollo Micro-D3X",
+        short: "D3X",
+        grams: 240,
+        color: [42, 43, 45],
+        model: Some("items/apollo_micro_d3x"),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:plan_b_irons",
         name: "Plan B irons",
         short: "PlnB",
@@ -1942,11 +1960,11 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 15,
-                "placeholder:mk4" | "placeholder:mk16" => 15,
-                "placeholder:hyna" | "placeholder:canis" => 15,
-                "placeholder:mk7" => 15,
-                "placeholder:huntx" => 14,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:hyna" | "placeholder:canis" => 16,
+                "placeholder:mk7" => 16,
+                "placeholder:huntx" => 15,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

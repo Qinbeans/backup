@@ -41,6 +41,8 @@ pub struct Command {
     pub adjust: bool,
     /// The key to aim with the other sight, the first one or the one at the side, is held.
     pub canted: bool,
+    /// The key to swing the magnifier aside, or back, is held.
+    pub magnifier: bool,
     /// Set the sight that the eye is at one way further, or one back with -1, and not round
     /// from the last to the first.
     pub turn: i8,
@@ -77,6 +79,7 @@ impl Command {
             chamber,
             adjust,
             canted,
+            magnifier,
             turn,
             elevate,
             fold,
@@ -86,7 +89,7 @@ impl Command {
         } = *self;
         let keys = [
             sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, fold,
-            strike, light, canted,
+            strike, light, canted, magnifier,
         ];
         let keys = (0..).zip(keys).map(|(bit, held)| u32::from(held) << bit);
         let ways = [forward, right, lean, turn, elevate].map(|way| (way.signum() + 1) as u32);
@@ -99,4 +102,4 @@ impl Command {
     }
 }
 
-wire!(struct Command { forward, right, yaw, pitch, lean, posture, sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, canted, turn, elevate, fold, strike, light, weapon });
+wire!(struct Command { forward, right, yaw, pitch, lean, posture, sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, canted, magnifier, turn, elevate, fold, strike, light, weapon });

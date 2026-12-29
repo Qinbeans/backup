@@ -44,6 +44,8 @@ pub struct Weapon {
     pub again: Option<Again>,
     /// If there is a second sight at its side.
     pub canted: Option<Canted>,
+    /// If there is a magnifier behind the first sight.
+    pub magnifier: Option<Magnifier>,
     /// What it weighs with everything on it, without a magazine.
     pub grams: u16,
 }
@@ -69,6 +71,14 @@ pub struct Canted {
     pub spread: u16,
 }
 
+/// What a magnifier does to its gun while it is behind the sight, and not swung aside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Magnifier {
+    /// Percent of what it is otherwise: how long it takes to aim, and how far shots stray then.
+    pub aim: u16,
+    pub spread: u16,
+}
+
 /// What a stock that folds does to its gun when it is set the other way: folded, or open if the
 /// gun comes with it folded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +99,15 @@ impl Weapon {
         if let Some(Canted { aim_steps, spread }) = self.canted {
             (self.aim_steps, self.spread[1]) = (aim_steps, spread);
             (self.settings, self.ranges) = (1, 1);
+        }
+        self
+    }
+
+    /// With the magnifier behind its sight, if it has one.
+    pub(super) fn magnified(mut self) -> Self {
+        if let Some(Magnifier { aim, spread }) = self.magnifier {
+            self.aim_steps = share(self.aim_steps, aim.into());
+            self.spread[1] = share(self.spread[1], spread.into());
         }
         self
     }
@@ -196,7 +215,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 38 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 40 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -229,6 +248,7 @@ impl Weapon {
             fold,
             again,
             canted,
+            magnifier,
             grams,
         } = self;
         let fold = fold.map_or([0; 6], |fold| {
@@ -242,6 +262,7 @@ impl Weapon {
         let canted = canted.map_or([0; 2], |canted| {
             [canted.aim_steps, canted.spread].map(u32::from)
         });
+        let magnifier = magnifier.map_or([0; 2], |m| [m.aim, m.spread].map(u32::from));
         let loading = match loading {
             Loading::Magazines {
                 out,
@@ -283,11 +304,13 @@ impl Weapon {
         let mut all = [0; Self::NUMBERS];
         let folds = first.len() + fold.len();
         let seconds = folds + again.len();
-        let own = seconds + canted.len();
+        let thirds = seconds + canted.len();
+        let own = thirds + magnifier.len();
         all[..first.len()].copy_from_slice(&first);
         all[first.len()..folds].copy_from_slice(&fold);
         all[folds..seconds].copy_from_slice(&again);
-        all[seconds..own].copy_from_slice(&canted);
+        all[seconds..thirds].copy_from_slice(&canted);
+        all[thirds..own].copy_from_slice(&magnifier);
         let each = all[own..].chunks_exact_mut(Round::NUMBERS);
         for (place, round) in each.zip(rounds) {
             place.copy_from_slice(&round.map_or([0; Round::NUMBERS], Round::numbers));
@@ -415,8 +438,9 @@ fn share(much: u16, percent: u32) -> u16 {
     (u32::from(much) * percent).div_ceil(100) as u16
 }
 
-wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, seen, grip, barrel, is_whole, fold, again, canted, grams });
+wire!(struct Weapon { aim_steps, draw, stow, magazine, loading, selector, between_shots, recoil, spread, rounds, check, settings, ranges, seen, grip, barrel, is_whole, fold, again, canted, magnifier, grams });
 wire!(struct Canted { aim_steps, spread });
+wire!(struct Magnifier { aim, spread });
 wire!(struct Again { between_shots, recoil, spread });
 wire!(struct Fold { takes, aim, draw, recoil, spread });
 wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows });

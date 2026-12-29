@@ -48,6 +48,7 @@ impl Group {
             Self::Other => &[
                 Action::Melee,
                 Action::Canted,
+                Action::Magnifier,
                 Action::Further,
                 Action::Nearer,
                 Action::FirstGun,

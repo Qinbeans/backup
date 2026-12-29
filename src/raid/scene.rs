@@ -494,6 +494,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             sight_hint: SightHint::default(),
             range_hint: SightHint::default(),
             canted_hint: SightHint::default(),
+            magnifier_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
@@ -598,6 +599,7 @@ struct Playing {
     sight_hint: SightHint,
     range_hint: SightHint,
     canted_hint: SightHint,
+    magnifier_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     sky: Option<Sky>,
@@ -1602,7 +1604,8 @@ impl Playing {
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
         let (out, setting) = (now.hands.out().into(), now.hands.setting());
         let canted = between(before.hands.canted(), now.hands.canted(), part);
-        let looks = [aimed, canted];
+        let aside = between(before.hands.aside(), now.hands.aside(), part);
+        let looks = [aimed, canted, aside];
         self.through = self.hands.look_through(out, setting, looks, delta);
         let half = (settings.field_of_view * closer / 2.0).to_radians().tan();
         let field = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
@@ -1704,6 +1707,7 @@ impl Playing {
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
             canted,
+            aside,
             setting,
             through: self.through,
             field,
@@ -1769,10 +1773,20 @@ impl Playing {
                 .change(|settings| settings.canted_hints = times + 1);
         }
         let crosses = crosses && self.canted_hint.is_shown(times);
+        let has_key = settings.keys.get(Action::Magnifier).is_some();
+        let swings = now.hands.has_magnifier() && has_key && aimed == 1.0 && !is_open;
+        let swings = swings && canted == 0.0 && !crosses;
+        let times = settings.magnifier_hints;
+        if self.magnifier_hint.update(swings, times, delta) {
+            self.stage
+                .store()
+                .change(|settings| settings.magnifier_hints = times + 1);
+        }
+        let swings = swings && self.magnifier_hint.is_shown(times);
         let sets = self
             .hands
             .switches(out)
-            .filter(|_| aimed == 1.0 && canted == 0.0 && !is_open && !crosses);
+            .filter(|_| aimed == 1.0 && canted == 0.0 && !is_open && !crosses && !swings);
         let times = settings.sight_hints;
         if self.sight_hint.update(sets.is_some(), times, delta) {
             self.stage
@@ -1784,7 +1798,7 @@ impl Playing {
         let range = range.filter(|_| canted == 0.0);
         let range = range.filter(|_| aimed == 1.0 && !is_open && self.gone.is_none());
         let times = settings.range_hints;
-        let explains = range.is_some() && sets.is_none() && !crosses;
+        let explains = range.is_some() && sets.is_none() && !crosses && !swings;
         if self.range_hint.update(explains, times, delta) {
             self.stage
                 .store()
@@ -1830,6 +1844,10 @@ impl Playing {
                     Some(words) => writing.say(&settings.keys.fill(words)),
                     None if crosses => {
                         writing.say(&settings.keys.fill(sight_hint::other(canted > 0.5)));
+                    }
+                    None if swings => {
+                        let is_aside = now.hands.aside() > 0.5;
+                        writing.say(&settings.keys.fill(sight_hint::magnifier(is_aside)));
                     }
                     None if sets.is_some() => {
                         let has_key = settings.keys.get(Action::Sight).is_some();

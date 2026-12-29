@@ -121,6 +121,10 @@ const FOLDING_TURN: [f32; 3] = [8.0, 42.0, -8.0];
 const FOLDS: [f32; 2] = [0.30, 0.68];
 /// Seconds in which it would go all the way at most, also if it is let go of in the middle.
 const FOLDS_IN: f32 = 0.25;
+/// How far a magnifier swings, in degrees, so that all of it is below what one looks along, and the
+/// least that takes, in seconds.
+const SWINGS: f32 = 115.0;
+const SWINGS_IN: f32 = 0.2;
 
 /// How a gun is swung at somebody: where to from where it is held, in metres, and how far its
 /// muzzle goes up and to the left and its top to the left, in degrees. First it is drawn back, and
@@ -146,6 +150,8 @@ pub struct Moment {
     pub aimed: f32,
     /// How far it is rolled over to its second sight, from 0 to 1.
     pub canted: f32,
+    /// How far its magnifier is swung aside, from 0 to 1.
+    pub aside: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// How far from there it is by walking and breathing, in metres.
@@ -205,6 +211,8 @@ pub struct Carried {
 pub struct Carry {
     /// How far the stock is from how it comes to the other way, from 0 to 1, if it was seen.
     stock: Option<f32>,
+    /// The same for a magnifier and its way aside.
+    swung: Option<f32>,
     stance: Stance,
     gun: Blend,
     pieces: Vec<Blend>,
@@ -294,6 +302,7 @@ impl Carry {
         let gun = self.gun.follow(wanted, delta);
         self.lever.follow(now.motion.position, delta);
         self.fold(now, delta);
+        self.swing(now, delta);
         let (placed, magazine) = self.pieces(&plan.shape, now.motion, delta);
         let done = self.lever.done();
         let moves = |piece| self.lever.moves(&plan.shape, piece);
@@ -325,6 +334,13 @@ impl Carry {
         let most = delta / FOLDS_IN;
         let before = self.stock.unwrap_or(wanted);
         self.stock = Some(before + (wanted - before).clamp(-most, most));
+    }
+
+    /// However the rules leave it, it takes a while.
+    fn swing(&mut self, now: &Moment, delta: f32) {
+        let most = delta / SWINGS_IN;
+        let before = self.swung.unwrap_or(now.aside);
+        self.swung = Some(before + (now.aside - before).clamp(-most, most));
     }
 
     fn pieces(
@@ -379,6 +395,12 @@ impl Carry {
                 }
             }
         }
+        let swung = swung(self.swung.unwrap_or_default());
+        for (piece, wanted) in shape.pieces.iter().zip(&mut wanted) {
+            if Shape::swings(&piece.name) {
+                *wanted = swung;
+            }
+        }
         let magazine = motion
             .magazine
             .or(self.dropped.map(|(magazine, _)| magazine));
@@ -388,13 +410,21 @@ impl Carry {
 
 fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     match stage {
-        None | Some(Stage::Pump | Stage::Adjust | Stage::Cant) => Stance::Ready,
+        None | Some(Stage::Pump | Stage::Adjust | Stage::Cant | Stage::Swing) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
         Some(Stage::Fold) => Stance::Folding,
         Some(Stage::Strike) => Stance::Striking,
         Some(_) if has_magazine => Stance::Working,
         Some(_) => Stance::Tipped,
+    }
+}
+
+/// How what is on the hinge of a magnifier is turned, so far aside. It goes over to the left.
+pub fn swung(aside: f32) -> Placed {
+    Placed {
+        turn: Rotation::about(2, SWINGS * eased(aside)),
+        by: Vec3::ZERO,
     }
 }
 
@@ -408,10 +438,12 @@ pub fn eased(part: f32) -> f32 {
 fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     let near = eased(now.aimed);
     let leaning = (near * std::f32::consts::PI).sin() * LEANING;
-    let second = plan.canted.as_ref();
-    let at_eye = second.map_or(plan.at_eye, |canted| {
-        plan.at_eye.lerp(canted.at_eye, eased(now.canted))
+    let behind = plan.magnifier.as_ref();
+    let first = behind.map_or(plan.at_eye, |magnified| {
+        magnified.at_eye.lerp(plan.at_eye, eased(now.aside))
     });
+    let second = plan.canted.as_ref();
+    let at_eye = second.map_or(first, |canted| first.lerp(canted.at_eye, eased(now.canted)));
     let by = plan.at_hip.lerp(at_eye, near);
     let ready = Placed {
         turn: Rotation::about(2, leaning),

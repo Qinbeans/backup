@@ -28,6 +28,8 @@ const FRONT: &str = "front";
 const FRONT_ON: &str = "front_on_";
 /// Where that of a second sight goes.
 const CANTED_FRONT: &str = "canted_front";
+/// What swings aside with a magnifier, and the point that it turns around.
+const HINGE: &str = "hinge";
 
 /// Named places on a model, in the editor's own cells: x to the right, y ahead, z up.
 #[derive(Debug, Deserialize)]
@@ -209,12 +211,18 @@ impl Shape {
             }
         }
         let mut fronts = Vec::new();
+        let mut hinged = Vec::new();
         let load = |(place, folder): (&String, &&'static str)| {
             let mut own = Self::load(folder)?;
             if own.pieces.iter().any(|piece| piece.name == FRONT) {
                 let front = own.clone().only(FRONT)?;
                 fronts.push((place.clone(), format!("{folder}/{FRONT}"), front));
                 own = own.only("rear")?;
+            }
+            if own.pieces.iter().any(|piece| piece.name == HINGE) {
+                hinged.push((format!("{folder}/{HINGE}"), own.clone().only(HINGE)?));
+                own.keep(|name| name != HINGE);
+                own.enclose();
             }
             Ok((place.clone(), *folder, own))
         };
@@ -224,13 +232,20 @@ impl Shape {
         while !left.is_empty() {
             let waits = |place: &str| {
                 let mut others = left.iter().filter(|(own, ..)| own != place);
-                others.any(|(.., other)| other.point(place).is_some())
+                let is_crowded = place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER);
+                others.any(|(.., other)| {
+                    let leads = is_crowded && other.point(CANTED_FRONT).is_some();
+                    leads || other.point(place).is_some()
+                })
             };
             let next = left.iter().position(|(place, ..)| !waits(place));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
             if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
                 // The gun's own stays where it is, and a rail does not lift it.
                 shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
+            }
+            if place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER) {
+                shape.make_way();
             }
             shape
                 .fit(&place, folder, own)
@@ -249,11 +264,37 @@ impl Shape {
                 shape.fit(FRONT, &name, front)?;
             }
         }
+        for (name, own) in hinged {
+            shape.fit(HINGE, &name, own)?;
+        }
         if gun.flipped && shape.clip(FOLD).is_ok() {
             shape = shape.folded()?;
         }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// Behind the first sight there is a magnifier. If the second sight would be there too, it goes
+    /// ahead of both.
+    fn make_way(&mut self) {
+        let behind = |name: &str| self.point(name).map(|at| at[2]);
+        let is_behind = behind(pack::CANTED) > behind(SIGHT);
+        if let Some(ahead) = self.point_there(CANTED_FRONT).filter(|_| is_behind) {
+            self.points.insert(pack::CANTED.into(), ahead);
+        }
+    }
+
+    /// Whether a piece is what swings aside with a magnifier, by its name.
+    pub fn swings(piece: &str) -> bool {
+        piece
+            .strip_suffix(HINGE)
+            .is_some_and(|item| item.ends_with('/'))
+    }
+
+    /// What that turns around, if there is a magnifier.
+    pub fn hinge(&self) -> Option<Vec3> {
+        let mut pieces = self.pieces.iter();
+        Some(pieces.find(|piece| Self::swings(&piece.name))?.joint)
     }
 
     /// Its own stock is gone, and with it the pieces on that which only move when it folds.

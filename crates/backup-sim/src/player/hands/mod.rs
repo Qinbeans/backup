@@ -23,7 +23,7 @@ pub use magazines::{Fullness, Magazine, Magazines};
 pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
 pub use weapon::{
-    Again, Canted, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon,
+    Again, Canted, Fold, HEARD, Loading, Magnifier, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon,
 };
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
@@ -93,6 +93,8 @@ pub struct Loaded {
     set: u8,
     /// Its stock is set the other way than it comes.
     flipped: bool,
+    /// Its magnifier is swung aside.
+    aside: bool,
 }
 
 /// Everything is counted in steps, so that nothing is ever rounded.
@@ -132,6 +134,8 @@ pub struct Hands {
     canted: bool,
     /// A press of the key for the other sight that nothing came of yet.
     crossing: bool,
+    /// The same for the key for the magnifier.
+    swinging: bool,
     /// How many ways the sight is still to be set on, or back.
     turning: i8,
     /// Shots of a burst that are still to come from the last pull.
@@ -161,6 +165,7 @@ struct Pressed {
     chamber: bool,
     adjust: bool,
     canted: bool,
+    magnifier: bool,
     fold: bool,
     strike: bool,
 }
@@ -246,6 +251,7 @@ impl Hands {
             takes: 100,
             canted: false,
             crossing: false,
+            swinging: false,
             turning: 0,
             held: 0,
             settling: 0,
@@ -261,7 +267,8 @@ impl Hands {
         let weapon = (*self.weapons.get(index)?)?;
         let weapon = match self.canted && index == usize::from(self.out) {
             true => weapon.canted(),
-            false => weapon,
+            false if self.loaded[index].aside => weapon,
+            false => weapon.magnified(),
         };
         let weapon = match self.loaded[index].flipped {
             true => weapon.flipped(),
@@ -303,6 +310,26 @@ impl Hands {
             _ => 0.0,
         };
         if self.canted { 1.0 - part } else { part }
+    }
+
+    /// Whether the weapon that is out has a magnifier.
+    pub fn has_magnifier(&self) -> bool {
+        self.weapon(self.out)
+            .is_some_and(|weapon| weapon.magnifier.is_some())
+    }
+
+    /// How far that is swung aside, from 0, behind the sight, to 1.
+    pub fn aside(&self) -> f32 {
+        let part = match self.doing {
+            Some(Doing {
+                stage: Stage::Swing,
+                done,
+                takes,
+            }) => f32::from(done) / f32::from(takes),
+            _ => 0.0,
+        };
+        let aside = self.loaded[usize::from(self.out)].aside;
+        if aside { 1.0 - part } else { part }
     }
 
     /// Whether the stock of the weapon that is out is set the other way.
@@ -512,7 +539,12 @@ impl Hands {
     /// look at it.
     pub fn is_aside(&self) -> bool {
         let stage = self.doing.map(|doing| doing.stage);
-        stage.is_some_and(|stage| !matches!(stage, Stage::Pump | Stage::Adjust | Stage::Cant))
+        stage.is_some_and(|stage| {
+            !matches!(
+                stage,
+                Stage::Pump | Stage::Adjust | Stage::Cant | Stage::Swing
+            )
+        })
     }
 
     /// The same without the magazines and rounds in the backpack, which nobody else sees.
@@ -551,6 +583,7 @@ impl Hands {
             takes,
             canted,
             crossing,
+            swinging,
             turning,
             held,
             settling,
@@ -567,6 +600,7 @@ impl Hands {
             chamber,
             adjust,
             canted: cants,
+            magnifier: swings,
             fold,
             strike,
         } = before;
@@ -580,7 +614,9 @@ impl Hands {
             [
                 is[0],
                 is[1],
-                u32::from(loaded.turned) | u32::from(loaded.flipped) << 8,
+                u32::from(loaded.turned)
+                    | u32::from(loaded.flipped) << 8
+                    | u32::from(loaded.aside) << 9,
                 u32::from(loaded.set) | u32::from(*ranged) << 8,
                 magazine,
                 u32::from(loaded.round),
@@ -592,7 +628,7 @@ impl Hands {
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
         let looks = [
             look_over, count, chamber, adjust, fold, strike, wound_up, is_weak, canted, crossing,
-            cants,
+            cants, swinging, swings,
         ];
         let looks = looks
             .into_iter()
@@ -634,9 +670,9 @@ fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]
     weapon
 }
 
-wire!(struct Loaded { chambered, spent, magazine, round, last, under, turned, set, flipped });
-wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, canted, fold, strike });
-wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, turning, burst, pushed, held, settling, cooling, recovering, shots });
+wire!(struct Loaded { chambered, spent, magazine, round, last, under, turned, set, flipped, aside });
+wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, canted, magnifier, fold, strike });
+wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, swinging, turning, burst, pushed, held, settling, cooling, recovering, shots });
 
 #[cfg(test)]
 mod tests {

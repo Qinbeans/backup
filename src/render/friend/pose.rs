@@ -159,7 +159,9 @@ fn doing(stage: Stage) -> (&'static str, [f32; 2]) {
         Stage::MagazineOut => ("load", [0.0, 0.5]),
         Stage::MagazineIn => ("load", [0.5, 1.0]),
         Stage::Shell => ("load", [0.3, 0.9]),
-        Stage::SlideForward | Stage::Pump | Stage::Adjust | Stage::Fold => ("work", [0.0, 1.0]),
+        Stage::SlideForward | Stage::Pump | Stage::Adjust | Stage::Swing | Stage::Fold => {
+            ("work", [0.0, 1.0])
+        }
         Stage::Cant => ("ready", [0.0, 0.0]),
         Stage::Check | Stage::LookOver | Stage::Count | Stage::Chamber => ("look", [0.0, 1.0]),
         Stage::Strike => ("strike", [0.0, 1.0]),

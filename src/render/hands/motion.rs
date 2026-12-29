@@ -236,6 +236,7 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         | Stage::LookOver
         | Stage::Adjust
         | Stage::Cant
+        | Stage::Swing
         | Stage::Fold
         | Stage::Strike => {
             return None;
