@@ -90,7 +90,7 @@ pub struct Drag {
     pub to_try: bool,
     /// What the player wants to use now.
     uses: Option<Id>,
-    /// The magazine that is being loaded or unloaded in a raid.
+    /// The magazine or gun that is being loaded or unloaded in a raid.
     pub work: Option<Work>,
     /// The magazine of a gun that is being changed by hand in a raid.
     pub swap: Option<Swap>,
@@ -479,8 +479,9 @@ impl Drag {
             let Some(deed) = work.update(delta) else {
                 return false;
             };
+            let is_over = work.is_single();
             let went = self.act(deed, stash, catalogue).is_ok();
-            if !went {
+            if !went || is_over {
                 self.work = None;
             }
             return went;
@@ -509,12 +510,18 @@ impl Drag {
             let Some(choice) = context.under(input.pointer) else {
                 return false;
             };
-            if choice == Choice::Discard {
-                context.ask_again();
-                self.context = Some(context);
-                return false;
+            match &choice {
+                Choice::Discard => context.ask_again(),
+                Choice::Mix => context.ask_for_mix(),
+                Choice::More(kind) => context.add_to_mix(kind),
+                Choice::LoadMix(mix) => {
+                    let work = Work::mix(mix, context.id);
+                    return !mix.is_empty() && self.work_on(work, stash, catalogue);
+                }
+                _ => return self.choose(choice, context.id, stash, catalogue),
             }
-            return self.choose(choice, context.id, stash, catalogue);
+            self.context = Some(context);
+            return false;
         }
         if self.context.is_some() {
             return false;
@@ -575,7 +582,7 @@ impl Drag {
             && work::is_loose(held.id, stash, catalogue)
         {
             let (from, most) = (held.id, u16::MAX);
-            return self.work_on(Deed::Fill { from, to, most }, stash, catalogue);
+            return self.move_rounds(Deed::Fill { from, to, most }, stash, catalogue);
         }
         let deed = moves(held.id, to, stash, catalogue);
         if self.takes_time(&deed, stash, catalogue) {
@@ -602,17 +609,43 @@ impl Drag {
         now != before
     }
 
-    /// Move rounds: at home all at once, and in a raid into magazines one after another.
-    fn work_on(&mut self, deed: Deed, stash: &mut Stash, catalogue: &Catalogue) -> bool {
+    /// Move rounds: at home all at once, and in a raid one after another, but for loose ones onto
+    /// others.
+    fn move_rounds(&mut self, deed: Deed, stash: &mut Stash, catalogue: &Catalogue) -> bool {
         let work = Work::new(deed.clone());
-        let is_magazine = |id| work::is_magazine(id, stash, catalogue);
-        if self.in_raid && work.on().is_some_and(is_magazine) {
-            self.work = Some(work);
-            return false;
+        if self.in_raid
+            && !work
+                .on()
+                .is_some_and(|id| work::is_loose(id, stash, catalogue))
+        {
+            return self.work_on(work, stash, catalogue);
         }
         let done = self.act(deed, stash, catalogue);
         self.refused = done.err().map(|why| (Target::Across, why, SAID_FOR));
         done.is_ok()
+    }
+
+    /// Begin with this in a raid, or do all of it at home, until there is no room or a kind is
+    /// missing.
+    fn work_on(&mut self, mut work: Work, stash: &mut Stash, catalogue: &Catalogue) -> bool {
+        let Some(first) = work.deed() else {
+            return false;
+        };
+        let may = first.carry_out(&self.fixed, &mut stash.clone(), catalogue);
+        self.refused = may.err().map(|why| (Target::Across, why, SAID_FOR));
+        if may.is_err() {
+            return false;
+        }
+        if self.in_raid {
+            self.work = Some(work);
+            return false;
+        }
+        while let Some(deed) = work.update(f32::INFINITY) {
+            if self.act(deed, stash, catalogue).is_err() {
+                break;
+            }
+        }
+        true
     }
 
     /// What is not there any more, as somebody else took it, can not be held or worked on.
@@ -692,8 +725,11 @@ impl Drag {
             self.go_to(id, stash, all);
             return false;
         };
-        if matches!(choice, Choice::Load(_) | Choice::Unload) {
-            return self.work_on(deed, stash, all);
+        if matches!(
+            choice,
+            Choice::Load(_) | Choice::Unload | Choice::Chamber(_) | Choice::Clear
+        ) {
+            return self.move_rounds(deed, stash, all);
         }
         if self.takes_time(&deed, stash, all) {
             return false;
@@ -768,7 +804,7 @@ impl Drag {
                 *id != held.id
                     && !self.fixed.contains(id)
                     && (work::is_loose(*id, stash, catalogue)
-                        || work::is_magazine(*id, stash, catalogue))
+                        || work::can_be_filled(*id, stash, catalogue))
             });
             if let Some(onto) = onto {
                 return Some(Target::Thing(onto));
@@ -1434,6 +1470,83 @@ mod tests {
         assert_eq!(wait(&mut drag, &mut locker, 200), 3);
         assert!(drag.work.is_none());
         assert_eq!(on(&locker, MAGAZINE).2, 15);
+    }
+
+    /// Click on this in the list that is open.
+    fn click_on(drag: &mut Drag, locker: &mut Locker, words: &str) -> bool {
+        let context = drag.context.clone().unwrap();
+        let mut rows = (0..).zip(&context.choices);
+        let row = rows.find(|(_, (_, there))| there.contains(words));
+        let area = context.row(row.unwrap_or_else(|| panic!("no {words}: {context:?}")).0);
+        let click = Input {
+            pointer: (area.x + 5.0, area.y + 5.0),
+            click: true,
+            ..Input::default()
+        };
+        drag.update(&click, &mut locker.stash, &locker.catalogue, 0.1)
+    }
+
+    #[test]
+    fn a_mix_is_loaded_with_a_few_clicks() {
+        for in_raid in [false, true] {
+            let mut locker = Locker::with_everything().unwrap();
+            let mut drag = Drag {
+                in_raid,
+                ..Drag::default()
+            };
+            let (id, ..) = on(&locker, MAGAZINE);
+            let all = locker.catalogue.clone();
+            locker.stash.empty(id, u16::MAX, &all).unwrap();
+            assert!(!ask(&mut drag, &mut locker, MAGAZINE, "Load a mix"));
+            for kind in ["9 mm ball", "9 mm ball", "9 mm hollow point"] {
+                assert!(!click_on(&mut drag, &mut locker, kind));
+            }
+            let begun = click_on(&mut drag, &mut locker, "Load 2 + 1 in turn");
+            assert_eq!(begun, !in_raid, "it takes time in a raid");
+            for _ in 0..200 {
+                drag.update(&Input::default(), &mut locker.stash, &all, 0.05);
+            }
+            let layers = all.layers(&locker.stash.get(id).unwrap().item);
+            let each = [("placeholder:9mm", 2), ("placeholder:9mm_hollow_point", 1)];
+            let each = each.map(|(kind, many)| (kind.to_owned(), many));
+            assert_eq!(layers, vec![each; 5].concat());
+            assert_eq!(drag.deeds.len(), if in_raid { 15 } else { 0 });
+        }
+    }
+
+    #[test]
+    fn a_chamber_is_filled_and_cleared_from_the_list() {
+        for in_raid in [false, true] {
+            let mut locker = Locker::with_everything().unwrap();
+            let mut drag = Drag {
+                in_raid,
+                ..Drag::default()
+            };
+            let chamber = |locker: &Locker| {
+                let (id, ..) = on(locker, (0, 0));
+                locker.stash.get(id).unwrap().item.chamber.clone()
+            };
+            for (words, then) in [
+                ("Chamber 9 mm ball", Some("placeholder:9mm")),
+                ("Clear the chamber", None),
+            ] {
+                let before = chamber(&locker);
+                ask(&mut drag, &mut locker, (0, 0), words);
+                if in_raid {
+                    assert_eq!(chamber(&locker), before, "not at once");
+                    for _ in 0..25 {
+                        drag.update(
+                            &Input::default(),
+                            &mut locker.stash,
+                            &locker.catalogue,
+                            0.05,
+                        );
+                    }
+                    assert!(drag.work.is_none());
+                }
+                assert_eq!(chamber(&locker).as_deref(), then);
+            }
+        }
     }
 
     #[test]

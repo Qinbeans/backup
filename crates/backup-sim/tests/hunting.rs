@@ -78,6 +78,8 @@ fn kind(role: Role) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -298,6 +300,7 @@ fn torch() -> Weapon {
         noise: 36,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     Weapon {
         aim_steps: 10,
@@ -310,6 +313,7 @@ fn torch() -> Weapon {
             raise: 100,
             rounds: 30,
             round: 0,
+            mixed: Default::default(),
             id: None,
         },
         loading: Loading::Magazines {
@@ -325,7 +329,7 @@ fn torch() -> Weapon {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         check: 60,
         settings: 1,
         ranges: 1,

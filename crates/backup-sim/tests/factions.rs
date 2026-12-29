@@ -57,6 +57,8 @@ fn fighter(faction: Option<Faction>) -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },

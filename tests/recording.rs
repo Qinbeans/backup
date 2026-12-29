@@ -83,7 +83,7 @@ fn a_raid_is_played_again_exactly() {
     let (bytes, ending, checksum) = raid(&core);
     let (again, sum, all) = replay(&bytes, &core).unwrap();
     assert_eq!((again, sum), (ending, checksum));
-    assert!(all.contains(&Happened::Call(Call::Open(300))));
+    assert!(all.contains(&Happened::Call(Box::new(Call::Open(300)))));
     let steps = all.iter().filter(|h| matches!(h, Happened::Step(_)));
     assert_eq!(steps.count(), ending.steps as usize);
     let has = |is: fn(&Event) -> bool| {

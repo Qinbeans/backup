@@ -20,7 +20,7 @@ pub trait Book {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Happened {
     Step(Vec<Event>),
-    Call(Call),
+    Call(Box<Call>),
 }
 
 /// Plays a recording again, one thing after the other.
@@ -144,9 +144,10 @@ impl<'a, B: Book> Replay<'a, B> {
                 magazines,
                 shells,
                 inside,
+                chambers,
             } => {
                 let magazines = magazines.iter().copied();
-                self.raid.restock(magazines, *shells, *inside);
+                self.raid.restock(magazines, *shells, *inside, *chambers);
             }
             Call::Carry { place, carried } => {
                 if *place > 1 {

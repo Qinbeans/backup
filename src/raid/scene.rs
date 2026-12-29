@@ -69,6 +69,7 @@ use crate::render::hands::{Hands, Holding, Motion, Through, scope};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::Reticle;
+use crate::render::tracers::Tracers;
 use crate::render::view::{self, Head};
 use crate::render::vision::{self, Goggles, Round, Sees, Veil, Vision};
 use crate::stage::Stage;
@@ -241,6 +242,7 @@ pub struct Added {
     pub splashes: Splashes,
     pub flames: Flames,
     pub distant: Distant,
+    pub tracers: Tracers,
     pub gates: Gates,
     pub floor: Floor,
     /// By their numbers in the rules.
@@ -524,6 +526,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
         splashes,
         flames,
         distant,
+        tracers,
         gates,
         floor,
         creatures,
@@ -571,6 +574,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             flames,
             shells: Vec::new(),
             distant,
+            tracers,
             behind: Behind::default(),
             gates,
             floor,
@@ -686,6 +690,7 @@ struct Playing {
     /// Those that are in the air.
     shells: Vec<Shell>,
     distant: Distant,
+    tracers: Tracers,
     behind: Behind,
     gates: Gates,
     floor: Floor,
@@ -1404,9 +1409,10 @@ impl Playing {
             let rounds = magazine.holds;
             Some(Magazine { rounds, ..magazine })
         });
+        let chambers = [0, 1].map(|place| hands.loaded(place)?.ready());
         let is_low = hands.loaded(0).and_then(|loaded| loaded.magazine);
         if is_low.is_some_and(|magazine| magazine.rounds * 4 < magazine.holds) {
-            self.raid.restock(Vec::new(), [0; KINDS], inside);
+            self.raid.restock(Vec::new(), [0; KINDS], inside, chambers);
         }
     }
 
@@ -1459,6 +1465,7 @@ impl Playing {
         self.sounds.hush(if hidden { WIND_IN_CLOUDS } else { 1.0 });
         self.sounds
             .step(before, &now, &told, command.fire, self.aim.yaw, volume);
+        self.tracers.follow(&now, &told, self.raid.level());
         for &Told { who, event } in &told {
             if let Some(who) = who.filter(|who| *who != self.me) {
                 self.follow_friend(who, &event);
@@ -1595,7 +1602,7 @@ impl Playing {
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
                 }
-                Event::PortalCloses => {}
+                Event::PortalCloses | Event::Traced { .. } => {}
                 Event::PortalClosed => tracing::info!(event = events::PORTAL_CLOSED),
                 Event::FloodComes => tracing::info!(event = events::FLOOD_CAME),
                 Event::Treated => tracing::info!(event = events::PLAYER_TREATED),
@@ -1921,6 +1928,8 @@ impl Playing {
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
         self.distant.show(&self.raid, eye, field, self.time);
+        self.tracers
+            .show(self.raid.level(), eye, field, time, look.fog_range[1]);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);

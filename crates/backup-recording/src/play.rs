@@ -15,6 +15,8 @@ pub enum Call {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        /// The kinds of rounds that are ready to fire.
+        chambers: [Option<u8>; 2],
     },
     Carry {
         place: u8,
@@ -41,7 +43,7 @@ pub enum Entry {
     Same(u32),
     /// One step with a new one.
     Step(Command),
-    Call(Call),
+    Call(Box<Call>),
     End(Ending),
 }
 
@@ -202,18 +204,28 @@ pub fn write_step(to: &mut Vec<u8>, before: &Command, now: &Command) {
     }
 }
 
+fn read_chamber(from: &mut Reader) -> Result<Option<u8>, Wrong> {
+    let kind = from.number::<u16>()?.checked_sub(1).map(u8::try_from);
+    kind.transpose()
+        .map_err(|_| Wrong::Broken("there is no such round"))
+}
+
 pub fn write_call(to: &mut Vec<u8>, call: &Call) {
     match call {
         Call::Restock {
             magazines,
             shells,
             inside,
+            chambers,
         } => {
             to.push(RESTOCK);
             begin::write_magazines(to, magazines.iter().copied());
             begin::write_shells(to, shells);
             for inside in inside {
                 begin::in_a_gun(to, *inside);
+            }
+            for chamber in chambers {
+                number(to, chamber.map_or(0, |kind| u64::from(kind) + 1));
             }
         }
         Call::Carry { place, carried } => {
@@ -311,7 +323,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
     if what != STEP && changed != 0 {
         return Err(Wrong::Broken("there is no such entry"));
     }
-    Ok(Entry::Call(match what {
+    Ok(Entry::Call(Box::new(match what {
         SAME => return Ok(Entry::Same(from.number()?)),
         STEP => {
             let mut command = *before;
@@ -333,6 +345,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
             magazines: begin::read_magazines(from)?,
             shells: begin::read_shells(from)?,
             inside: [begin::read_in_a_gun(from)?, begin::read_in_a_gun(from)?],
+            chambers: [read_chamber(from)?, read_chamber(from)?],
         },
         CARRY => {
             let place = from.byte()?;
@@ -366,7 +379,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
         CLOSE => Call::Close,
         END => return Ok(Entry::End(read_end(from)?)),
         _ => return Err(Wrong::Broken("there is no such entry")),
-    }))
+    })))
 }
 
 #[cfg(test)]

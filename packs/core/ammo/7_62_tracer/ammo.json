@@ -1,0 +1,19 @@
+{
+  "_": "After the M62, 142 grains. See 5_56_tracer for what tracer means.",
+  "id": "7_62_tracer",
+  "name": "7.62 NATO tracer",
+  "description": "A red line a long way over the moor. It points at them, and at you.",
+  "tags": ["ammo"],
+  "price": 180,
+  "calibre": "core:7_62",
+  "pellets": 1,
+  "damage": 68,
+  "penetration": 26,
+  "speed": 838,
+  "slows": 9.6,
+  "pattern": 1.0,
+  "recoil": 0.95,
+  "loud": 1.5,
+  "stack": 20,
+  "tracer": {"lights": 5, "burns_out": 900, "color": [255, 92, 48]}
+}

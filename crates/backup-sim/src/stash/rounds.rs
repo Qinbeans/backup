@@ -1,42 +1,46 @@
-//! Loose rounds and what they go into. A magazine only ever has one kind in it.
+//! Loose rounds and what they go into: others of their kind, magazines and the tubes of guns.
 
 use std::collections::BTreeSet;
 
+use super::mixing::{put_on, taken_off};
 use super::{Catalogue, Grid, Id, Item, Place, Refusal, Rounds, Stash};
 
 impl Stash {
-    /// How many rounds could go from loose ones to others, or into a magazine, and what that is
-    /// then, or why none.
-    fn fills(&self, from: Id, to: Id, catalogue: &Catalogue) -> Result<(u16, String), Refusal> {
-        let item = |id: Id| Some(&self.get(id)?.item);
-        let loose = item(from).ok_or(Refusal::Unknown)?;
-        let into = item(to).ok_or(Refusal::Unknown)?;
+    /// How many rounds could go from loose ones to others, into a magazine or into a tube, or why
+    /// none.
+    fn fills(&self, from: Id, to: Id, catalogue: &Catalogue) -> Result<u16, Refusal> {
+        let loose = &self.get(from).ok_or(Refusal::Unknown)?.item;
+        let into = self.get(to).ok_or(Refusal::Unknown)?;
         let rounds = |item| catalogue.kind(item)?.rounds.as_ref();
         if from == to || !matches!(rounds(loose), Some(Rounds::Loose { .. })) {
             return Err(Refusal::DoesNotFit);
         }
-        let (most, kind) = match rounds(into) {
-            Some(Rounds::Loose { most }) if into.kind == loose.kind => (*most, into.kind.as_str()),
+        let most = match rounds(&into.item) {
+            Some(Rounds::Loose { most }) if into.item.kind == loose.kind => *most,
             Some(Rounds::Magazine { holds, family, .. }) => {
                 let with = catalogue.magazine(family, &loose.kind);
-                (*holds, with.ok_or(Refusal::DoesNotFit)?)
+                let with = with.ok_or(Refusal::DoesNotFit)?;
+                if into.item.count > 0 && !catalogue.are_alike(with, &into.item.kind) {
+                    return Err(Refusal::OtherRounds);
+                }
+                if let at @ Place::Fitted { .. } = into.place {
+                    self.suits_with(&catalogue.new_item(with), Some(to), at, &[], catalogue)?;
+                }
+                *holds
+            }
+            None if self.fires(to, &loose.kind, catalogue) => {
+                self.tube(to, catalogue).ok_or(Refusal::DoesNotFit)?
             }
             _ => return Err(Refusal::DoesNotFit),
         };
-        if into.count > 0 && into.kind != kind {
-            return Err(Refusal::OtherRounds);
-        }
-        if let Some(at @ Place::Fitted { .. }) = self.get(to).map(|packed| packed.place) {
-            self.suits_with(&catalogue.new_item(kind), Some(to), at, &[], catalogue)?;
-        }
-        match most.saturating_sub(into.count).min(loose.count) {
+        match most.saturating_sub(into.item.count).min(loose.count) {
             0 => Err(Refusal::Full),
-            many => Ok((many, kind.into())),
+            many => Ok(many),
         }
     }
 
-    /// Move at most so many loose rounds onto others of their kind, or into a magazine. Returns
-    /// how many.
+    /// Move at most so many loose rounds onto others of their kind, or on top of whatever is in a
+    /// magazine or a tube. Returns how many.
     pub fn fill(
         &mut self,
         from: Id,
@@ -44,51 +48,78 @@ impl Stash {
         most: u16,
         catalogue: &Catalogue,
     ) -> Result<u16, Refusal> {
-        let (many, kind) = self.fills(from, to, catalogue)?;
-        let many = many.min(most);
-        if let Some(into) = self.things.get_mut(&to) {
+        let many = self.fills(from, to, catalogue)?.min(most);
+        let kind = self.get(from).ok_or(Refusal::Unknown)?.item.kind.clone();
+        let into = self.things.get_mut(&to).ok_or(Refusal::Unknown)?;
+        if catalogue.is_loose(&into.item) {
             into.item.count += many;
-            into.item.kind = kind;
+        } else {
+            let mut layers = catalogue.layers(&into.item);
+            put_on(&mut layers, &kind, many);
+            let filled = catalogue.filled(&into.item, layers);
+            into.item = filled.ok_or(Refusal::DoesNotFit)?;
         }
+        self.take_off(from, many);
+        Ok(many)
+    }
+
+    /// So many of these loose rounds are gone.
+    pub(super) fn take_off(&mut self, from: Id, many: u16) {
         if let Some(loose) = self.things.get_mut(&from) {
-            loose.item.count -= many;
+            loose.item.count = loose.item.count.saturating_sub(many);
             if loose.item.count == 0 {
                 self.things.remove(&from);
             }
         }
-        Ok(many)
     }
 
-    /// Take at most so many rounds out of a magazine. They go to others of their kind beside it,
-    /// or onto free tiles. Returns how many.
+    /// Take at most so many rounds out of a magazine or a tube, the last that went in first. They go
+    /// to others of their kind beside it, or onto free tiles. Returns how many.
     pub fn empty(&mut self, id: Id, most: u16, catalogue: &Catalogue) -> Result<u16, Refusal> {
-        let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let kind = catalogue.kind(&packed.item).and_then(|k| k.rounds.as_ref());
-        let Some(Rounds::Magazine { of, .. }) = kind else {
+        let item = &self.get(id).ok_or(Refusal::Unknown)?.item;
+        if catalogue.is_loose(item) || !catalogue.can_be_filled(item) {
             return Err(Refusal::DoesNotFit);
-        };
-        let beside = match packed.place {
-            Place::Tiles { grid, .. } => Some(grid),
-            _ => None,
-        };
-        let mut left = most.min(packed.item.count);
+        }
+        let mut layers = catalogue.layers(item);
+        if layers.is_empty() {
+            return Err(Refusal::Empty);
+        }
+        let mut left = most;
         let mut moved = 0;
-        while left > 0 {
-            let many = match beside {
-                Some(grid) => self.lay_out(of, left, grid, catalogue),
-                None => self.lay_out_along(of, left, catalogue),
-            };
+        while let Some((kind, there)) = layers.last().filter(|_| left > 0) {
+            let many = self.lay_beside(id, &kind.clone(), left.min(*there), catalogue);
             if many == 0 {
                 break;
             }
+            taken_off(&mut layers, many);
             (left, moved) = (left - many, moved + many);
-            if let Some(magazine) = self.things.get_mut(&id) {
-                magazine.item.count -= many;
-            }
         }
-        match moved {
-            0 => Err(Refusal::NoRoom),
-            moved => Ok(moved),
+        if moved == 0 {
+            return Err(Refusal::NoRoom);
+        }
+        let emptied = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
+        emptied.item = catalogue
+            .filled(&emptied.item, layers)
+            .ok_or(Refusal::DoesNotFit)?;
+        Ok(moved)
+    }
+
+    /// Loose rounds go where something is: onto the same tiles, or with what one wears into a pocket
+    /// or the backpack, and in front of one if there is no room for them there. Returns how many had
+    /// room on one tile.
+    pub(super) fn lay_beside(
+        &mut self,
+        id: Id,
+        kind: &str,
+        many: u16,
+        catalogue: &Catalogue,
+    ) -> u16 {
+        match self.under(id) {
+            Some((_, Place::Tiles { grid, .. })) => self.lay_out(kind, many, grid, catalogue),
+            _ => match self.lay_out_along(kind, many, catalogue) {
+                0 => self.lay_out(kind, many, Grid::Stash, catalogue),
+                many => many,
+            },
         }
     }
 
@@ -115,50 +146,22 @@ impl Stash {
         Some((id, &packed.item))
     }
 
-    /// There is this magazine in a gun from now on, or none. Returns whether it is of another
-    /// kind than before, and not only with more or fewer rounds.
+    /// There is this magazine in a gun from now on, or none. Returns whether it looks different from
+    /// before, and not only has more or fewer rounds.
     pub fn set_magazine(&mut self, gun: Id, now: Option<Item>, catalogue: &Catalogue) -> bool {
         let Some(place) = self.magazine_place(gun, catalogue) else {
             return false;
         };
-        let before = self.magazine_in(gun, catalogue);
-        let before = before.map(|(id, item)| (id, item.kind.clone(), item.count));
+        let before = self.magazine_in(gun, catalogue).map(|(id, _)| id);
         match (before, now) {
-            (Some((id, kind, count)), Some(now)) => {
-                self.set_rounds(id, &now.kind, now.count);
-                kind != now.kind || (count == 0) != (now.count == 0)
-            }
-            (Some((id, ..)), None) => self.things.remove(&id).is_some(),
+            (Some(id), Some(now)) => self.set_loaded(id, now),
+            (Some(id), None) => self.things.remove(&id).is_some(),
             (None, Some(now)) => self.add(now, place, catalogue).is_ok(),
             (None, None) => false,
         }
     }
 
-    /// Take the round that is ready to fire out of a gun: back into its magazine, or else to
-    /// the loose ones that its owner has. Without room for it, it is lost.
-    pub fn unchamber(&mut self, gun: Id, round: &str, catalogue: &Catalogue) {
-        let magazine = self.magazine_in(gun, catalogue).filter(|(_, item)| {
-            let kind = catalogue.kind(item).and_then(|kind| kind.rounds.as_ref());
-            matches!(kind, Some(Rounds::Magazine { of, holds, .. })
-                if of == round && item.count < *holds)
-        });
-        let id = magazine.map(|(id, _)| id);
-        match id.and_then(|id| self.things.get_mut(&id)) {
-            Some(magazine) => magazine.item.count += 1,
-            None => {
-                self.lay_out_along(round, 1, catalogue);
-            }
-        }
-    }
-
-    /// Put one loose round where one has it with them, or else onto the tiles in front of one,
-    /// if there are any. Returns whether there was room for it.
-    pub fn add_round(&mut self, kind: &str, in_front: bool, catalogue: &Catalogue) -> bool {
-        self.lay_out_along(kind, 1, catalogue) > 0
-            || in_front && self.lay_out(kind, 1, Grid::Stash, catalogue) > 0
-    }
-
-    /// The same in a pocket, or else in the backpack.
+    /// Put loose rounds into a pocket, or else into the backpack. Returns how many had room.
     fn lay_out_along(&mut self, kind: &str, many: u16, catalogue: &Catalogue) -> u16 {
         let mut grids = Grid::CARRIED.into_iter().rev();
         let laid = grids.find_map(|grid| match self.lay_out(kind, many, grid, catalogue) {
@@ -215,19 +218,25 @@ impl Stash {
         in_pocket.or_else(|_| self.add_anywhere(item, Grid::Backpack, catalogue))
     }
 
-    /// The kinds of loose rounds that could go into a magazine now, and how many there are of
-    /// each. Those in `without` do not count.
+    /// The kinds of loose rounds that could go into a magazine or a tube now, and how many there are
+    /// of each. Those in `without` do not count.
     pub fn rounds_for(
         &self,
-        magazine: Id,
+        id: Id,
         without: &BTreeSet<Id>,
         catalogue: &Catalogue,
     ) -> Vec<(String, u16)> {
+        self.loose_that(without, |from| self.fills(from, id, catalogue).is_ok())
+    }
+
+    pub(super) fn loose_that(
+        &self,
+        without: &BTreeSet<Id>,
+        may: impl Fn(Id) -> bool,
+    ) -> Vec<(String, u16)> {
         let mut all: Vec<(String, u16)> = Vec::new();
-        for (id, packed) in self.things().filter(|(id, _)| !without.contains(id)) {
-            if self.fills(id, magazine, catalogue).is_err() {
-                continue;
-            }
+        let things = self.things().filter(|(id, _)| !without.contains(id));
+        for (_, packed) in things.filter(|(id, _)| may(*id)) {
             let Item { kind, count, .. } = &packed.item;
             match all.iter_mut().find(|(known, _)| known == kind) {
                 Some((_, all)) => *all = all.saturating_add(*count),
@@ -252,11 +261,27 @@ impl Stash {
         next.map(|(id, _)| id)
     }
 
-    /// So many rounds are in a magazine from now on, and it is of this kind.
+    /// A magazine is like this one from now on, or a gun has the same in its tube and ready to fire.
+    /// Returns whether it looks different, and not only has more or fewer rounds.
+    pub fn set_loaded(&mut self, id: Id, now: Item) -> bool {
+        let Some(packed) = self.things.get_mut(&id) else {
+            return false;
+        };
+        let looks = |item: &Item| (item.kind.clone(), item.count == 0, item.layers.len() > 1);
+        let before = looks(&packed.item);
+        packed.item = Item {
+            dials: packed.item.dials,
+            ..now
+        };
+        looks(&packed.item) != before
+    }
+
+    /// So many rounds are in a magazine from now on, and it is of this kind, with no others.
     pub fn set_rounds(&mut self, id: Id, kind: &str, count: u16) {
         if let Some(packed) = self.things.get_mut(&id) {
             packed.item.kind = kind.into();
             packed.item.count = count;
+            packed.item.layers.clear();
         }
     }
 
@@ -314,8 +339,6 @@ mod tests {
         let magazine = stash.add(some("magazine", 4), at(0, 0), &all).unwrap();
         let slugs = stash.add(some("slug", 7), at(3, 0), &all).unwrap();
         let count = |stash: &Stash, id| stash.get(id).unwrap().item.count;
-        let mixed = stash.fill(slugs, magazine, 9, &all);
-        assert_eq!(mixed, Err(Refusal::OtherRounds));
         assert_eq!(stash.empty(magazine, 1, &all), Ok(1));
         assert_eq!(stash.empty(magazine, 9, &all), Ok(3), "onto the first");
         let balls = |stash: &Stash| {
@@ -368,20 +391,6 @@ mod tests {
         assert_eq!(stash.magazine_in(gun, &all).unwrap().1, &slugs);
         assert_eq!(stash.value(gun, &all), 800 + 10 + 50);
 
-        // What was ready to fire goes back in, if it is the same and there is room.
-        let bag = Place::Worn(crate::stash::Slot::Backpack);
-        stash.add(item("bag"), bag, &all).unwrap();
-        stash.set_magazine(gun, Some(some("magazine of slugs", 4)), &all);
-        stash.unchamber(gun, "slug", &all);
-        assert_eq!(stash.magazine_in(gun, &all).unwrap().1.count, 5);
-        for round in ["slug", "ball", "ball"] {
-            stash.unchamber(gun, round, &all);
-        }
-        let loose = |kind: &str| {
-            let mut things = stash.things();
-            things.find(|(_, p)| p.item.kind == kind).unwrap().1.clone()
-        };
-        assert_eq!((loose("slug").item.count, loose("ball").item.count), (1, 2));
         assert!(stash.set_magazine(gun, None, &all));
         assert_eq!(stash.magazine_in(gun, &all), None);
     }

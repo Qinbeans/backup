@@ -28,6 +28,8 @@ const FALLS: f32 = 9.81;
 pub const ZERO: f32 = NEAREST as f32;
 /// Where one step ends the next begins, so nothing in between may be missed.
 const NO_GAP: f32 = 0.01;
+/// Whoever a tracer flies past as near as this, in metres, sees where it came from.
+const SEES_LINE: f32 = 12.0;
 
 /// What one shot threw, while some of it is still on its way.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,6 +44,9 @@ pub struct Volley {
     damage: u16,
     penetration: u8,
     flight: Flight,
+    /// The kind of round, and from where to where one sees it fly, in metres, if it is a tracer.
+    round: u8,
+    traces: [u16; 2],
     /// Metres for which the sight was set.
     zero: u16,
     /// Metres it has come.
@@ -98,9 +103,14 @@ impl Flight {
 
     /// Where it is a step after it was this far.
     fn next(self, metres: f32) -> f32 {
+        self.after(metres, STEP)
+    }
+
+    /// Where it is so many seconds after it was this far.
+    pub fn after(self, metres: f32, seconds: f32) -> f32 {
         let [_, now] = self.roots(metres);
         let slows = f32::from(self.slows) / 100_000.0;
-        metres + now * now * STEP / (1.0 + slows * now * STEP)
+        metres + now * now * seconds / (1.0 + slows * now * seconds)
     }
 
     /// What is left after so many metres of what it does to whoever it hits, and of what it gets
@@ -134,6 +144,37 @@ impl Volley {
         self.from + direction * metres + Vec3::new(0.0, above, 0.0)
     }
 
+    /// The kind of round that this is, if it is a tracer.
+    pub fn tracer(&self) -> Option<u8> {
+        (self.traces != [0; 2]).then_some(self.round)
+    }
+
+    /// Whether it is the same shot, perhaps at another moment.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.rng == other.rng && self.from == other.from
+    }
+
+    /// Metres it has come.
+    pub fn flown(&self) -> f32 {
+        self.flown
+    }
+
+    pub fn flight(&self) -> Flight {
+        self.flight
+    }
+
+    /// Where a shot with a single bullet is after so many metres.
+    pub fn place(&self, metres: f32) -> Vec3 {
+        self.at(ahead(self.yaw, self.pitch), metres)
+    }
+
+    /// The stretch of so many metres on which it glows, if there is one.
+    fn glows(&self, from: f32, to: f32) -> Option<[f32; 2]> {
+        let [lights, burns_out] = self.traces.map(f32::from);
+        let (from, to) = (from.max(lights), to.min(burns_out));
+        (from < to).then_some([from, to])
+    }
+
     fn is_done(&self) -> bool {
         self.landed.count_ones() >= u32::from(self.pellets)
     }
@@ -150,6 +191,8 @@ impl Volley {
             damage,
             penetration,
             flight: Flight { speed, slows },
+            round,
+            traces: [lights, burns_out],
             zero,
             flown,
             landed,
@@ -164,7 +207,8 @@ impl Volley {
             u32::from(aside) << 16 | u32::from(high),
             u32::from(speed) << 16 | u32::from(damage),
             landed,
-            slows.into(),
+            u32::from(round) << 16 | u32::from(slows),
+            u32::from(lights) << 16 | u32::from(burns_out),
         ])
     }
 }
@@ -205,6 +249,8 @@ pub(crate) fn fire(seed: u64, by: u8, shot: Shot, eye: Vec3, command: &Command) 
             speed: shot.round.speed,
             slows: shot.round.slows,
         },
+        round: shot.round.kind,
+        traces: shot.round.traces,
         zero: shot.zero,
         flown: 0.0,
         landed: 0,
@@ -290,6 +336,15 @@ pub(super) fn fly(
                 }
             }
             let (near, whom) = nearest;
+            let ends = volley.flown + near.min(way.length());
+            if let Some([lights, ends]) = volley.glows(volley.flown, ends) {
+                let line = [lights, ends].map(|metres| from + direction * (metres - volley.flown));
+                for enemy in enemies.iter_mut().flatten() {
+                    if enemy.is_near_line(level, line, SEES_LINE) {
+                        enemy.learns_from_line(by, volley.from, events);
+                    }
+                }
+            }
             if near > way.length() + NO_GAP {
                 continue;
             }
@@ -368,7 +423,7 @@ pub fn ahead(yaw: Turn, pitch: Turn) -> Vec3 {
     Vec3::new(sin * flat, up, -cos * flat)
 }
 
-wire!(struct Volley { from, yaw, pitch, rng, pellets, pattern, damage, penetration, flight, zero, flown, landed });
+wire!(struct Volley { from, yaw, pitch, rng, pellets, pattern, damage, penetration, flight, round, traces, zero, flown, landed });
 wire!(struct Flight { speed, slows });
 
 #[cfg(test)]

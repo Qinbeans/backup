@@ -102,6 +102,14 @@ impl Shots {
         self.hurt.push_back(Hurt { who, before, step });
     }
 
+    /// Let what this player has fired be where they see it.
+    pub(crate) fn show_flying(&self, who: u8, seen: &mut Snapshot) {
+        let places = seen.flying.iter_mut().zip(self.flying.iter()).enumerate();
+        for (_, (shown, own)) in places.filter(|(place, _)| Volley::by(*place) == who) {
+            *shown = *own;
+        }
+    }
+
     /// Let whoever was hit be seen to feel it, until the raid itself shows what that did. `at` is the
     /// step of the raid that `seen` shows.
     pub(crate) fn show(&mut self, seen: &mut Snapshot, at: f64) {

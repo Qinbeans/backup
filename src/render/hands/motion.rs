@@ -387,12 +387,15 @@ impl Belongs {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::player::Mixed;
+
     use super::*;
 
     #[test]
     fn a_magazine_shows_roughly_what_is_in_it() {
         let shown = |rounds| {
             let magazine = Some(Magazine {
+                mixed: Mixed::NONE,
                 id: None,
                 kind: 0,
                 holds: 15,

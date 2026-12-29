@@ -59,6 +59,8 @@ fn deer() -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },

@@ -23,7 +23,7 @@ use anyhow::{Context, Result, ensure};
 
 use crate::config::paths;
 
-pub use ammo::{Ammo, calibre_name};
+pub use ammo::{Ammo, Tracer, calibre_name};
 pub use container::Container;
 pub use day::{Day, Skylight};
 pub use elite::{Elite, Type as EliteType};

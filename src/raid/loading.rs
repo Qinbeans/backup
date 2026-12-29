@@ -19,6 +19,7 @@ use crate::render::friend::Friend;
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gates;
+use crate::render::tracers::Tracers;
 use crate::stage::Stage;
 
 /// How long to go on in one frame. There is time left to draw it at 60 in a second.
@@ -60,7 +61,16 @@ struct Adding {
 }
 
 /// What is there beside the level.
-type Around = (Option<Sky>, Marks, Splashes, Flames, Distant, Gates, Floor);
+type Around = (
+    Option<Sky>,
+    Marks,
+    Splashes,
+    Flames,
+    Distant,
+    Tracers,
+    Gates,
+    Floor,
+);
 
 impl Loading {
     pub fn new(stage: &Stage, mut setup: Setup) -> Result<Self> {
@@ -242,6 +252,7 @@ impl Adding {
                 Splashes::new(camera, shader, manager)?,
                 Flames::new(camera, shader, manager)?,
                 Distant::new(camera, shader, manager)?,
+                Tracers::new(camera, shader, manager)?,
                 Gates::new(ways_out, camera, shader, manager)?,
                 Floor::new(camera, shader, manager)?,
             ));
@@ -280,7 +291,7 @@ impl Adding {
         let sounds = sounds.map(|sounds| sounds.done(present(&self.prepared)));
         let sounds = sounds.transpose()?.unwrap_or_default();
         let around = self.around.context("nothing is around it")?;
-        let (sky, marks, splashes, flames, distant, gates, floor) = around;
+        let (sky, marks, splashes, flames, distant, tracers, gates, floor) = around;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -290,6 +301,7 @@ impl Adding {
             splashes,
             flames,
             distant,
+            tracers,
             gates,
             floor,
             creatures: self.creatures,

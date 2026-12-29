@@ -261,18 +261,24 @@ impl World {
     /// How much there is of everything, wherever it is.
     fn whole(&self) -> Contents {
         let mut all = Contents::default();
-        for (_, Item { kind, count, .. }) in self.store.everything() {
-            all.add(&kind, count);
+        for (_, item) in self.store.everything() {
+            all.add_item(&item);
         }
         all
     }
 
-    /// How many rounds there are, loose, in magazines and in guns.
+    /// How many rounds there are, loose, in magazines, in tubes and in chambers.
     fn rounds(&self) -> i64 {
-        let all = self.store.everything().into_iter();
-        let all = all.filter(|(_, item)| placeholders::loads(&item.kind).is_some());
-        let all: i64 = all.map(|(_, item)| i64::from(item.count)).sum();
-        all + self.store.rounds_in_guns(&self.raid) as i64
+        let all = self.store.everything().into_iter().map(|(_, item)| {
+            let is_loaded = placeholders::loads(&item.kind).is_some();
+            let count = if is_loaded || self.catalogue.has_tube(&item) {
+                item.count
+            } else {
+                0
+            };
+            i64::from(count) + i64::from(item.chamber.is_some())
+        });
+        all.sum()
     }
 
     /// What this player has of a kind, or sees in front of them.

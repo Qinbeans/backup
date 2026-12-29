@@ -88,11 +88,11 @@ impl Rack {
         let round = [wanted, own.round, weapon.magazine.round]
             .into_iter()
             .find(|round| weapon.fires(*round));
+        // One kind of round for all of it, whatever is mixed in there.
+        let magazine = full(own, round.unwrap_or(weapon.magazine.round));
         let magazine = Magazine {
-            rounds: own.holds,
-            round: round.unwrap_or(weapon.magazine.round),
             id: None,
-            ..own
+            ..magazine
         };
         let dials = self.copy.stash.get(id).map(|packed| packed.item.dials);
         let loaded = Loaded::with(magazine).dialled(dials.unwrap_or_default(), &weapon);
@@ -170,6 +170,7 @@ impl Rack {
             shells,
             // What is in them stays as it is.
             inside: [0, 1].map(|place| hands.loaded(place)?.magazine),
+            chambers: [0, 1].map(|place| hands.loaded(place)?.ready()),
         })
     }
 
@@ -288,11 +289,7 @@ impl Rack {
 }
 
 fn full(magazine: Magazine, round: u8) -> Magazine {
-    Magazine {
-        rounds: magazine.holds,
-        round,
-        ..magazine
-    }
+    magazine.filled(std::iter::repeat_n(round, usize::from(magazine.holds)))
 }
 
 /// What a kind of round is called.

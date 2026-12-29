@@ -2,7 +2,7 @@
 
 use super::striking::Strength;
 use super::weapon::{Loading, Mode, Recoil, Weapon};
-use super::{Hands, Loaded, Magazine, Pressed, Shot, TUBE};
+use super::{Hands, Loaded, Magazine, Pressed, Shot};
 use crate::protocol::{Command, Event, Why};
 use crate::wire::wire;
 
@@ -104,6 +104,26 @@ impl Loaded {
         loaded
     }
 
+    /// As a gun was left, with this magazine or tube, and the kind of round that is ready to fire. Nothing
+    /// goes in there by itself.
+    pub fn left(weapon: &Weapon, magazine: Option<Magazine>, chamber: Option<u8>) -> Self {
+        let last = magazine.map_or(weapon.magazine.round, |magazine| {
+            magazine.top().unwrap_or(magazine.round)
+        });
+        let magazine = magazine.map(|magazine| Magazine {
+            id: None,
+            ..magazine
+        });
+        Self {
+            chambered: chamber.is_some(),
+            cleared: chamber.is_none(),
+            magazine,
+            round: chamber.unwrap_or(last),
+            last,
+            ..Self::default()
+        }
+    }
+
     /// The same with whatever magazine there is for a weapon, or none.
     pub fn of(weapon: &Weapon, magazine: Option<Magazine>) -> Self {
         let empty = Self {
@@ -135,10 +155,15 @@ impl Loaded {
     /// With those turned on so far. A gun that was left on safe begins with the first way to fire.
     pub fn dialled(self, [turned, set, flipped]: [u8; 3], weapon: &Weapon) -> Self {
         let is_safe = weapon.mode(turned) == Mode::Safe;
+        let turned = if is_safe { 0 } else { turned };
+        self.set_to([turned, set, flipped], weapon)
+    }
+
+    /// With those turned on so far, and still on safe if it was.
+    pub fn set_to(self, [turned, set, flipped]: [u8; 3], weapon: &Weapon) -> Self {
         // It may have other parts now, or have been written down wrongly.
-        let turned = turned % weapon.positions();
         Self {
-            turned: if is_safe { 0 } else { turned },
+            turned: turned % weapon.positions(),
             set: (set & !(1 << ASIDE)) % weapon.settings.max(1),
             aside: set >> ASIDE != 0 && weapon.magnifier.is_some(),
             flipped: flipped != 0 && weapon.fold.is_some(),
@@ -148,12 +173,15 @@ impl Loaded {
 
     /// With another magazine in it, or none. What is ready to fire stays.
     pub fn holding(self, magazine: Option<Magazine>) -> Self {
+        let magazine = magazine.map(|magazine| Magazine {
+            id: None,
+            ..magazine
+        });
+        let new = magazine.filter(|_| magazine != self.magazine);
+        let last = new.map_or(self.last, |new| new.top().unwrap_or(new.round));
         Self {
-            magazine: magazine.map(|magazine| Magazine {
-                id: None,
-                ..magazine
-            }),
-            last: magazine.map_or(self.last, |magazine| magazine.round),
+            magazine,
+            last,
             ..self
         }
     }
@@ -168,10 +196,7 @@ impl Loaded {
         if let Some(tube) = &mut self.magazine {
             tube.holds = weapon.magazine.holds;
             while tube.rounds > tube.holds {
-                tube.rounds -= 1;
-                let under = self.under.get_mut(usize::from(tube.rounds));
-                let other = under.map_or(0, std::mem::take);
-                out.push(other.checked_sub(1).unwrap_or(tube.round));
+                out.extend(tube.pop());
             }
         }
         (self, out)
@@ -195,13 +220,29 @@ impl Loaded {
 
     fn chamber(&mut self) {
         self.chambered = false;
-        if let Some(magazine) = self.magazine.as_mut().filter(|m| m.rounds > 0) {
-            magazine.rounds -= 1;
+        self.cleared = false;
+        if let Some(round) = self.magazine.as_mut().and_then(Magazine::pop) {
             self.chambered = true;
-            let under = self.under.get_mut(usize::from(magazine.rounds));
-            let other = under.map_or(0, std::mem::take);
-            self.round = other.checked_sub(1).unwrap_or(magazine.round);
+            self.round = round;
         }
+    }
+
+    /// With this magazine or tube in it, and this kind of round ready to fire, or none.
+    pub(super) fn reloaded(self, magazine: Option<Magazine>, chamber: Option<u8>) -> Self {
+        let now = self.ready();
+        let mut loaded = self.holding(magazine);
+        if now != chamber {
+            loaded.chambered = chamber.is_some();
+            loaded.cleared = chamber.is_none();
+            loaded.spent = self.spent && chamber.is_none();
+            loaded.round = chamber.unwrap_or(self.round);
+        }
+        loaded
+    }
+
+    /// The kind of round that is ready to fire.
+    pub fn ready(&self) -> Option<u8> {
+        self.chambered.then_some(self.round)
     }
 
     fn rounds(&self) -> u8 {
@@ -572,16 +613,17 @@ impl Hands {
                     }
                     let inside = self.inside();
                     inside.last = shell;
+                    inside.cleared = false;
                     if let Some(magazine) = &mut inside.magazine {
-                        let place = usize::from(magazine.rounds).min(TUBE - 1);
-                        inside.under[place] = shell.saturating_add(1);
-                        magazine.rounds += 1;
+                        magazine.push(shell);
                     }
                 }
                 self.next(weapon).ok()
             }
             Stage::SlideForward | Stage::Pump => {
-                self.inside().chamber();
+                if !self.inside().chambered {
+                    self.inside().chamber();
+                }
                 None
             }
             Stage::Cant => {
@@ -707,7 +749,10 @@ impl Hands {
             return;
         }
         let inside = *self.inside();
-        let stage = if weapon.is_worked() && !inside.chambered && inside.rounds() > 0 {
+        // What was cleared on purpose stays so until something is wanted of the gun.
+        let is_wanted = !inside.cleared || self.waiting || self.tapped;
+        let is_open = weapon.is_worked() && !inside.chambered && is_wanted;
+        let stage = if is_open && inside.rounds() > 0 {
             Some(Stage::Pump)
         } else if std::mem::take(&mut self.wound_up) {
             Some(Stage::Strike)
@@ -834,7 +879,7 @@ wire!(struct Doing { stage, done, takes });
 #[cfg(test)]
 mod tests {
     use super::super::range::*;
-    use super::super::{Fullness, Loadout, Magazines, Magnifier, Weapon};
+    use super::super::{Fullness, Loadout, Magazines, Magnifier, Mixed, Weapon};
     use super::*;
     use crate::player::{Canted, Fold};
 
@@ -1836,6 +1881,20 @@ mod tests {
         assert_eq!(range.hands.shells(1), 2);
     }
 
+    /// Two of one kind and one of the other, from the bottom up, and with ten in it.
+    #[test]
+    fn every_shot_is_the_round_that_was_in_the_chamber() {
+        let kinds = [0, 0, 3].into_iter().cycle().take(10);
+        let magazine = PISTOL.magazine.filled(kinds);
+        let mut loaded = Loaded::with(magazine);
+        let mut kinds = Vec::new();
+        while loaded.chambered {
+            kinds.push(loaded.round);
+            loaded.chamber();
+        }
+        assert_eq!(kinds, [0, 3, 0, 0, 3, 0, 0, 3, 0, 0]);
+    }
+
     /// The same gun with another tube under it.
     fn holding(holds: u8) -> Weapon {
         Weapon {
@@ -1853,7 +1912,10 @@ mod tests {
         let mut range = Range::with([long, PISTOL], &[]);
         range.hands.shells = std::array::from_fn(|kind| if kind == 1 { 9 } else { 0 });
         // Three usual ones are left in it, and four slugs go in on top.
-        range.hands.loaded[0].magazine = Some(PUMP.magazine);
+        range.hands.loaded[0].magazine = Some(Magazine {
+            holds: 8,
+            ..PUMP.magazine
+        });
         range.tap();
         range.go(NOTHING, 60);
         range.go(OTHER, 1);
@@ -1865,7 +1927,7 @@ mod tests {
         assert_eq!((tube.holds, tube.rounds), (5, 5));
         let (shorter, out) = loaded.in_tube_of(&holding(2));
         assert_eq!(out, [1, 1, 1, 1, 0]);
-        assert_eq!(shorter.under, [0; TUBE], "nothing is left of those");
+        assert_eq!(shorter.magazine.unwrap().filled([0, 0]).kinds().count(), 2);
         // A longer one has room for more, and nothing in it yet.
         let (longer, out) = short.in_tube_of(&long);
         assert!(out.is_empty());
@@ -1912,6 +1974,7 @@ mod tests {
                 holds: 0,
                 rounds: 0,
                 round: 7,
+                mixed: Mixed::NONE,
                 change: 100,
                 raise: 100,
                 id: None,

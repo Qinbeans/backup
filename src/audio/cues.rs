@@ -610,6 +610,7 @@ impl Heard {
                 | Event::PortalCloses
                 | Event::PortalClosed
                 | Event::Treated
+                | Event::Traced { .. }
                 | Event::Escaped => {}
                 Event::Jumped
                 | Event::Bumped { .. }

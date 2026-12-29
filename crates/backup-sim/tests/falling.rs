@@ -61,6 +61,8 @@ fn enemy(hits: Option<u8>) -> Kind {
             noise: 0,
             is_muffled: false,
             limbs: Attack::LIMBS,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },

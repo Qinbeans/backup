@@ -1,5 +1,5 @@
 use anyhow::Result;
-use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot};
+use backup_sim::stash::{Grid, Id, Item, Place, Refusal, Size, Slot};
 use beam::{Color, Manager, Scene};
 
 use super::card::Card;
@@ -36,6 +36,9 @@ pub const SAID: (f32, f32) = (14.0, 222.0);
 /// right edge and the top.
 const LARGE: f32 = 2.0;
 const IN_LOUNGE: [(f32, f32); 2] = [(148.0, 100.0), (148.0, 160.0)];
+
+/// No more kinds of rounds than this are shown on a tile, one under the other.
+const STRIPES: usize = 5;
 
 /// Around the number on a magazine.
 const SHADE: Color = Color::new(0, 0, 0, 90);
@@ -317,7 +320,7 @@ impl View {
                     "",
                     if count > 0 { color } else { METAL },
                 );
-                let is_magazine = work::is_magazine(id, &locker.stash, &locker.catalogue);
+                let is_magazine = work::can_be_filled(id, &locker.stash, &locker.catalogue);
                 if !away {
                     // A magazine on one tile takes no other tile when it is turned, and is easier to
                     // tell upright.
@@ -330,12 +333,16 @@ impl View {
                 } else {
                     self.write_count(area, count, (count, most), away);
                 }
+                self.write_mix(area, locker, &packed.item);
             } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", behind(locker, id));
             } else {
                 let part = if away { 3 } else { 1 };
                 let color = looks.color.map(|c| c / part);
                 thing(&mut self.boxes, area, label(looks, area), color);
+            }
+            if locker.catalogue.has_tube(&packed.item) && !locker.unknown.contains(&id) {
+                self.write_mix(area, locker, &packed.item);
             }
             let magazine = locker.stash.magazine_in(id, &locker.catalogue);
             if let Some((_, item)) = magazine.filter(|_| !away && !locker.unknown.contains(&id)) {
@@ -460,6 +467,26 @@ impl View {
         };
         self.numbers.fill(gone, REFUSED);
         self.numbers.fill(Area { wide, ..gone }, LIGHT);
+    }
+
+    /// The colours of the rounds in something, the next one on top, if they are not all the same.
+    fn write_mix(&mut self, area: Area, locker: &Locker, item: &Item) {
+        let layers = locker.catalogue.layers(item);
+        let first = layers.first().map(|(kind, _)| kind);
+        if layers.iter().all(|(kind, _)| Some(kind) == first) {
+            return;
+        }
+        let inside = grown(area, -1.0);
+        for (row, (kind, _)) in layers.iter().rev().take(STRIPES).enumerate() {
+            let stripe = Area {
+                y: inside.y + row as f32 * 2.0,
+                wide: 3.0,
+                high: 2.0,
+                ..inside
+            };
+            let [r, g, b] = looks(kind).color;
+            self.numbers.fill(stripe, Color::rgb(r, g, b));
+        }
     }
 
     /// The places of the plates in what carries them. Those are drawn like any other thing.
@@ -646,7 +673,9 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),
             Refusal::Full => "It is full".into(),
-            Refusal::OtherRounds => "Other rounds are in it: unload it first".into(),
+            Refusal::OtherRounds => "Other calibre: unload it first".into(),
+            Refusal::Empty => "There is nothing in it".into(),
+            Refusal::Chambered => "There is one in the chamber already".into(),
             Refusal::NothingToBeOn => "What it goes on is missing".into(),
             Refusal::NotTogether => "Something on it cannot be with that".into(),
             Refusal::HoldsOther => "Something on it is for another calibre".into(),

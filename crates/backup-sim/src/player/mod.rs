@@ -25,8 +25,8 @@ use crate::wire::{rounded, wire};
 pub use hands::room;
 pub use hands::{
     APART, Again, Begins, Canted, Doing, Fold, Fullness, HEARD, Hands, KINDS, Loaded, Loading,
-    Loadout, Magazine, Magazines, Magnifier, Mode, NEAREST, POSITIONS, ROUNDS, Recoil, Round,
-    SETTLES, Stage, TUBE, Weapon,
+    Loadout, MOST, Magazine, Magazines, Magnifier, Mixed, Mode, NEAREST, POSITIONS, ROUNDS, Recoil,
+    Round, SETTLES, Stage, TUBE, Weapon,
 };
 pub(crate) use hands::{Shot, Strike};
 pub use leaning::Leaning;

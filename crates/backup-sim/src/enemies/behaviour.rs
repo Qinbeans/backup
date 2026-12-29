@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Night, Whom};
+use super::{Attack, Enemy, Foe, Friends, Load, Night, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
@@ -258,12 +258,19 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
+                        // It takes no longer for that, and never runs out.
+                        if self.left == 0 {
+                            self.left = self.kind.attack.holds;
+                        }
+                        self.left = self.left.saturating_sub(1);
+                        let tracer = self.load().filter(|load| load.glows);
+                        let tracer = tracer.map(|load| load.round);
                         self.fired += 1;
                         self.since_shot = 0;
                         if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
-                        return self.shoot(around, whom, &mut rng, events);
+                        return self.shoot(around, whom, tracer, &mut rng, events);
                     }
                 } else if self.since >= self.kind.attack.wind_up {
                     events.push(did(Did::Swung));
@@ -372,9 +379,15 @@ impl Enemy {
         &self,
         around: &mut Around,
         whom: &Whom,
+        tracer: Option<u8>,
         rng: &mut Rng,
         events: &mut Events,
     ) -> Option<Blow> {
+        let trace = |events: &mut Events, from, to| {
+            if let Some(round) = tracer {
+                events.push(Event::Traced { round, from, to });
+            }
+        };
         let from = self.muzzle();
         let to = whom.chest - from;
         let mut chance = self.good(to.length(), whom);
@@ -384,6 +397,7 @@ impl Enemy {
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             let is_caught = (around.friends).is_in_the_way(self, whom, from, to);
+            trace(events, from, whom.chest);
             if is_caught {
                 return None;
             }
@@ -395,7 +409,8 @@ impl Enemy {
             ahead,
             near: 1.0,
         };
-        self.miss(around, whom, stray, rng, events);
+        let to = self.miss(around, whom, stray, rng, events);
+        trace(events, from, to);
         None
     }
 
@@ -415,6 +430,32 @@ impl Enemy {
         chance
     }
 
+    /// How many rounds there are in its gun.
+    pub fn left(&self) -> u8 {
+        match self.kind.stalks {
+            Some(_) => self.stalk.left(),
+            None => self.left,
+        }
+    }
+
+    /// The round that it fired last, if it is said which that was.
+    pub(super) fn load(&self) -> Option<Load> {
+        self.kind.attack.load(self.left())
+    }
+
+    /// The damage that its last shot does, and what armour that gets through.
+    pub(super) fn harm(&self) -> (u16, u8) {
+        let Attack {
+            damage,
+            penetration,
+            ..
+        } = self.kind.attack;
+        let load = self.load();
+        load.map_or((damage, penetration), |load| {
+            (load.damage, load.penetration)
+        })
+    }
+
     /// What a shot does that hits.
     pub(super) fn wound(&self, rng: &mut Rng) -> Blow {
         Blow {
@@ -425,13 +466,13 @@ impl Enemy {
                 _ => Region::Legs,
             },
             chance: rng.below(100),
-            damage: self.kind.attack.damage,
-            penetration: self.kind.attack.penetration,
+            damage: self.harm().0,
+            penetration: self.harm().1,
             how: Harm::Shot,
         }
     }
 
-    /// A shot goes past the shoulder, or over the head.
+    /// A shot goes past the shoulder, or over the head. Returns where to.
     pub(super) fn miss(
         &self,
         around: &mut Around,
@@ -439,7 +480,7 @@ impl Enemy {
         stray: Stray,
         rng: &mut Rng,
         events: &mut Events,
-    ) {
+    ) -> Vec3 {
         let Stray { from, ahead, near } = stray;
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
@@ -457,6 +498,7 @@ impl Enemy {
         if !is_caught && hit.block.is_solid() {
             events.push(Event::Struck { hit });
         }
+        hit.at
     }
 
     /// Of a dead one it does not matter.

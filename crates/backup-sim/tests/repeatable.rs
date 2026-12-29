@@ -3,7 +3,7 @@
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
-    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Round, Stage, Weapon,
+    Loading, Loadout, Magazine, Magazines, Mixed, Mode, Posture, Recoil, Round, Stage, Weapon,
 };
 use backup_sim::protocol::{Command, Event, Pace};
 use backup_sim::raid::Raid;
@@ -19,6 +19,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
+    mixed: Mixed::NONE,
     change: 100,
     raise: 100,
     id: None,
@@ -35,6 +36,7 @@ const BALL: Round = Round {
     noise: 36,
     muffled: false,
     slows: 1_300,
+    traces: [0; 2],
 };
 
 /// One that takes magazines, and one that takes shells.
@@ -57,7 +59,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        rounds: [Some(BALL), None, None, None],
+        rounds: [Some(BALL), None, None, None, None],
         check: 60,
         settings: 2,
         ranges: 1,
@@ -96,6 +98,7 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
+            mixed: Mixed::NONE,
             change: 100,
             raise: 100,
             id: None,
@@ -108,6 +111,7 @@ fn loadout() -> Loadout {
                 pattern: [300; 2],
                 ..BALL
             }),
+            None,
             None,
             None,
             None,

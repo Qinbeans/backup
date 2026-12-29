@@ -593,6 +593,7 @@ impl Live {
             own.player.position += course.off;
         }
         course.ahead.show_hits(&mut now, at);
+        course.ahead.show_shots(&mut now);
         // Steps are counted here, and never go back.
         now.step = self.now;
         self.raid.show(&now);

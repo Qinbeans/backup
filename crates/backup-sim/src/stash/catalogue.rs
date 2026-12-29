@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{Terms, Worn};
+use super::{Layers, Terms, Worn};
 
 /// Tiles across and down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,6 +50,8 @@ pub struct Kind {
     pub holds: Option<Size>,
     /// The kinds that feed it, for a weapon: of every calibre that it can have.
     pub fed_by: Vec<String>,
+    /// How many shells go into the tube of a gun as it comes, or how many more with this part on it.
+    pub shells: u16,
     /// The calibre that a weapon has, or that a part gives to the weapon it is on.
     pub calibre: Option<String>,
     /// The only calibres of a weapon that it can be on. Without any it goes on all. Of a
@@ -65,7 +67,7 @@ pub enum Rounds {
     Loose { most: u16 },
     Magazine {
         holds: u16,
-        /// The kind of loose ones that is in it.
+        /// The kind of loose ones that is in it, or at the bottom if there are others above.
         of: String,
         /// The same for all kinds that are the same magazine, with other rounds in it.
         family: String,
@@ -116,12 +118,17 @@ impl Mount {
 }
 
 /// One thing somebody owns.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     pub kind: String,
-    /// How many rounds it is or holds, or how much it can still take if it is armour. 0 for
-    /// what has nothing to do with either.
+    /// How many rounds it is or holds, or how much it can still take if it is armour. For a gun with a
+    /// tube, how many shells are in that. 0 for what has nothing to do with either.
     pub count: u16,
+    /// What is in a tube, or in a magazine that has more than one kind in it: from the bottom up, and
+    /// `count` in all. The last is the first that comes out.
+    pub layers: Layers,
+    /// The kind of loose round that is ready to fire in a gun.
+    pub chamber: Option<String>,
     /// How many positions the selector and the sight of a gun were turned on, and 1 if its stock is
     /// set the other way than it comes. It keeps that from one raid to the next.
     pub dials: [u8; 3],
@@ -156,10 +163,16 @@ impl Catalogue {
         let known = self.0.get(kind);
         let rounds = known.and_then(|kind| kind.rounds.as_ref());
         let lasts = known.and_then(|kind| kind.lasts);
+        let shells = known.map(|kind| (kind.shells, kind.fed_by.first()));
+        let shells = shells.filter(|(shells, _)| *shells > 0);
+        let layers = shells.and_then(|(shells, usual)| Some((usual?.clone(), shells)));
+        let layers: Layers = layers.into_iter().collect();
+        let shells = layers.first().map(|(_, shells)| *shells);
         Item {
             kind: kind.into(),
-            count: rounds.map(Rounds::most).or(lasts).unwrap_or(0),
-            dials: [0; 3],
+            count: rounds.map(Rounds::most).or(lasts).or(shells).unwrap_or(0),
+            layers,
+            ..Item::default()
         }
     }
 
@@ -179,15 +192,27 @@ impl Catalogue {
             return 0;
         };
         let (empty, most) = match &kind.rounds {
-            None => return kind.grams,
             Some(Rounds::Loose { most }) => (0, *most),
-            Some(Rounds::Magazine { holds, empty, .. }) => (*empty, *holds),
+            Some(Rounds::Magazine { holds, empty, .. }) if item.layers.is_empty() => {
+                (*empty, *holds)
+            }
+            other => {
+                let own = match other {
+                    Some(Rounds::Magazine { empty, .. }) => *empty,
+                    _ => kind.grams,
+                };
+                let each = self.loose_in(item);
+                return each.fold(own, |all, (loose, count)| {
+                    let most = loose.rounds.as_ref().map_or(1, Rounds::most).max(1);
+                    all + loose.grams * u32::from(count) / u32::from(most)
+                });
+            }
         };
         let full = kind.grams.saturating_sub(empty);
         empty + full * u32::from(item.count) / u32::from(most.max(1))
     }
 
-    /// The kind that a magazine of this family is with these rounds in it.
+    /// The kind that a magazine of this family is with these rounds at the bottom.
     pub(super) fn magazine(&self, wanted: &str, with: &str) -> Option<&str> {
         let mut kinds = self.0.iter();
         let found = kinds.find(|(_, kind)| {

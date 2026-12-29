@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use backup_sim::player;
+use backup_sim::player::{self, MOST, Mixed};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -63,6 +63,10 @@ impl Magazine {
         let has_any = !magazine.calibres.is_empty();
         ensure!(has_any, "{shown}: calibres has to name at least one");
         ensure!(magazine.holds > 0, "{shown}: holds has to be more than 0");
+        ensure!(
+            usize::from(magazine.holds) <= MOST,
+            "{shown}: holds is over {MOST}"
+        );
         let Handled {
             magazine_ms,
             raise_ms,
@@ -90,6 +94,7 @@ impl Magazine {
             holds: self.holds,
             rounds: self.holds,
             round: super::number("ammo", round)?,
+            mixed: Mixed::NONE,
             change: percent(self.changes.magazine_ms),
             raise: percent(self.changes.raise_ms),
             id: None,

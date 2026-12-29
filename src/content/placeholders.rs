@@ -15,11 +15,12 @@ mod rifles;
 mod rounds;
 mod scopes;
 mod shotguns;
+mod tracers;
 mod versions;
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
 };
@@ -1413,6 +1414,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         rounds::THINGS,
         quiet::THINGS,
         shotguns::THINGS,
+        tracers::THINGS,
         scopes::THINGS,
         versions::THINGS,
         papers::THINGS,
@@ -1637,6 +1639,7 @@ pub fn catalogue() -> Result<Catalogue> {
             worn: thing.worn,
             holds: thing.holds,
             fed_by: feeds(thing).into_iter().map(Into::into).collect(),
+            shells: tube(thing)?,
             calibre,
             suits: suits(thing)?,
             mounts,
@@ -1662,6 +1665,12 @@ fn flipped(gun: &Thing, mounts: &[Mount]) -> Result<Option<Size>> {
 pub fn usual_magazine(gun: &str) -> Option<&'static str> {
     let first = thing(gun)?.fed_by.first()?;
     matches!(loads(first), Some(Loads::Magazine(..))).then_some(first)
+}
+
+/// The shells that a gun with a tube comes with.
+pub fn usual_shell(gun: &str) -> Option<&'static str> {
+    let first = thing(gun)?.fed_by.first()?;
+    matches!(loads(first), Some(Loads::Rounds(_))).then_some(first)
 }
 
 /// What everybody starts with, and gets again when there is nothing left: a pistol, loaded, a
@@ -1827,6 +1836,26 @@ pub fn night(folder: &str) -> Option<pack::Night> {
 /// What guns are loaded with, if that is what it is.
 pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads
+}
+
+/// The number that the rules know loose rounds of this kind by.
+pub fn round(kind: &str) -> Result<u8> {
+    let Some(Loads::Rounds(round)) = loads(kind) else {
+        bail!("{kind} is no loose round");
+    };
+    pack::number("ammo", round)
+}
+
+/// How many shells go into the tube of a gun as it comes, or how many more with this part on it.
+pub fn shells(kind: &str) -> Result<u16> {
+    thing(kind).map_or(Ok(0), tube)
+}
+
+fn tube(thing: &Thing) -> Result<u16> {
+    Ok(match weapon(thing)? {
+        Some(weapon) => weapon.tube.map_or(0, |tube| tube.holds.into()),
+        None => part(thing)?.map_or(0, |part| part.more_shells.into()),
+    })
 }
 
 /// The kinds that guns are loaded with, and what each is.

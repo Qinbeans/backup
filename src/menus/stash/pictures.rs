@@ -51,7 +51,9 @@ impl Shown {
     /// Of a thing in the stash, if it has been modelled.
     pub fn of(id: Id, locker: &Locker) -> Option<Self> {
         let item = &locker.stash.get(id)?.item;
-        Self::stills(&item.kind, item.count).or_else(|| {
+        // Of the rounds in it one sees the one that comes next.
+        let top = item.layers.last().map(|(kind, _)| kind.as_str());
+        Self::stills(&item.kind, top, item.count).or_else(|| {
             let (stash, catalogue) = (&locker.stash, &locker.catalogue);
             let inside = stash.magazine_in(id, catalogue);
             let inside = inside.and_then(|(_, item)| placeholders::looks(&item.kind).model);
@@ -62,7 +64,7 @@ impl Shown {
     /// Of one as it is bought.
     pub fn new_of(kind: &str) -> Option<Self> {
         // All that matters of the rounds in a new one is that there are some.
-        Self::stills(kind, 1).or_else(|| {
+        Self::stills(kind, None, 1).or_else(|| {
             let folder = placeholders::looks(kind).model?;
             let with = placeholders::comes_with(kind).unwrap_or_default();
             let is_gun = placeholders::is_gun(kind);
@@ -87,10 +89,14 @@ impl Shown {
     }
 
     /// Of magazines and loose rounds, which have still pictures.
-    fn stills(kind: &str, count: u16) -> Option<Self> {
+    fn stills(kind: &str, top: Option<&str>, count: u16) -> Option<Self> {
         let folder = |kind: &str, id: &str| Some(format!("{kind}/{}", id.strip_prefix("core:")?));
         match placeholders::loads(kind)? {
             Loads::Magazine(magazine, round) => {
+                let round = match top.and_then(placeholders::loads) {
+                    Some(Loads::Rounds(top)) => top,
+                    _ => round,
+                };
                 let round = folder("ammo", round).filter(|_| count > 0);
                 Some(Self::Still(folder("magazines", magazine)?, round))
             }

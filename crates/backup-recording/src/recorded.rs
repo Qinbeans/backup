@@ -194,12 +194,15 @@ impl Recorded {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     ) {
-        self.raid.restock(magazines.iter().copied(), shells, inside);
+        let carried = magazines.iter().copied();
+        self.raid.restock(carried, shells, inside, chambers);
         self.note(&Call::Restock {
             magazines,
             shells,
             inside,
+            chambers,
         });
     }
 

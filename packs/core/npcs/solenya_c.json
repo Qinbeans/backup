@@ -15,8 +15,8 @@
   "equipped": {"item": "core:k74u", "loot": 65},
   "inventory": [
     {"item": "core:5_45x39", "loot": 70, "count": [10, 30]},
-    {"item": "core:k74_magazine", "loot": 100},
-    {"item": "core:k74_magazine", "loot": 50},
+    {"item": "core:k74_magazine", "pattern": ["core:5_45x39", "core:5_45x39", "core:5_45x39_tracer"], "loot": 100},
+    {"item": "core:k74_magazine", "pattern": ["core:5_45x39", "core:5_45x39", "core:5_45x39_tracer"], "loot": 50},
     {"item": "core:medkit", "loot": 60},
     {"item": "core:bandage", "loot": 80},
     {"item": "core:cordless_drill", "loot": 12},

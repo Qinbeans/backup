@@ -6,15 +6,14 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, bail};
 use backup_sim::health::Health;
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Slot, Stash, put_on};
 use serde::{Deserialize, Serialize};
 
-use super::inside::{Inside, Insides};
 use crate::content::pack::{Carried, Container, Npc, SIDES};
 use crate::content::placeholders;
 use crate::storage::keeping::ROOM;
 
-/// How full the gun of somebody dead is, at least, in percent.
+/// How full a gun is at least that nobody had in their hands, in percent.
 const LEFT_IN: u64 = 30;
 
 /// Whose things are in front of a player.
@@ -50,6 +49,8 @@ struct Has<'a> {
     loot: Vec<&'a Carried>,
     all: Vec<&'a Carried>,
     of: Option<(&'a Npc, &'a Health)>,
+    /// The rounds that are left in its gun.
+    left: u8,
     chance: u64,
 }
 
@@ -75,19 +76,20 @@ impl Pile {
     /// A body that has not been searched yet. Broken armour is not worth finding.
     pub fn body(
         npc: &Npc,
-        health: &Health,
+        (health, left): (&Health, u8),
         chance: u64,
         next: Id,
-        (insides, catalogue): (&mut Insides, &Catalogue),
+        catalogue: &Catalogue,
     ) -> Result<Self> {
         let has = Has {
             loot: npc.loot(chance).collect(),
             all: npc.things().collect(),
             of: Some((npc, health)),
+            left,
             chance,
         };
         let mut pile = Self::empty("On the body", next);
-        pile.fill(&has, insides, catalogue)?;
+        pile.fill(&has, catalogue)?;
         Ok(pile)
     }
 
@@ -96,27 +98,35 @@ impl Pile {
         one: &Container,
         chance: u64,
         next: Id,
-        (insides, catalogue): (&mut Insides, &Catalogue),
+        catalogue: &Catalogue,
     ) -> Result<Self> {
         let has = Has {
             loot: one.loot(chance).collect(),
             all: one.things.iter().collect(),
             of: None,
+            left: 0,
             chance,
         };
         let mut pile = Self::empty(&one.says, next);
-        pile.fill(&has, insides, catalogue)?;
+        pile.fill(&has, catalogue)?;
         Ok(pile)
     }
 
-    fn fill(&mut self, has: &Has, insides: &mut Insides, catalogue: &Catalogue) -> Result<()> {
+    fn fill(&mut self, has: &Has, catalogue: &Catalogue) -> Result<()> {
         let Has {
             loot,
             all,
             of,
+            left,
             chance,
         } = has;
         let (of, chance) = (*of, *chance);
+        let percent = LEFT_IN + chance % (101 - LEFT_IN);
+        // Of the gun in its hands it is known, and any other is as full as chance has it.
+        let in_gun = |thing: &Carried, holds: u16| match of {
+            Some((npc, _)) if npc.holds(thing) => holds.min((*left).into()),
+            _ => (u64::from(holds) * percent / 100) as u16,
+        };
         let covers = of.map_or_else(|| Ok(Vec::new()), |(npc, _)| npc.covers())?;
         let loot = loot
             .iter()
@@ -140,9 +150,15 @@ impl Pile {
             let mut item = catalogue.new_item(kind);
             if catalogue.lasts(&item).is_some() {
                 item.count = covered.unwrap_or(thing.left(item.count));
-            } else if item.count > 0 {
+            } else if catalogue.most(&item).is_some() {
                 let chance = chance ^ u64::from(self.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
+                // Spare ones are loaded like the one in the gun.
+                let same =
+                    |other: &&&Carried| other.item == thing.item && !other.pattern.is_empty();
+                let own = Some(thing).filter(|own| !own.pattern.is_empty());
+                let own = own.or(all.iter().find(same).copied());
+                item = mixed(item, own.map_or(&[], |own| &own.pattern), catalogue)?;
             }
             let id = match self.things.add_anywhere(&item, Grid::Stash, catalogue) {
                 Ok(id) => id,
@@ -176,27 +192,44 @@ impl Pile {
                 // Of the same kind as the others that they had, if they had any.
                 let mut own = all.iter().filter_map(|thing| {
                     let kind = placeholders::kind(&thing.item).ok()?;
-                    fed_by.contains(&kind).then_some(kind)
+                    fed_by.contains(&kind).then_some((kind, &thing.pattern[..]))
                 });
-                let first = fed_by.first().copied();
-                let kind = own.next().or(first).context("nothing feeds it")?;
-                let percent = LEFT_IN + chance % (101 - LEFT_IN);
+                let first = fed_by.first().map(|first| (*first, &[][..]));
+                let (kind, pattern) = own.next().or(first).context("nothing feeds it")?;
                 let full = catalogue.new_item(kind);
-                let left = u64::from(full.count) * percent / 100;
                 let magazine = Item {
-                    count: left as u16,
+                    count: in_gun(thing, full.count),
                     ..full
                 };
+                let magazine = mixed(magazine, pattern, catalogue)?;
                 self.things.set_magazine(id, Some(magazine), catalogue);
             } else if placeholders::weapons().any(|gun| gun == kind) {
-                let percent = LEFT_IN + chance % (101 - LEFT_IN);
-                insides.insert(id, Inside::Percent(percent as u8));
+                let holds = self.things.tube(id, catalogue).unwrap_or(0);
+                let usual = *fed_by.first().context("nothing feeds it")?;
+                let gun = catalogue.filled(&item, vec![(usual.into(), in_gun(thing, holds))]);
+                let gun = mixed(gun.context("it has no tube")?, &thing.pattern, catalogue)?;
+                self.things.set_loaded(id, gun);
             }
+            self.things.make_ready(id, catalogue);
             self.unknown.insert(id);
             self.seen.extend(part.map(|part| (id, part.to_owned())));
         }
         Ok(())
     }
+}
+
+/// A magazine with these loose rounds in it, from the bottom up and over again, or as it is without
+/// any.
+fn mixed(item: Item, pattern: &[String], catalogue: &Catalogue) -> Result<Item> {
+    let mut layers = Layers::new();
+    for round in pattern.iter().cycle().take(item.count.into()) {
+        put_on(&mut layers, placeholders::kind(round)?, 1);
+    }
+    if layers.is_empty() {
+        return Ok(item);
+    }
+    let mixed = catalogue.filled(&item, layers);
+    mixed.with_context(|| format!("{}: its pattern does not go in", item.kind))
 }
 
 #[cfg(test)]
@@ -216,8 +249,7 @@ mod tests {
 
     fn body(npc: &Npc, health: &Health, chance: u64) -> Pile {
         let catalogue = placeholders::catalogue().unwrap();
-        let all = (&mut Insides::new(), &catalogue);
-        Pile::body(npc, health, chance, 1, all).unwrap()
+        Pile::body(npc, (health, 12), chance, 1, &catalogue).unwrap()
     }
 
     fn kinds(pile: &Pile) -> Vec<(String, u16)> {
@@ -309,8 +341,7 @@ mod tests {
         for id in ["car", "van", "lorry"] {
             let one = Container::load(id).unwrap();
             let filled = |chance| {
-                let all = (&mut Insides::new(), &catalogue);
-                let pile = Pile::container(&one, chance, 1, all).unwrap();
+                let pile = Pile::container(&one, chance, 1, &catalogue).unwrap();
                 assert!(pile.seen.is_empty(), "it has no model that shows it");
                 kinds(&pile)
             };
@@ -323,10 +354,11 @@ mod tests {
                 loot: things.clone(),
                 all: things,
                 of: None,
+                left: 0,
                 chance: 1,
             };
             let mut pile = Pile::empty("", 1);
-            pile.fill(&has, &mut Insides::new(), &catalogue).unwrap();
+            pile.fill(&has, &catalogue).unwrap();
             assert!(kinds(&pile).len() > 8, "{id}");
         }
     }
@@ -340,6 +372,23 @@ mod tests {
         assert!(all.iter().all(|there| !there.is_empty()));
         // The first with a number has what it always had.
         assert_eq!(Npc::chance((3, 0), 7), 7 ^ 3 << 32);
+    }
+
+    /// It fired the last ones, and the others are there in the same order.
+    #[test]
+    fn what_a_hunter_did_not_fire_is_in_the_gun() {
+        let npc = Npc::load("hunter").unwrap().with_everything();
+        let there = body(&npc, &holds(9, 9), 0);
+        let catalogue = placeholders::catalogue().unwrap();
+        let gun = has(&there, "mk4").unwrap();
+        let chamber = there.things.get(gun).unwrap().item.chamber.clone();
+        assert_eq!(chamber.as_deref(), Some("placeholder:5_56_tracer"));
+        let (_, magazine) = there.things.magazine_in(gun, &catalogue).unwrap();
+        assert_eq!(magazine.count, 11, "and one is ready to fire");
+        let layers = catalogue.layers(magazine);
+        let third = [("placeholder:5_56", 2), ("placeholder:5_56_tracer", 1)];
+        let third = third.map(|(kind, many)| (kind.to_owned(), many));
+        assert_eq!(layers, vec![third; 4].concat()[..7]);
     }
 
     #[test]
