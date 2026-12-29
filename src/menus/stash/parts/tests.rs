@@ -1,5 +1,6 @@
 use backup_sim::stash::{Grid, Place, Slot};
 
+use super::super::context::Choice;
 use super::super::drag::Drag;
 use super::super::layout;
 use super::*;
@@ -324,6 +325,8 @@ fn a_right_click_on_a_part_asks_what_to_do_with_it() {
     let context = drag.context.as_ref().unwrap();
     let is_unload = |(choice, _): &(Choice, String)| *choice == Choice::Unload;
     assert!(context.choices.iter().any(is_unload));
+    let fits = |(choice, _): &(Choice, String)| matches!(choice, Choice::Fit(_));
+    assert!(!context.choices.iter().any(fits), "the window does that");
     // With shift it comes off at once.
     drag.close();
     let quick = |input: &mut Input| (input.pointer, input.click, input.quick) = (at, true, true);
@@ -404,7 +407,6 @@ fn what_is_there_comes_first_then_what_is_owned_then_what_is_sold() {
     let at = places.iter().find(|spot| spot.name == "Sight").unwrap().at;
     let order = |row: &Row| match row.from {
         From::There(_) => 0,
-        From::Act(..) => 1,
         From::Yours(..) => 2,
         From::Trader(..) => 3,
     };
@@ -528,4 +530,52 @@ fn a_long_list_goes_on_with_the_wheel_and_the_bar() {
     let parts = drag.parts.as_ref().unwrap();
     assert_eq!(parts.top, parts.rows.len() - SEEN);
     assert_eq!(parts.row, None, "nothing is chosen by that");
+}
+
+#[test]
+fn a_right_click_on_the_gun_asks_and_a_pull_does_not() {
+    let (mut locker, gun) = with(&[]);
+    let mut drag = looks_at(&mut locker, gun);
+    let room = drag.parts.as_ref().unwrap().room();
+    let at = (room.x + 4.0, room.y + room.high - 4.0);
+    for (moved, asks) in [(0.0, true), (20.0, false)] {
+        drag.context = None;
+        step(&mut drag, &mut locker, |input| {
+            (input.pointer, input.context, input.shoving) = (at, true, true)
+        });
+        assert!(drag.context.is_none(), "not before it is let go");
+        let to = (at.0 + moved, at.1);
+        step(&mut drag, &mut locker, |input| {
+            (input.pointer, input.shoving) = (to, true)
+        });
+        step(&mut drag, &mut locker, |input| input.pointer = to);
+        assert_eq!(drag.context.as_ref().map(|it| it.id), asks.then_some(gun));
+    }
+}
+
+#[test]
+fn magazines_that_are_alike_are_one_row() {
+    let locker = Locker::with_everything().unwrap();
+    let all = &locker.catalogue;
+    let mut guns = locker.stash.things().map(|(id, _)| id);
+    let gun = guns
+        .find(|id| locker.stash.magazine_in(*id, all).is_some())
+        .unwrap();
+    let places = list::places(&locker, gun).unwrap();
+    let at = places
+        .iter()
+        .find(|spot| spot.name == "Magazine")
+        .unwrap()
+        .at;
+    let rows = list::rows(&locker, gun, at, &BTreeSet::new(), true);
+    let mut seen = Vec::new();
+    for row in &rows {
+        if let From::Yours(id, on) = row.from {
+            let item = &locker.stash.get(id).unwrap().item;
+            let what = (row.kind.clone(), on, item.count, all.layers(item));
+            assert!(!seen.contains(&what), "{what:?}");
+            seen.push(what);
+        }
+    }
+    assert!(!seen.is_empty());
 }

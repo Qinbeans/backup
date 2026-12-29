@@ -65,19 +65,23 @@ fn color(tone: Tone) -> Color {
 }
 
 /// What is said behind a part.
-fn note(locker: &Locker, from: &From) -> String {
-    match from {
-        From::There(_) => "now".into(),
+fn note(locker: &Locker, row: &Row) -> String {
+    // Magazines are told apart by that.
+    let rounds = |id: Id| {
+        let item = locker.stash.get(id).map(|packed| &packed.item);
+        let item = item.filter(|item| locker.catalogue.most(item).is_some());
+        item.map_or_else(String::new, |item| item.count.to_string())
+    };
+    let note = match &row.from {
+        From::There(id) => format!("{}  now", rounds(*id)),
         From::Yours(_, Some(on)) => format!("on {on}"),
-        From::Yours(id, None) => {
-            // Magazines are told apart by that.
-            let item = locker.stash.get(*id).map(|packed| &packed.item);
-            let item = item.filter(|item| locker.catalogue.most(item).is_some());
-            item.map_or_else(String::new, |item| item.count.to_string())
-        }
+        From::Yours(id, None) => match (rounds(*id), row.many) {
+            (rounds, many) if many > 1 && !rounds.is_empty() => format!("{rounds}  x{many}"),
+            (rounds, _) => rounds,
+        },
         From::Trader(_, price, _) => format!("buy {price}"),
-        From::Act(..) => String::new(),
-    }
+    };
+    note.trim_start().into()
 }
 
 impl Drawn {
@@ -95,7 +99,7 @@ impl Drawn {
     fn changes(&mut self, locker: &Locker, gun: Id, at: u8, row: &Row) -> Result<&[Change]> {
         let things = locker.stash.things().map(|(_, packed)| packed.item.clone());
         let item = match row.from {
-            From::There(_) | From::Act(..) => None,
+            From::There(_) => None,
             From::Yours(id, _) => locker.stash.get(id).map(|packed| packed.item.clone()),
             From::Trader(..) => Some(locker.catalogue.new_item(&row.kind)),
         };
@@ -251,10 +255,10 @@ impl Drawn {
             let ink = match row.from {
                 _ if is_chosen => CHOSEN,
                 _ if row.why.is_some() => FAINT,
-                From::Trader(..) | From::Act(..) => PLAIN,
+                From::Trader(..) => PLAIN,
                 _ => NAME,
             };
-            let note = note(locker, &row.from);
+            let note = note(locker, row);
             let from = right - note.len() as f32 * LETTER;
             write(&cut(&row.name, from - x - 3.0), x, line.y, ink);
             write(&note, from, line.y, if is_chosen { CHOSEN } else { FAINT });
@@ -263,12 +267,29 @@ impl Drawn {
             self.boxes.fill(area, color);
         }
         let right = end;
-        let Some(row) = parts.chosen() else { return };
+        let first = parts.line(SEEN).y + 2.0;
+        let Some(row) = parts.chosen() else {
+            // What is done with rounds is in the list that a right click opens.
+            let has_magazine = rows.iter().any(|row| match row.from {
+                From::There(id) => {
+                    let there = locker.stash.get(id);
+                    there.is_some_and(|packed| locker.catalogue.most(&packed.item).is_some())
+                }
+                _ => false,
+            });
+            let hint = match parts.name_of(at) {
+                "Magazine" if has_magazine => "Right click it: its rounds",
+                "Magazine" | "Barrel" => "Right click the gun: rounds",
+                _ => return,
+            };
+            write(hint, x, first, FAINT);
+            return;
+        };
         let mut below: Vec<(String, Color)> = Vec::new();
         let wide = right - x;
         if let Some(why) = &row.why {
             below.extend(lines(why, wide).into_iter().map(|line| (line, WORSE)));
-        } else if !matches!(row.from, From::Act(..)) {
+        } else {
             let off = list::comes_off(locker, row, parts.gun, at);
             let off = needs::comes_off(locker, &off).unwrap_or_default();
             below.extend(lines(&off, wide).into_iter().map(|line| (line, WORSE)));
@@ -285,7 +306,6 @@ impl Drawn {
                 below.push(("Changes no number".into(), PLAIN));
             }
         }
-        let first = parts.line(SEEN).y + 2.0;
         for (i, (line, color)) in below.iter().take(LINES).enumerate() {
             write(&cut(line, wide), x, first + i as f32 * ROW, *color);
         }
@@ -294,7 +314,6 @@ impl Drawn {
             From::There(_) => "Again: take it off   F: details".into(),
             From::Yours(..) => "Again: fit it   F: details".into(),
             From::Trader(trader, ..) => format!("{trader} sells it   F: details"),
-            From::Act(..) => "Again: do it".into(),
         };
         write(&foot, x, first + LINES as f32 * ROW, EDGE);
     }

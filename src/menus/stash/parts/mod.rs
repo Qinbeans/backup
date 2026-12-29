@@ -14,7 +14,6 @@ use backup_sim::stash::{Id, Stash};
 pub use draw::Drawn;
 use list::{From, Row};
 
-use super::context::Choice;
 use super::drag::Subject;
 use super::layout::Area;
 use crate::logging::events;
@@ -61,9 +60,7 @@ pub enum Wish {
     Nothing,
     Close,
     Do(Deed),
-    /// What is in the list of a thing.
-    Choose(Choice, Id),
-    /// See that list.
+    /// See the list of what can be done with it.
     Ask(Id),
     /// Take this along with the mouse.
     Pull(Id),
@@ -87,6 +84,8 @@ pub struct Parts {
     corner: (f32, f32),
     /// Where the pointer has hold of its title, from that corner.
     title: Option<(f32, f32)>,
+    /// Where the right button went down on the gun itself, until it is let go.
+    asks: Option<(f32, f32)>,
     /// A part that the pointer went down on, and where.
     pressed: Option<((f32, f32), Id)>,
     /// Whether something is dragged, and so no list is in the way.
@@ -111,6 +110,7 @@ impl Parts {
             pulls_bar: false,
             corner: CORNER.get(),
             title: None,
+            asks: None,
             pressed: None,
             is_dragged_to: false,
             width,
@@ -325,7 +325,7 @@ impl Parts {
     /// Something is dragged, or a list is open that has the mouse and the keys.
     pub fn wait(&mut self, input: &Input, is_dragging: bool, delta: f32) {
         (self.width, self.is_dragged_to) = (input.width, is_dragging);
-        (self.pressed, self.title) = (None, None);
+        (self.pressed, self.title, self.asks) = (None, None, None);
         let nothing = Input {
             pointer: input.pointer,
             width: input.width,
@@ -356,6 +356,15 @@ impl Parts {
                 return Wish::Pull(id);
             }
         }
+        // Pulled with the right button the gun is moved, and a click with it asks.
+        if let Some((from_x, from_y)) = self.asks {
+            if (from_x - x).hypot(from_y - y) > PULL {
+                self.asks = None;
+            } else if !input.shoving {
+                self.asks = None;
+                return Wish::Ask(self.gun);
+            }
+        }
         let is_inside = self.holds(input.pointer);
         let mark = self.place_at(input.pointer).filter(|_| is_inside);
         let part_at = |at| self.places.iter().find(|spot| spot.at == at)?.part;
@@ -376,8 +385,8 @@ impl Parts {
             }
             if let Some(at) = mark {
                 let part = part_at(at);
-                if let Some(id) = part.filter(|_| input.context) {
-                    return Wish::Ask(id);
+                if input.context {
+                    return Wish::Ask(part.unwrap_or(self.gun));
                 }
                 if let Some(id) = part.filter(|_| input.quick) {
                     return Wish::Do(Deed::Across(id));
@@ -389,6 +398,9 @@ impl Parts {
         }
         let room = self.room();
         let is_on_gun = room.holds(input.pointer);
+        if is_inside && is_on_gun && input.context {
+            self.asks = Some(input.pointer);
+        }
         let wheel = if is_on_gun { input.wheel } else { 0.0 };
         self.turning.update(input, room, wheel, delta);
         if self.has_list() && is_inside && !is_on_gun {
@@ -402,7 +414,14 @@ impl Parts {
             self.top = (self.top as i32 + by as i32).clamp(0, last as i32) as usize;
             let mut seen = (0..SEEN).filter(|down| down + self.top < self.rows.len());
             let under = seen.find(|down| self.line(*down).holds(input.pointer));
-            if let Some(row) = under.map(|down| down + self.top).filter(|_| input.click) {
+            let under = under.map(|down| down + self.top);
+            if let Some(row) = under.filter(|_| input.context) {
+                return match self.rows[row].from {
+                    From::There(id) | From::Yours(id, _) => Wish::Ask(id),
+                    From::Trader(..) => Wish::Nothing,
+                };
+            }
+            if let Some(row) = under.filter(|_| input.click) {
                 if self.row == Some(row) {
                     return self.wish();
                 }
@@ -443,9 +462,7 @@ impl Parts {
         }
         if input.details {
             return Wish::Details(match self.chosen().map(|row| &row.from) {
-                Some(From::There(id) | From::Yours(id, _) | From::Act(_, id)) => {
-                    Subject::Thing(*id)
-                }
+                Some(From::There(id) | From::Yours(id, _)) => Subject::Thing(*id),
                 Some(From::Trader(_, _, kind)) => Subject::New(kind),
                 None => Subject::Thing(self.gun),
             });

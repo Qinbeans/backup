@@ -59,6 +59,8 @@ pub enum Choice {
     Chamber(String),
     /// Take the round out of its chamber.
     Clear,
+    /// Show these instead, as there are several kinds.
+    Which(Vec<(Choice, String)>),
     /// Ask whether to get rid of it, as it does not come back.
     Discard,
     /// Get rid of it.
@@ -112,21 +114,28 @@ impl Context {
         }
         if work::can_be_filled(id, stash, catalogue) {
             let rounds = stash.rounds_for(id, fixed, catalogue);
-            let can_mix = rounds.len() > 1;
-            for (kind, count) in rounds {
-                let name = placeholders::looks(&kind).name;
-                add(Choice::Load(kind), &format!("Load {name} ({count})"));
+            let load = |(kind, count): (String, _)| {
+                let words = format!("Load {} ({count})", placeholders::looks(&kind).name);
+                (Choice::Load(kind), words)
+            };
+            let mut loads: Vec<_> = rounds.into_iter().map(load).collect();
+            if loads.len() > 1 {
+                loads.push((Choice::Mix, "Load a mix".into()));
             }
-            if can_mix {
-                add(Choice::Mix, "Load a mix");
+            if let Some((choice, words)) = one_of(loads, "Load  >") {
+                add(choice, &words);
             }
             if packed.item.count > 0 {
                 add(Choice::Unload, "Unload");
             }
         }
-        for (kind, _) in stash.rounds_to_chamber(id, fixed, catalogue) {
-            let name = placeholders::looks(&kind).name;
-            add(Choice::Chamber(kind), &format!("Chamber {name}"));
+        let rounds = stash.rounds_to_chamber(id, fixed, catalogue).into_iter();
+        let chambers = rounds.map(|(kind, _)| {
+            let words = format!("Chamber {}", placeholders::looks(&kind).name);
+            (Choice::Chamber(kind), words)
+        });
+        if let Some((choice, words)) = one_of(chambers.collect(), "Chamber a round  >") {
+            add(choice, &words);
         }
         if packed.item.chamber.is_some() {
             add(Choice::Clear, "Clear the chamber");
@@ -174,10 +183,17 @@ impl Context {
         let takes = |gun| has_place(stash.takes(gun, &packed.item, Some(id), catalogue));
         let guns = guns.filter(|(gun, _)| takes(*gun));
         let on = |gun| matches!(packed.place, Place::Fitted { to, .. } if to == gun);
-        for (gun, host) in guns.filter(|(gun, _)| !on(*gun)).take(GUNS) {
+        let guns: Vec<_> = guns.filter(|(gun, _)| !on(*gun)).take(GUNS).collect();
+        for (gun, host) in guns.iter().copied() {
             let name = placeholders::looks(&host.item.kind).name;
+            let alike = guns.iter().filter(|(_, it)| it.item.kind == host.item.kind);
+            let is_one_of_many = alike.count() > 1;
             let words = match host.place {
                 Place::Worn(_) => format!("Fit to {name}, worn"),
+                Place::Tiles { grid, y, .. } if is_one_of_many => match grid {
+                    Grid::Stash => format!("Fit to {name}, row {}", y + 1),
+                    _ => format!("Fit to {name}, packed"),
+                },
                 _ => format!("Fit to the {name}"),
             };
             add(Choice::Fit(gun), &words);
@@ -229,6 +245,22 @@ impl Context {
         self.choices
             .retain(|(choice, _)| *choice != Choice::Discard);
         self
+    }
+
+    /// Without what the window of `gun` does itself, for something in there.
+    pub fn in_window(mut self, gun: Id) -> Self {
+        let is_gun = self.id == gun;
+        self.choices.retain(|(choice, _)| match choice {
+            Choice::Fit(_) => false,
+            Choice::Inspect => !is_gun,
+            _ => true,
+        });
+        self
+    }
+
+    /// Show these instead, where the list is.
+    pub fn show(&mut self, choices: Vec<(Choice, String)>) {
+        self.choices = choices;
     }
 
     /// Ask once more before something is thrown away.
@@ -322,6 +354,14 @@ impl Context {
     }
 }
 
+/// The only choice, or one that shows all of them.
+fn one_of(mut choices: Vec<(Choice, String)>, words: &str) -> Option<(Choice, String)> {
+    match choices.len() {
+        0 | 1 => choices.pop(),
+        _ => Some((Choice::Which(choices), words.into())),
+    }
+}
+
 /// Where a list this high goes that is opened at `point`, in a picture this wide. If there is no
 /// room below, it goes beside it, so that a second click does not choose whatever comes to lie
 /// there.
@@ -337,14 +377,6 @@ fn beside(point: (f32, f32), width: f32, high: f32) -> (f32, f32) {
 }
 
 impl Choice {
-    /// Whether it is about the rounds in something, and not about where that is.
-    pub fn is_about_rounds(&self) -> bool {
-        matches!(
-            self,
-            Self::Load(_) | Self::Unload | Self::Chamber(_) | Self::Clear
-        )
-    }
-
     /// What it does with a thing, if it does anything.
     pub fn deed(&self, id: Id) -> Option<Deed> {
         let most = u16::MAX;
@@ -358,6 +390,7 @@ impl Choice {
             | Self::Mix
             | Self::More(_)
             | Self::LoadMix(_)
+            | Self::Which(_)
             | Self::Discard => return None,
             Self::Load(kind) => Deed::Load {
                 kind: kind.clone(),

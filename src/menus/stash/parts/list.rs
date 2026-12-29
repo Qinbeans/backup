@@ -6,7 +6,6 @@ use anyhow::Result;
 use backup_sim::stash::{Id, Item, Mount, Place, Refusal};
 use backup_sim::utils::vec3::Vec3;
 
-use super::super::context::{Choice, Context};
 use super::super::inspect::voxel;
 use super::Wish;
 use crate::content::models;
@@ -25,8 +24,6 @@ pub enum From {
     Yours(Id, Option<&'static str>),
     /// This trader sells it for so much, by its kind.
     Trader(&'static str, u32, &'static str),
-    /// Something that can be done with what is there, as in the list of that.
-    Act(Choice, Id),
 }
 
 /// A part that goes to a place.
@@ -35,6 +32,8 @@ pub struct Row {
     pub kind: String,
     pub name: String,
     pub from: From,
+    /// How many of these there are, all alike.
+    pub many: usize,
     /// Why it cannot go there now, in a line.
     pub why: Option<String>,
 }
@@ -48,7 +47,6 @@ impl Row {
                 let place = Place::Fitted { to: gun, at };
                 Wish::Do(Deed::FitAt { id: *id, place })
             }
-            From::Act(choice, id) => Wish::Choose(choice.clone(), *id),
             From::Trader(..) => Wish::Nothing,
         }
     }
@@ -119,7 +117,7 @@ pub fn comes_off(locker: &Locker, row: &Row, gun: Id, at: u8) -> Vec<Id> {
             let place = Place::Fitted { to: gun, at };
             stash.comes_off(id, place, all).unwrap_or_default()
         }
-        From::Trader(..) | From::Act(..) => Vec::new(),
+        From::Trader(..) => Vec::new(),
     }
 }
 
@@ -147,27 +145,9 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             kind: packed.item.kind.clone(),
             name: looks(&packed.item.kind).name.into(),
             from: From::There(id),
+            many: 1,
             why: None,
         });
-    }
-    // Whatever is done with rounds belongs to where they are: in what is there, and in the chamber
-    // and the tube, which are a part of the gun.
-    let there = stash.fitted(gun).find(|(place, ..)| *place == at);
-    let mounts = stash.get(gun).and_then(|packed| all.kind(&packed.item));
-    let mount = mounts.and_then(|kind| kind.mounts.get(usize::from(at)));
-    let is_of_gun = mount.is_some_and(|mount| ["barrel", "magazine"].contains(&&*mount.name));
-    let about = there.map(|(_, id, _)| id).into_iter();
-    for id in about.chain(is_of_gun.then_some(gun)) {
-        let context = Context::new(id, (0.0, 0.0), 0.0, stash, all, fixed, in_raid);
-        let choices = context.into_iter().flat_map(|context| context.choices);
-        for (choice, name) in choices.filter(|(choice, _)| choice.is_about_rounds()) {
-            rows.push(Row {
-                kind: String::new(),
-                name,
-                from: From::Act(choice, id),
-                why: None,
-            });
-        }
     }
     let (fits, others) = fits::owned(locker, gun, at);
     let mut yours = Vec::new();
@@ -183,24 +163,40 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             kind: packed.item.kind.clone(),
             name: looks(&packed.item.kind).name.into(),
             from: From::Yours(id, on),
+            many: 1,
             why: why(locker, gun, at, &packed.item, Some(id)),
         });
     }
+    // Magazines differ by what is in them. All that are alike are one row.
+    let holds = |id: Id| {
+        let item = &stash.get(id)?.item;
+        all.most(item).map(|_| (item.count, all.layers(item)))
+    };
+    let mut each: Vec<Row> = Vec::new();
+    for row in yours {
+        let is_same = |other: &&mut Row| match (&other.from, &row.from) {
+            (From::Yours(a, on), From::Yours(b, also)) => {
+                other.kind == row.kind && on == also && holds(*a) == holds(*b)
+            }
+            _ => false,
+        };
+        match each.iter_mut().find(is_same) {
+            Some(other) => other.many += 1,
+            None => each.push(row),
+        }
+    }
+    // The fullest are wanted first.
+    let full = |row: &Row| match row.from {
+        From::Yours(id, _) => holds(id).map_or(0, |(count, _)| count),
+        _ => 0,
+    };
     // What can go on at once comes first, and what is on nothing before what is on a gun.
     let is_on = |row: &Row| matches!(row.from, From::Yours(_, Some(_)));
-    yours.sort_by_cached_key(|row| (row.why.is_some(), is_on(row), row.name.clone()));
-    // Magazines differ by what is in them. Of all else one of a kind will do.
-    let mut seen = BTreeSet::new();
-    yours.retain(|row| {
-        let From::Yours(id, on) = &row.from else {
-            return true;
-        };
-        let counts = stash
-            .get(*id)
-            .is_some_and(|packed| all.most(&packed.item).is_some());
-        counts || seen.insert((row.kind.clone(), *on))
+    each.sort_by_cached_key(|row| {
+        let empty = std::cmp::Reverse(full(row));
+        (row.why.is_some(), is_on(row), row.name.clone(), empty)
     });
-    rows.extend(yours);
+    rows.extend(each);
     if in_raid {
         return rows;
     }
@@ -217,6 +213,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
                 kind: (*kind).into(),
                 name: looks(kind).name.into(),
                 from: From::Trader(trader.call_sign, price, kind),
+                many: 1,
                 why: why(locker, gun, at, &item, None),
             };
             match sold.iter_mut().find(|other| other.kind == row.kind) {

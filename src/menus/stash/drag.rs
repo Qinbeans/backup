@@ -384,6 +384,12 @@ impl Drag {
             Wish::Ask(id) => {
                 let (at, width) = (input.pointer, input.width);
                 self.context = Context::new(id, at, width, stash, all, &self.fixed, self.in_raid);
+                if let Some(parts) = &mut self.parts {
+                    // The rows may be others once something was done.
+                    parts.done();
+                    let gun = parts.gun;
+                    self.context = self.context.take().map(|context| context.in_window(gun));
+                }
                 if self.to_try {
                     self.context = self.context.take().map(Context::harmless);
                 }
@@ -396,12 +402,6 @@ impl Drag {
                     by: (0, 0),
                     over: None,
                 });
-            }
-            Wish::Choose(choice, id) => {
-                if let Some(parts) = &mut self.parts {
-                    parts.done();
-                }
-                return self.choose(choice, id, stash, all);
             }
             Wish::Do(deed) => {
                 let Some(parts) = &mut self.parts else {
@@ -537,6 +537,7 @@ impl Drag {
             match &choice {
                 Choice::Discard => context.ask_again(),
                 Choice::Mix => context.ask_for_mix(),
+                Choice::Which(choices) => context.show(choices.clone()),
                 Choice::More(kind) => context.add_to_mix(kind),
                 Choice::LoadMix(mix) => {
                     let work = Work::mix(mix, context.id);
@@ -1611,9 +1612,19 @@ mod tests {
             ..Input::default()
         };
         drag.update(&right, &mut locker.stash, &locker.catalogue, 0.1);
+        let has = |(_, says): &(Choice, String)| says.starts_with(words);
+        if !drag.context.as_ref().unwrap().choices.iter().any(has) {
+            // It is one of several kinds.
+            let first = words.split(' ').next().unwrap();
+            let more = if first == "Load" {
+                "Load  >"
+            } else {
+                "Chamber a round  >"
+            };
+            assert!(!click_on(drag, locker, more));
+        }
         let context = drag.context.as_ref().unwrap();
-        let mut rows = context.choices.iter();
-        let row = rows.position(|(_, says)| says.starts_with(words)).unwrap();
+        let row = context.choices.iter().position(has).unwrap();
         let area = context.row(row);
         let click = Input {
             pointer: (area.x + 5.0, area.y + 5.0),
