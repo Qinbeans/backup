@@ -143,7 +143,8 @@ fn however_a_gun_is_put_together_it_can_be_sent() {
             let mut heard = locker.clone();
             heard.stash = there.unwrap_or_else(|why| panic!("{why:#}: {sent:#?}"));
             let mut heard = things(&heard, |_| true);
-            (sent.sort(), heard.sort());
+            sent.sort();
+            heard.sort();
             assert_eq!(sent, heard);
         }
     }
