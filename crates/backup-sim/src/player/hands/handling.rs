@@ -515,7 +515,6 @@ impl Hands {
             return;
         }
         events.push(Event::Handled { stage });
-        let kind = weapon.magazine.kind;
         let next = match stage {
             Stage::MagazineOut => {
                 if let Some(magazine) = self.inside().magazine.take() {
@@ -527,7 +526,8 @@ impl Hands {
                 let last = self.inside().last;
                 let mut magazine = self.magazines.take(|m| weapon.takes(m), last);
                 if let Some(magazine) = &mut magazine {
-                    self.magazines.takes_place(kind, magazine.id.take());
+                    self.magazines.takes_place(*magazine);
+                    magazine.id = None;
                 }
                 let inside = self.inside();
                 inside.magazine = magazine;
@@ -571,9 +571,27 @@ impl Hands {
             | Stage::Strike => None,
         };
         match next {
-            Some(stage) => self.doing = Some(Doing::new(stage, weapon)),
+            Some(stage) => self.doing = Some(self.beginning(stage, weapon)),
             None => self.break_off(),
         }
+    }
+
+    /// The magazine that goes in next, if any helps.
+    pub(super) fn coming(&self, weapon: &Weapon) -> Option<Magazine> {
+        let last = self.loaded[usize::from(self.out)].last;
+        self.magazines.next(|m| weapon.takes(m), last)
+    }
+
+    /// A stage with this weapon. A large magazine takes longer than a small one.
+    fn beginning(&self, stage: Stage, weapon: &Weapon) -> Doing {
+        let doing = Doing::new(stage, weapon);
+        let magazine = match stage {
+            Stage::MagazineOut => self.loaded[usize::from(self.out)].magazine,
+            Stage::MagazineIn => self.coming(weapon),
+            _ => None,
+        };
+        let takes = magazine.map_or(doing.takes, |magazine| magazine.takes(doing.takes));
+        Doing { takes, ..doing }
     }
 
     /// Some things happen in the middle of a stage.
@@ -671,7 +689,7 @@ impl Hands {
         } else {
             look
         };
-        self.doing = stage.map(|stage| Doing::new(stage, weapon));
+        self.doing = stage.map(|stage| self.beginning(stage, weapon));
         if let Some(doing) = self.doing.as_mut().filter(|d| d.stage == Stage::Strike) {
             self.is_weak = self.strength != Strength::Full;
             doing.takes = weapon.strikes_for(self.is_weak);
@@ -690,14 +708,14 @@ impl Hands {
     /// What a reload has to do now, from however the gun was left, or why it does nothing.
     fn next(&self, weapon: &Weapon) -> Result<Stage, Why> {
         let inside = self.loaded[usize::from(self.out)];
-        let is_full = inside.rounds() >= weapon.magazine.holds;
+        let own = inside.magazine.unwrap_or(weapon.magazine);
+        let is_full = inside.rounds() >= own.holds;
         match weapon.loading {
             Loading::Shells { .. } if is_full => Err(Why::Full),
             Loading::Shells { .. } if self.next_shell(weapon).is_none() => Err(Why::NoShells),
             Loading::Shells { .. } => Ok(Stage::Shell),
             Loading::Magazines { .. } => {
-                let spare = self.magazines.next(|m| weapon.takes(m), inside.last);
-                let spare = spare.ok_or(Why::NoSpare);
+                let spare = self.coming(weapon).ok_or(Why::NoSpare);
                 match inside.magazine {
                     Some(_) if !inside.chambered && inside.rounds() > 0 => Ok(Stage::SlideForward),
                     Some(_) if is_full => Err(Why::Full),
@@ -769,7 +787,7 @@ wire!(struct Doing { stage, done, takes });
 #[cfg(test)]
 mod tests {
     use super::super::range::*;
-    use super::super::{Fullness, Loadout, Weapon};
+    use super::super::{Fullness, Loadout, Magazines, Weapon};
     use super::*;
     use crate::player::Fold;
 
@@ -1099,6 +1117,53 @@ mod tests {
         let stage = Stage::Pump;
         assert!(range.events.contains(&Event::Handled { stage }));
         assert!(range.inside().0);
+    }
+
+    /// It takes longer to put in, to take out and to aim with, and goes where there is room for it.
+    #[test]
+    fn a_drum_is_slow_and_does_not_go_where_a_small_one_was() {
+        let small = PISTOL.magazine;
+        let drum = Magazine {
+            holds: 50,
+            rounds: 50,
+            change: 200,
+            raise: 150,
+            id: Some(1),
+            ..small
+        };
+        let mut hands = Hands::new(&Loadout {
+            weapons: [Some(PISTOL), None],
+            magazines: Magazines::new([drum]),
+            ..Loadout::default()
+        });
+        let go = |hands: &mut Hands, reload, aiming, steps: u16| {
+            for _ in 0..steps {
+                let command = Command {
+                    reload,
+                    aiming,
+                    ..NOTHING
+                };
+                hands.step(&command, &mut Vec::new());
+            }
+        };
+        let place = |hands: &Hands| hands.magazines().iter().map(|m| m.id).collect::<Vec<_>>();
+        go(&mut hands, false, false, 20);
+        assert_eq!(PISTOL.by_hand([Some(small), Some(drum)]), [30, 80]);
+        go(&mut hands, true, false, 3);
+        go(&mut hands, false, false, 1 + 30 + 79);
+        assert!(hands.doing().is_some(), "a small one would be in by now");
+        go(&mut hands, false, false, 1);
+        assert_eq!(hands.magazine(), Some(Magazine { id: None, ..drum }));
+        assert_eq!(place(&hands), [None], "that is not where the drum was");
+        go(&mut hands, false, false, 60);
+        go(&mut hands, false, true, 14);
+        assert!(hands.aimed() < 1.0);
+        go(&mut hands, false, true, 1);
+        assert_eq!(hands.aimed(), 1.0);
+        // With a round fired it is not full, though it has more than the other can hold.
+        assert_eq!(hands.next(&PISTOL), Err(Why::Full));
+        hands.inside().magazine = Some(Magazine { rounds: 6, ..drum });
+        assert_eq!(hands.next(&PISTOL), Ok(Stage::MagazineOut));
     }
 
     #[test]
@@ -1616,6 +1681,8 @@ mod tests {
                 holds: 0,
                 rounds: 0,
                 round: 7,
+                change: 100,
+                raise: 100,
                 id: None,
             },
             aim_steps: 0,
