@@ -25,7 +25,7 @@ use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
 use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
-pub use plan::VOXEL;
+pub use plan::{CANTED_BY, VOXEL};
 
 use arms::Arms;
 use carry::Moment;
@@ -67,7 +67,9 @@ pub struct Holding {
     /// How far it has been taken out, and how far it is up to the eye, from 0 to 1.
     pub raised: f32,
     pub aimed: f32,
-    /// How the sight is set, and how it is looked through.
+    /// How far it is rolled over to its second sight, from 0 to 1.
+    pub canted: f32,
+    /// How the first sight is set, and how it is looked through.
     pub setting: u8,
     pub through: Through,
     /// The field of view of the world, in degrees.
@@ -172,7 +174,15 @@ impl Hands {
 
     /// How far the player looks through the sight of the gun that is out, `delta` seconds after
     /// the last time. The zoom of a scope is turned, and does not jump.
-    pub fn look_through(&mut self, out: usize, setting: u8, aimed: f32, delta: f32) -> Through {
+    pub fn look_through(
+        &mut self,
+        out: usize,
+        setting: u8,
+        [aimed, canted]: [f32; 2],
+        delta: f32,
+    ) -> Through {
+        // The eye leaves the first one before the gun is rolled over.
+        let aimed = aimed * (1.0 - canted);
         let gun = self.guns.get(out).and_then(Option::as_ref);
         let wanted = gun.map_or_else(Through::default, |gun| gun.through(setting, aimed));
         if wanted.scoped <= 0.0 {
@@ -233,6 +243,7 @@ impl Hands {
         self.camera.set_fovy(field);
         let eye = Eye {
             aimed,
+            canted: holding.canted,
             setting: holding.setting,
             through: holding.through,
             field: holding.field,
@@ -272,6 +283,7 @@ fn moment(holding: &Holding) -> Moment {
     let Sway { up, right } = holding.trembles;
     Moment {
         aimed,
+        canted: holding.canted,
         aiming: holding.aiming,
         moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
         off: [up + HEAVES_UP * heaved, right],

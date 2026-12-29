@@ -21,6 +21,7 @@ use super::plan::{Plan, VOXEL, tests::each_gun};
 use super::{FIELD_OF_VIEW, Holding, Through, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
+use crate::content::pack::CANTED;
 
 /// How far a gun may turn in a sixtieth of a second, in degrees, and how far it may move, in
 /// metres. The same goes for each part of it, seen from the gun.
@@ -405,6 +406,7 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
             lowered: hands.lowered(),
             crowded: hands.crowded(),
             aimed: hands.aimed(),
+            canted: hands.canted(),
             setting: hands.setting(),
             through: Through::default(),
             field: 70.0,
@@ -452,6 +454,72 @@ fn no_part_jumps_from_one_frame_to_the_next() {
             }
         }
     });
+}
+
+/// Going over to a second sight and back is one movement, whatever comes in between.
+#[test]
+fn a_gun_with_a_second_sight_does_not_jump_either() {
+    fn canted(command: &mut Command) {
+        aim(command);
+        command.canted = true;
+    }
+    fn canted_firing(command: &mut Command) {
+        aim(command);
+        command.fire = true;
+    }
+    let played: [&[Then]; 3] = [
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (90, canted_firing),
+            (92, aim),
+            (130, canted),
+            (132, aim),
+            (180, nothing),
+        ],
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (90, reload),
+            (93, aim),
+            (320, nothing),
+            (360, aim),
+            (420, nothing),
+        ],
+        &[
+            (10, aim),
+            (50, canted),
+            (52, aim),
+            (56, nothing),
+            (90, sprint),
+            (130, aim),
+            (200, nothing),
+        ],
+    ];
+    for folder in [
+        "weapons/mk4",
+        "weapons/mk7",
+        "weapons/huntx",
+        "weapons/smg9",
+    ] {
+        let gun = kit::Gun::new(folder).with(CANTED, "items/side_eye");
+        let (plan, middle) = (Plan::new(&gun).unwrap(), middle(&gun));
+        for (which, played) in played.into_iter().enumerate() {
+            let frames = play(&gun, &plan, played);
+            for (step, pair) in frames.windows(2).enumerate() {
+                let [before, now] = pair else { unreachable!() };
+                let shot = now.since.is_some_and(|since| since < 8);
+                let what = format!("{folder} with a second sight, {which}, step {}", step + 1);
+                compare(&plan, middle, &before.carried, &now.carried, shot, &what);
+            }
+            assert!(
+                frames.iter().any(|frame| frame.now.canted == 1.0),
+                "{folder}"
+            );
+        }
+    }
 }
 
 /// Heaving and shaking begin, go on and end as smoothly, wherever the gun is.
@@ -736,6 +804,7 @@ fn no_muzzle_goes_into_a_wall() {
                 lowered: 0.0,
                 crowded: hands.crowded(),
                 aimed: 0.0,
+                canted: 0.0,
                 setting: 0,
                 through: Through::default(),
                 field: 70.0,

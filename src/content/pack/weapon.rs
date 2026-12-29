@@ -8,7 +8,7 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Again, Ammo, Changes, Item, Magazine, Terms, extends, file};
+use super::{Again, Ammo, Changes, Dot, Item, Magazine, Terms, extends, file};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -65,6 +65,16 @@ pub struct Weapon {
 
 /// What is on a gun, by the names of the places.
 pub type Fitted = BTreeMap<String, Item>;
+
+/// The place for a second sight, and those of the first one.
+pub const CANTED: &str = "canted";
+const FIRST_SIGHT: [&str; 2] = ["sight", "scope"];
+
+/// What is seen in the first sight of a gun, if there is anything.
+pub fn first_dot(fitted: &Fitted) -> Option<&Dot> {
+    let mut others = fitted.iter().filter(|(place, _)| *place != CANTED);
+    others.find_map(|(_, item)| item.dot.as_ref())
+}
 
 /// Under the barrel, for shells that go in one by one.
 #[derive(Clone, Debug, Deserialize)]
@@ -258,6 +268,19 @@ impl Weapon {
         let missing = missing.filter(|(place, _)| !fitted.contains_key(*place));
         let all = fitted.values().map(|item| item.changes);
         Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
+    }
+
+    /// How it is aimed with a second sight, if it has one. What the first one changes is left out.
+    fn canted(&self, fitted: &Fitted) -> Option<player::Canted> {
+        let own = fitted.get(CANTED)?.canted?;
+        let mut others = fitted.clone();
+        others.retain(|place, _| !FIRST_SIGHT.contains(&place.as_str()));
+        let changes = self.changes(&others);
+        let raise = self.handling.raise_ms as f32 * changes.raise_ms * own.raise_ms;
+        Some(player::Canted {
+            aim_steps: steps(raise as u32),
+            spread: angle(self.spread.aimed * changes.aimed * own.aimed),
+        })
     }
 
     /// What it usually fires with these things on it: what one of them brings, or its own.
@@ -528,14 +551,9 @@ impl Weapon {
             ],
             rounds,
             check: steps(self.check_ms),
-            settings: fitted
-                .values()
-                .find_map(|item| Some(item.dot.as_ref()?.settings() as u8))
-                .unwrap_or(1),
-            ranges: fitted
-                .values()
-                .find_map(|item| Some(item.dot.as_ref()?.ranges()))
-                .unwrap_or(1),
+            settings: first_dot(fitted).map_or(1, |dot| dot.settings() as u8),
+            ranges: first_dot(fitted).map_or(1, Dot::ranges),
+            canted: self.canted(fitted),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
             grip: 0,

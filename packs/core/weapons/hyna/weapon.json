@@ -41,9 +41,10 @@
     ],
     "bolt": ["core:hyna_bolt", "core:canis_bolt", "core:second_cut_bolt"],
     "charging_handle": ["core:hyna_handle", "core:canis_handle", "core:klaw_handle", "core:folding_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

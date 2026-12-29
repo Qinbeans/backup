@@ -92,6 +92,8 @@ impl Dot {
 pub struct Eye {
     /// How far the gun is up, from 0 to 1.
     pub aimed: f32,
+    /// How far it is rolled over to its second sight, from 0 to 1.
+    pub canted: f32,
     /// How the sight is set.
     pub setting: u8,
     pub through: Through,
@@ -145,6 +147,7 @@ mod tests {
     const AHEAD: Vec3 = Vec3::new(0.0, 0.0, -1.0);
     const EYE: Eye = Eye {
         aimed: 1.0,
+        canted: 0.0,
         setting: 0,
         through: Through {
             scoped: 0.0,

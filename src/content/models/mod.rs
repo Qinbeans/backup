@@ -26,6 +26,8 @@ const SIGHT: &str = "sight";
 /// points begin that it can go on.
 const FRONT: &str = "front";
 const FRONT_ON: &str = "front_on_";
+/// Where that of a second sight goes.
+const CANTED_FRONT: &str = "canted_front";
 
 /// Named places on a model, in the editor's own cells: x to the right, y ahead, z up.
 #[derive(Debug, Deserialize)]
@@ -210,7 +212,8 @@ impl Shape {
         let load = |(place, folder): (&String, &&'static str)| {
             let mut own = Self::load(folder)?;
             if own.pieces.iter().any(|piece| piece.name == FRONT) {
-                fronts.push((format!("{folder}/{FRONT}"), own.clone().only(FRONT)?));
+                let front = own.clone().only(FRONT)?;
+                fronts.push((place.clone(), format!("{folder}/{FRONT}"), front));
                 own = own.only("rear")?;
             }
             Ok((place.clone(), *folder, own))
@@ -236,9 +239,13 @@ impl Shape {
                 shape.leave_out_what_folds(&places_of);
             }
         }
-        for (name, front) in fronts {
-            if let Some(foremost) = shape.foremost() {
-                shape.points.insert(FRONT.into(), foremost);
+        for (place, name, front) in fronts {
+            let spot = match place == pack::CANTED {
+                true => shape.point_there(CANTED_FRONT),
+                false => shape.foremost(),
+            };
+            if let Some(spot) = spot {
+                shape.points.insert(FRONT.into(), spot);
                 shape.fit(FRONT, &name, front)?;
             }
         }
@@ -288,6 +295,12 @@ impl Shape {
         }
         self.clips.clear();
         Ok(self)
+    }
+
+    /// A point and its piece, if that is not gone.
+    fn point_there(&self, name: &str) -> Option<(usize, [f32; 3])> {
+        let point = self.points.get(name).copied();
+        point.filter(|(on, _)| self.pieces[*on].model.size() != [0; 3])
     }
 
     /// Where a front sight goes: on the rail or gas block that is furthest ahead.

@@ -18,6 +18,8 @@ const LOOKING_OVER: u16 = 150;
 const PEEKING: u16 = 72;
 /// Setting its sight in another way.
 const ADJUSTING: u16 = 30;
+/// Rolling it over from one sight to the other.
+const CANTING: u16 = 15;
 
 /// What hands do with a gun beside firing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,8 @@ pub enum Stage {
     Chamber,
     /// The other hand goes to the sight and sets it. The gun stays where it points.
     Adjust,
+    /// The gun is rolled over, from its first sight to the second one or back.
+    Cant,
     /// The stock is folded, or opened again.
     Fold,
     /// Somebody is struck with it.
@@ -56,13 +60,14 @@ impl Stage {
             | Self::Count
             | Self::Chamber
             | Self::Adjust
+            | Self::Cant
             | Self::Fold
             | Self::Strike => false,
         }
     }
 
     fn only_looks(self) -> bool {
-        !self.loads() && !matches!(self, Self::Pump | Self::Strike)
+        !self.loads() && !matches!(self, Self::Pump | Self::Cant | Self::Strike)
     }
 }
 
@@ -218,6 +223,7 @@ impl Hands {
             count,
             chamber,
             adjust,
+            canted,
             fold,
             strike,
         } = self.before;
@@ -229,6 +235,7 @@ impl Hands {
             count: command.count,
             chamber: command.chamber,
             adjust: command.adjust,
+            canted: command.canted,
             fold: command.fold,
             strike: command.strike,
         };
@@ -251,7 +258,7 @@ impl Hands {
         };
         if !ready {
             self.break_off();
-            self.burst = 0;
+            (self.burst, self.crossing) = (0, false);
             self.let_go(&weapon);
             return None;
         }
@@ -263,6 +270,9 @@ impl Hands {
             let why = Why::NothingToSet;
             events.push(Event::Refused { why });
         }
+        // It only matters to an eye at the sights.
+        self.crossing |= command.canted && !canted && weapon.canted.is_some();
+        self.crossing &= command.aiming;
         self.turn(command, &weapon);
         self.elevate(command, &weapon, events);
         if self.wound_up && self.strength == Strength::Lying {
@@ -309,7 +319,7 @@ impl Hands {
     /// Take in how far the sight is turned beside the key for it, as long as there is another
     /// setting that way.
     fn turn(&mut self, command: &Command, weapon: &Weapon) {
-        if !command.aiming || self.is_striking() {
+        if !command.aiming || self.is_striking() || weapon.settings < 2 {
             self.turning = 0;
             return;
         }
@@ -327,6 +337,7 @@ impl Hands {
         (self.waiting, self.tapped, self.burst) = (false, false, 0);
         self.pushed = false;
         (self.wound_up, self.turning) = (false, 0);
+        (self.canted, self.crossing) = (false, false);
         self.held = if self.held > 0 { TAKEN } else { 0 };
     }
 
@@ -420,7 +431,7 @@ impl Hands {
         let can = inside.chambered || (weapon.is_worked() && inside.rounds() > 0);
         match self.doing.map(|doing| doing.stage) {
             // It waits for these.
-            Some(Stage::Pump | Stage::Strike) => return None,
+            Some(Stage::Pump | Stage::Cant | Stage::Strike) => return None,
             Some(stage) if stage.only_looks() || can => self.break_off(),
             // It does not break off a reload: that is what is needed now.
             Some(_) => {
@@ -558,6 +569,10 @@ impl Hands {
                 self.inside().chamber();
                 None
             }
+            Stage::Cant => {
+                self.with_eye_there(|hands| hands.canted = !hands.canted);
+                None
+            }
             Stage::Fold => {
                 let inside = self.inside();
                 inside.flipped = !inside.flipped;
@@ -668,6 +683,8 @@ impl Hands {
                 events.push(Event::Refused { why });
             }
             next.ok()
+        } else if self.burst == 0 && std::mem::take(&mut self.crossing) {
+            Some(Stage::Cant)
         } else {
             look
         };
@@ -728,6 +745,7 @@ impl Doing {
             (Stage::Count, _) => weapon.check + weapon.check / 2,
             (Stage::Chamber, _) => PEEKING,
             (Stage::Adjust, _) => ADJUSTING,
+            (Stage::Cant, _) => CANTING,
             (Stage::Fold, _) => weapon.fold.map_or(1, |fold| fold.takes),
             (Stage::LookOver, _) => LOOKING_OVER,
             (Stage::MagazineOut, Loading::Magazines { out, .. }) => out,
@@ -760,6 +778,7 @@ wire!(
         Count,
         Chamber,
         Adjust,
+        Cant,
         Fold,
         Strike,
     }
@@ -771,7 +790,7 @@ mod tests {
     use super::super::range::*;
     use super::super::{Fullness, Loadout, Weapon};
     use super::*;
-    use crate::player::Fold;
+    use crate::player::{Canted, Fold};
 
     const REFUSED: fn(Why) -> Event = |why| Event::Refused { why };
 
@@ -845,6 +864,130 @@ mod tests {
             60,
         );
         assert_eq!(range.events, [REFUSED(Why::NothingToSet)]);
+    }
+
+    /// A scope that can be set and ranged, with a second sight beside it.
+    const TWO: Weapon = Weapon {
+        settings: 3,
+        ranges: 4,
+        canted: Some(Canted {
+            aim_steps: 5,
+            spread: 90,
+        }),
+        ..PISTOL
+    };
+    const CROSS: Command = Command {
+        canted: true,
+        ..AIM
+    };
+
+    #[test]
+    fn a_key_goes_from_one_sight_to_the_other_and_back() {
+        let mut range = Range::with([TWO, PISTOL], &[]);
+        let shoots = |range: &mut Range| {
+            range.go(Command { fire: true, ..AIM }, 1);
+            range.go(AIM, 60);
+            let shot = range.shots.last().unwrap();
+            (shot.spread, shot.zero)
+        };
+        range.go(
+            Command {
+                canted: true,
+                ..NOTHING
+            },
+            30,
+        );
+        assert_eq!(range.hands.canted(), 0.0, "only at the eye");
+        range.go(AIM, 30);
+        range.go(Command { elevate: 1, ..AIM }, 1);
+        range.go(Command { turn: 1, ..AIM }, 1);
+        range.go(AIM, 60);
+        assert_eq!(shoots(&mut range), (20, 100));
+        range.go(CROSS, 1);
+        let mut last = range.hands.canted();
+        while range.hands.doing().is_some() {
+            range.go(CROSS, 1);
+            assert!(range.hands.canted() > last, "it never jumps back");
+            last = range.hands.canted();
+        }
+        range.go(CROSS, 90);
+        assert_eq!(range.hands.canted(), 1.0, "once for each press");
+        assert_eq!(range.hands.aimed(), 1.0, "the eye stays up");
+        assert_eq!(shoots(&mut range), (90, 50));
+        // Nothing is done to the scope meanwhile.
+        range.events.clear();
+        for change in [
+            Command { turn: 1, ..AIM },
+            Command { turn: -1, ..AIM },
+            Command { elevate: 1, ..AIM },
+        ] {
+            range.go(change, 1);
+            range.go(AIM, 60);
+        }
+        assert_eq!((range.events.len(), range.hands.range()), (0, None));
+        // It stays with it from the hip and after a look.
+        range.go(NOTHING, 60);
+        assert_eq!((range.hands.canted(), range.hands.aimed()), (1.0, 0.0));
+        range.go(AIM, 5);
+        assert_eq!(range.hands.aimed(), 1.0, "as fast as that one is");
+        range.go(CROSS, 1);
+        range.go(AIM, 60);
+        assert_eq!((range.hands.canted(), range.hands.setting()), (0.0, 1));
+        assert_eq!(shoots(&mut range), (20, 100));
+    }
+
+    #[test]
+    fn a_shot_waits_for_the_other_sight_and_that_waits_for_the_bolt() {
+        let bolt = Weapon {
+            canted: TWO.canted,
+            ..BOLT
+        };
+        let mut range = Range::with([bolt, PISTOL], &[]);
+        range.go(AIM, 30);
+        range.go(CROSS, 2);
+        range.go(Command { fire: true, ..AIM }, 1);
+        assert!(range.shots.is_empty());
+        range.go(AIM, 14);
+        assert_eq!((range.shots.len(), range.hands.canted()), (1, 1.0));
+        // Pressed while the bolt goes back.
+        assert_eq!(range.hands.doing().map(|d| d.stage), Some(Stage::Pump));
+        range.go(CROSS, 1);
+        range.go(AIM, 60);
+        assert_eq!(range.hands.canted(), 0.0);
+        assert!(range.inside().0, "and it is ready again");
+    }
+
+    #[test]
+    fn the_first_sight_is_back_with_another_gun_and_without_the_second_one() {
+        let mut range = Range::with([TWO, PISTOL], &[]);
+        let cross = |range: &mut Range| {
+            range.go(AIM, 30);
+            range.go(CROSS, 1);
+            range.go(AIM, 30);
+            range.hands.canted()
+        };
+        assert_eq!(cross(&mut range), 1.0);
+        range.go(OTHER, 60);
+        assert_eq!(range.hands.canted(), 0.0);
+        let aims = Command {
+            canted: true,
+            ..AIM
+        };
+        range.go(Command { weapon: 1, ..aims }, 60);
+        assert_eq!(range.hands.canted(), 0.0, "that one has none");
+        range.go(NOTHING, 60);
+        assert_eq!(cross(&mut range), 1.0);
+        let loaded = range.hands.loaded(0).unwrap();
+        let without = Weapon {
+            canted: None,
+            ..TWO
+        };
+        range.hands.carry(0, Some((without, loaded)));
+        assert_eq!(
+            (range.hands.canted(), range.hands.has_canted()),
+            (0.0, false)
+        );
+        assert_eq!(cross(&mut range), 0.0);
     }
 
     #[test]

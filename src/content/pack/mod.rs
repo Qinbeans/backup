@@ -25,7 +25,7 @@ pub use ammo::{Ammo, calibre_name};
 pub use container::Container;
 pub use elite::{Elite, Type as EliteType};
 pub use item::{
-    Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
+    Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
     Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::Magazine;
@@ -33,7 +33,7 @@ pub use map::{Air, Fog, Map, Moon, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use terms::Terms;
-pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
+pub use weapon::{CANTED, Fitted, Handling, Jump, Muzzle, Weapon, first_dot};
 
 /// The names of everything of a kind, such as `ammo`, in order.
 pub(super) fn names(kind: &str) -> Result<Vec<String>> {

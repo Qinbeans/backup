@@ -41,9 +41,10 @@
     ],
     "trigger": ["core:huntx_trigger", "core:tuba_stage_trigger"],
     "bolt": ["core:huntx_bolt", "core:greased_bolt"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

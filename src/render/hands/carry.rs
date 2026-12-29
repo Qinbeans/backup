@@ -8,7 +8,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
 use super::motion::{Belongs, Motion};
-use super::plan::{Plan, VOXEL};
+use super::plan::{CANTED_BY, Plan, VOXEL};
 use crate::content::models::{FOLD, Placed, Shape};
 use crate::utils::rotation::Rotation;
 
@@ -144,6 +144,8 @@ const HELD_UP: f32 = 0.75;
 pub struct Moment {
     /// From 0, at the hip, to 1, at the eye.
     pub aimed: f32,
+    /// How far it is rolled over to its second sight, from 0 to 1.
+    pub canted: f32,
     /// It is on its way up to the eye.
     pub aiming: bool,
     /// How far from there it is by walking and breathing, in metres.
@@ -386,7 +388,7 @@ impl Carry {
 
 fn stance(stage: Option<Stage>, has_magazine: bool) -> Stance {
     match stage {
-        None | Some(Stage::Pump | Stage::Adjust) => Stance::Ready,
+        None | Some(Stage::Pump | Stage::Adjust | Stage::Cant) => Stance::Ready,
         Some(Stage::LookOver) => Stance::Shown,
         Some(Stage::Chamber) => Stance::Peeking,
         Some(Stage::Fold) => Stance::Folding,
@@ -406,7 +408,11 @@ pub fn eased(part: f32) -> f32 {
 fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     let near = eased(now.aimed);
     let leaning = (near * std::f32::consts::PI).sin() * LEANING;
-    let by = plan.at_hip.lerp(plan.at_eye, near);
+    let second = plan.canted.as_ref();
+    let at_eye = second.map_or(plan.at_eye, |canted| {
+        plan.at_eye.lerp(canted.at_eye, eased(now.canted))
+    });
+    let by = plan.at_hip.lerp(at_eye, near);
     let ready = Placed {
         turn: Rotation::about(2, leaning),
         by,
@@ -502,6 +508,7 @@ fn hides(doing: Option<(Stage, f32)>) -> f32 {
 fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let Moment {
         aimed,
+        canted,
         thrown,
         above,
         nudged,
@@ -541,8 +548,11 @@ fn jolted(plan: &Plan, now: &Moment, gun: Placed) -> Placed {
     let across = turned(turn, runs);
     let running = RUNNING.lerp(RUNNING_LONG, long);
     let away = STOWED - Vec3::new(0.0, down_to_stow(plan), 0.0);
+    // First of all, so that whatever throws it up does so for the eye.
+    let rolled = CANTED_BY * eased(aimed) * eased(canted);
     Placed {
-        turn: Rotation::about(0, up + off_up + room::tipped(crowded))
+        turn: Rotation::about(2, rolled)
+            .then(Rotation::about(0, up + off_up + room::tipped(crowded)))
             .then(Rotation::about(1, -off_right))
             .then(gun.turn)
             .then(across)

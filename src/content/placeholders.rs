@@ -748,6 +748,42 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:leaning_tower",
+        name: "Leaning tower",
+        short: "Lean",
+        grams: 75,
+        color: [51, 53, 47],
+        model: Some("items/leaning_tower"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:crooked_stub",
+        name: "Crooked stub",
+        short: "Stub",
+        grams: 55,
+        color: [106, 90, 74],
+        model: Some("items/crooked_stub"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:side_eye",
+        name: "Side eye",
+        short: "Side",
+        grams: 85,
+        color: [42, 43, 45],
+        model: Some("items/side_eye"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plan_b_irons",
+        name: "Plan B irons",
+        short: "PlnB",
+        grams: 80,
+        color: [42, 43, 45],
+        model: Some("items/plan_b_irons"),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:shurfire_torch",
         name: "Shurfire torch",
         short: "Trch",
@@ -1906,11 +1942,11 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 14,
-                "placeholder:mk4" | "placeholder:mk16" => 14,
-                "placeholder:hyna" | "placeholder:canis" => 14,
-                "placeholder:mk7" => 14,
-                "placeholder:huntx" => 13,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 15,
+                "placeholder:mk4" | "placeholder:mk16" => 15,
+                "placeholder:hyna" | "placeholder:canis" => 15,
+                "placeholder:mk7" => 15,
+                "placeholder:huntx" => 14,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

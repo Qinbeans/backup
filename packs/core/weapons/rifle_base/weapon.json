@@ -43,8 +43,9 @@
     ],
     "bolt": ["core:gate_bolt", "core:novacain_bolt", "core:giselle_bolt", "core:feather_bolt"],
     "charging_handle": ["core:gate_handle", "core:novacain_handle", "core:giselle_handle", "core:rapture_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
     "left": ["core:shurfire_torch"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "needs": ["barrel", "handguard", "grip", "trigger", "bolt", "charging_handle"],
   "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}

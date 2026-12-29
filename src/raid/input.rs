@@ -156,6 +156,7 @@ pub struct Weapons {
     count: Press,
     chamber: Press,
     adjust: Press,
+    canted: Press,
     fold: Press,
     strike: Press,
     further: Press,
@@ -187,6 +188,7 @@ impl Weapons {
             (&mut self.look_over, Action::LookOver),
             (&mut self.chamber, Action::Chamber),
             (&mut self.adjust, Action::Sight),
+            (&mut self.canted, Action::Canted),
             (&mut self.fold, Action::Fold),
             (&mut self.strike, Action::Melee),
             (&mut self.further, Action::Further),
@@ -220,7 +222,7 @@ impl Weapons {
         i8::from(self.wheel >= 1.0) - i8::from(self.wheel <= -1.0)
     }
 
-    fn presses(&mut self) -> [&mut Press; 11] {
+    fn presses(&mut self) -> [&mut Press; 12] {
         let Self {
             fire,
             mode,
@@ -229,6 +231,7 @@ impl Weapons {
             count,
             chamber,
             adjust,
+            canted,
             fold,
             strike,
             further,
@@ -239,7 +242,8 @@ impl Weapons {
             out: _,
         } = self;
         [
-            fire, mode, reload, look_over, count, chamber, adjust, fold, strike, further, nearer,
+            fire, mode, reload, look_over, count, chamber, adjust, canted, fold, strike, further,
+            nearer,
         ]
     }
 
@@ -292,6 +296,7 @@ impl Keys {
             count: weapons.count.is_on(),
             chamber: weapons.chamber.is_on(),
             adjust: weapons.adjust.is_on(),
+            canted: weapons.canted.is_on(),
             turn: weapons.notch(),
             // Once for each press.
             elevate: i8::from(weapons.further.new) - i8::from(weapons.nearer.new),

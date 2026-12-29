@@ -47,6 +47,7 @@ impl Group {
             // On the page of the guns there is no room for more.
             Self::Other => &[
                 Action::Melee,
+                Action::Canted,
                 Action::Further,
                 Action::Nearer,
                 Action::FirstGun,

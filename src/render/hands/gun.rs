@@ -10,6 +10,7 @@ use super::dot::{Dot, Eye, Through};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL};
+use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
 use crate::render::view::vector;
@@ -27,6 +28,8 @@ pub struct Gun {
     /// The origin of all is the grip. Most have too many voxels for one mesh.
     parts: Vec<Part>,
     dot: Option<Dot>,
+    /// That of its second sight.
+    canted: Option<Dot>,
     /// What was seen in it last.
     reticle: Option<Reticle>,
     flash: Flash,
@@ -63,9 +66,14 @@ impl Gun {
             }
         }
         let dot = plan.dot.clone().map(|dot| Dot::new(dot, plan.eye));
+        let canted = plan.canted.as_ref().and_then(|canted| {
+            let away = -(canted.at_eye.z + canted.aim.z);
+            Some(Dot::new(canted.dot.clone()?, away))
+        });
         Ok(Self {
             parts,
             dot,
+            canted,
             reticle: None,
             flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
@@ -96,13 +104,21 @@ impl Gun {
             part.mesh
                 .set_active(!eye.through.hides() && part.belongs.is_seen(carried.magazine));
         }
-        self.reticle = self.dot.as_ref().and_then(|dot| {
+        let is_canted = eye.canted > 0.5;
+        self.reticle = self.dot.as_ref().filter(|_| !is_canted).and_then(|dot| {
             // The glass moves with the slide, and the light is where the gun points.
             let away = Vec3::new(0.0, 0.0, -dot.away());
             let glass = self.on_piece(&carried, "sight", away - self.plan.at_eye);
             let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
             dot.seen(glass, ahead, eye)
         });
+        if let Some((dot, canted)) = self.canted.as_ref().zip(self.plan.canted.as_ref())
+            && is_canted
+        {
+            let glass = self.on_piece(&carried, CANTED, canted.aim);
+            let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+            self.reticle = dot.seen(glass, ahead, &Eye { setting: 0, ..*eye });
+        }
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
             let flash = flash.filter(|_| self.plan.flash > 0.0 && !eye.through.hides());

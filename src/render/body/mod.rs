@@ -95,6 +95,14 @@ pub struct Stance {
     /// Where it stands, and which way it is turned.
     at: Vec3,
     facing: Rotation,
+    /// How far the gun is rolled over to the left in its hand, in degrees.
+    rolled: f32,
+}
+
+impl Stance {
+    pub fn with_gun_rolled(self, rolled: f32) -> Self {
+        Self { rolled, ..self }
+    }
 }
 
 impl Body {
@@ -177,6 +185,7 @@ impl Body {
             placed: self.shape.placed(moved),
             at,
             facing,
+            rolled: 0.0,
         }
     }
 
@@ -195,7 +204,9 @@ impl Body {
         let held = self.held.as_ref()?;
         let Placed { turn, by } = self.put(stance, held.piece, held.hand);
         // At rest the arm hangs, and what is in the hand points down.
-        let turn = Rotation::about(0, -90.0).then(turn);
+        let turn = Rotation::about(2, stance.rolled)
+            .then(Rotation::about(0, -90.0))
+            .then(turn);
         Some(Placed { turn, by })
     }
 

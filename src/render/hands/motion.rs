@@ -232,7 +232,12 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
         Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
-        Stage::Shell | Stage::LookOver | Stage::Adjust | Stage::Fold | Stage::Strike => {
+        Stage::Shell
+        | Stage::LookOver
+        | Stage::Adjust
+        | Stage::Cant
+        | Stage::Fold
+        | Stage::Strike => {
             return None;
         }
     };

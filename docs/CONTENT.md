@@ -472,6 +472,24 @@ An attachment with a `dot` is a sight that one looks through:
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 
+**A second sight** sits at an angle beside the first one, and the gun is rolled over by 45 degrees for it. It says so in `canted`:
+
+```json
+"canted": {"raise_ms": 0.88, "aimed": 1.35}
+```
+
+- That is how long it takes to raise the gun to it, and how far off shots are, as parts of what the gun does without the parts at `sight`
+  and `scope`. Whatever those change counts only for the first sight. The part's `changes` count for the gun as always.
+- It can have a `dot` with one entry in `sets`, and no `zoom` or `ranges_to_m`: it is always set for 50 m.
+- **A gun offers it with two things:** the place `canted` in its `places`, and a point `canted` in the middle of the top of a rail. Leave 6 voxels
+  of rail ahead of that point and 6 behind it. The point can be on any piece. If it is only on a part, such as a cover or a mount at the side that carries a rail, the place
+  is there with that part and goes with it, like `scope` with a mount.
+- For irons there is also a point `canted_front` further ahead, on top of a rail of the same height, with 4 voxels either way. Every handguard that can be
+  on the gun has its own. Without one there is no front, so do not offer irons there.
+- The part has the points `canted`, where it is clamped on, and `aim_canted`, where one looks through it. That is as far to the right and up
+  from the barrel as the first sight is above it: 18.4 voxels each way for one that is 26 above. With two pieces, `rear` has both, and `front` the point `front`.
+- The test `a_second_sight_has_room_beside_everything_else` finds what goes through it or hides what one sees.
+
 ### What a part needs, and what it cannot be with
 
 Any attachment can say what has to be on the gun before it, and what cannot be there with it:

@@ -44,6 +44,8 @@ pub struct Settings {
     pub sight_hints: u8,
     /// The same for how a scope is set for a distance.
     pub range_hints: u8,
+    /// And how a gun is aimed with its second sight.
+    pub canted_hints: u8,
 }
 
 impl Default for Settings {
@@ -67,6 +69,7 @@ impl Default for Settings {
             map: maps::Id::FIRST,
             sight_hints: 0,
             range_hints: 0,
+            canted_hints: 0,
         }
     }
 }
@@ -96,6 +99,7 @@ impl Settings {
             map: self.map,
             sight_hints: self.sight_hints,
             range_hints: self.range_hints,
+            canted_hints: self.canted_hints,
         }
     }
 

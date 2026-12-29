@@ -31,9 +31,10 @@
     "grip": ["core:smg9_grip", "core:hoagie_grip", "core:skinny_grip"],
     "trigger": ["core:smg9_trigger", "core:giselle_trigger_smg9", "core:dtt_smg9"],
     "well": ["core:big_mouth_funnel"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "parts": {
     "core:cheeky_stock": {"needs": [["core:rear_rail"]]},

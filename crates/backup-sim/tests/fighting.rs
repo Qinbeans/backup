@@ -121,6 +121,7 @@ fn loadout(damage: u16) -> Loadout {
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
         grams: 900,
         check: 60,
         settings: 1,

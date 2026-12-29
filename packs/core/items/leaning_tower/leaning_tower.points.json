@@ -1,0 +1,15 @@
+{
+  "model": "leaning_tower.vox",
+  "size": [
+    12,
+    28,
+    32
+  ],
+  "points": {
+    "under": [
+      6.0,
+      11.0,
+      30.0
+    ]
+  }
+}

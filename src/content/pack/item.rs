@@ -40,6 +40,8 @@ pub struct Item {
     pub more_shells: u8,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
+    /// If it is a second sight, which sits at an angle beside the first one.
+    pub canted: Option<Canted>,
     /// If it can be switched on.
     pub shines: Option<Shines>,
     /// If it is a trigger that each shot pushes forward again.
@@ -368,6 +370,16 @@ pub struct Dot {
     pub ranges_to_m: Option<u16>,
 }
 
+/// How a gun is aimed with its second sight, as parts of how it is without any sight on its rail.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Canted {
+    /// How long it takes to raise it to the eye.
+    pub raise_ms: f32,
+    /// How far off shots are there.
+    pub aimed: f32,
+}
+
 /// One of the things that a sight can show.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -671,6 +683,21 @@ impl Item {
         );
         if let Some(dot) = &item.dot {
             dot.check().with_context(|| shown.to_string())?;
+        }
+        if let Some(canted) = &item.canted {
+            let all = [canted.raise_ms, canted.aimed];
+            ensure!(
+                all.iter().all(|by| (0.1..=10.0).contains(by)),
+                "{shown}: canted is {all:?}, and has to be from 0.1 to 10"
+            );
+            let is_plain = item
+                .dot
+                .as_ref()
+                .is_none_or(|dot| !dot.is_scope() && dot.settings() == 1);
+            ensure!(
+                is_plain,
+                "{shown}: a second sight cannot be set, and does not zoom"
+            );
         }
         let lasts = item.armour.map_or(1, |armour| armour.lasts);
         ensure!(

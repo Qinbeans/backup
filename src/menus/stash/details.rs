@@ -10,6 +10,7 @@ use backup_sim::utils::angle::Turn;
 
 use crate::content::pack::{
     Again, Ammo, Changes, Dot, Item, Level, Magazine, POINT, Region, SIDES, Weapon, calibre_name,
+    first_dot,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -319,7 +320,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         let rate = 60.0 / seconds(again.between_shots.max(1));
         numbers.push(number("Held on semi", format!("{rate:.0} a min")));
     }
-    if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+    if let Some(dot) = first_dot(&fitted) {
         let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
         numbers.push(number(what, value));

@@ -493,6 +493,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             effects: Effects::default(),
             sight_hint: SightHint::default(),
             range_hint: SightHint::default(),
+            canted_hint: SightHint::default(),
             casing: false,
             sky,
             marks,
@@ -596,6 +597,7 @@ struct Playing {
     effects: Effects,
     sight_hint: SightHint,
     range_hint: SightHint,
+    canted_hint: SightHint,
     /// Whether a casing has yet to be thrown out.
     casing: bool,
     sky: Option<Sky>,
@@ -1599,7 +1601,9 @@ impl Playing {
         eye.y += heaved * HEAVES * (1.0 - fallen);
         let closer = 1.0 + (CLOSER - 1.0) * aimed;
         let (out, setting) = (now.hands.out().into(), now.hands.setting());
-        self.through = self.hands.look_through(out, setting, aimed, delta);
+        let canted = between(before.hands.canted(), now.hands.canted(), part);
+        let looks = [aimed, canted];
+        self.through = self.hands.look_through(out, setting, looks, delta);
         let half = (settings.field_of_view * closer / 2.0).to_radians().tan();
         let field = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
         self.camera.set_fovy(field);
@@ -1699,6 +1703,7 @@ impl Playing {
             } * (1.0 - fallen)
                 * (1.0 - now.treating.map_or(0.0, |treating| treating.lowered())),
             aimed,
+            canted,
             setting,
             through: self.through,
             field,
@@ -1755,10 +1760,19 @@ impl Playing {
         }
         let near = self.near();
         let is_searching = self.is_searching();
+        let has_key = settings.keys.get(Action::Canted).is_some();
+        let crosses = now.hands.has_canted() && has_key && aimed == 1.0 && !is_open;
+        let times = settings.canted_hints;
+        if self.canted_hint.update(crosses, times, delta) {
+            self.stage
+                .store()
+                .change(|settings| settings.canted_hints = times + 1);
+        }
+        let crosses = crosses && self.canted_hint.is_shown(times);
         let sets = self
             .hands
             .switches(out)
-            .filter(|_| aimed == 1.0 && !is_open);
+            .filter(|_| aimed == 1.0 && canted == 0.0 && !is_open && !crosses);
         let times = settings.sight_hints;
         if self.sight_hint.update(sets.is_some(), times, delta) {
             self.stage
@@ -1767,9 +1781,10 @@ impl Playing {
         }
         let sets = sets.filter(|_| self.sight_hint.is_shown(times));
         let range = now.hands.range();
+        let range = range.filter(|_| canted == 0.0);
         let range = range.filter(|_| aimed == 1.0 && !is_open && self.gone.is_none());
         let times = settings.range_hints;
-        let explains = range.is_some() && sets.is_none();
+        let explains = range.is_some() && sets.is_none() && !crosses;
         if self.range_hint.update(explains, times, delta) {
             self.stage
                 .store()
@@ -1813,6 +1828,9 @@ impl Playing {
                 }
                 None => match self.effects.said() {
                     Some(words) => writing.say(&settings.keys.fill(words)),
+                    None if crosses => {
+                        writing.say(&settings.keys.fill(sight_hint::other(canted > 0.5)));
+                    }
                     None if sets.is_some() => {
                         let has_key = settings.keys.get(Action::Sight).is_some();
                         let words = sight_hint::words(sets.unwrap_or_default(), has_key);

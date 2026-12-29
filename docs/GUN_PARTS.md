@@ -334,7 +334,7 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Rapture handle | time to close the bolt -25% | 40 g | Radian Raptor |
 
 Also as on the submachine gun: red dot, holo and tube dot; the rubber and the slim grip; the crisp trigger;
-the torch on the left; the slanted foregrip and the finger stop below.
+the torch on the left; the slanted foregrip and the finger stop below. The second sights and leaning grips have a chapter of their own.
 
 - **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
   quicker, and the Giselle's large bolt catch closes it quicker.
@@ -452,6 +452,24 @@ How they compare, each as it is sold:
 | Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
 | Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
 | Rounds | 30 | 30 | 20 | 10 |
+## Second sights and leaning grips
+
+All guns with a rail all along the top take a second sight at an angle: the Mk4, Mk16, NovaCain, Giselle, HYNA, Canis, Mk7, HUNTX and SMG9. The
+grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29-canted.md](research/2026-12-29-canted.md).
+
+| Place | Part | What it changes | Weight | After |
+|---|---|---|---|---|
+| Canted sight | Side eye | second sight with a dot of 5 MOA: time to aim -12%, aimed spread +35%, both against the gun without a sight. Time to aim with the first one +2% | 85 g | Small dots on a 45 degree mount |
+| | Plan B irons | second sight: time to aim -3%, aimed spread +60%. With the first one, time to aim +1% | 80 g | Offset folding irons |
+| Lower rail | Leaning tower | kick -20%, time to aim +7% | 75 g | A3 vertical grip, canted forward |
+| | Slanted foregrip | kick -15% | 80 g | (to compare) |
+| | Crooked stub | kick -8%, time to aim -3%, hip spread -7% | 55 g | BCM KAG |
+| | Finger stop | kick -5%, time to aim -8% | 30 g | (to compare) |
+
+- **It is always beside a first sight, never instead of it.** What a scope costs in time does not count for it, and that is what it is for.
+- **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
+- **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

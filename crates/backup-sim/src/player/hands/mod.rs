@@ -22,7 +22,9 @@ pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
 pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
-pub use weapon::{Again, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
+pub use weapon::{
+    Again, Canted, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon,
+};
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
 /// again, in its own number of steps.
@@ -126,6 +128,10 @@ pub struct Hands {
     is_weak: bool,
     /// How long everything takes them, in percent: more than 100 with an arm that is broken.
     takes: u16,
+    /// The second sight is the one to aim with, as long as this gun is out.
+    canted: bool,
+    /// A press of the key for the other sight that nothing came of yet.
+    crossing: bool,
     /// How many ways the sight is still to be set on, or back.
     turning: i8,
     /// Shots of a burst that are still to come from the last pull.
@@ -154,6 +160,7 @@ struct Pressed {
     count: bool,
     chamber: bool,
     adjust: bool,
+    canted: bool,
     fold: bool,
     strike: bool,
 }
@@ -237,6 +244,8 @@ impl Hands {
             strength: Strength::default(),
             is_weak: false,
             takes: 100,
+            canted: false,
+            crossing: false,
             turning: 0,
             held: 0,
             settling: 0,
@@ -246,10 +255,14 @@ impl Hands {
         }
     }
 
-    /// As its stock is set now, and as slow as these hands are.
+    /// As its stock is set now, with the sight that is used, and as slow as these hands are.
     fn weapon(&self, index: u8) -> Option<Weapon> {
         let index = usize::from(index);
         let weapon = (*self.weapons.get(index)?)?;
+        let weapon = match self.canted && index == usize::from(self.out) {
+            true => weapon.canted(),
+            false => weapon,
+        };
         let weapon = match self.loaded[index].flipped {
             true => weapon.flipped(),
             false => weapon,
@@ -262,11 +275,32 @@ impl Hands {
         if self.takes == takes {
             return;
         }
-        // The eye stays where it is.
+        self.with_eye_there(|hands| hands.takes = takes);
+    }
+
+    /// Change something, and leave the eye as near to the sights as it is.
+    fn with_eye_there(&mut self, change: impl FnOnce(&mut Self)) {
         let aimed = self.aimed();
-        self.takes = takes;
+        change(self);
         let steps = self.weapon(self.out).map_or(1, |w| w.aim_steps.max(1));
         self.aimed = (aimed * f32::from(steps)).round() as u16;
+    }
+
+    /// Whether the weapon that is out has a second sight at its side.
+    pub fn has_canted(&self) -> bool {
+        self.weapon(self.out)
+            .is_some_and(|weapon| weapon.canted.is_some())
+    }
+
+    /// How far it is rolled over from the first sight to the second one, from 0 to 1.
+    pub fn canted(&self) -> f32 {
+        let part = match self.doing {
+            Some(Doing { stage, done, takes }) if stage == Stage::Cant => {
+                f32::from(done) / f32::from(takes)
+            }
+            _ => 0.0,
+        };
+        if self.canted { 1.0 - part } else { part }
     }
 
     /// Whether the stock of the weapon that is out is set the other way.
@@ -332,10 +366,11 @@ impl Hands {
         weapon.map_or(0, |weapon| weapon.position(turned))
     }
 
-    /// How the sight of the weapon that is out is set, from 0.
+    /// How the first sight of the weapon that is out is set, from 0.
     pub fn setting(&self) -> u8 {
-        let settings = self.weapon(self.out).map_or(1, |weapon| weapon.settings);
-        self.loaded[usize::from(self.out)].set % settings.max(1)
+        let out = usize::from(self.out);
+        let settings = self.weapons[out].map_or(1, |weapon| weapon.settings);
+        self.loaded[out].set % settings.max(1)
     }
 
     /// How that one fires there.
@@ -475,7 +510,7 @@ impl Hands {
     /// look at it.
     pub fn is_aside(&self) -> bool {
         let stage = self.doing.map(|doing| doing.stage);
-        stage.is_some_and(|stage| !matches!(stage, Stage::Pump | Stage::Adjust))
+        stage.is_some_and(|stage| !matches!(stage, Stage::Pump | Stage::Adjust | Stage::Cant))
     }
 
     /// The same without the magazines and rounds in the backpack, which nobody else sees.
@@ -512,6 +547,8 @@ impl Hands {
             strength,
             is_weak,
             takes,
+            canted,
+            crossing,
             turning,
             held,
             settling,
@@ -527,6 +564,7 @@ impl Hands {
             count,
             chamber,
             adjust,
+            canted: cants,
             fold,
             strike,
         } = before;
@@ -551,7 +589,8 @@ impl Hands {
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
         let looks = [
-            look_over, count, chamber, adjust, fold, strike, wound_up, is_weak,
+            look_over, count, chamber, adjust, fold, strike, wound_up, is_weak, canted, crossing,
+            cants,
         ];
         let looks = looks
             .into_iter()
@@ -594,8 +633,8 @@ fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]
 }
 
 wire!(struct Loaded { chambered, spent, magazine, round, last, under, turned, set, flipped });
-wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, fold, strike });
-wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, turning, burst, pushed, held, settling, cooling, recovering, shots });
+wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, canted, fold, strike });
+wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, turning, burst, pushed, held, settling, cooling, recovering, shots });
 
 #[cfg(test)]
 mod tests {

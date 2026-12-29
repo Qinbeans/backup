@@ -13,6 +13,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::body::{Body, Dress, Front};
 use super::creature::{FIRE, FLASHES};
+use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
@@ -252,7 +253,10 @@ impl Friend {
         };
         let moved = pose::of(&armed.body.shape, seen);
         let turned = Rotation::about(1, -yaw);
+        // They look through the sight at its side.
+        let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
         let stance = armed.body.stance(&moved, feet, turned);
+        let stance = stance.with_gun_rolled(rolled);
         let lit = |at: Vec3| {
             let light = lights.at(at, (eye - at).normalized());
             let [r, g, b] = light.map(to_color);

@@ -816,6 +816,9 @@ corner says so.
 - **A scope needs a mount,** a part of its own. There is a quick one, a steady one, a high one, and a heavy one for far shots.
 - **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
+- **A second sight sits at an angle** beside the first one, a small dot or small irons. G while aiming rolls the gun over to it in a quarter of a second,
+  and back again. It does not zoom, cannot be set, is always for 50 metres and less exact, but the eye is at it much sooner than at a scope. The gun stays with
+  it until another one is out or it is taken off. A shot waits until the gun has been rolled over, and that waits for the bolt. Friends see it rolled over.
 - **A scope can be set for a distance,** decided: Page Up for 50 metres more, Page Down for 50 less, while
   one looks through it. The distance stands in the glass, and a shot goes where the cross is there. It begins
   at 50 m in every raid and goes to 600 m on the attacker, 400 m on the rasor, to 300 m on the hit eagle. Nearer than that distance
