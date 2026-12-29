@@ -3,7 +3,7 @@
 use crate::wire::{Reader, Wire, Writer, put, take};
 
 /// The most rounds that a magazine holds.
-pub const MOST: usize = 60;
+pub const MOST: usize = 75;
 
 /// The rounds in a magazine that are of another kind than the one at the bottom, by their places from
 /// there: the kind and one more, or 0. What is not in there is 0 too, so that two with the same rounds
