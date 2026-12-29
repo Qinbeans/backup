@@ -1,0 +1,10 @@
+{
+  "id": "threadcutter_magazine",
+  "name": "Threadcutter magazine",
+  "description": "Ten rounds, and short enough to lie flat with.",
+  "tags": ["magazine"],
+  "price": 70,
+  "calibres": ["core:9x39"],
+  "holds": 10,
+  "part_of": "core:threadcutter"
+}

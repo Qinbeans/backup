@@ -64,6 +64,10 @@ impl Shape {
         let magazine = folder.strip_prefix("magazines/");
         if let Some(name) = magazine.filter(|name| !name.contains('/')) {
             let magazine = pack::Magazine::load(&format!("core:{name}"))?;
+            // One that no gun comes with has a model of its own.
+            if has_rig(folder)? {
+                return rig::read(&path(folder, "rig.json")?);
+            }
             let weapon = pack::name(&magazine.part_of)?;
             return Self::load(&format!("weapons/{weapon}"))?.only("magazine");
         }
@@ -427,6 +431,11 @@ fn path(folder: &str, kind: &str) -> Result<PathBuf> {
     Ok(folder.join(format!("{name}.{kind}")))
 }
 
+/// Whether it has a model of its own in several pieces, and is not a piece of something else.
+pub fn has_rig(folder: &str) -> Result<bool> {
+    Ok(path(folder, "rig.json")?.is_file())
+}
+
 /// A model for looking at, with nothing on it that moves.
 pub fn load(folder: &str) -> Result<Model> {
     Ok(Shape::load(folder)
@@ -635,6 +644,9 @@ mod tests {
             ("weapons/canis", 5),
             ("weapons/mk7", 6),
             ("weapons/huntx", 4),
+            ("weapons/shaft", 2),
+            ("weapons/threadcutter", 2),
+            ("weapons/thunderstorm", 1),
         ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);

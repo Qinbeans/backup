@@ -42,6 +42,10 @@ pub struct Weapon {
     fire: Fire,
     recoil: Kick,
     spread: Spread,
+    /// What something changes that is a part of it for good, such as a silencer that does not
+    /// come off.
+    #[serde(default)]
+    built_in: Changes,
     reload: Vec<Stage>,
     check_ms: u32,
     pub handling: Handling,
@@ -257,6 +261,7 @@ impl Weapon {
         let missing = self.without.iter();
         let missing = missing.filter(|(place, _)| !fitted.contains_key(*place));
         let all = fitted.values().map(|item| item.changes);
+        let all = all.chain([self.built_in]);
         Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
     }
 
@@ -416,6 +421,7 @@ impl Weapon {
                 "needs: it does not come with anything at {place}"
             );
         }
+        self.built_in.check().context("built_in")?;
         for (place, changes) in &self.without {
             ensure!(
                 self.places.contains_key(place),
@@ -664,7 +670,17 @@ mod tests {
             ("novacain", "dtt_ar15"),
             ("smg9", "dtt_smg9"),
         ];
-        let none = ["add", "bernard", "canis", "huntx", "saba"].map(|name| (name, ""));
+        let none = [
+            "add",
+            "bernard",
+            "canis",
+            "huntx",
+            "saba",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
+        ];
+        let none = none.map(|name| (name, ""));
         for (name, own) in none.iter().chain(&takes) {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
             let all = weapon.places.iter();
@@ -846,6 +862,42 @@ mod tests {
         let [ball, hybrid] = ["6_8_spicy", "6_8_spicy_hybrid"].map(|ammo| round("mk7", ammo, &[]));
         assert!(hybrid.speed > ball.speed && hybrid.kick > ball.kick);
         assert!(hybrid.penetration > ball.penetration);
+    }
+
+    /// Nothing that fits them takes it off, and nothing has to be on them for it.
+    #[test]
+    fn the_silencer_is_a_part_of_the_shaft_and_the_threadcutter() {
+        let heard = |gun: &str, fitted: &[&str]| round(gun, "9x39", fitted).noise;
+        let loud = heard("thunderstorm", &["sleeve_grip"]);
+        let hushed = heard("thunderstorm", &["thunderstorm_can"]);
+        for gun in ["shaft", "threadcutter"] {
+            assert!(heard(gun, &[]) <= hushed && 2 * hushed < loud, "{gun}");
+            assert!(round(gun, "9x39", &[]).muffled);
+            let weapon = Weapon::load(&format!("weapons/{gun}")).unwrap();
+            assert!(!weapon.places.contains_key("silencer"));
+            assert_eq!(weapon.changes(&Fitted::new()).flash, 0.0);
+            assert!(round(gun, "9x39", &[]).speed < SOUND);
+        }
+    }
+
+    /// docs/research/2026-12-28-quiet-guns.md says which.
+    #[test]
+    fn the_shaft_and_the_threadcutter_share_all_their_magazines() {
+        use player::Mode::{Auto, Safe, Semi};
+        let magazines = |gun: &str| {
+            let mut all = Weapon::load(&format!("weapons/{gun}")).unwrap().magazines;
+            all.sort();
+            all
+        };
+        assert_eq!(magazines("shaft"), magazines("threadcutter"));
+        assert_eq!(magazines("shaft").len(), 3);
+        let shared = |id: &String| magazines("shaft").contains(id);
+        assert!(!magazines("thunderstorm").iter().any(shared));
+        let [shaft, cutter] = ["shaft", "threadcutter"].map(|gun| rules(gun, &[]));
+        assert_eq!((shaft.magazine.holds, cutter.magazine.holds), (20, 10));
+        assert_eq!(shaft.selector, [Some(Safe), Some(Auto), Some(Semi), None]);
+        assert_eq!(cutter.mode(0), Semi);
+        assert!(cutter.spread[1] < shaft.spread[1] && cutter.aim_steps > shaft.aim_steps);
     }
 
     #[test]

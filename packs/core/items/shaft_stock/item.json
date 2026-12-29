@@ -1,0 +1,13 @@
+{
+  "id": "shaft_stock",
+  "name": "Shaft stock",
+  "description": "Three tubes and a plate. Folds to the left, and rattles there.",
+  "price": 210,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:shaft", "piece": "stock"},
+  "folds": {
+    "ms": 950,
+    "longer": -1,
+    "changes": {"recoil": 1.6, "hip": 1.12, "aimed": 2.0, "raise_ms": 0.82, "draw_ms": 0.78}
+  }
+}

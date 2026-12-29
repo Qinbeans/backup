@@ -1,0 +1,17 @@
+{
+  "_": "After the PSO-1-1: 4x, always, and set for up to 400 m. It goes on the rail at the side of the gun, without a mount.",
+  "id": "psst_scope",
+  "name": "Psst scope",
+  "description": "Four times nearer. Its marks know how these heavy rounds fall.",
+  "price": 780,
+  "tags": ["attachment"],
+  "model": "psst_scope.vox",
+  "dot": {
+    "glass": [13, 13],
+    "light": [24, 24, 24],
+    "sets": [{"moa": 1.5, "ring": 24, "mark": "cross"}],
+    "zoom": [4],
+    "ranges_to_m": 400
+  },
+  "changes": {"raise_ms": 1.2, "aimed": 0.8, "recoil": 0.97}
+}

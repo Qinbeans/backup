@@ -25,7 +25,8 @@ pub struct Magazine {
     pub calibres: Vec<String>,
     /// How many rounds.
     pub holds: u8,
-    /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that.
+    /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that, unless
+    /// it has a model of its own beside this file.
     pub part_of: String,
 }
 

@@ -7,6 +7,7 @@
   "sells": [
     "core:g9", "core:smg9", "core:bernard", "core:add", "core:mk4", "core:mk16", "core:giselle",
     "core:novacain", "core:hyna", "core:canis", "core:mk7", "core:huntx",
+    "core:shaft", "core:threadcutter", "core:thunderstorm",
     "core:g9_magazine", "core:smg9_magazine", "core:saba_magazine", "core:stanag_magazine", "core:9mm", "core:9mm_hollow_point",
     "core:9mm_armour_piercing", "core:9mm_subsonic", "core:00_buck", "core:no_4_buck",
     "core:slug", "core:flechette", "core:5_56", "core:5_56_green_tip",
@@ -66,7 +67,10 @@
     "core:tuba_stage_trigger", "core:huntx_bolt", "core:greased_bolt", "core:huntx_brake",
     "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker",
     "core:9x39", "core:9x39_armour_piercing", "core:7_62x39", "core:7_62x39_armour_piercing",
-    "core:5_45x39", "core:5_45x39_armour_piercing", "core:8_6_blk_subsonic", "core:8_6_blk_copper"
+    "core:5_45x39", "core:5_45x39_armour_piercing", "core:8_6_blk_subsonic", "core:8_6_blk_copper",
+    "core:shaft_magazine", "core:threadcutter_magazine", "core:shaft_30_round_magazine", "core:thunderstorm_magazine",
+    "core:psst_scope", "core:quiet_handguard", "core:quiet_rail_guard", "core:quiet_rail_cover", "core:shaft_stock",
+    "core:birch_stock", "core:alloy_stock", "core:sleeve_grip", "core:thunderstorm_can"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

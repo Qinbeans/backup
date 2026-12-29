@@ -360,6 +360,12 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
 
+### Silencers that stay, and magazines of several sizes
+
+- **`built_in`** on a gun are changes that nothing takes off, such as `{"loud": 0.3, "flash": 0.0}`.
+- **A gun's `magazines`** are all that fit, and it comes with the first. Each looks like the one in the gun it is `part_of`, or has its own
+  `ID.rig.json` beside its file, with the pieces `magazine` and `round` and the point `magazine`. What is in the gun is what is seen.
+
 ### Another calibre
 
 A part can make its gun fire something else, with a `muzzle` like the gun's own:
