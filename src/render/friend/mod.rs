@@ -290,8 +290,9 @@ impl Friend {
         let front = armed.front.as_ref().filter(|_| is_on);
         let pointed = self.pointed.get();
         let (who, away) = (self.who, below(moment));
-        // Where they look, as hands that only hold a gun do not hold it straight.
-        let ahead = moment.ahead();
+        // Along the gun and not where they look: whoever runs has it lowered, and it swings.
+        let along = |one: Pointed| one.grip.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+        let ahead = pointed.map_or_else(|| moment.ahead(), along);
         let shines = front.into_iter().flat_map(|front| &front.shines);
         shines.map(move |(shines, at)| Shining {
             who,
