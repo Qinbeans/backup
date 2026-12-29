@@ -85,7 +85,7 @@ pub const THINGS: &[Thing] = &[
     ),
     magazine(
         "placeholder:mk7_magazine_7_62",
-        ["Mk7 magazine, 7.62 ball", "7.62"],
+        ["Mk7 magazine, 7.62 NATO ball", "7.62"],
         670,
         BRASS,
         ["magazines/mk7_magazine", "core:mk7_magazine"],
@@ -93,7 +93,7 @@ pub const THINGS: &[Thing] = &[
     ),
     magazine(
         "placeholder:mk7_magazine_7_62_match",
-        ["Mk7 magazine, 7.62 match", "Mtch"],
+        ["Mk7 magazine, 7.62 NATO match", "Mtch"],
         696,
         ORANGE,
         ["magazines/mk7_magazine", "core:mk7_magazine"],
@@ -101,7 +101,7 @@ pub const THINGS: &[Thing] = &[
     ),
     magazine(
         "placeholder:mk7_magazine_7_62_armour_piercing",
-        ["Mk7 magazine, 7.62 armour piercing", "AP"],
+        ["Mk7 magazine, 7.62 NATO armour piercing", "AP"],
         660,
         RED,
         ["magazines/mk7_magazine", "core:mk7_magazine"],
@@ -109,7 +109,7 @@ pub const THINGS: &[Thing] = &[
     ),
     magazine(
         "placeholder:mk7_magazine_7_62_subsonic",
-        ["Mk7 magazine, 7.62 subsonic", "Sub"],
+        ["Mk7 magazine, 7.62 NATO subsonic", "Sub"],
         730,
         VIOLET,
         ["magazines/mk7_magazine", "core:mk7_magazine"],
@@ -183,7 +183,7 @@ pub const THINGS: &[Thing] = &[
     },
     Thing {
         id: "placeholder:7_62",
-        name: "7.62 ball",
+        name: "7.62 NATO ball",
         short: "7.62",
         grams: 480,
         color: BRASS,
@@ -192,7 +192,7 @@ pub const THINGS: &[Thing] = &[
     },
     Thing {
         id: "placeholder:7_62_match",
-        name: "7.62 match",
+        name: "7.62 NATO match",
         short: "Mtch",
         grams: 506,
         color: ORANGE,
@@ -201,7 +201,7 @@ pub const THINGS: &[Thing] = &[
     },
     Thing {
         id: "placeholder:7_62_armour_piercing",
-        name: "7.62 armour piercing",
+        name: "7.62 NATO armour piercing",
         short: "AP",
         grams: 470,
         color: RED,
@@ -210,7 +210,7 @@ pub const THINGS: &[Thing] = &[
     },
     Thing {
         id: "placeholder:7_62_subsonic",
-        name: "7.62 subsonic",
+        name: "7.62 NATO subsonic",
         short: "Sub",
         grams: 540,
         color: VIOLET,
@@ -235,7 +235,7 @@ pub const THINGS: &[Thing] = &[
     ),
     part(
         "placeholder:mk7_7_62_barrel",
-        ["Mk7 7.62 barrel", "7.62"],
+        ["Mk7 7.62 NATO barrel", "7.62"],
         880,
         GREY,
         3,
@@ -243,7 +243,7 @@ pub const THINGS: &[Thing] = &[
     ),
     part(
         "placeholder:mk7_7_62_long_barrel",
-        ["Mk7 7.62 long barrel", "7.62"],
+        ["Mk7 7.62 NATO long barrel", "7.62"],
         1050,
         GREY,
         4,
