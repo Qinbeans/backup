@@ -327,6 +327,10 @@ mod tests {
             ("k74", "peso_scope", "hind_leg_cover"),
             ("k74", "fib_cover", "kobold_dot"),
             ("k74", "midwife_mount", "fib_cover"),
+            ("k9", "fib_cover", "peso_scope"),
+            ("k9", "peso_scope", "fib_cover"),
+            ("k9", "hind_leg_cover", "peso_scope"),
+            ("k9", "peso_scope", "hind_leg_cover"),
         ] {
             let before: Vec<_> = Some(one)
                 .into_iter()
@@ -372,8 +376,8 @@ mod tests {
             }
         }
         assert_eq!(
-            pairs, 12,
-            "two covers and three things at the side of two guns"
+            pairs, 14,
+            "two covers, with three things at the side of two guns and one of the K9"
         );
     }
 
@@ -381,10 +385,15 @@ mod tests {
     #[test]
     fn a_full_stash_keeps_the_sight_where_it_is() {
         let catalogue = catalogue().unwrap();
-        for (under, instead) in [("hind_leg_cover", "k47_cover"), ("midwife_mount", "")] {
+        for (host, under, instead) in [
+            ("k47", "hind_leg_cover", "k47_cover"),
+            ("k47", "midwife_mount", ""),
+            ("k9", "hind_leg_cover", "k9_cover"),
+            ("k9", "fib_cover", "k9_cover"),
+        ] {
             let new = |kind: &str| catalogue.new_item(&format!("placeholder:{kind}"));
             let mut stash = Stash::new(Size::new(10, 10));
-            let gun = stash.add_anywhere(&new("k47"), Grid::Stash, &catalogue);
+            let gun = stash.add_anywhere(&new(host), Grid::Stash, &catalogue);
             let gun = gun.unwrap();
             fit_usual(&mut stash, gun, &catalogue).unwrap();
             let put = |stash: &mut Stash, kind: &str| {
@@ -456,12 +465,12 @@ mod tests {
             ("peso_scope", "k47 k74 k9"),
             ("jaymack_brake_k74", "k74 k74u"),
             ("k47_trigger", "k47 k74 k74u"),
-            ("k47_cover", "k47 k74"),
-            ("k74_cover", "k47 k74"),
+            ("k47_cover", "k47 k74 k9"),
+            ("k74_cover", "k47 k74 k9"),
             ("k74u_cover", "k74u"),
             ("k9_cover", "k9"),
-            ("fib_cover", "k47 k74"),
-            ("hind_leg_cover", "k47 k74"),
+            ("fib_cover", "k47 k74 k9"),
+            ("hind_leg_cover", "k47 k74 k9"),
             ("hind_leg_u_cover", "k74u"),
             ("k9_can", "k9"),
             ("mk16_trigger", "mk16 mk4"),

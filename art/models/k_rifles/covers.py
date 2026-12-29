@@ -44,7 +44,7 @@ def k74u_cover():
 
 
 def k9_cover():
-    return smooth_cover()
+    return leaf(smooth_cover(), NOTCH)
 
 
 def rail(s, back, front, color):

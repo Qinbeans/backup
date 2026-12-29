@@ -21,8 +21,10 @@
   "check_ms": 1500,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 290, "draw_ms": 650, "stow_ms": 470},
   "places": {
-    "cover": ["core:k9_cover"],
+    "cover": ["core:k9_cover", "core:k47_cover", "core:k74_cover", "core:fib_cover", "core:hind_leg_cover"],
     "rail": ["core:peso_scope"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "muzzle": ["core:k9_hider"],
     "silencer": ["core:k9_can"],
     "handguard": ["core:k9_handguard"],

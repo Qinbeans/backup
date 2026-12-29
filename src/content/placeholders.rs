@@ -1961,7 +1961,7 @@ mod tests {
                 "placeholder:k47" => 14,
                 "placeholder:k74" => 13,
                 "placeholder:k74u" => 11,
-                "placeholder:k9" => 10,
+                "placeholder:k9" => 12,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,
