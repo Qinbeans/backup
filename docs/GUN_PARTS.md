@@ -470,6 +470,20 @@ grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29
 - **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
 - **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.
 
+## Magnifiers
+
+They stand on the rail behind a sight and swing aside with H. The same nine guns take them as take a second sight. Sources are in
+[research/2026-12-29-magnifiers.md](research/2026-12-29-magnifiers.md).
+
+| Part | Zoom | View | While it is up | Always | Weight | Price | After |
+|---|---|---|---|---|---|---|---|
+| Eyeotek G30 | 3.25x | as wide as a scope | time to aim +18%, aimed spread -28% | time to aim +5% | 320 g | 690 | EOTECH G33 |
+| Apollo Micro-D3X | 3x | 78% of that | time to aim +9%, aimed spread -18% | time to aim +2% | 240 g | 340 | Holosun HM3X-MICRO |
+
+- **Behind** the Eyeotek holo, the Maelstrom hughie and the Maelstrom sparq. The Red dot and the Maelstrom venim are too low, and a scope needs none.
+- **With a second sight** there is room for both: that goes to the front of the rail. Not with the Plan B irons, which need the front for themselves.
+- **Not on** the Saba, Bernard, ADD and G9: no room behind the sight.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

@@ -490,6 +490,22 @@ An attachment with a `dot` is a sight that one looks through:
   from the barrel as the first sight is above it: 18.4 voxels each way for one that is 26 above. With two pieces, `rear` has both, and `front` the point `front`.
 - The test `a_second_sight_has_room_beside_everything_else` finds what goes through it or hides what one sees.
 
+**A magnifier** stands behind a holo or a dot and enlarges all of it. It says so in `magnifier`:
+
+```json
+"magnifier": {"zoom": 3.25, "view": 1.0, "raise_ms": 1.18, "aimed": 0.72}
+```
+
+- **`zoom`** is how much nearer things are, and `view` how much of the usual width one sees. `raise_ms` and `aimed` count only while it is up and
+  one does not use the second sight. The part's `changes` count always.
+- **It needs `[["tall_dot"]]`.** That is the tag of the sights whose window is 20 voxels above the rail. Behind a lower one it would hide the dot.
+- **A gun offers it with two things:** the place `magnifier`, and a point `magnifier` on top of the rail, 28 voxels behind the point `sight`. The rail goes
+  on for 12 voxels behind that. A part that carries a rail, such as a cover, can bring the point instead.
+- **Its model has two pieces.** `mount` has the point `magnifier`, where it is clamped on, and `hinge`, around which it swings. The other piece has to be called
+  `hinge`, and has the point `aim_magnifier` in the middle of the eyepiece.
+- A second sight that would be in its way goes to the point `canted_front`.
+- The test `a_magnifier_has_room_behind_the_sight_and_aside` finds what goes through it.
+
 ### What a part needs, and what it cannot be with
 
 Any attachment can say what has to be on the gun before it, and what cannot be there with it:

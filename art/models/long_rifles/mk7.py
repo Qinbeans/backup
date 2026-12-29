@@ -7,7 +7,8 @@ HANDGUARD, STOCK = START, (0, -20, BORE)
 HANDLE, SELECTOR, BOLT, MAGAZINE, ROUND = (0, -6, 88), (0, 18, 67), (4, 56, 81), (0, 64, 50), (0, 50, 71)
 POINTS = dict(
     grip=GRIP, trigger=TRIGGER, sight=(0, 40, TOP), aim=(0, 40, SEEN), magazine=MAGAZINE, barrel=START, handguard=HANDGUARD,
-    charging_handle=HANDLE, port=(9, 56, 81), stock=(0, -20, 74), canted=(0, 8, TOP))
+    charging_handle=HANDLE, port=(9, 56, 81), stock=(0, -20, 74), canted=(0, 8, TOP),
+    magnifier=(0, 12, TOP))
 
 
 def body():

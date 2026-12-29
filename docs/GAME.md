@@ -819,6 +819,9 @@ corner says so.
 - **A second sight sits at an angle** beside the first one, a small dot or small irons. G while aiming rolls the gun over to it in a quarter of a second,
   and back again. It does not zoom, cannot be set, is always for 50 metres and less exact, but the eye is at it much sooner than at a scope. The gun stays with
   it until another one is out or it is taken off. A shot waits until the gun has been rolled over, and that waits for the bolt. Friends see it rolled over.
+- **A magnifier stands behind a holo** and brings the target and the ring nearer, about three times. H swings it aside in 0.3 seconds, and back, also
+  from the hip. Aside, it only weighs. It needs one of the two holos or the Maelstrom sparq, and comes off with it. It makes aiming slower and shots more exact. A shot
+  waits for the swing, and that waits for reloading and the bolt.
 - **A scope can be set for a distance,** decided: Page Up for 50 metres more, Page Down for 50 less, while
   one looks through it. The distance stands in the glass, and a shot goes where the cross is there. It begins
   at 50 m in every raid and goes to 600 m on the attacker, 400 m on the rasor, to 300 m on the hit eagle. Nearer than that distance
