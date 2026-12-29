@@ -1,0 +1,18 @@
+{
+  "_": "After the 7N6M, 3.43 grams. Speeds are those from a barrel of 415 mm.",
+  "id": "5_45x39",
+  "name": "5.45x39 ball",
+  "description": "Thin, long and fast. Hardly kicks at all, and a good plate stops it.",
+  "tags": ["ammo"],
+  "price": 100,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 47,
+  "penetration": 29,
+  "speed": 880,
+  "slows": 10.0,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.25,
+  "stack": 40
+}

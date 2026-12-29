@@ -483,6 +483,8 @@ impl Weapon {
                     holds,
                     rounds: holds,
                     round: usual,
+                    change: 100,
+                    raise: 100,
                     id: None,
                 };
                 let loading = Loading::Shells {
@@ -658,13 +660,17 @@ mod tests {
             ("g9", "dtt_g9"),
             ("giselle", "dtt_ar15"),
             ("hyna", "dtt_hyna"),
+            ("k47", "dtt_k47"),
             ("mk16", "dtt_ar15"),
             ("mk4", "dtt_ar15"),
             ("mk7", "dtt_mk7"),
             ("novacain", "dtt_ar15"),
             ("smg9", "dtt_smg9"),
         ];
-        let none = ["add", "bernard", "canis", "huntx", "saba"].map(|name| (name, ""));
+        let none = [
+            "add", "bernard", "canis", "huntx", "k74", "k74u", "k9", "saba",
+        ]
+        .map(|name| (name, ""));
         for (name, own) in none.iter().chain(&takes) {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
             let all = weapon.places.iter();
@@ -1031,7 +1037,11 @@ mod tests {
             ("[\"semi\"]", "[\"bolt\", \"semi\"]", "beside a bolt"),
             ("[\"semi\"]", "[\"safe\", \"bolt\"]", "and bolt"),
             ("[\"semi\"]", "[\"5-round\"]", "5-round"),
-            ("[\"core:g9_magazine\"]", "[]", "loaded"),
+            (
+                "[\"core:g9_magazine\", \"core:g9_17_round_magazine\", \"core:g9_33_round_magazine\", \"core:g9_drum_magazine\"]",
+                "[]",
+                "loaded",
+            ),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),
         ] {
             let error = error(from, to);

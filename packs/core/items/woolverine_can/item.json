@@ -1,0 +1,10 @@
+{
+  "id": "woolverine_can",
+  "name": "Woolverine can",
+  "description": "Screws onto the thread itself, no brake needed. Heavy, and it lasts longer than the gun.",
+  "price": 980,
+  "tags": ["attachment"],
+  "model": "woolverine_can.vox",
+  "calibres": ["core:7_62x39", "core:5_45x39"],
+  "changes": {"loud": 0.38, "flash": 0.0, "recoil": 0.9, "raise_ms": 1.18, "draw_ms": 1.12}
+}

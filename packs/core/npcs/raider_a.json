@@ -30,12 +30,12 @@
   "inventory": [
     {"item": "core:9mm", "loot": 60, "count": [15, 40]},
     {"item": "core:smg9_magazine", "loot": 100},
-    {"item": "core:smg9_magazine", "loot": 60},
     {"item": "core:smg9_magazine_armour_piercing", "loot": 35},
     {"item": "core:medkit", "loot": 50},
     {"item": "core:saba_magazine", "loot": 12},
     {"item": "core:saba", "loot": 6},
     {"item": "core:stanag_magazine", "loot": 12},
+    {"item": "core:smg9_15_round_magazine_hollow_point", "loot": 50},
     {"item": "core:welding_rods", "loot": 40},
     {"item": "core:cordless_drill", "loot": 20}
   ],

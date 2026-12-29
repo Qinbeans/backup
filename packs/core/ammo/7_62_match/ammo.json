@@ -1,7 +1,7 @@
 {
   "_": "After the M118LR, 175 grains.",
   "id": "7_62_match",
-  "name": "7.62 match",
+  "name": "7.62 NATO match",
   "description": "Long, heavy and all the same. Slower at first, and faster than the others in the end.",
   "tags": ["ammo"],
   "price": 270,

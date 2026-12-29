@@ -162,7 +162,7 @@ which takes the place of the end that its own and the Trombone stock go on, and 
 | Slide stop | Factory / extended | reload + from empty |
 | Magazine release | Factory / extended | reload + |
 | Magazine well | Factory / flared | reload + |
-| Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
+| Magazine | 15 / 17 / 33 / drum of 50; 24 is not made | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
 
 Made: the slide it comes with, which has no place for a sight, and the Zebra slide (290 g), which has one. Its triggers are its
@@ -279,7 +279,7 @@ submachine gun, on one of two rails.
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
 | Stock | Side-folding polymer / Tapioca stock (480 g) / Strikefarce stock (650 g) | The first slides and is quick, the second takes the most kick and is slow |
 | Grip | Factory / Hoagie grip Saba (110 g) / Skinny grip Saba (85 g) | As on the submachine gun, made for this one |
-| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+| Magazine | 8 shells | 5, 10 and a drum of 20 |
 
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.
@@ -406,8 +406,8 @@ The first part in each place is what the gun comes with.
 | --- | --- | --- | --- | --- | --- |
 | Barrel | Mk7 barrel | Mk7 | 6.8 Spicy, 812 m/s | 900 g | M7, 13.5 in |
 | | Mk7 long barrel | Mk7 | speed +3%, kick -7%, aimed spread -14%, time to aim +12%, time to draw +8% | 1080 g | MCX Spear, 16 in |
-| | Mk7 7.62 barrel | Mk7 | **7.62**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
-| | Mk7 7.62 long barrel | Mk7 | **7.62**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
+| | Mk7 7.62 NATO barrel | Mk7 | **7.62 NATO**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
+| | Mk7 7.62 NATO long barrel | Mk7 | **7.62 NATO**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
 | | HUNTX barrel | HUNTX | 7.62, 838 m/s | 1750 g | MRAD, 20 in |
 | | HUNTX long barrel | HUNTX | speed +3%, kick -8%, aimed spread -20%, time to aim +14%, time to draw +10% | 2300 g | MRAD, 24 in |
 | | HUNTX 6.8 pipe | HUNTX | **6.8 Spicy**, 876 m/s, kick +5% | 1770 g | MRAD in 6.8, announced |
@@ -440,6 +440,43 @@ The first part in each place is what the gun comes with.
 - **The bolt** is worked by the right hand after each shot, while the eye stays at the scope.
 - **Changed on purpose:** the HUNTX's stock folds to the left. The real one folds to the right, over the handle of the bolt.
 - **Guesses:** how fast the Mk7 fires, how long the bolt takes, and the speeds of 6.8 from the HUNTX.
+
+## K47, K74, K74U and K9 (rifles, roughly the AK-47, AK-74, AKS-74U and AK-9)
+
+Links are in [research/2026-12-28-new-guns.md](research/2026-12-28-new-guns.md). All four are made by `art/models/k_rifles/make.py` around one receiver.
+The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and the K9 only its own 20. The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
+
+| Place | Part | Fits | What it does | Weight | After |
+| --- | --- | --- | --- | --- | --- |
+| Cover | K47 cover, K74 cover | K47, K74, K9 | Smooth, and with ribs. Each fits all three guns, and a mount at the side goes with it | 110 g, 100 g | AKM, AK-74 |
+| | K74U cover, K9 cover | their guns | The first turns up on a hinge and has the rear sight on it | 130 g, 100 g | AKS-74U, AK-9 |
+| | Fib cover | K47, K74, K9 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
+| | Hind Leg cover | K47, K74, K9 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
+| | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
+| Rail | Midwife mount | K47, K74 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
+| | Kobold dot | K47, K74 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
+| | Peso scope | K47, K74, K9 | 4 times. Time to aim +20% | 580 g | PSO-1 |
+| Muzzle | K47 slant | K47 | kick -8% | 40 g | AKM |
+| | K74 brake | K74 | kick -26%, noise +15%, flash -20% | 110 g | AK-74 |
+| | K74U booster | K74U | flash -30%, kick -6% | 230 g | AKS-74U |
+| | K9 hider | K9 | flash -65%. The K9 can goes over it | 90 g | AK-9 |
+| | Jaymack brake K47 | K47 | kick -22%, noise +20%, flash +20%. A Sandbag can goes over it | 110 g | JMAC RRD-4C, 14x1 left |
+| | Jaymack brake K74 | K74, K74U | kick -28%, noise +20%, flash +20%. No can goes over it | 120 g | JMAC RRD-4C, 24x1.5 |
+| | Woolverine can | K47, K74, K74U | noise -62%, no flash, kick -10%, time to aim +18%, time to draw +12% | 690 g | Dead Air Wolverine |
+| Silencer | K9 can | the K9 hider | noise -70%, no flash, kick -8%, time to aim +14%, time to draw +10% | 480 g | AK-9 |
+| Handguard | Midwife guard | K47, K74 | Places on both sides and below, hip spread -3% | 213 g | Midwest Industries Gen 2 |
+| | Jaymack guard | K74U | the same | 190 g | JMAC |
+| Stock | K74U stock, K9 stock | their guns | Fold to the left | 330 g, 400 g | AKS-74, AK-9 |
+| | Marshall stock | K47, K74 | kick -4%, time to aim -6%. Folds to the right | 425 g | Magpul Zhukov-S |
+| Trigger | Algae trigger | K47, K74 | aimed spread -14% | 60 g | ALG AKT |
+| | DTT K47 | K47 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers for a stamped AK |
+
+- **A cover with a rail and anything on the side rail exclude each other,** in both directions: `not_with` in the files of these covers. The arm of a
+  mount reaches over the gun to where their rail is. Plain covers go with both.
+- **The K9 takes the covers of the K47** and what goes on their rails. That was decided for the game: no source confirms that they fit an AK-9.
+- The Hoagie grip Saba and the Skinny grip Saba go on the K47 and K74 too, as those are the versions for an AK.
+- **The K74U and the K9 take less** of the other parts, as no source says that more fits them. The K9 has a rail below its handguard for a grip.
+- **Guesses:** the weights of single parts of the guns, of the K9 can and of both Jaymack parts, and how fast a K9's bullet is.
 - **Not in the game:** the M7's two gas settings, and a bipod.
 
 How they compare, each as it is sold:

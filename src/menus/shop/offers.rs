@@ -98,14 +98,15 @@ pub fn short(name: &str) -> String {
             "300 BLK subsonic" => "sub",
             "hybrid" | "6.8 Spicy hybrid" => "hyb",
             "6.8 Spicy ball" => "6.8",
-            "match" | "7.62 match" => "mtch",
-            "7.62 ball" => "7.62",
-            "7.62 armour piercing" => "AP",
-            "7.62 subsonic" => "sub",
+            "match" | "7.62 NATO match" => "mtch",
+            "7.62 NATO ball" => "7.62",
+            "7.62 NATO armour piercing" => "AP",
+            "7.62 NATO subsonic" => "sub",
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
-        let is_long = magazine.len() > 5;
+        let magazine = magazine.replace("-round", "");
+        let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
         return format!("{magazine}{mag}, {round}");
     }
@@ -115,6 +116,7 @@ pub fn short(name: &str) -> String {
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
     let name = name.replace("long barrel", "long brl");
+    let name = name.replace("Mk7 7.62 NATO", "Mk7 NATO");
     let name = name.replace("backward handle", "back handle");
     let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")
@@ -301,6 +303,7 @@ mod tests {
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
             "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
+            "k47", "k74", "k74u", "k9",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

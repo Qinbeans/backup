@@ -1,0 +1,15 @@
+{
+  "model": "k47_drum_magazine.vox",
+  "size": [
+    58,
+    31,
+    73
+  ],
+  "points": {
+    "magazine": [
+      29.0,
+      25.0,
+      65.0
+    ]
+  }
+}

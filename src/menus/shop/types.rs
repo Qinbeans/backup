@@ -83,7 +83,7 @@ impl Type {
             "handguard" | "pump" | "shield" => Self::Handguards,
             "stock" | "adapter" | "cheek" => Self::Stocks,
             "grip" => Self::Grips,
-            "left" | "right" | "under" | "side" | "rail" => Self::Rails,
+            "left" | "right" | "under" | "side" | "rail" | "cover" => Self::Rails,
             "trigger" => Self::Triggers,
             "bolt" => Self::Bolts,
             "charging_handle" => Self::Handles,

@@ -1,12 +1,13 @@
 //! Where everything about a gun goes, worked out from the named points of its models.
 
 use anyhow::{Context, Result};
+use backup_sim::player::Magazine;
 use backup_sim::utils::vec3::Vec3;
 
 use super::motion::{self, Belongs};
 use crate::content::kit;
 use crate::content::models::{Piece, Shape};
-use crate::content::pack::{Dot, Jump, Shines, Weapon};
+use crate::content::pack::{self, Dot, Jump, Shines, Weapon};
 use crate::render::voxel::Model;
 pub use crate::render::voxel::VOXEL;
 
@@ -18,6 +19,15 @@ pub struct Planned {
     /// The piece of the gun that it is.
     pub piece: usize,
     pub belongs: Belongs,
+    /// If it is only seen with a magazine of some sizes in the gun: how many rounds those hold.
+    pub sizes: Option<Vec<u8>>,
+}
+
+/// A magazine that goes into a gun, and is not the one of its own model.
+struct Other {
+    holds: u8,
+    model: Model,
+    at: [i32; 3],
 }
 
 /// Where a hand takes a bolt that it works after each shot.
@@ -49,6 +59,8 @@ pub struct Plan {
     /// What the other hand takes to load it, each with its piece and in metres from the grip:
     /// the magazine by its lower end, and what closes the gun from above.
     pub magazine: Option<(usize, Vec3)>,
+    /// The same end of each of the others that go in, by how many rounds they hold.
+    pub others: Vec<(u8, Vec3)>,
     pub slide: Option<(usize, Vec3)>,
     /// The bolt that is worked by hand after each shot, and its knob.
     pub bolt: Option<(usize, Vec3)>,
@@ -58,6 +70,12 @@ pub struct Plan {
     pub knob: Option<(usize, Vec3)>,
     /// The stock and its middle, where a hand takes it to fold it.
     pub stock: Option<(usize, Vec3)>,
+}
+
+/// Whether what belongs there, and only to magazines of these sizes, is seen with this one.
+pub fn is_seen(belongs: Belongs, sizes: Option<&[u8]>, magazine: Option<Magazine>) -> bool {
+    let is_size = |sizes: &[u8]| magazine.is_some_and(|m| sizes.contains(&m.holds));
+    belongs.is_seen(magazine) && sizes.is_none_or(is_size)
 }
 
 impl Plan {
@@ -83,16 +101,33 @@ impl Plan {
         let shines = items.iter();
         let shines = shines.filter_map(|(place, item)| Some((place.clone(), item.shines?)));
 
+        let others = others(&shape, folder, &weapon.magazines)?;
         let mut parts = Vec::new();
         for (number, piece) in shape.pieces.iter().enumerate() {
             let model = &piece.model;
+            let belongs = Belongs::of(piece);
             parts.push(Planned {
                 name: piece.name.clone(),
                 // One cannot see through voxels.
                 model: super::dot::without_glass(model),
                 origin: minus(grip, piece.at.map(|n| n as f32)),
                 piece: number,
-                belongs: Belongs::of(piece),
+                belongs,
+                sizes: sizes(piece, belongs, &weapon.magazines, &others)?,
+            });
+        }
+        let own = shape
+            .pieces
+            .iter()
+            .position(|piece| piece.name == "magazine");
+        for other in &others {
+            parts.push(Planned {
+                name: format!("magazine of {}", other.holds),
+                model: other.model.clone(),
+                origin: minus(grip, other.at.map(|n| n as f32)),
+                piece: own.context("there is no magazine in it")?,
+                belongs: Belongs::ToMagazine,
+                sizes: Some(vec![other.holds]),
             });
         }
         let middle = shape.size.map(|n| n as f32 / 2.0);
@@ -102,7 +137,13 @@ impl Plan {
             let is_there = of.model.size() != [0; 3];
             is_there.then(|| (piece, metres(minus(spot(of), grip))))
         };
-        let magazine = hold("magazine", &lower_end);
+        let magazine = hold("magazine", &|piece: &Piece| {
+            lower_end(&piece.model, piece.at)
+        });
+        let ends = others.iter().map(|other| {
+            let end = lower_end(&other.model, other.at);
+            (other.holds, metres(minus(end, grip)))
+        });
         // Other guns are closed by something at their side, and a hand comes over them too.
         let over = |piece: &Piece| {
             let z = piece.at[2] as f32 + piece.model.size()[2] as f32 / 2.0;
@@ -146,12 +187,21 @@ impl Plan {
             at_eye: metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye),
             middle: metres(minus(middle, grip)),
             magazine,
+            others: ends.collect(),
             slide,
             bolt,
             gate,
             parts,
             shape,
         })
+    }
+
+    /// Where a hand takes this magazine, by its lower end, with the piece of the gun that it is.
+    pub fn end_of(&self, magazine: Option<Magazine>) -> Option<(usize, Vec3)> {
+        let (piece, own) = self.magazine?;
+        let holds = magazine.map(|magazine| magazine.holds);
+        let other = self.others.iter().find(|(other, _)| Some(*other) == holds);
+        Some((piece, other.map_or(own, |(_, end)| *end)))
     }
 
     /// Whether the other hand has no place of its own on it: it goes around the first one.
@@ -188,21 +238,56 @@ impl Plan {
     }
 }
 
-/// The middle of the lowest layers of a piece, in the whole gun. A magazine leans.
-fn lower_end(piece: &Piece) -> [f32; 3] {
+/// All that go into a gun but the first, which is in its own model.
+fn others(shape: &Shape, gun: &str, magazines: &[String]) -> Result<Vec<Other>> {
+    let mut all = Vec::new();
+    for id in magazines.iter().skip(1) {
+        let folder = format!("magazines/{}", pack::name(id)?);
+        let (model, at, _) = (shape.magazine(gun, &folder)?)
+            .with_context(|| format!("{id} is the first of {gun}'s magazines"))?;
+        let holds = pack::Magazine::load(id)?.holds;
+        all.push(Other { holds, model, at });
+    }
+    Ok(all)
+}
+
+/// The sizes of the magazines that a piece of a gun is seen with, unless that is all of them. Rounds
+/// that show through a long one would hang in the air under a short one.
+fn sizes(
+    piece: &Piece,
+    belongs: Belongs,
+    magazines: &[String],
+    others: &[Other],
+) -> Result<Option<Vec<u8>>> {
+    let Some(own) = magazines.first().filter(|_| !others.is_empty()) else {
+        return Ok(None);
+    };
+    let own = pack::Magazine::load(own)?.holds;
+    Ok(match belongs {
+        Belongs::ToGun | Belongs::Round => None,
+        Belongs::ToMagazine => Some(vec![own]),
+        Belongs::Fill(_) => {
+            let reach = others.iter().filter(|other| other.at[1] <= piece.at[1]);
+            Some(std::iter::once(own).chain(reach.map(|o| o.holds)).collect())
+        }
+    })
+}
+
+/// The middle of the lowest layers of a magazine, in the whole gun. It leans.
+fn lower_end(model: &Model, at: [i32; 3]) -> [f32; 3] {
     const LAYERS: i32 = 3;
     let mut ends = [[i32::MAX; 3], [i32::MIN; 3]];
-    let [wide, _, long] = piece.model.size();
+    let [wide, _, long] = model.size();
     let cells = (0..LAYERS).flat_map(|y| (0..wide).map(move |x| (x, y)));
     let cells = cells.flat_map(|(x, y)| (0..long).map(move |z| [x, y, z]));
-    for cell in cells.filter(|cell| piece.model.at(*cell).is_some()) {
+    for cell in cells.filter(|cell| model.at(*cell).is_some()) {
         for (i, n) in cell.into_iter().enumerate() {
             ends[0][i] = ends[0][i].min(n);
             ends[1][i] = ends[1][i].max(n + 1);
         }
     }
     let middle = |i: usize| (ends[0][i] + ends[1][i]) as f32 / 2.0;
-    let [x, y, z] = piece.at.map(|n| n as f32);
+    let [x, y, z] = at.map(|n| n as f32);
     [x + middle(0), y, z + middle(2)]
 }
 
@@ -400,6 +485,40 @@ pub mod tests {
                 scope.spawn(|| own.for_each(&check));
             }
         });
+    }
+
+    /// In every gun the upper end of all is where that of its own magazine is, so that it moves in
+    /// a reload as that one does and is out of sight when the rules swap them.
+    #[test]
+    fn every_magazine_sits_in_its_gun_like_the_first() {
+        let guns = crate::content::placeholders::weapons();
+        for gun in guns.filter_map(|kind| crate::content::placeholders::looks(kind).model) {
+            let plan = Plan::new(&kit::Gun::new(gun)).unwrap();
+            let Some((piece, _)) = plan.magazine else {
+                continue;
+            };
+            let own = &plan.shape.pieces[piece];
+            let own = own.at[1] + own.model.size()[1];
+            let weapon = Weapon::load(gun).unwrap();
+            let others = others(&plan.shape, gun, &weapon.magazines).unwrap();
+            assert_eq!(others.len(), plan.others.len());
+            for other in others {
+                let top = other.at[1] + other.model.size()[1];
+                assert_eq!(top, own, "{gun} with {}", other.holds);
+                // Not in front of the hand on the grip, nor in the eye.
+                assert!(other.model.size()[1] < 110, "{gun} with {}", other.holds);
+            }
+            for holds in weapon.magazines.iter().map(|id| {
+                let magazine = pack::Magazine::load(id).unwrap();
+                magazine.rules(&weapon.muzzle.round).unwrap()
+            }) {
+                let seen = plan.parts.iter().filter(|part| {
+                    part.belongs == Belongs::ToMagazine
+                        && is_seen(part.belongs, part.sizes.as_deref(), Some(holds))
+                });
+                assert_eq!(seen.count(), 1, "{gun}: {holds:?}");
+            }
+        }
     }
 
     #[test]

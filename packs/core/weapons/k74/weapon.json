@@ -1,0 +1,43 @@
+{
+  "_": "After the AK-74. The kick is that without its brake.",
+  "id": "k74",
+  "name": "K74",
+  "description": "The same gun once more, for a round half as heavy. Its brake holds it so still that one forgets to stop.",
+  "price": 1455,
+  "tags": ["rifle", "gun"],
+  "model": "k74.rig.json",
+  "calibre": "core:5_45x39",
+  "magazines": ["core:k74_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine"],
+  "muzzle": {"round": "core:5_45x39", "speed": 880},
+  "selector": ["safe", "auto", "semi"],
+  "fire": {"rounds_per_minute": 650},
+  "recoil": {"up": 1.5, "side": 0.5, "recover_ms": 130, "jump": 5.8, "push": 0.024},
+  "spread": {"hip": 2.7, "aimed": 0.19},
+  "reload": [
+    {"stage": "magazine_out", "ms": 740},
+    {"stage": "magazine_in", "ms": 1040},
+    {"stage": "slide_forward", "ms": 720}
+  ],
+  "check_ms": 1550,
+  "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 310, "draw_ms": 700, "stow_ms": 500},
+  "places": {
+    "cover": ["core:k74_cover", "core:k47_cover", "core:fib_cover", "core:hind_leg_cover"],
+    "rail": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
+    "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
+    "muzzle": ["core:k74_brake", "core:jaymack_brake_k74", "core:woolverine_can"],
+    "handguard": ["core:k74_handguard", "core:midwife_guard"],
+    "stock": ["core:k74_stock", "core:marshall_stock"],
+    "grip": ["core:k74_grip", "core:hoagie_grip_saba", "core:skinny_grip_saba"],
+    "trigger": ["core:k47_trigger", "core:algae_trigger"],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box"],
+    "under": ["core:slanted_foregrip", "core:finger_stop"]
+  },
+  "comes_with": {
+    "cover": "core:k74_cover",
+    "muzzle": "core:k74_brake", "handguard": "core:k74_handguard", "stock": "core:k74_stock", "grip": "core:k74_grip", "trigger": "core:k47_trigger"
+  },
+  "needs": ["cover", "handguard", "grip", "trigger"],
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
+}

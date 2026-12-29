@@ -58,27 +58,57 @@ const fn shape(digit: u8) -> &'static [[u8; 4]] {
     }
 }
 
-/// Write a number of at most two digits in the middle of an area.
-pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
+/// The rectangles of a number of at most two digits in the middle of an area.
+fn parts(area: Area, number: u16) -> impl Iterator<Item = Area> {
     let number = number.min(99) as u8;
     let digits = [number / 10, number % 10];
-    let digits = if number < 10 { &digits[1..] } else { &digits };
-    let all = digits.len() as u8;
+    let all = if number < 10 { 1 } else { 2 };
     let wide = f32::from(all * WIDE + (all - 1) * GAP);
     let left = (area.x + (area.wide - wide) / 2.0).floor();
     let top = (area.y + (area.high - f32::from(HIGH)) / 2.0).floor();
-    for (at, digit) in (0..).zip(digits) {
+    let digits = digits.into_iter().skip(usize::from(2 - all));
+    (0..).zip(digits).flat_map(move |(at, digit): (u8, u8)| {
         let left = left + f32::from(at * (WIDE + GAP));
-        for [x, y, wide, high] in shape(*digit).iter().map(|part| part.map(f32::from)) {
-            let part = Area {
+        shape(digit).iter().map(move |part| {
+            let [x, y, wide, high] = part.map(f32::from);
+            Area {
                 x: left + x,
                 y: top + y,
                 wide,
                 high,
-            };
-            boxes.fill(part, color);
-        }
+            }
+        })
+    })
+}
+
+/// Write a number of at most two digits in the middle of an area.
+pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
+    for part in parts(area, number) {
+        boxes.fill(part, color);
     }
+}
+
+/// Write one into the lower right corner of an area, over a picture. What is around the digits gets
+/// darker, and all else is still seen.
+pub fn write_corner(boxes: &mut Boxes, area: Area, number: u16, [color, shade]: [Color; 2]) {
+    let wide = f32::from(if number < 10 { WIDE } else { 2 * WIDE + GAP });
+    let high = f32::from(HIGH);
+    let corner = Area {
+        x: area.x + area.wide - wide,
+        y: area.y + area.high - high,
+        wide,
+        high,
+    };
+    for part in parts(corner, number) {
+        let around = Area {
+            x: part.x - 1.0,
+            y: part.y - 1.0,
+            wide: part.wide + 2.0,
+            high: part.high + 2.0,
+        };
+        boxes.fill(around, shade);
+    }
+    write(boxes, corner, number, color);
 }
 
 #[cfg(test)]
