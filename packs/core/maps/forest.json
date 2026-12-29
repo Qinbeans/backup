@@ -1,5 +1,5 @@
 {
-  "_": "See factory.json for what everything means. moon: its light, and the way to it: right, up and back. sky: what is above the fog, up to the top, and how many stars there are. wind: how loud it is, from 0 to 1. places: the mist that lies low over the stream.",
+  "_": "See factory.json for what everything means. day: what light and fog are outdoors at each hour, and between two of them it is between theirs. shines: the light of the sun, or of the moon. highest: the way to it in the middle of its way: right, up and back. sky: what is above the fog, straight up. stars: how many there are, and how much of them is seen at that hour. wind: how loud it is, from 0 to 1. places: the mist that lies low over the stream.",
   "id": "forest",
   "name": "Forest",
   "says": "Open ground. Whoever moves is seen",
@@ -7,10 +7,24 @@
   "level": "forest",
   "raid": "core:forest",
   "air": {
-    "light": [0.31, 0.37, 0.44],
-    "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
-    "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
-    "sky": {"top": [18, 26, 50], "stars": 260},
+    "day": {"highest": [0.55, 0.72, -0.42], "stars": 260, "hours": [
+      {"at": 0, "light": [0.246, 0.302, 0.381], "shines": [0.46, 0.57, 0.72], "sky": [9, 14, 32], "stars": 1,
+       "fog": {"color": [30, 39, 51], "from": 5, "to": 38}},
+      {"at": 4.5, "light": [0.246, 0.302, 0.381], "shines": [0.46, 0.57, 0.72], "sky": [10, 15, 34], "stars": 1,
+       "fog": {"color": [31, 40, 52], "from": 5, "to": 38}},
+      {"at": 6.5, "light": [0.554, 0.554, 0.62], "shines": [1.0, 0.68, 0.45], "sky": [66, 76, 104], "stars": 0.1,
+       "fog": {"color": [116, 104, 102], "from": 5, "to": 42}},
+      {"at": 8.5, "light": [0.55, 0.58, 0.57], "shines": [1.05, 0.95, 0.75], "sky": [96, 122, 146],
+       "fog": {"color": [128, 140, 134], "from": 7, "to": 58}},
+      {"at": 15, "light": [0.58, 0.62, 0.6], "shines": [1.05, 1.0, 0.86], "sky": [92, 122, 150],
+       "fog": {"color": [126, 142, 138], "from": 8, "to": 64}},
+      {"at": 18.2, "light": [0.46, 0.44, 0.42], "shines": [1.1, 0.72, 0.42], "sky": [82, 88, 112],
+       "fog": {"color": [136, 116, 96], "from": 7, "to": 54}},
+      {"at": 20, "light": [0.554, 0.528, 0.634], "shines": [0.9, 0.5, 0.35], "sky": [36, 38, 66], "stars": 0.35,
+       "fog": {"color": [88, 76, 86], "from": 6, "to": 44}},
+      {"at": 21.5, "light": [0.258, 0.314, 0.403], "shines": [0.46, 0.57, 0.72], "sky": [11, 17, 38], "stars": 1,
+       "fog": {"color": [34, 43, 57], "from": 5, "to": 40}}
+    ]},
     "wind": 0.3,
     "thick": 0.55,
     "places": [

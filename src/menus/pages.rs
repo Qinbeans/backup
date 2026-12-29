@@ -898,12 +898,14 @@ mod tests {
             ..Input::default()
         };
         assert_eq!(pages.update(&key(true)), None);
-        assert_eq!(pages.selected(), row("forest"));
-        pages.update(&key(true));
-        assert_eq!(pages.selected(), row("moor"));
+        assert_eq!(pages.selected(), row("carpathia"));
+        for id in ["forest", "moor"] {
+            pages.update(&key(true));
+            assert_eq!(pages.selected(), row(id));
+        }
         pages.update(&key(true));
         assert_eq!(pages.selected(), row("moor"), "nothing is further west");
-        for id in ["forest", "factory"] {
+        for id in ["forest", "carpathia", "dam"] {
             pages.update(&key(false));
             assert_eq!(pages.selected(), row(id));
         }

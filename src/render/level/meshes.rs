@@ -3,7 +3,7 @@
 use backup_sim::level::Cell;
 
 use super::Material;
-use crate::render::voxel::{MeshArrays, Tile};
+use crate::render::voxel::{Corner, MeshArrays, Tile};
 
 /// As many for each material as it takes, since each has room for so much only.
 #[derive(Default)]
@@ -17,7 +17,7 @@ impl Meshes {
         tile: &Tile<M>,
         at: [[f32; 3]; 4],
         uv: [[f32; 2]; 4],
-        colors: [[u8; 3]; 4],
+        colors: [impl Into<Corner>; 4],
     ) -> &mut MeshArrays {
         let room = self.room(material);
         room.push(tile, at, uv, colors);
@@ -30,7 +30,7 @@ impl Meshes {
         material: Material,
         at: [[f32; 3]; 3],
         uv: [[f32; 2]; 3],
-        colors: [[u8; 3]; 3],
+        colors: [impl Into<Corner>; 3],
     ) {
         self.room(material).triangle(at, uv, colors);
     }
@@ -41,7 +41,7 @@ impl Meshes {
         material: Material,
         at: [[f32; 3]; 4],
         uv: [[f32; 2]; 4],
-        colors: [[u8; 3]; 4],
+        colors: [impl Into<Corner>; 4],
     ) {
         self.room(material).square(at, uv, colors);
     }

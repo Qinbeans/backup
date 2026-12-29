@@ -116,7 +116,7 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
+`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--time 21:30` to say when, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

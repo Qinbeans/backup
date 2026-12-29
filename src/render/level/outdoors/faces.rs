@@ -1,9 +1,9 @@
 use backup_sim::utils::vec3::Vec3;
 
-use super::super::light::to_color;
 use super::super::meshes::Meshes;
 use super::super::{Lights, Material};
 use crate::render::textures::TEXELS_PER_METRE;
+use crate::render::voxel::Corner;
 
 /// Lights faces and collects them.
 pub struct Faces<'a> {
@@ -49,12 +49,12 @@ impl Faces<'_> {
             normal = normal * -1.0;
         }
         let lights = self.lights;
-        let colors: [[u8; 3]; 3] = std::array::from_fn(|i| {
+        let colors: [Corner; 3] = std::array::from_fn(|i| {
             let light = match lit {
-                Lit::Shadowed => lights.at(at[i], normal),
+                Lit::Shadowed => lights.baked(at[i], normal),
                 Lit::Part(_) => lights.without_shadows(at[i], normal),
             };
-            light.map(|channel| to_color(channel * parts[i]))
+            light.times(parts[i]).into()
         });
         let at = at.map(|at| [at.x, at.y, at.z]);
         self.meshes.triangle(material, at, uv, colors);
@@ -69,7 +69,7 @@ impl Faces<'_> {
         }
         let uv = at.map(|at| across(material, at, normal));
         let lights = self.lights;
-        let colors = at.map(|at| lights.at(at, normal).map(to_color));
+        let colors: [Corner; 4] = at.map(|at| lights.baked(at, normal).into());
         self.meshes
             .square(material, at.map(|at| [at.x, at.y, at.z]), uv, colors);
     }

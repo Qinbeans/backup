@@ -7,8 +7,8 @@ use super::lay::{
     BANK, BUNKERS, BUTTS, CAIRNS, CUT, CUTS, FOLDS, GATES, MAST, RIDGES, ROAD, ROADS, Ridge,
     SHELTER, TORS, TOWN, TOWN_WIDE, TRACK, TRACKS, VILLAGE, WATER, WET,
 };
-use super::lines::{away, nearest};
 use super::{SIZE, STREAM, Spot, between, middle, place, wrecks};
+use crate::level::rooms::lines::{away, nearest};
 use crate::level::rooms::terrain::{level_off, noise, rise};
 use crate::level::{BLOCK_SIZE, Block, Level};
 use crate::utils::vec3::Vec3;
