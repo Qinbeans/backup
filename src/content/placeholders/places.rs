@@ -84,18 +84,17 @@ impl Sheets {
         if let Some(on) = shape.on(name) {
             return places.get(on).map_or(Ok(None), |ids| kinds(ids));
         }
+        // Parts at more than one place can bring it, as a cover and a mount at the side both have a rail.
+        let mut bring = Vec::new();
         for (_, ids) in places.iter().filter(|(place, _)| *place != name) {
-            let mut bring = Vec::new();
             for id in ids {
                 if self.read(id)?.points.iter().any(|point| point == name) {
                     bring.push(id.clone());
                 }
             }
-            if !bring.is_empty() {
-                return kinds(&bring);
-            }
         }
-        anyhow::bail!("nothing has a place {name}")
+        anyhow::ensure!(!bring.is_empty(), "nothing has a place {name}");
+        kinds(&bring)
     }
 
     /// Add what a file says, with its tags as the kinds that they mean on this gun.
@@ -245,30 +244,37 @@ mod tests {
         assert!(guns >= 5, "{guns}");
     }
 
+    /// A gun with these parts on it, and what comes of putting another one on.
+    fn try_on(
+        catalogue: &Catalogue,
+        gun: &str,
+        before: &[&str],
+        part: &str,
+    ) -> (Result<(), Refusal>, Stash, Id) {
+        let (mut stash, id) = bench(&format!("placeholder:{gun}"), catalogue);
+        let mut fit = |kind: &str, makes_way: bool| {
+            let item = catalogue.new_item(&format!("placeholder:{kind}"));
+            let part = beside(&mut stash, &item, catalogue);
+            let Ok(Place::Fitted { at, .. }) = stash.mount(part, id, catalogue) else {
+                panic!("{kind} is not for {gun}")
+            };
+            let off = stash.in_the_way(id, at, &item, Some(part), catalogue);
+            for off in off.into_iter().filter(|_| makes_way) {
+                stash.lay_down(off, Grid::Stash, catalogue).unwrap();
+            }
+            stash.fit(part, id, catalogue)
+        };
+        for kind in before {
+            fit(kind, true).unwrap();
+        }
+        let went = fit(part, false);
+        (went, stash, id)
+    }
+
     /// What needs something first is refused without it, and comes off with it.
     #[test]
     fn real_pairs_need_each_other_and_exclude_each_other() {
         let catalogue = catalogue().unwrap();
-        let try_on = |gun: &str, before: &[&str], part: &str| {
-            let (mut stash, id) = bench(&format!("placeholder:{gun}"), &catalogue);
-            let mut fit = |kind: &str, makes_way: bool| {
-                let item = catalogue.new_item(&format!("placeholder:{kind}"));
-                let part = beside(&mut stash, &item, &catalogue);
-                let Ok(Place::Fitted { at, .. }) = stash.mount(part, id, &catalogue) else {
-                    panic!("{kind} is not for {gun}")
-                };
-                let off = stash.in_the_way(id, at, &item, Some(part), &catalogue);
-                for off in off.into_iter().filter(|_| makes_way) {
-                    stash.lay_down(off, Grid::Stash, &catalogue).unwrap();
-                }
-                stash.fit(part, id, &catalogue)
-            };
-            for kind in before {
-                fit(kind, true).unwrap();
-            }
-            let went = fit(part, false);
-            (went, stash, id)
-        };
         for (gun, first, part) in [
             ("hyna", "second_cut_bolt", "dtt_hyna"),
             ("mk4", "shurfire_prong", "shurfire_hush"),
@@ -285,8 +291,12 @@ mod tests {
             ("mk4", "scalawag_leap", "maelstrom_rasor"),
         ] {
             let needs = Err(Refusal::NothingToBeOn);
-            assert_eq!(try_on(gun, &[], part).0, needs, "{part} on {gun}");
-            let (went, mut stash, id) = try_on(gun, &[first], part);
+            assert_eq!(
+                try_on(&catalogue, gun, &[], part).0,
+                needs,
+                "{part} on {gun}"
+            );
+            let (went, mut stash, id) = try_on(&catalogue, gun, &[first], part);
             assert_eq!(went, Ok(()), "{part} on {gun}");
             let on = |stash: &Stash, kind: &str| {
                 let kind = format!("placeholder:{kind}");
@@ -308,13 +318,114 @@ mod tests {
             ("novacain", "", "faxxon_stub"),
             ("smg9", "long_shroud", "stub_pipe"),
             ("smg9", "stub_pipe", "long_shroud"),
+            // A cover with a rail reaches to where a mount at the side does.
+            ("k47", "fib_cover", "midwife_mount"),
+            ("k47", "midwife_mount", "fib_cover"),
+            ("k47", "hind_leg_cover", "kobold_dot"),
+            ("k47", "kobold_dot", "hind_leg_cover"),
+            ("k74", "hind_leg_cover", "peso_scope"),
+            ("k74", "peso_scope", "hind_leg_cover"),
+            ("k74", "fib_cover", "kobold_dot"),
+            ("k74", "midwife_mount", "fib_cover"),
         ] {
             let before: Vec<_> = Some(one)
                 .into_iter()
                 .filter(|one| !one.is_empty())
                 .collect();
-            let went = try_on(gun, &before, other).0;
+            let went = try_on(&catalogue, gun, &before, other).0;
             assert_eq!(went, Err(Refusal::NotTogether), "{one} and {other}");
+        }
+    }
+
+    /// The covers without a rail leave the side of the receiver free, and those with one do not.
+    #[test]
+    fn a_cover_with_a_rail_and_a_mount_at_the_side_are_never_together() {
+        let catalogue = catalogue().unwrap();
+        let mut pairs = 0;
+        for gun in ["k47", "k74", "k74u", "k9"] {
+            let mounts = mounts(&format!("placeholder:{gun}"), &catalogue);
+            let takes = |name: &str| {
+                let mount = mounts.iter().find(|mount| mount.name == name);
+                mount.map(|m| m.takes.clone()).unwrap_or_default()
+            };
+            let has_rail = |cover: &str| {
+                let folder = looks(cover).model.unwrap();
+                let points = crate::content::models::points(folder).unwrap();
+                points.iter().any(|point| point == "sight")
+            };
+            for cover in takes("cover") {
+                for side in takes("rail") {
+                    let short = |kind: &str| kind.replace("placeholder:", "");
+                    let (cover, side) = (short(&cover), short(&side));
+                    let refused = has_rail(&format!("placeholder:{cover}"));
+                    let expected = if refused {
+                        Err(Refusal::NotTogether)
+                    } else {
+                        Ok(())
+                    };
+                    let one = try_on(&catalogue, gun, &[&cover], &side).0;
+                    let other = try_on(&catalogue, gun, &[&side], &cover).0;
+                    assert_eq!(one, expected, "{side} beside {cover}, {gun}");
+                    assert_eq!(other, expected, "{cover} over {side}, {gun}");
+                    pairs += usize::from(refused);
+                }
+            }
+        }
+        assert_eq!(
+            pairs, 12,
+            "two covers and three things at the side of two guns"
+        );
+    }
+
+    /// With no tile free, a sight stays on its cover or mount, and nothing is lost.
+    #[test]
+    fn a_full_stash_keeps_the_sight_where_it_is() {
+        let catalogue = catalogue().unwrap();
+        for (under, instead) in [("hind_leg_cover", "k47_cover"), ("midwife_mount", "")] {
+            let new = |kind: &str| catalogue.new_item(&format!("placeholder:{kind}"));
+            let mut stash = Stash::new(Size::new(10, 10));
+            let gun = stash.add_anywhere(&new("k47"), Grid::Stash, &catalogue);
+            let gun = gun.unwrap();
+            fit_usual(&mut stash, gun, &catalogue).unwrap();
+            let put = |stash: &mut Stash, kind: &str| {
+                let id = stash.add_anywhere(&new(kind), Grid::Stash, &catalogue);
+                id.unwrap()
+            };
+            let (under, dot) = (put(&mut stash, under), put(&mut stash, "red_dot"));
+            stash.fit(under, gun, &catalogue).unwrap();
+            stash.fit(dot, gun, &catalogue).unwrap();
+            let other = (!instead.is_empty()).then(|| {
+                let kind = format!("placeholder:{instead}");
+                let mut lie = stash.things().filter(|(_, on)| on.item.kind == kind);
+                lie.next().map(|(id, _)| id).unwrap()
+            });
+            while let Ok(id) = stash.add_anywhere(&new("red_dot"), Grid::Stash, &catalogue) {
+                assert_ne!(id, dot);
+            }
+            let swap = |stash: &mut Stash| match other {
+                Some(other) => stash.fit(other, gun, &catalogue),
+                None => stash.lay_down(under, Grid::Stash, &catalogue).map(|_| ()),
+            };
+            let all = stash.things().count();
+            assert_eq!(swap(&mut stash), Err(Refusal::NoRoom));
+            let is_on = |stash: &Stash, id| {
+                let place = stash.get(id).unwrap().place;
+                matches!(place, Place::Fitted { to, .. } if to == gun)
+            };
+            assert!(is_on(&stash, under) && is_on(&stash, dot));
+            assert_eq!(stash.things().count(), all);
+            // With room enough both come off, and lie there.
+            let lie = stash
+                .things()
+                .filter(|(_, on)| on.item.kind == "placeholder:red_dot");
+            let lie: Vec<_> = lie.map(|(id, _)| id).filter(|id| *id != dot).collect();
+            for id in &lie {
+                stash.throw_away(*id, &catalogue).unwrap();
+            }
+            assert_eq!(swap(&mut stash), Ok(()));
+            assert!(!is_on(&stash, under) && !is_on(&stash, dot));
+            assert_eq!(stash.things().count(), all - lie.len());
+            assert_eq!(stash.is_sound(gun, &catalogue), Ok(()));
         }
     }
 
@@ -345,6 +456,13 @@ mod tests {
             ("peso_scope", "k47 k74 k9"),
             ("jaymack_brake_k74", "k74 k74u"),
             ("k47_trigger", "k47 k74 k74u"),
+            ("k47_cover", "k47 k74"),
+            ("k74_cover", "k47 k74"),
+            ("k74u_cover", "k74u"),
+            ("k9_cover", "k9"),
+            ("fib_cover", "k47 k74"),
+            ("hind_leg_cover", "k47 k74"),
+            ("hind_leg_u_cover", "k74u"),
             ("k9_can", "k9"),
             ("mk16_trigger", "mk16 mk4"),
             ("mk16_stock", "mk16"),

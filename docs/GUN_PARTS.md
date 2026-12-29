@@ -448,6 +448,11 @@ The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and t
 
 | Place | Part | Fits | What it does | Weight | After |
 | --- | --- | --- | --- | --- | --- |
+| Cover | K47 cover, K74 cover | K47, K74 | Smooth, and with ribs. Each fits both guns, and a mount at the side goes with it | 110 g, 100 g | AKM, AK-74 |
+| | K74U cover, K9 cover | their guns | The first turns up on a hinge and has the rear sight on it | 130 g, 100 g | AKS-74U, AK-9 |
+| | Fib cover | K47, K74 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
+| | Hind Leg cover | K47, K74 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
+| | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
 | Rail | Midwife mount | K47, K74 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
 | | Kobold dot | K47, K74 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
 | | Peso scope | K47, K74, K9 | 4 times. Time to aim +20% | 580 g | PSO-1 |
@@ -466,6 +471,9 @@ The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and t
 | Trigger | Algae trigger | K47, K74 | aimed spread -14% | 60 g | ALG AKT |
 | | DTT K47 | K47 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers for a stamped AK |
 
+- **A cover with a rail and anything on the side rail exclude each other,** in both directions: `not_with` in the files of these covers. The arm of a
+  mount reaches over the gun to where their rail is. Plain covers go with both.
+- **No cover with a rail for the K9:** none was found that is said to fit an AK-9. It keeps the scope at its side.
 - The Hoagie grip Saba and the Skinny grip Saba go on the K47 and K74 too, as those are the versions for an AK.
 - **The K74U and the K9 take less,** as no source says that more fits them. The K9 has a rail below its handguard for a grip.
 - **Guesses:** the weights of single parts of the guns, of the K9 can and of both Jaymack parts, and how fast a K9's bullet is.

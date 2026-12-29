@@ -77,6 +77,7 @@
     "core:k74_handguard", "core:k74_stock", "core:k74_grip", "core:k74_brake", "core:k74u_handguard", "core:k74u_stock",
     "core:k74u_booster", "core:k9_handguard", "core:k9_stock", "core:k9_grip", "core:k9_trigger", "core:k9_hider",
     "core:k9_can",
+    "core:k47_cover", "core:k74_cover", "core:k74u_cover", "core:k9_cover", "core:fib_cover", "core:hind_leg_cover", "core:hind_leg_u_cover",
     "core:midwife_mount", "core:kobold_dot", "core:peso_scope", "core:woolverine_can", "core:jaymack_brake_k47",
     "core:jaymack_brake_k74", "core:midwife_guard", "core:jaymack_guard", "core:marshall_stock", "core:algae_trigger",
     "core:dtt_k47"

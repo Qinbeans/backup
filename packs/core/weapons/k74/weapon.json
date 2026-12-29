@@ -3,7 +3,7 @@
   "id": "k74",
   "name": "K74",
   "description": "The same gun once more, for a round half as heavy. Its brake holds it so still that one forgets to stop.",
-  "price": 1500,
+  "price": 1455,
   "tags": ["rifle", "gun"],
   "model": "k74.rig.json",
   "calibre": "core:5_45x39",
@@ -21,6 +21,7 @@
   "check_ms": 1550,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 310, "draw_ms": 700, "stow_ms": 500},
   "places": {
+    "cover": ["core:k74_cover", "core:k47_cover", "core:fib_cover", "core:hind_leg_cover"],
     "rail": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
@@ -34,8 +35,9 @@
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "comes_with": {
+    "cover": "core:k74_cover",
     "muzzle": "core:k74_brake", "handguard": "core:k74_handguard", "stock": "core:k74_stock", "grip": "core:k74_grip", "trigger": "core:k47_trigger"
   },
-  "needs": ["handguard", "grip", "trigger"],
+  "needs": ["cover", "handguard", "grip", "trigger"],
   "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }

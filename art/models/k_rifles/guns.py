@@ -1,9 +1,10 @@
 """The four guns, each with the pieces that only it has."""
+from covers import OWN as COVERS
 from shared import *
 
 def points(barrel_end, notch=NOTCH, **more):
     return dict(
-        grip=GRIP, trigger=TRIGGER, stock=STOCK, handguard=GUARD, aim=(0, notch + 1, LINE), rail=RAIL_AT, magazine=MAGAZINE, bolt=BOLT,
+        grip=GRIP, trigger=TRIGGER, stock=STOCK, handguard=GUARD, aim=(0, notch + 1, LINE), rail=RAIL_AT, magazine=MAGAZINE, bolt=BOLT, cover=COVER,
         port=(7, 72, 85), muzzle=(0, barrel_end, BARREL)) | more
 
 
@@ -20,7 +21,7 @@ def wooden_stock(main, light, dark, seed, groove):
 
 
 def k47_body():
-    s = receiver(False, leaf)
+    s = receiver(sight_block)
     return pipe(s, 254, 181, 242), points(254)
 
 
@@ -42,7 +43,7 @@ def k47_magazine(rounds=30, up=0):
 
 
 def k74_body():
-    s = receiver(True, leaf)
+    s = receiver(sight_block)
     return pipe(s, 254, 181, 242), points(254)
 
 
@@ -66,8 +67,8 @@ def k74_magazine(rounds=30, up=0):
 
 
 def k74u_body():
-    s = receiver(True, flip, 62)
-    # The cover does not come off: it turns up around this hinge.
+    s = receiver(lambda s: s)
+    # The hinge that its cover turns up around.
     s.put(box(4.6, (86, FRONT + 8), (80, 97)) & (abs(X) + (Z - 90) < 9), BLUED).put(box(5.4, (98, 104), (90, 97)), BLUED).paint(cross(1.6, (-6, 6), 101, 94), BLUED_EDGE)
     return short_pipe(s, 171, 159), points(171, 62)
 
@@ -91,7 +92,7 @@ def frame_stock():
 
 
 def k9_body():
-    return short_pipe(receiver(False, leaf), 168, 158), points(168)
+    return short_pipe(receiver(lambda s: leaf(sight_block(s), NOTCH)), 168, 158), points(168)
 
 
 # Deep behind, for the hand, then a step, and slimmer up to the gas block.
@@ -178,7 +179,7 @@ def pieces(gun, body, guard, stock, handle, feed):
     held, places_on = guard()
     return {
         "body": (solid, GRIP, places), "handguard": (held, GUARD, places_on), "grip": (handle(), GRIP, {}), "stock": (stock(), STOCK, {}),
-        "bolt": (bolt(), BOLT, {}), "trigger": (trigger(), TRIGGER, {}), "selector": (lever(), SELECTOR, {}),
+        "cover": (COVERS[gun](), COVER, {}), "bolt": (bolt(), BOLT, {}), "trigger": (trigger(), TRIGGER, {}), "selector": (lever(), SELECTOR, {}),
         "magazine": (feed(), MAGAZINE, dict(round=ROUND)), "round": (ROUNDS[gun](), ROUND, {})}
 
 

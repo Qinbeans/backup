@@ -51,21 +51,21 @@ const fn magazine(
 pub const THINGS: &[Thing] = &[
     Thing {
         fed_by: K47_MAGAZINES,
-        ..rifle("placeholder:k47", "K47", 2570, WOOD, "weapons/k47")
+        ..rifle("placeholder:k47", "K47", 2460, WOOD, "weapons/k47")
     },
     Thing {
         fed_by: K74_MAGAZINES,
-        ..rifle("placeholder:k74", "K74", 2160, PALE, "weapons/k74")
+        ..rifle("placeholder:k74", "K74", 2060, PALE, "weapons/k74")
     },
     Thing {
         size: Size::new(4, 2),
         fed_by: K74_MAGAZINES,
-        ..rifle("placeholder:k74u", "K74U", 1810, PALE, "weapons/k74u")
+        ..rifle("placeholder:k74u", "K74U", 1680, PALE, "weapons/k74u")
     },
     Thing {
         size: Size::new(4, 2),
         fed_by: K9_MAGAZINES,
-        ..rifle("placeholder:k9", "K9", 2210, BLACK, "weapons/k9")
+        ..rifle("placeholder:k9", "K9", 2110, BLACK, "weapons/k9")
     },
     magazine(
         "placeholder:k47_magazine",
@@ -258,6 +258,62 @@ pub const THINGS: &[Thing] = &[
         BLACK,
         2,
         "items/k9_can",
+    ),
+    part(
+        "placeholder:k47_cover",
+        ["K47 cover", "Cov"],
+        110,
+        BLACK,
+        2,
+        "items/k47_cover",
+    ),
+    part(
+        "placeholder:k74_cover",
+        ["K74 cover", "Cov"],
+        100,
+        BLACK,
+        2,
+        "items/k74_cover",
+    ),
+    part(
+        "placeholder:k74u_cover",
+        ["K74U cover", "Cov"],
+        130,
+        BLACK,
+        2,
+        "items/k74u_cover",
+    ),
+    part(
+        "placeholder:k9_cover",
+        ["K9 cover", "Cov"],
+        100,
+        BLACK,
+        2,
+        "items/k9_cover",
+    ),
+    part(
+        "placeholder:fib_cover",
+        ["Fib cover", "Fib"],
+        195,
+        BLACK,
+        2,
+        "items/fib_cover",
+    ),
+    part(
+        "placeholder:hind_leg_cover",
+        ["Hind Leg cover", "Leg"],
+        255,
+        BLACK,
+        2,
+        "items/hind_leg_cover",
+    ),
+    part(
+        "placeholder:hind_leg_u_cover",
+        ["Hind Leg U cover", "Leg"],
+        225,
+        BLACK,
+        2,
+        "items/hind_leg_u_cover",
     ),
     part(
         "placeholder:midwife_mount",

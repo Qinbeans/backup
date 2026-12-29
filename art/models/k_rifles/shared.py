@@ -17,7 +17,7 @@ BARREL, GAS, LINE = 79, 90, 103
 FRONT = 108                                                                          # where the receiver ends
 LOW_EDGE, NOTCH = 68, 91                                                             # below the receiver, and the rear sight
 GRIP, TRIGGER, STOCK, GUARD = (0, 14, 49), (0, 43, 68), (0, 0, 76), (0, FRONT, BARREL)
-RAIL_AT, SELECTOR, BOLT, MAGAZINE = (-7, 58, 75), (6, 26, 77), (5, 70, 84), (0, 86, 72)
+RAIL_AT, SELECTOR, BOLT, MAGAZINE, COVER = (-7, 58, 75), (6, 26, 77), (5, 70, 84), (0, 86, 72), (0, 44, 84)
 
 BLUED, BLUED_EDGE, BLUED_DARK = ink("#26282c"), ink("#474b52"), ink("#1a1b1e")
 WOOD, WOOD_LIGHT, WOOD_DARK = ink("#7a4522"), ink("#96592e"), ink("#5c3218")
@@ -41,22 +41,16 @@ def rivet(s, y, z, color=BLUED_EDGE, r=1.5):
     return s.paint(cross(r, (-9, 9), y, z) & (abs(X) > 5), color)
 
 
-def receiver(ribs, rear_sight, notch=NOTCH):
-    """Folded sheet metal, open at the top, with a cover over it. `notch` is where one looks through."""
+def receiver(rear_sight):
+    """Folded sheet metal, open at the top: the covers are in covers.py."""
     s = Solid()
     s.put(side(6.4, (0, LOW_EDGE), (FRONT, LOW_EDGE), (FRONT, 84), (0, 84)), BLUED)
-    s.put(side(5.8, (0, 82), (3, 89), (12, 95), (88, 95), (88, 82)) & (X ** 2 / 34 + (Z - 82) ** 2 / 172 < 1), BLUED)
-    s.paint(side(6, (0, 82), (3, 89), (4, 89), (1, 82)), BLUED_EDGE).paint(box(6, (86, 88), (84, 96)), BLUED_EDGE)
-    s.put(box(2.4, (-1, 1), (85, 89)), STEEL_EDGE)                                   # the button that lets the cover go
+    s.put(box(2.4, (-1, 1), (84, 89)), STEEL_EDGE)                                   # the button that lets the cover go
+    s.put(box(1.4, (1, 88), (84, 87)), STEEL).paint(box(2, (1, 88), (84, 87)) & every(3, 1), STEEL_DARK)                 # the spring in front of it
     s.put(box(5.6, (88, FRONT), (80, 90)), BLUED).paint(box(7, (88, 89), (68, 96)), BLUED_DARK)
-    s.paint(box(7, (0, FRONT), (83, 84)), BLUED_EDGE)                                   # the edge the cover lies on
-    if ribs:                                                                         # pressed across it
-        for y in range(18, 84, 10):
-            s.paint((abs(X) < 6) & (Y > y) & (Y < y + 2) & (Z > 87), BLUED_EDGE).paint((abs(X) < 6) & (Y > y + 2) & (Y < y + 3) & (Z > 87), BLUED_DARK)
-    else:                                                                            # smooth, and worn along its middle
-        s.paint((abs(X) < 1) & (Y > 14) & (Y < 84) & (Z > 94), BLUED_EDGE)
+    s.paint(box(7, (0, FRONT), (83, 84)), BLUED_EDGE)                                 # the edge the cover lies on
     # The port, and the slot behind it that the handle runs in.
-    s.put(block((2, 8), (54, 90), (80, 89)), 0).paint(block((1, 2), (54, 90), (80, 89)), GROOVE)
+    s.put(block((2, 8), (54, 90), (80, 89)), 0).paint(block((1, 2), (54, 90), (80, 84)), GROOVE)
     s.put(block((4, 8), (30, 54), (80, 83)), 0).paint(block((3, 4), (30, 54), (80, 83)), GROOVE)
     # A dent on each side over the magazine, and rivets.
     s.paint((abs(X) > 6) & outline((66, 77), (78, 77), (78, 73), (66, 73)), BLUED_DARK)
@@ -70,14 +64,18 @@ def receiver(ribs, rear_sight, notch=NOTCH):
     s.put(box(2, (27, 58), (55, 57)), BLUED).put(box(2, (27, 29), (55, 69)), BLUED).put(box(2, (56, 58), (56, 69)), BLUED)
     s.put(box(1.5, (58, 60), (58, 68)), BLUED_EDGE).put(box(1.5, (60, 62), (58, 60)), BLUED_EDGE)
     s.put(box(4.6, (60, 86), (68, 79)), 0).paint(box(5.4, (59, 87), (68, 79)), BLUED_DARK)
-    rear_sight(s, notch)
+    rear_sight(s)
     s.wear([BLUED], BLUED_EDGE, 0.10, 11)
     return s
 
 
+def sight_block(s, notch=NOTCH):
+    """What the rear sight of the long ones stands on, at the front of the receiver."""
+    return s.put(box(5, (notch - 3, notch + 28), (80, 95)) & (abs(X) + (Z - 90) < 8), BLUED)
+
+
 def leaf(s, notch):
-    """The rear sight on its block at the front of the receiver: a long leaf with a slide on it."""
-    s.put(box(5, (notch - 3, notch + 28), (80, 95)) & (abs(X) + (Z - 90) < 8), BLUED)
+    """The rear sight on that block: a long leaf with a slide on it."""
     s.put(box(3, (notch, notch + 25), (95, 97)), BLUED_EDGE).paint(box(3, (notch, notch + 25), (96, 97)) & every(3, 1), GROOVE)
     s.put(box(4, (notch + 8, notch + 12), (94, 98)), BLUED_DARK)
     eyes(s, notch, 96)

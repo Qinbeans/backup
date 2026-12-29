@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 import attachments
+import covers
 import muzzles
 from guns import GUNS, OTHER_SIZES, UP, pieces
 from moves import CLIPS, FOLDS
@@ -25,6 +26,8 @@ def main(pack):
         write_part(Path(pack) / "magazines" / name, name, make(rounds, UP), dict(magazine=np.add(MAGAZINE, (0, 0, UP))))
     for make in muzzles.OWN:
         write_part(Path(pack) / "items" / make.__name__, make.__name__, *muzzles.made(make))
+    for make in covers.ALL:
+        write_part(Path(pack) / "items" / make.__name__, make.__name__, *make())
     for make in attachments.ALL:
         write_part(Path(pack) / "items" / make.__name__, make.__name__, *attachments.made(make))
 

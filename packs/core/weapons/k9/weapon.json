@@ -3,7 +3,7 @@
   "id": "k9",
   "name": "K9",
   "description": "Black, short, and polite once its silencer is on. The rounds are heavy, slow and not cheap.",
-  "price": 2400,
+  "price": 2340,
   "tags": ["rifle", "gun"],
   "model": "k9.rig.json",
   "calibre": "core:9x39",
@@ -21,6 +21,7 @@
   "check_ms": 1500,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 290, "draw_ms": 650, "stow_ms": 470},
   "places": {
+    "cover": ["core:k9_cover"],
     "rail": ["core:peso_scope"],
     "muzzle": ["core:k9_hider"],
     "silencer": ["core:k9_can"],
@@ -31,8 +32,9 @@
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "comes_with": {
+    "cover": "core:k9_cover",
     "muzzle": "core:k9_hider", "handguard": "core:k9_handguard", "stock": "core:k9_stock", "grip": "core:k9_grip", "trigger": "core:k9_trigger"
   },
-  "needs": ["handguard", "grip", "trigger"],
+  "needs": ["cover", "handguard", "grip", "trigger"],
   "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }

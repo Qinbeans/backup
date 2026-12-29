@@ -3,7 +3,7 @@
   "id": "k47",
   "name": "K47",
   "description": "Wood, sheet metal and seventy years of practice. Hits hard, climbs hard, and never asks to be cleaned.",
-  "price": 1350,
+  "price": 1305,
   "tags": ["rifle", "gun"],
   "model": "k47.rig.json",
   "calibre": "core:7_62x39",
@@ -21,6 +21,7 @@
   "check_ms": 1600,
   "handling": {"held": [0.116, -0.17, -0.36], "eye": 0.31, "raise_ms": 330, "draw_ms": 740, "stow_ms": 520},
   "places": {
+    "cover": ["core:k47_cover", "core:k74_cover", "core:fib_cover", "core:hind_leg_cover"],
     "rail": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
@@ -35,8 +36,9 @@
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "comes_with": {
+    "cover": "core:k47_cover",
     "muzzle": "core:k47_slant", "handguard": "core:k47_handguard", "stock": "core:k47_stock", "grip": "core:k47_grip", "trigger": "core:k47_trigger"
   },
-  "needs": ["handguard", "grip", "trigger"],
+  "needs": ["cover", "handguard", "grip", "trigger"],
   "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
 }
