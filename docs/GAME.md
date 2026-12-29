@@ -629,7 +629,7 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
   Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
-  Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9.
+  Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9. On Carpathia one bandit in seven has a worn K47.
   Some raiders have a Shaft or a Thunderstorm, and some hunters on the Moor a Threadcutter.
 - **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
   in the tenth. On the Factory they begin with the fifth. On the Moor it is the time that counts, and they begin after ten
@@ -674,7 +674,7 @@ All of them are people, or were. Each is told apart by its outline and by what o
 - **It is nobody's kill:** no experience, but what they had can be taken.
 - **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
 
-**Factions** (decided on 2026-12-28): bandits, raiders and hunters fight each other on sight. Snipers belong to the
+**Factions** (decided on 2026-12-28): bandits, raiders, hunters and Solenya fight each other on sight. Snipers belong to the
 hunters. To be swarmed gets monotonous, and to come upon somebody who is busy does not.
 
 - **There are not more of them for it.** The same waves are split into sides that come from different directions. In the Factory,
@@ -686,6 +686,17 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
 - **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
 - **Workers, crawlers, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
 - **The flood** after the last wave is all for you.
+
+**Solenya** (asked for on 2026-12-28) is a side of its own, invented, without a country or a flag. They hold ground instead of
+looking for you: grey mottled smocks, and a green scarf whose end hangs down the back, to be known by from afar.
+
+- **They stay where they are,** two to four together, and walk a few steps now and then. A shot far away wakes them, and they spread
+  out behind cover around their place. None of them goes further than 30 metres from it, so they can be left alone.
+- **They shoot from behind something,** a short burst, and get out of sight again. Whoever is hit does so at once. If nobody shows
+  up for a while, one goes and looks, if that is not too far, and the others take another place.
+- **Four of them:** a K74 and a small vest, a K47 with plates and a fur hat, a K74U with a backpack, and the best of them in darker
+  things with a helmet and a Shaft, whom one hears late.
+- What they wear and carry can be taken from them.
 
 **Deer** (decided on 2026-12-28) graze in small groups, two on the Moor and one in the Forest. They are there for what they
 tell: if a group bolts on the next hill, somebody is there. It is the same the other way round.
@@ -858,11 +869,28 @@ Moor has in width, it has in height. The places are proposals.
   them, and nobody lives through 12. Enemies stop at an edge, also when they are pushed,
   unless no way at all leads to where they stand and it is no deeper than 3.5 metres.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
-  clouds reach them they see nothing. Five hunters look for you, two pairs and one alone.
+  clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
+- **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
+- **Rick** is in the camp in 40 of 100 raids. In the others they are there alone.
 - **Waves by kills** as on the Moor, from 5 to 22, after a minute of quiet, and three to five ways out for a minute, at least 90
   metres from each other. Everything else is as there, in `packs/core/raids/carpathia.json`.
 - **Always the same:** the land and all that was built. The seed chooses at which of four places one begins, what grows, how the
   clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
+
+**Rick** (asked for on 2026-12-28) leads Solenya: a person of 3.3 metres in a sheepskin coat, with an apron of steel in front, a
+rack of shells on the back, and a mortar carried by hand. Three things to know, and all of them can be found out by looking:
+
+- **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
+- **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
+  seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
+  somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
+- **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
+  behind does not, and what hits it hurts twice as much.
+- **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
+- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for either when they are dead.
+
+**A jar of pickles** is found on Rick in one of three raids. It is only good for selling, for about as much as other rare finds. No
+trader has one. Somebody has stuck four toothpicks into one of the pickles, as arms and legs.
 
 ### Weapons
 

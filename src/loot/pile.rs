@@ -245,7 +245,13 @@ mod tests {
         let elite: Vec<_> = elite.map(|id| Npc::load(id).unwrap()).collect();
         let others = || casts.iter().flat_map(|cast| &cast.npcs);
         let others = || others().filter(|npc| !is_elite(&npc.id));
-        let npcs = || others().chain(&elite);
+        let rick = Npc::load("rick").unwrap(); // Not in every raid.
+        let npcs = || {
+            others()
+                .filter(|npc| npc.id != "rick")
+                .chain(&elite)
+                .chain([&rick])
+        };
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
@@ -275,7 +281,12 @@ mod tests {
             "raider_close",
             "raider_quiet",
             "raider_f",
+            "rick",
             "sniper",
+            "solenya_a",
+            "solenya_b",
+            "solenya_c",
+            "solenya_d",
             "stag",
             "welder",
             "worker_a",

@@ -16,6 +16,10 @@ const FALLS: u32 = 550;
 const PUSHED: u32 = 35;
 /// Steps from one breath of an enemy to the next, at rest and while it is after somebody.
 const BREATHES: [u64; 2] = [210, 150];
+/// Steps from one tune to the next of whoever is guarded, and how far off it becomes quieter as
+/// usual, in metres.
+const TUNES: u64 = 60 * 9;
+const TUNE_FAR: f32 = 16.0;
 /// Steps from one hum of the portal to the next. Each fades out while the next fades in.
 const HUMS: u32 = STEP_RATE * 6 / 5;
 /// How loud steps are for whoever sneaks.
@@ -282,6 +286,19 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                 };
                 add(source, name, Some(at));
             }
+            Event::Lobbed { who, from, to, .. } => {
+                let tube = carried(ears, from, GUN_FAR);
+                add(Source::EnemyGun(who), "lob", Some(tube));
+                // As long as it flies, and it comes from where it will be.
+                add(Source::EnemyGun(who), "whistle", Some(to));
+            }
+            Event::Burst { who, at } => {
+                add(
+                    Source::EnemyGun(who),
+                    "burst",
+                    Some(carried(ears, at, GUN_FAR)),
+                );
+            }
             // It grunts already.
             Event::Wounded {
                 how: Harm::Walking, ..
@@ -353,6 +370,14 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
             continue;
         }
         let after = !matches!(enemy.mood, Mood::Standing | Mood::Roaming);
+        // Whoever is guarded has no need to be quiet, and is heard from afar.
+        if enemy.leads() && !after {
+            if (now.step + u64::from(who) * 47) % TUNES == 60 {
+                let tune = mouth(who).map(|at| carried(ears, at, TUNE_FAR));
+                add(Source::Enemy(who), "tune", tune);
+            }
+            continue;
+        }
         // Not all of them at once.
         if (now.step + u64::from(who) * 47) % BREATHES[usize::from(after)] == 60 {
             add(Source::Enemy(who), "breathe", mouth(who));
@@ -485,6 +510,7 @@ fn struck(by: By, how: Harm) -> (Source, &'static str) {
         Harm::Blow => "hit",
         Harm::Shot | Harm::Walking => "flesh",
         Harm::Fire => "burn",
+        Harm::Blast => "blast",
     };
     (source, name)
 }
@@ -571,6 +597,8 @@ impl Heard {
                 Event::Enemy { .. }
                 | Event::Wounded { .. }
                 | Event::Crossfire { .. }
+                | Event::Lobbed { .. }
+                | Event::Burst { .. }
                 | Event::Hurt { .. }
                 | Event::Hobbled { .. }
                 | Event::Fell { .. }

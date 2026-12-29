@@ -183,6 +183,8 @@ impl Effects {
             | Event::Footstep { .. }
             | Event::Jumped
             | Event::Bumped { .. }
+            | Event::Lobbed { .. }
+            | Event::Burst { .. }
             | Event::Struck { .. }
             | Event::Ejected => {}
         }

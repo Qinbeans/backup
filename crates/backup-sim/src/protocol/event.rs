@@ -80,6 +80,18 @@ pub enum Event {
         at: Vec3,
         did: Did,
     },
+    /// An enemy let a shell fly in a high arc, from here to there, and it takes so many steps.
+    Lobbed {
+        who: u8,
+        from: Vec3,
+        to: Vec3,
+        flies: u16,
+    },
+    /// It has come down here.
+    Burst {
+        who: u8,
+        at: Vec3,
+    },
     /// The player hit an enemy here. If that has killed it, it is their kill.
     Wounded {
         who: u8,
@@ -174,6 +186,8 @@ pub enum Harm {
     Blow,
     Shot,
     Fire,
+    /// By a shell that burst near them.
+    Blast,
     /// By its own steps, on two broken legs.
     Walking,
 }
@@ -224,7 +238,7 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped });
 wire!(
     enum By {
         Enemy(who),
@@ -237,6 +251,7 @@ wire!(
         Blow,
         Shot,
         Fire,
+        Blast,
         Walking,
     }
 );

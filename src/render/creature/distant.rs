@@ -46,10 +46,10 @@ fn is_far(enemy: &Enemy) -> bool {
     enemy.kind().attack.hits.is_some() && enemy.kind().attack.reach > FAR
 }
 
-/// Hunters go by their eyes alone.
+/// Of those who stalk only a sniper has one, the others go by their eyes alone.
 fn has_scope(enemy: &Enemy) -> bool {
-    let is_hunter = |stalks: Stalks| stalks.role == Role::Hunter;
-    is_far(enemy) && !enemy.kind().stalks.is_some_and(is_hunter)
+    let has_none = |stalks: Stalks| stalks.role != Role::Sniper;
+    is_far(enemy) && !enemy.kind().stalks.is_some_and(has_none)
 }
 
 /// Where the glass of somebody is who aims.

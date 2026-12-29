@@ -53,6 +53,19 @@ pub struct Party {
     pub count: usize,
     #[serde(default = "one")]
     pub together: usize,
+    /// Then they hold the guarded place of the map together, however many they are, and nobody comes
+    /// for them when they are dead.
+    pub guards: Option<Guarded>,
+}
+
+/// Somebody whom others guard.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Guarded {
+    /// The full id of the npc.
+    pub who: String,
+    /// In so many of a hundred raids. In the others their guards are there alone.
+    pub chance: u32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -108,6 +121,11 @@ impl Raid {
             ensure!(
                 parties().all(|party| party.count > 0 && party.together > 0),
                 "roamers: count or together is 0"
+            );
+            ensure!(
+                (parties().flat_map(|party| &party.guards))
+                    .all(|one| (1..=100).contains(&one.chance)),
+                "roamers.guards: chance has to be from 1 to 100 percent"
             );
             let again = raid.roamers.iter().map(|roamers| roamers.again_s);
             ensure!(

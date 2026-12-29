@@ -2,12 +2,17 @@
 //! remember where they last were, and shoot from so far off that their bullets take a while.
 
 mod elite;
+mod guard;
 mod hunter;
+mod leader;
 mod placing;
 mod sniper;
 mod trail;
 
+pub use leader::Lobs;
 pub use trail::Trail;
+
+use leader::Shell;
 
 use super::behaviour::{Around, Blow, Stray};
 use super::{Enemy, Mood, Whom};
@@ -21,7 +26,7 @@ use crate::wire::wire;
 use crate::{STEP, STEP_RATE};
 
 /// How somebody hunts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Role {
     /// Watches from a height, shoots seldom and well, and then goes to another one.
     Sniper,
@@ -30,6 +35,11 @@ pub enum Role {
     /// Comes from the side as well, and after a few shots gets behind something. Nobody takes
     /// their place.
     Elite,
+    /// Holds a place together with others, from behind cover, or stays with whoever leads them. They
+    /// go no further than so many metres from there.
+    Guard { keeps: u8 },
+    /// Whom guards stay with. Lets shells fly over whatever somebody hides behind.
+    Leader { keeps: u8, lobs: Lobs },
 }
 
 /// What the rules have to know about whoever hunts. Times are in steps.
@@ -101,6 +111,9 @@ pub(super) struct Stalk {
     /// Those with the same number belong together, if it is not 0.
     party: u8,
     bullet: Option<Bullet>,
+    /// Where guards and those they guard belong.
+    post: Option<Vec3>,
+    shell: Option<Shell>,
 }
 
 /// One that has not arrived yet.
@@ -143,6 +156,8 @@ impl Stalk {
             followed,
             party,
             bullet,
+            post,
+            shell,
         } = self;
         let small = [
             (*sure).into(),
@@ -167,9 +182,14 @@ impl Stalk {
             floats.into_iter().chain(small)
         });
         let last = [last.x, last.y, last.z].map(f32::to_bits);
-        // Only the elite does that, and the others count as they always did.
+        let post = post
+            .iter()
+            .flat_map(|post| [post.x, post.y, post.z].map(f32::to_bits));
+        let shell = shell.iter().flat_map(Shell::numbers);
+        // Only the elite does that, only guards have a post, and the others count as they always did.
         let hides = hides.then_some(1);
-        last.into_iter().chain(small).chain(bullet).chain(hides)
+        let all = last.into_iter().chain(small).chain(bullet);
+        all.chain(post).chain(shell).chain(hides)
     }
 
     /// Somebody else is on their mind now, who was there when they learned of them.
@@ -225,6 +245,14 @@ impl Enemy {
         self
     }
 
+    /// The same, as somebody who belongs where they are.
+    pub(crate) fn at_post(mut self) -> Self {
+        let role = self.kind.stalks.map(|stalks| stalks.role);
+        let stays = matches!(role, Some(Role::Guard { .. } | Role::Leader { .. }));
+        self.stalk.post = stays.then_some(self.position);
+        self
+    }
+
     /// Let one step pass for somebody who hunts.
     pub(super) fn stalk_on(
         &mut self,
@@ -244,6 +272,10 @@ impl Enemy {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
             Role::Elite if self.keeps_hidden(stalks, around, whom, &mut rng, events) => {}
             Role::Hunter | Role::Elite => self.hunt_down(stalks, around, whom, &mut rng, events),
+            Role::Guard { .. } => self.stand_guard(stalks, around, whom, &mut rng, events),
+            Role::Leader { lobs, .. } => {
+                return self.lead(&lobs, around, whom, &mut rng, events);
+            }
         }
         blow
     }
@@ -426,6 +458,8 @@ wire!(
         Sniper,
         Hunter,
         Elite,
+        Guard { keeps },
+        Leader { keeps, lobs },
     }
 );
 wire!(struct Stalks { role, notices, hears_shots, leaves_after, speed, holds, reloads });

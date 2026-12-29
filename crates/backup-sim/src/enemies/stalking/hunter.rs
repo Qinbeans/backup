@@ -280,11 +280,13 @@ impl Enemy {
     }
 
     /// Whatever one of a party learns, the others know soon.
-    fn hear_from_party(&mut self, around: &Around) {
+    pub(super) fn hear_from_party(&mut self, around: &Around) {
         let party = self.stalk.party;
-        let mut others = around.friends.all.iter().flatten();
-        let other =
-            others.find(|other| party != 0 && other.stalk.party == party && !other.is_dead());
+        let others = around.friends.all.iter().flatten();
+        let others =
+            others.filter(|other| party != 0 && other.stalk.party == party && !other.is_dead());
+        // Of several the one who has learned something last.
+        let other = others.min_by_key(|other| other.stalk.age);
         let Some((told, foe)) = other.map(|other| (other.stalk, other.foe)) else {
             return;
         };

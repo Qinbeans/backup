@@ -9,6 +9,8 @@ use crate::utils::vec3::Vec3;
 
 /// Whoever is as near as this, in metres, is always known: one hears them, or sees them in a moment.
 const NEAR: f32 = 40.0;
+/// Somebody whom others guard is heard from further off.
+const SINGS: f32 = 120.0;
 /// And whoever has fired so few steps ago, however far they are.
 const HAS_FIRED: u16 = 30;
 
@@ -74,7 +76,9 @@ fn is_known(level: &Level, eyes: &[Vec3], one: &Enemy) -> bool {
     let parts = [up(one.kind().eyes), one.middle(), up(0.3)];
     one.since_shot < HAS_FIRED
         || eyes.iter().any(|eye| {
-            (one.position - *eye).length() < NEAR
+            let away = (one.position - *eye).length();
+            away < NEAR
+                || one.leads() && away < SINGS
                 || parts.iter().any(|part| level.is_seen(*eye, *part))
         })
 }

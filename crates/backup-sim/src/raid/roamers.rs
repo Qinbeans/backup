@@ -16,6 +16,9 @@ pub struct Roamer {
     pub kind: Kind,
     /// Those with the same number keep together. 0 is for whoever is alone.
     pub party: u8,
+    /// They hold the place of the level that belongs to somebody, and nobody comes for them when they
+    /// are dead.
+    pub holds: bool,
 }
 
 /// All of them.
@@ -57,7 +60,7 @@ impl Roamers {
         whom: &[(u8, Vec3)],
         seed: u64,
     ) -> Option<Enemy> {
-        let Roamer { kind, party } = self.who[i];
+        let Roamer { kind, party, holds } = self.who[i];
         let (_, paths) = paths.iter().find(|(body, _)| *body == kind.body)?;
         let (mut others, mut beside) = (Vec::new(), None);
         for (other, roamer) in self.who.iter().enumerate().filter(|(other, _)| *other != i) {
@@ -75,9 +78,13 @@ impl Roamers {
         // Nobody appears next to a player, whoever is there already.
         let is_game = kind.flees.is_some();
         let beside = beside.filter(|at| is_game || nearest(&players, *at) > LEFT_ALONE);
-        let new = Enemy::who_hunts(kind, level, paths, &players, &others, beside, seed);
+        let own = level.guarded.filter(|_| holds).map(|(middle, _)| middle);
+        let new = Enemy::who_hunts(kind, level, paths, &players, &others, (beside, own), seed);
         let who = whom.first().map_or(0, |(who, _)| *who);
-        new.map(|new| new.of_party(party).numbered(number as u8).sent_for(who))
+        new.map(|new| {
+            let new = new.of_party(party).at_post();
+            new.numbered(number as u8).sent_for(who)
+        })
     }
 }
 
@@ -128,7 +135,7 @@ impl Raid {
                 && nearest(&players, one.position) > LEFT_ALONE
         };
         let one = self.state.enemies[roamers.first + i].as_ref();
-        if one.is_none_or(is_gone) {
+        if one.is_none_or(|one| !roamers.who[i].holds && is_gone(one)) {
             let new = roamers.place(i, &self.level, &self.paths, &self.state, &whom, self.seed);
             let number = roamers.first + i;
             if new.is_some() {
