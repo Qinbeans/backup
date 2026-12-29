@@ -1,7 +1,7 @@
 {
   "_": "After the M993, 128 grains.",
   "id": "7_62_armour_piercing",
-  "name": "7.62 armour piercing",
+  "name": "7.62 NATO armour piercing",
   "description": "A hard core in a thin jacket. No plate that one can carry is sure to stop it nearby.",
   "tags": ["ammo"],
   "price": 470,

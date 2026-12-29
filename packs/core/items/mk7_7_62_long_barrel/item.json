@@ -1,7 +1,7 @@
 {
   "id": "mk7_7_62_long_barrel",
-  "name": "Mk7 7.62 long barrel",
-  "description": "Sixteen inches of 7.62. Two copper rings, a long way ahead.",
+  "name": "Mk7 7.62 NATO long barrel",
+  "description": "Sixteen inches of 7.62 NATO. Two copper rings, a long way ahead.",
   "price": 520,
   "tags": ["attachment"],
   "model": "mk7_7_62_long_barrel.vox",

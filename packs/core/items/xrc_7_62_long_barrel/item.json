@@ -1,7 +1,7 @@
 {
   "id": "xrc_7_62_long_barrel",
   "name": "XRC 7.62 NATO long barrel",
-  "description": "Eighteen and a half inches of 7.62 NATO, for the far side of the valley. Two copper rings.",
+  "description": "Eighteen inches of 7.62 NATO, for the far side of a valley. Two copper rings.",
   "price": 520,
   "tags": ["attachment"],
   "model": "xrc_7_62_long_barrel.vox",

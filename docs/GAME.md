@@ -326,10 +326,18 @@ numbers are a proposal. Armour decides which one wants.
 | .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
 | 6.8 Spicy ball | 72 | 34 | 838 | Less pressure. Through a level III plate, and heavy |
 | 6.8 Spicy hybrid | 78 | 44 | 945 | All of the pressure: flat, far, and through most armour. Kicks |
-| 7.62 ball | 74 | 28 | 838 | The usual one for long rifles. A level III plate stops it |
-| 7.62 match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
-| 7.62 armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
-| 7.62 subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
+| 7.62 NATO ball | 74 | 28 | 838 | The usual one for long rifles. A level III plate stops it |
+| 7.62 NATO match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
+| 7.62 NATO armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
+| 7.62 NATO subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
+| 9x39 ball | 58 | 23 | 290 | Quiet from every gun. Falls fast |
+| 9x39 armour piercing | 50 | 38 | 290 | Quiet, and through a level III plate |
+| 7.62x39 ball | 64 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
+| 7.62x39 armour piercing | 56 | 43 | 718 | Through all but level IV |
+| 5.45x39 ball | 47 | 29 | 880 | Hardly kicks. A level III plate stops it |
+| 5.45x39 armour piercing | 40 | 42 | 890 | Through all but level IV |
+| 8.6 BLK subsonic | 72 | 20 | 320 | Quiet, and hits hardest of all that are |
+| 8.6 BLK copper | 80 | 33 | 600 | Through a level III plate, loud, and it kicks |
 
 - **Armour goes by the levels of real plates**, decided. It stops everything up to its level. What
   penetrates more goes through and loses a fifth on the way.
@@ -781,8 +789,8 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
-| Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
-| HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
+| Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 NATO | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
+| HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 NATO or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
 
 #### Optics
 

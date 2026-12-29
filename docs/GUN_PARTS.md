@@ -406,8 +406,8 @@ The first part in each place is what the gun comes with.
 | --- | --- | --- | --- | --- | --- |
 | Barrel | Mk7 barrel | Mk7 | 6.8 Spicy, 812 m/s | 900 g | M7, 13.5 in |
 | | Mk7 long barrel | Mk7 | speed +3%, kick -7%, aimed spread -14%, time to aim +12%, time to draw +8% | 1080 g | MCX Spear, 16 in |
-| | Mk7 7.62 barrel | Mk7 | **7.62**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
-| | Mk7 7.62 long barrel | Mk7 | **7.62**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
+| | Mk7 7.62 NATO barrel | Mk7 | **7.62 NATO**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
+| | Mk7 7.62 NATO long barrel | Mk7 | **7.62 NATO**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
 | | HUNTX barrel | HUNTX | 7.62, 838 m/s | 1750 g | MRAD, 20 in |
 | | HUNTX long barrel | HUNTX | speed +3%, kick -8%, aimed spread -20%, time to aim +14%, time to draw +10% | 2300 g | MRAD, 24 in |
 | | HUNTX 6.8 pipe | HUNTX | **6.8 Spicy**, 876 m/s, kick +5% | 1770 g | MRAD in 6.8, announced |

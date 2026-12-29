@@ -7,6 +7,7 @@ mod eight_six;
 mod long_rifles;
 mod places;
 mod rifles;
+mod rounds;
 mod scopes;
 mod shotguns;
 mod versions;
@@ -1333,6 +1334,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         dna::THINGS,
         eight_six::THINGS,
         long_rifles::THINGS,
+        rounds::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
         versions::THINGS,
@@ -1915,8 +1917,8 @@ mod tests {
                 "placeholder:hyna" | "placeholder:canis" => 14,
                 "placeholder:mk7" => 14,
                 "placeholder:huntx" => 13,
-                "placeholder:jukebox" => 10,
-                "placeholder:xrc" => 11,
+                "placeholder:jukebox" => 11,
+                "placeholder:xrc" => 12,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,
