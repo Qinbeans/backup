@@ -870,7 +870,7 @@ mod tests {
         ];
         let guns = [
             "g9", "smg9", "bernard", "add", "saba", "novacain", "giselle", "mk4", "mk16", "hyna",
-            "canis", "mk7", "huntx",
+            "canis", "mk7", "huntx", "k47", "k74", "k74u", "k9",
         ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
@@ -887,6 +887,10 @@ mod tests {
                 "canis" => "weapons/canis",
                 "mk7" => "weapons/mk7",
                 "huntx" => "weapons/huntx",
+                "k47" => "weapons/k47",
+                "k74" => "weapons/k74",
+                "k74u" => "weapons/k74u",
+                "k9" => "weapons/k9",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);

@@ -1,0 +1,8 @@
+{
+  "id": "k47_grip",
+  "name": "K47 grip",
+  "description": "Small, wooden, and polished by other hands.",
+  "price": 30,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k47", "piece": "grip"}
+}

@@ -1,7 +1,7 @@
 {
   "_": "200 grains. Slower than sound from every barrel here.",
   "id": "7_62_subsonic",
-  "name": "7.62 subsonic",
+  "name": "7.62 NATO subsonic",
   "description": "Twice the weight at a third of the speed. Aim well over it.",
   "tags": ["ammo"],
   "price": 250,

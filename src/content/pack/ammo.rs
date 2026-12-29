@@ -45,13 +45,17 @@ pub struct Ammo {
 }
 
 /// What rounds of each calibre are called, before their kind.
-const CALIBRES: [(&str, &str); 6] = [
+const CALIBRES: [(&str, &str); 10] = [
     ("core:9mm", "9 mm"),
     ("core:12g", "12 gauge"),
     ("core:5_56", "5.56"),
     ("core:300_blk", "300 BLK"),
     ("core:6_8_spicy", "6.8 Spicy"),
-    ("core:7_62", "7.62"),
+    ("core:7_62", "7.62 NATO"),
+    ("core:7_62x39", "7.62x39"),
+    ("core:5_45x39", "5.45x39"),
+    ("core:9x39", "9x39"),
+    ("core:8_6_blk", "8.6 BLK"),
 ];
 
 /// What a calibre is called.
