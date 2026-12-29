@@ -151,8 +151,10 @@ Both have the same raid: waves, a lull, the lift, and losing what you carry.
 The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
 
 - **Two stashes** (0.6.1): whoever has signed in has theirs at the server, and begins there like everybody. Whoever plays without
-  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash.json`,
-  which is only what was seen last, and `stash.json`.
+  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash2.json`,
+  which is only what was seen last, and `stash2.json`. Up to 0.6.2 both were called `stash.json`. That is read once if there is
+  no newer one, and stays as it is, as those games would throw away what is in bags. Whoever opens an older game finds
+  there what they had before. A game does not begin with a file from a later version, and does not touch it.
 - **At home the server decides** what is bought, sold, made, moved and thrown away, and what a raid is begun with. The game does it
   at once and asks for it (`src/online/post.rs`), and both do it with the same functions (`src/trade`). If the server says
   otherwise, what one has is put right, and that is said. Each question has an id and is done once, however often it is asked.
@@ -407,8 +409,10 @@ its tiles, and whoever picks the bag up has all of it, a friend too. So do the b
 
 - **Look inside** with a click on a bag that is not worn, or a right click: at home, on the floor and on a body. A
   small window opens beside it that is moved by its title. Things are dragged in and out, and at home a click with
-  shift takes them in and out too. In a raid what is in there has to be found first, one by one, but the bag can be taken as it is.
-- **A number and a line** on its tile say that something is in it, and how many things.
+  shift takes them in and out too. In a raid what is in there has to be found first, one by one, and then
+  the bag itself counts as searched, which takes as long as one thing more. It can be taken unsearched, and whoever wears it knows it.
+- **A number and a line** on its tile say that something is in it, and how many things. In a raid there is a **?** until the bag was searched,
+  also on an empty one, and its weight is not told. What somebody put down is known to all, and what one has searched too.
 - **All of it weighs something**, and it needs only the tiles of the bag.
 - **Only an empty bag goes into another**, so that nobody packs ten into one. At home it lies on the tiles or is worn.
 - **Another bag put on** changes places with the worn one, if there is room for that one where the other lay.

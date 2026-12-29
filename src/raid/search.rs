@@ -412,7 +412,7 @@ impl Search {
         let named = held.or_else(|| self.drag.under(pointer, stash, catalogue));
         let named = named.filter(|id| !self.pack.unknown.contains(id));
         let name = named.and_then(|id| Some(self.pack.named(&stash.get(id)?.item)));
-        let searching = !self.pack.unknown.is_empty();
+        let searching = !self.pack.unknown.is_empty() || stash.closed().next().is_some();
         let title = match &self.open {
             _ if searching => "Searching...",
             Some((_, title)) => title,

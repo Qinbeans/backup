@@ -77,6 +77,12 @@ impl Deed {
         }
     }
 
+    /// Whether it is done with a bag that nobody has looked through, or with something in it.
+    pub fn concerns_closed(&self, stash: &Stash) -> bool {
+        let mut things = self.things().into_iter().flatten();
+        things.any(|id| stash.is_closed(id) || stash.closed_around(id).is_some())
+    }
+
     /// Do it. Nothing is changed if it is refused, and nothing can be done with what is `unknown`.
     pub fn carry_out(
         &self,

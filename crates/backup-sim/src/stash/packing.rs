@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Catalogue, Grid, Item, Place, Size, Slot};
 
@@ -18,6 +18,8 @@ pub enum Refusal {
     WrongSlot,
     /// There are still things in it.
     NotEmpty,
+    /// Nobody has looked through that bag yet.
+    Closed,
     /// It is not made for that.
     DoesNotFit,
     /// There is no room for what it takes the place of.
@@ -54,6 +56,8 @@ pub struct Stash {
     pub(super) size: Size,
     pub(super) things: BTreeMap<Id, Packed>,
     pub(super) next: Id,
+    /// The bags in front of one that nobody has looked through yet.
+    pub(super) closed: BTreeSet<Id>,
 }
 
 impl Stash {
@@ -63,6 +67,7 @@ impl Stash {
             size,
             things: BTreeMap::new(),
             next: 0,
+            closed: BTreeSet::new(),
         }
     }
 
@@ -203,6 +208,15 @@ impl Stash {
     fn check_alone(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         self.may_hold(id, place, catalogue)?;
+        if place != packed.place
+            && let Place::Tiles {
+                grid: Grid::Inside(bag),
+                ..
+            } = place
+            && self.is_closed(bag)
+        {
+            return Err(Refusal::Closed);
+        }
         if let Place::Fitted { to, .. } = packed.place
             && place != packed.place
         {
@@ -299,6 +313,7 @@ impl Stash {
         for on in on {
             self.remove(on);
         }
+        self.closed.remove(&id);
         self.things.remove(&id);
     }
 

@@ -36,6 +36,8 @@ pub struct Pile {
     /// What of it the others were told.
     pub told: Stash,
     pub unknown: BTreeSet<Id>,
+    /// The one in a bag that is found next, once everybody there was told of it.
+    pub coming: Option<Id>,
     /// What can be seen on its model, and the part that shows it.
     pub seen: Vec<(Id, String)>,
     /// What a dead player had on.
@@ -53,6 +55,16 @@ struct Has<'a> {
     chance: u64,
 }
 
+/// One step of looking through a pile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    Lying(Id),
+    /// In a bag.
+    Held(Id),
+    /// Everything that is in this bag.
+    All(Id),
+}
+
 impl Pile {
     /// Things there have numbers from `next` on.
     pub fn empty(title: &str, next: Id) -> Self {
@@ -60,6 +72,7 @@ impl Pile {
             things: Stash::numbered(ROOM, next),
             told: Stash::new(ROOM),
             unknown: BTreeSet::new(),
+            coming: None,
             seen: Vec::new(),
             worn: Vec::new(),
             title: title.into(),
@@ -200,7 +213,22 @@ impl Pile {
         if of.is_some() {
             self.pack_up(catalogue);
         }
+        self.things.close_all(catalogue);
         Ok(())
+    }
+
+    /// What is found next: first what lies there, then what is in the bags, one after the other. A
+    /// bag was looked through when nothing more is found in it, and that takes as long again.
+    pub fn next_found(&self) -> Option<Found> {
+        let mut unknown = self.unknown.iter().copied();
+        let lies = unknown.find(|id| self.things.closed_around(*id).is_none());
+        if let Some(id) = lies {
+            return Some(Found::Lying(id));
+        }
+        let bag = self.things.closed().next()?;
+        let mut unknown = self.unknown.iter().copied();
+        let held = unknown.find(|id| self.things.closed_around(*id) == Some(bag));
+        Some(held.map_or(Found::All(bag), Found::Held))
     }
 
     /// Whoever has a bag on their back had with them what is in it: all that is not seen on them, as

@@ -165,7 +165,10 @@ impl Details {
         };
         details.numbers.push(weight(grams));
         let held: Vec<Id> = locker.stash.held_in(id).map(|(held, _)| held).collect();
-        if !held.is_empty() {
+        if locker.stash.is_closed(id) {
+            // Nor how heavy it is, as that would tell.
+            details.numbers.push(number("Inside", "?"));
+        } else if !held.is_empty() {
             let things = if held.len() == 1 { "thing" } else { "things" };
             details
                 .numbers

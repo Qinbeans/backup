@@ -562,6 +562,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::Outside => "It would stick out".into(),
             Refusal::WrongSlot => "It is not worn there".into(),
             Refusal::NotEmpty => "Only an empty bag goes into another".into(),
+            Refusal::Closed => "It has not been searched yet".into(),
             Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),
             Refusal::Full => "It is full".into(),

@@ -2,7 +2,7 @@
 //! one: every stash gives out numbers of its own.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Catalogue, Grid, Id, Item, Packed, Place, Refusal, Size, Slot, Stash};
 
@@ -33,6 +33,7 @@ impl Stash {
             size,
             things: things.into_iter().collect(),
             next,
+            closed: BTreeSet::new(),
         }
     }
 
@@ -58,6 +59,7 @@ impl Stash {
             size: self.size,
             things: things.collect(),
             next: self.next + by,
+            closed: self.closed.into_iter().map(|id| id + by).collect(),
         }
     }
 
@@ -78,6 +80,7 @@ impl Stash {
     pub fn lay_open(&mut self, other: &mut Self) {
         self.size = other.size;
         self.things.append(&mut other.things);
+        self.closed.append(&mut other.closed);
     }
 
     /// Take away what lies in front of this one, with what is on it and in it. New things there get numbers
@@ -98,6 +101,7 @@ impl Stash {
             size: self.size,
             things: things.collect(),
             next,
+            closed: std::mem::take(&mut self.closed),
         }
     }
 
@@ -133,6 +137,7 @@ impl Stash {
             size,
             things: kept,
             next: self.next,
+            closed: BTreeSet::new(),
         };
         for (id, ..) in order {
             let Some(packed) = left.remove(&id) else {

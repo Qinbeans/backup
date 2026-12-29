@@ -69,15 +69,27 @@ pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
     let top = (area.y + (area.high - f32::from(HIGH)) / 2.0).floor();
     for (at, digit) in (0..).zip(digits) {
         let left = left + f32::from(at * (WIDE + GAP));
-        for [x, y, wide, high] in shape(*digit).iter().map(|part| part.map(f32::from)) {
-            let part = Area {
-                x: left + x,
-                y: top + y,
-                wide,
-                high,
-            };
-            boxes.fill(part, color);
-        }
+        draw(boxes, (left, top), shape(*digit), color);
+    }
+}
+
+/// A question mark instead of a number.
+pub fn write_unknown(boxes: &mut Boxes, area: Area, color: Color) {
+    const MARK: [[u8; 4]; 4] = [[0, 0, 3, 1], [2, 1, 1, 1], [1, 2, 2, 1], [1, 4, 1, 1]];
+    let left = (area.x + (area.wide - f32::from(WIDE)) / 2.0).floor();
+    let top = (area.y + (area.high - f32::from(HIGH)) / 2.0).floor();
+    draw(boxes, (left, top), &MARK, color);
+}
+
+fn draw(boxes: &mut Boxes, (left, top): (f32, f32), shape: &[[u8; 4]], color: Color) {
+    for [x, y, wide, high] in shape.iter().map(|part| part.map(f32::from)) {
+        let part = Area {
+            x: left + x,
+            y: top + y,
+            wide,
+            high,
+        };
+        boxes.fill(part, color);
     }
 }
 

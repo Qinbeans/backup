@@ -84,7 +84,7 @@ impl Stash {
                 match self.check(id, place, catalogue) {
                     Ok(()) => return Ok(place),
                     // Free tiles would not help.
-                    Err(Refusal::NotEmpty) => why = Refusal::NotEmpty,
+                    Err(no @ (Refusal::NotEmpty | Refusal::Closed)) => why = no,
                     Err(_) => {}
                 }
             }

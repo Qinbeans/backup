@@ -1,4 +1,8 @@
-//! The stash file: `~/.local/share/backup/stash.json`.
+//! The stash file: `~/.local/share/backup/stash2.json`.
+//!
+//! Up to 0.6.2 it was `stash.json`. Those games read whatever is in that, leave out what they do not
+//! know, such as things in bags, and write it again without. So this is another file, which they do
+//! not touch, and theirs is only read, by whoever has none of these yet.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -48,6 +52,21 @@ const FIRST_MONEY: u32 = 500;
 /// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
 /// go where the real ones do.
 const VERSION: u32 = fitting::LIKE_REAL_ONES;
+
+pub const FILE: &str = "stash2.json";
+/// What it was called up to 0.6.2.
+const OLD_FILE: &str = "stash.json";
+
+/// Whether this is from a later version, which may know of things that would be lost here.
+fn is_newer(path: &Path) -> bool {
+    #[derive(Deserialize)]
+    struct Of {
+        #[serde(default)]
+        version: u32,
+    }
+    let of = file::read::<Of>(path).ok().flatten();
+    of.is_some_and(|of| of.version > VERSION)
+}
 
 /// The first version in which what this gun comes with could be taken off.
 fn in_parts_since(kind: &str) -> u32 {
@@ -227,7 +246,7 @@ impl Locker {
     /// server, and it has a file of its own.
     pub fn open(is_online: bool) -> Result<Self> {
         match paths::whose(is_online) {
-            Ok(folder) => Self::at(folder.join("stash.json")),
+            Ok(folder) => Self::of(&folder),
             Err(error) => {
                 file::failed(&error);
                 Self::unsaved()
@@ -235,11 +254,31 @@ impl Locker {
         }
     }
 
-    /// What is in a file, to take it over elsewhere. None if there is nothing or it cannot be read.
+    /// The one that is kept in a folder.
+    pub fn of(folder: &Path) -> Result<Self> {
+        let path = folder.join(FILE);
+        let old = folder.join(OLD_FILE);
+        if path.try_exists().unwrap_or(true) || !old.exists() {
+            return Self::at(path);
+        }
+        // It stays as it is, whatever is in it.
+        let mut locker = Self::kept(folder).map_or_else(Self::unsaved, Ok)?;
+        locker.path = Some(path);
+        Ok(locker)
+    }
+
+    /// What is in a folder, to take it over elsewhere. None if there is nothing or it cannot be read.
     /// It stays as it is.
-    pub fn kept(path: &Path) -> Option<Self> {
+    pub fn kept(folder: &Path) -> Option<Self> {
         let mut locker = Self::unsaved().ok()?;
-        let kept = read(path, &locker.catalogue).unwrap_or_else(|error| {
+        let mut path = folder.join(FILE);
+        if !path.try_exists().unwrap_or(true) {
+            path = folder.join(OLD_FILE);
+        }
+        if is_newer(&path) {
+            return None;
+        }
+        let kept = read(&path, &locker.catalogue).unwrap_or_else(|error| {
             file::failed(&error);
             None
         });
@@ -309,6 +348,10 @@ impl Locker {
     /// The same with another file.
     pub fn at(path: PathBuf) -> Result<Self> {
         let mut locker = Self::unsaved()?;
+        ensure!(
+            !is_newer(&path),
+            "What you own was saved by a newer version of the game. Please update this one"
+        );
         match read(&path, &locker.catalogue) {
             Ok(Some((stash, money, made, was_helped))) => {
                 (locker.stash, locker.money, locker.made) = (stash, money, made);

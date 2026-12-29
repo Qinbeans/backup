@@ -152,6 +152,47 @@ fn it_is_taken_off_and_changed_for_another_with_all_that_is_in_it() {
     assert_eq!(all(&locker), before);
 }
 
+/// What 0.6.2 has written is read and left alone, and what is saved now is in a file of its own.
+#[test]
+fn an_older_game_never_gets_at_what_is_in_bags() {
+    let folder = std::env::temp_dir().join(format!("backup-older-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&folder).unwrap();
+    let older = r#"{"version": 3, "money": 77, "things": [
+        {"kind": "placeholder:medkit", "in": "stash", "x": 0, "y": 0, "turned": false},
+        {"kind": "placeholder:sling_bag", "in": "stash", "x": 4, "y": 0, "turned": false}]}"#;
+    let old = folder.join("stash.json");
+    fs::write(&old, older).unwrap();
+    let mut locker = Locker::of(&folder).unwrap();
+    assert_eq!((locker.money, locker.stash.things().count()), (77, 2));
+    let id = |locker: &Locker, name: &str| {
+        let mut things = locker.stash.things();
+        things.find(|(_, p)| p.item.kind == kind(name)).unwrap().0
+    };
+    let (bag, medkit) = (id(&locker, "sling_bag"), id(&locker, "medkit"));
+    let Locker {
+        stash, catalogue, ..
+    } = &mut locker;
+    stash
+        .lay_down(medkit, Grid::Inside(bag), catalogue)
+        .unwrap();
+    locker.save();
+    assert_eq!(fs::read_to_string(&old).unwrap(), older);
+    // Whatever an older game does with its own file, this one is whole.
+    fs::write(&old, r#"{"version": 3, "money": 1, "things": []}"#).unwrap();
+    let again = Locker::of(&folder).unwrap();
+    assert_eq!((again.money, all(&again)), (77, all(&locker)));
+
+    // The same from here on: nothing is read, moved or written that a later game has saved.
+    let path = folder.join(crate::storage::stash::FILE);
+    let later = fs::read_to_string(&path).unwrap();
+    let later = later.replacen("\"version\": 4", "\"version\": 5", 1);
+    fs::write(&path, &later).unwrap();
+    assert!(Locker::of(&folder).is_err() && Locker::kept(&folder).is_none());
+    assert_eq!(fs::read_to_string(&path).unwrap(), later);
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+    fs::remove_dir_all(folder).unwrap();
+}
+
 /// Bags with things in them are saved, are sent away and come back, whatever was done with them, and
 /// a raid leaves alone what is in those at home.
 #[test]

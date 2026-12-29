@@ -19,8 +19,9 @@ pub fn core_pack() -> Result<PathBuf> {
 /// [`share`] from now on has never been there.
 ///
 /// `away.json` comes first: without it, a stash counts that may not count any more.
-const OWNED: [&str; 6] = [
+const OWNED: [&str; 7] = [
     "away.json",
+    "stash2.json",
     "stash.json",
     "character.json",
     "account.json",

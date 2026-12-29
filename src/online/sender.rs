@@ -402,7 +402,7 @@ impl Sender {
     /// What somebody had on this computer without signing in, or in 0.6.0, if there ever was
     /// anything and all of it can be read. It stays there. `person` is who they are if that is not here.
     fn kept(&self, person: Person) -> Option<Data> {
-        let locker = Locker::kept(&self.folder.join("stash.json"))?;
+        let locker = Locker::kept(&self.folder)?;
         let character = Sheet::kept(&self.folder.join("character.json"));
         let mut kept = data(&locker, &character.unwrap_or_default());
         if character.is_none() {

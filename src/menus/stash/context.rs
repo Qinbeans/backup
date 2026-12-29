@@ -83,6 +83,7 @@ impl Context {
         let holds = stash.held_in(id).count();
         if bag::can_open(id, stash, catalogue) {
             let words = match holds {
+                _ if stash.is_closed(id) => "Look inside (?)".into(),
                 0 => "Look inside: empty".into(),
                 many => format!("Look inside ({many})"),
             };

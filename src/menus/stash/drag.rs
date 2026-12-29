@@ -1458,6 +1458,45 @@ mod tests {
         assert!(locker.stash.things().count() <= before - 10);
     }
 
+    /// Full or empty, the list says the same until it was searched.
+    #[test]
+    fn a_bag_that_was_not_searched_does_not_say_what_is_in_it() {
+        let mut locker = packed::four_rifles(Stash::new(STASH_SIZE));
+        let bag = locker.stash.worn(Slot::Backpack).unwrap().clone();
+        let mut things = locker.stash.things();
+        let (bag, _) = things.find(|(_, packed)| **packed == bag).unwrap();
+        drop(things);
+        locker.stash.quick_move(bag, &locker.catalogue).unwrap();
+        let says = |locker: &Locker| {
+            let fixed = BTreeSet::new();
+            let (stash, all) = (&locker.stash, &locker.catalogue);
+            let context = Context::new(bag, (10.0, 60.0), 426.0, stash, all, &fixed, true);
+            let details = crate::menus::stash::details::Details::of(locker, bag)
+                .unwrap()
+                .unwrap();
+            let numbers = details
+                .numbers
+                .iter()
+                .map(|n| format!("{} {}", n.what, n.value));
+            (
+                context.unwrap().choices[0].1.clone(),
+                numbers.collect::<Vec<_>>(),
+            )
+        };
+        let (words, numbers) = says(&locker);
+        assert_eq!(words, "Look inside (9)");
+        assert!(numbers.contains(&"Inside 9 things".into()), "{numbers:?}");
+        locker.stash.close(bag);
+        let full = says(&locker);
+        assert_eq!(full.0, "Look inside (?)");
+        assert!(full.1.contains(&"Inside ?".into()), "{:?}", full.1);
+        let held: Vec<Id> = locker.stash.held_in(bag).map(|(id, _)| id).collect();
+        for id in held {
+            locker.stash.throw_away(id, &locker.catalogue).unwrap();
+        }
+        assert_eq!(says(&locker), full, "empty");
+    }
+
     #[test]
     fn attachments_are_dragged_onto_guns_and_off_again() {
         let mut locker = with_room();

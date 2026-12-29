@@ -59,6 +59,47 @@ impl Stash {
         None
     }
 
+    /// The bags in front of one that nobody has looked through yet. What is in them is not told.
+    pub fn closed(&self) -> impl Iterator<Item = Id> {
+        self.closed.iter().copied()
+    }
+
+    pub fn is_closed(&self, bag: Id) -> bool {
+        self.closed.contains(&bag)
+    }
+
+    /// From now on nobody has looked through this bag, until it is opened or worn.
+    pub fn close(&mut self, bag: Id) {
+        if self.get(bag).is_some_and(|bag| lies_there(bag.place)) {
+            self.closed.insert(bag);
+        }
+    }
+
+    /// The same for all bags in front of one.
+    pub fn close_all(&mut self, catalogue: &Catalogue) {
+        let bags = self.things().map(|(id, _)| id);
+        let bags = bags.filter(|id| self.room_inside(*id, catalogue).wide > 0);
+        for bag in bags.collect::<Vec<_>>() {
+            self.close(bag);
+        }
+    }
+
+    /// Somebody has looked through it.
+    pub fn open_up(&mut self, bag: Id) {
+        self.closed.remove(&bag);
+    }
+
+    /// The bag that something is in, itself or with what it is on, if nobody has looked through that.
+    pub fn closed_around(&self, id: Id) -> Option<Id> {
+        match self.under(id)?.1 {
+            Place::Tiles {
+                grid: Grid::Inside(bag),
+                ..
+            } => Some(bag).filter(|bag| self.is_closed(*bag)),
+            _ => None,
+        }
+    }
+
     /// Take out of these what does not lie in front of one any more, and is not in anything there:
     /// whoever takes a bag has all that is in it.
     pub fn keep_unknown(&self, unknown: &mut BTreeSet<Id>) {
@@ -81,6 +122,10 @@ impl Stash {
             Place::Tiles { grid, .. } => grid,
             _ => return Ok(()),
         };
+        // Whether it is empty is not told either.
+        if to != Grid::Stash && self.is_closed(id) {
+            return Err(Refusal::Closed);
+        }
         if to != Grid::Stash && self.holds_any(id) {
             return Err(Refusal::NotEmpty);
         }
@@ -96,6 +141,9 @@ impl Stash {
         let Some(now) = self.get(id).map(|packed| packed.place) else {
             return;
         };
+        if !lies_there(now) {
+            self.closed.remove(&id);
+        }
         let own = |place| Grid::given_at(place).unwrap_or(Grid::Inside(id));
         let (from, to) = (own(before), own(now));
         if from == to {
@@ -198,6 +246,38 @@ mod tests {
         stash.fit(dot, gun, &all).unwrap();
         let other = stash.add(item("bag"), WORN, &all).unwrap();
         (stash, [bag, gun, dot, other])
+    }
+
+    /// Nobody can tell a full bag from an empty one before it was looked through.
+    #[test]
+    fn a_closed_bag_says_nothing_about_what_is_in_it() {
+        let all = catalogue();
+        let (stash, [bag, ..]) = packed();
+        let mut empty = stash.clone();
+        for id in stash.held_in(bag).map(|(id, _)| id) {
+            empty.throw_away(id, &all).unwrap();
+        }
+        for mut stash in [stash, empty] {
+            stash.close_all(&all);
+            assert_eq!(stash.closed().collect::<Vec<_>>(), [bag]);
+            assert_eq!(stash.stow(bag, &all), Err(Refusal::Closed));
+            let more = stash.add(item("bag"), at(4, 4), &all).unwrap();
+            assert_eq!(
+                stash.put(more, inside(bag, 0, 0), &all),
+                Err(Refusal::Closed)
+            );
+            assert_eq!(
+                stash.put(bag, inside(more, 0, 0), &all),
+                Err(Refusal::Closed)
+            );
+            // It can be moved, and whoever wears it knows it.
+            stash.put(bag, at(0, 4), &all).unwrap();
+            assert!(stash.is_closed(bag));
+            stash.put(bag, WORN, &all).unwrap();
+            assert!(!stash.is_closed(bag));
+            stash.put(bag, at(0, 4), &all).unwrap();
+            assert!(!stash.is_closed(bag), "also when it is put down again");
+        }
     }
 
     #[test]

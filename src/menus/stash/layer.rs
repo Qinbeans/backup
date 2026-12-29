@@ -111,7 +111,8 @@ impl Layer {
             digits::write(&mut self.numbers, foot(last_tile(area)), item.count, LIGHT);
         }
         let held = locker.stash.held_in(id).count();
-        if held > 0 && !away && matches!(packed.place, Place::Tiles { .. }) {
+        let is_closed = locker.stash.is_closed(id);
+        if (held > 0 || is_closed) && !away && matches!(packed.place, Place::Tiles { .. }) {
             // That something is in a bag, and how many things.
             let count = u16::try_from(held).unwrap_or(u16::MAX);
             let end = foot(last_tile(area));
@@ -123,7 +124,11 @@ impl Layer {
             };
             self.numbers.fill(tag, EMPTY);
             self.numbers.fill(Area { high: 1.0, ..tag }, FULL);
-            digits::write(&mut self.numbers, end, count, FULL);
+            if is_closed {
+                digits::write_unknown(&mut self.numbers, end, FULL);
+            } else {
+                digits::write(&mut self.numbers, end, count, FULL);
+            }
         }
         if let Some((left, new)) = locker.left(id) {
             let points = left.div_ceil(POINT);
