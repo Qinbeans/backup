@@ -28,6 +28,7 @@ from npcs import STEPS as NPC_STEPS
 from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from people import BANDIT, HUNTER, RAIDER, WORKER
 from people import STEPS as PEOPLE_STEPS
+from pressed import pressed
 from quiet import SOUNDS as QUIET
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
@@ -39,6 +40,8 @@ from wind import gust
 
 # Every gun that can take a silencer or has one, and how its open shot sounds.
 SHOTS = guns.SHOT | rifles.SHOT | dna.SHOT | long_rifles.SHOT | k_rifles.SHOT | quiet.SHOT | eight_six.SHOT
+# The files of silenced shots were as loud as steps when heard, however high their peak is.
+PRESSED = 8
 LOUD = {"fire": 0.97, "fire_last": 0.97, "fire_far": 0.80, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "optic": 0.24, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
 
 
@@ -61,7 +64,7 @@ def main(out):
     for gun, shot in SHOTS.items():
         for k in range(4):
             quieter = slapped(shot, k) if gun in EIGHT_SIX else muffled(shot, seed(gun, "fire_muffled", k))
-            save(out / "weapons" / gun / "sounds", f"fire_muffled_{k + 1}", quieter, 0.97)
+            save(out / "weapons" / gun / "sounds", f"fire_muffled_{k + 1}", pressed(quieter, PRESSED), 0.97)
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
@@ -99,4 +102,5 @@ def main(out):
             save(out / "sounds/steps", f"{floor}_land_{k + 1}", land(floor, seed(floor, "land", k)), 0.75, 11025)
 
 
-main(Path(sys.argv[1]))
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

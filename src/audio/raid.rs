@@ -20,9 +20,11 @@ use crate::logging::events;
 
 /// How loud a shot is, with everything else at 1. Many of them overlap.
 const SHOTS: f32 = 0.7;
-/// How loud the player's own shots are through a silencer: at least this, and how much of what enemies hear of them
-/// is added. Like that they are quieter than without one, but well above steps.
-const OWN_MUFFLED: (f32, f32) = (0.75, 0.45);
+/// How loud the player's own shots are through a silencer: at least this, and how much of what enemies
+/// hear of them comes on top. Clearly above running steps, and below an open shot, which is at 1.
+const OWN_MUFFLED: (f32, f32) = (0.75, 0.25);
+/// How loud those of others are. Their files are as loud as the player's need to be.
+const OTHERS_MUFFLED: f32 = 0.56;
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
 
@@ -392,6 +394,7 @@ impl Sounds {
                     let (least, more) = OWN_MUFFLED;
                     volume / SHOTS * (least + more * cue.loud).min(1.0)
                 }
+                Source::Gun(_) if shot => volume / SHOTS * cue.loud,
                 _ => volume * cue.loud,
             };
             let from = cue.at.map(|at| from_here(ears, yaw, at));
@@ -408,6 +411,10 @@ impl Sounds {
                     });
                 }
             }
+            let volume = match (name == MUFFLED, cue.source) {
+                (true, Source::EnemyGun(_) | Source::FriendGun { .. }) => volume * OTHERS_MUFFLED,
+                _ => volume,
+            };
             let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");
             let name = if is_own { "step" } else { name };
             let is_voice = matches!(cue.source, Source::Enemy(_));
