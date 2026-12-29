@@ -996,7 +996,7 @@ const THINGS: &[Thing] = &[
         name: "Expedition pack",
         short: "Expd",
         grams: 3_750,
-        color: [154, 122, 54],
+        color: [112, 86, 40],
         model: Some("items/expedition_pack"),
         size: Size::new(4, 5),
         worn: Some(Worn::Backpack),

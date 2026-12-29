@@ -171,7 +171,7 @@ THINGS = {
     "hiking_pack": bag((52, 92, 96), (26, 42), 19, roll=(140, 128, 84), sides=True),
     "rucksack": bag((84, 92, 60), (34, 42), 20, roll=(66, 70, 52), sides=True, lid=True),
     "small_vest": small_vest((104, 98, 78)),
-    "expedition_pack": expedition_pack((154, 122, 54), (78, 74, 58), (86, 92, 78)),
+    "expedition_pack": expedition_pack((112, 86, 40), (66, 62, 48), (74, 80, 68)),
 }
 
 
