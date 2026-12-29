@@ -102,8 +102,9 @@ impl Underway {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     ) {
-        self.alone(|raid| raid.restock(magazines, shells, inside));
+        self.alone(|raid| raid.restock(magazines, shells, inside, chambers));
     }
 
     pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {

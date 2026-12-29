@@ -1234,9 +1234,10 @@ impl Playing {
             let rounds = magazine.holds;
             Some(Magazine { rounds, ..magazine })
         });
+        let chambers = [0, 1].map(|place| hands.loaded(place)?.ready());
         let is_low = hands.loaded(0).and_then(|loaded| loaded.magazine);
         if is_low.is_some_and(|magazine| magazine.rounds * 4 < magazine.holds) {
-            self.raid.restock(Vec::new(), [0; KINDS], inside);
+            self.raid.restock(Vec::new(), [0; KINDS], inside, chambers);
         }
     }
 

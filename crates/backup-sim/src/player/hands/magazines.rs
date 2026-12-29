@@ -1,3 +1,4 @@
+use super::mixed::Mixed;
 use super::weapon::share;
 use crate::wire::wire;
 
@@ -8,22 +9,16 @@ pub struct Magazine {
     pub kind: u8,
     pub holds: u8,
     pub rounds: u8,
-    /// The kind of round in it. For a tube, the kind that it began with.
+    /// The kind of the round at the bottom, or of the last that was there if it is empty.
     pub round: u8,
-    /// The kind of tracers among them, if there are any. [`is_traced`] says which.
-    pub tracer: Option<u8>,
+    /// Those further up that are of another kind.
+    pub mixed: Mixed,
     /// How long it takes to change it, and to raise a gun to the eye with it in: percent of what
     /// the gun says, as a drum is heavy and in the way.
     pub change: u8,
     pub raise: u8,
     /// Tells where in the backpack it is, for whoever keeps that. One in a gun is nowhere.
     pub id: Option<u32>,
-}
-
-/// Whether the round at this place in a magazine with tracers among the others is one of them, counted
-/// from 0 at the bottom: every third is. As the last in is the first out, that needs no other memory.
-pub fn is_traced(place: u16) -> bool {
-    place % 3 == 2
 }
 
 /// What a look at a magazine tells: never a number.
@@ -43,15 +38,43 @@ impl Magazine {
         u32::from_le_bytes([round, self.kind, self.holds, self.rounds])
     }
 
-    /// The kind of round at this place, counted from 0 at the bottom.
-    pub(super) fn round_at(self, place: u8) -> u8 {
-        let tracer = self.tracer.filter(|_| is_traced(place.into()));
-        tracer.unwrap_or(self.round)
+    /// The same with these kinds of rounds in it, from the bottom up.
+    pub fn filled(self, kinds: impl IntoIterator<Item = u8>) -> Self {
+        let mut filled = Self {
+            rounds: 0,
+            mixed: Mixed::NONE,
+            ..self
+        };
+        kinds.into_iter().for_each(|kind| filled.push(kind));
+        filled
     }
 
-    /// The tracers in it as one number, which is 0 for none.
-    pub(super) fn traced(self) -> u32 {
-        self.tracer.map_or(0, |kind| u32::from(kind) + 1)
+    /// The kinds of all rounds in it, from the bottom up.
+    pub fn kinds(self) -> impl DoubleEndedIterator<Item = u8> {
+        (0..self.rounds).map(move |place| self.mixed.at(place).unwrap_or(self.round))
+    }
+
+    /// The kind that comes out next.
+    pub fn top(self) -> Option<u8> {
+        self.kinds().next_back()
+    }
+
+    /// One more goes in on top.
+    pub(super) fn push(&mut self, kind: u8) {
+        if self.rounds == 0 {
+            self.round = kind;
+        }
+        let other = (kind != self.round).then_some(kind);
+        self.mixed.set(self.rounds, other);
+        self.rounds = self.rounds.saturating_add(1);
+    }
+
+    /// The last that went in comes out first.
+    pub(super) fn pop(&mut self) -> Option<u8> {
+        let kind = self.top()?;
+        self.rounds -= 1;
+        self.mixed.set(self.rounds, None);
+        Some(kind)
     }
 
     /// The rest of it, but for where it is.
@@ -155,7 +178,7 @@ impl Magazines {
             let of = |tell: fn(Magazine) -> u32| place.map_or(0, tell);
             [
                 of(Magazine::number),
-                of(Magazine::traced),
+                of(|magazine| magazine.mixed.number()),
                 of(Magazine::burden),
                 place.map_or(0, id),
             ]
@@ -163,7 +186,7 @@ impl Magazines {
     }
 }
 
-wire!(struct Magazine { kind, holds, rounds, round, tracer, change, raise, id });
+wire!(struct Magazine { kind, holds, rounds, round, mixed, change, raise, id });
 wire!(
     enum Fullness {
         Empty,
@@ -185,7 +208,7 @@ mod tests {
             holds: 15,
             rounds,
             round: 0,
-            tracer: None,
+            mixed: Mixed::NONE,
             change: 100,
             raise: 100,
             id: None,

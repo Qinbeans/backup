@@ -40,7 +40,8 @@ impl Rules for Recorded {
                 magazines,
                 shells,
                 inside,
-            } => self.restock(magazines, shells, inside),
+                chambers,
+            } => self.restock(magazines, shells, inside, chambers),
             Change::Carry { place, carried } => {
                 let carried = carried.zip(gun);
                 let carried =

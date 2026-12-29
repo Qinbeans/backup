@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks, Tracers,
+    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, PATTERN, Role, Spray, Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
-use backup_sim::player::Loading;
+use backup_sim::player::{self, Loading, Round, Weapon};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -15,11 +15,27 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::item::{ByLimb, LIMBS, Level, Region};
-use super::{Item, Protection, file};
+use super::{Item, Magazine, Protection, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
 use crate::content::models::Shape;
-use crate::content::placeholders;
+use crate::content::placeholders::{self, Loads};
+
+/// How many rounds there are in a gun, and which, if that is said.
+#[derive(Default)]
+struct Loaded {
+    holds: u8,
+    pattern: [Option<Load>; PATTERN],
+}
+
+/// What this thing is to the rules, if it is a magazine.
+fn magazine(item: &str) -> Result<Option<player::Magazine>> {
+    let loads = placeholders::loads(placeholders::kind(item)?);
+    let Some(Loads::Magazine(magazine, round)) = loads else {
+        return Ok(None);
+    };
+    Magazine::load(magazine)?.rules(round).map(Some)
+}
 
 /// The part that stands for what is in its hand, where that is a model of its own.
 pub const HELD: &str = "held";
@@ -106,6 +122,10 @@ pub struct Carried {
     /// If it is rounds or a magazine: the least and the most there are of them. All that there
     /// can be, if it does not say.
     count: Option<[u16; 2]>,
+    /// If it is a magazine or a gun with a tube: the loose rounds in it by their full ids, from the bottom
+    /// up and over again. An enemy fires them in that order, the last one first.
+    #[serde(default)]
+    pub pattern: Vec<String>,
     /// If it is armour: how much of it is still good, in percent, with the plates in it.
     #[serde(default = "all")]
     left: u8,
@@ -186,8 +206,6 @@ struct Attack {
     shots: u8,
     #[serde(default)]
     between_ms: u32,
-    /// One of so many of its shots is a tracer, for which its gun needs a calibre that has any.
-    tracers: Option<u8>,
     /// If it sprays fire.
     sprays: Option<Sprays>,
     /// If it runs people down as well.
@@ -206,7 +224,6 @@ impl Default for Attack {
             hits: None,
             shots: one(),
             between_ms: 0,
-            tracers: None,
             sprays: None,
             charges: None,
         }
@@ -561,6 +578,43 @@ impl Npc {
         Ok(None)
     }
 
+    /// What it fires: `damage` is what the usual round of its gun does in its hands, and others do more
+    /// or less in the same proportion.
+    fn loaded(&self, gun: &Weapon, damage: u16) -> Result<Loaded> {
+        let usual = gun.round(gun.magazine.round);
+        let own = self.things().find_map(|thing| {
+            let magazine = magazine(&thing.item).ok()??;
+            gun.takes(magazine).then_some((thing, magazine.holds))
+        });
+        let own = own.filter(|_| matches!(gun.loading, Loading::Magazines { .. }));
+        let holds = own.map_or(gun.magazine.holds, |(_, holds)| holds);
+        let from = own.map(|(thing, _)| thing).or(self.equipped.as_ref());
+        let rounds = from.map_or(&[][..], |thing| &thing.pattern);
+        ensure!(rounds.len() <= PATTERN, "pattern: more than {PATTERN} rounds");
+        let mut pattern = [None; PATTERN];
+        let does = |round: &Round| f32::from(round.damage) * f32::from(round.pellets);
+        for (load, id) in pattern.iter_mut().zip(rounds) {
+            let kind = placeholders::round(placeholders::kind(id)?)?;
+            ensure!(gun.fires(kind), "pattern: its gun does not fire {id}");
+            let round = gun.round(kind);
+            let part = does(&round) / does(&usual).max(1.0);
+            *load = Some(Load {
+                round: kind,
+                damage: (f32::from(damage) * part).round() as u16,
+                penetration: self.attack.penetration.unwrap_or(round.penetration),
+                speed: round.speed,
+                glows: round.traces != [0; 2],
+            });
+        }
+        Ok(Loaded { holds, pattern })
+    }
+
+    /// Whether it is this very thing that it has in its hand.
+    pub fn holds(&self, thing: &Carried) -> bool {
+        let own = self.equipped.as_ref();
+        own.is_some_and(|own| std::ptr::eq(own, thing))
+    }
+
     /// Whether it is this very thing that it wears.
     pub fn wears(&self, thing: &Carried) -> bool {
         self.wears.iter().any(|worn| std::ptr::eq(worn, thing))
@@ -638,12 +692,16 @@ impl Npc {
         let damage = damage.or(none);
         let penetration = (self.attack.penetration).or(round.map(|round| round.penetration));
         let penetration = penetration.or(none.map(|_| 0));
+        let loaded = match (gun, damage) {
+            (Some(gun), Some(damage)) => self.loaded(&gun, damage)?,
+            _ => Loaded::default(),
+        };
         let (mut reach, mut recover) = (self.attack.reach, steps(self.attack.recover_ms));
         let mut stalks = None;
         if let Some(hunts) = self.hunts {
             let gun = gun.context("hunts: it needs a gun in its hand")?;
             let speed = gun.round(gun.magazine.round).speed;
-            let holds = gun.magazine.holds;
+            let holds = loaded.holds;
             let (between, reloads) = match gun.loading {
                 Loading::Magazines {
                     out,
@@ -653,7 +711,9 @@ impl Npc {
                 // One by one, and each shot takes a hand.
                 Loading::Shells { each, pump } => (pump, each * u16::from(holds) + pump),
             };
-            reach = reach.min(f32::from(speed) * FLIES);
+            let loads = loaded.pattern.iter().flatten();
+            let slowest = loads.map(|load| load.speed).fold(speed, u16::min);
+            reach = reach.min(f32::from(slowest) * FLIES);
             recover = recover.max(gun.between_shots).max(between);
             stalks = Some(Stalks {
                 role: match hunts.role {
@@ -668,15 +728,6 @@ impl Npc {
                 reloads,
             });
         }
-        let tracers = self.attack.tracers.map(|every| {
-            let mut rounds = gun.iter().flat_map(|gun| gun.rounds.iter().flatten());
-            let tracer = rounds.find(|round| round.traces != [0; 2]);
-            let round = tracer
-                .context("attack: there are no tracers for its gun")?
-                .kind;
-            anyhow::Ok(Tracers { round, every })
-        });
-        let tracers = tracers.transpose()?;
         let noise = round.map_or(0, |round| round.noise);
         Ok(Kind {
             faction: self.faction.map(|side| match side {
@@ -720,7 +771,8 @@ impl Npc {
                 between: steps(self.attack.between_ms),
                 noise,
                 is_muffled: round.is_some_and(|round| round.muffled),
-                tracers,
+                holds: loaded.holds,
+                pattern: loaded.pattern,
                 spray: self.attack.sprays.map(|sprays| Spray {
                     reach: sprays.reach,
                     lasts: steps(sprays.lasts_ms),
@@ -847,6 +899,25 @@ mod tests {
                 let is_there = |part| shape.pieces.iter().any(|piece| piece.name == part);
                 assert!(part.is_none_or(is_there), "{part:?}");
             }
+        }
+    }
+
+    /// A hunter has one tracer on two others. Whoever has no pattern fires what its gun usually does.
+    #[test]
+    fn what_an_enemy_fires_is_what_is_in_its_magazine() {
+        let attack = |id: &str| {
+            let npc = Npc::load(id).unwrap();
+            npc.rules(&npc.shape().unwrap()).unwrap().attack
+        };
+        let hunter = attack("hunter");
+        let loads: Vec<_> = hunter.pattern.iter().flatten().collect();
+        assert_eq!(loads.iter().map(|one| one.glows).collect::<Vec<_>>(), [false, false, true]);
+        assert_eq!((loads[0].damage, loads[0].penetration), (hunter.damage, hunter.penetration));
+        assert_ne!(loads[2].round, loads[0].round);
+        assert_eq!(hunter.holds, 30);
+        for id in ["raider_a", "raider_b", "raider_c", "sniper", "bandit_b"] {
+            let attack = attack(id);
+            assert!(attack.holds > 0 && attack.pattern == [None; PATTERN], "{id}");
         }
     }
 

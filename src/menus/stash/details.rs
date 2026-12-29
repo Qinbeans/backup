@@ -5,9 +5,10 @@ use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
 use backup_sim::raid::ZERO;
-use backup_sim::stash::{Grid, Id, Place, Size, Stash};
+use backup_sim::stash::{Grid, Id, Layers, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
+use super::contents;
 use crate::content::pack::{
     Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
     calibre_name,
@@ -129,8 +130,13 @@ impl Details {
             match placeholders::loads(kind) {
                 Some(Loads::Magazine(magazine, round)) => {
                     let count = packed.item.count;
-                    let tracer = placeholders::tracer(kind);
-                    in_magazine(&Magazine::load(magazine)?, round, tracer, count)?
+                    let layers = locker.catalogue.layers(&packed.item);
+                    // The one that comes next is what it does.
+                    let next = layers.last().and_then(|(kind, _)| match placeholders::loads(kind) {
+                        Some(Loads::Rounds(next)) => Some(next),
+                        _ => None,
+                    });
+                    in_magazine(&Magazine::load(magazine)?, next.unwrap_or(round), &layers, count)?
                 }
                 Some(Loads::Rounds(round)) => {
                     let ammo = Ammo::load(round)?;
@@ -251,7 +257,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let fitted = gun.items()?;
     let rules = weapon.rules(&fitted)?;
     let magazine = match rules.loading {
-        Loading::Shells { .. } => Some(rules.magazine),
+        Loading::Shells { .. } => Some(locker.tube_in(id, &rules)?.unwrap_or(rules.magazine)),
         Loading::Magazines { .. } => locker.magazine_in(id)?,
     };
     // A large one is in the way.
@@ -260,7 +266,10 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let degrees = |steps: u16| Turn::degrees(steps.into());
 
     // What is in it now, or else what it usually fires.
-    let loaded = magazine.map_or(rules.magazine.round, |magazine| magazine.round);
+    let next = magazine.and_then(|magazine| magazine.top());
+    let next = locker.chamber_of(id)?.or(next);
+    let loaded = next.or(magazine.map(|magazine| magazine.round));
+    let loaded = loaded.unwrap_or(rules.magazine.round);
     let round = rules.round(loaded);
     let [aside, up] = round.pattern;
     let off = degrees(rules.spread[1]) + degrees(aside.max(up));
@@ -319,6 +328,13 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    if let Some(item) = locker.stash.get(id).map(|packed| &packed.item) {
+        let name = |kind: &String| placeholders::looks(kind).name.to_owned();
+        let chamber = item.chamber.as_ref().map_or_else(|| "empty".into(), name);
+        numbers.push(number("Chamber", chamber));
+        let tube = contents::rows(&item.layers).into_iter();
+        numbers.extend(tube.map(|(what, value)| number(what, value)));
+    }
     let semi = positions.clone().any(|mode| *mode == Mode::Semi);
     if let Some(again) = rules.again.filter(|_| semi) {
         let rate = 60.0 / seconds(again.between_shots.max(1));
@@ -390,7 +406,7 @@ fn shape_of_round(ammo: &Ammo) -> Shape {
 fn in_magazine(
     magazine: &Magazine,
     round: &str,
-    tracer: Option<&str>,
+    layers: &Layers,
     count: u16,
 ) -> Result<Details> {
     let ammo = Ammo::load(round)?;
@@ -406,14 +422,16 @@ fn in_magazine(
     }
     let is_loaded = count > 0;
     if is_loaded {
-        if tracer.is_some() {
-            numbers.push(number("Tracers", "every third"));
+        if layers.len() > 1 {
+            numbers.extend(contents::rows(layers).into_iter().map(|(what, value)| number(what, value)));
         }
         numbers.extend(of_round(&ammo));
     }
     let name = if is_loaded {
-        let among = if tracer.is_some() { " and tracer" } else { "" };
-        format!("{}, {}{among}", magazine.name, ammo.name)
+        match layers.len() > 1 {
+            true => format!("{}, mixed", magazine.name),
+            false => format!("{}, {}", magazine.name, ammo.name),
+        }
     } else {
         format!("{}, empty", magazine.name)
     };

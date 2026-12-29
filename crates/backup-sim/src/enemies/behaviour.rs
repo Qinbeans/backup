@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Whom};
+use super::{Attack, Enemy, Foe, Friends, Load, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
@@ -243,7 +243,13 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
-                        let tracer = self.kind.attack.traces(self.fired);
+                        // It takes no longer for that, and never runs out.
+                        if self.left == 0 {
+                            self.left = self.kind.attack.holds;
+                        }
+                        self.left = self.left.saturating_sub(1);
+                        let tracer = self.load().filter(|load| load.glows);
+                        let tracer = tracer.map(|load| load.round);
                         self.fired += 1;
                         self.since_shot = 0;
                         if self.fired >= shots {
@@ -409,6 +415,32 @@ impl Enemy {
         chance
     }
 
+    /// How many rounds there are in its gun.
+    pub fn left(&self) -> u8 {
+        match self.kind.stalks {
+            Some(_) => self.stalk.left(),
+            None => self.left,
+        }
+    }
+
+    /// The round that it fired last, if it is said which that was.
+    pub(super) fn load(&self) -> Option<Load> {
+        self.kind.attack.load(self.left())
+    }
+
+    /// The damage that its last shot does, and what armour that gets through.
+    pub(super) fn harm(&self) -> (u16, u8) {
+        let Attack {
+            damage,
+            penetration,
+            ..
+        } = self.kind.attack;
+        let load = self.load();
+        load.map_or((damage, penetration), |load| {
+            (load.damage, load.penetration)
+        })
+    }
+
     /// What a shot does that hits.
     pub(super) fn wound(&self, rng: &mut Rng) -> Blow {
         Blow {
@@ -419,8 +451,8 @@ impl Enemy {
                 _ => Region::Legs,
             },
             chance: rng.below(100),
-            damage: self.kind.attack.damage,
-            penetration: self.kind.attack.penetration,
+            damage: self.harm().0,
+            penetration: self.harm().1,
             how: Harm::Shot,
         }
     }

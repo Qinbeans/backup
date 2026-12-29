@@ -3,7 +3,7 @@
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
-    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Round, Stage, Weapon,
+    Loading, Loadout, Magazine, Magazines, Mixed, Mode, Posture, Recoil, Round, Stage, Weapon,
 };
 use backup_sim::protocol::{Command, Event, Pace};
 use backup_sim::raid::Raid;
@@ -19,7 +19,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
-    tracer: None,
+    mixed: Mixed::NONE,
     change: 100,
     raise: 100,
     id: None,
@@ -90,7 +90,7 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
-            tracer: None,
+            mixed: Mixed::NONE,
             change: 100,
             raise: 100,
             id: None,
@@ -284,7 +284,7 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&16_848_638_555_289_016_574), 8_093_819_098_082_000_428)
+        (Some(&1_879_163_381_066_313_518), 8_093_819_098_082_000_428)
     );
 }
 

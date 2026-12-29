@@ -271,7 +271,13 @@ pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
 pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
     let (stash, catalogue) = (&locker.stash, &locker.catalogue);
     let looks = |id: Id| {
-        let Item { kind, count, .. } = &stash.get(id)?.item;
+        let Item {
+            kind,
+            count,
+            layers,
+            chamber,
+            ..
+        } = &stash.get(id)?.item;
         let rounds = catalogue.kind(&stash.get(id)?.item)?.rounds.as_ref();
         let kind = match rounds {
             // Empty, it is the same magazine whatever was in it.
@@ -280,10 +286,18 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
         };
         let on = stash.fitted(id);
         let mut on: Vec<_> = on
-            .map(|(at, _, on)| (at, on.item.kind.as_str(), on.item.count))
+            .map(|(at, _, on)| {
+                let Item {
+                    kind,
+                    count,
+                    layers,
+                    ..
+                } = &on.item;
+                (at, kind.as_str(), *count, layers)
+            })
             .collect();
         on.sort_unstable();
-        Some((kind.as_str(), *count, on))
+        Some((kind.as_str(), *count, layers, chamber, on))
     };
     let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
     let this = looks(id);

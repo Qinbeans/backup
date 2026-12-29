@@ -68,8 +68,8 @@ impl Friends<'_> {
             part,
             direction,
             at: from + direction * near,
-            damage: shooter.kind.attack.damage,
-            penetration: shooter.kind.attack.penetration,
+            damage: shooter.harm().0,
+            penetration: shooter.harm().1,
         };
         self.struck.push(struck);
         true

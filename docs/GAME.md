@@ -273,7 +273,12 @@ part of the game. The sizes and the rest are a proposal.
   one from the backpack. **By hand it takes as long as in a reload**, decided, unless one is at
   home, and any click ends it. A raid begins with what is in the gun, and without a magazine or with an
   empty one the lounge says that it is not loaded. On the way out, the round that was ready to fire
-  goes back into the magazine. Shotguns with a tube have no such place, and for now begin full.
+  goes back on top of the magazine, or stays in the chamber if that is full.
+- **A tube is filled and emptied like a magazine**, by the right click on its gun, and keeps what is in it. A new
+  shotgun comes full.
+- **The chamber has its own entries in that list**: "Clear the chamber" gives its round back, and "Chamber" puts one
+  round in, so a full magazine and one more are possible. A gun that was cleared stays so until its owner works it or
+  reloads. In a raid either takes about a second, and any click ends it.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
   in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.
@@ -361,11 +366,10 @@ numbers are a proposal. Armour decides which one wants.
 - **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 5 m from
   the muzzle, falls as the bullet does and burns out after 800 or 900 m. They do a little less than ball.
   Whoever a tracer flies past within 12 m, in sight of it, knows exactly where it came from, however quiet the shot was.
-  Hunters have them too, one shot in three, and one finds them there.
-- **Every third round** of a magazine with ball can be a tracer: put tracers onto one with ball in it, and they take the
-  place of every third. After that both kinds go in in turn, and come out so.
-- **Otherwise a magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
-  shell by shell, and fires the last one in first.
+  Hunters have them too, on top of every two of ball, and what they did not fire is in their gun.
+- **Rounds can be mixed**, decided, in magazines and in tubes, as long as they are of one calibre. The last one in is the
+  first one out, and every shot is what really was in the chamber. "Load a mix" in the list of a right click puts so
+  many of each in, over and over: two of ball and a tracer, for example.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
   that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
 

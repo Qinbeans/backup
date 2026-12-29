@@ -2,6 +2,7 @@
 //! and onto guns.
 
 mod card;
+mod contents;
 mod context;
 mod details;
 pub mod digits;

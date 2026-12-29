@@ -117,6 +117,10 @@ impl Stalk {
         Self { last, ..self }
     }
 
+    pub(super) fn left(&self) -> u8 {
+        self.left
+    }
+
     pub fn new(party: u8, holds: u8) -> Self {
         Self {
             party,
@@ -340,10 +344,12 @@ impl Enemy {
         rng: &mut Rng,
         events: &mut Events,
     ) {
+        self.stalk.left = self.stalk.left.saturating_sub(1);
+        let load = self.load();
         let from = self.muzzle();
         let to = whom.chest;
         let far = (to - from).length();
-        let flies = far / f32::from(stalks.speed.max(1));
+        let flies = far / f32::from(load.map_or(stalks.speed, |load| load.speed).max(1));
         let first = FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0;
         let chance = self.good(far, whom) * first;
         let to = to + flat(whom.velocity) * flies;
@@ -355,11 +361,10 @@ impl Enemy {
             is_good,
         });
         self.stalk.shots = self.stalk.shots.saturating_add(1);
-        self.stalk.left = self.stalk.left.saturating_sub(1);
         self.since_shot = 0;
         let (who, at, did) = (self.number, self.position, Did::Fired);
         events.push(Event::Enemy { who, at, did });
-        if let Some(round) = self.kind.attack.traces(self.stalk.left) {
+        if let Some(round) = load.filter(|load| load.glows).map(|load| load.round) {
             // One that misses goes over the shoulder, and on to whatever is behind.
             let beside = Vec3::new(self.ahead().z, 0.6, -self.ahead().x) * PASSES;
             let ahead = (to + beside - from).normalized();

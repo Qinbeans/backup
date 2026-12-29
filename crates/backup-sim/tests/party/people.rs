@@ -5,7 +5,9 @@ use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
 use backup_sim::party::MOST_PLAYERS;
-use backup_sim::player::{Loading, Loadout, Magazine, Magazines, Mode, Recoil, Round, Weapon};
+use backup_sim::player::{
+    Loading, Loadout, Magazine, Magazines, Mixed, Mode, Recoil, Round, Weapon,
+};
 use backup_sim::protocol::{Command, Commands, Event, Told};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
@@ -58,7 +60,8 @@ pub fn gunner() -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
-            tracers: None,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -96,7 +99,7 @@ pub fn loadout(damage: u16) -> Loadout {
         holds: 30,
         rounds: 30,
         round: 0,
-        tracer: None,
+        mixed: Mixed::NONE,
         change: 100,
         raise: 100,
         id: None,

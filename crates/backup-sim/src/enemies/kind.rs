@@ -66,21 +66,31 @@ pub struct Attack {
     /// How far off others hear that, in metres, and whether it is hard to say from where.
     pub noise: u8,
     pub is_muffled: bool,
-    /// If there are tracers among its rounds.
-    pub tracers: Option<Tracers>,
+    /// How many rounds go into its gun, if it has one.
+    pub holds: u8,
+    /// What those are, from the bottom of the magazine up and over again. Without any, all of them do
+    /// the damage above.
+    pub pattern: [Option<Load>; PATTERN],
     /// If it sprays fire instead. The damage is that of each time it burns somebody.
     pub spray: Option<Spray>,
     /// If it runs people down as well.
     pub charge: Option<Charge>,
 }
 
-/// The tracers that somebody has in their magazine.
+/// No more rounds than this come before the same ones again in the magazine of an enemy.
+pub const PATTERN: usize = 6;
+
+/// One round in the magazine of an enemy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tracers {
+pub struct Load {
     /// The kind of round.
     pub round: u8,
-    /// One of so many is one.
-    pub every: u8,
+    pub damage: u16,
+    pub penetration: u8,
+    /// Metres a second.
+    pub speed: u16,
+    /// Whether one sees it fly.
+    pub glows: bool,
 }
 
 impl Kind {
@@ -93,15 +103,16 @@ impl Attack {
     /// Blows from somebody as tall as a person.
     pub const LIMBS: [u8; 4] = [1, 3, 0, 0];
 
-    /// The kind of tracer that this shot of its is, if it is one.
-    pub(super) fn traces(&self, shot: u8) -> Option<u8> {
-        let tracers = self.tracers?;
-        (shot % tracers.every.max(1) == 0).then_some(tracers.round)
+    /// The round with so many under it in the magazine, if it is said which that is.
+    pub(super) fn load(&self, under: u8) -> Option<Load> {
+        let many = self.pattern.iter().flatten().count();
+        let place = usize::from(under).checked_rem(many)?;
+        self.pattern.iter().flatten().nth(place).copied()
     }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, tracers, spray, charge });
-wire!(struct Tracers { round, every });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge });
+wire!(struct Load { round, damage, penetration, speed, glows });
 
 wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, hears, tracks, startled, attack, flees, stalks });
 

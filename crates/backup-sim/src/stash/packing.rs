@@ -24,10 +24,12 @@ pub enum Refusal {
     NoRoom,
     /// No more rounds go into it.
     Full,
-    /// There are rounds of another kind in it.
+    /// There are rounds of another calibre in it.
     OtherRounds,
-    /// Every third round in it is a tracer, and what comes next is not there.
-    NotInTurn,
+    /// There is nothing in it.
+    Empty,
+    /// There is a round ready to fire already.
+    Chambered,
     /// What it needs is missing, such as what it would be on.
     NothingToBeOn,
     /// Something on it cannot be together with it, and has to come off first.
@@ -223,13 +225,14 @@ impl Stash {
             true => Vec::new(),
             false => self.comes_off(id, place, catalogue)?,
         };
-        if off.is_empty() {
+        if off.is_empty() && !self.lets_out(id, before, place, catalogue) {
             return self.put_alone(id, place, catalogue);
         }
         let mut after = self.clone();
         let off = after.lift(&off, catalogue)?;
         after.put_alone(id, place, catalogue)?;
         after.set_down(off, place, catalogue)?;
+        after.let_out(catalogue)?;
         *self = after;
         Ok(())
     }
@@ -281,6 +284,7 @@ impl Stash {
         after.without_stock(id, place, catalogue)?;
         after.remove(id);
         after.set_down(off, place, catalogue)?;
+        after.let_out(catalogue)?;
         *self = after;
         Ok(())
     }
@@ -426,6 +430,7 @@ pub(super) mod tests {
             worn,
             holds,
             fed_by: fed_by.into_iter().map(Into::into).collect(),
+            shells: 0,
             calibre: None,
             suits: Vec::new(),
             mounts: Vec::new(),
@@ -441,7 +446,6 @@ pub(super) mod tests {
             let rounds = Rounds::Magazine {
                 holds: 5,
                 of: of.into(),
-                tracer: None,
                 family: "magazine".into(),
                 empty: 50,
             };
@@ -451,13 +455,6 @@ pub(super) mod tests {
                 ..kind(Size::new(1, 2), None, None, None)
             };
             (id.into(), kind)
-        };
-        let traced = |id: &str| -> (String, Kind) {
-            let (id, mut kind) = magazine(id, "ball");
-            if let Some(Rounds::Magazine { tracer, .. }) = &mut kind.rounds {
-                *tracer = Some("tracer".into());
-            }
-            (id, kind)
         };
         let loose = |id: &str| -> (String, Kind) {
             let kind = Kind {
@@ -485,7 +482,23 @@ pub(super) mod tests {
             magazine("magazine", "ball"),
             magazine("magazine of slugs", "slug"),
             magazine("magazine of tracers", "tracer"),
-            traced("magazine of both"),
+            // It holds four, and two more with a longer tube.
+            (
+                "shotgun".into(),
+                Kind {
+                    mounts: vec![Mount::new("tube", vec!["long tube".into()])],
+                    shells: 4,
+                    fed_by: vec!["ball".into(), "slug".into()],
+                    ..taking(&[])
+                },
+            ),
+            (
+                "long tube".into(),
+                Kind {
+                    shells: 2,
+                    ..kind(Size::new(1, 1), None, None, None)
+                },
+            ),
             loose("ball"),
             loose("slug"),
             (
@@ -521,6 +534,7 @@ pub(super) mod tests {
             worn: None,
             holds: None,
             fed_by: Vec::new(),
+            shells: 0,
             calibre: None,
             suits: Vec::new(),
             mounts,

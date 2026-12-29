@@ -2,12 +2,12 @@
 
 mod striking;
 
-use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray, Tracers};
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Load, Mood, Spray};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
-use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
+use backup_sim::player::{Loading, Loadout, Magazine, Mixed, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event, Harm, Snapshot};
 use backup_sim::raid::{Flight, Flood, Hunt, Raid, Wave};
@@ -66,7 +66,8 @@ fn bandit() -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
-            tracers: None,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -84,7 +85,7 @@ fn loadout(damage: u16) -> Loadout {
             holds: 30,
             rounds: 30,
             round: 0,
-            tracer: None,
+            mixed: Mixed::NONE,
             change: 100,
             raise: 100,
             id: None,
@@ -1420,7 +1421,21 @@ fn a_tracer_of_a_player_is_among_what_flies_and_one_of_an_enemy_is_told() {
     // Slow, so that it has not come to a wall before anybody looks.
     (round.traces, round.speed) = ([15, 800], 60);
     let mut kind = shooter();
-    kind.attack.tracers = Some(Tracers { round: 7, every: 3 });
+    // Two that do 10 and one that glows and does 30, over and over.
+    let load = |round, damage| Load {
+        round,
+        damage,
+        penetration: 90,
+        speed: 900,
+        glows: round == 7,
+    };
+    kind.attack.holds = 6;
+    for (at, one) in [load(1, 10), load(1, 10), load(7, 30)]
+        .into_iter()
+        .enumerate()
+    {
+        kind.attack.pattern[at] = Some(one);
+    }
     kind.attack.shots = 6;
     let from = Vec3::new(5.0, 0.0, 4.0);
     let raid = Raid::new(hall(), 1, &loadout);
@@ -1438,14 +1453,16 @@ fn a_tracer_of_a_player_is_among_what_flies_and_one_of_an_enemy_is_told() {
     let flying = raid.snapshot().flying.into_iter().flatten().next();
     assert_eq!(flying.and_then(|volley| volley.tracer()), Some(0));
     let fired = |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Fired);
-    let (mut shots, mut lines) = (0, 0);
-    while shots < 6 {
+    let mut lines = Vec::new();
+    while lines.len() < 6 {
         let events = raid.step(&Command::default());
-        shots += events.iter().filter(|event| fired(event)).count();
-        lines += events
-            .iter()
-            .filter(|event| matches!(event, Event::Traced { round: 7, .. }))
-            .count();
+        if events.iter().any(fired) {
+            let is_line = |event: &Event| matches!(event, Event::Traced { round: 7, .. });
+            lines.push(events.iter().any(is_line));
+            let left = raid.snapshot().enemies[0].unwrap().left();
+            assert_eq!(usize::from(left), 6 - lines.len());
+        }
     }
-    assert_eq!(lines, 2, "every third");
+    // The last one in the magazine is the first that comes out.
+    assert_eq!(lines, [true, false, false, true, false, false]);
 }

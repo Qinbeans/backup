@@ -76,7 +76,8 @@ fn kind(role: Role) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
-            tracers: None,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -317,7 +318,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0xe54b_5681_3cfd_0893,
+        0x505b_b8d5_d942_b5b3,
         "{:#018x}",
         now.checksum()
     );

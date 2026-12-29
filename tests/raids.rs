@@ -104,7 +104,9 @@ impl Player {
             let new = self.kit.rules().unwrap();
             let now = self.raid.state().players[0].hands.loaded(0);
             let inside = [now.and_then(|loaded| loaded.magazine), None];
-            self.raid.restock(new.magazines.iter(), new.shells, inside);
+            let chambers = [now.and_then(|loaded| loaded.ready()), None];
+            self.raid
+                .restock(new.magazines.iter(), new.shells, inside, chambers);
         }
         let command = self.command(leaves);
         self.raid.step(&command)

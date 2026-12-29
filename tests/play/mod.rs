@@ -209,7 +209,9 @@ impl Player {
         let used = |id| hands.magazines().iter().find(|m| m.id == id);
         let magazines = magazines.into_iter().map(|m| used(m.id).unwrap_or(m));
         let inside = [0, 1].map(|weapon| hands.loaded(weapon)?.magazine);
-        self.raid.restock(magazines.collect(), shells, inside);
+        let chambers = [0, 1].map(|weapon| hands.loaded(weapon)?.ready());
+        self.raid
+            .restock(magazines.collect(), shells, inside, chambers);
         self.raid.burden(self.pack.grams());
     }
 }

@@ -334,12 +334,26 @@ it is fired or pumped, and any other throws brass.
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
 shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
-`calibres` of the rounds that go into it, one kind at a time, or ball with every third a tracer.
+`calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
 
 A round is a tracer with `"tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
 fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
-kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns. For an enemy,
-`"tracers": 3` in its `attack` makes one of three shots a tracer of the calibre of its gun.
+kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns.
+
+What an enemy fires is what is in its gun. Its magazine can have a `pattern` in the enemy's `inventory`:
+
+```json
+{"item": "core:stanag_magazine", "loot": 100, "pattern": ["core:5_56", "core:5_56", "core:5_56_tracer"]}
+```
+
+These are loose rounds by their full ids, at most 6, from the bottom of the magazine up and over again. The last
+one in is fired first. A gun with a tube has the `pattern` in `equipped`. Of the magazines that fit the gun, the first
+in the file is the one in it, and others of the same `item` are loaded alike. Each shot is one of these rounds:
+its line and the colour of that if it is a tracer, how fast it flies, its `penetration`, unless `attack` says one for all
+of them, and its damage. `damage` in `attack` is that of the gun's usual round, and another does more or less in
+proportion. For one kind only, name that one. **Without a `pattern` every shot is the usual round of the gun**, whatever
+the magazine is. On the body one finds what is left, in the same order. How loud a shot is still goes by the
+usual round.
 
 ```json
 {

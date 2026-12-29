@@ -78,6 +78,7 @@ impl Stash {
         after.set_down(old.into_iter().collect(), from, catalogue)?;
         after.settle(to, catalogue)?;
         after.set_down(off, from, catalogue)?;
+        after.let_out(catalogue)?;
         *self = after;
         Ok(())
     }
@@ -99,6 +100,7 @@ impl Stash {
             after.is_sound(gun, catalogue).ok()?;
             after.settle(gun, catalogue).ok()?;
         }
+        after.let_out(catalogue).ok()?;
         Some(after)
     }
 }

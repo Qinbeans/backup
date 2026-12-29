@@ -221,6 +221,7 @@ fn everybody_has_their_own_things() {
             magazines: Vec::new(),
             shells: [0; backup_sim::player::KINDS],
             inside: [None; 2],
+            chambers: [None; 2],
         },
     );
     let rounds = |raid: &Raid, who| {

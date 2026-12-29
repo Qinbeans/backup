@@ -1,38 +1,37 @@
 //! What is in a weapon as bytes, for a recording of the raid.
 
-use super::{Loaded, Magazine, TUBE};
+use super::{Loaded, Magazine};
 
 impl Loaded {
     /// Everything but the magazine.
-    pub fn to_bytes(self) -> [u8; 5 + TUBE] {
+    pub fn to_bytes(self) -> [u8; 5] {
         let Self {
             chambered,
             spent,
             magazine: _,
             round,
             last,
-            under,
+            cleared,
             turned,
             set,
             flipped,
         } = self;
-        let mut bytes = [0; 5 + TUBE];
-        let is = u8::from(chambered) | u8::from(spent) << 1 | u8::from(flipped) << 2;
-        bytes[..5].copy_from_slice(&[is, round, last, turned, set]);
-        bytes[5..].copy_from_slice(&under);
-        bytes
+        let is = [chambered, spent, flipped, cleared];
+        let is = is.into_iter().rev();
+        let is = is.fold(0, |all, is| all << 1 | u8::from(is));
+        [is, round, last, turned, set]
     }
 
     /// The same again. None if there is no such thing.
-    pub fn from_bytes(bytes: [u8; 5 + TUBE], magazine: Option<Magazine>) -> Option<Self> {
-        let [is, round, last, turned, set, under @ ..] = bytes;
-        (is < 8).then_some(Self {
+    pub fn from_bytes(bytes: [u8; 5], magazine: Option<Magazine>) -> Option<Self> {
+        let [is, round, last, turned, set] = bytes;
+        (is < 16).then_some(Self {
             chambered: is & 1 != 0,
             spent: is & 2 != 0,
             magazine,
             round,
             last,
-            under,
+            cleared: is & 8 != 0,
             turned,
             set,
             flipped: is & 4 != 0,

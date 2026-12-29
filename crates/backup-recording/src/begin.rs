@@ -2,7 +2,7 @@
 
 use backup_sim::character::Stats;
 use backup_sim::health::Armour;
-use backup_sim::player::{Begins, KINDS, Loaded, Loadout, Magazine, Magazines};
+use backup_sim::player::{Begins, KINDS, Loaded, Loadout, MOST, Magazine, Magazines, Mixed};
 
 use crate::bytes::{Reader, name, number};
 use crate::{FORMAT, RULES, Wrong};
@@ -80,6 +80,10 @@ impl Begin {
                     to.push(1);
                     in_a_gun(to, *magazine);
                 }
+                Begins::Ready(magazine, round) => {
+                    to.extend([2, *round]);
+                    in_a_gun(to, *magazine);
+                }
             }
         }
         to.extend(dials.as_flattened());
@@ -104,9 +108,15 @@ impl Begin {
         let guns = [read_gun(from)?, read_gun(from)?];
         let mut begins = [Begins::Full; 2];
         for one in &mut begins {
-            if from.is()? {
-                *one = Begins::With(read_in_a_gun(from)?);
-            }
+            *one = match from.byte()? {
+                0 => Begins::Full,
+                1 => Begins::With(read_in_a_gun(from)?),
+                2 => {
+                    let round = from.byte()?;
+                    Begins::Ready(read_in_a_gun(from)?, round)
+                }
+                _ => return Err(Wrong::Broken("no raid begins like this")),
+            };
         }
         let loadout = Loadout {
             weapons: [None; 2],
@@ -160,13 +170,17 @@ fn magazine(to: &mut Vec<u8>, magazine: Magazine) {
         holds,
         rounds,
         round,
-        tracer,
+        mixed,
         change,
         raise,
         id,
     } = magazine;
     to.extend([kind, holds, rounds, round, change, raise]);
-    number(to, tracer.map_or(0, |kind| u64::from(kind) + 1));
+    let is_mixed = mixed != Mixed::NONE;
+    to.push(is_mixed.into());
+    if is_mixed {
+        to.extend(magazine.kinds());
+    }
     number(to, id.map_or(0, |id| u64::from(id) + 1));
 }
 
@@ -175,20 +189,26 @@ fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
     if rounds > holds {
         return Err(Wrong::Broken("a magazine holds more than it can"));
     }
-    let tracer = from.number::<u64>()?.checked_sub(1);
-    let tracer = tracer.map(u8::try_from).transpose();
+    let mixed = match from.is()? {
+        true if usize::from(rounds) > MOST => {
+            return Err(Wrong::Broken("no magazine holds so many kinds"));
+        }
+        true => Some(from.take(rounds.into())?),
+        false => None,
+    };
     let id = from.number::<u64>()?.checked_sub(1);
     let id = id.map(u32::try_from).transpose();
-    Ok(Magazine {
+    let one = Magazine {
         kind,
         holds,
         rounds,
         round,
-        tracer: tracer.map_err(|_| Wrong::Broken("a number is too large"))?,
+        mixed: Mixed::NONE,
         change,
         raise,
         id: id.map_err(|_| Wrong::Broken("a number is too large"))?,
-    })
+    };
+    Ok(mixed.map_or(one, |kinds| one.filled(kinds.iter().copied())))
 }
 
 pub fn in_a_gun(to: &mut Vec<u8>, inside: Option<Magazine>) {
@@ -255,4 +275,22 @@ pub fn read_loaded(from: &mut Reader) -> Result<Loaded, Wrong> {
     let bytes = from.array()?;
     let inside = read_in_a_gun(from)?;
     Loaded::from_bytes(bytes, inside).ok_or(Wrong::Broken("nothing is loaded like this"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Magazines were written otherwise before, and what is in them would be read wrongly.
+    #[test]
+    fn a_recording_of_an_older_format_is_refused() {
+        for (format, rules) in [(FORMAT - 1, RULES), (FORMAT, !RULES)] {
+            let mut bytes = MARK.to_vec();
+            bytes.push(format);
+            bytes.extend(rules.to_le_bytes());
+            bytes.extend([0; 64]);
+            let read = Begin::read(&mut Reader::new(&bytes));
+            assert_eq!(read.err(), Some(Wrong::OtherVersion), "{format}");
+        }
+    }
 }

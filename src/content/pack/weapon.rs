@@ -3,7 +3,7 @@ use std::ops::RangeInclusive;
 
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
-use backup_sim::player::{self, HEARD, Loading, POSITIONS, ROUNDS, Recoil, TUBE};
+use backup_sim::player::{self, HEARD, Loading, Mixed, POSITIONS, ROUNDS, Recoil, TUBE};
 use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
@@ -486,7 +486,7 @@ impl Weapon {
                     holds,
                     rounds: holds,
                     round: usual,
-                    tracer: None,
+                    mixed: Mixed::NONE,
                     change: 100,
                     raise: 100,
                     id: None,
