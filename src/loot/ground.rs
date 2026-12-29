@@ -19,6 +19,8 @@ pub struct Ground {
     left: Option<u64>,
     /// Where whoever put something down last stood, and which way they looked.
     pub giver: (Vec3, Turn),
+    /// Whether it lay there before anybody came, and nobody has touched it. Then it stays.
+    pub is_untouched: bool,
 }
 
 /// All of them, by their numbers.
@@ -52,6 +54,7 @@ impl Grounds {
             is_empty: true,
             left: None,
             giver: (feet, Turn(0)),
+            is_untouched: false,
         };
         if let Some((number, ground)) = free.and_then(|n| Some((n, self.get_mut(n)?))) {
             *ground = new;
@@ -67,7 +70,7 @@ impl Grounds {
         let mut gone = Vec::new();
         for (number, ground) in (0u16..).zip(&mut self.0) {
             let is_near = |feet: &Vec3| (ground.at - *feet).length() <= STAYS_WITHIN;
-            if ground.is_empty || feet.iter().any(is_near) {
+            if ground.is_empty || ground.is_untouched || feet.iter().any(is_near) {
                 ground.left = None;
                 continue;
             }
@@ -125,6 +128,15 @@ mod tests {
         assert!(grounds.leave(101 + GONE_AFTER, &far).is_empty());
         assert_eq!(put(&mut grounds, away(30.0)), 0, "it is used again");
         assert!(grounds.leave(102 + GONE_AFTER, &[HERE]).is_empty());
+    }
+
+    #[test]
+    fn what_nobody_has_touched_stays() {
+        let mut grounds = put_down();
+        grounds.get_mut(0).unwrap().is_untouched = true;
+        for step in [0, GONE_AFTER, GONE_AFTER * 9] {
+            assert!(grounds.leave(step, &[away(90.0)]).is_empty());
+        }
     }
 
     #[test]

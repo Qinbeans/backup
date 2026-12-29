@@ -198,6 +198,13 @@ impl Context {
         })
     }
 
+    /// Without what would only frighten somebody who has a copy of their things in front of them.
+    pub fn harmless(mut self) -> Self {
+        self.choices
+            .retain(|(choice, _)| *choice != Choice::Discard);
+        self
+    }
+
     /// Ask once more before something is thrown away.
     pub fn ask_again(&mut self) {
         let sure = match self.holds {

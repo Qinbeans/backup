@@ -14,16 +14,20 @@ use crate::utils::rotation::Rotation;
 
 /// How long the things are, in metres, whose voxels are not as large as those of guns: the longest
 /// side of the model in each folder.
-const LONG: [(&str, f32); 35] = [
+const LONG: [(&str, f32); 41] = [
     ("items/assault_carrier", 0.58),
     ("items/backpack", 0.48),
+    ("items/carpathia_weather_page", 0.2),
     ("items/bandage", 0.07),
     ("items/chest_rig", 0.42),
     ("items/combat_helmet", 0.28),
     ("items/cordless_drill", 0.24),
+    ("items/dam_blueprint", 0.22),
     ("items/dark_gloves", 0.26),
     ("items/day_pack", 0.46),
     ("items/expedition_pack", 0.93),
+    ("items/factory_floor_plan", 0.22),
+    ("items/forest_walking_map", 0.2),
     ("items/hard_hat", 0.3),
     ("items/heavy_helmet", 0.32),
     ("items/heavy_suit", 0.8),
@@ -35,11 +39,13 @@ const LONG: [(&str, f32); 35] = [
     ("items/level_iiia_insert", 0.3),
     ("items/level_iv_plate", 0.3),
     ("items/medkit", 0.22),
+    ("items/moor_range_card", 0.18),
     ("items/nuts_and_bolts", 0.1),
     ("items/padded_jacket", 0.65),
     ("items/plate_carrier", 0.46),
     ("items/rucksack", 0.68),
     ("items/venison", 0.34),
+    ("items/pickles", 0.24),
     ("items/small_vest", 0.5),
     ("items/scrap", 0.16),
     ("items/slick_carrier", 0.5),
@@ -69,8 +75,8 @@ const APART: i32 = 2;
 /// What a thing looks like. All that are equal share a mesh.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Look {
-    /// With what is on it, and whether its magazine is in it.
-    Thing(Gun, bool),
+    /// With what is on it, and the folder of the magazine in it.
+    Thing(Gun, Option<&'static str>),
     /// By its folder.
     Magazine(String),
     /// Loose rounds, by their folder, and how many are seen.
@@ -88,7 +94,7 @@ impl Look {
     /// Of `count` of a thing that is shown so.
     pub fn new(shown: Shown, count: u16) -> Self {
         match shown {
-            Shown::Model(gun, with_magazine) => Self::Thing(gun, with_magazine),
+            Shown::Model(gun, magazine) => Self::Thing(gun, magazine),
             Shown::Still(folder, _) if folder.starts_with("ammo/") => {
                 Self::Rounds(folder, count.clamp(1, MOST_ROUNDS) as u8)
             }
@@ -104,9 +110,9 @@ impl Look {
                 let voxel = if is_shell(folder) { SHELL } else { ROUND };
                 (models::solid(folder)?, voxel)
             }
-            Self::Thing(gun, with_magazine) => {
+            Self::Thing(gun, magazine) => {
                 // Without what is empty around it, as where a part is missing.
-                let model = turned(&models::with_fitted(gun, *with_magazine)?, Rotation::NONE);
+                let model = turned(&models::with_fitted(gun, *magazine)?, Rotation::NONE);
                 let long = LONG.iter().find(|(folder, _)| *folder == gun.folder);
                 let Some((_, long)) = long else {
                     return Ok((model, VOXEL));

@@ -1,0 +1,11 @@
+{
+  "_": "not_with: what clamps to the side reaches over the gun to where the rail is.",
+  "id": "hind_leg_cover",
+  "name": "Hind Leg cover",
+  "description": "A rail on a hinge where the rear sight was. A cam pulls it tight.",
+  "price": 260,
+  "tags": ["attachment"],
+  "model": "hind_leg_cover.vox",
+  "not_with": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
+  "changes": {"raise_ms": 1.02}
+}

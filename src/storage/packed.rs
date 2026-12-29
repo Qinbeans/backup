@@ -169,6 +169,10 @@ fn an_older_game_never_gets_at_what_is_in_bags() {
         things.find(|(_, p)| p.item.kind == kind(name)).unwrap().0
     };
     let (bag, medkit) = (id(&locker, "sling_bag"), id(&locker, "medkit"));
+    // Whoever comes home from a raid before anything else was saved keeps the rest.
+    let along = locker.taken_along(super::keeping::ROOM).unwrap();
+    along.send_home().unwrap();
+    assert_eq!(all(&Locker::of(&folder).unwrap()), all(&locker));
     let Locker {
         stash, catalogue, ..
     } = &mut locker;

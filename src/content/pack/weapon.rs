@@ -8,7 +8,7 @@ use backup_sim::utils::angle::Turn;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Again, Ammo, Changes, Item, Magazine, Terms, extends, file};
+use super::{Again, Ammo, Changes, Dot, Item, Magazine, Terms, extends, file};
 use crate::config::paths;
 
 /// `weapons/<id>/weapon.json`
@@ -42,6 +42,10 @@ pub struct Weapon {
     fire: Fire,
     recoil: Kick,
     spread: Spread,
+    /// What something changes that is a part of it for good, such as a silencer that does not
+    /// come off.
+    #[serde(default)]
+    built_in: Changes,
     reload: Vec<Stage>,
     check_ms: u32,
     pub handling: Handling,
@@ -65,6 +69,28 @@ pub struct Weapon {
 
 /// What is on a gun, by the names of the places.
 pub type Fitted = BTreeMap<String, Item>;
+
+/// The place for a second sight, and those of the first one.
+pub const CANTED: &str = "canted";
+/// The place behind a sight, for what enlarges that.
+pub const MAGNIFIER: &str = "magnifier";
+const FIRST_SIGHT: [&str; 2] = ["sight", "scope"];
+
+/// What a magnifier on a gun does to it in the rules, if there is one.
+fn magnifier(fitted: &Fitted) -> Option<player::Magnifier> {
+    let own = fitted.get(MAGNIFIER)?.magnifier?;
+    let percent = |by: f32| (by * 100.0).round() as u16;
+    Some(player::Magnifier {
+        aim: percent(own.raise_ms),
+        spread: percent(own.aimed),
+    })
+}
+
+/// What is seen in the first sight of a gun, if there is anything.
+pub fn first_dot(fitted: &Fitted) -> Option<&Dot> {
+    let mut others = fitted.iter().filter(|(place, _)| *place != CANTED);
+    others.find_map(|(_, item)| item.dot.as_ref())
+}
 
 /// Under the barrel, for shells that go in one by one.
 #[derive(Clone, Debug, Deserialize)]
@@ -257,7 +283,21 @@ impl Weapon {
         let missing = self.without.iter();
         let missing = missing.filter(|(place, _)| !fitted.contains_key(*place));
         let all = fitted.values().map(|item| item.changes);
+        let all = all.chain([self.built_in]);
         Changes::together(all.chain(missing.map(|(_, changes)| *changes)))
+    }
+
+    /// How it is aimed with a second sight, if it has one. What the first one changes is left out.
+    fn canted(&self, fitted: &Fitted) -> Option<player::Canted> {
+        let own = fitted.get(CANTED)?.canted?;
+        let mut others = fitted.clone();
+        others.retain(|place, _| !FIRST_SIGHT.contains(&place.as_str()));
+        let changes = self.changes(&others);
+        let raise = self.handling.raise_ms as f32 * changes.raise_ms * own.raise_ms;
+        Some(player::Canted {
+            aim_steps: steps(raise as u32),
+            spread: angle(self.spread.aimed * changes.aimed * own.aimed),
+        })
     }
 
     /// What it usually fires with these things on it: what one of them brings, or its own.
@@ -416,6 +456,7 @@ impl Weapon {
                 "needs: it does not come with anything at {place}"
             );
         }
+        self.built_in.check().context("built_in")?;
         for (place, changes) in &self.without {
             ensure!(
                 self.places.contains_key(place),
@@ -483,6 +524,8 @@ impl Weapon {
                     holds,
                     rounds: holds,
                     round: usual,
+                    change: 100,
+                    raise: 100,
                     id: None,
                 };
                 let loading = Loading::Shells {
@@ -528,14 +571,10 @@ impl Weapon {
             ],
             rounds,
             check: steps(self.check_ms),
-            settings: fitted
-                .values()
-                .find_map(|item| Some(item.dot.as_ref()?.settings() as u8))
-                .unwrap_or(1),
-            ranges: fitted
-                .values()
-                .find_map(|item| Some(item.dot.as_ref()?.ranges()))
-                .unwrap_or(1),
+            settings: first_dot(fitted).map_or(1, |dot| dot.settings() as u8),
+            ranges: first_dot(fitted).map_or(1, Dot::ranges),
+            canted: self.canted(fitted),
+            magnifier: magnifier(fitted),
             // Of two that shine, the one that is seen from further off.
             seen: (seen * 100.0).round() as u16,
             grip: 0,
@@ -658,13 +697,29 @@ mod tests {
             ("g9", "dtt_g9"),
             ("giselle", "dtt_ar15"),
             ("hyna", "dtt_hyna"),
+            ("k47", "dtt_k47"),
             ("mk16", "dtt_ar15"),
             ("mk4", "dtt_ar15"),
             ("mk7", "dtt_mk7"),
             ("novacain", "dtt_ar15"),
             ("smg9", "dtt_smg9"),
         ];
-        let none = ["add", "bernard", "canis", "huntx", "saba"].map(|name| (name, ""));
+        let none = [
+            "add",
+            "bernard",
+            "canis",
+            "huntx",
+            "k74",
+            "k74u",
+            "k9",
+            "saba",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
+            "jukebox",
+            "xrc",
+        ]
+        .map(|name| (name, ""));
         for (name, own) in none.iter().chain(&takes) {
             let weapon = Weapon::load(&format!("weapons/{name}")).unwrap();
             let all = weapon.places.iter();
@@ -757,6 +812,40 @@ mod tests {
         }
     }
 
+    /// Sizes and weights are from docs/research/2026-12-28-jukebox-and-xrc.md.
+    #[test]
+    fn the_jukebox_is_quick_and_the_xrc_steady() {
+        use player::Mode::{Safe, Semi};
+        let [jukebox, xrc, mk7] = ["jukebox", "xrc", "mk7"].map(|gun| rules(gun, &[]));
+        for gun in [jukebox, xrc] {
+            assert_eq!(gun.selector, [Some(Safe), Some(Semi), None, None]);
+            assert_eq!(gun.magazine.holds, mk7.magazine.holds);
+            assert!(gun.round(gun.magazine.round).speed < 340);
+        }
+        assert!(jukebox.aim_steps < xrc.aim_steps && jukebox.draw < xrc.draw);
+        assert!(xrc.recoil.up < jukebox.recoil.up && xrc.spread[1] < jukebox.spread[1]);
+    }
+
+    #[test]
+    fn an_xrc_fires_7_62_nato_with_another_barrel_and_a_jukebox_never() {
+        let number =
+            |id: &str| crate::content::pack::number("ammo", &format!("core:{id}")).unwrap();
+        let [sub, copper, nato, spicy] =
+            ["8_6_blk_subsonic", "8_6_blk_copper", "7_62", "6_8_spicy"].map(number);
+        let fires = |gun: &str, with: &[&str]| {
+            let gun = rules(gun, with);
+            [sub, copper, nato, spicy].map(|kind| gun.fires(kind))
+        };
+        let eight_six = [true, true, false, false];
+        assert_eq!(fires("jukebox", &[]), eight_six);
+        assert_eq!(fires("jukebox", &["jukebox_long_barrel"]), eight_six);
+        assert_eq!(fires("xrc", &[]), eight_six);
+        assert_eq!(fires("xrc", &["xrc_stub"]), eight_six);
+        for barrel in ["xrc_7_62_barrel", "xrc_7_62_long_barrel"] {
+            assert_eq!(fires("xrc", &[barrel]), [false, false, true, false]);
+        }
+    }
+
     #[test]
     fn there_are_two_parts_for_every_place_of_a_long_rifle() {
         for gun in ["mk7", "huntx"] {
@@ -846,6 +935,42 @@ mod tests {
         let [ball, hybrid] = ["6_8_spicy", "6_8_spicy_hybrid"].map(|ammo| round("mk7", ammo, &[]));
         assert!(hybrid.speed > ball.speed && hybrid.kick > ball.kick);
         assert!(hybrid.penetration > ball.penetration);
+    }
+
+    /// Nothing that fits them takes it off, and nothing has to be on them for it.
+    #[test]
+    fn the_silencer_is_a_part_of_the_shaft_and_the_threadcutter() {
+        let heard = |gun: &str, fitted: &[&str]| round(gun, "9x39", fitted).noise;
+        let loud = heard("thunderstorm", &["sleeve_grip"]);
+        let hushed = heard("thunderstorm", &["thunderstorm_can"]);
+        for gun in ["shaft", "threadcutter"] {
+            assert!(heard(gun, &[]) <= hushed && 2 * hushed < loud, "{gun}");
+            assert!(round(gun, "9x39", &[]).muffled);
+            let weapon = Weapon::load(&format!("weapons/{gun}")).unwrap();
+            assert!(!weapon.places.contains_key("silencer"));
+            assert_eq!(weapon.changes(&Fitted::new()).flash, 0.0);
+            assert!(round(gun, "9x39", &[]).speed < SOUND);
+        }
+    }
+
+    /// docs/research/2026-12-28-quiet-guns.md says which.
+    #[test]
+    fn the_shaft_and_the_threadcutter_share_all_their_magazines() {
+        use player::Mode::{Auto, Safe, Semi};
+        let magazines = |gun: &str| {
+            let mut all = Weapon::load(&format!("weapons/{gun}")).unwrap().magazines;
+            all.sort();
+            all
+        };
+        assert_eq!(magazines("shaft"), magazines("threadcutter"));
+        assert_eq!(magazines("shaft").len(), 3);
+        let shared = |id: &String| magazines("shaft").contains(id);
+        assert!(!magazines("thunderstorm").iter().any(shared));
+        let [shaft, cutter] = ["shaft", "threadcutter"].map(|gun| rules(gun, &[]));
+        assert_eq!((shaft.magazine.holds, cutter.magazine.holds), (20, 10));
+        assert_eq!(shaft.selector, [Some(Safe), Some(Auto), Some(Semi), None]);
+        assert_eq!(cutter.mode(0), Semi);
+        assert!(cutter.spread[1] < shaft.spread[1] && cutter.aim_steps > shaft.aim_steps);
     }
 
     #[test]
@@ -1031,7 +1156,11 @@ mod tests {
             ("[\"semi\"]", "[\"bolt\", \"semi\"]", "beside a bolt"),
             ("[\"semi\"]", "[\"safe\", \"bolt\"]", "and bolt"),
             ("[\"semi\"]", "[\"5-round\"]", "5-round"),
-            ("[\"core:g9_magazine\"]", "[]", "loaded"),
+            (
+                "[\"core:g9_magazine\", \"core:g9_17_round_magazine\", \"core:g9_33_round_magazine\", \"core:g9_drum_magazine\"]",
+                "[]",
+                "loaded",
+            ),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),
         ] {
             let error = error(from, to);

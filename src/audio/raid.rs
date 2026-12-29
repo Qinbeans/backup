@@ -194,6 +194,8 @@ pub struct Sounds {
     injuries: Bank,
     /// What blows all the time, and how loud.
     wind: (Bank, f32),
+    /// How much of it gets to the ears, from 0 to 1.
+    open: f32,
     /// The voices of the npcs, what they shoot with, and how loud that is.
     voices: Vec<(Bank, Bank, (f32, bool))>,
     cast: Option<Cast>,
@@ -231,7 +233,7 @@ impl Sounds {
             // What shoots without a gun of the pack has the sound of that beside its own.
             let folder = match gun {
                 Some(gun) => Some(pack.join(gun.folder).join("sounds")),
-                None => npc.shoots().then(|| pack.join(npc.sounds())),
+                None => (npc.shoots() || npc.lobs()).then(|| pack.join(npc.sounds())),
             };
             let gun = folder.map(|folder| bank(&folder)).transpose()?;
             let voice = bank(&pack.join(npc.sounds()))?;
@@ -243,6 +245,7 @@ impl Sounds {
         };
         Ok(Self {
             wind: (gusts, wind),
+            open: 1.0,
             voices,
             cast: cast.cloned(),
             portal: bank(&pack.join("sounds/portal"))?,
@@ -289,6 +292,11 @@ impl Sounds {
         Ok(())
     }
 
+    /// Let only so much of the wind be heard from the next gust on, from 0, none, to 1.
+    pub fn hush(&mut self, open: f32) {
+        self.open = open;
+    }
+
     /// Something was found on a body.
     pub fn found(&self, volume: f32) {
         self.search.play("rustle", volume);
@@ -322,7 +330,7 @@ impl Sounds {
     ) {
         let (gusts, loud) = &self.wind;
         if now.step % GUSTS == 1 {
-            gusts.play("gust", volume * loud);
+            gusts.play("gust", volume * loud * self.open);
         }
         let ears = now.players[self.cues.me].eye();
         let guns = [0, 1].map(|i: usize| self.guns[i].sounding);

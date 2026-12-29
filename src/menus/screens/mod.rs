@@ -13,6 +13,7 @@ mod main_menu;
 pub mod maps;
 mod paused;
 mod play;
+mod range;
 mod settings;
 mod stash;
 pub mod terminal;
@@ -82,6 +83,14 @@ pub enum Screen {
     /// All that has a key, in groups.
     Keys,
     Binds(Group),
+    /// While the range is getting ready.
+    RangeLoading,
+    /// Over the picture, on the range.
+    RangePaused,
+    /// What the gun there can fire.
+    RangeRounds,
+    /// What each gun has done there.
+    RangeGuns,
     /// Over the picture, during a raid.
     Paused,
     /// Asks whether the raid is really given up.
@@ -103,6 +112,12 @@ pub enum Act {
     Back,
     /// Start a raid on one of the maps, by its number.
     Start(Mode, usize),
+    /// Go to the range.
+    Range,
+    /// Have its targets stand again.
+    SetUp,
+    /// Fire this one of the kinds of round that go into the gun there.
+    Round(usize),
     /// Go on with the raid.
     Resume,
     /// Give the raid up.
@@ -226,6 +241,10 @@ impl Screen {
             Self::Sound => settings::sound_page(),
             Self::Keys => keys::page(),
             Self::Binds(group) => keys::binds(group),
+            Self::RangeLoading => range::loading(),
+            Self::RangePaused => range::paused(),
+            Self::RangeRounds => range::rounds(),
+            Self::RangeGuns => range::guns(),
             Self::Paused => paused::page(),
             Self::GiveUp => give_up::page(),
             Self::Died => died::page(),
@@ -266,6 +285,10 @@ impl Screen {
             Self::Binds(Group::Moving) => "keys_moving",
             Self::Binds(Group::Guns) => "keys_guns",
             Self::Binds(Group::Other) => "keys_other",
+            Self::RangeLoading => "range_loading",
+            Self::RangePaused => "range_paused",
+            Self::RangeRounds => "range_rounds",
+            Self::RangeGuns => "range_guns",
             Self::Paused => "paused",
             Self::GiveUp => "give_up",
             Self::Died => "died",

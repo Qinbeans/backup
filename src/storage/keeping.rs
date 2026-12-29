@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use backup_sim::player::{Hands, Loaded, Magazine};
 use backup_sim::stash::{Grid, Id, Item, Place, Size, Slot};
 
@@ -20,8 +20,8 @@ pub const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
 /// The kinds of things that the rules only know by numbers.
 #[derive(Default)]
 pub struct Kinds {
-    /// By the kind of magazine and that of the round in it.
-    pub magazines: BTreeMap<(u8, u8), &'static str>,
+    /// By the guns that a magazine fits, how many rounds it holds, and the kind of those.
+    pub magazines: BTreeMap<(u8, u8, u8), &'static str>,
     pub rounds: BTreeMap<usize, &'static str>,
 }
 
@@ -31,9 +31,13 @@ impl Kinds {
         for (kind, loads) in placeholders::loading() {
             match loads {
                 Loads::Magazine(magazine, round) => {
-                    let magazine = pack::number("magazines", magazine)?;
-                    let round = pack::number("ammo", round)?;
-                    all.magazines.insert((magazine, round), kind);
+                    let rules = pack::Magazine::load(magazine)?.rules(round)?;
+                    let known = (rules.kind, rules.holds, rules.round);
+                    let other = all.magazines.insert(known, kind);
+                    ensure!(
+                        other.is_none(),
+                        "{kind} is as large as another for its guns"
+                    );
                 }
                 Loads::Rounds(round) => {
                     let round = usize::from(pack::number("ammo", round)?);
@@ -46,7 +50,9 @@ impl Kinds {
 
     /// The thing that a magazine is.
     pub fn item(&self, magazine: Magazine) -> Option<Item> {
-        let kind = self.magazines.get(&(magazine.kind, magazine.round))?;
+        let kind = self
+            .magazines
+            .get(&(magazine.kind, magazine.holds, magazine.round))?;
         Some(Item {
             kind: (*kind).into(),
             count: magazine.rounds.into(),
@@ -132,14 +138,38 @@ pub fn count(
 }
 
 /// Put magazines that came out of a gun into a pocket or the backpack, if there is room for them.
-/// Returns whether any were.
-pub fn take_in(pack: &mut Locker, kinds: &Kinds, hands: &Hands) -> bool {
+/// Returns whether any were, and those that there is none for.
+pub fn take_in(pack: &mut Locker, kinds: &Kinds, hands: &Hands) -> (bool, Vec<Item>) {
     let loose = hands.magazines().iter().filter(|m| m.id.is_none());
-    let mut has_any = false;
+    let (mut has_any, mut left) = (false, Vec::new());
     for item in loose.filter_map(|magazine| kinds.item(magazine)) {
-        has_any |= pack.stash.add_along(&item, &pack.catalogue).is_ok();
+        match pack.stash.add_along(&item, &pack.catalogue) {
+            Ok(_) => has_any = true,
+            Err(_) => left.push(item),
+        }
     }
-    has_any
+    (has_any, left)
+}
+
+/// Put a magazine that has no room into a gun that is worn, and the one in there where that has some.
+/// Returns whether that could be done.
+pub fn put_back(pack: &mut Locker, magazine: &Item) -> bool {
+    let guns = WEAPONS.map(|slot| pack.worn(slot));
+    let catalogue = &pack.catalogue;
+    guns.into_iter().flatten().any(|gun| {
+        let mut after = pack.stash.clone();
+        let inside = after.magazine_in(gun, catalogue);
+        let inside = inside.map(|(_, item)| item.clone());
+        let fits = after
+            .fed_by(gun, catalogue)
+            .contains(&magazine.kind.as_str());
+        after.set_magazine(gun, Some(magazine.clone()), catalogue);
+        let has_room = inside.is_none_or(|own| after.add_along(&own, catalogue).is_ok());
+        if fits && has_room {
+            pack.stash = after;
+        }
+        fits && has_room
+    })
 }
 
 /// How a gun was left, on its way home: what was ready to fire comes out of it.

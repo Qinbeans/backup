@@ -36,6 +36,15 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
     if let Some(mount) = whole {
         return format!("any {}", mount.name.replace('_', " "));
     }
+    // Something to aim with is at two places.
+    let scopes = gun.mounts.iter().find(|mount| mount.name == "scope");
+    let scopes = scopes.map_or(&[][..], |mount| &mount.takes);
+    if !scopes.is_empty()
+        && kinds.len() > scopes.len()
+        && scopes.iter().all(|kind| kinds.contains(kind))
+    {
+        return "any sight or scope".into();
+    }
     let names: Vec<_> = kinds.iter().map(|kind| looks(kind).name).collect();
     match names.as_slice() {
         [] => "what nobody has".into(),
@@ -211,6 +220,15 @@ mod tests {
             assert_eq!(now, lines, "{part} on {gun}");
             assert_eq!(why.as_deref(), refusal, "{part} on {gun}");
         }
+        // Something to aim with first, whichever.
+        let mut locker = Locker::unsaved().unwrap();
+        let all = locker.catalogue.clone();
+        let item = |kind: &str| all.new_item(placeholders::kind(kind).unwrap());
+        let gun = locker
+            .stash
+            .add_anywhere(&item("core:mk4"), Grid::Stash, &all);
+        let bare = Needs::of(&locker, gun.unwrap(), &item("core:side_eye"), None).unwrap();
+        assert_eq!(bare.refusal().unwrap(), "Needs first: any sight or scope");
         // A scope on a Saba: first a rail, and then a mount on that.
         let (lines, _) = says("core:saba", "core:maelstrom_rasor");
         assert!(

@@ -1,0 +1,9 @@
+{
+  "id": "jukebox_stock",
+  "name": "Jukebox stock",
+  "description": "Two rods and a pad. Slides in as far as the pad lets it.",
+  "price": 240,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:jukebox", "piece": "stock"},
+  "folds": {"ms": 700, "longer": -1, "changes": {"recoil": 1.5, "hip": 1.05, "aimed": 1.7, "raise_ms": 0.85, "draw_ms": 0.8}}
+}

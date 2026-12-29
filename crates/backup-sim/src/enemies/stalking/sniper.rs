@@ -152,7 +152,7 @@ impl Enemy {
                 && !self.is_someones(around, *at, APART)
         };
         let drawn: Vec<Vec3> = drawn.filter(fits).take(THOUGHT).collect();
-        let sees = |at: &&Vec3| around.level.is_seen(eye(**at), eye(last));
+        let sees = |at: &&Vec3| around.level.is_seen_by_enemies(eye(**at), eye(last));
         let best = match knows_of {
             true => drawn.iter().find(sees).or(drawn.first()),
             false => drawn.first(),

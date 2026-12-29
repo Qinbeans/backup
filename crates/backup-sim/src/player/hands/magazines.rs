@@ -1,3 +1,4 @@
+use super::weapon::share;
 use crate::wire::wire;
 
 /// One magazine, and what is left in it.
@@ -9,6 +10,10 @@ pub struct Magazine {
     pub rounds: u8,
     /// The kind of round in it. For a tube, the kind that it began with.
     pub round: u8,
+    /// How long it takes to change it, and to raise a gun to the eye with it in: percent of what
+    /// the gun says, as a drum is heavy and in the way.
+    pub change: u8,
+    pub raise: u8,
     /// Tells where in the backpack it is, for whoever keeps that. One in a gun is nowhere.
     pub id: Option<u32>,
 }
@@ -28,6 +33,16 @@ impl Magazine {
     pub(super) fn number(self) -> u32 {
         let round = self.round.saturating_add(1);
         u32::from_le_bytes([round, self.kind, self.holds, self.rounds])
+    }
+
+    /// The rest of it, but for where it is.
+    pub(super) fn burden(self) -> u32 {
+        u32::from_le_bytes([self.change, self.raise, 0, 0])
+    }
+
+    /// How long changing it takes, of so many steps that the gun says.
+    pub(super) fn takes(self, steps: u16) -> u16 {
+        share(steps, self.change.into())
     }
 
     pub fn fullness(self) -> Fullness {
@@ -76,11 +91,14 @@ impl Magazines {
         *self = all;
     }
 
-    /// What came out of the gun goes where the one was that went into it.
-    pub(super) fn takes_place(&mut self, kind: u8, id: Option<u32>) {
+    /// What came out of the gun goes where the one was that went into it, if they are as large.
+    /// Another needs other tiles, and is nowhere until there is room for it.
+    pub(super) fn takes_place(&mut self, into: Magazine) {
         let mut all = self.0.iter_mut().flatten();
-        if let Some(out) = all.find(|m| m.kind == kind && m.id.is_none()) {
-            out.id = id;
+        let is_alike =
+            |m: &&mut Magazine| (m.kind, m.holds) == (into.kind, into.holds) && m.id.is_none();
+        if let Some(out) = all.find(is_alike) {
+            out.id = into.id;
         }
     }
 
@@ -121,13 +139,18 @@ impl Magazines {
     /// Everything about them as numbers, to compare them by.
     pub(super) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let id = |magazine: Magazine| magazine.id.map_or(0, |id| id.wrapping_add(1));
-        self.0
-            .iter()
-            .flat_map(move |place| [place.map_or(0, Magazine::number), place.map_or(0, id)])
+        self.0.iter().flat_map(move |place| {
+            let of = |tell: fn(Magazine) -> u32| place.map_or(0, tell);
+            [
+                of(Magazine::number),
+                of(Magazine::burden),
+                place.map_or(0, id),
+            ]
+        })
     }
 }
 
-wire!(struct Magazine { kind, holds, rounds, round, id });
+wire!(struct Magazine { kind, holds, rounds, round, change, raise, id });
 wire!(
     enum Fullness {
         Empty,
@@ -149,6 +172,8 @@ mod tests {
             holds: 15,
             rounds,
             round: 0,
+            change: 100,
+            raise: 100,
             id: None,
         }
     }

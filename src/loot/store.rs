@@ -4,9 +4,12 @@ use std::sync::Arc;
 use anyhow::{Result, ensure};
 use backup_sim::level::Level;
 use backup_sim::party::{MOST_PLAYERS, Member, Out};
+use backup_sim::player::BODY;
 use backup_sim::protocol::{Change, Snapshot};
 use backup_sim::raid::Raid;
 use backup_sim::stash::{Grid, Id, Place, Stash, lies_there};
+use backup_sim::utils::angle::Turn;
+use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 
 use super::carrier::{Armed, Carrier, FINDS};
@@ -18,6 +21,7 @@ use super::rules::Rules;
 use super::written::There;
 use crate::content::cast::Cast;
 use crate::content::looks::Looks;
+use crate::content::maps::Map;
 use crate::content::pack::{Container, Npc};
 use crate::content::placeholders;
 use crate::logging::events;
@@ -34,6 +38,11 @@ const FURTHER: f32 = 1.0;
 /// things that nobody had with them begin here.
 const EACH: Id = 1 << 24;
 const PILES: Id = 1 << 30;
+
+/// Written over what was put down.
+const ON_THE_FLOOR: &str = "On the floor";
+/// The numbers from which what lies around gets its chance are not those of bodies and containers.
+const LYING: u64 = 1 << 24;
 
 /// What is said, and to whom. Without a number, to everybody.
 pub type Answers = Vec<(Option<u8>, Answer)>;
@@ -65,7 +74,7 @@ impl Store {
         let mut containers = BTreeMap::new();
         for one in &level.containers {
             if !containers.contains_key(one.kind) {
-                containers.insert(one.kind, Container::load(one.kind)?);
+                containers.insert(one.kind, Container::load(one.kind)?.on(None));
             }
         }
         Ok(Self {
@@ -81,6 +90,48 @@ impl Store {
             model: Locker::unsaved()?,
             answers: Answers::new(),
         })
+    }
+
+    /// The same on a map, with what is only there: in its containers, and lying around.
+    pub fn on(mut self, map: &Map, level: &Level) -> Result<Self> {
+        for (kind, one) in &mut self.containers {
+            *one = Container::load(kind)?.on(Some(map.id));
+        }
+        for (number, lies) in (0u64..).zip(&map.lies) {
+            let mut rng = Rng::new(self.chance ^ (LYING + number) << 32);
+            if rng.below(100) >= u32::from(lies.loot) {
+                continue;
+            }
+            let at = lies.at.iter().map(|[x, y, z]| Vec3::new(*x, *y, *z));
+            // The number of the raid may have put something else there.
+            let free: Vec<Vec3> = at.filter(|at| !BODY.is_stuck(level, *at)).collect();
+            if free.is_empty() {
+                continue;
+            }
+            let at = free[rng.below(free.len() as u32) as usize];
+            let facing = Turn::from_degrees(rng.below(360) as f32);
+            self.lay(placeholders::kind(&lies.item)?, at, facing)?;
+        }
+        Ok(self)
+    }
+
+    /// Something lies there that nobody brought.
+    fn lay(&mut self, kind: &str, at: Vec3, facing: Turn) -> Result<()> {
+        let number = self.grounds.at(at, |_| false);
+        let mut pile = Pile::empty(ON_THE_FLOOR, self.next);
+        let all = &self.model.catalogue;
+        let added = pile
+            .things
+            .add_anywhere(&all.new_item(kind), Grid::Stash, all);
+        ensure!(added.is_ok(), "there is no room on the floor for {kind}");
+        self.next = pile.things.next();
+        self.piles.insert(Where::Floor(number), pile.told());
+        if let Some(ground) = self.grounds.get_mut(number) {
+            (ground.is_empty, ground.is_untouched) = (false, true);
+            ground.giver = (at, facing);
+        }
+        self.tell_floor(number);
+        Ok(())
     }
 
     /// The numbers that things have which this player takes along.
@@ -467,7 +518,7 @@ impl Store {
                 let giver = now.players.get(who);
                 let giver = giver.map(|one| (one.player.position, one.wants.yaw));
                 if let Some(ground) = self.grounds.get_mut(number) {
-                    ground.is_empty = is_empty;
+                    (ground.is_empty, ground.is_untouched) = (is_empty, false);
                     ground.giver = giver.unwrap_or(ground.giver);
                 }
                 self.tell_floor(number);
@@ -623,7 +674,7 @@ impl Store {
         let all = (&mut self.insides, &self.model.catalogue);
         let pile = match at {
             Where::Friend(_) => return Ok(None),
-            Where::Floor(_) => Pile::empty("On the floor", self.next),
+            Where::Floor(_) => Pile::empty(ON_THE_FLOOR, self.next),
             Where::Body(who, before) => {
                 let enemy = raid.state().enemies[usize::from(who)].as_ref();
                 let Some((enemy, cast)) = enemy.zip(self.cast.as_ref()) else {
@@ -784,6 +835,19 @@ impl Store {
             self.come(Some(at));
         }
         Ok(std::mem::take(&mut self.answers))
+    }
+
+    /// What a player would have at home if they were out of the raid now.
+    #[cfg(test)]
+    pub fn take_home(&mut self, who: u8, raid: &Raid) -> Locker {
+        let player = &raid.state().players[who];
+        let carrier = self.carriers[usize::from(who)].take().unwrap();
+        carrier.home(
+            &self.kinds,
+            &player.hands,
+            &player.health,
+            &mut self.insides,
+        )
     }
 
     /// What a player has with what is in front of them, and what they have not found of that.

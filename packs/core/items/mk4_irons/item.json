@@ -3,6 +3,6 @@
   "name": "Mk4 irons",
   "description": "A tall post and a small hole. No batteries.",
   "price": 120,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "mk4_irons.rig.json"
 }

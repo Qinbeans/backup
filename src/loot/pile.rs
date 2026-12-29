@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
         let catalogue = placeholders::catalogue().unwrap();
-        let casts = ["factory", "forest", "dam", "moor"].map(|id| {
+        let casts = ["factory", "forest", "dam", "moor", "carpathia"].map(|id| {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
         });
@@ -302,12 +302,20 @@ mod tests {
         let elite: Vec<_> = elite.map(|id| Npc::load(id).unwrap()).collect();
         let others = || casts.iter().flat_map(|cast| &cast.npcs);
         let others = || others().filter(|npc| !is_elite(&npc.id));
-        let npcs = || others().chain(&elite);
+        let rick = Npc::load("rick").unwrap(); // Not in every raid.
+        let npcs = || {
+            others()
+                .filter(|npc| npc.id != "rick")
+                .chain(&elite)
+                .chain([&rick])
+        };
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
             "bandit_b",
             "bandit_c",
+            "bandit_d",
+            "bandit_e",
             "breaker_a",
             "breaker_b",
             "crawler",
@@ -320,10 +328,22 @@ mod tests {
             "gunner_b",
             "hind",
             "hunter",
+            "hunter_quiet",
+            "hunter_b",
             "raider_a",
             "raider_b",
             "raider_c",
+            "raider_d",
+            "raider_e",
+            "raider_close",
+            "raider_quiet",
+            "raider_f",
+            "rick",
             "sniper",
+            "solenya_a",
+            "solenya_b",
+            "solenya_c",
+            "solenya_d",
             "stag",
             "welder",
             "worker_a",

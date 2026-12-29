@@ -20,6 +20,9 @@ pub struct Reticle {
     pub set: Set,
     /// How large a minute of angle is.
     pub minute: f32,
+    /// How many times a magnifier enlarges all of it. A light is never finer than the eye sees it, and that
+    /// is enlarged too.
+    pub enlarged: f32,
 }
 
 pub struct ScreenShader {
@@ -30,6 +33,7 @@ pub struct ScreenShader {
     light: i32,
     strength: i32,
     minute: i32,
+    enlarged: i32,
     dot: i32,
     ring: i32,
     lines: i32,
@@ -48,6 +52,7 @@ impl ScreenShader {
             light: shader.get_location("light"),
             strength: shader.get_location("strength"),
             minute: shader.get_location("minute"),
+            enlarged: shader.get_location("enlarged"),
             dot: shader.get_location("dotWide"),
             ring: shader.get_location("ringWide"),
             lines: shader.get_location("lines"),
@@ -71,6 +76,7 @@ impl ScreenShader {
             light,
             set,
             minute,
+            enlarged,
         } = *reticle;
         shader.set_float(self.strength, strength * set.bright);
         shader.set_vec2(self.at, at[0], at[1]);
@@ -79,6 +85,7 @@ impl ScreenShader {
         let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
         shader.set_vec3(self.light, r, g, b);
         shader.set_float(self.minute, minute);
+        shader.set_float(self.enlarged, enlarged);
         shader.set_float(self.dot, set.moa);
         shader.set_float(self.ring, set.ring.unwrap_or(0.0));
         let has = |mark| if set.mark == Some(mark) { 1.0 } else { 0.0 };

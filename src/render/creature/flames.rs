@@ -19,6 +19,9 @@ const FLOWS: f32 = 420.0;
 const FAST: f32 = 11.0;
 /// And how many while it does not spray.
 const PILOTS: f32 = 9.0;
+/// How many a second a shell leaves behind, and how many burst out of one.
+const TRAILS: f32 = 45.0;
+const BLASTS: usize = 150;
 /// Seconds that one burns.
 const BURNS: f32 = 0.55;
 /// Pictures of it in a second, as in games of that time.
@@ -179,6 +182,31 @@ impl Flames {
             });
         }
         self.light = (at, 1.0);
+    }
+
+    /// A shell in the air leaves a little of it behind, for `delta` seconds.
+    pub fn trail(&mut self, at: Vec3, delta: f32) {
+        if self.rng.below(1000) as f32 >= TRAILS * delta * 1000.0 {
+            return;
+        }
+        self.add(|lick| {
+            (lick.from, lick.ahead) = (at, Vec3::new(0.0, -1.0, 0.0));
+            (lick.way, lick.speed, lick.size) = (0.3, 0.6, 1.5);
+        });
+    }
+
+    /// One comes down there, and it gets this far.
+    pub fn blast(&mut self, at: Vec3, wide: f32) {
+        for _ in 0..BLASTS {
+            let to = Vec3::new(self.about(), self.about().abs() * 0.8, self.about());
+            let (way, speed) = (wide * 0.6, 7.0 + 4.0 * self.about());
+            let size = 2.2 + self.about();
+            self.add(|lick| {
+                (lick.from, lick.ahead, lick.way) = (at, to.normalized(), way);
+                (lick.speed, lick.size) = (speed, size);
+            });
+        }
+        self.light = (at + Vec3::new(0.0, 0.8, 0.0), 1.0);
     }
 
     pub fn update(&mut self, eye: Vec3, delta: f32) {

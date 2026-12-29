@@ -1,0 +1,66 @@
+{
+  "_": "See bandit_a.json for what everything means.",
+  "id": "bandit_d",
+  "name": "Bandit",
+  "experience": 55,
+  "faction": "bandits",
+  "model": "bandit_rifle/bandit_rifle.rig.json",
+  "sounds": "bandit/sounds",
+  "voxel": 0.03,
+  "tint": [0.9, 1.0, 0.72],
+  "wears": [
+    {"item": "core:backpack", "part": "backpack", "loot": 100},
+    {"item": "core:soft_vest", "part": "soft_vest", "left": 40, "loot": 60},
+    {"item": "core:work_gloves", "part": "gloves", "loot": 35}
+  ],
+  "equipped": {"item": "core:k47", "loot": 30},
+  "inventory": [
+    {"item": "core:7_62x39", "loot": 70, "count": [8, 24]},
+    {"item": "core:k47_magazine", "loot": 85},
+    {"item": "core:k47_20_round_magazine", "loot": 30},
+    {"item": "core:k47_40_round_magazine", "loot": 10},
+    {"item": "core:k47_magazine_armour_piercing", "loot": 8},
+    {"item": "core:bandage", "loot": 50},
+    {"item": "core:medkit", "loot": 25},
+    {"item": "core:scrap", "loot": 35}
+  ],
+  "health": {
+    "head": 35,
+    "torso": 70,
+    "left_arm": 30,
+    "right_arm": 30,
+    "left_leg": 35,
+    "right_leg": 35
+  },
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso"],
+    "left_arm": ["arm_left", "forearm_left", "hand_left"],
+    "right_arm": ["arm_right", "forearm_right", "hand_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
+  },
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 1.1,
+    "hunts": 2.0,
+    "turns_per_second": 200
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 16,
+    "hears": 7,
+    "startled_ms": 600
+  },
+  "attack": {
+    "reach": 14,
+    "wind_up_ms": 900,
+    "recover_ms": 1300,
+    "damage": 17,
+    "penetration": 29,
+    "hits": 34,
+    "shots": 3,
+    "between_ms": 100
+  }
+}

@@ -3,6 +3,7 @@
 
 use anyhow::Result;
 use backup_sim::enemies::{Enemy, Mood, Role, Stalks};
+use backup_sim::level::clouds::HIDES;
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -45,10 +46,10 @@ fn is_far(enemy: &Enemy) -> bool {
     enemy.kind().attack.hits.is_some() && enemy.kind().attack.reach > FAR
 }
 
-/// Hunters go by their eyes alone.
+/// Of those who stalk only a sniper has one, the others go by their eyes alone.
 fn has_scope(enemy: &Enemy) -> bool {
-    let is_hunter = |stalks: Stalks| stalks.role == Role::Hunter;
-    is_far(enemy) && !enemy.kind().stalks.is_some_and(is_hunter)
+    let has_none = |stalks: Stalks| stalks.role != Role::Sniper;
+    is_far(enemy) && !enemy.kind().stalks.is_some_and(has_none)
 }
 
 /// Where the glass of somebody is who aims.
@@ -87,7 +88,9 @@ impl Distant {
         let aiming = aiming.filter(|one| has_scope(one) && one.mood == Mood::WindingUp);
         let mut stars = self.glints.iter();
         let aiming = aiming.map(|enemy| (enemy, glass(enemy)));
-        let aiming = aiming.filter(|(_, at)| level.is_open_land(eye, *at));
+        let aiming = aiming.filter(|(_, at)| {
+            level.is_open_land(eye, *at) && level.clouds_between(eye, *at) < HIDES
+        });
         for ((enemy, at), mesh) in aiming.zip(&mut stars) {
             let bright = glints(enemy, time);
             let away = at - eye;

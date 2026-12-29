@@ -7,6 +7,7 @@ use super::digits;
 use super::layout::{self, Area, Seen, TILE};
 use super::pictures::Pictures;
 use super::view::LETTER;
+use super::work;
 use crate::content::pack::POINT;
 use crate::content::placeholders::{Looks, looks};
 use crate::menus::boxes::Boxes;
@@ -18,6 +19,8 @@ pub const WORDS: Color = Color::rgb(104, 118, 98);
 pub const LIGHT: Color = Color::rgb(232, 232, 212);
 pub const REFUSED: Color = Color::rgb(178, 40, 28);
 
+/// Around the number on a magazine.
+const SHADE: Color = Color::new(0, 0, 0, 90);
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
 /// The same for a gun that misses a part, and a place on it that needs one.
@@ -91,10 +94,19 @@ impl Layer {
             let color = looks.color.map(|c| c / 3);
             let color = if count > 0 { color } else { METAL };
             thing(&mut self.boxes, area, "", color);
+            let is_magazine = work::is_magazine(id, &locker.stash, &locker.catalogue);
             if !away {
+                // A magazine on one tile takes no other tile when it is turned, and is easier to
+                // tell upright.
+                let is_one = area.wide.max(area.high) <= TILE;
+                let turned = turned && !(is_one && is_magazine);
                 self.pictures.show(id, whole, turned, 1.0, width);
             }
-            self.write_count(area, count, (count, most), away);
+            if is_magazine {
+                self.write_magazine(area, (count, most), away);
+            } else {
+                self.write_count(area, count, (count, most), away);
+            }
         } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
             thing(&mut self.boxes, area, "", behind(locker, id));
         } else {
@@ -134,6 +146,30 @@ impl Layer {
             let points = left.div_ceil(POINT);
             self.write_count(area, points, (left, new), away);
         }
+    }
+
+    /// How many rounds are in a magazine, small, so that its picture is still seen: that tells which
+    /// guns it is for. Under it is how full it is.
+    fn write_magazine(&mut self, area: Area, (count, most): (u16, u16), away: bool) {
+        // Without the line between tiles, and with one pixel around it.
+        let corner = Area {
+            wide: area.wide - 2.0,
+            high: area.high - 2.0,
+            ..area
+        };
+        digits::write_corner(&mut self.numbers, corner, count, [LIGHT, SHADE]);
+        if away || count >= most {
+            return;
+        }
+        let gone = Area {
+            y: area.y + area.high - 2.0,
+            high: 1.0,
+            wide: area.wide - 1.0,
+            ..area
+        };
+        let wide = gone.wide * f32::from(count) / f32::from(most);
+        self.numbers.fill(gone, REFUSED);
+        self.numbers.fill(Area { wide, ..gone }, LIGHT);
     }
 
     /// How many there are, at the foot of a thing, and under it how much of all that is gone.

@@ -91,6 +91,8 @@ const SWAPPED: [[f32; 2]; 2] = [[0.0, 0.40], [0.07, 0.46]];
 const BOLTS_UNTIL: f32 = 0.84;
 /// The part of setting a sight in which the other hand is at it.
 const SETS_UNTIL: f32 = 0.62;
+/// The same for swinging a magnifier.
+const SWINGS_UNTIL: f32 = 0.9;
 /// The same for folding a stock.
 const FOLDS_UNTIL: f32 = 0.72;
 /// The part of turning a selector in which the thumb is up at it, or the other hand around it.
@@ -121,6 +123,8 @@ enum At {
     Ring,
     /// The sight, to set it.
     Knob,
+    /// What enlarges that, to swing it.
+    Magnifier,
     /// The stock, to fold it.
     Stock,
     /// Where the other hand is at rest.
@@ -203,7 +207,7 @@ impl Grasp {
             at => at,
         };
         let part = now.doing.map_or(1.0, |(_, part)| part);
-        let wanted = match (at, plan.magazine, plan.slide) {
+        let wanted = match (at, plan.end_of(carried.magazine), plan.slide) {
             (At::Magazine, Some((piece, under)), _) => hand(Pose::Hold, piece, under),
             (At::Slide, _, Some((piece, back))) => hand(Pose::Rack, piece, back),
             (At::Shells, ..) => {
@@ -221,6 +225,18 @@ impl Grasp {
             (At::Knob, ..) => {
                 let (piece, at) = plan.knob.unwrap_or_default();
                 hand(Pose::Rack, piece, at)
+            }
+            (At::Magnifier, ..) => {
+                let body = plan.magnifier.as_ref().map(|magnified| magnified.body);
+                let (piece, at) = body.unwrap_or_default();
+                let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
+                // It goes along, but does not turn over with it.
+                let turn = carried.held.turn;
+                let by = on.put(at) + turn.turn(wrists[Pose::Rack as usize]);
+                Hand {
+                    pose: Pose::Rack,
+                    wrist: Placed { turn, by },
+                }
             }
             (At::Stock, ..) => {
                 let (piece, middle) = plan.stock.unwrap_or_default();
@@ -309,6 +325,9 @@ fn at(plan: &Plan, now: &Moment) -> At {
         }
         Some((Stage::Shell, _)) if plan.gate.is_some() => At::Shells,
         Some((Stage::Adjust, part)) if plan.knob.is_some() && part < SETS_UNTIL => At::Knob,
+        Some((Stage::Swing, part)) if plan.magnifier.is_some() && part < SWINGS_UNTIL => {
+            At::Magnifier
+        }
         Some((Stage::Fold, part)) if plan.stock.is_some() && part < FOLDS_UNTIL => At::Stock,
         // Nobody holds a long gun out with one arm.
         Some((Stage::LookOver, _)) if plan.is_short() => At::Nothing,

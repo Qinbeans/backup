@@ -152,6 +152,98 @@ def gunner_die(seed):
     return b.add(1.55, b.rattle(0.7, 1600, 7500, 30), 0.35).hall(0.45, 0.3).y
 
 
+WIDE = ((210, 1.0), (560, 0.8), (1150, 0.28))                          # through a beard and a scarf
+
+
+def rick_breathe(seed):
+    b = Bench(1.8, seed)
+    b.add(0, breath(b, 0.6, 200, 1000, 0.6, 0.6), 0.8).add(0.8, breath(b, 0.8, 150, 760, 0.25, 0.6), 1.0)
+    return b.add(b.vary(0.3), b.metal(700, 3000, 0.02, 14), 0.06).y    # the plates
+
+
+TUNE = ((0, 0.55, 73.4), (0.6, 0.55, 87.3), (1.2, 0.95, 98.0), (2.3, 0.45, 87.3), (2.8, 0.45, 82.4), (3.3, 1.5, 73.4))
+
+
+def rick_tune(seed):
+    """Hummed with a closed mouth, slowly, and never quite the same. One hears it through the clouds."""
+    b = Bench(5.8, seed)
+    lower = 1.0 if seed % 2 == 0 else 0.891
+    for at, lasts, tone in TUNE:
+        tone *= lower
+        b.add(b.vary(at) if at else 0, voice(b, lasts, tone * 0.985, tone, ((170, 1.0), (330, 0.7), (700, 0.10)), 0.5, 0.004), 1.0)
+    return b.hall(0.6, 0.35).y
+
+
+def rick_notice(seed):
+    b = Bench(1.7, seed)
+    b.add(0, voice(b, 0.3, 92, 120, WIDE, 0.8, 0.02), 1.1).add(0.36, voice(b, 0.8, 116, 62, WIDE, 0.9, 0.03), 1.2)
+    return b.drive(1.4).hall(0.5, 0.3).y
+
+
+def rick_brace(seed):
+    """The warning: the thick end of the tube comes down, a shell is pulled out, and it slides in."""
+    b = Bench(1.9, seed)
+    b.add(0.05, b.thump(140, 60, 0.06), 0.9).add(0.05, b.metal(300, 2600, 0.12, 36), 0.6)
+    b.add(0.5, b.scrape(0.22, 700, 4200, 50, 0.3), 0.5).add(0.72, b.clack(900, 0.03, 0.8), 0.6)
+    b.add(1.05, b.scrape(0.42, 260, 1800, 40, 0.2), 0.9).add(1.45, b.clack(300, 0.06, 0.9), 1.1)
+    return b.hall(0.35, 0.25).y
+
+
+def rick_lob(seed):
+    """Hollow, out of a thick tube."""
+    b = Bench(1.5, seed)
+    b.add(0, b.thump(170, 46, 0.16), 1.6).add(0, b.burst(120, 900, 0.09, 0.001), 1.3).add(0.004, b.metal(220, 1500, 0.22, 30), 0.35)
+    return b.drive(1.8).hall(0.6, 0.35).y
+
+
+def rick_whistle(seed):
+    """As long as one flies, 2.6 s: nothing at first, and then it comes down, lower and louder."""
+    b = Bench(2.65, seed)
+    n = int(2.6 * R)
+    t = np.linspace(0, 1, n)
+    tone = np.interp(t, (0, 0.35, 1), (2300, 2100, 780)) * (1 + 0.004 * np.sin(2 * np.pi * 9 * t * 2.6))
+    turn = np.cumsum(tone) / R
+    x = np.sin(2 * np.pi * turn) + 0.3 * np.sin(4 * np.pi * turn) + 0.5 * band(b.noise(2.6)[:n], 500, 2600)
+    return b.add(0, x * np.interp(t, (0, 0.3, 0.75, 0.99, 1), (0, 0.04, 0.45, 1.0, 0)), 0.8).y
+
+
+def rick_burst(seed):
+    """Earth and stones, and they come down again."""
+    b = Bench(2.6, seed)
+    b.add(0, b.thump(110, 26, 0.34), 1.8).add(0, b.burst(50, 700, 0.2, 0.0005), 1.8).add(0, b.burst(900, 9000, 0.03, 0.0002), 0.9)
+    b.drive(2.4).add(0.25, b.rattle(1.3, 400, 4200, 40), 0.22)
+    return b.hall(0.7, 0.35).y
+
+
+def rick_wind_up(seed):
+    b = Bench(1.0, seed)
+    return b.add(0, breath(b, 0.45, 220, 1500, 0.8), 0.6).add(0.3, voice(b, 0.6, 70, 112, WIDE, 0.9, 0.2), 1.0).y
+
+
+def rick_swing(seed):
+    b = Bench(0.8, seed)
+    b.add(0, breath(b, b.vary(0.45), 90, 460, 0.45), 1.6)
+    return b.add(0, voice(b, 0.4, 126, 70, WIDE, 1.0, 0.02), 0.9).y
+
+
+def rick_hit(seed):
+    b = Bench(0.8, seed)
+    b.add(0, b.thump(130, 36, 0.1), 1.3).add(0, b.burst(110, 1000, 0.04), 1.1).add(0.004, b.metal(260, 1700, 0.12, 30), 0.45)
+    return b.drive(1.8).hall(0.25, 0.15).y
+
+
+def rick_hurt(seed):
+    b = Bench(0.7, seed)
+    return b.add(0, voice(b, b.vary(0.4), b.vary(112), 72, WIDE, 0.9, 0.015), 1.0).y
+
+
+def rick_die(seed):
+    b = Bench(3.6, seed)
+    b.add(0, voice(b, 1.4, 118, 40, WIDE, 1.0, 0.03), 1.1)
+    falls(b, 0.85).add(0.7, b.metal(220, 1700, 0.3, 40), 0.7)
+    return b.hall(0.5, 0.3).y
+
+
 def heave(seed):
     return slower(injuries.heave(seed), 1.12)
 
@@ -165,5 +257,6 @@ BOTH = {"clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "heave": (heave, 4
 SOUNDS = {
     "breaker": BOTH | {"breathe": (breaker_breathe, 4, 0.50), "notice": (breaker_notice, 2, 0.90), "brace": (breaker_brace, 2, 0.95), "wind_up": (breaker_wind_up, 2, 0.80), "swing": (breaker_swing, 3, 0.80), "hit": (breaker_hit, 2, 0.95), "crash": (breaker_crash, 2, 0.95), "hurt": (breaker_hurt, 4, 0.60), "die": (breaker_die, 1, 0.95)},
     "gunner": BOTH | {"breathe": (gunner_breathe, 4, 0.45), "notice": (gunner_notice, 2, 0.85), "spin_up": (gunner_spin_up, 2, 0.85), "fire": (gunner_fire, 4, 0.90), "hurt": (gunner_hurt, 4, 0.60), "die": (gunner_die, 1, 0.95)},
+    "rick": BOTH | {"breathe": (rick_breathe, 4, 0.45), "tune": (rick_tune, 2, 0.75), "notice": (rick_notice, 2, 0.90), "brace": (rick_brace, 2, 0.90), "lob": (rick_lob, 2, 0.95), "whistle": (rick_whistle, 2, 0.90), "burst": (rick_burst, 3, 0.98), "blast": (rick_hit, 2, 0.95), "wind_up": (rick_wind_up, 2, 0.80), "swing": (rick_swing, 3, 0.80), "hit": (rick_hit, 2, 0.95), "hurt": (rick_hurt, 4, 0.60), "die": (rick_die, 1, 0.95)},
 }
-STEPS = {"breaker": (step, 5, 0.90), "gunner": (step, 5, 0.90)}
+STEPS = {"breaker": (step, 5, 0.90), "gunner": (step, 5, 0.90), "rick": (step, 5, 0.90)}

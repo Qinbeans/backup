@@ -1,0 +1,18 @@
+{
+  "_": "After the 7N22, 3.69 grams with a sharp steel core.",
+  "id": "5_45x39_armour_piercing",
+  "name": "5.45x39 armour piercing",
+  "description": "A needle of hard steel. Goes through plates that stop the ball round, and leaves little behind.",
+  "tags": ["ammo"],
+  "price": 380,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 40,
+  "penetration": 42,
+  "speed": 890,
+  "slows": 9.3,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.25,
+  "stack": 40
+}

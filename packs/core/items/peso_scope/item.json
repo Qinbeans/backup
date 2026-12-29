@@ -1,0 +1,10 @@
+{
+  "id": "peso_scope",
+  "name": "Peso scope",
+  "description": "Four times and no more, with a rubber cup for the eye. Older than you, and still sharp.",
+  "price": 780,
+  "tags": ["attachment", "main_sight"],
+  "model": "peso_scope.vox",
+  "dot": {"glass": [13, 13], "light": [255, 60, 30], "sets": [{"moa": 1.2, "ring": 14, "mark": "cross"}], "zoom": [4], "ranges_to_m": 400},
+  "changes": {"raise_ms": 1.2}
+}

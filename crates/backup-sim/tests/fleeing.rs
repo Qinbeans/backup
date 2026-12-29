@@ -185,7 +185,8 @@ fn the_whole_group_runs_together() {
     let who = vec![
         Roamer {
             kind: deer(),
-            party: 1
+            party: 1,
+            holds: false,
         };
         4
     ];

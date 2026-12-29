@@ -10,6 +10,7 @@ use super::inspect::{self, Closeup};
 use super::layer::{EMPTY, GRID, LIGHT, Layer, REFUSED, WORDS, behind, grown, label, thing};
 use super::layout::{self, Area, Seen, TILE};
 use super::letters;
+use super::paper::Paper;
 use super::parts::{self, Parts};
 use super::pictures::Pictures;
 use crate::content::pack::SIDES;
@@ -75,6 +76,7 @@ pub struct View {
     held: Boxes,
     held_picture: Pictures,
     card: Card,
+    paper: Paper,
 }
 
 impl View {
@@ -87,7 +89,7 @@ impl View {
         let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
         Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
-    /// Two digits on every tile that there is, and two for how much of it is gone.
+    /// Two digits on every tile that there is with what is around them, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
         const fn tiles(size: Size) -> usize {
             size.wide as usize * size.high as usize
@@ -95,7 +97,7 @@ impl View {
         let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
         let places = Slot::ALL.len() + layout::MOST_PLATES;
         let names = "pocketsfrontback".len() * letters::MOST;
-        (2 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
+        (4 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
     /// The same for the window of a bag.
     const NUMBERS_INSIDE: usize = {
@@ -151,6 +153,7 @@ impl View {
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker, more, |_| true)?,
             card: Card::new(scene),
+            paper: Paper::new(scene, stage)?,
         })
     }
 
@@ -169,6 +172,7 @@ impl View {
         self.card.clear();
         self.closeup.clear();
         self.parts.clear();
+        self.paper.clear();
     }
 
     fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
@@ -201,6 +205,10 @@ impl View {
     ) -> Vec<Words> {
         if let Some(inspect) = &drag.inspected {
             self.clear();
+            let looked_at = locker.stash.get(inspect.id);
+            if looked_at.is_some_and(|packed| self.paper.show(&packed.item.kind, width)) {
+                return Vec::new();
+            }
             return self.closeup.show(locker, inspect, width);
         }
         let mut words = self.show_things(locker, drag, pointer, width);
@@ -253,8 +261,14 @@ impl View {
             Subject::Place(gun, at) => mount_on(locker, gun, at),
         };
         let Some(area) = area else { return };
-        self.card
-            .show(locker, subject, drag.in_raid, area, width, words);
+        self.card.show(
+            locker,
+            subject,
+            drag.in_raid || drag.to_try,
+            area,
+            width,
+            words,
+        );
     }
 
     fn show_things(

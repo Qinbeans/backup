@@ -1,0 +1,8 @@
+{
+  "id": "birch_stock",
+  "name": "Birch stock",
+  "description": "Layers of birch, with a hole for the thumb.",
+  "price": 260,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:threadcutter", "piece": "stock"}
+}

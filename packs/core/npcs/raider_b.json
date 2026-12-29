@@ -35,6 +35,8 @@
     {"item": "core:bandage", "loot": 90},
     {"item": "core:bandage", "loot": 60},
     {"item": "core:stanag_magazine", "loot": 10},
+    {"item": "core:smg9_drum_magazine", "loot": 8},
+    {"item": "core:stanag_40_round_magazine", "loot": 10},
     {"item": "core:giselle_trigger", "loot": 6},
     {"item": "core:dtt_smg9", "loot": 3},
     {"item": "core:mk4", "loot": 5},

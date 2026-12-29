@@ -1,0 +1,11 @@
+{
+  "id": "mk7_drum_magazine",
+  "name": "Mk7 drum magazine",
+  "description": "Fifty rounds as long as a finger. Bring somebody to carry it.",
+  "tags": ["magazine"],
+  "price": 680,
+  "calibres": ["core:6_8_spicy", "core:7_62", "core:8_6_blk"],
+  "holds": 50,
+  "part_of": "core:mk7",
+  "changes": {"magazine_ms": 1.85, "raise_ms": 1.45}
+}

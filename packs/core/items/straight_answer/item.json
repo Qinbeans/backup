@@ -1,0 +1,9 @@
+{
+  "id": "straight_answer",
+  "name": "Straight answer",
+  "description": "A straight trigger for the XRC, by the same maker. The finger sits lower, and pulls less.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "straight_answer.vox",
+  "changes": {"aimed": 0.92}
+}

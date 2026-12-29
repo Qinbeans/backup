@@ -20,6 +20,7 @@ use backup::storage::character::Sheet;
 use backup::storage::settings::Store;
 use backup::storage::stash::Locker;
 use backup::utils::frames::Frames;
+use backup::utils::now::Now;
 use beam::{Manager, Node, NodeBehavior, Scene, SceneBehavior};
 
 /// What is worn, raid by raid. Each comes twice in a row, as meshes have the names of the guns.
@@ -117,6 +118,7 @@ fn raids_can_be_entered_again_and_again() {
             &stage,
             &[Screen::Title],
             None,
+            Now::default(),
             Locker::unsaved().unwrap(),
             false,
         )

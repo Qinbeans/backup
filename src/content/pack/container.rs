@@ -37,6 +37,13 @@ impl Container {
         Ok(one)
     }
 
+    /// As it is on the map with this name, or anywhere else: without what is only on others.
+    pub fn on(mut self, map: Option<&str>) -> Self {
+        let is_here = |on: &str| super::name(on).is_ok_and(|on| Some(on) == map);
+        (self.things).retain(|thing| thing.on.as_deref().is_none_or(is_here));
+        self
+    }
+
     fn check(&self, id: &str) -> Result<()> {
         ensure!(self.id == id, "id is not the file's name");
         ensure!(
@@ -46,6 +53,8 @@ impl Container {
         ensure!(self.full <= 100, "full: {} percent", self.full);
         for thing in &self.things {
             thing.check()?;
+            let on = thing.on.as_deref().map(super::name).transpose();
+            on.with_context(|| format!("on: {}", thing.item))?;
         }
         Ok(())
     }

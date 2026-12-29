@@ -1,0 +1,10 @@
+{
+  "id": "sherry_bomb_xrc",
+  "name": "Sherry bomb XRC",
+  "description": "The same small round brake, with the threads of an XRC. A Pork shop sits on its cone.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "sherry_bomb_xrc.vox",
+  "calibres": ["core:8_6_blk"],
+  "changes": {"recoil": 0.86, "loud": 1.12, "flash": 0.8}
+}

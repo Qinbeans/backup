@@ -2,6 +2,7 @@
 
 mod booth;
 mod boxes;
+mod clock;
 mod fits;
 pub mod input;
 mod letters;

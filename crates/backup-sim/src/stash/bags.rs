@@ -270,6 +270,7 @@ mod tests {
                 stash.put(bag, inside(more, 0, 0), &all),
                 Err(Refusal::Closed)
             );
+            stash.throw_away(more, &all).unwrap();
             // It can be moved, and whoever wears it knows it.
             stash.put(bag, at(0, 4), &all).unwrap();
             assert!(stash.is_closed(bag));

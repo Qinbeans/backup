@@ -7,7 +7,7 @@ use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::raid::{Elites, Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::rng::Rng;
 
-use super::pack::{self, Npc};
+use super::pack::{self, Guarded, Npc};
 
 /// Those of a raid without waves, in turns.
 const PLAIN: [&str; 2] = ["bandit_a", "bandit_b"];
@@ -29,9 +29,9 @@ pub struct Cast {
     /// How many of them open at once, from so many to so many, and how far apart, in metres.
     pub ways_out: [usize; 2],
     pub apart: f32,
-    /// Which of those who hunt keep together, one number for each of them. 0 is for whoever is
-    /// alone.
-    parties: Vec<u8>,
+    /// Which of those who hunt keep together, one number for each of them, and whether they
+    /// hold the guarded place. 0 is for whoever is alone.
+    parties: Vec<(u8, bool)>,
     /// After how many steps each of the elite comes who does so by the time. They have the last
     /// numbers.
     timed: Vec<u64>,
@@ -107,6 +107,16 @@ impl Cast {
         })
     }
 
+    /// Just these, by their ids, each with the number of its place. Nobody comes after them.
+    pub fn only(who: &[&str]) -> Result<Self> {
+        let npcs = who.iter().map(|id| Npc::load(pack::name(id)?));
+        Ok(Self {
+            npcs: npcs.collect::<Result<_>>()?,
+            slots: (0..who.len()).collect(),
+            ..Self::new(0, &[])?
+        })
+    }
+
     /// Those of a raid from the pack, without the first `skipped` waves. `chance` decides
     /// who it is.
     pub fn of_raid(raid: &pack::Raid, skipped: usize, chance: u64) -> Result<Self> {
@@ -166,10 +176,22 @@ impl Cast {
         for group in raid.roamers.iter().flat_map(|roamers| &roamers.groups) {
             let of = group.of.iter().map(&mut number);
             let of = of.collect::<Result<Vec<_>>>()?;
+            if let Some(Guarded { who, chance: often }) = &group.guards {
+                party += 1;
+                // Whether they are there does not change who the others are.
+                if Rng::new(chance ^ 0x0ca5_7001).below(100) < *often {
+                    slots.push(number(who)?);
+                    parties.push((party, true));
+                }
+                slots.extend(draw(&of, group.count, &mut rng));
+                parties.extend((0..group.count).map(|_| (party, true)));
+                continue;
+            }
             slots.extend(draw(&of, group.count, &mut rng));
             for i in 0..group.count {
                 party += u8::from(i % group.together == 0);
-                parties.push(if group.together > 1 { party } else { 0 });
+                let own = if group.together > 1 { party } else { 0 };
+                parties.push((own, false));
             }
         }
         let mut timed = Vec::new();
@@ -263,9 +285,10 @@ impl Cast {
             .zip(self.timed.iter().copied());
         let elites = Elites::new(self.at_once, timed.collect());
         let who = kinds[hunt..].iter().zip(&self.parties);
-        let who = who.map(|(kind, party)| Roamer {
+        let who = who.map(|(kind, (party, holds))| Roamer {
             kind: *kind,
             party: *party,
+            holds: *holds,
         });
         let raid = match self.parties.is_empty() {
             true => raid,
@@ -350,7 +373,7 @@ mod tests {
     }
 
     const RAIDS: u64 = 400;
-    const MAPS: [&str; 4] = ["factory", "forest", "dam", "moor"];
+    const MAPS: [&str; 5] = ["factory", "forest", "dam", "moor", "carpathia"];
 
     /// Seldom at first and nearly always in the end, as the raid says, and nobody else is another one
     /// because of them.

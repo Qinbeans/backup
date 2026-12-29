@@ -1,0 +1,12 @@
+{
+  "id": "eyeotek_g30",
+  "name": "Eyeotek G30",
+  "description": "Stands behind a holo and brings everything nearer, the ring too. Long, heavy, clear.",
+  "price": 690,
+  "tags": ["attachment"],
+  "model": "eyeotek_g30.rig.json",
+  "magnifier": {"zoom": 3.25, "view": 1.0, "raise_ms": 1.18, "aimed": 0.72},
+  "needs": [["tall_dot"]],
+  "not_with": ["core:plan_b_irons"],
+  "changes": {"raise_ms": 1.05}
+}

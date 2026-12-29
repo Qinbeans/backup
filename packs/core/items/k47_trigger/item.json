@@ -1,0 +1,8 @@
+{
+  "id": "k47_trigger",
+  "name": "K47 trigger",
+  "description": "A long way to go, and then it is soft. The K74 and the K74U have the same one.",
+  "price": 60,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k47", "piece": "trigger"}
+}

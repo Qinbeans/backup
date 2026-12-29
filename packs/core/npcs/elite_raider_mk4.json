@@ -7,6 +7,7 @@
     "fitted": {
       "sight": "core:spurr_mount",
       "scope": "core:maelstrom_hit_eagle",
+      "canted": "core:plan_b_irons",
       "barrel": "core:mk4_barrel",
       "handguard": "core:mk4_handguard",
       "muzzle": "core:jaymack_brake",
