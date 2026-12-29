@@ -213,9 +213,6 @@ mod tests {
         for width in WIDTHS {
             let corner = corner(width);
             assert!(corner.x + corner.wide <= width && corner.y + corner.high <= HIGH);
-            for at in 0..stash::MOST_PLATES as u8 {
-                assert!(is_apart(corner, stash::plate(at)));
-            }
             for slot in Slot::ALL {
                 assert!(is_apart(corner, stash::slot(slot).0), "{slot:?}");
             }

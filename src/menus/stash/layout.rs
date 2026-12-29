@@ -4,7 +4,6 @@
 use backup_sim::stash::{Catalogue, Grid, Id, Place, Size, Slot, Stash};
 
 use super::letters;
-use crate::content::pack::SIDES;
 use crate::content::placeholders::STASH_SIZE;
 pub use crate::menus::boxes::Area;
 
@@ -137,32 +136,17 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     (area, name)
 }
 
-/// Where the name of the selected carrier is, and under it the places of its plates.
-pub const SELECTED: (f32, f32) = (252.0, 181.0);
-pub const MOST_PLATES: usize = SIDES.len();
 /// What there is room for on the screen.
 pub const LARGEST_PACK: Size = Size::new(5, 10);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
-
-/// The place of a plate in what carries it, as large as the plate. Its name is over it, and the
-/// front is on the left.
-pub fn plate(at: u8) -> Area {
-    let size = 2.0 * TILE;
-    Area {
-        x: SELECTED.0 + f32::from(1 - at.min(1)) * (size + 6.0),
-        y: SELECTED.1 + 21.0,
-        wide: size,
-        high: size,
-    }
-}
 
 /// Where the small name of an area is.
 pub fn name_over(area: Area) -> (f32, f32) {
     (area.x, area.y - letters::HIGH - 2.0)
 }
 
-/// What a thing would cover on the screen at a place, as far as it is seen. Of what is on others
-/// only plates are seen, if what carries them is selected.
+/// What a thing would cover on the screen at a place, as far as it is seen. What is on others
+/// is seen in the window.
 pub fn area(
     id: Id,
     place: Place,
@@ -195,11 +179,6 @@ pub fn whole(
     let size = stash.size(id, catalogue)?;
     Some(match place {
         Place::Worn(place) => slot(place).0,
-        // What can be worn down and is on something is a plate.
-        Place::Fitted { to, at } if seen.selected == Some(to) => {
-            catalogue.lasts(&stash.get(id)?.item)?;
-            plate(at)
-        }
         Place::Fitted { .. } => return None,
         Place::Tiles {
             grid: name,
@@ -265,19 +244,4 @@ pub fn place(
         return Some(Place::Worn(slot));
     }
     GRIDS.into_iter().find_map(on)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::config::constants::PICTURE_HEIGHT;
-
-    #[test]
-    fn all_plates_are_on_the_screen() {
-        for at in 0..MOST_PLATES as u8 {
-            let area = plate(at);
-            assert!(area.x + area.wide < 320.0);
-            assert!(area.y + area.high < PICTURE_HEIGHT as f32);
-        }
-    }
 }

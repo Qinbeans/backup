@@ -413,8 +413,8 @@ mod tests {
         assert_eq!(keys.name(Action::Count), "Ctrl+R");
         // On its own already, and on one that is free.
         assert_eq!(keys.set(Action::Reload, T), None);
-        assert_eq!(keys.set(Action::Reload, Bind::key(78)), None);
-        assert_eq!(keys.name(Action::Reload), "N");
+        assert_eq!(keys.set(Action::Reload, Bind::key(74)), None);
+        assert_eq!(keys.name(Action::Reload), "J");
         // Walking cannot need Control, so it is left without a key here.
         let w = Bind::key(87);
         assert_eq!(keys.set(Action::Count, w), Some(Action::Forward));
@@ -483,14 +483,14 @@ mod tests {
             [Action::Melee, Action::Sight].map(|action| keys.name(action))
         };
         assert_eq!(read(&[]), ["V", "X"]);
-        assert_eq!(read(&[("Light or laser", "X")]), ["V", "N"]);
-        assert_eq!(read(&[("Reload", "X"), ("Jump", "N")]), ["V", "J"]);
+        assert_eq!(read(&[("Light or laser", "X")]), ["V", "J"]);
+        assert_eq!(read(&[("Reload", "X"), ("Jump", "J")]), ["V", "K"]);
         // The sight, and what is on V, as somebody wanted them.
         assert_eq!(read(&[("Set sight", "Y")]), ["V", "Y"]);
         assert_eq!(read(&[("Set sight", "Y"), ("Reload", "V")]), ["J", "Y"]);
         // Whoever has melee and still wants the sight on V has it there.
         let mut own = old.clone();
-        own.insert("Melee".into(), "N".into());
+        own.insert("Melee".into(), "J".into());
         assert_eq!(Bindings::from(own).name(Action::Sight), "V");
     }
 
@@ -504,7 +504,7 @@ mod tests {
         };
         assert_eq!(keys(&old), ["R", "Page Up", "Page Down"]);
         old.insert("Reload".into(), "Page Up".into());
-        assert_eq!(keys(&old), ["Page Up", "N", "Page Down"]);
+        assert_eq!(keys(&old), ["Page Up", "J", "Page Down"]);
     }
 
     #[test]
@@ -518,7 +518,7 @@ mod tests {
             let key = |old: &BTreeMap<_, _>| Bindings::from(old.clone()).name(action);
             assert_eq!(key(&old), usual);
             old.insert("Set sight".into(), usual.into());
-            assert_eq!(key(&old), "N");
+            assert_eq!(key(&old), "J");
             assert_eq!(Bindings::from(old).name(Action::Sight), usual);
         }
     }

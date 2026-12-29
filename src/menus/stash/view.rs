@@ -13,7 +13,6 @@ use super::letters;
 use super::paper::Paper;
 use super::parts::{self, Parts};
 use super::pictures::Pictures;
-use crate::content::pack::SIDES;
 use crate::content::placeholders::{self, looks};
 use crate::menus::boxes::Boxes;
 use crate::menus::{fits, needs};
@@ -85,7 +84,7 @@ impl View {
     /// edge. And the bar beside the stash.
     const MOST: usize = {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
-        let places = Slot::ALL.len() + layout::MOST_PLATES;
+        let places = Slot::ALL.len();
         let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
         Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
@@ -95,8 +94,8 @@ impl View {
             size.wide as usize * size.high as usize
         }
         let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
-        let places = Slot::ALL.len() + layout::MOST_PLATES;
-        let names = "pocketsfrontback".len() * letters::MOST;
+        let places = Slot::ALL.len();
+        let names = "pockets".len() * letters::MOST;
         (4 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
     /// The same for the window of a bag.
@@ -109,7 +108,7 @@ impl View {
     const MOST_HELD: usize = {
         let size = placeholders::STASH_SIZE;
         let things = size.wide as usize * size.high as usize + 50;
-        4 * (things + layout::MOST_PLATES) + 40
+        4 * (things) + 40
     };
 
     /// For a grid with something on every tile.
@@ -258,7 +257,7 @@ impl View {
                 let (stash, all) = (&locker.stash, &locker.catalogue);
                 layout::area(id, packed.place, drag.seen(), stash, all)
             }),
-            Subject::Place(gun, at) => mount_on(locker, gun, at),
+            Subject::Place(..) => None,
         };
         let Some(area) = area else { return };
         self.card.show(
@@ -288,9 +287,6 @@ impl View {
             self.draw(area, EMPTY, name, WORDS);
         }
         let mut words = Vec::new();
-        if let Some(gun) = drag.selected {
-            self.plates(locker, gun, &mut words);
-        }
         let pockets = locker.stash.room(Grid::Vest, &locker.catalogue);
         if pockets.high > 0 {
             let (x, y) = layout::grid(Grid::Vest);
@@ -436,46 +432,6 @@ impl View {
         let ink = if is_on_it { NOT_WORN } else { SELECTED };
         write("x", (cross.x + 3.0, cross.y), ink);
     }
-
-    /// The places of the plates in what carries them. Those are drawn like any other thing.
-    fn plates(&mut self, locker: &Locker, carrier: Id, words: &mut Vec<Words>) {
-        let Some(packed) = locker.stash.get(carrier) else {
-            return;
-        };
-        let mounts = locker.catalogue.kind(&packed.item).map(|kind| &kind.mounts);
-        let mounts = (0..).zip(mounts.into_iter().flatten());
-        let mut plates = mounts.filter(|(_, mount)| SIDES.contains(&mount.name.as_str()));
-        let mut is_first = true;
-        for (at, mount) in &mut plates {
-            if std::mem::take(&mut is_first) {
-                let (title, color) = title(looks(&packed.item.kind).name, packed.place);
-                words.push(Words {
-                    words: title,
-                    at: layout::SELECTED,
-                    color,
-                });
-            }
-            let area = layout::plate(at);
-            self.draw(grown(area, 1.0), GRID, "", GRID);
-            self.draw(area, EMPTY, "", WORDS);
-            // Like the tiles, with its name over it.
-            let middle = TILE - 1.0;
-            let across = Area {
-                x: area.x + middle,
-                wide: 1.0,
-                ..area
-            };
-            let down = Area {
-                y: area.y + middle,
-                high: 1.0,
-                ..area
-            };
-            self.tiles.boxes.fill(across, GRID);
-            self.tiles.boxes.fill(down, GRID);
-            let over = layout::name_over(area);
-            letters::write(&mut self.tiles.numbers, over, &mount.name, SELECTED);
-        }
-    }
 }
 
 /// What a gun covers, wherever it is, if the window of a bag is not over it.
@@ -489,15 +445,6 @@ fn covered(locker: &Locker, id: Id, drag: &Drag) -> Option<Area> {
     (!seen.hides(packed.place, area)).then_some(area)
 }
 
-/// Where the place of a plate is.
-fn mount_on(locker: &Locker, gun: Id, at: u8) -> Option<Area> {
-    let kind = locker.catalogue.kind(&locker.stash.get(gun)?.item)?;
-    let mount = kind.mounts.get(usize::from(at))?;
-    SIDES
-        .contains(&mount.name.as_str())
-        .then(|| layout::plate(at))
-}
-
 /// What goes with what is held or pointed at: for a part the things that it fits, and for a place
 /// the things that fit there.
 fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<Area> {
@@ -508,7 +455,7 @@ fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<Area> {
     if let Some((gun, at)) = drag.looks_for(pointer, stash, all) {
         let (fits, _) = fits::owned(locker, gun, at);
         let areas = fits.into_iter().filter_map(|id| covered(locker, id, drag));
-        return areas.chain(mount_on(locker, gun, at)).collect();
+        return areas.collect();
     }
     let pointed_at = || drag.under(pointer, stash, all);
     let id = drag.held.map(|held| held.id).or_else(pointed_at);
@@ -520,22 +467,12 @@ fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<Area> {
         return Vec::new();
     }
     let mut areas = Vec::new();
-    for (gun, host) in stash.things() {
+    for (gun, _) in stash.things() {
         if locker.unknown.contains(&gun) {
             continue;
         }
         if fits::has_place(stash.takes(gun, &packed.item, Some(id), all)) {
             areas.extend(covered(locker, gun, drag));
-        }
-        if drag.selected == Some(gun) {
-            let places = 0..all.kind(&host.item).map_or(0, |kind| kind.mounts.len()) as u8;
-            let takes = |at| {
-                stash
-                    .takes_at(gun, at, &packed.item, Some(id), all)
-                    .map(|()| at)
-            };
-            let places = places.filter(|&at| fits::has_place(takes(at)));
-            areas.extend(places.filter_map(|at| mount_on(locker, gun, at)));
         }
     }
     areas

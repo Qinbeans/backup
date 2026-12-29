@@ -24,7 +24,7 @@ const WORSE: Color = Color::rgb(232, 96, 72);
 /// How wide a letter usually is.
 const LETTER: f32 = 5.7;
 const HOW: &str = "Click a place   F: details";
-const NOWHERE: &str = "It does not go on this gun";
+const NOWHERE: &str = "It does not go on this";
 
 /// What the changes were worked out from.
 type Key = (Id, u8, String, Vec<Item>);
@@ -193,7 +193,7 @@ impl Drawn {
                 (line, CHOSEN)
             }
             None if held.is_some() && !goes => (NOWHERE.into(), WORSE),
-            None if held.is_some() => ("Let go on the gun to fit it".into(), BETTER),
+            None if held.is_some() => ("Let go on it to fit it".into(), BETTER),
             None => (HOW.into(), FAINT),
         };
         write(&cut(&line, area.wide - 10.0), x, below, color);
@@ -270,7 +270,7 @@ impl Drawn {
                     .map(|change| (said(change), color(change.tone))),
             );
             if below.is_empty() {
-                below.push(("Changes no number of the gun".into(), PLAIN));
+                below.push(("Changes no number".into(), PLAIN));
             }
         }
         let first = parts.line(SEEN).y + 2.0;

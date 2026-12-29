@@ -66,7 +66,19 @@ pub struct Spot {
     pub part: Option<Id>,
 }
 
-/// The places on a gun that are there now, from its back to its front.
+/// Where a place is that the model does not tell of, from its middle: what is worn has its plates in
+/// front and behind, and goggles on the brow. Any other is in the middle.
+fn usual(name: &str, size: [i32; 3]) -> [f32; 3] {
+    let [_, high, long] = size.map(|n| n as f32);
+    match name {
+        "front" => [0.0, 0.0, -long / 2.0],
+        "back" => [0.0, 0.0, long / 2.0],
+        "goggles" => [0.0, high * 0.2, -long / 2.0],
+        _ => [0.0; 3],
+    }
+}
+
+/// The places on a gun or on what is worn that are there now, from its back to its front.
 pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
     let Some(model) = locker.gun(gun) else {
         return Ok(Vec::new());
@@ -80,8 +92,10 @@ pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
     let spot = |(at, mount): (u8, &Mount)| {
         let mut name = mount.name.replace('_', " ");
         name[..1].make_ascii_uppercase();
-        // One that the model does not tell of is in its middle.
-        let [x, y, z] = points.get(&mount.name).copied().unwrap_or_default();
+        let [x, y, z] = points
+            .get(&mount.name)
+            .copied()
+            .unwrap_or_else(|| usual(&mount.name, size));
         let mut fitted = locker.stash.fitted(gun);
         Spot {
             at,

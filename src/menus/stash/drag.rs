@@ -9,7 +9,6 @@ use super::layout::{self, Seen, TILE};
 use super::parts::{Parts, Wish};
 use super::swap::Swap;
 use super::work::{self, Work};
-use crate::content::pack::SIDES;
 use crate::content::placeholders;
 use crate::logging::events;
 use crate::loot::Deed;
@@ -65,7 +64,7 @@ pub enum Target {
 #[derive(Debug, Default)]
 pub struct Drag {
     pub held: Option<Held>,
-    /// What was clicked last. If it carries plates, their places are shown.
+    /// What was clicked last.
     pub selected: Option<Id>,
     /// The first row of the stash that is seen.
     pub top: u8,
@@ -147,32 +146,12 @@ impl Drag {
         self.bag.as_ref().is_some_and(|bag| bag.holds(point))
     }
 
-    /// The place of a plate on the shown carrier that is under a point, whether one is there or
-    /// not.
-    pub fn place_under(
-        &self,
-        point: (f32, f32),
-        stash: &Stash,
-        catalogue: &Catalogue,
-    ) -> Option<(Id, u8)> {
-        if self.parts.as_ref().is_some_and(|parts| parts.holds(point)) || self.is_in_bag(point) {
-            return None;
-        }
-        let carrier = self.selected?;
-        let kind = catalogue.kind(&stash.get(carrier)?.item)?;
-        let plates = (0..).zip(&kind.mounts);
-        let mut plates = plates.filter(|(_, on)| SIDES.contains(&on.name.as_str()));
-        let (at, _) = plates.find(|(at, _)| layout::plate(*at).holds(point))?;
-        Some((carrier, at))
-    }
-
     /// What there are details of under a point: a thing, or an empty place for a plate.
     fn subject(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> Option<Subject> {
         if let Some(id) = self.under(point, stash, all) {
             return (!self.unknown.contains(&id)).then_some(Subject::Thing(id));
         }
-        let place = self.place_under(point, stash, all);
-        place.map(|(gun, at)| Subject::Place(gun, at))
+        None
     }
 
     /// The place on something that things are looked for: one of the gun in the window, the one
@@ -652,8 +631,19 @@ impl Drag {
         let now = stash.get(held.id).map(|packed| packed.place);
         // One that is only clicked is looked at. To tidy up does not change what is shown.
         let shown = now == before || matches!(now, Some(Place::Worn(_)));
-        if now == before && self.selected == Some(held.id) && has_parts(held.id, stash, catalogue) {
-            // The first click chose it.
+        let kind = stash.get(held.id).map(|packed| packed.item.kind.clone());
+        let is_gun = kind.is_some_and(|kind| placeholders::is_gun(&kind));
+        if now == before
+            && (!is_gun || self.selected == Some(held.id))
+            && has_parts(held.id, stash, catalogue)
+            && self.parts.as_ref().is_none_or(|parts| parts.gun != held.id)
+        {
+            // A first click chooses a gun. A helmet or a carrier has nothing else to show.
+            let again = self.selected == Some(held.id);
+            self.open(held.id, input.width);
+            if !again {
+                return false;
+            }
             self.open(held.id, input.width);
         }
         let has_places = has_places(held.id, stash, catalogue);
@@ -879,12 +869,10 @@ impl Drag {
             return meant.map(Target::Place).or(gun);
         }
         if catalogue.is_fitted(item) {
-            let mounts = self.place_under(point, stash, catalogue);
-            let mounts = mounts.map(|(to, at)| Target::Place(Place::Fitted { to, at }));
             let thing = self.under(point, stash, catalogue);
             let thing = thing.filter(|id| *id != held.id && has_places(*id, stash, catalogue));
-            if let Some(target) = mounts.or(thing.map(Target::Thing)) {
-                return Some(target);
+            if let Some(thing) = thing {
+                return Some(Target::Thing(thing));
             }
         }
         if work::is_loose(held.id, stash, catalogue) {
@@ -929,14 +917,9 @@ pub fn has_places(id: Id, stash: &Stash, catalogue: &Catalogue) -> bool {
     kind.is_some_and(|kind| !kind.mounts.is_empty())
 }
 
-/// Whether it is a gun with parts that can be changed.
+/// Whether what is on it is changed in the window: guns, helmets and plate carriers alike.
 pub fn has_parts(id: Id, stash: &Stash, catalogue: &Catalogue) -> bool {
-    let is_gun = |id| {
-        stash
-            .get(id)
-            .is_some_and(|p| placeholders::is_gun(&p.item.kind))
-    };
-    is_gun(id) && has_places(id, stash, catalogue)
+    has_places(id, stash, catalogue)
 }
 
 /// What it is to let go of something there.
@@ -1950,33 +1933,6 @@ mod tests {
         drag.close();
         drag.unknown.insert(gun);
         assert_eq!(go(&mut drag, true), (None, false), "it is not found yet");
-    }
-
-    #[test]
-    fn an_empty_place_for_a_plate_tells_what_goes_there() {
-        let mut locker = Locker::with_everything().unwrap();
-        let all = locker.catalogue.clone();
-        let carrier = all.new_item("placeholder:plate_carrier");
-        let carrier = locker.stash.add_anywhere(&carrier, Grid::Stash, &all);
-        let carrier = carrier.unwrap();
-        let mut drag = Drag {
-            selected: Some(carrier),
-            ..Drag::default()
-        };
-        let area = layout::plate(0);
-        let pointer = (area.x + 5.0, area.y + 5.0);
-        for (click, context) in [(true, false), (false, true)] {
-            let input = Input {
-                pointer,
-                click,
-                context,
-                width: 427.0,
-                ..Input::default()
-            };
-            drag.go_on(&input, &mut locker, 0.1);
-            assert_eq!(drag.details(), Some(Subject::Place(carrier, 0)));
-            assert!(drag.close() && drag.details().is_none());
-        }
     }
 
     #[test]

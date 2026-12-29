@@ -457,3 +457,36 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
         }
     }
 }
+
+/// Helmets and plate carriers are changed in the same window as guns, also while they are worn.
+#[test]
+fn what_is_on_a_helmet_or_in_a_carrier_comes_off_in_the_same_window() {
+    for (kind, name, part) in [
+        ("combat_helmet", "Goggles", "hoot_31"),
+        ("plate_carrier", "Front", "level_iv_plate"),
+    ] {
+        let mut locker = Locker::unsaved().unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut locker;
+        let whole = |name: &str| catalogue.new_item(&format!("placeholder:{name}"));
+        let id = stash.add_anywhere(&whole(kind), Grid::Stash, catalogue);
+        let id = id.unwrap();
+        let part = stash.add_anywhere(&whole(part), Grid::Stash, catalogue);
+        let part = part.unwrap();
+        let places = list::places(&locker, id).unwrap();
+        let at = places.iter().find(|spot| spot.name == name).unwrap().at;
+        let Locker {
+            stash, catalogue, ..
+        } = &mut locker;
+        let there = Place::Fitted { to: id, at };
+        stash.fit_at(part, there, catalogue).unwrap();
+        assert!(super::super::drag::has_parts(id, stash, catalogue));
+        let rows = list::rows(&locker, id, at, &BTreeSet::new(), true);
+        assert_eq!(rows[0].from, From::There(part), "{kind}");
+        let Wish::Do(deed) = rows[0].wish(id, at) else {
+            panic!("{kind}: {:?}", rows[0].wish(id, at));
+        };
+        println!("{kind}: {deed:?}");
+    }
+}
