@@ -566,12 +566,17 @@ impl Enemy {
     pub(super) fn walk(&mut self, around: &Around, step: Vec3, stride: f32, events: &mut Events) {
         let before = self.position;
         let body = self.kind.body;
-        for axis in [0, 2] {
-            let (there, _) = body.stride(around.level, self.position, axis, step[axis]);
-            if !is_over_an_edge(body, around.level, self.position, there) {
-                self.position = there;
-            }
-        }
+        let along = |axes: &[usize]| {
+            let stride = |at, &axis: &usize| body.stride(around.level, at, axis, step[axis]).0;
+            axes.iter().fold(before, stride)
+        };
+        // Down a slope the way can lead past a corner that is too deep. Along an edge it goes on.
+        let mut ways = [&[0, 2][..], &[0], &[2]].into_iter().map(along);
+        // Whoever has come to a rock that no way leads to has to get down from it.
+        let is_cut_off = || around.paths.stands(before, BLOCK_SIZE * 2.0).is_none();
+        let there =
+            ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || is_cut_off());
+        self.position = there.unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;

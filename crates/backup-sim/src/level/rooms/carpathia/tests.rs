@@ -155,7 +155,7 @@ fn the_tunnel_leads_through_the_mountain() {
 fn the_camp_has_room_and_three_ways_in() {
     let level = one();
     let large = crate::level::collision::Body {
-        half_width: 0.6,
+        half_width: 0.49,
         height: 3.45,
     };
     let mut paths = Paths::new(level, large);
