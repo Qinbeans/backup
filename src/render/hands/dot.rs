@@ -68,9 +68,10 @@ impl Dot {
             // In a scope it looks the same at every zoom, so it only says the truth at the highest. A
             // magnifier enlarges it with all the rest.
             let most = self.dot.zoom.iter().copied().fold(1.0, f32::max);
-            let larger = match self.dot.is_scope() {
-                true => most / eye.through.zoomed(),
-                false => 1.0,
+            let zoomed = eye.through.zoomed();
+            let (larger, enlarged) = match self.dot.is_scope() {
+                true => (most / zoomed, 1.0),
+                false => (1.0, zoomed),
             };
             return (eye.through.scoped > 0.5).then(|| Reticle {
                 at: [ahead.x, ahead.y].map(|side| side / -ahead.z * zoom),
@@ -79,6 +80,7 @@ impl Dot {
                 light,
                 set,
                 minute: minute(eye.field) * larger,
+                enlarged,
             });
         }
         if eye.magnified > 0.0 {
@@ -97,6 +99,7 @@ impl Dot {
             light,
             set,
             minute: minute(eye.field),
+            enlarged: 1.0,
         })
     }
 }
@@ -228,9 +231,17 @@ mod tests {
     }
 
     #[test]
-    fn a_magnifier_enlarges_the_ring_and_is_looked_past_when_aside() {
-        let dot = dot("eyeotek_holo");
-        let plain = dot.seen(GLASS, AHEAD, &EYE).unwrap();
+    fn a_magnifier_enlarges_the_light_and_is_looked_past_when_aside() {
+        for sight in ["eyeotek_holo", "maelstrom_sparq", "maelstrom_hughie"] {
+            for setting in 0..2 {
+                is_enlarged(&dot(sight), setting);
+            }
+        }
+    }
+
+    fn is_enlarged(dot: &Dot, setting: u8) {
+        let eye = Eye { setting, ..EYE };
+        let plain = dot.seen(GLASS, AHEAD, &eye).unwrap();
         let through = Through {
             scoped: 1.0,
             zoom: 3.0,
@@ -241,16 +252,17 @@ mod tests {
             through,
             magnified: 1.0,
             field: (half.atan() * 2.0).to_degrees(),
-            ..EYE
+            ..eye
         };
         let seen = dot.seen(GLASS, AHEAD, &behind).unwrap();
+        assert_eq!((plain.enlarged, seen.enlarged), (1.0, 3.0));
         assert!((seen.minute / plain.minute - 3.0).abs() < 0.01);
         assert_eq!((seen.at, seen.set), (plain.at, plain.set));
         assert_eq!(seen.glass.1, [scope::RADIUS * 0.5; 2]);
         // On its way there is something in front of the light.
         let half = Eye {
             magnified: 0.5,
-            ..EYE
+            ..eye
         };
         assert_eq!(dot.seen(GLASS, AHEAD, &half), None);
     }

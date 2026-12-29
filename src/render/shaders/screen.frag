@@ -14,6 +14,7 @@ uniform vec2 glass;     // its middle
 uniform vec2 halfGlass; // half of its size
 uniform vec3 light;
 uniform float minute;   // how large a minute of angle is
+uniform float enlarged; // how many times something before the eye enlarges all of the light
 uniform float dotWide;  // in minutes
 uniform float ringWide; // the same, and 0 is none
 uniform float lines;    // 1 if the ring has them on its sides
@@ -40,11 +41,11 @@ float lit(vec2 size) {
     vec2 from = here - at;
     float away = length(from);
     // However fine a light is, the eye still sees it.
-    float dot = length(vec2(dotWide * 0.5 * minute, max(0.9 * pixel, 0.0014)));
+    float dot = length(vec2(dotWide * 0.5 * minute, max(0.9 * pixel, 0.0014) * enlarged));
     float much = max(within(dot - away, pixel), 0.3 * exp(-pow(away / (dot + pixel), 2.0)));
     if (ringWide > 0.0) {
         float ring = ringWide * 0.5 * minute;
-        float thin = length(vec2(0.6 * minute, 0.45 * pixel));
+        float thin = length(vec2(0.6 * minute, 0.45 * pixel * enlarged));
         much = max(much, within(thin - abs(away - ring), pixel));
         vec2 side = vec2(max(abs(from.x), abs(from.y)), min(abs(from.x), abs(from.y)));
         float line = min(thin - side.y, min(side.x - ring, ring + 9.0 * minute - side.x));
