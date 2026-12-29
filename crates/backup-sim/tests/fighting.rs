@@ -2,7 +2,7 @@
 
 mod striking;
 
-use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray};
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray, Tracers};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
@@ -66,6 +66,7 @@ fn bandit() -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            tracers: None,
             spray: None,
             charge: None,
         },
@@ -83,6 +84,7 @@ fn loadout(damage: u16) -> Loadout {
             holds: 30,
             rounds: 30,
             round: 0,
+            tracer: None,
             id: None,
         },
         loading: Loading::Magazines {
@@ -110,7 +112,9 @@ fn loadout(damage: u16) -> Loadout {
                 noise: 36,
                 muffled: false,
                 slows: 0,
+                traces: [0; 2],
             }),
+            None,
             None,
             None,
             None,
@@ -1366,4 +1370,78 @@ fn nobody_slips_through_between_two_steps() {
         }
         assert_eq!(events.iter().filter(|e| is_hit(e)).count(), 1, "{distance}");
     }
+}
+
+/// A quiet shot flies this far beside somebody 60 metres away, who looks the other way. Whether they
+/// notice it, and where they are ten seconds later.
+fn flies_past(beside: f32, traces: [u16; 2], wall: bool) -> (bool, f32) {
+    let mut level = Level::filled([120, 12, 200], Block::Air);
+    level.spawn = Vec3::new(30.0, 0.0, 90.0);
+    if wall {
+        level.fill([55, 0, 40], [57, 12, 100], Block::Concrete);
+    }
+    let mut loadout = loadout(40);
+    let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
+    let round = round.unwrap();
+    (round.traces, round.noise) = (traces, 1);
+    let at = Vec3::new(30.0 - beside, 0.0, 30.0);
+    let mut raid = Raid::new(level, 1, &loadout).with_enemy_at(bandit(), at, Turn(0));
+    for _ in 0..5 {
+        raid.step(&Command::default());
+    }
+    let mut events = raid.step(&Command {
+        fire: true,
+        ..Command::default()
+    });
+    events.extend((0..600).flat_map(|_| raid.step(&Command::default())));
+    let noticed = |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Noticed);
+    let now = raid.snapshot().enemies[0].unwrap().position;
+    (events.iter().any(noticed), (now - at).length())
+}
+
+#[test]
+fn a_tracer_shows_whoever_it_flies_past_where_it_came_from() {
+    let glows = [15, 800];
+    assert!(!flies_past(5.0, [0; 2], false).0, "any other is not seen");
+    let (noticed, went) = flies_past(5.0, glows, false);
+    assert!(noticed && went > 10.0, "{went}");
+    assert!(!flies_past(20.0, glows, false).0, "too far away");
+    assert!(!flies_past(5.0, glows, true).0, "behind a wall");
+    assert!(!flies_past(5.0, [15, 40], false).0, "it has burnt out");
+}
+
+#[test]
+fn a_tracer_of_a_player_is_among_what_flies_and_one_of_an_enemy_is_told() {
+    let mut loadout = loadout(40);
+    let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
+    round.unwrap().traces = [15, 800];
+    let mut kind = shooter();
+    kind.attack.tracers = Some(Tracers { round: 7, every: 3 });
+    kind.attack.shots = 6;
+    let from = Vec3::new(5.0, 0.0, 4.0);
+    let raid = Raid::new(hall(), 1, &loadout);
+    let mut raid = raid.with_enemy_at(kind, from, Turn::from_degrees(180.0));
+    let events = raid.step(&Command {
+        fire: true,
+        pitch: Turn::from_degrees(60.0),
+        ..Command::default()
+    });
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Fired { .. }))
+    );
+    let flying = raid.snapshot().flying.into_iter().flatten().next();
+    assert_eq!(flying.and_then(|volley| volley.tracer()), Some(0));
+    let fired = |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Fired);
+    let (mut shots, mut lines) = (0, 0);
+    while shots < 6 {
+        let events = raid.step(&Command::default());
+        shots += events.iter().filter(|event| fired(event)).count();
+        lines += events
+            .iter()
+            .filter(|event| matches!(event, Event::Traced { round: 7, .. }))
+            .count();
+    }
+    assert_eq!(lines, 2, "every third");
 }

@@ -66,10 +66,21 @@ pub struct Attack {
     /// How far off others hear that, in metres, and whether it is hard to say from where.
     pub noise: u8,
     pub is_muffled: bool,
+    /// If there are tracers among its rounds.
+    pub tracers: Option<Tracers>,
     /// If it sprays fire instead. The damage is that of each time it burns somebody.
     pub spray: Option<Spray>,
     /// If it runs people down as well.
     pub charge: Option<Charge>,
+}
+
+/// The tracers that somebody has in their magazine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tracers {
+    /// The kind of round.
+    pub round: u8,
+    /// One of so many is one.
+    pub every: u8,
 }
 
 impl Kind {
@@ -81,9 +92,16 @@ impl Kind {
 impl Attack {
     /// Blows from somebody as tall as a person.
     pub const LIMBS: [u8; 4] = [1, 3, 0, 0];
+
+    /// The kind of tracer that this shot of its is, if it is one.
+    pub(super) fn traces(&self, shot: u8) -> Option<u8> {
+        let tracers = self.tracers?;
+        (shot % tracers.every.max(1) == 0).then_some(tracers.round)
+    }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, spray, charge });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, tracers, spray, charge });
+wire!(struct Tracers { round, every });
 
 wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, hears, tracks, startled, attack, flees, stalks });
 

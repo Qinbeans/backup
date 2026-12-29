@@ -79,7 +79,7 @@ impl Enemy {
                     && self.is_facing(whom.position)
                     && !self.is_blocked(around, whom)
                 {
-                    self.fire(stalks, whom, rng, events);
+                    self.fire(stalks, around.level, whom, rng, events);
                     self.become_(Mood::Recovering);
                 }
             }

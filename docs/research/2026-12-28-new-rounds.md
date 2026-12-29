@@ -1,0 +1,61 @@
+# 9x39, 7.62x39, 5.45x39 and 8.6 Blackout
+
+Research notes by an agent on 2026-12-28, on four calibres for 0.7.0, and how they compare with the rounds that are there. The guns
+are in [2026-12-28-new-guns.md](2026-12-28-new-guns.md). Only about what finished rounds do.
+
+**How to read it:** codes such as [r1] are links, listed at the end. Read through a page summariser, so a figure is as good as that
+summary. **[one]** is a single source, **[seller]** somebody who sells it, *(s)* was only seen in search results. "Estimate" is mine.
+
+## What the sources say
+
+| Round | Bullet | Speed | Energy | Whole round | Gets through |
+| --- | --- | --- | --- | --- | --- |
+| 9x39 SP-5, ball | 16.1 to 16.8 g [r1] | 280 to 320 m/s, measured 276 [r1][r2] | 658 to 860 J [r1] | 23 g [r3] *(s)* | 5 mm of steel at 100 m, nine times in ten [r4] [one] |
+| 9x39 SP-6, armour piercing | about 16 g [r1] | 280 to 305 m/s, measured 282 [r1][r2] | 754 J at 305 m/s [r1] | 23 g [r3] *(s)* | 7 mm [r4] or up to 8 mm [r1] of steel at 100 m, 30 layers of Kevlar at 200 m [r1]. A level IV plate stops it, with a dent [r2] [one] |
+| 7.62x39 57-N-231, ball with a steel core | 7.9 g | 718 m/s | 2,036 J | 16.3 g | 6 mm of mild steel at 300 m [r5] |
+| 7.62x39 7N23, armour piercing | 7.9 g, a core of 3.6 g | **not found** | **not found** | **not found** | "Over three times" the ball round. A 6B5 vest up to 250 m [r5] [one] |
+| 5.45x39 7N6M, ball with a steel core | 3.43 g | 880 m/s | 1,328 J | 10.5 g | 6 mm of mild steel at 300 m [r6] |
+| 5.45x39 7N22, armour piercing | 3.69 g | 890 m/s | 1,461 J | 10.75 g [r6] | 5 mm of armour steel at 250 m [r7] *(s)* |
+| 5.45x39 7N24, dearer still | 4.15 g | 840 m/s | 1,464 J | 11.2 g [r6] | the same at 350 m [r7] *(s)* |
+| 8.6 Blackout, slower than sound | 18.5 to 22.7 g, usual 18.7 | 320 m/s | 956 J [r8] | **not found** | **not found** |
+| 8.6 Blackout, fast, solid copper | 13.6 g | 600 m/s [r8], 587 to 600 from 12 in [r9] *(s)* | 2,454 J [r8] | **not found** | Only tales of hunters |
+
+**How well they fly:** 7.62x39 G1 0.304 [r5], 5.45x39 G7 0.168 for the ball and 0.180 for the 7N22 [r6], the 8.6's copper G1 0.404
+[r9] *(s)*. For 9x39 and the heavy 8.6 nothing was found.
+
+**What goes where:** 9x39 has the case of the 7.62x39 with a wider neck [r1], and still does not go into its guns. 8.6 Blackout has that
+of the 6.5 Creedmoor, and goes into any magazine for .308, as many as of that [r8].
+
+**8.6 out of a barrel for .30 devices:** the bullet is 8.58 mm wide [r8], so none of the hiders, brakes and cans that are there for .30
+goes with it.
+
+## In the game
+
+Called 8.6 BLK, as 300 BLK is. Set against the rounds that are there. `damage` goes by energy and width, `penetration` by what steel and plates were gone through:
+a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many percent are lost on the first 100 m.
+
+| Round | Damage | Penetration | Speed | Slows | Beside |
+| --- | --- | --- | --- | --- | --- |
+| 9x39 ball | 58 | 23 | 290 | 1.7 (estimate) | 300 BLK subsonic, 50 and 18: a bullet that is wider, 13% heavier and has steel in it |
+| 9x39 armour piercing | 50 | 38 | 290 | 1.7 (estimate) | Goes through III and is stopped by III+ and IV |
+| 7.62x39 ball | 64 | 29 | 718 | 11.8 | 300 BLK ball, 60 and 28: 14% more energy |
+| 7.62x39 armour piercing | 56 | 43 | 718 (that of the ball) | 11.8 | 5.56 armour piercing, 38 and 49: steel and not tungsten |
+| 5.45x39 ball | 47 | 29 | 880 | 10.0 | 5.56 ball, 50 and 29: 10% less energy, flies better and kicks less |
+| 5.45x39 armour piercing | 40 | 42 | 890 | 9.3 | After the 7N22 |
+| 8.6 BLK subsonic | 72 | 20 | 320 | 1.2 (estimate) | 300 BLK subsonic with 40% more energy |
+| 8.6 BLK copper | 80 | 33 | 600 | 8.9 | 300 BLK copper, 55 and 34: as much energy for its width, and a third more in all |
+
+- The weight of a whole 8.6 is an estimate from its bullet and a case of 6.5 Creedmoor: 30 and 26 g.
+- 7N23 flies like the ball round in the game, as nobody says how fast it is.
+
+## Links
+
+- r1 https://en.wikipedia.org/wiki/9×39mm
+- r2 https://sadefensejournal.com/the-elusive-vintorez-9x39-sniper-rifle/2 (measured)
+- r3 tables on roe.ru and others, seen in search results *(s)*
+- r4 https://www.firearmsnews.com/editorial/soviet-subsonic-cartridges-9x39mm/461042
+- r5 https://en.wikipedia.org/wiki/7.62×39mm
+- r6 https://en.wikipedia.org/wiki/5.45×39mm
+- r7 https://old.weaponsystems.net, 5.45x39mm Soviet *(s)*
+- r8 https://en.wikipedia.org/wiki/8.6mm_Blackout
+- r9 https://www.shootingillustrated.com/content/ammo-8-6-blackout-review and https://gundigest.com *(s)*

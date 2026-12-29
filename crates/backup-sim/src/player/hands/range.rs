@@ -11,6 +11,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 5,
     rounds: 5,
     round: 0,
+    tracer: None,
     id: None,
 };
 pub const BALL: Round = Round {
@@ -24,6 +25,7 @@ pub const BALL: Round = Round {
     noise: 36,
     muffled: false,
     slows: 0,
+    traces: [0; 2],
 };
 pub const PISTOL: Weapon = Weapon {
     aim_steps: 10,
@@ -43,7 +45,7 @@ pub const PISTOL: Weapon = Weapon {
         recover: 10,
     },
     spread: [300, 20],
-    rounds: [Some(BALL), None, None, None],
+    rounds: [Some(BALL), None, None, None, None],
     check: 50,
     settings: 1,
     ranges: 1,
@@ -86,6 +88,7 @@ pub const PUMP: Weapon = Weapon {
         holds: 3,
         rounds: 3,
         round: 0,
+        tracer: None,
         id: None,
     },
     loading: Loading::Shells { each: 15, pump: 24 },
@@ -102,6 +105,7 @@ pub const PUMP: Weapon = Weapon {
             kick: 120,
             ..BALL
         }),
+        None,
         None,
         None,
     ],

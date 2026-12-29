@@ -1,0 +1,18 @@
+{
+  "_": "After the SP-5: 16.2 grams, slower than sound from every barrel.",
+  "id": "9x39",
+  "name": "9x39 ball",
+  "description": "A pistol's quiet with a rifle's weight. It drops like a stone, so learn how far.",
+  "tags": ["ammo"],
+  "price": 190,
+  "calibre": "core:9x39",
+  "pellets": 1,
+  "damage": 58,
+  "penetration": 23,
+  "speed": 290,
+  "slows": 1.7,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 30
+}

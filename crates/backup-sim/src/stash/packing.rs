@@ -26,6 +26,8 @@ pub enum Refusal {
     Full,
     /// There are rounds of another kind in it.
     OtherRounds,
+    /// Every third round in it is a tracer, and what comes next is not there.
+    NotInTurn,
     /// What it needs is missing, such as what it would be on.
     NothingToBeOn,
     /// Something on it cannot be together with it, and has to come off first.
@@ -435,10 +437,11 @@ pub(super) mod tests {
             )],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
-        let magazine = |id: &str, of: &str| {
+        let magazine = |id: &str, of: &str| -> (String, Kind) {
             let rounds = Rounds::Magazine {
                 holds: 5,
                 of: of.into(),
+                tracer: None,
                 family: "magazine".into(),
                 empty: 50,
             };
@@ -449,7 +452,14 @@ pub(super) mod tests {
             };
             (id.into(), kind)
         };
-        let loose = |id: &str| {
+        let traced = |id: &str| -> (String, Kind) {
+            let (id, mut kind) = magazine(id, "ball");
+            if let Some(Rounds::Magazine { tracer, .. }) = &mut kind.rounds {
+                *tracer = Some("tracer".into());
+            }
+            (id, kind)
+        };
+        let loose = |id: &str| -> (String, Kind) {
             let kind = Kind {
                 rounds: Some(Rounds::Loose { most: 8 }),
                 price: 80,
@@ -474,8 +484,17 @@ pub(super) mod tests {
             ("irons".into(), kind(Size::new(2, 1), None, None, None)),
             magazine("magazine", "ball"),
             magazine("magazine of slugs", "slug"),
+            magazine("magazine of tracers", "tracer"),
+            traced("magazine of both"),
             loose("ball"),
             loose("slug"),
+            (
+                "tracer".into(),
+                Kind {
+                    price: 160,
+                    ..loose("tracer").1
+                },
+            ),
             (
                 "bag".into(),
                 kind(

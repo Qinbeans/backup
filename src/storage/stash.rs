@@ -698,6 +698,9 @@ fn magazine(item: &Item) -> Result<Option<Magazine>> {
     };
     Ok(Some(Magazine {
         rounds: item.count.min(u8::MAX.into()) as u8,
+        tracer: placeholders::tracer(&item.kind)
+            .map(|tracer| pack::number("ammo", tracer))
+            .transpose()?,
         ..pack::Magazine::load(id)?.rules(round)?
     }))
 }

@@ -243,12 +243,13 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
+                        let tracer = self.kind.attack.traces(self.fired);
                         self.fired += 1;
                         self.since_shot = 0;
                         if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
-                        return self.shoot(around, whom, &mut rng, events);
+                        return self.shoot(around, whom, tracer, &mut rng, events);
                     }
                 } else if self.since >= self.kind.attack.wind_up {
                     events.push(did(Did::Swung));
@@ -357,9 +358,15 @@ impl Enemy {
         &self,
         around: &mut Around,
         whom: &Whom,
+        tracer: Option<u8>,
         rng: &mut Rng,
         events: &mut Events,
     ) -> Option<Blow> {
+        let trace = |events: &mut Events, from, to| {
+            if let Some(round) = tracer {
+                events.push(Event::Traced { round, from, to });
+            }
+        };
         let from = self.muzzle();
         let to = whom.chest - from;
         let mut chance = self.good(to.length(), whom);
@@ -369,6 +376,7 @@ impl Enemy {
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             let is_caught = (around.friends).is_in_the_way(self, whom, from, to);
+            trace(events, from, whom.chest);
             if is_caught {
                 return None;
             }
@@ -380,7 +388,8 @@ impl Enemy {
             ahead,
             near: 1.0,
         };
-        self.miss(around, whom, stray, rng, events);
+        let to = self.miss(around, whom, stray, rng, events);
+        trace(events, from, to);
         None
     }
 
@@ -416,7 +425,7 @@ impl Enemy {
         }
     }
 
-    /// A shot goes past the shoulder, or over the head.
+    /// A shot goes past the shoulder, or over the head. Returns where to.
     pub(super) fn miss(
         &self,
         around: &mut Around,
@@ -424,7 +433,7 @@ impl Enemy {
         stray: Stray,
         rng: &mut Rng,
         events: &mut Events,
-    ) {
+    ) -> Vec3 {
         let Stray { from, ahead, near } = stray;
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
@@ -442,6 +451,7 @@ impl Enemy {
         if !is_caught && hit.block.is_solid() {
             events.push(Event::Struck { hit });
         }
+        hit.at
     }
 
     /// Of a dead one it does not matter.

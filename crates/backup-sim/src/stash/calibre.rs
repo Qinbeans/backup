@@ -165,6 +165,7 @@ mod tests {
             rounds: Some(Rounds::Magazine {
                 holds: 5,
                 of: calibre.into(),
+                tracer: None,
                 family: "magazine".into(),
                 empty: 50,
             }),

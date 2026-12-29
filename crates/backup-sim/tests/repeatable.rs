@@ -19,6 +19,7 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
+    tracer: None,
     id: None,
 };
 
@@ -33,6 +34,7 @@ const BALL: Round = Round {
     noise: 36,
     muffled: false,
     slows: 1_300,
+    traces: [0; 2],
 };
 
 /// One that takes magazines, and one that takes shells.
@@ -55,7 +57,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        rounds: [Some(BALL), None, None, None],
+        rounds: [Some(BALL), None, None, None, None],
         check: 60,
         settings: 2,
         ranges: 1,
@@ -86,6 +88,7 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
+            tracer: None,
             id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },
@@ -96,6 +99,7 @@ fn loadout() -> Loadout {
                 pattern: [300; 2],
                 ..BALL
             }),
+            None,
             None,
             None,
             None,

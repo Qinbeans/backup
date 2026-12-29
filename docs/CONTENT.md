@@ -333,8 +333,13 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for four kinds. A magazine names the
-`calibres` of the rounds that go into it, one kind at a time.
+shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
+`calibres` of the rounds that go into it, one kind at a time, or ball with every third a tracer.
+
+A round is a tracer with `"tracer": {"lights": 15, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
+fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
+kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns. For an enemy,
+`"tracers": 3` in its `attack` makes one of three shots a tracer of the calibre of its gun.
 
 ```json
 {

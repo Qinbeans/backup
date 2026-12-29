@@ -597,6 +597,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),
             Refusal::Full => "It is full".into(),
+            Refusal::NotInTurn => "Every third round is a tracer: it takes both kinds".into(),
             Refusal::OtherRounds => "Other rounds are in it: unload it first".into(),
             Refusal::NothingToBeOn => "What it goes on is missing".into(),
             Refusal::NotTogether => "Something on it cannot be with that".into(),

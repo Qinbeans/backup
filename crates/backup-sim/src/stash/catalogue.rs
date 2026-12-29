@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{Terms, Worn};
+use crate::player::is_traced;
 
 /// Tiles across and down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +68,8 @@ pub enum Rounds {
         holds: u16,
         /// The kind of loose ones that is in it.
         of: String,
+        /// The kind of tracers that every third one is instead. See [`is_traced`].
+        tracer: Option<String>,
         /// The same for all kinds that are the same magazine, with other rounds in it.
         family: String,
         /// What it weighs with nothing in it, in grams.
@@ -80,6 +83,29 @@ impl Rounds {
             Self::Loose { most } => *most,
             Self::Magazine { holds, .. } => *holds,
         }
+    }
+
+    /// The kind of loose round at this place in a magazine, counted from 0 at the bottom.
+    pub fn at(&self, place: u16) -> Option<&str> {
+        match self {
+            Self::Loose { .. } => None,
+            Self::Magazine { of, tracer, .. } => {
+                let tracer = tracer.as_ref().filter(|_| is_traced(place));
+                Some(tracer.unwrap_or(of))
+            }
+        }
+    }
+
+    /// How many of each kind of loose round there are in a magazine with so many.
+    pub fn inside(&self, count: u16) -> Vec<(&str, u16)> {
+        let mut all: Vec<(&str, u16)> = Vec::new();
+        for kind in (0..count).filter_map(|place| self.at(place)) {
+            match all.iter_mut().find(|(known, _)| *known == kind) {
+                Some((_, many)) => *many += 1,
+                None => all.push((kind, 1)),
+            }
+        }
+        all
     }
 }
 
@@ -187,12 +213,13 @@ impl Catalogue {
         empty + full * u32::from(item.count) / u32::from(most.max(1))
     }
 
-    /// The kind that a magazine of this family is with these rounds in it.
-    pub(super) fn magazine(&self, wanted: &str, with: &str) -> Option<&str> {
+    /// The kind that a magazine of this family is with these rounds in it, and with these tracers among
+    /// them.
+    pub(super) fn magazine(&self, wanted: &str, with: &str, among: Option<&str>) -> Option<&str> {
         let mut kinds = self.0.iter();
         let found = kinds.find(|(_, kind)| {
-            matches!(&kind.rounds, Some(Rounds::Magazine { of, family, .. })
-                if family == wanted && of == with)
+            matches!(&kind.rounds, Some(Rounds::Magazine { of, tracer, family, .. })
+                if family == wanted && of == with && tracer.as_deref() == among)
         });
         found.map(|(id, _)| id.as_str())
     }

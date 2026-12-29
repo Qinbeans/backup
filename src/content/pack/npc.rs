@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks,
+    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks, Tracers,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -186,6 +186,8 @@ struct Attack {
     shots: u8,
     #[serde(default)]
     between_ms: u32,
+    /// One of so many of its shots is a tracer, for which its gun needs a calibre that has any.
+    tracers: Option<u8>,
     /// If it sprays fire.
     sprays: Option<Sprays>,
     /// If it runs people down as well.
@@ -204,6 +206,7 @@ impl Default for Attack {
             hits: None,
             shots: one(),
             between_ms: 0,
+            tracers: None,
             sprays: None,
             charges: None,
         }
@@ -665,6 +668,15 @@ impl Npc {
                 reloads,
             });
         }
+        let tracers = self.attack.tracers.map(|every| {
+            let mut rounds = gun.iter().flat_map(|gun| gun.rounds.iter().flatten());
+            let tracer = rounds.find(|round| round.traces != [0; 2]);
+            let round = tracer
+                .context("attack: there are no tracers for its gun")?
+                .kind;
+            anyhow::Ok(Tracers { round, every })
+        });
+        let tracers = tracers.transpose()?;
         let noise = round.map_or(0, |round| round.noise);
         Ok(Kind {
             faction: self.faction.map(|side| match side {
@@ -708,6 +720,7 @@ impl Npc {
                 between: steps(self.attack.between_ms),
                 noise,
                 is_muffled: round.is_some_and(|round| round.muffled),
+                tracers,
                 spray: self.attack.sprays.map(|sprays| Spray {
                     reach: sprays.reach,
                     lasts: steps(sprays.lasts_ms),

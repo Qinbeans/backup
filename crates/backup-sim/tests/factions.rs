@@ -56,6 +56,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
+            tracers: None,
             spray: None,
             charge: None,
         },

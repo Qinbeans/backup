@@ -160,9 +160,11 @@ fn magazine(to: &mut Vec<u8>, magazine: Magazine) {
         holds,
         rounds,
         round,
+        tracer,
         id,
     } = magazine;
     to.extend([kind, holds, rounds, round]);
+    number(to, tracer.map_or(0, |kind| u64::from(kind) + 1));
     number(to, id.map_or(0, |id| u64::from(id) + 1));
 }
 
@@ -171,6 +173,8 @@ fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
     if rounds > holds {
         return Err(Wrong::Broken("a magazine holds more than it can"));
     }
+    let tracer = from.number::<u64>()?.checked_sub(1);
+    let tracer = tracer.map(u8::try_from).transpose();
     let id = from.number::<u64>()?.checked_sub(1);
     let id = id.map(u32::try_from).transpose();
     Ok(Magazine {
@@ -178,6 +182,7 @@ fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
         holds,
         rounds,
         round,
+        tracer: tracer.map_err(|_| Wrong::Broken("a number is too large"))?,
         id: id.map_err(|_| Wrong::Broken("a number is too large"))?,
     })
 }

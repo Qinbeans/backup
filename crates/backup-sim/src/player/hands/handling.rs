@@ -183,7 +183,8 @@ impl Loaded {
             self.chambered = true;
             let under = self.under.get_mut(usize::from(magazine.rounds));
             let other = under.map_or(0, std::mem::take);
-            self.round = other.checked_sub(1).unwrap_or(magazine.round);
+            let own = magazine.round_at(magazine.rounds);
+            self.round = other.checked_sub(1).unwrap_or(own);
         }
     }
 
@@ -1540,6 +1541,26 @@ mod tests {
         assert_eq!(range.hands.shells(1), 2);
     }
 
+    /// Every third round from the bottom up is one, and with ten in it that is the ninth.
+    #[test]
+    fn tracers_come_out_of_a_magazine_in_their_turn() {
+        let magazine = Magazine {
+            holds: 10,
+            rounds: 10,
+            round: 0,
+            tracer: Some(3),
+            kind: 0,
+            id: None,
+        };
+        let mut loaded = Loaded::with(magazine);
+        let mut kinds = Vec::new();
+        while loaded.chambered {
+            kinds.push(loaded.round);
+            loaded.chamber();
+        }
+        assert_eq!(kinds, [0, 3, 0, 0, 3, 0, 0, 3, 0, 0]);
+    }
+
     /// The same gun with another tube under it.
     fn holding(holds: u8) -> Weapon {
         Weapon {
@@ -1616,6 +1637,7 @@ mod tests {
                 holds: 0,
                 rounds: 0,
                 round: 7,
+                tracer: None,
                 id: None,
             },
             aim_steps: 0,

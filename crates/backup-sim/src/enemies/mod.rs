@@ -22,7 +22,7 @@ pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
-pub use kind::{Attack, Kind};
+pub use kind::{Attack, Kind, Tracers};
 pub use spray::Spray;
 pub use stalking::{Role, Stalks, Trail};
 

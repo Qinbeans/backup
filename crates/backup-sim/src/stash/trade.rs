@@ -45,13 +45,14 @@ impl Catalogue {
                 None => kind.price,
             },
             Some(Rounds::Loose { most }) => share(kind.price, item.count, *most),
-            Some(Rounds::Magazine { of, .. }) => {
-                let loose = self.kind(&self.new_item(of));
-                let rounds = loose.map_or(0, |loose| {
+            Some(rounds @ Rounds::Magazine { .. }) => {
+                let worth = |(of, count): (&str, u16)| {
+                    let loose = self.kind(&self.new_item(of))?;
                     let most = loose.rounds.as_ref().map_or(1, Rounds::most);
-                    share(loose.price, item.count, most)
-                });
-                kind.price.saturating_add(rounds)
+                    Some(share(loose.price, count, most))
+                };
+                let inside = rounds.inside(item.count).into_iter().filter_map(worth);
+                inside.fold(kind.price, u32::saturating_add)
             }
         }
     }

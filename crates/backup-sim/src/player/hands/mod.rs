@@ -19,7 +19,7 @@ use crate::wire::wire;
 use striking::Strength;
 
 pub use handling::{Doing, SETTLES, Stage};
-pub use magazines::{Fullness, Magazine, Magazines};
+pub use magazines::{Fullness, Magazine, Magazines, is_traced};
 pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
 pub use weapon::{Again, Fold, HEARD, Loading, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon};
@@ -536,6 +536,7 @@ impl Hands {
         let loaded = loaded.iter().zip(ranged).flat_map(|(loaded, ranged)| {
             let is = [loaded.chambered, loaded.spent].map(u32::from);
             let magazine = loaded.magazine.map_or(0, Magazine::number);
+            let traced = loaded.magazine.map_or(0, Magazine::traced);
             let [a, b, c, d, e, f, g, h] = loaded.under;
             [
                 is[0],
@@ -543,6 +544,7 @@ impl Hands {
                 u32::from(loaded.turned) | u32::from(loaded.flipped) << 8,
                 u32::from(loaded.set) | u32::from(*ranged) << 8,
                 magazine,
+                traced,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
                 u32::from_le_bytes([a, b, c, d]),

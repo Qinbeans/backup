@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::{Character, Record, Stat, Stats};
+use backup_sim::player::is_traced;
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash};
 use serde::{Deserialize, Serialize};
 
@@ -170,7 +171,13 @@ impl Contents {
             Some(Loads::Rounds(round)) => more(round, count.into()),
             Some(Loads::Magazine(family, round)) => {
                 more(family, 1);
-                more(round, count.into());
+                let traced = placeholders::tracer(kind).map(|tracer| {
+                    let places = (0..count).filter(|place| is_traced(*place));
+                    (tracer, places.count() as u64)
+                });
+                let (tracer, many) = traced.unwrap_or((round, 0));
+                more(tracer, many);
+                more(round, u64::from(count) - many);
             }
         }
     }
