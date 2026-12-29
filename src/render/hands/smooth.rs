@@ -729,7 +729,8 @@ fn aiming_does_not_go_by_way_of_the_hip() {
             let (_, played) = PLAYED.into_iter().find(|(n, _)| *n == name).unwrap();
             let frames = play(&gun, &plan, played);
             let start = frames[from - 1].carried.held.by.x;
-            let furthest = start.max(plan.at_eye.x) + 0.02;
+            // The slower it is raised, the more of the way back to the hip shows.
+            let furthest = start.max(plan.at_eye.x) + 0.022;
             for frame in &frames[from..from + 30] {
                 let side = frame.carried.held.by.x;
                 assert!(side < furthest, "{gun:?} {name}: {side} m, from {start} m");

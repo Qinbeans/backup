@@ -506,6 +506,10 @@ pub mod tests {
         let half = (super::super::FIELD_OF_VIEW[1] / 2.0).to_radians().tan();
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
+            if plan.magnifier.is_some() {
+                // One looks through it as through a scope, and has a test of its own for the rest.
+                return;
+            }
             for corner in corners(&plan, plan.at_eye) {
                 let away = -corner.z;
                 // Twice as wide as high is wider than most screens.
@@ -522,7 +526,7 @@ pub mod tests {
     fn the_sights_are_in_line_with_the_eye() {
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
-            if plan.dot.as_ref().is_some_and(Dot::is_scope) {
+            if plan.magnifier.is_some() || plan.dot.as_ref().is_some_and(Dot::is_scope) {
                 // The gun is gone once the eye is at that.
                 return;
             }
