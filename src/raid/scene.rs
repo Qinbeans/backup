@@ -1797,7 +1797,7 @@ impl Playing {
             // Where they want to look: their breath would only make the number restless.
             let is_seen = settings.show_compass && !is_open && !is_over;
             let yaw = is_seen.then_some(self.aim.yaw);
-            self.compass.show(yaw, boxes, width);
+            self.compass.show(yaw, settings.compass_panel, boxes, width);
         }
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);

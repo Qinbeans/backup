@@ -1,7 +1,7 @@
 //! Playing a raid on this machine: input goes to the rules, and what they answer is shown.
 
 mod clock;
-mod compass;
+pub mod compass;
 mod effects;
 mod figure;
 mod floor;

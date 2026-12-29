@@ -416,6 +416,8 @@ degrees and a number every 30, and under it the heading from 000 to 359. North i
 everybody in a raid, so "contact at 240" means the same to all of you. North is also at the top of the map of the
 region. It shows nothing else: no friends, enemies, shots, loot or ways out. It is away in the inventory, in menus
 and once you are dead, and **Compass**, under Settings and Interface, turns it off.
+**Compass panel**, below that, says how solid the dark panel behind it is, from none to all of it. With less than
+usual the strip gets shadows instead, so that it can still be read before a bright sky.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |

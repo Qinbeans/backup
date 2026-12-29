@@ -30,14 +30,17 @@ const GAP: f32 = 1.0;
 const PLAIN: Color = Color::rgb(222, 226, 204);
 const NORTH: Color = Color::rgb(255, 176, 72);
 /// What is behind it, so that it can be read before a bright sky.
-const BEHIND: [u8; 3] = [8, 11, 10];
-const DARK: u8 = 165;
+const BEHIND: Color = Color::rgb(8, 11, 10);
+/// How solid that usually is, from 0 to 1.
+pub const PANEL: f32 = 0.65;
+/// Where everything has a shadow, for when there is less behind it than that.
+const SHADOW: f32 = 1.0;
 /// Towards its ends it fades: from so far away from the middle on there is so much left of it.
 const FADES: [(f32, f32); 3] = [(0.0, 1.0), (40.0, 0.7), (54.0, 0.4)];
 
-/// The most rectangles it needs: what is behind it, the marks, the pointer, the heading, and what
-/// is written over the marks.
-const MOST: usize = 2 * FADES.len() + 7 + 2 + 3 * digits::MOST + 4 * 3 * digits::MOST;
+/// The most rectangles it needs: what is behind it, and twice, as there are shadows, the marks, the
+/// pointer, the heading, and what is written over the marks.
+const MOST: usize = 2 * FADES.len() + 2 * (7 + 2 + 3 * digits::MOST + 4 * 3 * digits::MOST);
 
 /// The heading as it is written, from 0 to 359.
 fn heading(yaw: f32) -> u16 {
@@ -132,6 +135,13 @@ struct Look {
     gone: i32,
     heading: u16,
     middle: f32,
+    /// How solid the panel behind it is, from 0 to 1.
+    panel: f32,
+}
+
+/// How strong the shadows are. Before the usual panel nobody needs them.
+fn shadows(panel: f32) -> f32 {
+    (1.0 - panel / PANEL).clamp(0.0, 1.0)
 }
 
 #[derive(Default)]
@@ -144,12 +154,13 @@ impl Compass {
     /// How many boxes it needs.
     pub const MOST: usize = MOST;
 
-    /// Show where somebody looks in a picture this wide, or nothing.
-    pub fn show(&mut self, yaw: Option<f32>, boxes: &mut Boxes, width: f32) {
+    /// Show where somebody looks in a picture this wide, or nothing, before a panel this solid.
+    pub fn show(&mut self, yaw: Option<f32>, panel: f32, boxes: &mut Boxes, width: f32) {
         let look = yaw.map(|yaw| Look {
             gone: gone(yaw),
             heading: heading(yaw),
             middle: (width / 2.0).floor(),
+            panel,
         });
         if self.shown == look {
             return;
@@ -163,16 +174,29 @@ impl Compass {
 }
 
 fn draw(look: Look, boxes: &mut Boxes) {
-    let middle = look.middle;
-    behind(middle, boxes);
+    if look.panel > 0.0 {
+        behind(look.middle, look.panel, boxes);
+    }
+    let shadows = shadows(look.panel);
+    if shadows > 0.0 {
+        write_all(look, Some(faded(BEHIND, shadows)), boxes);
+    }
+    write_all(look, None, boxes);
+}
+
+/// The marks, what is over them, the pointer and the heading, or the `shadow` of all that.
+fn write_all(look: Look, shadow: Option<Color>, boxes: &mut Boxes) {
+    let away = if shadow.is_some() { SHADOW } else { 0.0 };
+    let middle = look.middle + away;
+    let paint = |color: Color| shadow.unwrap_or(color);
     for mark in marks(look.gone) {
         let much = left_of(mark.at);
         let color = if mark.degrees == 0 { NORTH } else { PLAIN };
-        let color = faded(color, much);
+        let color = faded(paint(color), much);
         let x = middle + mark.at;
         let line = Area {
             x,
-            y: LINES,
+            y: LINES + away,
             wide: 1.0,
             high: if mark.degrees % 90 == 0 { 3.0 } else { 2.0 },
         };
@@ -180,7 +204,7 @@ fn draw(look: Look, boxes: &mut Boxes) {
         let Some(sign) = mark.sign else {
             continue;
         };
-        let at = (x - (sign.wide() / 2.0).floor(), SIGNS);
+        let at = (x - (sign.wide() / 2.0).floor(), SIGNS + away);
         match sign {
             Sign::Letter(letter) => write(letter, at, color, boxes),
             Sign::Number(number) if number < 100 => {
@@ -192,22 +216,20 @@ fn draw(look: Look, boxes: &mut Boxes) {
     for (down, half) in [(0.0, 0.0), (1.0, 1.0)] {
         let area = Area {
             x: middle - half,
-            y: POINTER + down,
+            y: POINTER + down + away,
             wide: 1.0 + 2.0 * half,
             high: 1.0,
         };
-        boxes.fill(area, PLAIN);
+        boxes.fill(area, paint(PLAIN));
     }
-    let at = (middle - (long(3) / 2.0).floor(), NUMBER);
-    count(&hundreds(look.heading), at, PLAIN, boxes);
+    let at = (middle - (long(3) / 2.0).floor(), NUMBER + away);
+    count(&hundreds(look.heading), at, paint(PLAIN), boxes);
 }
 
 /// The dark behind the strip, less of it towards the ends, and behind the heading.
-fn behind(middle: f32, boxes: &mut Boxes) {
-    let [r, g, b] = BEHIND;
+fn behind(middle: f32, panel: f32, boxes: &mut Boxes) {
     let mut fill = |x, y, wide, high, much: f32| {
-        let color = Color::new(r, g, b, (f32::from(DARK) * much) as u8);
-        boxes.fill(Area { x, y, wide, high }, color);
+        boxes.fill(Area { x, y, wide, high }, faded(BEHIND, panel * much));
     };
     let high = POINTER + 1.0 - TOP;
     let ends = FADES.iter().skip(1).map(|(from, _)| *from);
@@ -348,6 +370,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn there_are_shadows_where_the_panel_is_missing() {
+        assert_eq!([0.0, PANEL, 1.0].map(shadows), [1.0, 0.0, 0.0]);
+        assert!(shadows(0.3) > 0.5);
+    }
+
     /// Between the outline of the body and the words on the right, on the narrowest picture too, and
     /// above the glass of a scope.
     #[test]
@@ -357,8 +385,9 @@ mod tests {
         const GLASS: f32 = 120.0 * (1.0 - crate::render::hands::scope::RADIUS);
         const {
             assert!(MIDDLE - REACH > 9.0 + 24.0);
-            assert!(MIDDLE + REACH + 1.0 < WORDS);
+            assert!(MIDDLE + REACH + 1.0 + SHADOW < WORDS);
             assert!(BOTTOM <= GLASS);
+            assert!(NUMBER + LETTER + SHADOW <= BOTTOM);
         }
     }
 }

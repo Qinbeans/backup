@@ -12,6 +12,7 @@ pub enum Setting {
     FrameLimit,
     Fps,
     Compass,
+    CompassPanel,
     FieldOfView,
     Sensitivity,
     Wobble,
@@ -71,12 +72,13 @@ impl Setting {
         Self::Aiming,
         Self::Leaning,
     ];
-    pub const SHOWN: [Self; 5] = [
+    pub const SHOWN: [Self; 6] = [
         Self::Borderless,
         Self::Monitor,
         Self::FrameLimit,
         Self::Fps,
         Self::Compass,
+        Self::CompassPanel,
     ];
     pub const HEARD: [Self; 3] = [Self::Master, Self::Music, Self::Sfx];
 
@@ -87,6 +89,7 @@ impl Setting {
             Self::FrameLimit => "FPS limit",
             Self::Fps => "Show FPS",
             Self::Compass => "Compass",
+            Self::CompassPanel => "Compass panel",
             Self::FieldOfView => "Field of view",
             Self::Sensitivity => "Mouse speed",
             Self::Wobble => "Wobble",
@@ -116,6 +119,7 @@ impl Setting {
             Self::Fps => "off".into(),
             Self::Compass if settings.show_compass => "on".into(),
             Self::Compass => "off".into(),
+            Self::CompassPanel => percent(settings.compass_panel),
             Self::FieldOfView => format!("{:.0}", settings.field_of_view),
             Self::Sensitivity => format!("{:.2}", settings.sensitivity),
             Self::Wobble if settings.wobble == 0.0 => "off".into(),
@@ -130,6 +134,11 @@ impl Setting {
             Self::Music => percent(settings.music),
             Self::Sfx => percent(settings.sfx),
         }
+    }
+
+    /// Whether it changes nothing now, as what it is about is off.
+    pub fn is_idle(self, settings: &Settings) -> bool {
+        self == Self::CompassPanel && !settings.show_compass
     }
 
     /// One step up or down. Going too far is put right by [`Settings::sound`].
@@ -160,6 +169,7 @@ impl Setting {
             }
             Self::Fps => settings.show_fps = !settings.show_fps,
             Self::Compass => settings.show_compass = !settings.show_compass,
+            Self::CompassPanel => settings.compass_panel = step(settings.compass_panel, 0.05),
             Self::FieldOfView => settings.field_of_view = step(settings.field_of_view, 5.0),
             Self::Sensitivity => settings.sensitivity = step(settings.sensitivity, 0.01),
             Self::Wobble => settings.wobble = step(settings.wobble, 0.5),
@@ -198,6 +208,23 @@ impl Setting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_panel_of_the_compass_goes_from_nothing_to_solid() {
+        let panel = Setting::CompassPanel;
+        let mut settings = Settings::default();
+        assert_eq!(panel.value(&settings), "65%");
+        for (up, end) in [(true, "100%"), (false, "off")] {
+            for _ in 0..30 {
+                panel.adjust(&mut settings, up);
+                settings = settings.sound();
+            }
+            assert_eq!(panel.value(&settings), end);
+        }
+        assert!(!panel.is_idle(&settings));
+        settings.show_compass = false;
+        assert!(panel.is_idle(&settings) && !Setting::Compass.is_idle(&settings));
+    }
 
     #[test]
     fn every_setting_goes_both_ways_and_stops_at_its_ends() {
