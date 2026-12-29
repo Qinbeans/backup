@@ -309,16 +309,83 @@ mod tests {
     use std::fs;
 
     use backup_sim::level::rooms::test_room;
-    use backup_sim::protocol::{Command, Commands};
-    use backup_sim::raid::Raid;
+    use backup_sim::protocol::{Command, Commands, Event};
+    use backup_sim::raid::{Flight, Raid, ZERO};
     use backup_sim::stash::{Grid, Place, Stash};
+    use backup_sim::utils::angle::Turn;
+    use backup_sim::utils::vec3::Vec3;
 
+    use super::super::lane;
     use super::*;
 
     fn commands(command: Command) -> Commands {
         let mut all = Commands::default();
         all[0] = Some(command);
         all
+    }
+
+    fn guns() -> Vec<&'static str> {
+        let names = pack::names("weapons").unwrap();
+        let guns = names
+            .iter()
+            .filter_map(|name| placeholders::kind(name).ok());
+        let guns: Vec<_> = guns.filter(|kind| placeholders::is_gun(kind)).collect();
+        assert!(guns.len() > 5);
+        guns
+    }
+
+    /// On its way to the furthest target the slowest round rises the most.
+    #[test]
+    fn no_round_meets_the_ceiling_on_its_way_to_the_end() {
+        let range = pack::Range::load().unwrap();
+        let level = lane::level(&range.boards, &range.rails());
+        let eye = level.spawn + Vec3::new(0.0, 1.62, 0.0);
+        let far = 300.0;
+        let mut worst = (0.0, None);
+        for kind in guns() {
+            let mut rack = Rack::new(with_gun(kind), Stats::default()).unwrap();
+            for (round, name) in rack.choices(0) {
+                rack.choose(0, round).unwrap();
+                let shot = rack.armed[0].as_ref().unwrap().weapon.round(round);
+                let flight = Flight {
+                    speed: shot.speed,
+                    slows: shot.slows,
+                };
+                // At the chest of somebody down there.
+                let up = (lane::GROUND + 1.3 - eye.y - flight.above_line(ZERO, far)) / far;
+                for away in 1..300u16 {
+                    let away = f32::from(away);
+                    // One that strays goes further up.
+                    let strays = away * 0.003;
+                    let high = up * away + flight.above_line(ZERO, away) + strays;
+                    let at = eye + Vec3::new(away, high, 0.0);
+                    assert!(!level.block_at(at).is_solid(), "{kind}, {name}: {away}");
+                }
+                if up > worst.0 {
+                    worst = (up, Some(rack.loadout().unwrap()));
+                }
+            }
+        }
+        // And that one for real, by the rules.
+        let (up, loadout) = worst;
+        let loadout = loadout.unwrap();
+        let mut raid = Raid::new(level, 1, &loadout);
+        let mut landed = Vec::new();
+        for step in 0..400u32 {
+            let command = Command {
+                yaw: Turn::from_degrees(90.0),
+                pitch: Turn::from_degrees(up.atan().to_degrees()),
+                aiming: true,
+                fire: step == 120,
+                ..Command::default()
+            };
+            for told in raid.step_all(&commands(command)) {
+                if let Event::Struck { hit } = told.event {
+                    landed.push(hit.at.x - eye.x);
+                }
+            }
+        }
+        assert!(!landed.is_empty() && landed.iter().all(|far| *far > 285.0));
     }
 
     /// Somebody who has nothing but this gun, with what it comes with.
@@ -346,7 +413,7 @@ mod tests {
             let told = raid.step_all(&commands(command));
             fired += told
                 .iter()
-                .filter(|told| matches!(told.event, backup_sim::protocol::Event::Fired { .. }))
+                .filter(|told| matches!(told.event, Event::Fired { .. }))
                 .count() as u32;
             if let Some(change) = rack.refill(&raid.state().players[0u8].hands) {
                 raid.change(0, &change);
@@ -357,13 +424,7 @@ mod tests {
 
     #[test]
     fn rounds_never_run_out_and_every_kind_that_fits_can_be_had() {
-        let names = pack::names("weapons").unwrap();
-        let guns = names
-            .iter()
-            .filter_map(|name| placeholders::kind(name).ok());
-        let guns: Vec<_> = guns.filter(|kind| placeholders::is_gun(kind)).collect();
-        assert!(guns.len() > 5);
-        for kind in guns {
+        for kind in guns() {
             let copy = with_gun(kind);
             let mut rack = Rack::new(copy, Stats::default()).unwrap();
             let choices = rack.choices(0);

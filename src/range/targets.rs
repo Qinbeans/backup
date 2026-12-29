@@ -13,8 +13,6 @@ use crate::content::pack;
 
 /// Steps for which one is seen to flinch.
 const FLINCHES: u64 = 8;
-/// Whoever is faster than this runs, in metres a second.
-const RUNS: f32 = 2.0;
 
 struct Target {
     kind: Kind,
@@ -33,35 +31,28 @@ struct Target {
 pub struct Targets(Vec<Target>);
 
 impl Target {
-    /// Where it is now, how far across, and where it looks, in degrees.
-    fn stands(&self) -> (f32, f32) {
+    /// How far across it is now.
+    fn across(&self) -> f32 {
         let Some(pack::Moves { to, .. }) = self.moves else {
-            // At whoever shoots.
-            return (self.across, -90.0);
+            return self.across;
         };
         let way = to - self.across;
         let along = self.went % (2.0 * way.abs());
-        let goes = along < way.abs();
-        let along = if goes { along } else { 2.0 * way.abs() - along };
-        let is_right = goes == (way > 0.0);
-        let facing = if is_right { 180.0 } else { 0.0 };
-        (self.across + along * way.signum(), facing)
-    }
-
-    fn mood(&self) -> Mood {
-        match self.moves {
-            Some(moves) if moves.speed > RUNS => Mood::Hunting,
-            Some(_) => Mood::Roaming,
-            None => Mood::Standing,
-        }
+        let is_back = along >= way.abs();
+        let along = if is_back {
+            2.0 * way.abs() - along
+        } else {
+            along
+        };
+        self.across + along * way.signum()
     }
 
     /// A new one, that nobody has hit yet.
     fn enemy(&self) -> Enemy {
-        let (across, facing) = self.stands();
-        let at = lane::place(self.away, across);
-        let mut enemy = Enemy::new(self.kind, at, Turn::from_degrees(facing));
-        enemy.mood = self.mood();
+        let at = lane::place(self.away, self.across());
+        // It looks at whoever shoots.
+        let mut enemy = Enemy::new(self.kind, at, Turn::from_degrees(-90.0));
+        enemy.mood = Mood::Standing;
         enemy
     }
 }
@@ -120,23 +111,19 @@ impl Targets {
             if target.hit > 0 && now.step < target.hit + FLINCHES {
                 continue;
             }
-            if enemy.is_flinching() || enemy.mood != target.mood() {
+            if enemy.is_flinching() || enemy.mood != Mood::Standing {
                 // It goes on as before, with what is left of it.
                 let mut anew = target.enemy();
                 anew.health = enemy.health;
                 anew.injuries = enemy.injuries;
-                anew.steps = enemy.steps;
                 *enemy = anew;
             }
             let Some(pack::Moves { speed, .. }) = target.moves else {
                 continue;
             };
-            let far = speed * STEP;
-            target.went += far;
-            enemy.steps += far / target.kind.strides[usize::from(speed > RUNS)];
-            let (across, facing) = target.stands();
-            enemy.position = lane::place(target.away, across);
-            enemy.facing = Turn::from_degrees(facing);
+            // It stands on something that runs on a rail, and does not walk.
+            target.went += speed * STEP;
+            enemy.position = lane::place(target.away, target.across());
         }
         raid.show(&now);
     }
@@ -156,7 +143,11 @@ mod tests {
             weapons: [Some(Gun::new("weapons/mk4")), None],
             ..Kit::default()
         };
-        let mut raid = Raid::new(lane::level(&range.boards), 1, &kit.rules().unwrap());
+        let mut raid = Raid::new(
+            lane::level(&range.boards, &range.rails()),
+            1,
+            &kit.rules().unwrap(),
+        );
         let targets = Targets::new(&range, &Targets::cast(&range).unwrap()).unwrap();
         targets.set_up(&mut raid);
         (raid, targets, range)

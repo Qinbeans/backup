@@ -354,7 +354,11 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         range,
     } = packed;
     let (mut room, place, air) = match (&range, map) {
-        (Some(range), _) => (range::level(&range.boards), "range", range.air),
+        (Some(range), _) => (
+            range::level(&range.boards, &range.rails()),
+            "range",
+            range.air,
+        ),
         (None, Some(map)) => (map.build(seed)?, map.id, map.air),
         (None, None) => (test_room(seed), "test_room", Air::default()),
     };

@@ -8,7 +8,7 @@ use crate::config::paths;
 
 /// How far off a target can be, and how far to a side, in metres. The lane is no longer or wider.
 pub const LONG: f32 = 310.0;
-pub const WIDE: f32 = 10.0;
+pub const WIDE: f32 = 6.0;
 /// The fastest that one goes, in metres a second.
 const FAST: f32 = 6.0;
 /// More would not fit beside each other.
@@ -60,6 +60,12 @@ impl Range {
         let checked = range.check();
         checked.with_context(|| format!("{} is broken", path.display()))?;
         Ok(range)
+    }
+
+    /// How far away something goes from side to side.
+    pub fn rails(&self) -> Vec<f32> {
+        let moving = self.targets.iter().filter(|one| one.moves.is_some());
+        moving.map(|one| one.away).collect()
     }
 
     fn check(&self) -> Result<()> {

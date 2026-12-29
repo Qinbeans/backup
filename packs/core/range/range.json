@@ -1,34 +1,31 @@
 {
-  "_": "The range in the Workshop. boards: plain ones, so many metres away from where one stands and across from the middle, to the right. There is a sign for each. targets: those shaped like people, by their npc in npcs. moves: they go from across to there and back, speed is in metres a second. air is like that of a map.",
+  "_": "The range in the Workshop. boards: plain ones, so many metres away from where one stands and across from the middle, to the right. Each has a sign by a wall, by turns to the left and to the right. targets: those shaped like people, by their npc in npcs. moves: they go from across to there and back on a rail, speed is in metres a second. air is like that of a map.",
   "boards": [
-    {"away": 10, "across": -4},
-    {"away": 25, "across": -6},
-    {"away": 50, "across": -8},
-    {"away": 100, "across": -8},
-    {"away": 200, "across": -7},
-    {"away": 300, "across": 0}
+    {"away": 10, "across": -5},
+    {"away": 25, "across": 2.4},
+    {"away": 50, "across": -2},
+    {"away": 100, "across": 3.2},
+    {"away": 200, "across": -1},
+    {"away": 300, "across": 3.4}
   ],
   "targets": [
-    {"npc": "core:target_none", "away": 15, "across": 1.6},
-    {"npc": "core:target_iia", "away": 15, "across": 3.2},
-    {"npc": "core:target_iiia", "away": 15, "across": 4.8},
-    {"npc": "core:target_iii", "away": 15, "across": 6.4},
-    {"npc": "core:target_iii_plus", "away": 15, "across": 8.0},
-    {"npc": "core:target_iv", "away": 15, "across": 9.6},
-    {"npc": "core:target_iiia", "away": 50, "across": 1.5},
-    {"npc": "core:target_iv", "away": 100, "across": 0.6},
-    {"npc": "core:target_iii", "away": 200, "across": 3},
-    {"npc": "core:target_none", "away": 300, "across": 6},
-    {"npc": "core:target_none", "away": 20, "across": -5, "moves": {"to": -0.8, "speed": 1.4}},
-    {"npc": "core:target_iia", "away": 70, "across": -6, "moves": {"to": -0.8, "speed": 3}},
-    {"npc": "core:target_none", "away": 150, "across": -8, "moves": {"to": 8, "speed": 4.5}}
+    {"npc": "core:target_none", "away": 15, "across": -5.2},
+    {"npc": "core:target_iia", "away": 15, "across": -4.1},
+    {"npc": "core:target_iiia", "away": 15, "across": -3},
+    {"npc": "core:target_iii", "away": 15, "across": 3},
+    {"npc": "core:target_iii_plus", "away": 15, "across": 4.1},
+    {"npc": "core:target_iv", "away": 15, "across": 5.2},
+    {"npc": "core:target_iiia", "away": 50, "across": 2.6},
+    {"npc": "core:target_iv", "away": 100, "across": 1.6},
+    {"npc": "core:target_iii", "away": 200, "across": 1.4},
+    {"npc": "core:target_none", "away": 300, "across": -3.6},
+    {"npc": "core:target_none", "away": 20, "across": -5, "moves": {"to": 5, "speed": 1.4}},
+    {"npc": "core:target_iia", "away": 70, "across": 5, "moves": {"to": -5, "speed": 3}},
+    {"npc": "core:target_none", "away": 150, "across": -5, "moves": {"to": 5, "speed": 4.5}}
   ],
   "air": {
-    "light": [0.52, 0.53, 0.54],
-    "fog": {"color": [142, 150, 158], "from": 110, "to": 500},
-    "moon": {"color": [1.0, 0.95, 0.86], "from": [-0.6, 0.62, 0.35]},
-    "sky": {"top": [96, 114, 138], "stars": 0},
-    "wind": 0.35,
-    "thick": 0.05
+    "light": [0.3, 0.33, 0.31],
+    "fog": {"color": [9, 15, 11], "from": 250, "to": 500},
+    "thick": 0.25
   }
 }

@@ -530,12 +530,12 @@ A file in `recipes` for each thing that can be made at the workbench:
 `range/range.json` is what stands on the range. Distances are in metres, `away` from where one stands and `across` from the
 middle, to the right:
 
-- **`boards`** are plain ones, each with a sign that says how far away it is.
-- **`targets`** are shaped like people. `npc` is one of `npcs/target_*.json`, and `moves` makes it go from `across` to
+- **`boards`** are plain ones, each with a sign by a wall that says how far away it is, by turns to the left and to the right.
+- **`targets`** are shaped like people. `npc` is one of `npcs/target_*.json`, and `moves` makes it ride on a rail from `across` to
   `to` and back, at `speed` metres a second.
 - **`air`** is like that of a map.
 
-The lane is 310 metres long, and 10 wide to each side. **A target** is an npc that `extends` `core:target` and says what it `wears`. Its `name` is
+The lane is 310 metres long, and 6 wide to each side. **A target** is an npc that `extends` `core:target` and says what it `wears`. Its `name` is
 what is told of a hit, so it is short. It has as much health as a player, and never comes to a raid.
 
 ### Gloves

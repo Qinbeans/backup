@@ -2,7 +2,7 @@
   "_": "See extra_shelf.json for what everything means. range: opens the range in the Workshop.",
   "id": "range",
   "name": "Range",
-  "says": "Boards, plates and a rail, in a field nobody wants.",
+  "says": "Boards, plates and rails, in a tunnel nobody uses.",
   "place": 4,
   "level": 3,
   "needs": [

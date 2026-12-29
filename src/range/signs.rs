@@ -1,4 +1,4 @@
-//! How far away the boards are, in large numbers over them.
+//! How far away the boards are, in large numbers on plates by the walls.
 
 use anyhow::Result;
 use beam::{Camera3D, Manager, Mesh3D};
@@ -17,6 +17,8 @@ const PLATE: Shade = [40, 46, 44];
 /// would be too small to read.
 const VOXEL: f32 = 0.07;
 const GROWS: f32 = 0.002;
+/// Larger ones would hide those behind them.
+const LARGEST: f32 = 0.3;
 /// The size of a digit, and from one to the next.
 const HIGH: i32 = 5;
 const NEXT: i32 = 4;
@@ -56,19 +58,20 @@ impl Signs {
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
-        let one = |board: &Board| {
+        let one = |(i, board): (usize, &Board)| {
             let number = board.away.round() as u16;
             let name = format!("sign {number}");
-            let voxel = VOXEL + board.away * GROWS;
+            let voxel = (VOXEL + board.away * GROWS).min(LARGEST);
             let mesh = boxes::closed(&parts(number), voxel).upload()?;
-            let mut at = lane::over(board);
-            at.z -= wide(number) as f32 * voxel / 2.0;
+            let size = [wide(number), HIGH + 2].map(|n| n as f32 * voxel);
+            // By turns, so that one sees each of them past the others.
+            let at = lane::by_wall(board, i % 2 == 1, size);
             let mesh = Mesh3D::new(manager, &name, &name, mesh, vector(at));
             mesh.set_shader(&shader.shader);
             camera.add(&mesh);
             Ok(mesh)
         };
-        let all = boards.iter().map(one).collect::<Result<_>>()?;
+        let all = boards.iter().enumerate().map(one).collect::<Result<_>>()?;
         Ok(Self { _all: all })
     }
 }

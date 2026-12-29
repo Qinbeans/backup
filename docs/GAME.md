@@ -1019,14 +1019,17 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 
 ## The range
 
-Decided: a place to try out the guns one owns, in the Workshop, closed until it is built at the workbench. What is
+Decided: a place to try out the guns one owns, in the bunker that the menus show, reached from the Workshop and closed until it is built at the workbench. What is
 not owned cannot be tried, and nothing is for sale there.
 
 - **It works on a copy** of the stash. Nothing done there is saved: no rounds, wear, parts, experience or
   statistics. It is no raid, so closing the game there costs nothing. That it was built is all that is kept.
 - **Rounds are free**, and every kind that fits the gun can be chosen.
+- **It is a tunnel** more than 300 metres long and 13 wide, with the walls, pipes and lamps of the control booth. One shoots
+  from behind a bench of boards, or lying beside it, and a bank of sand at the far end is brightly lit. Every round of every gun
+  passes below the ceiling as far as that.
 - **The lane** has boards at 10, 25, 50, 100, 200 and 300 metres. At 15 metres stand six targets shaped like people: one
-  without armour, and one for each level. More stand up to 300 metres away, and three go from side to side.
+  without armour, and one for each level. More stand up to 300 metres away, and three ride from side to side on rails.
 - **They are hit by the rules of a raid**, with the health of a player, armour that wears, and weak parts. They never shoot back.
 - **What a hit did** is told in the corner, for the last four: the target, the distance, the part of the body, the
   damage, what the armour stopped and what it has left. Once one is down it says after how many shots and how long.
@@ -1060,7 +1063,7 @@ The one exception is **Range**, decided later: it is grey until it is built, and
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
 | Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
-| Range | A lane of its own | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
+| Range | A tunnel behind the booth | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
