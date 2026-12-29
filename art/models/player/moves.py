@@ -102,7 +102,7 @@ def held(b, raider):
 # A pack as high as the head: how it is turned and moved down the back of whoever lies on their belly, to leave room
 # for the head, and how it is pressed flat below whoever fell on it.
 PACK = "expedition_pack"
-SLIPS, FLAT = ((6, 0, 0), (0, -1.5, -15)), (0, 8, -9)
+SLIPS, FLAT = ((-5, 0, 0), (0, -2.5, -17)), (0, 8, -9)
 
 
 def lying(b, raider):
