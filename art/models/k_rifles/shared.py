@@ -119,13 +119,15 @@ def pipe(s, end, gas, sight, tube_from=FRONT + 8, rod=True):
     return s
 
 
-def short_pipe(s, end, block):
-    """Of the short ones: the front sight is on the block that takes the gas, right in front of the handguard."""
-    s.put(tube(3.3, (FRONT, end), BARREL), BLUED).put(tube(4.4, (FRONT, block), BARREL), BLUED).put(tube(4.2, (FRONT + 6, block + 2), GAS), BLUED)
+def short_pipe(s, end, block, thread=0):
+    """Of the short ones: the front sight is on the block that takes the gas, right in front of the handguard. The last `thread` of the barrel is thinner."""
+    s.put(tube(3.3, (FRONT, end - thread), BARREL), BLUED).put(tube(2.9, (end - thread, end), BARREL), BLUED).put(tube(4.4, (FRONT, block), BARREL), BLUED).put(tube(4.2, (FRONT + 6, block + 2), GAS), BLUED)
     s.put(box(4.6, (block, block + 9), (BARREL - 5, 99)) & (abs(X) + abs(Z - BARREL) < 8 + 9 * (Z > BARREL)), BLUED).put(tube(4.8, (block - 1, block + 9), GAS), BLUED)
     s.paint(box(5, (block + 1, block + 2), (BARREL - 6, 99)), BLUED_DARK).paint(cross(1.2, (-5, 5), block + 5, BARREL + 3), BLUED_EDGE)
     post(s, block + 5, 95)
     s.put(tube(1.5, (end - 3, end + 1), BARREL), 0).paint(tube(2.1, (end - 4, end - 3), BARREL), GROOVE)
+    if thread:
+        return s.paint(tube(4, (end - thread, end - 1), BARREL) & every(2, 1), STEEL_EDGE)
     return s.paint(tube(4, (end - 2, end), BARREL) & every(2, 1), BLUED_EDGE)
 
 

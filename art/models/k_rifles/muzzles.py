@@ -37,9 +37,10 @@ def k74u_booster():
 
 
 def k9_hider():
-    """Slotted, and what its silencer locks onto."""
+    """Slotted, and what its silencer locks onto. It goes over the bare end of the barrel up to the front sight."""
     s = Solid().put(ring(4.6, (198, 217)), BLUED).paint(ring(5, (199, 201)), BLUED_DARK)
-    s.put(ring(5.2, (205, 214)) & ~ring(2.6, (205, 214)) & turned(5, 0.34), 0)
+    slots = ring(5.2, (208, 215)) & turned(6, 0.4, 1 / 30)
+    s.put(slots & ~ring(2.6, (208, 215)), 0).paint(slots, GROOVE)
     return s, 217
 
 
@@ -53,6 +54,7 @@ def k9_can():
 OWN = [k47_slant, k74_brake, k74u_booster, k9_hider, k9_can]
 OVER = [k9_can]                                                                      # what goes over another
 UNDER = [k9_hider]
+STUB = 8                                                                             # so far does the barrel reach into it
 
 
 def made(make):
@@ -61,5 +63,6 @@ def made(make):
     at = (0, END, BARREL)
     points = {"silencer" if make in OVER else "muzzle": at, "exit": (0, end, BARREL)}
     if make in UNDER:
+        points["muzzle"] = (0, END + STUB, BARREL)
         points["silencer"] = at
     return s, points

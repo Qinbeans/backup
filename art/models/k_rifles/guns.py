@@ -92,7 +92,7 @@ def frame_stock():
 
 
 def k9_body():
-    return short_pipe(receiver(lambda s: leaf(sight_block(s), NOTCH)), 168, 158), points(168)
+    return short_pipe(receiver(lambda s: leaf(sight_block(s), NOTCH)), 176, 158, thread=7), points(176)
 
 
 # Deep behind, for the hand, then a step, and slimmer up to the gas block.
