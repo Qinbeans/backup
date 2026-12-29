@@ -1543,7 +1543,8 @@ impl Playing {
         if let Some(things) = self.search.as_mut().and_then(Search::on_the_floor) {
             self.floor.set(things, &self.lights, manager)?;
         }
-        self.floor.show(sight, self.script.is_some(), manager)
+        self.floor
+            .show(sight, &self.lights, self.script.is_some(), manager)
     }
 
     /// The fire of those that have any: a small one at the lance, or what they spray.
@@ -1613,11 +1614,12 @@ impl Playing {
             roll,
         };
         view::aim(&self.camera, head);
+        let air = self.air.at(self.raid.time());
+        self.lights.become_(&air);
         if let Some(sky) = &self.sky {
-            sky.follow(head.eye);
+            sky.show(head.eye, &air);
         }
-        self.stage
-            .set_air(self.air.with_daylight(self.lights.day(eye)));
+        self.stage.set_air(air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
         let look = self.stage.look();
         let picture = &self.stage.manager;
@@ -1869,7 +1871,7 @@ impl SceneBehavior for Playing {
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
-        self.stage.set_air(self.air);
+        self.stage.set_air(self.air.at(self.raid.time()));
         let id = match self.raid.live() {
             Some(live) => Some(live.begins().raid),
             None => self.report.as_mut().map(Report::began),
