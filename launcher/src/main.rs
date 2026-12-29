@@ -96,7 +96,7 @@ fn run() -> anyhow::Result<()> {
             let doors = Doors {
                 browser: Box::new(|address| Ok(open::that_detached(address)?)),
                 changed: Box::new(changed),
-                share: paths::share().ok(),
+                share: Box::new(|| paths::share().ok()),
             };
             let desk = Desk::new(config, folder, keep, doors);
             desk.open();

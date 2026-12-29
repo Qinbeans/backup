@@ -3,6 +3,7 @@
 pub mod character;
 pub mod file;
 pub mod keeping;
+pub mod moving;
 mod scopes;
 #[cfg(feature = "window")]
 pub mod settings;

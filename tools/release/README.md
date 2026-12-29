@@ -19,9 +19,9 @@ started, such as `--windowed`.
 
 | What | On Linux | On Windows |
 | --- | --- | --- |
-| What you own, and your character | `~/.local/share/backup/` | `%LOCALAPPDATA%\backup\` |
-| Settings | `~/.config/backup/` | `%APPDATA%\backup\` |
-| Logs and crash reports | `~/.local/state/backup/` | `%LOCALAPPDATA%\backup\` |
+| What you own, and your character | `~/.local/share/backup/` | `%LOCALAPPDATA%\Qinbeans\Backup\` |
+| Settings | `~/.config/backup/` | `%APPDATA%\Qinbeans\Backup\` |
+| Logs and crash reports | `~/.local/state/backup/` | `%LOCALAPPDATA%\Qinbeans\Backup\` |
 
 Delete `stash.json` and `character.json` to begin again. The logs stay on your computer. If the game crashes,
 the newest folder in `crashes` says why. Have a look at it before you send it to anybody: it names

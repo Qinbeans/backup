@@ -99,10 +99,11 @@ impl Launcher {
     fn open(folder: &Path, config: &Config) -> Self {
         let shown: Arc<Mutex<Vec<View>>> = Arc::default();
         let show = Arc::clone(&shown);
+        let share = folder.join("share");
         let doors = Doors {
             browser: Box::new(browser),
             changed: Box::new(move |view| show.lock().unwrap().push(view.clone())),
-            share: Some(folder.join("share")),
+            share: Box::new(move || Some(share.clone())),
         };
         let at = Folder::open(folder.join("launcher")).unwrap();
         let desk = Desk::new(config.clone(), at, Keep::Nowhere, doors);
@@ -272,7 +273,7 @@ fn a_newer_launcher_is_on_the_page_of_the_newest_release() {
             anyhow::bail!("there is none")
         }),
         changed: Box::new(|_| {}),
-        share: None,
+        share: Box::new(|| None),
     };
     let at = Folder::open(folder.0.join("launcher")).unwrap();
     let desk = Desk::new(config, at, Keep::Nowhere, doors);
