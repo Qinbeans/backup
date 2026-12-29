@@ -1,7 +1,7 @@
 {
   "id": "marshall_stock",
   "name": "Marshall stock",
-  "description": "Hollow plastic that slides in and out, and folds to the right. For guns that came with wood.",
+  "description": "Hollow plastic that slides in and out, and folds to the right. No more wood.",
   "price": 230,
   "tags": ["attachment"],
   "model": "marshall_stock.vox",

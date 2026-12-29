@@ -414,7 +414,8 @@ it comes with:
 - **Its model** is `ID.vox` with `ID.points.json` beside its magazine.json. The point `magazine` goes on the gun's point of that
   name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
   on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
-  there says how many layers more or fewer, and how large the drum is.
+  there says how many layers more or fewer, and how large the drum is. Those of the K guns come from their own
+  script, `art/models/k_rifles/make.py`, as they are bent too much for it.
 - **Its tiles** are `tile/tile.vox`, with a line in `art/models/rounds/make.py`.
 
 To add one: a line in both scripts, its folder, its id in the `magazines` of its guns, a line in

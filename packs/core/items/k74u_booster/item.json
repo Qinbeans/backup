@@ -1,7 +1,7 @@
 {
   "id": "k74u_booster",
   "name": "K74U booster",
-  "description": "Without it so short a gun would not load itself for long. It catches some of the flame too.",
+  "description": "Without it so short a gun would hardly load itself. It eats some flame too.",
   "price": 110,
   "tags": ["attachment"],
   "model": "k74u_booster.vox",

@@ -72,6 +72,7 @@
     "core:9x39", "core:9x39_armour_piercing", "core:7_62x39", "core:7_62x39_armour_piercing",
     "core:5_45x39", "core:5_45x39_armour_piercing", "core:8_6_blk_subsonic", "core:8_6_blk_copper",
     "core:k47", "core:k74", "core:k74u", "core:k9", "core:k47_magazine", "core:k74_magazine",
+    "core:k47_20_round_magazine", "core:k47_40_round_magazine", "core:k47_drum_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine",
     "core:k9_magazine", "core:k47_handguard", "core:k47_stock", "core:k47_grip", "core:k47_trigger", "core:k47_slant",
     "core:k74_handguard", "core:k74_stock", "core:k74_grip", "core:k74_brake", "core:k74u_handguard", "core:k74u_stock",
     "core:k74u_booster", "core:k9_handguard", "core:k9_stock", "core:k9_grip", "core:k9_trigger", "core:k9_hider",

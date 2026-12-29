@@ -127,10 +127,36 @@ def k9_magazine():
     return magazine(160, 11.8, 22, POLY, POLY_LIGHT, POLY_DARK, "step")
 
 
+class Wide(Solid):
+    """With room for what is wider than any gun."""
+    MORE = 8
+
+    def __init__(self, of):
+        self.v = np.pad(of.v, ((self.MORE, self.MORE), (0, 0), (0, 0)))
+
+    def cells(self):
+        cells, low = super().cells()
+        return cells, low - (self.MORE, 0, 0)
+
+
+def k47_drum_magazine(rounds=75, up=0):
+    """The upper end of the usual one, and below it a drum in which the rounds lie as in the gun: round from the front."""
+    s, low, half = magazine(78, 11.8, 16, BLUED, BLUED_EDGE, BLUED_DARK, "along", up=up), 36 + up, 29
+    s = Wide(s.put(box(8, (64, 89), (low + half - 7, 66 + up)), BLUED).paint(box(9, (64, 66), (low + half - 7, 66 + up)), BLUED_DARK))
+    x = np.arange(-len(s.v) / 2, len(s.v) / 2)[:, None, None] + 0.5
+    away, turn = np.hypot(x, Z - low), np.arctan2(Z - low, x)
+    disc = (away < half) & (Y > 63) & (Y < 90)
+    s.put(disc, BLUED).paint(disc & (away > half - 1.6) & (np.round(turn * 14 / np.pi) % 2 == 0) & (Y > 66) & (Y < 87), BLUED_DARK)
+    face = disc & ((Y < 65) | (Y > 88))
+    s.paint(face & (abs(np.sin(turn * 3)) < 0.14), BLUED_DARK).paint(face & ((away > half - 2) | (away < 4)), BLUED_EDGE)
+    # The key that winds its spring up, on the front.
+    return s.put((abs(x) < 1.5) & (Y > 89) & (Y < 92) & (abs(Z - low) < 8), STEEL_EDGE)
+
+
 # The other sizes of them, each by what it is one of and how many it holds. They are drawn higher, as the long ones end below everything else.
 UP = 40
 OTHER_SIZES = {
-    "k47_20_round_magazine": (k47_magazine, 20), "k47_40_round_magazine": (k47_magazine, 40),
+    "k47_20_round_magazine": (k47_magazine, 20), "k47_40_round_magazine": (k47_magazine, 40), "k47_drum_magazine": (k47_drum_magazine, 75),
     "k74_20_round_magazine": (k74_magazine, 20), "k74_45_round_magazine": (k74_magazine, 45)}
 
 ROUNDS = {

@@ -444,7 +444,7 @@ The first part in each place is what the gun comes with.
 ## K47, K74, K74U and K9 (rifles, roughly the AK-47, AK-74, AKS-74U and AK-9)
 
 Links are in [research/2026-12-28-new-guns.md](research/2026-12-28-new-guns.md). All four are made by `art/models/k_rifles/make.py` around one receiver.
-The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
+The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and the K9 only its own 20. The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
 
 | Place | Part | Fits | What it does | Weight | After |
 | --- | --- | --- | --- | --- | --- |
