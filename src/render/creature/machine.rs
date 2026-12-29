@@ -37,6 +37,7 @@ const SHINES: Shines = Shines {
     kind: Shine::Torch,
     light: [180, 158, 112],
     seen: 1.0,
+    infrared: false,
 };
 /// No player has this number, so its light stops at every one of them.
 const NOBODY: u8 = u8::MAX;

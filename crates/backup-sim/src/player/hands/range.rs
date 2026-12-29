@@ -124,6 +124,7 @@ pub const NOTHING: Command = Command {
     sprint: false,
     jump: false,
     light: false,
+    goggles: false,
     aiming: false,
     fire: false,
     mode: false,

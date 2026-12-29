@@ -49,6 +49,7 @@ fn bandit() -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 14.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 30,
@@ -317,6 +318,7 @@ fn two_bodies_are_never_in_one_place() {
     let mut raid = Raid::new(hall(), 1, &loadout(1));
     let kind = Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         ..bandit()
     };
@@ -607,6 +609,7 @@ fn a_wave_does_not_last_for_ever() {
     let hidden = Wave {
         who: vec![Kind {
             sees: 0.0,
+            sees_in_dark: false,
             hears: 0.0,
             ..bandit()
         }],
@@ -709,6 +712,7 @@ fn whoever_has_lost_the_player_makes_room_for_another() {
     level.spawn = Vec3::new(3.0, 0.5, 3.0);
     let hidden = Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         ..bandit()
     };
@@ -842,6 +846,7 @@ fn a_light_gives_one_away() {
         let far = raid.level().spawn - Vec3::new(0.0, 0.0, away);
         let short_sighted = Kind {
             sees: SEES,
+            sees_in_dark: false,
             ..bandit()
         };
         raid = raid.with_enemy_at(short_sighted, far, Turn::from_degrees(180.0));

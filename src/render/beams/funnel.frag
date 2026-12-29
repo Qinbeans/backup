@@ -35,5 +35,7 @@ void main() {
     much *= mix(LEAST_DUST, MOST_DUST, dust(at, 0.7));
     float steps = floor(much + 1.0 - from);
     if (steps <= 0.0) discard;
-    painted = vec4(color, min(steps * STEP, 0.5));
+    vec3 light = seenHere();
+    if (light == vec3(0.0)) discard;
+    painted = vec4(light, min(steps * STEP, 0.5));
 }

@@ -20,6 +20,7 @@ fn enemy(hits: Option<u8>) -> Kind {
     };
     let wide = [-0.25, 0.25];
     Kind {
+        sees_in_dark: false,
         faction: None,
         body: Body {
             half_width: 0.3,

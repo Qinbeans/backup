@@ -13,8 +13,9 @@ use super::friend::Shining;
 use super::hands::Beam;
 use super::shaders::{Look, WorldShader};
 use super::view::{Head, vector};
+use super::vision::{Sees, Vision};
 use super::voxel::boxes;
-use crate::content::pack::{Air, Shine};
+use crate::content::pack::{Air, Shine, Shines};
 use funnel::Funnel;
 use laser::Laser;
 
@@ -63,6 +64,7 @@ struct Picture<'a> {
     pixel: f32,
     time: f32,
     look: &'a Look,
+    vision: &'a Vision,
 }
 
 impl Pointer {
@@ -94,9 +96,9 @@ impl Pointer {
     }
 
     /// The line from where it is seen to start to where it ends, coming in the direction `way`.
-    fn show(&self, [start, met]: [Vec3; 2], way: Vec3, light: [u8; 3], picture: &Picture) {
+    fn show(&self, [start, met]: [Vec3; 2], way: Vec3, shines: &Shines, picture: &Picture) {
         self.dot.set_active(true);
-        self.laser.show([start, met], light, picture);
+        self.laser.show([start, met], shines, picture);
         let away = (met - picture.head.eye).length();
         // Through a scope it is as large on the picture as without.
         let size = DOT + WIDER * away * (picture.half[1] / USUAL).min(1.0);
@@ -104,7 +106,7 @@ impl Pointer {
         self.dot
             .set_position(vector(met - way * (size * 0.5 + 0.03)));
         self.dot.set_scale(vector(Vec3::new(size, size, size)));
-        let [r, g, b] = light;
+        let [r, g, b] = picture.vision.light(shines.light);
         self.dot.set_tint(Color::rgb(r, g, b));
     }
 }
@@ -159,7 +161,7 @@ impl Beams {
         (beams, others): (&[Beam], &[Shining]),
         head: Head,
         raid: &Raid,
-        look: &Look,
+        (look, vision): (&Look, &Vision),
         shader: &WorldShader,
         manager: &Manager,
     ) {
@@ -177,9 +179,21 @@ impl Beams {
             pixel: up * 2.0 / high as f32,
             time: self.time,
             look,
+            vision,
         };
+        // Only warmth is seen of them then, and they have none.
+        let is_seen =
+            |shines: &Shines| vision.sees != Sees::Heat && (vision.is_night() || !shines.infrared);
+        let others: Vec<Shining> = others
+            .iter()
+            .filter(|one| is_seen(&one.shines))
+            .copied()
+            .collect();
         let starts = |beam: &Beam| head.eye + head.turn(seen(beam.at, up / up_of_hands));
-        let of = |kind| beams.iter().find(|beam| beam.shines.kind == kind);
+        let of = |kind| {
+            let mut beams = beams.iter();
+            beams.find(|beam| beam.shines.kind == kind && is_seen(&beam.shines))
+        };
         match of(Shine::Torch) {
             Some(torch) => {
                 let light = torch.shines.light;
@@ -190,14 +204,15 @@ impl Beams {
                 // Towards the middle of its light on the walls.
                 let start = starts(torch);
                 let shines = (at + ahead * SET_TO - start).normalized();
-                self.funnel.show([start, shines], f32::MAX, light, &picture);
+                self.funnel
+                    .show([start, shines], f32::MAX, &torch.shines, &picture);
             }
             None => {
                 shader.torch(Vec3::ZERO, Vec3::ZERO, [0.0; 3]);
                 self.funnel.hide();
             }
         }
-        self.show_others(others, raid, shader, &picture);
+        self.show_others(&others, raid, shader, &picture);
         let laser = of(Shine::Laser);
         if laser.is_some() || !others.is_empty() {
             let clear = Look {
@@ -211,9 +226,8 @@ impl Beams {
         };
         let (from, way) = aimed(laser, head);
         let met = raid.first_met(self.me, from, way);
-        let light = laser.shines.light;
         self.pointer
-            .show([starts(laser), met], way, light, &picture);
+            .show([starts(laser), met], way, &laser.shines, &picture);
     }
 
     /// Only one torch of the others lights anything up, as each costs time for every pixel.
@@ -236,7 +250,7 @@ impl Beams {
                 let reach = (met - torch.at).length();
                 let beam = [torch.at, torch.ahead];
                 shader.other_torch(Some((beam, bright, reach)));
-                funnel.show(beam, reach + 0.5, light, picture);
+                funnel.show(beam, reach + 0.5, &torch.shines, picture);
             }
             None => {
                 shader.other_torch(None);
@@ -250,8 +264,7 @@ impl Beams {
                 continue;
             };
             let met = raid.first_met(laser.who, laser.at, laser.ahead);
-            let light = laser.shines.light;
-            pointer.show([laser.at, met], laser.ahead, light, picture);
+            pointer.show([laser.at, met], laser.ahead, &laser.shines, picture);
         }
     }
 }
@@ -282,11 +295,11 @@ mod tests {
     use super::*;
     use crate::content::cast::Cast;
     use crate::content::maps;
-    use crate::content::pack::Shines;
 
     fn laser(at: Vec3) -> Beam {
         Beam {
             shines: Shines {
+                infrared: false,
                 kind: Shine::Laser,
                 light: [0, 255, 0],
                 seen: 1.2,

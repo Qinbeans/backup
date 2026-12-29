@@ -7,6 +7,7 @@ mod eight_six;
 mod k_rifles;
 mod long_rifles;
 mod magazines;
+mod night;
 mod papers;
 mod places;
 mod quiet;
@@ -1407,6 +1408,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         dna::THINGS,
         eight_six::THINGS,
         long_rifles::THINGS,
+        night::THINGS,
         k_rifles::THINGS,
         rounds::THINGS,
         quiet::THINGS,
@@ -1815,6 +1817,11 @@ pub fn armour(kind: &str) -> Option<pack::Armour> {
         .model
         .filter(|folder| folder.starts_with("items/"))?;
     pack::Item::load(folder).ok()?.armour
+}
+
+/// What somebody sees in the dark with this before their eyes, by its folder, if it is for that.
+pub fn night(folder: &str) -> Option<pack::Night> {
+    pack::Item::load(folder).ok()?.night
 }
 
 /// What guns are loaded with, if that is what it is.

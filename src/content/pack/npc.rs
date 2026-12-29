@@ -808,6 +808,7 @@ impl Npc {
             flinches: self.flinches,
             staggers: self.staggers,
             sees: self.senses.sees,
+            sees_in_dark: self.worn()?.iter().any(|item| item.night.is_some()),
             hears: self.senses.hears,
             tracks: self.senses.tracks,
             startled: steps(self.senses.startled_ms),

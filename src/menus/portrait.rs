@@ -93,10 +93,11 @@ impl Portrait {
         }
         let Some(body) = &self.body else { return };
         let seconds = (time % BREATH * POSES).floor() / POSES;
-        let moved = body.moved(outfit.clip(), seconds);
+        let mut moved = body.moved(outfit.clip(), seconds);
+        outfit.turn_goggles(&body.shape, &mut moved, false);
         let feet = Vec3::new(0.0, -FEET, 0.0);
         let stance = body.stance(&moved, feet, Rotation::NONE);
-        body.show(&stance, &|_| Color::rgb(255, 255, 255), &|_| true);
+        body.show(&stance, &|_, _| Color::rgb(255, 255, 255), &|_| true);
         turning.aim(&self.camera, &self.shader, area, width);
         self.camera.set_active(true);
     }

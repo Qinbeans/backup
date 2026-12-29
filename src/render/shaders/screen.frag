@@ -1,4 +1,3 @@
-#version 330
 // The small picture over the finer one of the world, both brought down to 15-bit colour with the
 // PS1's own dither pattern.
 in vec2 fragTexCoord;
@@ -20,6 +19,15 @@ uniform float ringWide; // the same, and 0 is none
 uniform float lines;    // 1 if the ring has them on its sides
 uniform float triangle; // 1 if it has one at its bottom
 uniform float etched;   // 1 for black lines from the ring outwards
+
+// How the world is seen, see vision.glsl. What is written over it is left alone.
+uniform vec3 phosphor; // of what the world is drawn in; black if it has all its colours
+uniform float bloom;   // how much shines around what is bright
+uniform float veil;    // how much of it a light in the eyes takes
+uniform float blur;    // from 0, sharp, to 1
+uniform float bare;    // 1 if what is beside it is seen with the eye alone
+uniform float coarse;  // how many lines the picture of the thermal scope has; 0 is without it
+// The round part in which that is so is in tubes.glsl, which goes before this.
 
 out vec4 color;
 
@@ -76,6 +84,38 @@ ivec2 pixel(ivec2 size) {
     return clamp(ivec2(fragTexCoord * vec2(size)), ivec2(0), size - 1);
 }
 
+// The world in night vision or in a thermal scope: coarse, out of focus, or with halos around lights.
+vec3 through(ivec2 at, ivec2 size) {
+    vec3 seen = texelFetch(fine, at, 0).rgb;
+    vec2 here = (vec2(at) + 0.5) / vec2(size) * 2.0 - 1.0;
+    float inside = step(outwards(here * vec2(float(size.x) / float(size.y), 1.0)), 1.0);
+    if (bare > 0.0 && inside <= 0.0) return seen;
+    if (coarse > 0.0 && inside > 0.0) {
+        float cell = max(float(size.y) / coarse, 1.0);
+        ivec2 there = ivec2((floor(vec2(at) / cell) + 0.5) * cell);
+        seen = texelFetch(fine, clamp(there, ivec2(0), size - 1), 0).rgb;
+    }
+    if (bloom > 0.0 || blur > 0.0) {
+        float line = float(size.y) / 240.0;
+        float halo = 0.0, all = 0.0;
+        for (int i = 0; i < 20; i++) {
+            // Two rings, turned against each other.
+            float turn = float(i) * 2.39996;
+            float far = (i < 8 ? 3.5 : 9.0) * line;
+            ivec2 to = clamp(at + ivec2(round(vec2(cos(turn), sin(turn)) * far)), ivec2(0), size - 1);
+            vec3 there = texelFetch(fine, to, 0).rgb;
+            float much = max(there.r, max(there.g, there.b));
+            halo += smoothstep(0.86, 0.99, much) * (i < 8 ? 0.07 : 0.035);
+            all += much;
+        }
+        float much = max(seen.r, max(seen.g, seen.b));
+        much = mix(much, all / 20.0 * 0.55, blur * 0.92);
+        much += halo * bloom * (1.0 - much);
+        seen = phosphor * much;
+    }
+    return mix(seen, phosphor, veil * inside);
+}
+
 void main() {
     ivec2 size = textureSize(texture0, 0);
     // By the pixels of the pictures and not the window's, or the pattern is too fine.
@@ -83,8 +123,10 @@ void main() {
     vec4 near = texelFetch(texture0, at, 0);
     if (fineDrawn > 0.5 && near.a < 1.0) {
         // Its colours are multiplied by its alpha already.
-        at = pixel(textureSize(fine, 0));
-        near.rgb += texelFetch(fine, at, 0).rgb * (1.0 - near.a);
+        ivec2 lines = textureSize(fine, 0);
+        at = pixel(lines);
+        vec3 far = phosphor == vec3(0.0) ? texelFetch(fine, at, 0).rgb : through(at, lines);
+        near.rgb += far * (1.0 - near.a);
     }
     ivec3 full = ivec3(near.rgb * 255.0 + 0.5);
     ivec3 five = clamp(full + DITHER[(at.y & 3) * 4 + (at.x & 3)], 0, 255) >> 3;

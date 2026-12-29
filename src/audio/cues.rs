@@ -689,6 +689,7 @@ mod tests {
     fn hear_with(guns: [Gun; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let folders = guns.each_ref().map(|gun| gun.folder);
         let kit = Kit {
+            goggles: None,
             gloves: None,
             looks: Default::default(),
             weapons: guns.map(Some),
@@ -725,6 +726,7 @@ mod tests {
     }
 
     const NOTHING: Command = Command {
+        goggles: false,
         forward: 0,
         right: 0,
         yaw: backup_sim::utils::angle::Turn(0),

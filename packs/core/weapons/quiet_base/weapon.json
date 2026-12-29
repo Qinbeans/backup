@@ -14,7 +14,7 @@
     "scope": ["core:psst_scope"],
     "handguard": ["core:quiet_handguard", "core:quiet_rail_guard"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "needs": ["handguard"]

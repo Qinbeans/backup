@@ -38,6 +38,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         HitBox::new(limb, from, to)
     };
     Kind {
+        sees_in_dark: false,
         faction: Some(Faction::Solenya),
         body: Body {
             half_width: 0.3,

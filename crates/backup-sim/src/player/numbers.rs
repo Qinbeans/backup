@@ -14,6 +14,7 @@ impl Player {
             eyes,
             lifted,
             leaning,
+            goggles,
             // The rest is how they are.
             running: _,
             hands: _,
@@ -29,7 +30,7 @@ impl Player {
         ];
         let floats = floats.into_iter().chain(leaning.numbers());
         let floats = floats.flat_map(|f| f.to_bits().to_le_bytes());
-        floats.chain([u8::from(touching), u8::from(stands)])
+        floats.chain([touching, stands, goggles].map(u8::from))
     }
 
     pub(crate) fn how_it_is(&self) -> impl Iterator<Item = u8> + '_ {

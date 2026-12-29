@@ -44,6 +44,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 40.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 30,
@@ -176,6 +177,7 @@ const STILL: Command = Command {
     fold: false,
     strike: false,
     light: false,
+    goggles: false,
     weapon: 0,
 };
 const AIM: Command = Command {

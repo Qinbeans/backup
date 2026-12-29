@@ -516,7 +516,11 @@ fn sees(dot: &Dot) -> Vec<Number> {
         Some("ring") => "Does not zoom, ring on/off",
         _ => what,
     };
-    vec![number("Dot", dot.size()), number(what, value)]
+    let mut all = vec![number("Dot", dot.size()), number(what, value)];
+    if dot.thermal {
+        all.push(number("Shows", "what is warm"));
+    }
+    all
 }
 
 /// What a trigger that is pushed forward again does while it is held on semi.
@@ -559,6 +563,15 @@ fn plain(item: Item) -> Result<Details> {
             numbers.push(number("Mends", "ruined limbs"));
         }
     }
+    if let Some(night) = item.night {
+        let [r, ..] = night.phosphor;
+        let colour = if r < 128 { "green" } else { "white" };
+        numbers.extend([
+            number("Worn on", "combat helmet"),
+            number("Picture", colour),
+            number("Tubes", night.tubes.to_string()),
+        ]);
+    }
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
     }
@@ -580,6 +593,9 @@ fn plain(item: Item) -> Result<Details> {
             tone: Tone::Worse,
             ..number("Seen when on", seen)
         });
+        if shines.infrared {
+            numbers.push(number("Seen by", "night vision"));
+        }
     }
     if let Some(muzzle) = &item.muzzle {
         let calibre = muzzle.calibre()?;

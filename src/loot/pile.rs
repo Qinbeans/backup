@@ -280,6 +280,8 @@ mod tests {
             "raider_close",
             "raider_quiet",
             "raider_f",
+            "raider_owl",
+            "raider_owl_b",
             "rick",
             "sniper",
             "solenya_a",

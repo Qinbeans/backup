@@ -69,6 +69,9 @@ pub struct Player {
     pub injuries: Injuries,
     /// What they are doing about it.
     pub treating: Option<Treating>,
+    /// Whether they want what they have before the eyes to be down. The rules do not know if they
+    /// have any.
+    pub goggles: bool,
     pub stats: Stats,
     /// What everything they have with them weighs, in grams.
     pub(crate) grams: u32,
@@ -91,6 +94,7 @@ impl Player {
             health: Health::new(Health::PERSON, loadout.armour).with_plates(loadout.plates),
             injuries: Injuries::default(),
             treating: None,
+            goggles: false,
             stats: loadout.stats,
             grams: loadout.grams,
         }
@@ -122,4 +126,4 @@ impl Player {
     }
 }
 
-wire!(struct Player { position, velocity, rising, stands, walked, touching, eyes, lifted, leaning, running, hands, health, injuries, treating, stats, grams });
+wire!(struct Player { position, velocity, rising, stands, walked, touching, eyes, lifted, leaning, running, hands, health, injuries, treating, goggles, stats, grams });
