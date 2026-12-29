@@ -207,22 +207,25 @@ impl Parts {
     /// Where the places are seen, by their numbers.
     fn marks(&self) -> Vec<(u8, (f32, f32))> {
         let room = self.room();
-        let mut marks: Vec<(u8, (f32, f32))> = Vec::new();
-        for spot in &self.places {
-            let (mut x, seen_y) = self.turning.seen_at(spot.point, room, self.width);
+        let side = self.turning.seen_from(FIRST);
+        let mut before: Vec<(f32, f32)> = Vec::new();
+        let marks = self.places.iter().map(|spot| {
+            // Some are in the same place: then one is as little below or above it as there is room.
+            // That is told from the side, so that they stay at their parts when the gun is turned.
+            let (x, y) = side.seen_at(spot.point, room, self.width);
             let is_free = |y: f32| {
-                let mut others = marks.iter().map(|(_, at)| *at);
+                let mut others = before.iter();
                 !others.any(|(a, b)| (a - x).abs() < NEAR && (b - y).abs() < NEAR)
             };
-            // Some are in the same place: then one is as little below or above it as there is room.
             let mut steps = (0..).flat_map(|step| [step as f32 * NEAR, step as f32 * -NEAR]);
-            let step = steps.find(|step| is_free(seen_y + step));
-            let mut y = seen_y + step.unwrap_or_default();
-            x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
-            y = y.clamp(room.y + 5.0, room.y + room.high - 5.0);
-            marks.push((spot.at, (x, y)));
-        }
-        marks
+            let step = steps.find(|step| is_free(y + step)).unwrap_or_default();
+            before.push((x, y + step));
+            let (x, y) = self.turning.seen_at(spot.point, room, self.width);
+            let x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
+            let y = (y + step).clamp(room.y + 5.0, room.y + room.high - 5.0);
+            (spot.at, (x, y))
+        });
+        marks.collect()
     }
 
     /// The place that is meant by a point.

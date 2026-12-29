@@ -95,6 +95,16 @@ impl Turning {
         turning
     }
 
+    /// The same as it is seen from another side.
+    pub fn seen_from(&self, (yaw, pitch): (f32, f32)) -> Self {
+        let look = Look {
+            yaw,
+            pitch,
+            ..self.look
+        };
+        Self { look, ..*self }
+    }
+
     /// Go so close to what is that far above the middle, in metres, and leave it turned as it is.
     pub fn go_to(&mut self, closeness: f32, above: f32) {
         (self.goes.closeness, self.goes.aside) = (closeness, (0.0, above));

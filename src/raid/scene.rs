@@ -2296,6 +2296,8 @@ impl SceneBehavior for Playing {
         self.stage.screen.show(None);
         self.stage.see(Vision::default(), 0.0);
         self.stage.set_air(Air::default());
+        // The room behind the menus is drawn with the same shader.
+        self.stage.shader.clouds(None, Vec3::ZERO);
         if let Some(range) = &self.range {
             return on_range::closed(range);
         }

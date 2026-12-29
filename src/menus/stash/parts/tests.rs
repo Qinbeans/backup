@@ -429,3 +429,31 @@ fn another_part_is_compared_and_the_stash_stays_as_it_is() {
     assert!(changes.iter().all(|change| change.now != change.then));
     assert_eq!(locker.stash, before);
 }
+
+/// However a gun is turned, no point is further from its part than it is from the side.
+#[test]
+fn points_stay_at_their_parts_when_a_gun_is_turned() {
+    let locker = Locker::with_everything().unwrap();
+    let guns: Vec<_> = placeholders::weapons().collect();
+    for (gun, packed) in locker.stash.things() {
+        if !guns.contains(&packed.item.kind.as_str()) {
+            continue;
+        }
+        let mut parts = Parts::new(gun, WIDTH);
+        parts.look(&locker, &BTreeSet::new(), false);
+        let (closeness, _) = super::CLOSENESS;
+        let off = |parts: &Parts| -> Vec<f32> {
+            let marks = parts.marks().into_iter().zip(&parts.places);
+            let seen = |spot: &list::Spot| parts.turning.seen_at(spot.point, parts.room(), WIDTH);
+            marks.map(|((_, at), spot)| at.1 - seen(spot).1).collect()
+        };
+        let side = off(&parts);
+        for yaw in [-45.0, 0.0, 60.0, 180.0] {
+            parts.turning = Turning::from_afar((yaw, 0.0), closeness);
+            for (turned, from_side) in off(&parts).iter().zip(&side) {
+                let further = turned.abs() - from_side.abs();
+                assert!(further < 0.1, "{}, {yaw}: {turned}", packed.item.kind);
+            }
+        }
+    }
+}

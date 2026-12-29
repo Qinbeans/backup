@@ -46,6 +46,10 @@ const FIELDS: usize = 64;
 /// ahead.
 const FAR: f32 = 40.0;
 const SQUARES: usize = 4;
+/// So is somewhere near, if the way there is longer than this, in the measure of a field: below a rock
+/// face it may lead around half a mountain, and working it out in full again for each step that
+/// somebody takes up there is slow.
+const LONG_WAY: u32 = (60.0 / BLOCK_SIZE) as u32 * STRAIGHT;
 
 /// Where a kind of body can stand, and how it gets from there to somewhere else.
 #[derive(Clone, Debug)]
@@ -174,6 +178,12 @@ impl Paths {
         reached.or(near.first()).map(|(_, i)| *i)
     }
 
+    /// Whether the way from one place to another, `away` from it, is too long to work it out in full.
+    fn is_far(&mut self, away: f32, from: usize, to: usize) -> bool {
+        let regions = self.regions.as_mut();
+        away > FAR || regions.is_some_and(|regions| regions.far(from, to) > LONG_WAY)
+    }
+
     /// The ways to a place, which are only looked for if nobody went there lately.
     fn field(&mut self, goal: usize) -> &mut Field {
         self.asked += 1;
@@ -195,8 +205,9 @@ impl Paths {
     /// How far it is to walk from one place to another, in metres. In a large level that is only
     /// about right for whatever is far away.
     pub fn far(&mut self, level: &Level, from: Vec3, to: Vec3) -> Option<f32> {
-        let is_far = (to - from).length() > FAR;
+        let away = (to - from).length();
         let (from, to) = (self.nearest(level, from)?, self.nearest(level, to)?);
+        let is_far = self.is_far(away, from, to);
         let far = match self.regions.as_mut().filter(|_| is_far) {
             Some(regions) => regions.far(from, to),
             None => {
@@ -217,7 +228,8 @@ impl Paths {
         }
         let start = self.nearest(level, from)?;
         let mut goal = self.nearest(level, to)?;
-        if let Some(regions) = self.regions.as_mut().filter(|_| away > FAR) {
+        let is_far = self.is_far(away, start, goal);
+        if let Some(regions) = self.regions.as_mut().filter(|_| is_far) {
             goal = regions.ahead(start, goal, SQUARES).unwrap_or(goal);
         }
         self.field(goal);
