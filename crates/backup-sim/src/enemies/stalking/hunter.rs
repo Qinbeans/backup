@@ -1,7 +1,8 @@
 //! Somebody who roams the hills, alone or with another. They go by what they hear and by the
 //! footprints they find, and come from the side.
 
-use super::{Stalks, eye, flat};
+use super::elite::has_cover_beside;
+use super::{Role, Stalks, eye, flat};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
 use crate::enemies::{Enemy, Foe, Mood, Whom};
@@ -198,7 +199,7 @@ impl Enemy {
     }
 
     /// Go to a place from where one sees the player from the side, or to where they were.
-    fn go_beside(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
+    pub(super) fn go_beside(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
         self.stalk.shots = 0;
         let last = self.stalk.last;
         let from = flat(self.position - last).normalized();
@@ -206,7 +207,8 @@ impl Enemy {
         let own = if self.number % 2 == 0 { 1 } else { -1 };
         let [near, far] = BESIDE;
         let [least, most] = ASIDE;
-        let found = (0..THOUGHT).find_map(|i| {
+        let is_elite = (self.kind.stalks).is_some_and(|stalks| stalks.role == Role::Elite);
+        let mut places = (0..THOUGHT).filter_map(|i| {
             let turn = least + rng.below((most - least) as u32) as i32;
             let side = if i * 2 < THOUGHT { own } else { -own };
             let (sin, cos) = Turn::default().turned(turn * side).sin_cos();
@@ -221,6 +223,13 @@ impl Enemy {
                 around.level.is_seen(eye(at), eye(last)) && !self.is_someones(around, at, BEHIND);
             is_good.then_some(at)
         });
+        let first = places.next();
+        // The elite would rather have something near it to get behind.
+        let has_cover = |at: &Vec3| is_elite && has_cover_beside(around, *at, last);
+        let found = match first.filter(|at| !has_cover(at)) {
+            Some(open) if is_elite => places.find(has_cover).or(Some(open)),
+            _ => first,
+        };
         self.goal = found.unwrap_or(last);
         let away = (whom.position - self.position).length();
         // Quietly, once they are near.

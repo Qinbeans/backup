@@ -172,8 +172,8 @@ def venison():
 def pickles():
     """A large jar with a lid of tin. In front, against the glass, is a pickle that somebody has given arms
     and legs: four toothpicks. It has no face."""
-    brine, dill, skin = shades(136, 150, 88, 5), shades(72, 98, 40, 8), shades(66, 104, 30, 8)
-    wart, wood, tip = ink(104, 142, 52), shades(226, 200, 146, 8), ink(196, 160, 104)
+    brine, dill, skin = shades(88, 100, 50, 5), shades(58, 78, 32, 8), shades(44, 80, 22, 8)
+    wart, wood, tip = ink(76, 116, 40), shades(226, 200, 146, 8), ink(196, 160, 104)
     glass, shine, lid, rim = ink(150, 176, 160), ink(206, 222, 212), shades(150, 46, 34, 8), shades(120, 112, 92, 8)
     cells = np.zeros((36, 36, 44), int)
     across, deep = np.arange(36) + 0.5 - 18, np.arange(36) + 0.5 - 18
@@ -196,7 +196,7 @@ def pickles():
         (ay, az), (by, bz) = start, end
         for part in np.linspace(0, 1, 60):
             y, z = ay + (by - ay) * part, az + (bz - az) * part
-            for dy, dz in ((0, 0), (1, 0), (0, 1), (1, 1)) if part < 0.85 else ((0, 0),):
+            for dy, dz in np.ndindex(3, 3) if part < 0.85 else ((1, 1),):
                 at = int(y) + dy, int(z) + dz
                 front = int(18 + np.sqrt(max(0, 17.4 ** 2 - (at[0] - 17.5) ** 2)))
                 cells[max(front - 3, 0):min(front, 35) + 1, at[0], at[1]] = tip if part > 0.85 else pick(wood)
@@ -206,10 +206,10 @@ def pickles():
         if 3 <= z < 32 and abs(across[y]) < 13:
             column = np.flatnonzero(cells[:, y, z])
             cells[column[-1] - 1:column[-1] + 1, y, z] = brine[2]
-    stick((21, 21), (28, 27))
-    stick((14, 21), (7, 27))
-    stick((20, 11), (24, 3))
-    stick((15, 11), (11, 3))
+    stick((20, 21), (28, 27))
+    stick((13, 21), (5, 27))
+    stick((19, 11), (23, 3))
+    stick((14, 11), (10, 3))
     for y, z in np.ndindex(36, 44):
         bend = np.sin((z - 8) / 22 * np.pi) * 0.9
         if ((across[y] - bend) / 5.0) ** 2 + ((z + 0.5 - 19.5) / 11) ** 2 < 1:

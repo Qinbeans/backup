@@ -2,11 +2,13 @@
 //! and how one gets away from shells that come down behind a wall.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks};
+use backup_sim::enemies::{
+    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks,
+};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
-use backup_sim::player::Loadout;
+use backup_sim::player::{Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::{Command, Did, Event, Harm};
 use backup_sim::raid::{Raid, Roamer, Roamers};
 use backup_sim::utils::angle::Turn;
@@ -63,7 +65,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         stalks: Some(Stalks {
             role,
             notices: 90,
-            hears_shots: 300,
+            hears_shots: 400,
             leaves_after: 1,
             speed: 900,
             holds: 30,
@@ -126,7 +128,7 @@ fn camp(player: Vec3, seed: u64, sees: f32) -> Raid {
         one(guard(sees)),
         one(guard(sees)),
     ];
-    Raid::new(land(player), seed, &Loadout::default()).with_roamers(Roamers::new(who, 600))
+    Raid::new(land(player), seed, &loadout()).with_roamers(Roamers::new(who, 600))
 }
 
 /// One leader alone, with the player so far to the south.
@@ -143,11 +145,75 @@ fn away(raid: &Raid) -> Vec<f32> {
     all.map(|one| (one.position - PLACE).length()).collect()
 }
 
-fn shot() -> Command {
-    Command {
-        fire: true,
-        ..Command::default()
+/// Something loud to shoot with.
+fn loadout() -> Loadout {
+    let gun = Weapon {
+        aim_steps: 12,
+        draw: 27,
+        stow: 21,
+        magazine: Magazine {
+            kind: 0,
+            holds: 15,
+            rounds: 15,
+            round: 0,
+            id: None,
+        },
+        loading: Loading::Magazines {
+            out: 30,
+            back_in: 42,
+            slide_forward: 18,
+        },
+        selector: [Some(Mode::Semi), None, None, None],
+        between_shots: 4,
+        recoil: Recoil {
+            up: 250,
+            side: 60,
+            recover: 11,
+        },
+        spread: [400, 30],
+        rounds: [
+            Some(Round {
+                kind: 0,
+                pellets: 1,
+                pattern: [0; 2],
+                damage: 40,
+                penetration: 20,
+                kick: 100,
+                speed: 360,
+                noise: 36,
+                muffled: false,
+                slows: 1_300,
+            }),
+            None,
+            None,
+            None,
+        ],
+        check: 60,
+        settings: 1,
+        ranges: 1,
+        seen: 150,
+        grip: 0,
+        barrel: 0,
+        is_whole: true,
+        fold: None,
+        again: None,
+        grams: 700,
+    };
+    Loadout {
+        weapons: [Some(gun), None],
+        ..Loadout::default()
     }
+}
+
+/// One shot, as soon as the gun is in the hand.
+fn shoots(raid: &mut Raid) {
+    let fires = |step| Command {
+        fire: step == 60,
+        ..Command::default()
+    };
+    let is_shot = |event: &Event| matches!(event, Event::Fired { .. });
+    let shots = (0..90).filter(|step| raid.step(&fires(*step)).iter().any(is_shot));
+    assert_eq!(shots.count(), 1);
 }
 
 #[test]
@@ -167,12 +233,13 @@ fn they_begin_in_their_place_and_stay_there_while_it_is_quiet() {
 fn a_shot_far_away_wakes_them_and_draws_nobody_away() {
     for seed in 0..6 {
         let mut raid = camp(FAR, seed, 30.0);
-        raid.step(&shot());
+        shoots(&mut raid);
+        let woken = |one: &Enemy| matches!(one.mood, Mood::Hunting | Mood::Searching);
         let (mut woke, mut furthest) = (false, 0.0f32);
         for _ in 0..STEP_RATE * 60 {
             raid.step(&Command::default());
             let all = raid.state().enemies.iter().flatten();
-            woke |= all.clone().any(|one| one.mood == Mood::Hunting);
+            woke |= all.clone().any(woken);
             furthest = away(&raid).into_iter().fold(furthest, f32::max);
         }
         assert!(woke, "{seed}: nobody heard it");
@@ -195,7 +262,7 @@ fn they_spread_out_when_it_gets_loud() {
     for seed in 0..12 {
         let mut raid = camp(FAR, seed, 30.0);
         before += apart(&raid);
-        raid.step(&shot());
+        shoots(&mut raid);
         for _ in 0..STEP_RATE * 10 {
             raid.step(&Command::default());
         }

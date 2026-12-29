@@ -43,7 +43,8 @@ impl Enemy {
         let mut others = around.friends.all.iter().flatten();
         let leader =
             others.find(|one| one.leads() && !one.is_dead() && one.stalk.is_with(&self.stalk));
-        leader.map_or(self.stalk.post, |one| one.position)
+        let own = self.stalk.post.unwrap_or(self.position);
+        leader.map_or(own, |one| one.position)
     }
 
     /// How far from there it goes, in metres.
@@ -71,7 +72,7 @@ impl Enemy {
         let is_in_reach = knows && away <= self.kind.attack.reach;
         // Whoever is hit gets out of sight, unless they are on their way already.
         if self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
-            return self.hide(around, rng);
+            return self.duck(around, rng);
         }
         match self.mood {
             Mood::Standing | Mood::Roaming if knows => self.become_(Mood::Startled),
@@ -141,7 +142,7 @@ impl Enemy {
                     if self.stalk.left == 0 {
                         self.stalk.left = stalks.holds;
                     }
-                    return self.hide(around, rng);
+                    return self.duck(around, rng);
                 }
                 match knows {
                     true => self.become_(Mood::WindingUp),
@@ -212,7 +213,7 @@ impl Enemy {
     }
 
     /// Get out of sight.
-    fn hide(&mut self, around: &Around, rng: &mut Rng) {
+    fn duck(&mut self, around: &Around, rng: &mut Rng) {
         self.stalk.shots = 0;
         let near = (self.position, COVER);
         match self.finds(around, rng, near, |at| !self.overlooks(around, at)) {

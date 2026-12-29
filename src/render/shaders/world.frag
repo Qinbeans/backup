@@ -74,6 +74,7 @@ void main() {
     // It lies low, and what is near by is seen through it.
     float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
+    if (colDiffuse.a < 0.96) fog = 0.0; // it shines through all of it
     lit = mix(lit, fogColor * shaded(), fog);
     color = vec4(behindClouds(lit, fogColor, fogRange, colDiffuse.a < 0.99 ? 1.0 : 0.0), 1.0);
 }

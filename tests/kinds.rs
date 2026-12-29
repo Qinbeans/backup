@@ -9,7 +9,7 @@ use backup_sim::health::{Limb, Region};
 use backup_sim::protocol::{Command, Event, Harm};
 use backup_sim::raid::Raid;
 
-const KINDS: [&str; 4] = ["worker_a", "worker_b", "crawler", "welder"];
+const KINDS: [&str; 5] = ["worker_a", "worker_b", "crawler", "welder", "elite_raider"];
 
 fn kind(id: &str) -> Kind {
     Cast::new(1, &[id.into()]).unwrap().kinds().unwrap()[0]

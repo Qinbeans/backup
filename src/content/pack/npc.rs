@@ -250,6 +250,7 @@ struct Hunts {
 enum Hunting {
     Sniper,
     Hunter,
+    Elite,
     Guard,
     Leader,
 }
@@ -704,6 +705,7 @@ impl Npc {
             let role = match hunts.role {
                 Hunting::Sniper => Role::Sniper,
                 Hunting::Hunter => Role::Hunter,
+                Hunting::Elite => Role::Elite,
                 Hunting::Guard => Role::Guard { keeps },
                 Hunting::Leader => {
                     let lobs = self.attack.lobs.context("attack.lobs: for leaders")?;

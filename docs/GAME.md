@@ -380,14 +380,14 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Hard hat | head | I | 3 | | Bandits |
 | Helmet | head | IIA | 5 | | Bandits |
 | Combat helmet | head | IIIA | 8 | | Raiders |
-| Heavy helmet, with a face shield | head | III | 14 | | The heavy raider |
+| Heavy helmet, with a face shield | head | III | 14 | | The heavy raider, the elite raider |
 | Padded jacket | body | I | 3 | | Bandits |
 | Soft vest | body | IIA | 8 | | Bandits, raiders |
 | Vest | body | II | 12 | | Bandits |
 | Heavy suit | body | III | 45 | | The heavy raider |
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
-| Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | |
+| Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | The elite raider, with two of level IV |
 | Small vest | nothing | | | 2 x 1 | Everybody starts with one |
 | Chest rig | nothing | | | 3 x 2 | |
 | Level II, IIIA inserts | one side | II, IIIA | 12, 16 | | |
@@ -585,6 +585,8 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
   Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The NovaCain and the Giselle are only sold.
   Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9. On Carpathia one bandit in seven has a worn K47.
+- **An elite raider** comes in one of three raids, and never twice: in one of the waves 5 to 8 of the Forest, the Dam, Carpathia and
+  the Moor, or 8 to 10 of the Factory, in the place of another raider. Numbers are under `elite` in `packs/core/raids`.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -602,6 +604,7 @@ All of them are people, or were. Each is told apart by its outline and by what o
 | --- | --- | --- |
 | **Bandit** | A wrench, or a G9 | Any gun |
 | **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
+| **Elite raider** | Black, with a white scarf and white bands around the arms, both with red stripes, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. A silenced Mk7 with hybrid rounds and a scope, the best armour there is. Comes from the side, fires three at a time, and after six is behind something, loads, and comes from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
 | **Worker** | A grey-blue overall, bent and slow. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
 | **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
@@ -1317,6 +1320,8 @@ tools/                   scripts for development, such as drawing textures and p
 - Logging goes through a channel to its own thread, from the first test room on.
 - `--friends N` brings up to three made-up friends into a raid on one computer, to look at them and to try things. They stay with one
   and fight, or stand in a row and do what `--friends-act` says.
+  With `drop` in it they put down their helmet, and are drawn anew: `--friends-act 95:drop --act 80:light` shows whether torches
+  leave them whole.
 - As in Dungeon and Friends: `--frames N` closes after N frames and `--shot PATH` saves a
   picture, so an agent can check its own work. This game's shots must include the HUD.
 

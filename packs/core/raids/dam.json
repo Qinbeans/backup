@@ -96,5 +96,6 @@
     }
   ],
   "way_out_s": 60,
+  "elite": {"is": "core:elite_raider", "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c"], "percent": 33, "waves": [5, 8]},
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "every_s": 5}
 }

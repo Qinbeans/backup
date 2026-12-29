@@ -1,5 +1,5 @@
 {
-  "_": "waves: one after another. Of each group, `count` come, as evenly from `of` as it goes and by chance beyond that. `together` are there at once, and then one more every `every_s` seconds. A wave is over when all are dead, or after `lasts_s` seconds. Then a way out opens for `way_out_s` seconds. After the last wave there is only the flood, which does not end.",
+  "_": "waves: one after another. Of each group, `count` come, as evenly from `of` as it goes and by chance beyond that. `together` are there at once, and then one more every `every_s` seconds. A wave is over when all are dead, or after `lasts_s` seconds. Then a way out opens for `way_out_s` seconds. elite: in so many percent of raids somebody seldom comes in one of these waves, in the place of the first there who is one of `instead_of`. After the last wave there is only the flood, which does not end.",
   "id": "factory",
   "waves": [
     {"groups": [{"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 5}], "together": 2, "every_s": 12, "lasts_s": 300},
@@ -80,5 +80,6 @@
     }
   ],
   "way_out_s": 60,
+  "elite": {"is": "core:elite_raider", "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c"], "percent": 33, "waves": [8, 10]},
   "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "every_s": 5}
 }
