@@ -320,7 +320,9 @@ impl Parts {
                 };
             }
             if y < top + TITLE {
-                self.title = input.click.then(|| (x - self.corner.0, y - self.corner.1));
+                self.title = input
+                    .click
+                    .then_some((x - self.corner.0, y - self.corner.1));
                 return Wish::Nothing;
             }
             if let Some(at) = mark {

@@ -458,8 +458,11 @@ pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
     })
 }
 
+/// How large a gun is, and where on it its places are, by their names.
+pub type Marks = ([i32; 3], BTreeMap<String, [f32; 3]>);
+
 /// How large a gun is, and where its places are on it, in voxels from its middle.
-pub fn marks(gun: &Gun) -> Result<([i32; 3], BTreeMap<String, [f32; 3]>)> {
+pub fn marks(gun: &Gun) -> Result<Marks> {
     let shape = Shape::of_gun(gun)?;
     let middle = shape.size.map(|n| n as f32 / 2.0);
     let points = shape.points.into_iter();

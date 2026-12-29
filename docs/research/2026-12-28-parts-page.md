@@ -59,6 +59,7 @@ Counted from pictures, only what is about the gun and its parts.
 | --- | --- | --- |
 | A gun is chosen or its window open | 8 | 7 |
 | The right click list | 23 with the tiles beside it | 5 |
+| What a part would change | 50, one part and its card, without a comparison | 48, four parts and the comparison |
 | A part that needs another one first | 50, with its card | 6, while it is held |
 
 ## What went and what moved
