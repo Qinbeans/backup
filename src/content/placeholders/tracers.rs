@@ -41,6 +41,8 @@ const fn magazine(
 
 const STANAG: [&str; 2] = ["magazines/stanag_magazine", "core:stanag_magazine"];
 const MK7: [&str; 2] = ["magazines/mk7_magazine", "core:mk7_magazine"];
+const K47: [&str; 2] = ["magazines/k47_magazine", "core:k47_magazine"];
+const K74: [&str; 2] = ["magazines/k74_magazine", "core:k74_magazine"];
 const HUNTX: [&str; 2] = ["magazines/huntx_magazine", "core:huntx_magazine"];
 
 #[rustfmt::skip]
@@ -52,4 +54,6 @@ pub const THINGS: &[Thing] = &[
     magazine("placeholder:stanag_magazine_tracer", "STANAG magazine, tracer", 485, STANAG, "core:5_56_tracer"),
     magazine("placeholder:mk7_magazine_7_62_tracer", "Mk7 magazine, 7.62 NATO tracer", 664, MK7, "core:7_62_tracer"),
     magazine("placeholder:huntx_magazine_tracer", "HUNTX magazine, tracer", 447, HUNTX, "core:7_62_tracer"),
+    Thing { color: GREEN, ..magazine("placeholder:k47_magazine_tracer", "K47 magazine, tracer", 810, K47, "core:7_62x39_tracer") },
+    Thing { color: GREEN, ..magazine("placeholder:k74_magazine_tracer", "K74 magazine, tracer", 543, K74, "core:5_45x39_tracer") },
 ];
