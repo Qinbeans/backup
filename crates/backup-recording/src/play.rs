@@ -135,7 +135,7 @@ fn keys(command: &Command) -> u32 {
     } = *command;
     let all = [
         sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber, adjust, fold,
-        strike, goggles,
+        strike,
     ];
     let held: u32 = (0..).zip(all).map(|(bit, on)| u32::from(on) << bit).sum();
     held | (sight(command) as u32) << SIGHT
