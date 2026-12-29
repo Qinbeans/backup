@@ -298,7 +298,7 @@ def mast():
             Part("battery", low, high, (0, -10, 11), "hull").fill(battery),
             Part("mast", (-2, -5, 11), (3, -1, 40), (0, -3, 11), "hull").fill(pole),
             Part("camera", (-9, -5, 38), (8, 6, 48), (0, -3, 39), "mast", points={"lamp": (-3.5, 4, 43)}).fill(top),
-            Part("arm", (-5, 14, 10), (5, 40, 15), (0, 15, 12), "hull").fill(arm)]
+            Part("arm", (-5, 14, 10), (6, 40, 15), (0, 15, 12), "hull").fill(lambda x, y, z: arm(x, y, z) if x < 5 else 0)]  # The right arm in the rules: not quite in the middle.
 
 
 parts = [*{"saw": saw, "ram": ram, "mast": mast}[KIND](), *tracks()]
