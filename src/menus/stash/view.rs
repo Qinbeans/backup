@@ -9,6 +9,7 @@ use super::inspect::Closeup;
 use super::layout::{self, Area, Seen, TILE};
 use super::letters;
 use super::pictures::Pictures;
+use super::work;
 use crate::content::pack::{POINT, SIDES};
 use crate::content::placeholders::{self, Looks, looks};
 use crate::menus::boxes::Boxes;
@@ -36,6 +37,8 @@ pub const SAID: (f32, f32) = (14.0, 222.0);
 const LARGE: f32 = 2.0;
 const IN_LOUNGE: [(f32, f32); 2] = [(148.0, 100.0), (148.0, 160.0)];
 
+/// Around the number on a magazine.
+const SHADE: Color = Color::new(0, 0, 0, 90);
 /// What a thing with a picture lies on.
 const METAL: [u8; 3] = [34, 44, 38];
 /// The same for a gun that misses a part, and a place on it that needs one.
@@ -85,7 +88,7 @@ impl View {
         let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
         Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
-    /// Two digits on every tile that there is, and two for how much of it is gone.
+    /// Two digits on every tile that there is with what is around them, and two for how much of it is gone.
     const MOST_NUMBERS: usize = {
         const fn tiles(size: Size) -> usize {
             size.wide as usize * size.high as usize
@@ -93,7 +96,7 @@ impl View {
         let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
         let places = Slot::ALL.len() + layout::MOST_MOUNTS;
         let names = "pocketsfrontback".len() * letters::MOST;
-        (2 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
+        (4 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
     /// A line is four of them, around everything that something fits and around every place that it
     /// has there. Things of one tile fill the tiles, and nothing is larger than the stash.
@@ -289,10 +292,19 @@ impl View {
                     "",
                     if count > 0 { color } else { METAL },
                 );
+                let is_magazine = work::is_magazine(id, &locker.stash, &locker.catalogue);
                 if !away {
+                    // A magazine on one tile takes no other tile when it is turned, and is easier to
+                    // tell upright.
+                    let is_one = area.wide.max(area.high) <= TILE;
+                    let turned = turned && !(is_one && is_magazine);
                     self.pictures.show(id, whole, turned, 1.0, width);
                 }
-                self.write_count(area, on_gun, count, (count, most), away);
+                if is_magazine {
+                    self.write_magazine(area, (count, most), away);
+                } else {
+                    self.write_count(area, on_gun, count, (count, most), away);
+                }
             } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
                 thing(&mut self.boxes, area, "", behind(locker, id));
             } else {
@@ -362,6 +374,30 @@ impl View {
             thing(&mut self.held, area, label(looks, area), looks.color);
         }
         words
+    }
+
+    /// How many rounds are in a magazine, small, so that its picture is still seen: that tells which
+    /// guns it is for. Under it is how full it is.
+    fn write_magazine(&mut self, area: Area, (count, most): (u16, u16), away: bool) {
+        // Without the line between tiles, and with one pixel around it.
+        let corner = Area {
+            wide: area.wide - 2.0,
+            high: area.high - 2.0,
+            ..area
+        };
+        digits::write_corner(&mut self.numbers, corner, count, [LIGHT, SHADE]);
+        if away || count >= most {
+            return;
+        }
+        let gone = Area {
+            y: area.y + area.high - 2.0,
+            high: 1.0,
+            wide: area.wide - 1.0,
+            ..area
+        };
+        let wide = gone.wide * f32::from(count) / f32::from(most);
+        self.numbers.fill(gone, REFUSED);
+        self.numbers.fill(Area { wide, ..gone }, LIGHT);
     }
 
     /// How many there are, at the foot of a thing, and under it how much of all that is gone.
@@ -689,7 +725,7 @@ fn thing(boxes: &mut Boxes, area: Area, words: &str, [r, g, b]: [u8; 3]) {
     boxes.draw(grown(inside, -1.0), Color::rgb(r, g, b), words, LIGHT);
 }
 
-/// Where the number is on a magazine: on its foot, over the line that tells how full it is.
+/// Where the number is on other things: at their foot, over the line that tells how full it is.
 fn foot(area: Area) -> Area {
     let high = 6.0;
     let y = area.y + area.high - high - 3.0;

@@ -544,12 +544,23 @@ pub fn solid(folder: &str) -> Result<Model> {
 }
 
 /// What is on the tiles of a magazine or of loose rounds: a still picture, as the models of
-/// those are too dark and fine for that. On a magazine that is not empty lies one of its rounds.
-pub fn still(folder: &str, round: Option<&str>) -> Result<Model> {
+/// those are too dark and fine for that. In the mouth of a magazine that is not empty lies one of its
+/// rounds, and there is a place for one of another kind under it. Drums and their rounds are seen
+/// from the front.
+pub fn still(folder: &str, rounds: [Option<&str>; 2]) -> Result<Model> {
     let mut shape = Shape::load(&format!("{folder}/tile"))?;
-    if let Some(round) = round {
-        let round = format!("{round}/tile_round");
-        shape.fit("round", &round, Shape::load(&round)?)?;
+    let name = match shape.point("front") {
+        Some(_) => "tile_end",
+        None => "tile_round",
+    };
+    for (place, round) in ["round", "second"].into_iter().zip(rounds) {
+        let Some(round) = round else { continue };
+        let round = format!("{round}/{name}");
+        let mut own = Shape::load(&round)?;
+        let foot = own.points.remove("round");
+        let foot = foot.context("it has no such point")?;
+        own.points.insert(place.into(), foot);
+        shape.fit(place, &format!("{round}, {place}"), own)?;
     }
     Ok(shape.whole())
 }
@@ -578,6 +589,21 @@ mod tests {
             let left = gun.pieces.iter().filter(|piece| !belongs(piece));
             let left = Model::together(gun.size, left.map(|p| (&p.model, p.at)));
             assert_eq!(gun.without("magazine"), left, "{folder}");
+        }
+    }
+
+    #[test]
+    fn there_is_a_place_for_two_kinds_of_rounds_on_every_magazine() {
+        let folder = paths::core_pack().unwrap().join("magazines");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            let still = |second| {
+                let folder = format!("magazines/{name}");
+                super::still(&folder, [Some("ammo/9mm"), second]).unwrap()
+            };
+            let (one, two) = (still(None), still(Some("ammo/9mm_subsonic")));
+            assert_eq!(one.size(), two.size(), "{name}");
+            assert_ne!(one, two, "{name}");
         }
     }
 
