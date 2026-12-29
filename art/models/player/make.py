@@ -208,7 +208,7 @@ hold = still(raider.stand, [(0, (4, 0, 0)), (0.5, (3, 0, 4)), (1, (4, 0, 0))])
 # As others see them in a raid.
 moves = importlib.import_module("moves").clips(b, raider)
 for name in ("prone", "crawl", "prone_work"):
-    moves[name] = bags.in_a_pose(moves[name], bags.PRONE)
+    moves[name] = bags.leaning(moves[name])
 moves["die"] = bags.fallen_on(moves["die"])
 
 if __name__ == "__main__":

@@ -49,8 +49,8 @@ impl Outfit {
                 return hair.is_some_and(|look| look.shows.contains(piece));
             }
             let mut gear = self.gear.iter().chain(&self.helmet);
-            // The top of a bag is a piece of its own, as it gives way to the head.
-            let whole = piece.strip_suffix("_top").unwrap_or(piece);
+            // The straps of a bag that can lean are a piece of their own.
+            let whole = piece.strip_suffix("_straps").unwrap_or(piece);
             is_body(piece) || gear.any(|gear| name(gear) == whole)
         });
         for piece in &mut shape.pieces {
