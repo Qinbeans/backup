@@ -42,6 +42,18 @@ pub struct Ammo {
     pub loud: f32,
     /// How many lie on one tile.
     pub stack: u16,
+    /// If one sees it fly.
+    pub tracer: Option<Tracer>,
+}
+
+/// A round that glows on its way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tracer {
+    /// From where to where, in metres from the muzzle.
+    pub lights: u16,
+    pub burns_out: u16,
+    pub color: [u8; 3],
 }
 
 /// What rounds of each calibre are called, before their kind.
@@ -93,6 +105,16 @@ impl Ammo {
             );
         }
         ensure!(ammo.damage > 0, "{shown}: damage has to be more than 0");
+        if let Some(Tracer {
+            lights, burns_out, ..
+        }) = ammo.tracer
+        {
+            ensure!(ammo.pellets == 1, "{shown}: a tracer has one bullet");
+            ensure!(
+                lights < burns_out,
+                "{shown}: tracer burns out before it lights"
+            );
+        }
         ensure!(ammo.stack > 0, "{shown}: stack has to be more than 0");
         Ok(ammo)
     }
@@ -106,6 +128,16 @@ impl Ammo {
             speed,
             slows: (each_metre * 100_000.0).round() as u16,
         }
+    }
+
+    /// All tracers, by the numbers of the rounds.
+    pub fn tracers() -> Result<Vec<(u8, Self)>> {
+        let all = super::names("ammo")?.into_iter().zip(0..);
+        let all = all.map(|(name, number)| Ok((number, Self::load(&format!("core:{name}"))?)));
+        let all = all.filter(|one: &Result<(u8, Self)>| {
+            one.as_ref().map_or(true, |(_, ammo)| ammo.tracer.is_some())
+        });
+        all.collect()
     }
 
     /// The full ids of all of a calibre.

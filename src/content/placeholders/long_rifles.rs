@@ -22,12 +22,16 @@ const MK7_MAGAZINES: &[&str] = &[
     "placeholder:mk7_magazine_7_62_match",
     "placeholder:mk7_magazine_7_62_armour_piercing",
     "placeholder:mk7_magazine_7_62_subsonic",
+    "placeholder:mk7_magazine_7_62_tracer",
+    "placeholder:mk7_magazine_7_62_ball_and_tracer",
 ];
 const HUNTX_MAGAZINES: &[&str] = &[
     "placeholder:huntx_magazine",
     "placeholder:huntx_magazine_match",
     "placeholder:huntx_magazine_armour_piercing",
     "placeholder:huntx_magazine_subsonic",
+    "placeholder:huntx_magazine_tracer",
+    "placeholder:huntx_magazine_ball_and_tracer",
     "placeholder:huntx_magazine_6_8_spicy",
     "placeholder:huntx_magazine_6_8_spicy_hybrid",
 ];

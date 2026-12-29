@@ -9,8 +9,16 @@ pub struct Magazine {
     pub rounds: u8,
     /// The kind of round in it. For a tube, the kind that it began with.
     pub round: u8,
+    /// The kind of tracers among them, if there are any. [`is_traced`] says which.
+    pub tracer: Option<u8>,
     /// Tells where in the backpack it is, for whoever keeps that. One in a gun is nowhere.
     pub id: Option<u32>,
+}
+
+/// Whether the round at this place in a magazine with tracers among the others is one of them, counted
+/// from 0 at the bottom: every third is. As the last in is the first out, that needs no other memory.
+pub fn is_traced(place: u16) -> bool {
+    place % 3 == 2
 }
 
 /// What a look at a magazine tells: never a number.
@@ -28,6 +36,17 @@ impl Magazine {
     pub(super) fn number(self) -> u32 {
         let round = self.round.saturating_add(1);
         u32::from_le_bytes([round, self.kind, self.holds, self.rounds])
+    }
+
+    /// The kind of round at this place, counted from 0 at the bottom.
+    pub(super) fn round_at(self, place: u8) -> u8 {
+        let tracer = self.tracer.filter(|_| is_traced(place.into()));
+        tracer.unwrap_or(self.round)
+    }
+
+    /// The tracers in it as one number, which is 0 for none.
+    pub(super) fn traced(self) -> u32 {
+        self.tracer.map_or(0, |kind| u32::from(kind) + 1)
     }
 
     pub fn fullness(self) -> Fullness {
@@ -114,13 +133,17 @@ impl Magazines {
     /// Everything about them as numbers, to compare them by.
     pub(super) fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
         let id = |magazine: Magazine| magazine.id.map_or(0, |id| id.wrapping_add(1));
-        self.0
-            .iter()
-            .flat_map(move |place| [place.map_or(0, Magazine::number), place.map_or(0, id)])
+        self.0.iter().flat_map(move |place| {
+            [
+                place.map_or(0, Magazine::number),
+                place.map_or(0, Magazine::traced),
+                place.map_or(0, id),
+            ]
+        })
     }
 }
 
-wire!(struct Magazine { kind, holds, rounds, round, id });
+wire!(struct Magazine { kind, holds, rounds, round, tracer, id });
 wire!(
     enum Fullness {
         Empty,
@@ -142,6 +165,7 @@ mod tests {
             holds: 15,
             rounds,
             round: 0,
+            tracer: None,
             id: None,
         }
     }

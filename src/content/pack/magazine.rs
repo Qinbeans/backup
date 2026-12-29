@@ -51,6 +51,7 @@ impl Magazine {
             holds: self.holds,
             rounds: self.holds,
             round: super::number("ammo", round)?,
+            tracer: None,
             id: None,
         })
     }

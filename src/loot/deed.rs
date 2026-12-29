@@ -90,11 +90,13 @@ impl Deed {
             Self::Put { id, place } => stash.put(*id, *place, catalogue),
             Self::Fit { id, on } => stash.fit(*id, *on, catalogue),
             Self::FitAt { id, place } => stash.fit_at(*id, *place, catalogue),
-            Self::Fill { from, to, most } => stash.fill(*from, *to, *most, catalogue).map(|_| ()),
+            Self::Fill { from, to, most } => stash
+                .fill_from(*from, *to, *most, unknown, catalogue)
+                .map(|_| ()),
             Self::Load { kind, to, most } => {
                 let mut next = |most| {
                     let from = stash.next_for(*to, kind, unknown);
-                    stash.fill(from.ok_or(Refusal::Unknown)?, *to, most, catalogue)
+                    stash.fill_from(from.ok_or(Refusal::Unknown)?, *to, most, unknown, catalogue)
                 };
                 let mut left = most.saturating_sub(next(*most)?);
                 // What one tile had was perhaps not enough.

@@ -127,7 +127,9 @@ impl Details {
         } else {
             match placeholders::loads(kind) {
                 Some(Loads::Magazine(magazine, round)) => {
-                    in_magazine(&Magazine::load(magazine)?, round, packed.item.count)?
+                    let count = packed.item.count;
+                    let tracer = placeholders::tracer(kind);
+                    in_magazine(&Magazine::load(magazine)?, round, tracer, count)?
                 }
                 Some(Loads::Rounds(round)) => {
                     let ammo = Ammo::load(round)?;
@@ -358,6 +360,10 @@ fn of_round(ammo: &Ammo) -> Vec<Number> {
             },
         ),
     ];
+    if let Some(tracer) = ammo.tracer {
+        let (from, to) = (tracer.lights, tracer.burns_out);
+        numbers.push(number("Glows", format!("{from} to {to} m")));
+    }
     if ammo.speed >= FAR {
         numbers.insert(4, number("Drop 300 m", drop(300.0)));
         numbers.insert(5, number("Drop 500 m", drop(500.0)));
@@ -378,15 +384,24 @@ fn shape_of_round(ammo: &Ammo) -> Shape {
     }
 }
 
-fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> {
+fn in_magazine(
+    magazine: &Magazine,
+    round: &str,
+    tracer: Option<&str>,
+    count: u16,
+) -> Result<Details> {
     let ammo = Ammo::load(round)?;
     let mut numbers = vec![number("Rounds", format!("{count} of {}", magazine.holds))];
     let is_loaded = count > 0;
     if is_loaded {
+        if tracer.is_some() {
+            numbers.push(number("Tracers", "every third"));
+        }
         numbers.extend(of_round(&ammo));
     }
     let name = if is_loaded {
-        format!("{}, {}", magazine.name, ammo.name)
+        let among = if tracer.is_some() { " and tracer" } else { "" };
+        format!("{}, {}{among}", magazine.name, ammo.name)
     } else {
         format!("{}, empty", magazine.name)
     };

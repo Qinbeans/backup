@@ -44,7 +44,9 @@ impl Catalogue {
     /// Whether what feeds a weapon is these rounds, or a magazine with them.
     pub fn is_of(&self, feeds: &str, rounds: &str) -> bool {
         let kind = self.0.get(feeds).and_then(|kind| kind.rounds.as_ref());
-        feeds == rounds || matches!(kind, Some(Rounds::Magazine { of, .. }) if of == rounds)
+        feeds == rounds
+            || matches!(kind, Some(Rounds::Magazine { of, tracer, .. })
+                if of == rounds || tracer.as_deref() == Some(rounds))
     }
 }
 

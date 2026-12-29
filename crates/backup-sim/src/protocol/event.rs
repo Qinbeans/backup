@@ -133,6 +133,13 @@ pub enum Event {
     FloodComes,
     /// The player has taken it. The others can still do so until it closes.
     Escaped,
+    /// An enemy has fired a tracer, a round of this kind, and this is where it flies. Those of players
+    /// are among what [`flies`](super::Snapshot::flying).
+    Traced {
+        round: u8,
+        from: Vec3,
+        to: Vec3,
+    },
 }
 
 /// Who has hit a player.
@@ -220,7 +227,7 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Traced { round, from, to } });
 wire!(
     enum By {
         Enemy(who),

@@ -76,6 +76,7 @@ fn kind(role: Role) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            tracers: None,
             spray: None,
             charge: None,
         },

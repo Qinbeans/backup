@@ -300,6 +300,9 @@ impl Weapon {
             slows: ammo.flight(speed).slows,
             noise: noise.round().clamp(1.0, 255.0) as u8,
             muffled: changes.loud < MUFFLED,
+            traces: ammo
+                .tracer
+                .map_or([0; 2], |tracer| [tracer.lights, tracer.burns_out]),
         })
     }
 
@@ -483,6 +486,7 @@ impl Weapon {
                     holds,
                     rounds: holds,
                     round: usual,
+                    tracer: None,
                     id: None,
                 };
                 let loading = Loading::Shells {
@@ -725,7 +729,7 @@ mod tests {
         let number =
             |id: &str| crate::content::pack::number("ammo", &format!("core:{id}")).unwrap();
         let spicy = ["6_8_spicy", "6_8_spicy_hybrid"].map(number);
-        let nato = ["", "_match", "_armour_piercing", "_subsonic"];
+        let nato = ["", "_match", "_armour_piercing", "_subsonic", "_tracer"];
         let nato = nato.map(|kind| number(&format!("7_62{kind}")));
         for (gun, own, others, barrels) in [
             (

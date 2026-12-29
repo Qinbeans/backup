@@ -8,6 +8,7 @@ mod places;
 mod rifles;
 mod scopes;
 mod shotguns;
+mod tracers;
 mod versions;
 
 use std::collections::BTreeMap;
@@ -48,6 +49,8 @@ struct Thing {
     fed_by: &'static [&'static str],
     /// Its id in the core pack, if guns are loaded with it.
     loads: Option<Loads>,
+    /// The tracer in the core pack that every third round of a magazine is instead.
+    tracer: Option<&'static str>,
     /// Where each lies in a stash with everything.
     starts: &'static [(u8, u8)],
 }
@@ -72,6 +75,7 @@ const PLAIN: Thing = Thing {
     holds: None,
     fed_by: &[],
     loads: None,
+    tracer: None,
     starts: &[],
 };
 
@@ -1332,6 +1336,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         dna::THINGS,
         long_rifles::THINGS,
         shotguns::THINGS,
+        tracers::THINGS,
         scopes::THINGS,
         versions::THINGS,
     ];
@@ -1464,6 +1469,7 @@ fn rounds(thing: &Thing) -> Result<Option<Rounds>> {
             Some(Rounds::Magazine {
                 holds,
                 of: of.into(),
+                tracer: thing.tracer.map(kind).transpose()?.map(Into::into),
                 family: id.into(),
                 empty: thing.grams.saturating_sub(all),
             })
@@ -1735,6 +1741,11 @@ pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads
 }
 
+/// The tracers that are every third round of a magazine of this kind, if any are.
+pub fn tracer(kind: &str) -> Option<&'static str> {
+    thing(kind)?.tracer
+}
+
 /// The kinds that guns are loaded with, and what each is.
 pub fn loading() -> impl Iterator<Item = (&'static str, Loads)> {
     things().filter_map(|t| Some((t.id, t.loads?)))
@@ -1831,10 +1842,11 @@ mod tests {
                 Some(Loads::Magazine(id, round)) => {
                     let round = Ammo::load(round).unwrap().name;
                     let magazine = Magazine::load(id).unwrap();
+                    let among = thing.tracer.map_or("", |_| " and tracer");
                     // One that takes several calibres says it if it is not the first.
                     let calibre = pack::calibre_name(&magazine.calibres[0]);
                     let kind = round.strip_prefix(calibre).unwrap_or(&round);
-                    format!("{}, {}", magazine.name, kind.trim())
+                    format!("{}, {}{among}", magazine.name, kind.trim())
                 }
                 Some(Loads::Rounds(id)) => Ammo::load(id).unwrap().name,
                 None => continue,

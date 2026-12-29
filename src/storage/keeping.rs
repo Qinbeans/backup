@@ -20,8 +20,8 @@ pub const WEAPONS: [Slot; 2] = [Slot::FirstWeapon, Slot::SecondWeapon];
 /// The kinds of things that the rules only know by numbers.
 #[derive(Default)]
 pub struct Kinds {
-    /// By the kind of magazine and that of the round in it.
-    pub magazines: BTreeMap<(u8, u8), &'static str>,
+    /// By the kind of magazine, that of the round in it, and that of the tracers among them.
+    pub magazines: BTreeMap<(u8, u8, Option<u8>), &'static str>,
     pub rounds: BTreeMap<usize, &'static str>,
 }
 
@@ -33,7 +33,9 @@ impl Kinds {
                 Loads::Magazine(magazine, round) => {
                     let magazine = pack::number("magazines", magazine)?;
                     let round = pack::number("ammo", round)?;
-                    all.magazines.insert((magazine, round), kind);
+                    let tracer = placeholders::tracer(kind).map(|kind| pack::number("ammo", kind));
+                    let tracer = tracer.transpose()?;
+                    all.magazines.insert((magazine, round, tracer), kind);
                 }
                 Loads::Rounds(round) => {
                     let round = usize::from(pack::number("ammo", round)?);
@@ -46,7 +48,9 @@ impl Kinds {
 
     /// The thing that a magazine is.
     pub fn item(&self, magazine: Magazine) -> Option<Item> {
-        let kind = self.magazines.get(&(magazine.kind, magazine.round))?;
+        let kind = self
+            .magazines
+            .get(&(magazine.kind, magazine.round, magazine.tracer))?;
         Some(Item {
             kind: (*kind).into(),
             count: magazine.rounds.into(),

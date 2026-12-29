@@ -1,5 +1,5 @@
 {
-  "_": "See bandit_a.json for what everything means, and sniper.json for hunts. Its vest is orange, so that others do not shoot it. One sees it from far away.",
+  "_": "See bandit_a.json for what everything means, and sniper.json for hunts. Its vest is orange, so that others do not shoot it. One sees it from far away. tracers: one of so many of its shots is a tracer of the calibre of its gun.",
   "id": "hunter",
   "name": "Hunter",
   "experience": 100,
@@ -10,8 +10,9 @@
   "tint": [2.1, 1.85, 1.7],
   "equipped": {"item": "core:mk4", "loot": 100},
   "inventory": [
-    {"item": "core:stanag_magazine", "loot": 100},
+    {"item": "core:stanag_magazine_ball_and_tracer", "loot": 100},
     {"item": "core:5_56_open_tip", "loot": 60, "count": [10, 30]},
+    {"item": "core:5_56_tracer", "loot": 50, "count": [5, 15]},
     {"item": "core:00_buck", "loot": 40},
     {"item": "core:bandage", "loot": 80},
     {"item": "core:medkit", "loot": 25},
@@ -49,7 +50,8 @@
     "damage": 24,
     "hits": 55,
     "shots": 2,
-    "between_ms": 380
+    "between_ms": 380,
+    "tracers": 3
   },
   "hunts": {"as": "hunter", "notices_ms": 2400, "hears_shots": 6, "leaves_after": 4}
 }

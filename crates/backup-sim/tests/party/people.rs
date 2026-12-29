@@ -58,6 +58,7 @@ pub fn gunner() -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
+            tracers: None,
             spray: None,
             charge: None,
         },
@@ -95,6 +96,7 @@ pub fn loadout(damage: u16) -> Loadout {
         holds: 30,
         rounds: 30,
         round: 0,
+        tracer: None,
         id: None,
     };
     let round = Round {
@@ -108,6 +110,7 @@ pub fn loadout(damage: u16) -> Loadout {
         noise: 36,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     let gun = Weapon {
         aim_steps: 10,
@@ -127,7 +130,7 @@ pub fn loadout(damage: u16) -> Loadout {
             recover: 5,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         seen: 200,
         grip: 0,
         barrel: 0,

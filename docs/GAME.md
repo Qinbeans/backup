@@ -350,7 +350,13 @@ numbers are a proposal. Armour decides which one wants.
   with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. A silencer also makes it hard to
   say where a shot came from: hunters and snipers guess the place three times less exactly, whoever fired it. Whoever is
   hit knows of it all the same, and raiders know where you are anyway.
-- **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
+- **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 15 m from
+  the muzzle, falls as the bullet does and burns out after 800 or 900 m. They do a little less than ball.
+  Whoever a tracer flies past within 12 m, in sight of it, knows exactly where it came from, however quiet the shot was.
+  Hunters have them too, one shot in three, and one finds them there.
+- **Every third round** of a magazine with ball can be a tracer: put tracers onto one with ball in it, and they take the
+  place of every third. After that both kinds go in in turn, and come out so.
+- **Otherwise a magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
   shell by shell, and fires the last one in first.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
   that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
@@ -735,7 +741,7 @@ looked at from another.
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
   has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one hears
-  where it came from. Shots are not seen on their way, decided: only tracers will be. A bullet takes a while: whoever changes direction is not where it goes. After
+  where it came from. Shots are not seen on their way, decided: only tracers are. A bullet takes a while: whoever changes direction is not where it goes. After
   about three shots, or as soon as they are hit, they go to another height.
 - **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
   than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly

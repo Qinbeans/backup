@@ -60,6 +60,7 @@ fn enemy(hits: Option<u8>) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            tracers: None,
             limbs: Attack::LIMBS,
             spray: None,
             charge: None,
@@ -73,6 +74,7 @@ fn magazine(rounds: u8) -> Magazine {
         holds: 200,
         rounds,
         round: 0,
+        tracer: None,
         id: None,
     }
 }
@@ -90,6 +92,7 @@ fn loadout() -> Loadout {
         noise: 0,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     let magazine = magazine(200);
     let gun = Weapon {
@@ -110,7 +113,7 @@ fn loadout() -> Loadout {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         seen: 100,
         grip: 0,
         barrel: 0,

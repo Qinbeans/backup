@@ -181,6 +181,7 @@ impl Effects {
             | Event::Jumped
             | Event::Bumped { .. }
             | Event::Struck { .. }
+            | Event::Traced { .. }
             | Event::Ejected => {}
         }
     }

@@ -1,12 +1,13 @@
-//! Loose rounds and what they go into. A magazine only ever has one kind in it.
+//! Loose rounds and what they go into. A magazine only ever has one kind in it, but every third round
+//! can be a tracer instead.
 
 use std::collections::BTreeSet;
 
 use super::{Catalogue, Grid, Id, Item, Place, Refusal, Rounds, Stash};
 
 impl Stash {
-    /// How many rounds could go from loose ones to others, or into a magazine, and what that is
-    /// then, or why none.
+    /// How many rounds could go from loose ones to others, or into a magazine with one kind in it, and
+    /// what that is then, or why none.
     fn fills(&self, from: Id, to: Id, catalogue: &Catalogue) -> Result<(u16, String), Refusal> {
         let item = |id: Id| Some(&self.get(id)?.item);
         let loose = item(from).ok_or(Refusal::Unknown)?;
@@ -18,7 +19,7 @@ impl Stash {
         let (most, kind) = match rounds(into) {
             Some(Rounds::Loose { most }) if into.kind == loose.kind => (*most, into.kind.as_str()),
             Some(Rounds::Magazine { holds, family, .. }) => {
-                let with = catalogue.magazine(family, &loose.kind);
+                let with = catalogue.magazine(family, &loose.kind, None);
                 (*holds, with.ok_or(Refusal::DoesNotFit)?)
             }
             _ => return Err(Refusal::DoesNotFit),
@@ -44,19 +45,125 @@ impl Stash {
         most: u16,
         catalogue: &Catalogue,
     ) -> Result<u16, Refusal> {
+        self.fill_from(from, to, most, &BTreeSet::new(), catalogue)
+    }
+
+    /// The same. If tracers go in among others, whichever kind comes next is taken from others like
+    /// them where `from` is not that, but not from those in `without`.
+    pub fn fill_from(
+        &mut self,
+        from: Id,
+        to: Id,
+        most: u16,
+        without: &BTreeSet<Id>,
+        catalogue: &Catalogue,
+    ) -> Result<u16, Refusal> {
+        if let Some(kind) = self.mixes(from, to, catalogue) {
+            let mut after = self.clone();
+            let many = after.mix(from, to, &kind, most, without, catalogue)?;
+            *self = after;
+            return Ok(many);
+        }
         let (many, kind) = self.fills(from, to, catalogue)?;
         let many = many.min(most);
         if let Some(into) = self.things.get_mut(&to) {
             into.item.count += many;
             into.item.kind = kind;
         }
+        self.take_off(from, many);
+        Ok(many)
+    }
+
+    /// So many of these loose rounds are gone.
+    fn take_off(&mut self, from: Id, many: u16) {
         if let Some(loose) = self.things.get_mut(&from) {
-            loose.item.count -= many;
+            loose.item.count = loose.item.count.saturating_sub(many);
             if loose.item.count == 0 {
                 self.things.remove(&from);
             }
         }
-        Ok(many)
+    }
+
+    /// The kind that a magazine is with these loose rounds in it, if every third one is a tracer then:
+    /// it is that already, or these are the tracers for what is in it.
+    fn mixes(&self, from: Id, to: Id, catalogue: &Catalogue) -> Option<String> {
+        let (loose, into) = (&self.get(from)?.item, &self.get(to)?.item);
+        let rounds = catalogue.kind(into)?.rounds.as_ref()?;
+        let Rounds::Magazine {
+            of, tracer, family, ..
+        } = rounds
+        else {
+            return None;
+        };
+        let kind = match tracer {
+            _ if into.count == 0 => None,
+            Some(tracer) => (loose.kind == *of || loose.kind == *tracer).then_some(&*into.kind),
+            None => catalogue.magazine(family, of, Some(&loose.kind)),
+        };
+        kind.map(Into::into)
+    }
+
+    /// Put at most so many rounds into a magazine of which every third one is a tracer from now on. If
+    /// there were none yet, that many of what is in it make room for them first. It may stop halfway.
+    fn mix(
+        &mut self,
+        from: Id,
+        to: Id,
+        kind: &str,
+        most: u16,
+        without: &BTreeSet<Id>,
+        catalogue: &Catalogue,
+    ) -> Result<u16, Refusal> {
+        let new = catalogue.new_item(kind);
+        let rounds = catalogue.kind(&new).and_then(|kind| kind.rounds.as_ref());
+        let rounds = rounds.ok_or(Refusal::Unknown)?;
+        let packed = self.get(to).ok_or(Refusal::Unknown)?;
+        let (was_mixed, mut count) = (packed.item.kind == kind, packed.item.count);
+        let place = packed.place;
+        let beside = match place {
+            Place::Tiles { grid, .. } => Some(grid),
+            _ => None,
+        };
+        let one = |all: &mut Self, wanted: &str| {
+            let is_wanted = all.get(from).is_some_and(|p| p.item.kind == wanted);
+            let from = is_wanted.then_some(from);
+            let from = from.or_else(|| all.next_for(to, wanted, without));
+            from.map(|from| all.take_off(from, 1))
+                .ok_or(Refusal::NotInTurn)
+        };
+        let mut moved = 0;
+        if !was_mixed {
+            let own = rounds.at(0).ok_or(Refusal::Unknown)?;
+            for wanted in (0..count).filter_map(|place| rounds.at(place)) {
+                if wanted == own {
+                    continue;
+                }
+                one(self, wanted)?;
+                let laid = match beside {
+                    Some(grid) => self.lay_out(own, 1, grid, catalogue),
+                    None => self.lay_out_along(own, 1, catalogue),
+                };
+                if laid == 0 {
+                    return Err(Refusal::NoRoom);
+                }
+                moved += 1;
+            }
+        }
+        while moved < most && count < rounds.most() {
+            let Some(wanted) = rounds.at(count) else {
+                break;
+            };
+            match one(self, wanted) {
+                Ok(()) => (count, moved) = (count + 1, moved + 1),
+                Err(why) if moved == 0 => return Err(why),
+                Err(_) => break,
+            }
+        }
+        if moved == 0 {
+            return Err(Refusal::Full);
+        }
+        self.set_rounds(to, kind, count);
+        Ok(moved)
     }
 
     /// Take at most so many rounds out of a magazine. They go to others of their kind beside it,
@@ -64,24 +171,27 @@ impl Stash {
     pub fn empty(&mut self, id: Id, most: u16, catalogue: &Catalogue) -> Result<u16, Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
         let kind = catalogue.kind(&packed.item).and_then(|k| k.rounds.as_ref());
-        let Some(Rounds::Magazine { of, .. }) = kind else {
+        let Some(rounds @ Rounds::Magazine { tracer, .. }) = kind else {
             return Err(Refusal::DoesNotFit);
         };
+        let mut count = packed.item.count;
         let beside = match packed.place {
             Place::Tiles { grid, .. } => Some(grid),
             _ => None,
         };
         let mut left = most.min(packed.item.count);
         let mut moved = 0;
-        while left > 0 {
+        while let Some(of) = rounds.at(count.wrapping_sub(1)).filter(|_| left > 0) {
+            // With tracers among them, each is perhaps another kind than the one below it.
+            let alike = if tracer.is_some() { 1 } else { left };
             let many = match beside {
-                Some(grid) => self.lay_out(of, left, grid, catalogue),
-                None => self.lay_out_along(of, left, catalogue),
+                Some(grid) => self.lay_out(of, alike, grid, catalogue),
+                None => self.lay_out_along(of, alike, catalogue),
             };
             if many == 0 {
                 break;
             }
-            (left, moved) = (left - many, moved + many);
+            (left, moved, count) = (left - many, moved + many, count - many);
             if let Some(magazine) = self.things.get_mut(&id) {
                 magazine.item.count -= many;
             }
@@ -139,8 +249,7 @@ impl Stash {
     pub fn unchamber(&mut self, gun: Id, round: &str, catalogue: &Catalogue) {
         let magazine = self.magazine_in(gun, catalogue).filter(|(_, item)| {
             let kind = catalogue.kind(item).and_then(|kind| kind.rounds.as_ref());
-            matches!(kind, Some(Rounds::Magazine { of, holds, .. })
-                if of == round && item.count < *holds)
+            kind.is_some_and(|kind| kind.at(item.count) == Some(round) && item.count < kind.most())
         });
         let id = magazine.map(|(id, _)| id);
         match id.and_then(|id| self.things.get_mut(&id)) {
@@ -225,7 +334,14 @@ impl Stash {
     ) -> Vec<(String, u16)> {
         let mut all: Vec<(String, u16)> = Vec::new();
         for (id, packed) in self.things().filter(|(id, _)| !without.contains(id)) {
-            if self.fills(id, magazine, catalogue).is_err() {
+            let may = match self.mixes(id, magazine, catalogue) {
+                Some(_) => {
+                    let mut after = self.clone();
+                    after.fill_from(id, magazine, 1, without, catalogue).is_ok()
+                }
+                None => self.fills(id, magazine, catalogue).is_ok(),
+            };
+            if !may {
                 continue;
             }
             let Item { kind, count, .. } = &packed.item;
@@ -297,6 +413,8 @@ impl Stash {
 #[cfg(test)]
 mod tests {
     use super::super::Size;
+    use std::collections::BTreeMap;
+
     use super::super::packing::tests::{at, catalogue, item};
     use super::*;
 
@@ -333,6 +451,76 @@ mod tests {
         assert_eq!(stash.get(magazine).unwrap().item.kind, "magazine of slugs");
         assert!(stash.rounds_for(magazine, &none, &all).is_empty());
         assert_eq!(stash.empty(slugs, 1, &all), Err(Refusal::DoesNotFit));
+    }
+
+    /// What there is of loose rounds, and in magazines, by their kinds.
+    fn all_rounds(stash: &Stash, all: &Catalogue) -> BTreeMap<String, u16> {
+        let mut found = BTreeMap::new();
+        for (_, packed) in stash.things() {
+            let kind = all.kind(&packed.item).unwrap();
+            let own = [(packed.item.kind.as_str(), packed.item.count)];
+            let inside = match kind.rounds.as_ref().unwrap() {
+                Rounds::Loose { .. } => own.to_vec(),
+                rounds => rounds.inside(packed.item.count),
+            };
+            for (kind, many) in inside {
+                *found.entry(kind.to_owned()).or_default() += many;
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn tracers_go_in_as_every_third_round_and_none_is_lost() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let magazine = stash.add(some("magazine", 4), at(0, 0), &all).unwrap();
+        let glowing = stash.add(some("tracer", 6), at(3, 0), &all).unwrap();
+        stash.add(some("ball", 3), at(4, 0), &all).unwrap();
+        let before = all_rounds(&stash, &all);
+        // One makes room for the first tracer, and then a ball comes next.
+        assert_eq!(stash.fill(glowing, magazine, 1, &all), Ok(1));
+        let item = |stash: &Stash| stash.get(magazine).unwrap().item.clone();
+        assert_eq!(item(&stash), some("magazine of both", 4));
+        assert_eq!(all_rounds(&stash, &all), before);
+        assert_eq!(stash.fill(glowing, magazine, 9, &all), Ok(1), "it holds 5");
+        assert_eq!(item(&stash).count, 5);
+        assert_eq!(all_rounds(&stash, &all), before);
+        let full = stash.fill(glowing, magazine, 9, &all);
+        assert_eq!(full, Err(Refusal::Full));
+        // The two on top are ball, and below them is the tracer.
+        assert_eq!(stash.empty(magazine, 2, &all), Ok(2));
+        assert_eq!(stash.get(glowing).unwrap().item.count, 5);
+        assert_eq!(stash.empty(magazine, 9, &all), Ok(3));
+        assert_eq!(stash.get(glowing).unwrap().item.count, 6);
+        assert_eq!(all_rounds(&stash, &all), before);
+        // Empty, it takes nothing but tracers as well.
+        assert_eq!(stash.fill(glowing, magazine, 9, &all), Ok(5));
+        assert_eq!(item(&stash), some("magazine of tracers", 5));
+    }
+
+    #[test]
+    fn whichever_kind_comes_next_has_to_be_there() {
+        let all = catalogue();
+        let mut stash = Stash::new(Size::new(8, 8));
+        let both = some("magazine of both", 2);
+        let magazine = stash.add(both, at(0, 0), &all).unwrap();
+        let balls = stash.add(some("ball", 8), at(3, 0), &all).unwrap();
+        let before = stash.clone();
+        let refused = Err(Refusal::NotInTurn);
+        assert_eq!(stash.fill(balls, magazine, 9, &all), refused);
+        assert_eq!(stash, before);
+        assert_eq!(stash.rounds_for(magazine, &BTreeSet::new(), &all), []);
+        let glowing = stash.add(some("tracer", 1), at(4, 0), &all).unwrap();
+        // Nobody takes what they have not found yet.
+        let unknown = BTreeSet::from([glowing]);
+        let unseen = stash.fill_from(balls, magazine, 9, &unknown, &all);
+        assert_eq!(unseen, refused);
+        assert_eq!(stash.fill(balls, magazine, 9, &all), Ok(3));
+        assert!(stash.get(glowing).is_none());
+        // A ball costs 10 and a tracer 20, and the magazine itself 10.
+        assert_eq!(all.value(&some("magazine of both", 5)), 10 + 40 + 20);
+        assert_eq!(all.value(&some("magazine", 5)), 10 + 50);
     }
 
     #[test]
