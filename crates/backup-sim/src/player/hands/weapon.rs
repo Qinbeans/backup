@@ -121,11 +121,20 @@ impl Weapon {
         self
     }
 
-    /// Steps for taking its magazine out by hand, and for putting one in: the same as in a
+    /// With this in it, which can make it slower to raise.
+    pub fn holding(mut self, magazine: Option<Magazine>) -> Self {
+        let percent = magazine.map_or(100, |magazine| magazine.raise);
+        self.aim_steps = share(self.aim_steps, percent.into());
+        self
+    }
+
+    /// Steps for taking this magazine out by hand, and for putting that one in: the same as in a
     /// reload. One that has no magazines takes none.
-    pub fn by_hand(&self) -> [u16; 2] {
+    pub fn by_hand(&self, magazines: [Option<Magazine>; 2]) -> [u16; 2] {
+        let [first, second] =
+            magazines.map(|m| move |steps: u16| m.map_or(steps, |m| m.takes(steps)).max(1));
         match self.loading {
-            Loading::Magazines { out, back_in, .. } => [out.max(1), back_in.max(1)],
+            Loading::Magazines { out, back_in, .. } => [first(out), second(back_in)],
             Loading::Shells { .. } => [0; 2],
         }
     }
@@ -169,7 +178,7 @@ impl Weapon {
         self.rounds.iter().flatten().any(|round| round.kind == kind)
     }
 
-    pub(super) const NUMBERS: usize = 36 + ROUNDS * Round::NUMBERS;
+    pub(super) const NUMBERS: usize = 37 + ROUNDS * Round::NUMBERS;
 
     /// What a round of this kind does when fired from it. For a kind that it does not take,
     /// what its usual one does.
@@ -224,6 +233,7 @@ impl Weapon {
         let first = [
             1,
             magazine.number(),
+            magazine.burden(),
             way,
             first,
             second,
@@ -382,7 +392,7 @@ pub struct Recoil {
     pub recover: u16,
 }
 /// So much of it, in percent. A time that is not zero stays so.
-fn share(much: u16, percent: u32) -> u16 {
+pub(super) fn share(much: u16, percent: u32) -> u16 {
     (u32::from(much) * percent).div_ceil(100) as u16
 }
 

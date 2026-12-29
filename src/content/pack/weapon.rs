@@ -487,6 +487,8 @@ impl Weapon {
                     rounds: holds,
                     round: usual,
                     tracer: None,
+                    change: 100,
+                    raise: 100,
                     id: None,
                 };
                 let loading = Loading::Shells {
@@ -1035,7 +1037,11 @@ mod tests {
             ("[\"semi\"]", "[\"bolt\", \"semi\"]", "beside a bolt"),
             ("[\"semi\"]", "[\"safe\", \"bolt\"]", "and bolt"),
             ("[\"semi\"]", "[\"5-round\"]", "5-round"),
-            ("[\"core:g9_magazine\"]", "[]", "loaded"),
+            (
+                "[\"core:g9_magazine\", \"core:g9_17_round_magazine\", \"core:g9_33_round_magazine\", \"core:g9_drum_magazine\"]",
+                "[]",
+                "loaded",
+            ),
             ("\"id\": \"g9\"", "\"id\": \"gun\"", "id"),
         ] {
             let error = error(from, to);

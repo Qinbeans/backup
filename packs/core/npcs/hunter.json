@@ -11,6 +11,7 @@
   "equipped": {"item": "core:mk4", "loot": 100},
   "inventory": [
     {"item": "core:stanag_magazine_ball_and_tracer", "loot": 100},
+    {"item": "core:stanag_20_round_magazine_open_tip", "loot": 50},
     {"item": "core:5_56_open_tip", "loot": 60, "count": [10, 30]},
     {"item": "core:5_56_tracer", "loot": 50, "count": [5, 15]},
     {"item": "core:00_buck", "loot": 40},

@@ -254,7 +254,10 @@ impl Hands {
             true => weapon.flipped(),
             false => weapon,
         };
-        Some(weapon.slowed(self.takes))
+        // A tube is a part of its gun.
+        let inside = self.loaded[index].magazine;
+        let inside = inside.filter(|_| matches!(weapon.loading, Loading::Magazines { .. }));
+        Some(weapon.holding(inside).slowed(self.takes))
     }
 
     /// From now on everything takes so long, in percent. What has begun ends as it would have.
@@ -305,7 +308,8 @@ impl Hands {
     /// How near the eye is to its sights, from 0, at the hip, to 1.
     pub fn aimed(&self) -> f32 {
         let steps = self.weapon(self.out).map_or(1, |w| w.aim_steps.max(1));
-        f32::from(self.aimed) / f32::from(steps)
+        // It can have another magazine in it than a moment ago.
+        (f32::from(self.aimed) / f32::from(steps)).min(1.0)
     }
 
     /// Whether a torch or a laser on it would be on.
@@ -358,8 +362,7 @@ impl Hands {
     pub fn magazine(&self) -> Option<Magazine> {
         let weapon = self.weapon(self.out)?;
         if self.doing.is_some_and(|d| d.stage == Stage::MagazineIn) {
-            let last = self.loaded[usize::from(self.out)].last;
-            return self.magazines.next(|m| weapon.takes(m), last);
+            return self.coming(&weapon);
         }
         self.loaded[usize::from(self.out)].magazine
     }
@@ -537,6 +540,7 @@ impl Hands {
             let is = [loaded.chambered, loaded.spent].map(u32::from);
             let magazine = loaded.magazine.map_or(0, Magazine::number);
             let traced = loaded.magazine.map_or(0, Magazine::traced);
+            let burden = loaded.magazine.map_or(0, Magazine::burden);
             let [a, b, c, d, e, f, g, h] = loaded.under;
             [
                 is[0],
@@ -545,6 +549,7 @@ impl Hands {
                 u32::from(loaded.set) | u32::from(*ranged) << 8,
                 magazine,
                 traced,
+                burden,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
                 u32::from_le_bytes([a, b, c, d]),

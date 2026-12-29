@@ -692,7 +692,7 @@ impl Locker {
 }
 
 /// A magazine as the rules know it, if that is what it is.
-fn magazine(item: &Item) -> Result<Option<Magazine>> {
+pub fn magazine(item: &Item) -> Result<Option<Magazine>> {
     let Some(Loads::Magazine(id, round)) = placeholders::loads(&item.kind) else {
         return Ok(None);
     };

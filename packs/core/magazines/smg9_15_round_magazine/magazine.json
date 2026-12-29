@@ -1,0 +1,11 @@
+{
+  "id": "smg9_15_round_magazine",
+  "name": "SMG9 15-round magazine",
+  "description": "Half as long as the usual one. Goes into any pocket, and in and out quickly.",
+  "tags": ["magazine"],
+  "price": 80,
+  "calibres": ["core:9mm"],
+  "holds": 15,
+  "part_of": "core:smg9",
+  "changes": {"magazine_ms": 0.85, "raise_ms": 0.95}
+}

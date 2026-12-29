@@ -162,7 +162,7 @@ which takes the place of the end that its own and the Trombone stock go on, and 
 | Slide stop | Factory / extended | reload + from empty |
 | Magazine release | Factory / extended | reload + |
 | Magazine well | Factory / flared | reload + |
-| Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
+| Magazine | 15 / 17 / 33 / drum of 50; 24 is not made | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
 
 Made: the slide it comes with, which has no place for a sight, and the Zebra slide (290 g), which has one. Its triggers are its
@@ -279,7 +279,7 @@ submachine gun, on one of two rails.
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
 | Stock | Side-folding polymer / Tapioca stock (480 g) / Strikefarce stock (650 g) | The first slides and is quick, the second takes the most kick and is slow |
 | Grip | Factory / Hoagie grip Saba (110 g) / Skinny grip Saba (85 g) | As on the submachine gun, made for this one |
-| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+| Magazine | 8 shells | 5, 10 and a drum of 20 |
 
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.

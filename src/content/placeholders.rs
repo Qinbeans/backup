@@ -4,6 +4,7 @@
 
 mod dna;
 mod long_rifles;
+mod magazines;
 mod places;
 mod rifles;
 mod rounds;
@@ -1331,6 +1332,11 @@ const THINGS: &[Thing] = &[
 ];
 
 fn things() -> impl Iterator<Item = &'static Thing> {
+    base().chain(magazines::things())
+}
+
+/// All that are written down one by one.
+fn base() -> impl Iterator<Item = &'static Thing> {
     let packs = [
         THINGS,
         rifles::THINGS,
@@ -1343,6 +1349,13 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         versions::THINGS,
     ];
     packs.into_iter().flatten()
+}
+
+/// What feeds a gun: first what it names, and then the same rounds in larger and smaller magazines.
+fn feeds(gun: &Thing) -> Vec<&'static str> {
+    let named = gun.fed_by.iter().copied();
+    let others = named.clone().flat_map(magazines::sizes_of);
+    named.chain(others).collect()
 }
 
 /// What a gun without anything on it weighs, or something that goes on one, by its folder in the
@@ -1540,7 +1553,7 @@ pub fn catalogue() -> Result<Catalogue> {
         let mounts = mounts.with_context(|| format!("{} is broken", thing.id))?;
         // First, so that it is there on the narrowest screen too.
         let magazine = usual_magazine(thing.id).map(|_| {
-            let takes = thing.fed_by.iter().map(|&kind| kind.into());
+            let takes = feeds(thing).into_iter().map(Into::into);
             Mount::new(MAGAZINE, takes.collect())
         });
         let mounts: Vec<_> = magazine.into_iter().chain(mounts).collect();
@@ -1555,7 +1568,7 @@ pub fn catalogue() -> Result<Catalogue> {
             lasts,
             worn: thing.worn,
             holds: thing.holds,
-            fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            fed_by: feeds(thing).into_iter().map(Into::into).collect(),
             calibre,
             suits: suits(thing)?,
             mounts,
@@ -1827,7 +1840,37 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..=250).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=1000).contains(&empty), "{kind}: {empty}");
+        }
+    }
+
+    /// Every gun takes all that its file names, with every round, and those hold more or fewer.
+    #[test]
+    fn every_size_of_a_magazine_feeds_its_guns() {
+        for gun in weapons() {
+            let weapon = weapon(thing(gun).unwrap()).unwrap().unwrap();
+            let Some(own) = weapon.magazines.first() else {
+                continue;
+            };
+            let family = Magazine::load(own).unwrap().family().unwrap();
+            let mut holds = Vec::new();
+            for id in &weapon.magazines {
+                let magazine = Magazine::load(id).unwrap();
+                assert_eq!(magazine.family().unwrap(), family, "{id} in {gun}");
+                assert!(!holds.contains(&magazine.holds), "{id} in {gun}");
+                holds.push(magazine.holds);
+            }
+            let mut fed_by = BTreeMap::<_, Vec<_>>::new();
+            for kind in feeds(thing(gun).unwrap()) {
+                let Some(Loads::Magazine(id, round)) = loads(kind) else {
+                    panic!("{kind} feeds {gun}");
+                };
+                fed_by.entry(id.to_owned()).or_default().push(round);
+            }
+            let own = &fed_by[own];
+            assert!(fed_by.values().all(|rounds| rounds == own), "{gun}");
+            assert!(fed_by.keys().all(|id| weapon.magazines.contains(id)));
+            assert_eq!(fed_by.len(), weapon.magazines.len(), "{gun}: {fed_by:?}");
         }
     }
 
