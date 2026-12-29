@@ -242,7 +242,7 @@ impl Playing {
         }
         let screen = self.menu.as_ref().map(Pages::screen);
         if screen == Some(Screen::RangeGuns) {
-            words = crate::range::compare(&range.notes);
+            words = range.compare();
         }
         words
     }

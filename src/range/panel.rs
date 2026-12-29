@@ -148,7 +148,14 @@ fn row(gun: &Tally) -> [String; 5] {
 }
 
 /// What each gun has done, in columns.
-pub fn guns(notes: &Notes) -> Vec<Words> {
+pub fn guns(notes: &Notes, boxes: &mut Boxes) -> Vec<Words> {
+    let area = Area {
+        x: COLUMNS[0] - 6.0,
+        y: TOP - 4.0,
+        wide: 320.0 - 2.0 * (COLUMNS[0] - 6.0),
+        high: (GUNS + 2) as f32 * LINE + 10.0,
+    };
+    boxes.fill(area, BACK);
     let head = ["", "Hits", "Down", "Shots", "Time"].map(String::from);
     let rows = notes.guns().take(GUNS).map(|gun| (row(gun), LIGHT));
     let all = std::iter::once((head, DIM)).chain(rows);

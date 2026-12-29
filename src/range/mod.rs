@@ -13,7 +13,6 @@ mod targets;
 
 pub use lane::level;
 pub use notes::Notes;
-pub use panel::guns as compare;
 pub use rack::{Armed, Rack};
 pub use signs::Signs;
 pub use targets::Targets;
@@ -101,5 +100,14 @@ impl Range {
             return Vec::new();
         }
         panel::show(&self.notes, boxes)
+    }
+
+    /// What is told of each gun, in place of that.
+    pub fn compare(&mut self) -> Vec<Words> {
+        let Some(boxes) = &mut self.panel else {
+            return Vec::new();
+        };
+        boxes.clear();
+        panel::guns(&self.notes, boxes)
     }
 }
