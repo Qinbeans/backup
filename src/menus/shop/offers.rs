@@ -98,10 +98,10 @@ pub fn short(name: &str) -> String {
             "300 BLK subsonic" => "sub",
             "hybrid" | "6.8 Spicy hybrid" => "hyb",
             "6.8 Spicy ball" => "6.8",
-            "match" | "7.62 match" => "mtch",
-            "7.62 ball" => "7.62",
-            "7.62 armour piercing" => "AP",
-            "7.62 subsonic" => "sub",
+            "match" | "7.62 NATO match" => "mtch",
+            "7.62 NATO ball" => "7.62",
+            "7.62 NATO armour piercing" => "AP",
+            "7.62 NATO subsonic" => "sub",
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
