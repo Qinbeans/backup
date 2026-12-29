@@ -9,6 +9,7 @@ use super::super::carry::{Carried, Moment, RING, SELECTOR, eased, in_hand};
 use super::super::plan::Plan;
 use super::reach::Side;
 use crate::content::models::Placed;
+use crate::utils::rotation::Rotation;
 
 /// What a hand is shaped for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +102,8 @@ const TWISTS_UNTIL: f32 = 0.72;
 /// Where the next shell comes from, seen from where it goes in, and when it is there, let go
 /// of, and the hand on its way back, as parts of loading one.
 const FETCHED: Vec3 = Vec3::new(-0.05, -0.15, 0.09);
+/// How far the grips below a barrel lean over to the left, in degrees.
+const LEANS: f32 = -45.0;
 const LOADS: [f32; 2] = [0.45, 0.62];
 
 /// Both hands, the right one first.
@@ -258,7 +261,23 @@ impl Grasp {
                 },
             },
             _ if plan.is_short() => hand(Pose::Cup, piece("grip"), Vec3::ZERO),
-            _ => hand(Pose::Guard, piece("support"), support),
+            _ => match plan.point("fore") {
+                // Around a grip that leans over to it.
+                Some(fore) => {
+                    let piece = piece("fore");
+                    let on = in_hand(&plan.shape, carried.held, carried.placed[piece]);
+                    let leans = Rotation::about(2, LEANS);
+                    let wrist = leans.turn(wrists[Pose::LeftGrip as usize]);
+                    Hand {
+                        pose: Pose::LeftGrip,
+                        wrist: Placed {
+                            turn: leans.then(on.turn),
+                            by: on.put(fore + wrist),
+                        },
+                    }
+                }
+                None => hand(Pose::Guard, piece("support"), support),
+            },
         };
         self.pose = Some(wanted.pose);
         let left = followed(&mut self.left, wanted, at != self.at, carried.held, delta);

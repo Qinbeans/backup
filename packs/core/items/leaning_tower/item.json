@@ -1,7 +1,7 @@
 {
   "id": "leaning_tower",
   "name": "Leaning tower",
-  "description": "Upright, or nearly. Holds the gun down best, and is always in the way.",
+  "description": "A rough tube, over to the side. Holds the gun down best, and is always in the way.",
   "price": 230,
   "tags": ["attachment"],
   "model": "leaning_tower.vox",

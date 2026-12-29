@@ -828,8 +828,8 @@ pub mod tests {
         let mut gun = kit::Gun::new(folder);
         let cover = ["rail", "cover"][usize::from(places.contains_key("cover"))];
         for place in [cover, "handguard"] {
-            let ids = places.get(place).into_iter().flatten();
-            if let Some(last) = ids.filter(|id| !id.ends_with("_scope")).next_back() {
+            let mut ids = places.get(place).into_iter().flatten();
+            if let Some(last) = ids.rfind(|id| !id.ends_with("_scope")) {
                 let last = placeholders::folder(&pack::Item::folder(last).unwrap());
                 gun = gun.with(place, last.unwrap());
             }

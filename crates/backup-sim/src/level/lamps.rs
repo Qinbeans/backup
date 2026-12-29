@@ -106,7 +106,8 @@ mod tests {
     #[test]
     fn no_lamp_hangs_in_the_air() {
         use crate::level::rooms;
-        let maps: [(&str, fn(u64) -> Level); 5] = [
+        type Made = fn(u64) -> Level;
+        let maps: [(&str, Made); 5] = [
             ("factory", rooms::factory),
             ("forest", rooms::forest),
             ("dam", rooms::dam),

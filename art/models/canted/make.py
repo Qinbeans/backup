@@ -1,4 +1,4 @@
-"""Sights that sit at an angle beside the first one, and grips that lean. Usage: make.py PACK
+"""Sights that sit at an angle beside the first one. Usage: make.py PACK
 
 The sights are drawn upright around their own middle, and put on a rail rolled over by 45 degrees to the
 right, as far out as the first sight of an AR is above its barrel. Rolled back by as much, they are where
@@ -17,8 +17,6 @@ from voxels import *
 
 BLACK, BLACK_EDGE, BLACK_DARK = ink("#2a2b2d"), ink("#3f4144"), ink("#1b1c1d")
 GLASS, RED, WHITE = ink("#c8863a"), ink("#a8322a"), ink("#c9c9c0")
-RUBBER, RUBBER_EDGE, RUBBER_DARK = ink("#33352f"), ink("#4b4e45"), ink("#23241f")
-CLAY, CLAY_EDGE, CLAY_DARK = ink("#6a5a4a"), ink("#84725e"), ink("#4b3f34")
 
 # From the middle of the barrel to where one looks along, over to the side.
 OUT = (LINE - BORE) / 2 ** 0.5
@@ -70,41 +68,9 @@ def plan_b_irons():
             "front": (front, (0, NEAR, RAIL), dict(front=(0, NEAR, RAIL)))}
 
 
-# Where the rail below a barrel ends.
-UNDER = 68
-
-
-def shoe(s, y, color):
-    s.put(box(5, y, (UNDER - 3, UNDER + 2)), color).put(box(4, y, (UNDER, UNDER + 2)), 0)
-    for at in (y[0] + 4, y[1] - 4):
-        s.put(cross(1.5, (-6, 6), at, UNDER - 0.5), STEEL)
-
-
-def leaning_tower():
-    """Upright, but its foot is ahead of its top, with a stop for the hand in front."""
-    s = Solid()
-    s.put(side(4.5, (-9, 66), (8, 66), (17, 40), (15, 38), (3, 38), (1, 40)), RUBBER)
-    s.put(side(3, (8, 66), (15, 66), (16, 60), (13, 58), (10, 60)), RUBBER)
-    s.paint((abs(X) > 3.4) & ((Z - 0.5) % 4 < 1) & (Z > 42) & (Z < 62), RUBBER_DARK)
-    s.paint((Z < 40), GREY)
-    shoe(s, (-11, 15), RUBBER)
-    s.wear([RUBBER], RUBBER_EDGE, 0.25, 94)
-    return s, dict(under=(0, 0, UNDER))
-
-
-def crooked_stub():
-    """Short, and leans much further. The hand is half beside it."""
-    s = Solid()
-    s.put(side(4, (-11, 66), (4, 66), (16, 53), (15, 49), (9, 49)), CLAY)
-    s.paint((abs(X) > 3) & ((Y + Z - 0.5) % 4 < 1) & (Z < 63), CLAY_DARK)
-    shoe(s, (-13, 11), CLAY)
-    s.wear([CLAY], CLAY_EDGE, 0.25, 95)
-    return s, dict(under=(0, 0, UNDER))
-
-
 def main(pack):
     items = Path(pack) / "items"
-    for make in (side_eye, leaning_tower, crooked_stub):
+    for make in (side_eye,):
         write_part(items / make.__name__, make.__name__, *make())
     write_rig(items / "plan_b_irons", "plan_b_irons", "Plan B irons", plan_b_irons(), {})
 

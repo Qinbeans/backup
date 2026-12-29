@@ -141,17 +141,21 @@ fn what_is_said_of_the_end_has_to_be_so() {
 #[test]
 fn a_way_out_ends_it() {
     let core = Core::open().unwrap();
-    let mut player = Player::new(&core, 5, 8, armed());
-    player.fight(200);
-    let way_out = player.raid.snapshot().portals[0].expect("all are dead");
-    assert!(player.go(way_out.position, 0.0) || player.raid.is_over());
-    // Whatever comes after it does not belong to it any more.
-    player.step(None);
-    player.raid.burden(1);
-    let (bytes, ending) = player.raid.finish().unwrap();
-    assert_eq!(ending.outcome, Outcome::Escaped);
+    // Not everybody who plays by these few rules gets there alive.
+    let gets_out = |chance| {
+        let mut player = Player::new(&core, 5, chance, armed());
+        player.fight(200);
+        let way_out = player.raid.snapshot().portals[0]?;
+        (player.go(way_out.position, 0.0) || player.raid.is_over()).then_some(())?;
+        // Whatever comes after it does not belong to it any more.
+        player.step(None);
+        player.raid.burden(1);
+        let (bytes, ending) = player.raid.finish().unwrap();
+        assert!(player.raid.finish().is_none(), "only once");
+        (ending.outcome == Outcome::Escaped).then_some((bytes, ending))
+    };
+    let (bytes, ending) = (8..20).find_map(gets_out).expect("all are dead");
     assert_eq!(replay(&bytes, &core).unwrap().0, ending);
-    assert!(player.raid.finish().is_none(), "only once");
 }
 
 type Key = (&'static str, fn(&mut Command));

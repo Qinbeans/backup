@@ -769,8 +769,8 @@ const THINGS: &[Thing] = &[
         id: "placeholder:leaning_tower",
         name: "Leaning tower",
         short: "Lean",
-        grams: 75,
-        color: [51, 53, 47],
+        grams: 170,
+        color: [42, 43, 45],
         model: Some("items/leaning_tower"),
         ..PLAIN
     },
@@ -778,7 +778,7 @@ const THINGS: &[Thing] = &[
         id: "placeholder:crooked_stub",
         name: "Crooked stub",
         short: "Stub",
-        grams: 55,
+        grams: 110,
         color: [106, 90, 74],
         model: Some("items/crooked_stub"),
         ..PLAIN
