@@ -788,6 +788,7 @@ Moor has in width, it has in height. The places are proposals.
 | The tunnel | Right through, at 17 m | Always below the clouds. Two halves that are not in line, and a hall between them |
 | The shoulder, the saddle and the horn | Along the ridge, 50 to 69 m | Heights that see each other, for long guns |
 | The top | 81 m | The weather station with a roof to shoot from, and a mast whose lamp is seen over the clouds |
+| The camp | On the slope behind the mountain, 42 m | Level ground with a broken wall, a house, a stand and crates. Ways in from the west, the east and the north. It is for Rick and his people of Solenya, and no way out opens within 45 m |
 | The yard | Behind the mountain | Two sheds, a lorry and planks |
 
 - **Between the ways there are ledges and rock faces** of up to 7 metres. The ways are of gravel, and lead everywhere without a climb.

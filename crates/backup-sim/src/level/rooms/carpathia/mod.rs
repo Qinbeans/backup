@@ -2,7 +2,7 @@
 //!
 //! ```text
 //!        gate         .  .  .          gate      north is -z, and x goes east
-//!            `.    .             .   .'
+//!            `.    .     camp    .   .'          42 m: the clouds come and go
 //!              `. .    HORN ^     . '            69 m, above the clouds
 //!   shoulder ^ -- saddle --'     .
 //!        `---- TOP ^ ---'   |bridge              81 m: weather station and mast
@@ -21,6 +21,7 @@
 
 mod arrivals;
 mod bridge;
+mod camp;
 mod chests;
 mod fences;
 mod ground;
@@ -57,6 +58,7 @@ pub fn carpathia(seed: u64) -> Level {
     bridge::build(&mut land);
     stations::build(&mut land);
     hut::build(&mut land);
+    camp::build(&mut land);
     tops::build(&mut land);
     wrecks::build(&mut land);
     for gate in GATES {

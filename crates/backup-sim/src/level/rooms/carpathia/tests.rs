@@ -79,7 +79,7 @@ fn all_of_it_can_be_reached_and_nobody_gets_out() {
         }
         assert!(places.len() > 430_000, "seed {seed}: {}", places.len());
         let ways = PATHS.iter().chain(&ROADS[1..]).flat_map(|way| way.iter());
-        let spots = GATES.into_iter().chain([VALLEY, MIDDLE, YARD]);
+        let spots = GATES.into_iter().chain([VALLEY, MIDDLE, YARD, CAMP]);
         for spot in spots.chain(ways.copied()) {
             let at = paths.stands(stand(spot), 4.0);
             assert!(at.is_some(), "seed {seed}: {spot:?}");
@@ -110,7 +110,7 @@ fn all_of_it_can_be_reached_and_nobody_gets_out() {
             let all = level.containers.iter();
             all.filter(|one| one.kind == kind).count()
         };
-        assert_eq!((count("chest"), count("gun_case")), (18, 6), "seed {seed}");
+        assert_eq!((count("chest"), count("gun_case")), (19, 7), "seed {seed}");
     }
 }
 
@@ -148,6 +148,29 @@ fn the_tunnel_leads_through_the_mountain() {
     let ends = ends.map(|at| paths.stands(at, 6.0).unwrap_or(at));
     let far = paths.far(level, ends[0], ends[1]);
     assert!(far.is_some_and(|far| far < 330.0), "{far:?}");
+}
+
+/// Rick is very large. He has room in the middle of the camp, and gets out of it on every side.
+#[test]
+fn the_camp_has_room_and_three_ways_in() {
+    let level = one();
+    let large = crate::level::collision::Body {
+        half_width: 0.6,
+        height: 3.45,
+    };
+    let mut paths = Paths::new(level, large);
+    let middle = stand(CAMP);
+    assert!(level.is_guarded(middle) && !level.is_guarded(stand(TOP)));
+    assert!(!level.lookouts.is_empty());
+    for (dx, dz) in [(-16.0, 1.0), (18.0, -1.0), (2.0, -17.0)] {
+        let out = stand([CAMP[0] + dx, CAMP[1] + dz]);
+        let ends = [middle, out].map(|at| paths.stands(at, 4.0).unwrap_or(at));
+        let far = paths.far(level, ends[0], ends[1]);
+        assert!(far.is_some_and(|far| far < 34.0), "{dx} {dz}: {far:?}");
+    }
+    for at in &level.arrivals.places {
+        assert!(!level.is_guarded(*at), "{at:?}");
+    }
 }
 
 /// Pushing on wherever one happens to look, and jumping, over every edge there is: nobody gets

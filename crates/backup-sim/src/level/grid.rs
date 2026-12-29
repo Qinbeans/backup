@@ -44,6 +44,8 @@ pub struct Level {
     /// Where a player's feet start.
     pub spawn: Vec3,
     pub arrivals: Arrivals,
+    /// A place that belongs to somebody, and how far around it no way out opens, in metres.
+    pub guarded: Option<(Vec3, f32)>,
     /// Heights from which one sees far, to watch from.
     pub lookouts: Vec<Vec3>,
     /// Whether there is nothing above it. Around it, there still is.
@@ -80,6 +82,7 @@ impl Level {
             cells: Cells::filled(size, block),
             spawn: Vec3::ZERO,
             arrivals: Arrivals::default(),
+            guarded: None,
             lookouts: Vec::new(),
             has_sky: false,
             goes_on: false,
@@ -93,6 +96,12 @@ impl Level {
             hulls: Vec::new(),
             uprights: Uprights::new(size),
         }
+    }
+
+    /// Whether a place is near one that belongs to somebody.
+    pub fn is_guarded(&self, at: Vec3) -> bool {
+        self.guarded
+            .is_some_and(|(middle, around)| (at - middle).length() < around)
     }
 
     pub fn size(&self) -> Cell {

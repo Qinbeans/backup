@@ -22,7 +22,8 @@ pub fn build(level: &mut Level, ground: &Ground) {
         let around = (0..AROUND).flat_map(|dz| (0..AROUND).map(move |dx| [dx, dz]));
         let mut near = around.map(|[dx, dz]| [x + dx, z + dz]);
         let free = near.find(|at| is_within(*at) && is_open(level, ground, *at));
-        free.map(|at| ground.stand(at))
+        let free = free.map(|at| ground.stand(at));
+        free.filter(|at| !level.is_guarded(*at))
     });
     level.arrivals = Arrivals {
         places: places.collect(),
