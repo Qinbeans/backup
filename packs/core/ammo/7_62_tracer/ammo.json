@@ -15,5 +15,5 @@
   "recoil": 0.95,
   "loud": 1.5,
   "stack": 20,
-  "tracer": {"lights": 15, "burns_out": 900, "color": [255, 92, 48]}
+  "tracer": {"lights": 5, "burns_out": 900, "color": [255, 92, 48]}
 }
