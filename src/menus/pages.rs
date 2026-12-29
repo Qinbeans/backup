@@ -242,7 +242,7 @@ impl Pages {
 
     /// The bar beside a long list, and the part of it that tells which rows are seen.
     pub fn bar(&self) -> Option<[Area; 2]> {
-        if !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_)) {
+        if !self.screen().is_list() {
             return None;
         }
         let (count, window) = (self.page.rows.len(), self.page.window);
@@ -426,8 +426,8 @@ impl Pages {
 
     /// Remember where the trader's list is left, if one is open.
     fn leave(&mut self) {
-        let Some((list @ (Screen::Buy(_) | Screen::Sell(_)), row)) = self.open.last().copied()
-        else {
+        let last = self.open.last().copied();
+        let Some((list, row)) = last.filter(|(screen, _)| screen.is_list()) else {
             return;
         };
         self.left.retain(|(left, ..)| *left != list);
@@ -447,7 +447,9 @@ impl Pages {
         if let Some(section) = self.section_wanted(input) {
             return self.turn_to(section.screen());
         }
-        if let Some(list) = self.screen().across().filter(|_| input.across) {
+        let next = self.screen().across().filter(|_| input.across);
+        let before = || self.screen().before().filter(|_| input.before);
+        if let Some(list) = next.or_else(before) {
             // Each takes the place of the other, so that going back leaves both.
             self.leave();
             self.open.pop();
@@ -571,7 +573,7 @@ impl Pages {
         let at = (x - layout::shift(self.width), y);
         let under = |tab: &Tab| input.click && layout::tab(*tab).holds(at);
         // On a list the arrows go along the types of things, and about the player along the pages.
-        let has_rail = matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_));
+        let has_rail = self.screen().is_list();
         let arrows = !has_rail && self.screen().section().is_none();
         if input.tab_left || (arrows && input.left) {
             now.beside(false)

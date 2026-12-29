@@ -59,6 +59,7 @@ fn place(screen: Screen) -> Place {
         Screen::Terminal(_)
         | Screen::Buy(_)
         | Screen::Sell(_)
+        | Screen::Market(_)
         | Screen::Records
         | Screen::Looks(_) => (COMPUTER.x, COMPUTER.y, COMPUTER.z, 0.0, 0.0),
         Screen::Workshop

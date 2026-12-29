@@ -1,6 +1,7 @@
 use backup_sim::stash::Denied;
 use serde::{Deserialize, Serialize};
 
+use super::market::OFFERS;
 use crate::content::traders::MONEY;
 
 /// Why something is not done.
@@ -26,6 +27,10 @@ pub enum Why {
     Elsewhere,
     /// They are in a raid.
     InRaid,
+    /// Somebody else was quicker, or it is not on the market any more.
+    Gone,
+    /// They have as much on sale as one can have.
+    TooMany,
 }
 
 impl From<Denied> for Why {
@@ -46,6 +51,9 @@ impl Why {
             Self::NoRoom => "NO ROOM IN THE STASH".into(),
             Self::NotForSale => "NOT FOR SALE".into(),
             Self::Price => "THE PRICE HAS CHANGED".into(),
+            Self::Gone => "NOT THERE ANY MORE".into(),
+            Self::TooMany => format!("NOT MORE THAN {OFFERS} OFFERS"),
+            Self::InRaid => "NOT IN A RAID".into(),
             _ => "NOT NOW".into(),
         }
     }

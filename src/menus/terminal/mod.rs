@@ -8,6 +8,7 @@ mod foot;
 mod held;
 mod known;
 pub mod layout;
+mod market;
 mod pen;
 mod people;
 mod pictures;

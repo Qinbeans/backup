@@ -3,6 +3,7 @@
 //! things of those who have signed in does exactly the same with what they really have.
 
 mod deal;
+pub mod market;
 mod moved;
 mod why;
 

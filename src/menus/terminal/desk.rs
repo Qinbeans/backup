@@ -8,7 +8,7 @@ use crate::content::traders;
 use crate::menus::input::Input;
 use crate::menus::letters::{cut, width};
 use crate::menus::pages::Pages;
-use crate::menus::screens::{Screen, terminal};
+use crate::menus::screens::{Screen, Trade, terminal};
 use crate::menus::shop::{Counter, Offer};
 
 /// Between the words in the header.
@@ -21,30 +21,46 @@ const MARK: f32 = 4.0;
 /// Where the words above the list are.
 struct Header {
     who: &'static str,
-    buy: Area,
-    sell: Area,
-    /// Whether this trader does both, and one can go from one to the other.
+    /// The lists, with which of them is open.
+    lists: Vec<(&'static str, Area, bool)>,
+    /// Whether one can go from one to the other.
     has_both: bool,
     /// For whom things are listed, if there is a gun to choose by.
     gun: Option<(String, Area)>,
 }
 
 fn header(pages: &Pages, counter: &Counter) -> Option<Header> {
-    let (Screen::Buy(index) | Screen::Sell(index)) = pages.screen() else {
-        return None;
+    let screen = pages.screen();
+    let (who, lists) = match screen {
+        Screen::Buy(index) | Screen::Sell(index) => {
+            let is_buying = screen == Screen::Buy(index);
+            let who = traders::all().get(index).map_or("", |one| one.call_sign);
+            (who, vec![("BUY", is_buying), ("SELL", !is_buying)])
+        }
+        Screen::Market(trade) => {
+            let named = Trade::ALL.map(|one| (one.name(), one == trade));
+            ("MARKET", named.into())
+        }
+        _ => return None,
     };
-    let who = traders::all().get(index).map_or("", |one| one.call_sign);
     let lit = |x, words: &str| Area {
         x,
         y: layout::HEADER - 1.0,
         wide: width(words) + 2.0 * EDGE,
         high: 11.0,
     };
-    let buy = lit(layout::HEADER_LEFT + width(who) + GAP, "BUY");
-    let sell = lit(buy.x + buy.wide + 1.0, "SELL");
-    let has_both = pages.screen().across().is_some();
+    let mut end = layout::HEADER_LEFT + width(who) + GAP;
+    let lists: Vec<_> = lists
+        .into_iter()
+        .map(|(words, is_open)| {
+            let area = lit(end, words);
+            end = area.x + area.wide + 1.0;
+            (words, area, is_open)
+        })
+        .collect();
+    let has_both = screen.across().is_some();
     let gun = counter.has_guns().then(|| {
-        let end = sell.x + sell.wide + EDGE + width("TAB") + GAP;
+        let end = end - 1.0 + EDGE + width("TAB") + GAP;
         let room = layout::HEADER_END - end - width("G") - 6.0;
         let words = match counter.gun() {
             None => "FOR EVERYTHING".into(),
@@ -67,8 +83,7 @@ fn header(pages: &Pages, counter: &Counter) -> Option<Header> {
     });
     Some(Header {
         who,
-        buy,
-        sell,
+        lists,
         has_both,
         gun,
     })
@@ -85,13 +100,18 @@ fn buttons(offer: &Offer) -> (Area, Option<Area>) {
 /// A click on what is not a row is as good as the key for it. Returns the type that was clicked.
 pub fn click(pages: &Pages, counter: &Counter, at: (f32, f32), input: &mut Input) -> Option<usize> {
     let header = header(pages, counter).filter(|_| input.click)?;
-    let is_buying = matches!(pages.screen(), Screen::Buy(_));
-    let other = if is_buying { header.sell } else { header.buy };
+    let is_open = |(_, _, is_open): &(_, _, bool)| *is_open;
+    let now = header.lists.iter().position(is_open).unwrap_or(0);
+    let mut lists = header.lists.iter();
+    let other = lists.position(|(_, area, _)| area.holds(at));
+    let other = other.filter(|other| header.has_both && *other != now);
     let (names, chosen) = counter.types();
     let mut rungs = layout::rail(names.len(), chosen).into_iter();
     let chosen = counter.offers().get(pages.selected()).map(buttons);
-    if header.has_both && other.holds(at) {
-        input.across = true;
+    if let Some(other) = other {
+        // Of three, each is beside both others.
+        let is_next = other == (now + 1) % header.lists.len();
+        (input.across, input.before) = (is_next, !is_next);
     } else if header.gun.is_some_and(|(_, area)| area.holds(at)) {
         input.own = true;
     } else if chosen.is_some_and(|(one, _)| one.holds(at)) {
@@ -109,12 +129,12 @@ pub fn show(pen: &mut Pen, pages: &Pages, counter: &Counter, known: Option<&Know
     let Some(header) = header(pages, counter) else {
         return;
     };
-    let is_buying = matches!(pages.screen(), Screen::Buy(_));
+    let screen = pages.screen();
+    let is_buying = matches!(screen, Screen::Buy(_) | Screen::Market(Trade::Buy));
     pen.type_out(header.who, layout::HEADER_LEFT, layout::HEADER, GREEN);
-    for (words, area, is_open) in [
-        ("BUY", header.buy, is_buying),
-        ("SELL", header.sell, !is_buying),
-    ] {
+    let mut end = 0.0;
+    for (words, area, is_open) in header.lists {
+        end = area.x + area.wide;
         if is_open {
             pen.inverted(words, area);
         } else if header.has_both {
@@ -122,8 +142,7 @@ pub fn show(pen: &mut Pen, pages: &Pages, counter: &Counter, known: Option<&Know
         }
     }
     if header.has_both {
-        let x = header.sell.x + header.sell.wide + EDGE;
-        pen.write("TAB", x, layout::HEADER, DIM);
+        pen.write("TAB", end + EDGE, layout::HEADER, DIM);
     }
     if let Some((words, area)) = header.gun {
         let color = if counter.gun().is_some() {
@@ -151,7 +170,7 @@ pub fn show(pen: &mut Pen, pages: &Pages, counter: &Counter, known: Option<&Know
         pen.write_to(&words, layout::COUNT, y, FAINT);
     }
     if let Some(known) = known {
-        beside(pen, known, is_buying, money);
+        beside(pen, known, screen, money);
     }
 }
 
@@ -224,7 +243,7 @@ pub fn room(offer: &Offer) -> f32 {
     layout::PRICE - layout::NAME - width(&offer.price.to_string()) - 3.0
 }
 
-fn beside(pen: &mut Pen, known: &Known, is_buying: bool, money: u32) {
+fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {
     let offer = &known.offer;
     if offer.picture.is_none() {
         pen.tiles(&offer.kind, layout::LARGE);
@@ -243,11 +262,13 @@ fn beside(pen: &mut Pen, known: &Known, is_buying: bool, money: u32) {
     }
     let (one, all) = buttons(offer);
     let price = offer.price;
-    if is_buying {
-        pen.button(&format!("BUY {price}"), one, price <= money);
-    } else {
-        pen.button(&format!("SELL {price}"), one, true);
-    }
+    let (words, can) = match screen {
+        Screen::Buy(_) | Screen::Market(Trade::Buy) => (format!("BUY {price}"), price <= money),
+        Screen::Market(Trade::Sell) => (format!("ASK {price}"), true),
+        Screen::Market(Trade::Own) => ("TAKE BACK".into(), !offer.is_sold()),
+        _ => (format!("SELL {price}"), true),
+    };
+    pen.button(&words, one, can);
     if let Some(area) = all {
         let many = offer.many;
         let words = format!("ALL {many}: {}", price.saturating_mul(many.into()));
@@ -294,13 +315,14 @@ mod tests {
                 counter.look(screen, &locker);
                 pages.list(counter.offers().len());
                 let header = header(&pages, &counter).unwrap();
-                let lists = [header.buy, header.sell];
-                let goes = lists.map(|area| at(&pages, &counter, area).0.across);
+                let goes = [0, 1].map(|list: usize| header.lists[list].1);
+                let goes = goes.map(|area| at(&pages, &counter, area).0.across);
                 let is_buying = screen == Screen::Buy(index);
                 let both = header.has_both;
                 assert_eq!(goes, [both && !is_buying, both && is_buying]);
                 if let Some((_, area)) = header.gun {
-                    assert!(area.x > header.sell.x + header.sell.wide + width("TAB") + EDGE);
+                    let sell = header.lists[1].1;
+                    assert!(area.x > sell.x + sell.wide + width("TAB") + EDGE);
                     assert!(at(&pages, &counter, area).0.own);
                 }
                 let (names, chosen) = counter.types();

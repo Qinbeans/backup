@@ -7,7 +7,7 @@ use super::layout::{self, FOOT, TABS_TOP};
 use super::pen::{AMBER, DARK, FAINT, GREEN, Pen};
 use super::points::Points;
 use super::session::{START_UP, Session};
-use super::{desk, foot, people, pictures};
+use super::{desk, foot, market, people, pictures};
 use crate::content::looks::Looks;
 use crate::content::traders::MONEY;
 use crate::menus::boxes::{Area, Boxes};
@@ -142,7 +142,8 @@ impl View {
             match pages.screen() {
                 _ if closely.is_open() => closely.show(&mut pen, pages, counter),
                 Screen::Terminal(Tab::Traders) => people::show(&mut pen, pages, help),
-                Screen::Buy(_) | Screen::Sell(_) => {
+                Screen::Terminal(Tab::Market) => market::show(&mut pen, pages, counter),
+                screen if screen.is_list() => {
                     desk::show(&mut pen, pages, counter, closely.known(), money);
                 }
                 screen => match screen.section() {

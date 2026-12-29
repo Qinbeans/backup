@@ -219,6 +219,37 @@ pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -
     Ok(stash)
 }
 
+/// This thing where there is room for it in the stash beside all others. None if there is none.
+pub fn with_room(thing: &Thing, stash: &Stash, catalogue: &Catalogue) -> Result<Option<Thing>> {
+    let new = Item {
+        dials: thing.dials,
+        ..item(&thing.kind, thing.count, catalogue)?
+    };
+    let room = stash.room(Grid::Stash, catalogue);
+    let tiles = (0..room.high).flat_map(|y| (0..room.wide).map(move |x| (x, y)));
+    for (turned, (x, y)) in tiles.flat_map(|at| [(false, at), (true, at)]) {
+        let place = Place::Tiles {
+            grid: Grid::Stash,
+            x,
+            y,
+            turned,
+        };
+        let mut stash = stash.clone();
+        let Ok(id) = stash.add(new.clone(), place, catalogue) else {
+            continue;
+        };
+        let fits = fit(&mut stash, id, &thing.on, catalogue).is_ok();
+        if fits && (!new.is_flipped() || stash.can_flip(id, catalogue)) {
+            let at = At::Stash { x, y, turned };
+            return Ok(Some(Thing {
+                at,
+                ..thing.clone()
+            }));
+        }
+    }
+    Ok(None)
+}
+
 /// These things as they are since parts only fit where their real ones do, and what is to be paid for those
 /// that there was no room for. Parts become the version for their gun and get what they need, and what goes
 /// nowhere on it lies in the stash. What is that way already stays as it is, so it can be done

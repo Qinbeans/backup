@@ -1,7 +1,7 @@
 //! The details of a thing on the glass, beside those of the other one.
 
 use super::compared::{Beside, Compared, Host, Rival, Row};
-use crate::content::traders::{self, MONEY};
+use crate::content::traders::{self, MONEY, Trader};
 use crate::menus::letters::{cut, end, lines, width};
 use crate::menus::pages::Pages;
 use crate::menus::radar::{Colors, Radar};
@@ -113,12 +113,17 @@ const FITS: &str = "Fits";
 
 /// Which list this is of, and where in it, or what was said last.
 pub fn header(pen: &mut Pen, pages: &Pages, counter: &Counter) {
-    let (index, does) = match pages.screen() {
-        Screen::Buy(index) => (index, "BUY"),
-        Screen::Sell(index) => (index, "SELL"),
+    let named = |index| {
+        traders::all()
+            .get(index)
+            .map_or("", |one: &Trader| one.call_sign)
+    };
+    let (who, does) = match pages.screen() {
+        Screen::Buy(index) => (named(index), "BUY"),
+        Screen::Sell(index) => (named(index), "SELL"),
+        Screen::Market(trade) => ("MARKET", trade.name()),
         _ => return,
     };
-    let who = traders::all().get(index).map_or("", |one| one.call_sign);
     let (names, chosen) = counter.types();
     let type_ = names.get(chosen).copied().unwrap_or_default();
     let words = format!("{who}  {does}  {type_}");

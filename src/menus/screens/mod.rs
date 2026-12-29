@@ -33,7 +33,7 @@ pub use character::Section;
 pub use earned::Earned;
 pub use keys::Group;
 pub use settings::Setting;
-pub use terminal::Tab;
+pub use terminal::{Tab, Trade};
 
 /// What kind of raid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +83,8 @@ pub enum Screen {
     /// All that has a key, in groups.
     Keys,
     Binds(Group),
+    /// Dealing with other players.
+    Market(Trade),
     /// While the range is getting ready.
     RangeLoading,
     /// Over the picture, on the range.
@@ -191,6 +193,7 @@ impl Screen {
         match self {
             Self::Terminal(tab) => Some(tab),
             Self::Buy(_) | Self::Sell(_) => Some(Tab::Traders),
+            Self::Market(_) => Some(Tab::Market),
             Self::Records | Self::Looks(_) => Some(Tab::Character),
             _ => None,
         }
@@ -210,11 +213,25 @@ impl Screen {
         self.tab().is_some()
     }
 
-    /// The other list of a trader who both sells and buys.
+    /// Whether it lists things to buy or to sell, with their pictures.
+    pub fn is_list(self) -> bool {
+        matches!(self, Self::Buy(_) | Self::Sell(_) | Self::Market(_))
+    }
+
+    /// The list before this one, where there are more than two.
+    pub fn before(self) -> Option<Self> {
+        match self {
+            Self::Market(trade) => Some(Self::Market(trade.beside(false))),
+            _ => self.across(),
+        }
+    }
+
+    /// The other list of a trader who both sells and buys, or the next one of the market.
     pub fn across(self) -> Option<Self> {
         let (index, other) = match self {
             Self::Buy(index) => (index, Self::Sell(index)),
             Self::Sell(index) => (index, Self::Buy(index)),
+            Self::Market(trade) => return Some(Self::Market(trade.beside(true))),
             _ => return None,
         };
         let trader = traders::all().get(index)?;
@@ -233,7 +250,7 @@ impl Screen {
             Self::Workbench => workbench::page(),
             Self::Stash => stash::page(),
             Self::Terminal(tab) => terminal::page(tab),
-            Self::Buy(_) | Self::Sell(_) => terminal::deals(),
+            Self::Buy(_) | Self::Sell(_) | Self::Market(_) => terminal::deals(),
             Self::Records => Section::Records.page(),
             Self::Looks(kind) => Section::Looks(kind).page(),
             Self::Settings => settings::page(),
@@ -273,6 +290,9 @@ impl Screen {
             Self::Terminal(Tab::Character) => "terminal_character",
             Self::Buy(_) => "terminal_buy",
             Self::Sell(_) => "terminal_sell",
+            Self::Market(Trade::Buy) => "market_buy",
+            Self::Market(Trade::Sell) => "market_sell",
+            Self::Market(Trade::Own) => "market_own",
             Self::Records => "terminal_records",
             Self::Looks(Kind::Face) => "terminal_face",
             Self::Looks(Kind::Hair) => "terminal_hair",

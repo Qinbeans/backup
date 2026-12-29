@@ -16,7 +16,7 @@ use backup_sim::stash::Place as At;
 use uuid::Uuid;
 
 use super::book::Place;
-use super::desk::{Desk, Right};
+use super::desk::{Desk, News, Right};
 use super::launcher::Launcher;
 use super::live::Join;
 use super::messages::{Data, End, Start, Ticket};
@@ -31,6 +31,7 @@ use crate::content::looks::Looks;
 use crate::logging::events;
 use crate::storage::file;
 use crate::storage::stash::Locker;
+use crate::trade::market::{Bid, Wish};
 use crate::trade::{Ask, Deal};
 
 /// How long the game stays for what the player did last, when it is closed.
@@ -41,6 +42,7 @@ const NOBODY: &str = "Nobody answers. One has to be online for that";
 enum Said {
     Has(Data, u32),
     Asks(Ask, u32),
+    Bids(Bid),
     Began(Uuid, Start),
     Over {
         raid: Uuid,
@@ -135,6 +137,7 @@ impl Keeper {
             looks: 0,
             asks: Vec::new(),
             tried: 0,
+            bids: Vec::new(),
             began: None,
             has_looked: false,
             refused: None,
@@ -163,6 +166,7 @@ impl Keeper {
                 let word = match said {
                     Said::Has(data, looks) => Word::Has(data, looks),
                     Said::Asks(ask, era) => Word::Asks(ask, era),
+                    Said::Bids(bid) => Word::Bids(bid),
                     Said::Began(raid, start) => {
                         began = Some((raid, start.clone()));
                         let open = Open {
@@ -425,6 +429,22 @@ impl Online {
         self.say(|| Said::Asks(ask, era));
     }
 
+    /// The player wants this on the market. What comes of it is in [`Self::news`].
+    pub fn wants(&self, wish: Wish) {
+        let inside = self.0.as_ref().filter(|_| wish != Wish::Look);
+        if let Some(Inside { desk, .. }) = inside {
+            // No raid begins before there is an answer.
+            desk.lock().waits += 1;
+        }
+        let id = Uuid::new_v4();
+        self.say(|| Said::Bids(Bid { id, wish }));
+    }
+
+    /// What is on the market, and what came of a wish. Only once each.
+    pub fn news(&self) -> Option<News> {
+        self.0.as_ref()?.desk.lock().news.take()
+    }
+
     /// What the player really has, if that is not what they see. Only once each.
     pub fn right(&self) -> Option<Right> {
         self.0.as_ref()?.desk.lock().right.take()
@@ -495,6 +515,7 @@ mod tests {
             helped: false,
             raid: None,
             brings: false,
+            earned: 0,
         };
         let asked = Arc::new(Mutex::new(Vec::<String>::new()));
         let (heard, first) = (Arc::clone(&asked), home.clone());

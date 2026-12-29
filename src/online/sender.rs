@@ -8,7 +8,7 @@ use std::time::Duration;
 use backup_sim::health::Limb;
 use uuid::Uuid;
 
-use super::desk::{Desk, Right};
+use super::desk::{Desk, News, Right};
 use super::messages::{Asks, Data, End, Home, Outcome, Start, State, Ticket};
 use super::post::data;
 use super::server::{Failed, Server, SignedIn};
@@ -19,6 +19,7 @@ use crate::logging::events;
 use crate::storage::character::Sheet;
 use crate::storage::file;
 use crate::storage::stash::Locker;
+use crate::trade::market::{Bid, Wish};
 use crate::trade::{Ask, Deal, Moved, Why, moved};
 
 /// Until it is tried again after no answer: at first, and at most.
@@ -38,6 +39,7 @@ const NOT_COUNTED: &str = "The server did not count that raid. You have what you
 const CLOSED: &str = "The game was closed in a raid. What you had with you is lost";
 /// What is said while a raid goes on elsewhere, as far as anybody knows.
 pub const AWAY: &str = "You are in a raid on another computer. Open the game there to end it";
+const SOLD: &str = "Somebody bought from you on the market. The money is there";
 const BROUGHT: &str = "What you had on this computer is with the server now";
 
 /// What it is told.
@@ -47,6 +49,8 @@ pub enum Word {
     /// Have this done, which was asked for in this era.
     Asks(Ask, u32),
     Began(Uuid, Start),
+    /// Something about the market.
+    Bids(Bid),
     /// There is a new file.
     Kept,
 }
@@ -70,6 +74,8 @@ pub struct Sender {
     pub asks: Vec<Ask>,
     /// How many of those were sent, and may be done.
     pub tried: usize,
+    /// What is wanted on the market, in its order.
+    pub bids: Vec<Bid>,
     pub began: Option<(Uuid, Start)>,
     /// Whether it is known that no raid was left open here.
     pub has_looked: bool,
@@ -150,6 +156,12 @@ impl Sender {
                 }
             }
             Word::Asks(ask, era) => self.hear_ask(ask, era),
+            Word::Bids(bid) => {
+                // Once is enough to see it.
+                if bid.wish != Wish::Look || self.bids.is_empty() {
+                    self.bids.push(bid);
+                }
+            }
             // While it goes on, things are neither here nor there.
             Word::Began(raid, start) => (self.began, self.sees) = (Some((raid, start)), None),
             // Its file says how it began, too. What the player has after it is still to come.
@@ -199,6 +211,7 @@ impl Sender {
         }
         self.agree()?;
         self.settle()?;
+        self.trade()?;
         self.desk.lock().is_there = true;
         let ticket = self.server.ticket()?;
         *self.ticket.lock().unwrap_or_else(PoisonError::into_inner) = Some(ticket);
@@ -328,6 +341,11 @@ impl Sender {
                 Err(later) => return Err(later),
             }
         }
+        if home.earned > 0 && self.asks.is_empty() {
+            let says = self.refused.take().or(Some(SOLD));
+            self.put_right(home, says);
+            return Ok(());
+        }
         let there = &home.data;
         let is_like = (there.money, &there.made) == (sees.money, &sees.made)
             && (there.person.experience, there.person.stats)
@@ -388,6 +406,45 @@ impl Sender {
             let mut desk = self.desk.lock();
             // Unless something else has been seen since.
             desk.is_agreed = desk.sees.is_some() && desk.looks == self.looks;
+        }
+        Ok(())
+    }
+
+    /// Have everything done that the player wants on the market. It changes what they have only
+    /// when there is an answer, so nothing has to be taken back.
+    fn trade(&mut self) -> Result<(), Failed> {
+        while let Some(bid) = self.bids.first() {
+            let is_look = bid.wish == Wish::Look;
+            let traded = match self.server.trade(bid) {
+                Err(Failed::No(code)) => {
+                    tracing::warn!(event = events::DEAL_REFUSED, code);
+                    // What was done, if anything, is seen by what there is.
+                    None
+                }
+                traded => Some(traded?),
+            };
+            self.bids.remove(0);
+            let (came, home, market) = match traded {
+                Some(traded) => (
+                    traded.refused.map_or(Ok(()), Err),
+                    traded.home,
+                    traded.market,
+                ),
+                None if is_look => continue,
+                None => (
+                    Err(Why::Impossible),
+                    self.server.home()?,
+                    Default::default(),
+                ),
+            };
+            let says = (home.earned > 0).then_some(SOLD);
+            if !is_look || says.is_some() {
+                self.put_right(home, says);
+            }
+            self.desk.lock().news = Some(News {
+                came: (!is_look).then_some(came),
+                market,
+            });
         }
         Ok(())
     }

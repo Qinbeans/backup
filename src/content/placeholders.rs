@@ -1670,6 +1670,11 @@ const FREE_KIT: [&str; 3] = [
     "placeholder:g9_magazine",
 ];
 
+/// Whether everybody gets one of these for nothing.
+pub fn is_given_away(kind: &str) -> bool {
+    FREE_KIT.contains(&kind)
+}
+
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
     hand_out(&mut stash, catalogue)?;

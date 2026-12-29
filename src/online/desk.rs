@@ -5,6 +5,8 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::messages::{Data, Home};
+use crate::trade::Why;
+use crate::trade::market::Market;
 
 /// What the player has is this, and not what they saw.
 #[derive(Clone, Debug, PartialEq)]
@@ -12,6 +14,14 @@ pub struct Right {
     pub home: Home,
     /// What they are told of it, if they did not expect it.
     pub says: Option<&'static str>,
+}
+
+/// What the server says of the market.
+#[derive(Clone, Debug, PartialEq)]
+pub struct News {
+    /// What came of what the player wanted there, if this is the answer to that.
+    pub came: Option<Result<(), Why>>,
+    pub market: Market,
 }
 
 #[derive(Default)]
@@ -31,6 +41,7 @@ pub struct Inside {
     /// How much was asked for that is not answered.
     pub waits: usize,
     pub right: Option<Right>,
+    pub news: Option<News>,
 }
 
 /// Clones are the same one.

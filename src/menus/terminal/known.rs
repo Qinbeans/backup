@@ -78,6 +78,8 @@ fn facts(offer: &Offer, details: Option<&Details>, gun: Option<Id>, locker: &Loc
     if !offer.holds.is_empty() {
         first.push(plain(offer.holds.clone()));
     }
+    let notes = offer.notes.iter();
+    first.extend(notes.map(|(what, value)| Fact::Number(what, value.clone(), Tone::Plain)));
     let size = placeholders::size(&offer.kind);
     let mut last = vec![plain(format!("{} x {} tiles", size.wide, size.high))];
     if let Some(fits) = &offer.fits {
