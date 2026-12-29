@@ -70,7 +70,7 @@ impl Enemy {
         let away = whom.position - self.position;
         let is_met = Vec3::new(away.x, 0.0, away.z).length() < self.kind.body.half_width + TOUCHES
             && away.y.abs() < self.kind.body.height;
-        if is_met && !whom.is_dead && self.sees(around.level, whom) {
+        if is_met && !whom.is_dead && self.sees(around, whom) {
             events.push(self.did(Did::Swung));
             self.become_(Mood::Recovering);
             return Some(Blow {

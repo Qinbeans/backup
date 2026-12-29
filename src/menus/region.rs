@@ -1,9 +1,11 @@
 //! The picture of the region, and what is drawn on it: where the maps are, the ways between
 //! them, and which one is chosen.
 
+use backup_sim::time::Time;
 use beam::{Color, Scene};
 
 use super::boxes::{Area, Boxes};
+use super::clock;
 use super::pages::Pages;
 use super::screens::Screen;
 use super::stash::Words;
@@ -70,8 +72,9 @@ impl Region {
         }
     }
 
-    /// Draw it if that is where one is. Returns what is written beside the names.
-    pub fn show(&mut self, pages: &Pages) -> Vec<Words> {
+    /// Draw it if that is where one is, with the clock in the corner of a picture this wide. Returns what
+    /// is written beside the names.
+    pub fn show(&mut self, pages: &Pages, now: Time, width: f32) -> Vec<Words> {
         self.boxes.clear();
         let mut words = Vec::new();
         if !matches!(pages.screen(), Screen::Maps(_)) {
@@ -106,6 +109,7 @@ impl Region {
                 self.frame(*area);
             }
         }
+        words.push(clock::show(&mut self.boxes, now, width));
         words
     }
 

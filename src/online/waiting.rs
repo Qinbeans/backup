@@ -185,6 +185,7 @@ pub mod tests {
                 map: "factory".into(),
                 seed: 1,
                 chance: 2,
+                time: 3,
                 data: Data {
                     money: 500,
                     things: Vec::new(),
