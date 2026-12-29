@@ -125,7 +125,7 @@ A gun that takes `magazines` has a place for one by itself, called `magazine`: i
 `places`, and no part can have that name. A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
 tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds. When
 one inspects them, rounds are shown as one of them, `round/round.vox`.
-`art/models/rounds/make.py` makes both. For larger and smaller ones see [Magazines of more sizes](#magazines-of-more-sizes).
+`art/models/magazines/tiles.py` makes those of magazines, and `art/models/rounds/make.py` those of rounds. For larger and smaller ones see [Magazines of more sizes](#magazines-of-more-sizes).
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
@@ -415,9 +415,15 @@ it comes with:
   name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
   on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
   there says how many layers more or fewer, and how large the drum is.
-- **Its tiles** are `tile/tile.vox`, with a line in `art/models/rounds/make.py`.
+- **Its tiles** are `tile/tile.vox`, from `art/models/magazines/tiles.py`: the whole magazine from the side as it is in the gun, or
+  a drum from the front. A line in `ALL` names its family, on how many tiles it is, and how many rows are free at the foot. A line
+  in `FAMILIES` gives a family its colour, how wide it is, how it leans or bends, and what is on it, as on the real one. Only the number
+  of rounds is written on a tile, so that has to be enough to tell the gun: draw it large, and look at it beside the others.
+- **The rounds on its tiles** are level between its lips at the point `round`, with one of a second kind at `second`: `models::still`
+  takes both. Each kind of round has a `tile_round` as long as there is room in the magazines that it is for (4 pixels for 9 mm, 6 for
+  those of a STANAG, 7 for larger ones and shells), and a `tile_end` as it is seen from the front, in drums.
 
-To add one: a line in both scripts, its folder, its id in the `magazines` of its guns, a line in
+To add one: a line in both scripts beside each other, its folder, its id in the `magazines` of its guns, a line in
 `src/content/placeholders/magazines.rs` with the id of the usual one, its weight without rounds and its tiles, and a trader. That line
 makes a thing for each round that the usual one is there with, called as that one but with the other name:
 `g9_drum_magazine_hollow_point`. Who has an enemy carry it can use those names too.
