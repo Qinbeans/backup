@@ -1,5 +1,5 @@
 {
-  "_": "A boss. See bandit_a.json, crawler.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
+  "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
   "id": "gunner_b",
   "name": "Gunner",
   "experience": 400,

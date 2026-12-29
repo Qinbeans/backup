@@ -96,6 +96,8 @@ const DYING: f32 = 0.7;
 const FIGHTS: u64 = 12;
 /// How far ahead of somebody the end of a lance is that is not seen, in metres.
 const LANCE: f32 = 0.9;
+/// The lamps of machines light nothing up from further away, in metres.
+const LAMPS: f32 = 22.0;
 /// How far below the eyes a chest is, in metres.
 const CHEST: f32 = 0.4;
 /// Seconds after the way out until there is a menu.
@@ -1361,7 +1363,8 @@ impl Playing {
                     weak,
                     how,
                 } => {
-                    self.splash(at, &wound, weak, how);
+                    let is_machine = self.is_machine(who);
+                    self.splash(at, &wound, (weak, is_machine), how);
                     let how = tracing::field::debug(how);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, how, wound = ?wound, weak);
                     if wound.killed {
@@ -1370,7 +1373,8 @@ impl Playing {
                 }
                 Event::Crossfire { who, by, at, wound } => {
                     let eye = self.player().eye();
-                    self.splashes.add(at, eye, &wound, &self.lights);
+                    let is_machine = self.is_machine(who);
+                    self.splashes.add(at, eye, &wound, &self.lights, is_machine);
                     tracing::debug!(event = events::CROSSFIRE, who, by, wound = ?wound);
                 }
                 Event::Hurt { by, how, wound, .. } => {
@@ -1446,13 +1450,19 @@ impl Playing {
         }
     }
 
-    /// Something alive was hit there.
-    fn splash(&mut self, at: Vec3, wound: &Wound, weak: bool, how: Harm) {
+    /// Whether the enemy with this number is one.
+    fn is_machine(&self, who: u8) -> bool {
+        let cast = self.cast.as_ref();
+        cast.is_some_and(|cast| cast.npc(who.into()).is_machine())
+    }
+
+    /// Somebody was hit there, maybe at a weak point, or a machine.
+    fn splash(&mut self, at: Vec3, wound: &Wound, (weak, is_machine): (bool, bool), how: Harm) {
         let eye = self.player().eye();
         // Only a bullet strikes sparks from armour.
         let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
         let seen = Wound { stopped, ..*wound };
-        self.splashes.add(at, eye, &seen, &self.lights);
+        self.splashes.add(at, eye, &seen, &self.lights, is_machine);
         if weak {
             self.flames.burst(at, if wound.killed { 60 } else { 14 });
         }
@@ -1473,12 +1483,15 @@ impl Playing {
         match *event {
             Event::Struck { hit } => self.mark(&hit),
             Event::Wounded {
+                who,
                 at,
                 wound,
                 weak,
                 how,
-                ..
-            } => self.splash(at, &wound, weak, how),
+            } => {
+                let is_machine = self.is_machine(who);
+                self.splash(at, &wound, (weak, is_machine), how);
+            }
             Event::Hurt {
                 by,
                 from,
@@ -1487,7 +1500,7 @@ impl Playing {
             } => {
                 let chest = member.player.eye() - Vec3::new(0.0, CHEST, 0.0);
                 let at = chest + (from - chest).normalized() * 0.2;
-                self.splash(at, &wound, false, how);
+                self.splash(at, &wound, (false, false), how);
                 let how = tracing::field::debug(how);
                 let by = tracing::field::debug(by);
                 tracing::debug!(event = events::FRIEND_HURT, who, by, how, wound = ?wound);
@@ -1551,10 +1564,13 @@ impl Playing {
         self.floor.show(sight, self.script.is_some(), manager)
     }
 
-    /// The fire of those that have any: a small one at the lance, or what they spray.
+    /// The fire of those that have any: a small one at the lance, or what they spray. And the smoke of machines.
     fn burn(&mut self, delta: f32, eye: Vec3) {
         let now = self.raid.state();
         for (enemy, creature) in now.enemies.iter().zip(&self.creatures) {
+            if let Some(at) = enemy.as_ref().and_then(|enemy| creature.smokes(enemy)) {
+                self.flames.smoke(at, delta);
+            }
             let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
                 continue;
             };
@@ -1643,6 +1659,7 @@ impl Playing {
         let time = (step as f32 + part) * STEP;
         let present = self.raid.snapshot();
         self.behind.next();
+        let mut lamps = Vec::new();
         for (who, creature) in self.creatures.iter_mut().enumerate() {
             let Some(now) = &present.enemies[who] else {
                 creature.hide();
@@ -1662,8 +1679,13 @@ impl Playing {
             }
             let steps = [same.unwrap_or(now), now];
             creature.glow(steps, [part, time], self.raid.level(), eye, field);
+            // One sees its light before one sees it.
+            if (now.position - eye).length() < LAMPS {
+                lamps.extend(creature.shining(steps, [part, time]));
+            }
         }
-        let shining = self.show_friends(eye, &sight, time);
+        let mut shining = self.show_friends(eye, &sight, time);
+        shining.extend(lamps);
         self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
         // There is one light that changes, and the way out needs it more than a dying lamp.
         if let Some((at, bright)) = self.shown.flicker(self.time, eye)

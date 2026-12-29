@@ -235,68 +235,10 @@ def worker_step(seed, k):
     return b.add(at, b.thump(b.vary(118, 0.08), 56, 0.032), 0.9).add(at, b.crunch(0.1, 300, 2600, 80, 0.004, 0.035), 0.5).y
 
 
-def crawler_breathe(seed):
-    """Quick, through a scarf, and something knocks on the wall of a duct."""
-    b = Bench(1.5, seed)
-    for at in (0, 0.42, 0.84):
-        b.add(at, breath(b, 0.18, 500, 2600, 0.6), 0.5).add(at + 0.2, breath(b, 0.19, 300, 1500, 0.3), 0.6)
-    return b.add(b.vary(0.6, 0.3), b.metal(500, 3200, 0.03, 18), 0.25).y
-
-
-def crawler_notice(seed):
-    """A sharp breath, and a short laugh."""
-    b = Bench(1.0, seed)
-    low, big = b.vary(150, 0.08), 1.08
-    b.add(0, nose(b, 0.2), 0.7)
-    for i in range(3):
-        b.add(0.26 + 0.14 * i, say(b, 0.1, [low * (1.6 - 0.12 * i), low * 1.2], [(0, "e")], 0.4, 0.6, big), 1.0 - 0.2 * i)
-    return b.hall(0.4, 0.2, 3400).y
-
-
-def crawler_wind_up(seed):
-    b = Bench(0.45, seed)
-    b.add(0, breath(b, 0.3, 700, 4200, 0.8), 0.9)
-    return b.add(0.05, b.scrape(0.12, 2400, 8000, 80, 0.3), 0.3).y
-
-
-def crawler_swing(seed):
-    """A blade, and the effort behind it."""
-    b = Bench(0.4, seed)
-    b.add(0, breath(b, 0.16, 1600, 7000, 0.45), 0.6)
-    return b.add(0.02, say(b, 0.16, [260, 170], [(0, "a")], 0.5, 0.6, 1.08), 0.8).y
-
-
-def crawler_hit(seed):
-    """Through cloth."""
-    b = Bench(0.4, seed)
-    b.add(0, b.thump(200, 80, 0.028), 1.0).add(0, b.burst(700, 3600, 0.014), 0.7)
-    return b.add(0.01, b.scrape(0.07, 1200, 5200, 70, 0.4), 0.45).drive(1.5).y
-
-
-def crawler_hurt(seed):
-    b = Bench(0.5, seed)
-    return b.add(0, say(b, b.vary(0.2, 0.15), [310, 270, 180], [(0, "a"), (1, "e")], 0.5, 0.4, 1.08, ((0, 0), (0.05, 1.0), (0.5, 0.6), (1, 0))), 1.0).y
-
-
-def crawler_die(seed):
-    b = Bench(1.7, seed)
-    b.add(0, say(b, 0.55, [300, 220, 120], [(0, "a"), (0.6, "o"), (1, "u")], 0.6, 0.4, 1.08), 1.0)
-    b.add(0.35, b.thump(150, 62, 0.045), 0.8).add(0.35, b.burst(200, 1300, 0.025), 0.4)
-    return b.add(0.7, sigh(b, 0.8, 1.08), 0.4).hall(0.3, 0.14).y
-
-
-def crawler_step(seed, k):
-    """A glove and a knee pad, nearly at once."""
-    b = Bench(0.22, seed)
-    b.add(0, b.burst(200, 1500, 0.012), 0.7).add(b.vary(0.035, 0.3), b.thump(b.vary(170, 0.1), 80, 0.02), 0.8)
-    return b.add(0, b.scrape(0.08, 500, 2800, 50, 0.4), 0.3).y
-
-
 # How many of each, and how loud at most. What takes a second number is told which one of them it makes.
 COMMON = {"hit": (hit, 3, 0.90), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50)}
 BANDIT = COMMON | {"breathe": (bandit_breathe, 4, 0.34), "notice": (bandit_notice, 3, 0.80), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (hurt, 4, 0.60), "die": (die, 2, 0.75), "gear": (bandit_gear, 5, 0.20)}
 RAIDER = COMMON | {"breathe": (raider_breathe, 4, 0.28), "notice": (raider_notice, 3, 0.75), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (raider_hurt, 4, 0.58), "die": (die, 2, 0.72), "gear": (raider_gear, 5, 0.24)}
 HUNTER = COMMON | {"breathe": (hunter_breathe, 3, 0.16), "notice": (hunter_notice, 3, 0.45), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (raider_hurt, 4, 0.56), "die": (die, 2, 0.70), "gear": (hunter_gear, 4, 0.12)}
 WORKER = {"breathe": (worker_breathe, 6, 0.32), "notice": (worker_notice, 3, 0.70), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.55), "hurt": (hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (die, 2, 0.75)}
-CRAWLER = {"breathe": (crawler_breathe, 4, 0.30), "notice": (crawler_notice, 3, 0.65), "wind_up": (crawler_wind_up, 2, 0.60), "swing": (crawler_swing, 3, 0.60), "hit": (crawler_hit, 3, 0.90), "hurt": (crawler_hurt, 4, 0.55), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (crawler_die, 2, 0.70)}
-STEPS = {"worker": (worker_step, 4, 0.40), "crawler": (crawler_step, 6, 0.32)}
+STEPS = {"worker": (worker_step, 4, 0.40)}

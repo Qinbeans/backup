@@ -184,7 +184,7 @@ fn nobody_comes_instead_of_a_dead_one() {
         ..kind(id)
     };
     let wave = Wave {
-        who: vec![weak("elite_raider"), weak("crawler")],
+        who: vec![weak("elite_raider"), weak("ugv_saw")],
         together: 2,
         every: STEP_RATE,
         lasts: u32::MAX,

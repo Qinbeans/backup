@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn no_foot_slides_on_the_floor() {
-        for npc in all() {
+        for npc in all().into_iter().filter(|npc| !npc.is_machine()) {
             let shape = npc.shape().unwrap();
             let kind = npc.rules(&shape).unwrap();
             let [walk, run] = kind.strides;

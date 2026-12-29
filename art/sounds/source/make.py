@@ -13,9 +13,10 @@ from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
 from long_rifles import SOUNDS as LONG
+from machines import MACHINES
 from npcs import STEPS as NPC_STEPS
 from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
-from people import BANDIT, CRAWLER, HUNTER, RAIDER, WORKER
+from people import BANDIT, HUNTER, RAIDER, WORKER
 from people import STEPS as PEOPLE_STEPS
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
@@ -46,7 +47,7 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("crawler", CRAWLER), ("welder", WELDER), ("deer", DEER), *BOSSES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 told = (seed(npc, name, k), k)[: len(signature(make).parameters)]

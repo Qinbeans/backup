@@ -510,7 +510,7 @@ For these, and any later song:
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **Crawler** and **Welder**: see The enemies below |
+| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
 | Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
@@ -549,20 +549,20 @@ that one can learn it. `python3 tools/levels/plan.py` draws it from above.
 Asked for on 2026-12-27, to show a whole raid, and made longer the same day: **ten waves**, and
 then the flood. You begin with only a G9 and the 15 rounds in it.
 
-Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time.
+Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time. Most UGVs are saws; a mast comes from the first of them on, and a ram later.
 
 | Wave | Factory | At once, and one more every | Forest | At once, and one more every | Dam | At once, and one more every |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 3, 10 s | 5 bandits, 1 raider | 3, 10 s |
 | 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 3, 10 s |
 | 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
-| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 crawlers**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
-| 5 | **4 crawlers**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 crawlers**, 2 bandits, 3 raiders | 4, 9 s |
-| 6, hard | **the breaker**, 8 workers, 3 crawlers, 3 raiders | 6, 8 s | **the gunner**, 7 crawlers, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 crawlers, 3 raiders | 6, 8 s |
-| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 crawlers, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
-| 8 | 5 crawlers, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 crawlers, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
-| 9, hard | 2 welders, 9 workers, 3 raiders, 3 crawlers | 7, 6 s | 2 welders, 6 crawlers, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 crawlers | 7, 6 s |
-| 10 | **the gunner**, 2 welders, 9 workers, 4 crawlers, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 crawlers, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 crawlers, 5 raiders | 8, 6 s |
+| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 UGVs**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
+| 5 | **4 UGVs**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 UGVs**, 2 bandits, 3 raiders | 4, 9 s |
+| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
+| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 UGVs, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
+| 8 | 5 UGVs, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 UGVs, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
+| 9, hard | 2 welders, 9 workers, 3 raiders, 3 UGVs | 7, 6 s | 2 welders, 6 UGVs, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 UGVs | 7, 6 s |
+| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
 
 - **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
@@ -588,7 +588,7 @@ stay as something rarer.
 
 ### The enemies
 
-All of them are people. Each is told apart by its outline and by what one hears.
+All of them are people, but for the UGVs, which somebody built in the works. Each is told apart by its outline and by what one hears.
 
 | Who | What they do | How to beat them |
 | --- | --- | --- |
@@ -596,7 +596,9 @@ All of them are people. Each is told apart by its outline and by what one hears.
 | **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
 | **Elite raider** | Black, with a white scarf and white bands around the arms, both with red stripes, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. A silenced Mk7 with hybrid rounds and a scope, the best armour there is. Comes from the side, fires three at a time, and after six is behind something, loads, and comes from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
 | **Worker** | A grey-blue overall, unshaven and worn out, with heavy steps. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
-| **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
+| **UGV Saw** | A machine, knee-high, on two tracks: a bare frame with yellow and black stripes, a lamp, and a disc on an arm. One hears its motor and sees its light first. Quicker than one walks, from side to side, and mostly after the legs | The arm goes up and the disc howls before it strikes. It breaks of little, but it is hard to hit. Let it come near |
+| **UGV Ram** | The same as a closed box, with a steel head in front. Slow, but it runs one down from 3.5 to 9 metres away | Plate in front. It stands still and howls for a second before it runs: step aside, and into a wall it stands dazed for 2.4 seconds. The vents behind take three times as much |
+| **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | It lights one up for the others. Its camera is high up and breaks of one hit |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
 | **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
@@ -626,7 +628,7 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
 - **They go for whoever is in sight, or shoots at them**, and stay with them for a while. Whoever finds no way to somebody gives up
   after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
 - **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
-- **Workers, crawlers, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
+- **Workers, UGVs, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
 - **The flood** after the last wave is all for you.
 
 **Deer** (decided on 2026-12-28) graze in small groups, two on the Moor and one in the Forest. They are there for what they
@@ -754,12 +756,12 @@ looked at from another.
 | 2 | 8 | 5 bandits, 5 raiders | 4, 7 | 13 s |
 | 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
 | 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
-| 5 | 14 | 7 crawlers, 5 raiders, 4 bandits | 5, 9 | 10 s |
-| 6 | 16 | The breaker, 7 bandits, 4 crawlers, 6 raiders | 6, 10 | 9 s |
+| 5 | 14 | 7 UGVs, 5 raiders, 4 bandits | 5, 9 | 10 s |
+| 6 | 16 | The breaker, 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
 | 7 | 18 | 1 welder, 10 workers, 7 raiders, 2 hunters | 7, 11 | 8 s |
-| 8 | 20 | 9 crawlers, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
-| 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 crawlers, 2 hunters | 9, 13 | 5 s |
-| 10 | 25 | The gunner and the breaker, 10 raiders, 7 crawlers, 7 workers, 1 welder | 10, 14 | 4 s |
+| 8 | 20 | 9 UGVs, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
+| 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 UGVs, 2 hunters | 9, 13 | 5 s |
+| 10 | 25 | The gunner and the breaker, 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
 
 If all of them have come and there are still kills to make, they come once more.
 

@@ -23,7 +23,7 @@
     {
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast"], "count": 4},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
       ],
       "together": 3, "every_s": 9, "lasts_s": 300
@@ -32,7 +32,7 @@
       "groups": [
         {"of": ["core:breaker_a"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
-        {"of": ["core:crawler"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3}
       ],
@@ -50,7 +50,7 @@
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 5},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 5},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
       ],
       "together": 6, "every_s": 6, "lasts_s": 300
@@ -60,7 +60,7 @@
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3}
       ],
@@ -72,7 +72,7 @@
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3},
         {"of": ["core:gunner_a"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
         {"of": ["core:welder"], "count": 1}
       ],
