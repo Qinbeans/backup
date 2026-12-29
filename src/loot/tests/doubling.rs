@@ -262,11 +262,47 @@ fn a_new_game_is_told_everything_that_is_different() {
     assert_eq!(world.sees(0, "bandage"), bandage);
 }
 
+/// What needs a part on a gun comes off with it, for whoever does it and whoever looks on.
+#[test]
+fn a_silencer_comes_off_with_what_it_sits_on() {
+    let more = ["shurfire_prong", "shurfire_hush"];
+    let mut world = World::new(vec![pack("mk4", &more), pack("g9", &[])]);
+    let [gun, prong, hush] = ["mk4", more[0], more[1]].map(|kind| world.has(0, kind));
+    let before = world.whole();
+    world.ask(1, [Ask::Open(None)]);
+    world.ask(
+        0,
+        [Ask::Open(None), Ask::Do(Deed::Fit { id: hush, on: gun })],
+    );
+    let is_on = |world: &World, id| {
+        let stash = &world.store.pack(0).unwrap().stash;
+        stash.fitted(gun).any(|(_, on, _)| on == id)
+    };
+    assert!(!is_on(&world, hush), "it needs the prong");
+    let fit = |id| Ask::Do(Deed::Fit { id, on: gun });
+    world.ask(0, [fit(prong), fit(hush)]);
+    assert!(is_on(&world, prong) && is_on(&world, hush));
+    world.compare();
+    world.ask(0, [Ask::Do(Deed::Across(prong))]);
+    world.compare();
+    assert_eq!(world.sees(1, "shurfire_prong"), prong);
+    assert_eq!(world.sees(1, "shurfire_hush"), hush);
+    assert_eq!(world.whole(), before);
+}
+
 /// Four who do anything at all with anything, whether it is theirs or not.
 #[test]
 fn nothing_is_there_twice_whatever_is_asked() {
     let mut rng = Rng::new(11);
-    let kinds = ["9mm", "g9_magazine", "bandage", "medkit", "00_buck"];
+    let kinds = [
+        "9mm",
+        "g9_magazine",
+        "bandage",
+        "medkit",
+        "00_buck",
+        "shurfire_prong",
+        "shurfire_hush",
+    ];
     let guns = ["g9", "bernard", "smg9", "mk16"];
     let packs = guns.map(|gun| pack(gun, &kinds));
     let mut world = World::new(packs.into()).with_a_body();
@@ -296,7 +332,7 @@ fn nothing_is_there_twice_whatever_is_asked() {
             0 => Place::Worn(Slot::ALL[usize::from(any(Slot::ALL.len() as u32))]),
             1 => Place::Fitted {
                 to: other,
-                at: any(6),
+                at: any(15),
             },
             _ => Place::Tiles {
                 grid: [Grid::Stash, Grid::Backpack, Grid::Vest][usize::from(any(3))],
@@ -357,6 +393,7 @@ fn nothing_is_there_twice_whatever_is_asked() {
                 "{shown}: {more} of {name}"
             );
         }
+        world.has_only_real_guns();
         let many = world.rounds();
         // One that comes out of a gun is lost if there is no room for it.
         assert!(

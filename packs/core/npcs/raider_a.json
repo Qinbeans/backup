@@ -20,7 +20,7 @@
       "handguard": "core:long_shroud",
       "barrel": "core:long_pipe",
       "muzzle": "core:hush_can",
-      "stock": "core:cheeky_stock",
+      "adapter": "core:rear_rail", "stock": "core:cheeky_stock",
       "grip": "core:hoagie_grip",
       "under": "core:slanted_foregrip",
       "left": "core:shurfire_torch"

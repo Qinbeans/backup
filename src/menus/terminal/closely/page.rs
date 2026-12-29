@@ -301,9 +301,7 @@ mod tests {
         let new = stash
             .add_anywhere(&all.new_item(gun), Grid::Stash, &all)
             .unwrap();
-        for (name, on) in placeholders::comes_with(gun).unwrap() {
-            placeholders::fit(stash, new, &name, on, &all).unwrap();
-        }
+        placeholders::fit_usual(stash, new, &all).unwrap();
         stash.put(new, worn, &all).unwrap();
         locker
     }

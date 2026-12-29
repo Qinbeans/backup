@@ -1,6 +1,6 @@
 //! The character file: `~/.local/share/backup/character.json`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use backup_sim::character::{Character, Record, Stat, Stats};
@@ -180,6 +180,11 @@ impl Sheet {
     }
 
     /// The same with another file.
+    /// Who somebody is in a file, if that can be read. It stays as it is.
+    pub fn kept(path: &Path) -> Option<Character> {
+        file::read::<Saved>(path).ok()??.character()
+    }
+
     pub fn at(path: PathBuf) -> Self {
         let read = || -> Result<Option<(Character, Looks)>> {
             let Some(saved) = file::read::<Saved>(&path)? else {

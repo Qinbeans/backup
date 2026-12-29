@@ -226,6 +226,28 @@ impl Drag {
         self.held.map(|held| held.id).or(self.let_go)
     }
 
+    /// What comes off with what is held, pointed at or asked about, if that goes where it would go.
+    pub fn takes_off(&self, point: (f32, f32), stash: &Stash, all: &Catalogue) -> Vec<Id> {
+        if let Some(held) = self.held {
+            let place = match held.over {
+                Some((_, Err(_))) => return Vec::new(),
+                Some((Target::Thing(gun), _)) => stash.mount(held.id, gun, all).ok(),
+                Some((Target::Place(place), _)) => Some(place),
+                Some((Target::Across, _)) | None => None,
+            };
+            return match place {
+                Some(place) => stash.comes_off(held.id, place, all).unwrap_or_default(),
+                None => stash.comes_off_with(held.id, all),
+            };
+        }
+        let id = match &self.context {
+            Some(context) => Some(context.id),
+            None => self.under(point, stash, all),
+        };
+        let id = id.filter(|id| !self.unknown.contains(id));
+        id.map_or_else(Vec::new, |id| stash.comes_off_with(id, all))
+    }
+
     /// The thing or place whose details are to be shown.
     pub fn details(&self) -> Option<Subject> {
         if self.held.is_some() || self.context.is_some() || self.inspected.is_some() {
@@ -497,7 +519,12 @@ impl Drag {
         }
         let kind = stash.get(id).map(|packed| packed.item.kind.clone());
         if let Err(why) = self.act(deed, stash, all) {
-            self.refused = Some((Target::Across, why, SAID_FOR));
+            let to = match choice {
+                Choice::Fit(gun) => Target::Thing(gun),
+                _ => Target::Across,
+            };
+            self.let_go = Some(id);
+            self.refused = Some((to, why, SAID_FOR));
             return false;
         }
         if choice == Choice::DiscardForGood {
@@ -975,8 +1002,8 @@ mod tests {
         let (moved, ..) = go(&mut locker, holder, stash(2, 3));
         assert!(moved);
         assert_eq!(locker.fitted(bernard).len(), 7);
-        // From the seventh place of the selected gun it goes back to the tiles, if they are free.
-        let area = layout::mount(6);
+        // From the eighth place of the selected gun it goes back to the tiles, if they are free.
+        let area = layout::mount(7);
         let mount = (area.x + 3.0, area.y + 3.0);
         let taken = Some(Refusal::Taken);
         assert_eq!(
@@ -1001,8 +1028,8 @@ mod tests {
         };
         let irons = area(&locker, id(&locker, "smg9_irons"));
         let irons = (irons.x + 3.0, irons.y + 3.0);
-        // Its sight is the ninth of its places.
-        let place = layout::mount(8);
+        // Its sight is the tenth of its places.
+        let place = layout::mount(9);
         let sight = (place.x + 3.0, place.y + 3.0);
         assert_eq!(go(&mut locker, irons, sight), (true, None, Some(smg9)));
         assert_eq!(place_of(&locker, "smg9_irons"), on);

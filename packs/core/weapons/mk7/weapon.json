@@ -31,15 +31,16 @@
       "core:mk7_barrel", "core:mk7_long_barrel", "core:mk7_7_62_barrel", "core:mk7_7_62_long_barrel"
     ],
     "muzzle": [
-      "core:mk7_hider", "core:slacks_can", "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can"
+      "core:mk7_hider", "core:silentco_hider_30", "core:jaymack_brake_30"
     ],
+    "silencer": ["core:slacks_can", "core:sandbag_can"],
     "handguard": ["core:mk7_handguard", "core:mk7_long_handguard"],
     "stock": ["core:mk7_stock", "core:midwife_stock"],
     "grip": [
       "core:mk7_grip", "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip",
       "core:hoagie_grip", "core:skinny_grip"
     ],
-    "trigger": ["core:mk7_trigger", "core:mk7_dtt"],
+    "trigger": ["core:mk7_trigger", "core:dtt_mk7"],
     "charging_handle": ["core:mk7_handle", "core:mk7_backward_handle"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],

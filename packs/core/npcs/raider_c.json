@@ -15,7 +15,7 @@
   ],
   "equipped": {
     "item": "core:smg9",
-    "fitted": {"sight": "core:red_dot", "handguard": "core:long_shroud", "barrel": "core:long_pipe", "stock": "core:cheeky_stock"},
+    "fitted": {"sight": "core:red_dot", "handguard": "core:long_shroud", "barrel": "core:long_pipe", "adapter": "core:rear_rail", "stock": "core:cheeky_stock"},
     "loot": 100
   },
   "inventory": [

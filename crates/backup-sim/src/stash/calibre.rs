@@ -49,18 +49,21 @@ impl Stash {
     }
 
     /// Whether a weapon could have this at one of its places, in place of what is there now, and
-    /// everything else on it would still suit it. `itself` is the thing, if it is somewhere yet.
+    /// everything else on it would still suit it. `itself` is the thing, if it is somewhere yet, and
+    /// `off` is what comes off.
     pub(super) fn suits_with(
         &self,
         item: &Item,
         itself: Option<Id>,
         place: Place,
+        off: &[Id],
         catalogue: &Catalogue,
     ) -> Result<(), Refusal> {
         let Place::Fitted { to, .. } = place else {
             return Ok(());
         };
-        let stays = |id, packed: &Packed| Some(id) != itself && packed.place != place;
+        let stays =
+            |id, packed: &Packed| Some(id) != itself && packed.place != place && !off.contains(&id);
         let calibre = self.suit_each_other(to, stays, Some(item), catalogue)?;
         match catalogue.suits(item, calibre) {
             true => Ok(()),
@@ -78,6 +81,29 @@ impl Stash {
         let stays = |other, _: &Packed| other != id;
         let suits = self.suit_each_other(weapon, stays, None, catalogue);
         suits.map(|_| ())
+    }
+
+    /// What is on a weapon that `stays` and would not suit it with this on it too.
+    pub(super) fn others_not_suited(
+        &self,
+        weapon: Id,
+        item: &Item,
+        stays: impl Fn(Id) -> bool,
+        catalogue: &Catalogue,
+    ) -> Vec<Id> {
+        let on = || self.fitted(weapon).filter(|(_, id, _)| stays(*id));
+        let with = on().map(|(_, _, packed)| &packed.item).chain([item]);
+        let calibre = self.calibre_with(weapon, with, catalogue);
+        let others = on().filter(|(_, _, packed)| !catalogue.suits(&packed.item, calibre));
+        others.map(|(_, id, _)| id).collect()
+    }
+
+    /// Something on a weapon that is for another calibre than it has.
+    pub(super) fn not_suited(&self, weapon: Id, catalogue: &Catalogue) -> Option<Id> {
+        let calibre = self.calibre(weapon, catalogue);
+        let mut on = self.fitted(weapon);
+        let other = on.find(|(_, _, packed)| !catalogue.suits(&packed.item, calibre));
+        other.map(|(_, id, _)| id)
     }
 
     /// The calibre that a weapon would have with only what `stays` on it and `more`.
@@ -111,18 +137,20 @@ mod tests {
     /// A rifle with a barrel that it needs and a muzzle on that. Another barrel is a wide one, which
     /// takes the same magazines, but not with the same rounds.
     fn catalogue() -> Catalogue {
-        let place = |name: &str, takes: &[&str], on: Option<&str>| Mount {
-            name: name.into(),
-            takes: takes.iter().map(|&kind| kind.into()).collect(),
-            is_needed: name == "barrel",
-            on: on.map(Into::into),
-            only_on: Vec::new(),
+        let place = |name: &str, takes: &[&str]| {
+            let takes = takes.iter().map(|&kind| kind.into()).collect();
+            let is_needed = name == "barrel";
+            let mut mount = Mount::new(name, takes);
+            mount.is_needed = is_needed;
+            mount
         };
         let fed_by = ["thin magazine", "wide magazine"];
+        let mut muzzle = place("muzzle", &["thin brake", "can"]);
+        muzzle.terms.needs = vec![vec!["barrel".into(), "wide barrel".into()]];
         let places = vec![
-            place("magazine", &fed_by, None),
-            place("barrel", &["barrel", "wide barrel"], None),
-            place("muzzle", &["thin brake", "can"], Some("barrel")),
+            place("magazine", &fed_by),
+            place("barrel", &["barrel", "wide barrel"]),
+            muzzle,
         ];
         let small = |calibre: Option<&str>, suits: &[&str]| Kind {
             calibre: calibre.map(Into::into),

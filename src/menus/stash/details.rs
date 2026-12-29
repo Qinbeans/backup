@@ -206,9 +206,7 @@ impl Details {
             .stash
             .add_anywhere(&item, Grid::Stash, &with.catalogue)
             .map_err(|why| anyhow::anyhow!("there is no room for {kind}: {why:?}"))?;
-        for (name, on) in placeholders::comes_with(kind)? {
-            placeholders::fit(&mut with.stash, id, &name, on, &with.catalogue)?;
-        }
+        placeholders::fit_usual(&mut with.stash, id, &with.catalogue)?;
         let Some(mut details) = Self::of(&with, id)? else {
             return Ok(None);
         };
@@ -642,9 +640,7 @@ pub mod tests {
             let item = catalogue.new_item(kind);
             let added = locker.stash.add_anywhere(&item, Grid::Stash, catalogue);
             let id = added.unwrap();
-            for (name, on) in placeholders::comes_with(kind).unwrap() {
-                placeholders::fit(&mut locker.stash, id, &name, on, catalogue).unwrap();
-            }
+            placeholders::fit_usual(&mut locker.stash, id, catalogue).unwrap();
         }
         for (kind, slot) in [
             ("placeholder:helmet", Slot::Helmet),
@@ -789,12 +785,12 @@ pub mod tests {
     #[test]
     fn a_trigger_that_is_held_says_what_it_does() {
         let mut locker = one_of_each();
-        let dtt = details(&locker, "placeholder:dtt");
+        let dtt = details(&locker, "placeholder:dtt_ar15");
         assert_eq!(value(&dtt, "Held on semi"), "80% rate");
         assert_eq!(value(&dtt, "Kick, held"), "+30%");
         assert!(dtt.about.to_lowercase().contains("double tap trigger"));
         let fits = &dtt.fits[0].0;
-        assert!(fits.contains("Mk4") && fits.contains("G9"), "{fits}");
+        assert!(fits.contains("Mk4") && !fits.contains("G9"), "{fits}");
         assert!(!fits.contains("Canis") && !fits.contains("Saba"), "{fits}");
 
         let gun = find(&locker, "placeholder:mk4");
@@ -804,7 +800,7 @@ pub mod tests {
             held.map(|number| number.value.clone())
         };
         assert_eq!(shows(&locker), None);
-        let dtt = find(&locker, "placeholder:dtt");
+        let dtt = find(&locker, "placeholder:dtt_ar15");
         let name = "trigger";
         let mounts = &locker.catalogue.kind(&locker.stash.get(gun).unwrap().item);
         assert!(

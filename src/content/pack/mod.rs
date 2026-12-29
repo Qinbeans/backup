@@ -11,6 +11,7 @@ mod magazine;
 mod map;
 mod npc;
 mod raid;
+mod terms;
 mod weapon;
 
 use std::fs;
@@ -29,10 +30,11 @@ pub use magazine::Magazine;
 pub use map::{Air, Fog, Map, Moon, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
+pub use terms::Terms;
 pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
 
 /// The names of everything of a kind, such as `ammo`, in order.
-fn names(kind: &str) -> Result<Vec<String>> {
+pub(super) fn names(kind: &str) -> Result<Vec<String>> {
     let folder = paths::core_pack()?.join(kind);
     let shown = folder.display();
     let entries = fs::read_dir(&folder).with_context(|| format!("could not read {shown}"))?;

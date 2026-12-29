@@ -51,7 +51,7 @@ def main(pack):
     guard, places = mk7.mk7_long_handguard()
     write_part(items / "mk7_long_handguard", "mk7_long_handguard", guard, dict(handguard=mk7.HANDGUARD) | places)
     for make, points in (
-            (mk7.mk7_dtt, dict(trigger=TRIGGER)), (mk7.mk7_backward_handle, dict(charging_handle=mk7.HANDLE) | mk7.PULL),
+            (mk7.dtt_mk7, dict(trigger=TRIGGER)), (mk7.mk7_backward_handle, dict(charging_handle=mk7.HANDLE) | mk7.PULL),
             (huntx.tuba_stage_trigger, dict(trigger=TRIGGER)), (huntx.huntx_fixed_stock, dict(stock=huntx.STOCK)),
             (huntx.greased_bolt, dict(bolt=huntx.BOLT, bolt_knob=huntx.KNOB))):
         write_part(items / make.__name__, make.__name__, make(), points)

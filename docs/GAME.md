@@ -78,8 +78,10 @@ to 10.
 - **A double tap trigger, the DTT, turns semi into something in between.** Each shot kicks the trigger forward
   again, so whoever keeps pulling fires on, a fifth slower than the gun can, with 30% more kick and shots that
   stray 80% further at the eye. The first shot of a pull is as good as ever, and letting go stops it at once. Turning
-  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. It goes on the G9, the
-  SMG9, the HYNA and the four rifles that share their parts. Raiders carry one now and then. Which real guns take one is in
+  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. There is one for each gun
+  that takes one, since the real ones do not fit each other's: the DTT AR15 for the four rifles that share their
+  parts, the DTT G9 (cheap and rough), the DTT SMG9 (dear and smooth), the DTT Mk7 and the DTT HYNA, which needs the Second cut bolt.
+  The numbers above are the DTT AR15's. Raiders carry one now and then. Which real guns take one is in
   [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
 - **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
   for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
@@ -105,7 +107,8 @@ to 10.
 ### Death and insurance
 
 - **Dying takes everything carried**, except what is in the secured container. So do giving up, which asks first, and
-  closing the window. Only a crash costs nothing. Secured containers and insurance are not built yet.
+  closing the window. For whoever has signed in so does a crash, as nobody can tell that from closing the game by
+  force: the raid is lost the next time that the game is opened. Secured containers and insurance are not built yet.
 - **Secured containers** are worn items that are never lost, and neither is what is inside.
   Everyone starts with the smallest; bigger ones are rare finds or expensive.
 
@@ -870,7 +873,14 @@ flowchart LR
 - **Guns come with stock parts**, which can be taken off, sold and replaced, and others only add something,
   such as a sight or a grip under the handguard. Decided: without a part that it needs, a gun lies on
   red, says what is missing and cannot be fired.
-- **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
+- **Parts fit where the real ones do.** What is made for one gun goes on that one only, and says so in its name, such as
+  the Hoagie grip Saba. What goes on a rail goes wherever there is one. What was found on each is in
+  [research/2026-12-28-what-fits-what.md](research/2026-12-28-what-fits-what.md).
+- **Some parts need another one first, and some cannot be together.** A silencer locks onto its own muzzle device, a sight on
+  the Bernard needs a rail, a DTT does not work with a light bolt. The details of a part name what it needs, in the order in
+  which to buy and fit it, and what has to come off. Whoever tries it anyway is told the same.
+- **What others need takes those along.** Before a part comes off, the game says what comes off with it, and all of it
+  is laid down beside each other. Without room for everything, nothing comes off, so that nothing is ever lost.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
@@ -879,6 +889,9 @@ flowchart LR
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
   guns is dim. What is refused says why, such as another calibre.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
+- **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
+  it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
+  its price was paid back.
 - **How it works:** a longer barrel reaches further and is slower to raise, a stock tames recoil, a
   shell holder makes reloading quicker. Every part gives something and costs something.
 - **How it looks:** paint, tape, wear and engraving change nothing else, so they are safe to be generous with.

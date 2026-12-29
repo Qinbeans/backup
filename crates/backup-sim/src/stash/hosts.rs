@@ -14,7 +14,7 @@ impl Catalogue {
         hosts.flat_map(move |(id, host)| {
             let mut mounts = host.mounts.iter();
             // Of several places the first stands for all.
-            let mount = mounts.find(|mount| mount.takes.contains(&item.kind));
+            let mount = mounts.find(|mount| mount.takes(&item.kind));
             mount.map(|mount| (id.as_str(), mount))
         })
     }
@@ -49,8 +49,8 @@ impl Catalogue {
 }
 
 impl Stash {
-    /// The place on a thing where something would go as it is now, with what is there making room
-    /// for it. `itself` is that thing, if it is somewhere yet.
+    /// The place on a thing where something would go as it is now, with what is there, and what
+    /// needs that, making room for it. `itself` is that thing, if it is somewhere yet.
     pub fn takes(
         &self,
         to: Id,
@@ -62,7 +62,7 @@ impl Stash {
         let mounts = &host.ok_or(Refusal::Unknown)?.mounts;
         let mut why = Refusal::DoesNotFit;
         for (at, mount) in (0..).zip(mounts) {
-            if !mount.takes.contains(&item.kind) {
+            if !mount.takes(&item.kind) {
                 continue;
             }
             match self.takes_at(to, at, item, itself, catalogue) {
@@ -85,12 +85,10 @@ impl Stash {
         let host = self.get(to).and_then(|host| catalogue.kind(&host.item));
         let mounts = &host.ok_or(Refusal::Unknown)?.mounts;
         let mount = mounts.get(usize::from(at)).ok_or(Refusal::Unknown)?;
-        if !mount.takes.contains(&item.kind) {
+        if !mount.takes(&item.kind) {
             return Err(Refusal::DoesNotFit);
         }
-        if !self.holds_up(to, mount, itself, catalogue) {
-            return Err(Refusal::NothingToBeOn);
-        }
-        self.suits_with(item, itself, Place::Fitted { to, at }, catalogue)
+        let off = self.comes_off_for(to, at, item, itself, catalogue)?;
+        self.suits_with(item, itself, Place::Fitted { to, at }, &off, catalogue)
     }
 }

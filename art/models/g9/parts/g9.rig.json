@@ -23,8 +23,7 @@
       "joint": [5, 0, 0],
       "attach": [7, 8, 38],
       "parent": "frame",
-      "mount": { "point": "slide", "position": [5, 0, 0] },
-      "points": { "sight": [5, 8, 9] }
+      "mount": { "point": "slide", "position": [5, 0, 0] }
     },
     {
       "name": "barrel",

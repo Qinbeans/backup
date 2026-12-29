@@ -1,7 +1,8 @@
 {
   "id": "slacks_can",
   "name": "Slacks can",
-  "description": "The silencer that the Mk7 was made for. Wide enough to breathe, and as heavy as a bottle.",
+  "description": "Made for the Mk7, and heavy as a bottle. It locks onto the Mk7 hider.",
+  "needs": [["core:mk7_hider"]],
   "price": 1300,
   "tags": ["attachment"],
   "model": "slacks_can.vox",

@@ -155,6 +155,7 @@ impl Pile {
             for (place, on) in &thing.fitted {
                 parts.insert(place.clone(), placeholders::kind(on)?);
             }
+            let mut worn_on = Vec::new();
             for (place, on) in &parts {
                 let mut on = catalogue.new_item(on);
                 if catalogue.lasts(&on).is_some() {
@@ -166,8 +167,9 @@ impl Pile {
                         continue;
                     }
                 }
-                placeholders::fit_item(&mut self.things, id, place, on, catalogue)?;
+                worn_on.push((place.as_str(), on));
             }
+            placeholders::fit_all(&mut self.things, id, worn_on, catalogue)?;
             // What suits it with these parts on it.
             let fed_by = self.things.fed_by(id, catalogue);
             if placeholders::usual_magazine(kind).is_some() {

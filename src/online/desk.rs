@@ -18,6 +18,8 @@ pub struct Right {
 pub struct Inside {
     /// Whether the last question was answered.
     pub is_there: bool,
+    /// Whether they are in a raid that was begun on another computer.
+    pub is_away: bool,
     /// Whether the server and the player see the same, but for what waits.
     pub is_agreed: bool,
     /// What the player sees that they have. None while that is about to be another.

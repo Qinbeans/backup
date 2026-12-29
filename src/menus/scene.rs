@@ -26,13 +26,13 @@ use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
 use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
-use crate::online::Right;
 use crate::online::connection::Connection;
 use crate::online::live::{self, Begins};
 use crate::online::messages::{Data, Ticket};
 use crate::online::people::{At, Raids};
 use crate::online::things::stash;
 use crate::online::version::Version;
+use crate::online::{AWAY, Right};
 use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
@@ -49,6 +49,7 @@ const MORE: usize = MOST_ROWS as usize * STASH_SIZE.wide as usize;
 const STARTS: f32 = 15.0;
 /// So short that it goes on the glass.
 const NO_DEAL: &str = "No connection: no deal";
+const AWAY_DEAL: &str = "In a raid: no deal";
 const NO_RAID: &str = "Nobody answers. One has to be online to go into a raid";
 
 /// How much of the glass's own green is on the player's figure there. Colours have to be told apart.
@@ -291,6 +292,7 @@ impl Menu {
                 let may = self.stage.online().may_deal();
                 let heard = match may {
                     Ok(()) => self.counter.choose(row, all, &mut self.locker),
+                    Err(AWAY) => Some(self.counter.refuse(AWAY_DEAL)),
                     Err(_) => Some(self.counter.refuse(NO_DEAL)),
                 };
                 if let Some(deal) = self.counter.dealt() {
@@ -530,7 +532,8 @@ impl Menu {
         }
         if let Some((outcome, left)) = self.starts.take() {
             if left <= 0.0 {
-                return self.messages.say(NO_RAID);
+                let is_away = self.stage.online().is_away();
+                return self.messages.say(if is_away { AWAY } else { NO_RAID });
             }
             self.starts = Some((outcome, left - delta));
             self.follow(outcome);

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::Worn;
+use super::{Terms, Worn};
 
 /// Tiles across and down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -91,11 +91,28 @@ pub struct Mount {
     pub takes: Vec<String>,
     /// Whether the thing is of no use without anything there.
     pub is_needed: bool,
-    /// The name of the place that it is on, if it is there only with what is on that: a
-    /// muzzle is on a barrel.
-    pub on: Option<String>,
-    /// The only kinds on that other place which have it, if not all do: a barrel with threads.
-    pub only_on: Vec<String>,
+    /// What it takes for the place to be there: a muzzle is on a barrel.
+    pub terms: Terms,
+    /// What some of the kinds that go there ask besides.
+    pub parts: BTreeMap<String, Terms>,
+}
+
+impl Mount {
+    /// One that is always there, and that asks nothing.
+    pub fn new(name: impl Into<String>, takes: Vec<String>) -> Self {
+        Self {
+            name: name.into(),
+            takes,
+            is_needed: false,
+            terms: Terms::default(),
+            parts: BTreeMap::new(),
+        }
+    }
+
+    /// Whether this kind goes there at all.
+    pub fn takes(&self, kind: &str) -> bool {
+        self.takes.iter().any(|takes| takes == kind)
+    }
 }
 
 /// One thing somebody owns.

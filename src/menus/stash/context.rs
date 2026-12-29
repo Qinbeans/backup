@@ -118,7 +118,15 @@ impl Context {
                     },
                 );
             }
-            Place::Worn(_) | Place::Fitted { .. } => add(Choice::Across, "Take off"),
+            Place::Worn(_) | Place::Fitted { .. } => {
+                // Which ones those are is said below the stash.
+                let words = match stash.comes_off_with(id, catalogue).len() {
+                    0 => "Take off".into(),
+                    1 => "Take off with 1 more".into(),
+                    more => format!("Take off with {more} more"),
+                };
+                add(Choice::Across, &words);
+            }
         }
         let guns = stash.things().filter(|(gun, _)| !fixed.contains(gun));
         let takes = |gun| has_place(stash.takes(gun, &packed.item, Some(id), catalogue));

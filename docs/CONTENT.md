@@ -437,6 +437,29 @@ An attachment with a `dot` is a sight that one looks through:
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
   point `scope`.
 
+### What a part needs, and what it cannot be with
+
+Any attachment can say what has to be on the gun before it, and what cannot be there with it:
+
+```json
+"needs": [["core:shurfire_prong"], ["core:mk4_barrel", "core:faxxon_stub"]],
+"not_with": ["core:feather_bolt", "light_bolt"]
+```
+
+- **`needs`** are lists, and of each one part has to be on the gun, at whatever place. Here it is the prong, and one of the
+  two barrels.
+- **`not_with`** are parts that cannot be on the gun at the same time. It counts both ways, so one of the two saying it is enough.
+- An entry with a `:` is one part. Without, it is a tag, and means every part with that among its `tags` that goes on the gun.
+- **Only for one gun:** the gun's own file can say more of a part, in `parts`. The Cheeky stock clamps right onto the HYNA, but on the SMG9:
+  `"parts": {"core:cheeky_stock": {"needs": [["core:rear_rail"]]}}`.
+- **A place that comes with a part is the same rule.** `scope` with a mount, or `muzzle` on a barrel, needs no
+  entry: the game sees it in the points of the models.
+- The game does the rest. It refuses and says what is missing or in the way, tells in which order to fit things, and takes
+  off what cannot stay without another part, to lay it down beside it.
+- Every gun has to be possible, as it comes, in the hands of others and in what they leave behind. What would need itself, or
+  something that never goes on that gun, could never be fitted. `cargo test every_part_goes_on_every_gun` tries all of
+  them.
+
 ### Recipes
 
 A file in `recipes` for each thing that can be made at the workbench:
@@ -539,7 +562,7 @@ an item has no model of its own but says which piece of the gun's it is:
   stock the SMG9 is raised faster and kicks much more.
 - An empty place shows nothing, even if the gun's model has a piece of that name.
 - A place whose point is on another place's piece, as the muzzle is on the barrel, is only there
-  with something on that one. What is on it has to come off first, or the other be replaced.
+  with something on that one. What is on it comes off with it, and stays if the other is only replaced.
 - **A place can come with a part.** The gun lists it in `places`, but has no point of that name. It is there while
   a part that has the point is on, and only then: `choke` with a barrel that has threads, `sight` with a rail,
   `left` and `under` with a slotted pump. In the stash, places that are not there yet are faint.

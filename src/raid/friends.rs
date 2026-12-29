@@ -110,9 +110,7 @@ impl Made {
             let item = catalogue.new_item(&gun);
             let id = stash.add(item, Place::Worn(slot), catalogue);
             let id = id.map_err(|why| anyhow!("nobody can wear {gun}: {why:?}"))?;
-            for (place, part) in placeholders::comes_with(&gun)? {
-                placeholders::fit(stash, id, &place, part, catalogue)?;
-            }
+            placeholders::fit_usual(stash, id, catalogue)?;
             for (place, part) in more {
                 placeholders::fit(stash, id, place, &kind(part), catalogue)?;
             }

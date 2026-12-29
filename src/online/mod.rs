@@ -25,5 +25,6 @@ mod waiting;
 
 #[cfg(feature = "online")]
 pub use desk::Right;
-#[cfg(feature = "online")]
 pub use post::{Going, Keeper, Online, Report, pack};
+#[cfg(feature = "online")]
+pub use sender::AWAY;

@@ -75,9 +75,7 @@ pub fn pack(gun: &str, more: &[&str]) -> Locker {
     ] {
         let item = catalogue.new_item(&kind(thing));
         let id = stash.add(item, Place::Worn(slot), catalogue).unwrap();
-        for (place, part) in placeholders::comes_with(&kind(thing)).unwrap() {
-            placeholders::fit(stash, id, &place, part, catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, id, catalogue).unwrap();
     }
     for thing in more {
         let item = catalogue.new_item(&kind(thing));
@@ -242,6 +240,20 @@ impl World {
             };
             assert_eq!((things(stash), seen), (things(&real), &unknown), "{who}");
             assert_eq!(stash.next(), real.next());
+        }
+    }
+
+    /// Whoever carries a gun or has one in front of them, everything on it can be there.
+    fn has_only_real_guns(&mut self) {
+        for who in 0u8..4 {
+            let pack = self.store.pack(who).map(|pack| pack.stash.clone());
+            let seen = self.store.sees(who).map(|(stash, _)| stash);
+            for stash in pack.into_iter().chain(seen) {
+                for (id, packed) in stash.things() {
+                    let sound = stash.is_sound(id, &self.catalogue);
+                    assert_eq!(sound, Ok(()), "{}", packed.item.kind);
+                }
+            }
         }
     }
 

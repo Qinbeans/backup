@@ -1,0 +1,15 @@
+{
+  "model": "giselle_trigger_smg9.vox",
+  "size": [
+    4,
+    6,
+    10
+  ],
+  "points": {
+    "trigger": [
+      2.0,
+      3.0,
+      10.0
+    ]
+  }
+}

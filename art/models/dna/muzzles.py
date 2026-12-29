@@ -36,4 +36,9 @@ MUZZLES = [silentco_hider, jaymack_brake, sandbag_can]
 def made(make):
     s, exit = make()
     s.put(tube(1.8, (exit - 5, exit + 1)), 0).paint(tube(2.4, (exit - 6, exit - 5)), GROOVE)
-    return s, dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    points = dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    if make is sandbag_can:                                                         # it goes over the brake
+        points["silencer"] = points.pop("muzzle")
+    elif make is jaymack_brake:
+        points["silencer"] = points["muzzle"]
+    return s, points

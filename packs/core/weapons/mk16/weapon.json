@@ -8,6 +8,13 @@
   "model": "mk16.rig.json",
   "selector": ["safe", "semi", "3-round"],
   "fire": {"rounds_per_minute": 800},
+  "places": {
+    "stock": ["core:mk16_stock", "core:luther_stock"],
+    "trigger": [
+      "core:mk16_trigger", "core:mk4_trigger", "core:novacain_trigger", "core:giselle_trigger",
+      "core:timmy_trigger", "core:dtt_ar15"
+    ]
+  },
   "comes_with": {
     "sight": "core:mk16_handle",
     "barrel": "core:mk16_barrel",

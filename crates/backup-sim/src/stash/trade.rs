@@ -163,15 +163,13 @@ impl Stash {
         }
         let id = self.add_anywhere(&item, Grid::Stash, catalogue);
         let id = id.map_err(|_| Denied::NoRoom)?;
+        let mut new = Vec::new();
         for &(name, part) in parts {
-            let mut mounts = (0..).zip(&kind.mounts);
-            let (at, _) = mounts
-                .find(|(_, m)| m.name == name)
-                .ok_or(Denied::Unknown)?;
-            let place = Place::Fitted { to: id, at };
-            let added = self.add(catalogue.new_item(part), place, catalogue);
-            added.map_err(|_| Denied::Unknown)?;
+            let at = kind.mounts.iter().position(|mount| mount.name == name);
+            new.push((at.ok_or(Denied::Unknown)? as u8, catalogue.new_item(part)));
         }
+        self.fit_all(id, new, catalogue)
+            .map_err(|_| Denied::Unknown)?;
         Ok(())
     }
 }

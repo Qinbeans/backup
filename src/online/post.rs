@@ -4,7 +4,7 @@
 //! told is safe. The other talks to the server, which can take as long as it likes.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
@@ -25,7 +25,7 @@ use super::sender::{self, Word};
 use super::server::{Server, SignedIn, Who};
 use super::things::{Person, things};
 use super::version::Version;
-use super::waiting::{Raid, Waiting};
+use super::waiting::{BEATS, Open, Raid, Waiting};
 use super::{account, address, book};
 use crate::content::looks::Looks;
 use crate::logging::events;
@@ -136,7 +136,7 @@ impl Keeper {
             asks: Vec::new(),
             tried: 0,
             began: None,
-            is_new: true,
+            has_looked: false,
             refused: None,
         };
         let (tell, words) = channel();
@@ -149,12 +149,29 @@ impl Keeper {
             // is said there.
             let _ = pack();
             let mut began: Option<(Uuid, Start)> = None;
-            for said in said {
+            loop {
+                let said = match said.recv_timeout(BEATS) {
+                    Ok(said) => said,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if began.is_some() {
+                            waiting.beat();
+                        }
+                        continue;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => return,
+                };
                 let word = match said {
                     Said::Has(data, looks) => Word::Has(data, looks),
                     Said::Asks(ask, era) => Word::Asks(ask, era),
                     Said::Began(raid, start) => {
                         began = Some((raid, start.clone()));
+                        let open = Open {
+                            raid,
+                            start: start.clone(),
+                        };
+                        if let Err(error) = waiting.begin(&open) {
+                            file::failed(&error);
+                        }
                         Word::Began(raid, start)
                     }
                     Said::Over {
@@ -168,7 +185,13 @@ impl Keeper {
                         let bytes = recording.len();
                         let kept = waiting.keep(&Raid { raid, start, end }, &recording);
                         match kept {
-                            Ok(()) => tracing::info!(event = events::RAID_KEPT, id = %raid, bytes),
+                            Ok(()) => {
+                                tracing::info!(event = events::RAID_KEPT, id = %raid, bytes);
+                                // Only now, or it would seem that the game was closed in it.
+                                if let Err(error) = waiting.shut() {
+                                    file::failed(&error);
+                                }
+                            }
                             Err(error) => file::failed(&error),
                         }
                         Word::Kept
@@ -338,11 +361,20 @@ impl Online {
         match &self.0 {
             Some(Inside { desk, people, .. }) => {
                 let desk = desk.lock();
+                if desk.is_away {
+                    return Err(sender::AWAY);
+                }
                 let is_there = desk.is_there && desk.sees.is_some() && people.known().is_up;
                 is_there.then_some(()).ok_or(NOBODY)
             }
             None => Ok(()),
         }
+    }
+
+    /// Whether they are in a raid alone that another computer has to end.
+    pub fn is_away(&self) -> bool {
+        let inside = self.0.as_ref();
+        inside.is_some_and(|inside| inside.desk.lock().is_away)
     }
 
     /// Whether the server knows of everything that the player did, so that a raid can begin.

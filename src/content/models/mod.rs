@@ -21,6 +21,7 @@ pub use clip::{Clip, Placed};
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
 const STOCK: &str = "stock";
+const SIGHT: &str = "sight";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
 /// points begin that it can go on.
 const FRONT: &str = "front";
@@ -215,6 +216,7 @@ impl Shape {
             Ok((place.clone(), *folder, own))
         };
         let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
+        let on_the_gun = shape.points.get(SIGHT).copied();
         // What others go on comes before them.
         while !left.is_empty() {
             let waits = |place: &str| {
@@ -223,6 +225,10 @@ impl Shape {
             };
             let next = left.iter().position(|(place, ..)| !waits(place));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
+            if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
+                // The gun's own stays where it is, and a rail does not lift it.
+                shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
+            }
             shape
                 .fit(&place, folder, own)
                 .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
@@ -508,13 +514,16 @@ mod tests {
             ("support", [7, 24, 18]),
             ("muzzle", [7, 79, 46]),
             ("aim", [7, 12, 52]),
-            ("sight", [7, 16, 50]),
         ] {
             let expected = [x, z, 79 - y].map(|n| n as f32);
             assert_eq!(g9.point(name), Some(expected), "{name}");
         }
-        let slide = g9.piece_with("sight").unwrap();
-        assert_eq!(g9.pieces[slide].name, "slide");
+        assert_eq!(g9.point("sight"), None, "that takes another slide");
+        let other = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
+        let other = Shape::of_gun(&other).unwrap();
+        assert_eq!(other.size, g9.size);
+        let slide = other.piece_with("sight").unwrap();
+        assert_eq!(other.pieces[slide].name, "slide");
     }
 
     #[test]
@@ -551,12 +560,21 @@ mod tests {
     /// What takes the place of the trigger moves as that one does with each shot.
     #[test]
     fn a_dtt_goes_back_and_forth_on_every_gun_that_takes_one() {
-        for name in ["g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna"] {
+        let guns = [
+            ("g9", "items/dtt_g9"),
+            ("smg9", "items/dtt_smg9"),
+            ("mk4", "items/dtt_ar15"),
+            ("mk16", "items/dtt_ar15"),
+            ("novacain", "items/dtt_ar15"),
+            ("giselle", "items/dtt_ar15"),
+            ("hyna", "items/dtt_hyna"),
+        ];
+        for (name, dtt) in guns {
             let folder: &str = &format!("weapons/{name}");
-            let gun = Gun::new(folder.to_owned().leak()).with("trigger", "items/dtt");
+            let gun = Gun::new(folder.to_owned().leak()).with("trigger", dtt);
             let shape = Shape::of_gun(&gun).unwrap();
             let trigger = shape.pieces.iter().find(|piece| piece.name == "trigger");
-            let own = Shape::load("items/dtt").unwrap();
+            let own = Shape::load(dtt).unwrap();
             assert_eq!(trigger.unwrap().model.size(), own.whole().size(), "{name}");
             let clip = shape.clip("fire").unwrap();
             let end = |seconds: f32| {
@@ -586,7 +604,9 @@ mod tests {
 
     #[test]
     fn a_sight_is_seen_on_top_of_its_gun() {
-        let plain = Gun::new("weapons/g9");
+        // The slide it comes with has no place for one.
+        assert!(with_fitted(&Gun::new("weapons/g9").with("sight", "items/red_dot"), true).is_err());
+        let plain = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
         let with = plain.clone().with("sight", "items/red_dot");
         let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();
@@ -659,6 +679,22 @@ mod tests {
         let mut bare = Gun::bare("weapons/mk4");
         bare.fitted.insert("sight".into(), "items/mk4_irons");
         assert!(stands_on(bare).is_none(), "there is nothing to stand on");
+    }
+
+    #[test]
+    fn a_rail_does_not_lift_the_gun_s_own_sight() {
+        let bernard = Gun::new("weapons/bernard");
+        let railed = bernard.clone().with("rail", "items/aimless_rail");
+        let at = |gun: &Gun| {
+            let shape = Shape::of_gun(gun).unwrap();
+            let [body, sight] = ["body", "sight"].map(|name| {
+                let piece = shape.pieces.iter().find(|piece| piece.name == name);
+                piece.unwrap().at
+            });
+            [0, 1, 2].map(|i| sight[i] - body[i])
+        };
+        assert_eq!(at(&bernard), at(&railed));
+        assert_ne!(at(&bernard), at(&railed.with("sight", "items/red_dot")));
     }
 
     #[test]

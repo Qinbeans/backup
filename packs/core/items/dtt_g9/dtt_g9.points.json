@@ -1,13 +1,13 @@
 {
-  "model": "mk7_dtt.vox",
+  "model": "dtt_g9.vox",
   "size": [
-    6,
+    4,
     8,
-    13
+    10
   ],
   "points": {
     "trigger": [
-      3.0,
+      2.0,
       3.0,
       10.0
     ]

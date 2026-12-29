@@ -31,9 +31,9 @@
       "core:huntx_barrel", "core:huntx_long_barrel", "core:huntx_6_8_pipe", "core:huntx_6_8_long_pipe"
     ],
     "muzzle": [
-      "core:huntx_brake", "core:huntx_can", "core:slacks_can", "core:silentco_hider", "core:jaymack_brake",
-      "core:sandbag_can"
+      "core:huntx_brake", "core:mk7_hider", "core:silentco_hider_30", "core:jaymack_brake_30"
     ],
+    "silencer": ["core:huntx_can", "core:slacks_can", "core:sandbag_can"],
     "stock": ["core:huntx_stock", "core:huntx_fixed_stock"],
     "grip": [
       "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip", "core:hoagie_grip",

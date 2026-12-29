@@ -51,6 +51,12 @@ pub struct Item {
     /// The only calibres that it goes with, if not all of them.
     #[serde(default)]
     pub calibres: Vec<String>,
+    /// What has to be on its gun first: one part of each list, by its id or by a tag.
+    #[serde(default)]
+    pub needs: Vec<Vec<String>>,
+    /// What cannot be on its gun together with it, by ids or tags.
+    #[serde(default)]
+    pub not_with: Vec<String>,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
     /// The places on it for other things, such as plates, and the ids of what goes there.

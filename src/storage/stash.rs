@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::health::{Health, Region};
 use backup_sim::player::{KINDS, Magazine};
 use backup_sim::stash::{
@@ -11,7 +11,7 @@ use backup_sim::stash::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{file, scopes};
+use super::{file, fitting, scopes};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
 use crate::content::kit::{Gun, Kit};
@@ -21,8 +21,9 @@ use crate::content::pack::{self, Protection, SIDES};
 use crate::content::placeholders::{self, Loads, MOST_ROWS, STASH_SIZE};
 use crate::content::{recipes, traders};
 
-/// What things were called in stashes saved before the guns had their names.
-const RENAMED: [(&str, &str); 7] = [
+/// What things were called in stashes saved before the guns had their names, and before there was a
+/// DTT for each gun.
+const RENAMED: [(&str, &str); 9] = [
     ("placeholder:shells", "placeholder:00_buck"),
     ("placeholder:pistol", "placeholder:g9"),
     ("placeholder:pistol_magazine", "placeholder:g9_magazine"),
@@ -30,9 +31,11 @@ const RENAMED: [(&str, &str); 7] = [
     ("placeholder:shotgun_s", "placeholder:add"),
     ("placeholder:smg", "placeholder:smg9"),
     ("placeholder:smg_magazine", "placeholder:smg9_magazine"),
+    ("placeholder:dtt", "placeholder:dtt_ar15"),
+    ("placeholder:mk7_dtt", "placeholder:dtt_mk7"),
 ];
 
-fn present_name(kind: String) -> String {
+pub(crate) fn present_name(kind: String) -> String {
     let renamed = RENAMED.iter().find(|(old, _)| *old == kind);
     renamed.map_or(kind, |(_, new)| (*new).into())
 }
@@ -42,8 +45,9 @@ const FIRST_MONEY: u32 = 500;
 
 /// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
 /// a gun comes with can be taken off, so that it is only missing if it is not in the file. Since
-/// [`scopes::IN_TWO_PARTS`], a scope needs a mount.
-const VERSION: u32 = scopes::IN_TWO_PARTS;
+/// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
+/// go where the real ones do.
+const VERSION: u32 = fitting::LIKE_REAL_ONES;
 
 /// The first version in which what this gun comes with could be taken off.
 fn in_parts_since(kind: &str) -> u32 {
@@ -202,6 +206,18 @@ impl Locker {
                 Self::unsaved()
             }
         }
+    }
+
+    /// What is in a file, to take it over elsewhere. None if there is nothing or it cannot be read.
+    /// It stays as it is.
+    pub fn kept(path: &Path) -> Option<Self> {
+        let mut locker = Self::unsaved().ok()?;
+        let kept = read(path, &locker.catalogue).unwrap_or_else(|error| {
+            file::failed(&error);
+            None
+        });
+        (locker.stash, locker.money, locker.made, locker.was_helped) = kept?;
+        Some(locker)
     }
 
     /// What everybody starts with, and it is kept nowhere.
@@ -718,6 +734,7 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
     stash.grow(rows.min(MOST_ROWS));
     // The pack may give more for it now.
     stash.grow(recipes::rows(&made));
+    let mut bare = Vec::new();
     for Thing {
         kind,
         place,
@@ -761,24 +778,29 @@ fn read(path: &Path, catalogue: &Catalogue) -> Result<Option<Read>> {
                 new.map(|(name, kind)| (name, kind.into())).collect()
             }
         };
-        // First what gives it another calibre, which tells what suits it, and the magazine last.
-        let mut fitted: Vec<_> = fitted.into_iter().collect();
-        fitted.sort_by_key(|(name, on)| {
-            let on = catalogue.new_item(&present_name(on.clone()));
-            let calibre = catalogue.kind(&on).and_then(|kind| kind.calibre.as_ref());
-            (name == placeholders::MAGAZINE, calibre.is_none())
-        });
+        let mut parts = Vec::new();
         for (name, on) in fitted {
             let mut item = catalogue.new_item(&present_name(on));
+            ensure!(catalogue.kind(&item).is_some(), "there is no {}", item.kind);
             if name == placeholders::MAGAZINE {
                 item.count = count.map_or(item.count, |count| count.min(item.count));
             }
             if let Some(left) = left.get(&name) {
                 item.count = item.count.min(*left);
             }
-            placeholders::fit_item(&mut stash, id, &name, item, catalogue)?;
+            parts.push((name, item));
         }
+        bare.push((id, parts));
     }
+    // Once everything lies there, so that nothing gets longer where something else was.
+    let is_old = version < fitting::LIKE_REAL_ONES;
+    let mut off = Vec::new();
+    for (id, parts) in bare {
+        off.extend(fitting::take_over(
+            &mut stash, id, parts, is_old, catalogue,
+        )?);
+    }
+    money = money.saturating_add(fitting::lay_down(&mut stash, off, catalogue));
     if version < scopes::IN_TWO_PARTS {
         money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
     }
@@ -1271,8 +1293,9 @@ pub(super) mod tests {
                 added.unwrap()
             };
             let magazine = add(magazine);
-            let [can, id, barrel] = ["sandbag_can", gun, barrel].map(add);
-            for on in [barrel, can, magazine] {
+            let parts = ["sandbag_can", "jaymack_brake_30", gun, barrel];
+            let [can, brake, id, barrel] = parts.map(add);
+            for on in [barrel, brake, can, magazine] {
                 locker.stash.fit(on, id, &catalogue).unwrap();
             }
             let worn = Place::Worn(Slot::FirstWeapon);
@@ -1523,6 +1546,9 @@ pub(super) mod tests {
         }
         let (gun, barrel) = (find(&locker, "canis"), find(&locker, "dna_300_barrel"));
         locker.stash.set_magazine(gun, None, &catalogue);
+        // Its brake is for the other calibre.
+        let brake = find(&locker, "jaymack_brake");
+        locker.stash.throw_away(brake, &catalogue).unwrap();
         locker.stash.fit(barrel, gun, &catalogue).unwrap();
         let of = |kind: &str, count| Item {
             dials: [0; 3],

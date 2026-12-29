@@ -1,7 +1,7 @@
 {
   "id": "huntx_brake",
   "name": "HUNTX brake",
-  "description": "Three pairs of mouths, blowing back. Kind to the shoulder, and to nobody beside it.",
+  "description": "Three pairs of mouths, blowing back. The HUNTX can goes over it.",
   "price": 260,
   "tags": ["attachment"],
   "model": "huntx_brake.vox",

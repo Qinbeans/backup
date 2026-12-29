@@ -5,16 +5,19 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use backup_sim::health::Limb;
 use uuid::Uuid;
 
 use super::desk::{Desk, Right};
-use super::messages::{Asks, Data, Home, Start, State, Ticket};
+use super::messages::{Asks, Data, End, Home, Outcome, Start, State, Ticket};
 use super::post::data;
 use super::server::{Failed, Server, SignedIn};
+use super::things::Person;
 use super::version::Version;
-use super::waiting::{Raid, Waiting};
+use super::waiting::{Open, Raid, Waiting};
 use crate::logging::events;
 use crate::storage::character::Sheet;
+use crate::storage::file;
 use crate::storage::stash::Locker;
 use crate::trade::{Ask, Deal, Moved, Why, moved};
 
@@ -32,6 +35,9 @@ const AT_ONCE: usize = 16;
 const BETWEEN: Duration = Duration::from_millis(200);
 
 const NOT_COUNTED: &str = "The server did not count that raid. You have what you had before it";
+const CLOSED: &str = "The game was closed in a raid. What you had with you is lost";
+/// What is said while a raid goes on elsewhere, as far as anybody knows.
+pub const AWAY: &str = "You are in a raid on another computer. Open the game there to end it";
 const BROUGHT: &str = "What you had on this computer is with the server now";
 
 /// What it is told.
@@ -65,8 +71,8 @@ pub struct Sender {
     /// How many of those were sent, and may be done.
     pub tried: usize,
     pub began: Option<(Uuid, Start)>,
-    /// Whether the game has only just been opened.
-    pub is_new: bool,
+    /// Whether it is known that no raid was left open here.
+    pub has_looked: bool,
     /// What the player is told if they do not have what they see.
     pub refused: Option<&'static str>,
 }
@@ -181,6 +187,7 @@ impl Sender {
         for path in files.map_err(|error| Failed::Later(format!("{error:#}")))? {
             self.send(&path)?;
         }
+        self.look()?;
         if let Some((raid, start)) = &self.began {
             match self.server.start(*raid, start) {
                 Ok(_) => {}
@@ -188,7 +195,7 @@ impl Sender {
                 Err(Failed::No(code)) => tracing::debug!(event = events::RAID_ANSWERED, code),
                 Err(later) => return Err(later),
             }
-            (self.began, self.is_new) = (None, false);
+            self.began = None;
         }
         self.agree()?;
         self.settle()?;
@@ -198,10 +205,49 @@ impl Sender {
         Ok(())
     }
 
+    /// The raid that the game was closed in the last time is lost, if it was one for the server.
+    /// Those that have ended are in files of their own, and were sent before.
+    fn look(&mut self) -> Result<(), Failed> {
+        if self.has_looked {
+            return Ok(());
+        }
+        let open = self.waiting.open().unwrap_or_else(|error| {
+            // Nobody can tell what it was. The server knows of it if it began.
+            file::failed(&error);
+            None
+        });
+        if let Some((_, true)) = open {
+            return Err(Failed::Later("another game may still be in it".into()));
+        }
+        if let Some((Open { raid, start }, _)) = open {
+            // The server may never have heard that it began. If it says no, nothing was taken along.
+            let left = match self.server.start(raid, &start) {
+                Ok(State::Open) => {
+                    // Before the answer to it, which may be lost.
+                    self.refused = Some(CLOSED);
+                    self.server.abandon(raid)
+                }
+                left => left,
+            };
+            match left {
+                Ok(_) => {}
+                Err(Failed::No(code)) => tracing::warn!(event = events::RAID_ANSWERED, code),
+                Err(later) => return Err(later),
+            }
+            let shut = self.waiting.shut();
+            shut.map_err(|error| Failed::Later(format!("{error:#}")))?;
+        }
+        self.has_looked = true;
+        Ok(())
+    }
+
     fn send(&mut self, path: &Path) -> Result<(), Failed> {
         let here = |error: anyhow::Error| Failed::Later(format!("{error:#}"));
         let Some((raid, recording)) = Waiting::read(path).map_err(here)? else {
             tracing::warn!(event = events::RAID_SET_ASIDE, why = "it is broken");
+            if let Some(raid) = Waiting::id(path) {
+                self.say_nothing_of(raid)?;
+            }
             return self.waiting.set_aside(path).map_err(here);
         };
         match self.deal(&raid, &recording)? {
@@ -221,6 +267,20 @@ impl Sender {
         self.waiting.set_aside(path).map_err(here)
     }
 
+    /// It has ended, but how cannot be told. The server refuses that, and then it did not count.
+    fn say_nothing_of(&self, raid: Uuid) -> Result<(), Failed> {
+        let end = End {
+            outcome: Outcome::Left,
+            kills: 0,
+            health: [0; Limb::COUNT],
+            things: Vec::new(),
+        };
+        match self.server.end(raid, &end, &[]) {
+            Err(Failed::Later(why)) => Err(Failed::Later(why)),
+            _ => Ok(()),
+        }
+    }
+
     fn deal(&self, raid: &Raid, recording: &[u8]) -> Result<Dealt, Failed> {
         let no = |code| Ok(Dealt::Aside(format!("it says {code}")));
         match self.server.start(raid.raid, &raid.start) {
@@ -231,7 +291,10 @@ impl Sender {
         }
         let mut state = match self.server.end(raid.raid, &raid.end, recording) {
             Ok(state) => state,
-            Err(Failed::No(code)) => return no(code),
+            Err(Failed::No(code)) => {
+                self.say_nothing_of(raid.raid)?;
+                return no(code);
+            }
             Err(later) => return Err(later),
         };
         for _ in 0..TIMES {
@@ -249,23 +312,29 @@ impl Sender {
         let Some(sees) = self.sees.clone() else {
             return Ok(());
         };
-        let mut home = self.server.home()?;
-        if let Some(raid) = home.raid.filter(|_| self.is_new) {
-            // The game ended in the middle of it, and nobody will ever tell of its end.
-            self.server.abandon(raid)?;
-            home = self.server.home()?;
+        let home = self.server.home()?;
+        // Nobody here will tell of its end.
+        self.desk.lock().is_away = home.raid.is_some();
+        if home.raid.is_some() {
+            return Err(Failed::Later("they are in a raid elsewhere".into()));
         }
-        self.is_new = false;
-        if let Some(kept) = home.brings.then(|| self.kept()).flatten() {
-            let home = self.server.bring(&kept)?;
-            self.put_right(home, Some(BROUGHT));
-            return Ok(());
+        if let Some(kept) = home.brings.then(|| self.kept(home.data.person)).flatten() {
+            match self.server.bring(&kept) {
+                Ok(home) => {
+                    self.put_right(home, Some(BROUGHT));
+                    return Ok(());
+                }
+                Err(Failed::No(code)) => tracing::warn!(event = events::DEAL_REFUSED, code),
+                Err(later) => return Err(later),
+            }
         }
         let there = &home.data;
         let is_like = (there.money, &there.made) == (sees.money, &sees.made)
             && (there.person.experience, there.person.stats)
                 == (sees.person.experience, sees.person.stats);
-        if !is_like || moved(&there.things, &sees.things) != Moved::Same {
+        // Nothing that they did meanwhile is let go only to tell them something.
+        let is_told = self.refused.is_some() && self.asks.is_empty();
+        if is_told || !is_like || moved(&there.things, &sees.things) != Moved::Same {
             let says = self.refused.take();
             self.put_right(home, says);
             return Ok(());
@@ -330,12 +399,15 @@ impl Sender {
         self.desk.put_right(Right { home, says });
     }
 
-    /// What somebody had on this computer without signing in, if there ever was anything. It
-    /// stays there.
-    fn kept(&self) -> Option<Data> {
-        let path = self.folder.join("stash.json");
-        let locker = path.exists().then(|| Locker::at(path))?.ok()?;
-        let sheet = Sheet::at(self.folder.join("character.json"));
-        Some(data(&locker, &sheet.character))
+    /// What somebody had on this computer without signing in, or in 0.6.0, if there ever was
+    /// anything and all of it can be read. It stays there. `person` is who they are if that is not here.
+    fn kept(&self, person: Person) -> Option<Data> {
+        let locker = Locker::kept(&self.folder.join("stash.json"))?;
+        let character = Sheet::kept(&self.folder.join("character.json"));
+        let mut kept = data(&locker, &character.unwrap_or_default());
+        if character.is_none() {
+            kept.person = person;
+        }
+        Some(kept)
     }
 }
