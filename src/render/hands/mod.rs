@@ -206,6 +206,11 @@ impl Hands {
         gun.map_or_else(String::new, |gun| gun.says(setting))
     }
 
+    /// Whether the sight of a gun is a scope, which the eye has to be close to.
+    pub fn has_scope(&self, out: usize) -> bool {
+        self.dot(out).is_some_and(Dot::is_scope)
+    }
+
     /// What can be set about the sight of a gun, if there is anything.
     pub fn switches(&self, out: usize) -> Option<&'static str> {
         self.dot(out)?.switches()

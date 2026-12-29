@@ -20,6 +20,9 @@ use crate::logging::events;
 
 /// How loud a shot is, with everything else at 1. Many of them overlap.
 const SHOTS: f32 = 0.7;
+/// How loud the player's own shots are through a silencer: at least this, and how much of what enemies hear of them
+/// is added. Like that they are quieter than without one, but well above steps.
+const OWN_MUFFLED: (f32, f32) = (0.75, 0.45);
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
 
@@ -384,7 +387,13 @@ impl Sounds {
                 Source::FriendGun { .. } if shot => volume * CARRIES,
                 _ => volume,
             };
-            let volume = volume * cue.loud;
+            let volume = match cue.source {
+                Source::Gun(_) if muffled => {
+                    let (least, more) = OWN_MUFFLED;
+                    volume / SHOTS * (least + more * cue.loud).min(1.0)
+                }
+                _ => volume * cue.loud,
+            };
             let from = cue.at.map(|at| from_here(ears, yaw, at));
             if let (Source::EnemyGun(_) | Source::FriendGun { .. }, Some(at), true) =
                 (cue.source, cue.at, shot)

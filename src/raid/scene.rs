@@ -16,7 +16,7 @@ use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Player, WALK_SPEED};
-use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot, Told};
+use backup_sim::protocol::{By, Command, Commands, Did, Event, Harm, Snapshot, Told};
 use backup_sim::raid::Raid;
 use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
@@ -593,6 +593,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             glass,
             through: Through::default(),
             goggles,
+            lifted: false,
             veil: Veil::default(),
             before_the_eyes: None,
             red: None,
@@ -720,6 +721,8 @@ struct Playing {
     /// What is on the player's helmet to see in the dark with, the dark around its picture, and what
     /// dazzles them in it.
     goggles: Goggles,
+    /// They are up for as long as the player aims.
+    lifted: bool,
     veil: Veil,
     before_the_eyes: Option<Boxes>,
     /// How one's own body is.
@@ -1249,6 +1252,26 @@ impl Playing {
         tracing::debug!(event = events::LIGHT_SWITCHED, on = self.weapons.light);
     }
 
+    /// No eye with goggles before it gets close to a scope or a magnifier. They are turned up first, then the gun
+    /// comes up, and they only come down again once it is down.
+    fn make_room(&mut self, command: &mut Command) {
+        let hands = &self.player().hands;
+        let magnified = hands.has_magnifier() && hands.aside() < 0.5;
+        let is_close = magnified || self.hands.has_scope(hands.out().into());
+        let aims = command.aiming || hands.aimed() > 0.0;
+        let lifts = command.goggles && is_close && hands.canted() < 0.5 && aims;
+        if lifts {
+            command.goggles = false;
+            command.aiming &= self.goggles.are_up();
+        }
+        if lifts != self.lifted && self.goggles.has_any() {
+            let (_, volume) = self.stage.settings().volumes();
+            self.sounds
+                .swap(Some(command.weapon.into()), "selector", volume);
+        }
+        self.lifted = lifts;
+    }
+
     /// Turn what is on the helmet down before the eyes, or up.
     fn turn_goggles(&mut self) {
         if !self.goggles.has_any() {
@@ -1461,6 +1484,7 @@ impl Playing {
         command.turn *= self.hands.up(command.weapon.into());
         command.aiming |= fights;
         command.fire |= target.is_some() && step % FIGHTS == 0;
+        self.make_room(&mut command);
         self.weapons.seen();
         let mut commands = Commands::default();
         commands[usize::from(self.me)] = Some(command);

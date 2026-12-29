@@ -27,6 +27,8 @@ pub struct Round {
     /// How far to the right the middle of each is, in halves of the picture's height. Some can be the same.
     pub at: [f32; 4],
     pub radius: f32,
+    /// How far above the middle of the picture they are, as goggles are that are turned up.
+    pub raised: f32,
     pub pixels: [f32; 2],
 }
 
@@ -49,7 +51,12 @@ impl Tubes {
                 ([-far, -far / 3.0, far / 3.0, far], RADIUS)
             }
         };
-        Round { at, radius, pixels }
+        Round {
+            at,
+            radius,
+            raised: 0.0,
+            pixels,
+        }
     }
 }
 
@@ -57,28 +64,34 @@ impl Round {
     /// One in the middle.
     pub fn one(radius: f32, pixels: [f32; 2]) -> Self {
         let at = [0.0; 4];
-        Self { at, radius, pixels }
+        Self {
+            at,
+            radius,
+            raised: 0.0,
+            pixels,
+        }
     }
 
-    /// How far a place is from the middle of the nearest one, as a part of how large they are, as in tubes.glsl.
+    /// `y` is up. How far a place is from the middle of the nearest one, as a part of how large they are, as in tubes.glsl.
     pub fn outwards(&self, x: f32, y: f32) -> f32 {
-        let away = self.at.map(|at| (at - x).hypot(y));
+        let away = self.at.map(|at| (at - x).hypot(y - self.raised));
         away.into_iter().fold(f32::MAX, f32::min) / self.radius
     }
 }
 
 /// Where a shader is told of them.
-pub struct ToldTubes([i32; 3]);
+pub struct ToldTubes([i32; 4]);
 
 impl ToldTubes {
     pub fn of(shader: &Shader) -> Self {
-        Self(["tubes", "round1", "pixels"].map(|name| shader.get_location(name)))
+        Self(["tubes", "round1", "raised", "pixels"].map(|name| shader.get_location(name)))
     }
 
     pub fn tell(&self, shader: &Shader, round: &Round) {
-        let ([tubes, size, pixels], [a, b, c, d]) = (self.0, round.at);
+        let ([tubes, size, raised, pixels], [a, b, c, d]) = (self.0, round.at);
         shader.set_vec4(tubes, a, b, c, d);
         shader.set_float(size, round.radius);
+        shader.set_float(raised, round.raised);
         shader.set_vec2(pixels, round.pixels[0], round.pixels[1]);
     }
 }

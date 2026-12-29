@@ -9,15 +9,30 @@ use crate::menus::{Area, Boxes};
 
 /// Seconds in which they are turned down or up.
 const TURNS: f32 = 0.45;
+/// How far above the middle they are when they are up, in halves of the height of the picture: out of sight.
+const RAISED: f32 = 2.3;
 /// Where the edge of a picture in them begins to get dark, as parts of its size, and how dark it is there.
 const EDGES: [(f32, f32); 2] = [(0.909, 0.28), (0.965, 0.55)];
-/// The housing of a single tube around its picture, and how dark it is for the other eye beside that.
-const HOUSING: (f32, f32) = (1.05, 0.85);
-const BESIDE: f32 = 0.12;
+/// The housing of a single tube around its picture, the guard around the eye that keeps its light in, and how dark it
+/// is for the other eye beside that.
+const HOUSING: (f32, f32) = (1.07, 0.98);
+const GUARD: (f32, f32) = (1.17, 0.8);
+const BESIDE: f32 = 0.45;
+/// What a single tube hangs from, from above: how wide its parts are and where they begin and end, as parts of the way
+/// from the top of the picture to the housing.
+const MOUNT: [(f32, f32, f32); 4] = [
+    (84.0, 0.0, 0.2),
+    (34.0, 0.2, 0.72),
+    (58.0, 0.72, 0.9),
+    (96.0, 0.9, 1.12),
+];
+/// Its colour, and that of its edges on the left and on top, in pixels.
+const METAL: [[u8; 3]; 2] = [[20, 22, 22], [40, 44, 43]];
+const EDGE: f32 = 2.0;
 /// Pixels.
 const ROW: usize = 2;
 /// One for the moment in which they are before the eyes, and what a row needs at most, on average.
-pub const BOXES: usize = 1 + 11 * (PICTURE_HEIGHT as usize).div_ceil(ROW);
+pub const BOXES: usize = 1 + 3 * MOUNT.len() + 11 * (PICTURE_HEIGHT as usize).div_ceil(ROW);
 const BLACK: [u8; 3] = [2, 3, 3];
 
 /// Those of the player.
@@ -62,7 +77,7 @@ impl Goggles {
 
     /// What one sees with them now.
     pub fn sees(&self) -> Sees {
-        match self.phosphor.filter(|_| self.down > 0.5) {
+        match self.phosphor.filter(|_| self.down > 0.0) {
             Some(phosphor) => Sees::Night {
                 gain: self.gain,
                 phosphor,
@@ -70,6 +85,11 @@ impl Goggles {
             },
             None => Sees::Eye,
         }
+    }
+
+    /// Whether nothing of them is before the eyes any more.
+    pub fn are_up(&self) -> bool {
+        self.down <= 0.0
     }
 
     /// How much of their picture the day takes.
@@ -82,13 +102,16 @@ impl Goggles {
         self.tubes == Tubes::One
     }
 
-    pub fn round(&self, pixels: [f32; 2]) -> Round {
-        self.tubes.round(pixels)
+    /// How far they are down. They begin and end slowly.
+    fn lowered(&self) -> f32 {
+        self.down * self.down * (3.0 - 2.0 * self.down)
     }
 
-    /// How much of the view they take on their way down or up, from 0 to 1.
-    fn passes(&self) -> f32 {
-        (self.down * std::f32::consts::PI).sin().max(0.0)
+    pub fn round(&self, pixels: [f32; 2]) -> Round {
+        Round {
+            raised: RAISED * (1.0 - self.lowered()),
+            ..self.tubes.round(pixels)
+        }
     }
 }
 
@@ -103,22 +126,10 @@ pub fn show(goggles: &Goggles, boxes: &mut Boxes, wide: f32, is_in_the_way: bool
         Color::new(r, g, b, (much.clamp(0.0, 1.0) * 255.0) as u8)
     };
     let high = PICTURE_HEIGHT as f32;
-    if goggles.down < 1.0 {
-        let all = Area {
-            x: 0.0,
-            y: 0.0,
-            wide,
-            high,
-        };
-        boxes.fill(all, shade(goggles.passes()));
-    }
-    if goggles.down <= 0.5 {
-        return;
-    }
     let round = goggles.round([wide, high]);
     let beside = match goggles.tubes {
-        Tubes::One => (BESIDE, HOUSING.1),
-        Tubes::Two | Tubes::Four => (1.0, 1.0),
+        Tubes::One => (BESIDE * goggles.lowered(), HOUSING.1, GUARD.1),
+        Tubes::Two | Tubes::Four => (1.0, 1.0, 1.0),
     };
     for y in (0..PICTURE_HEIGHT as usize).step_by(ROW) {
         for (from, to, much) in row(&round, beside, y as f32 + ROW as f32 / 2.0) {
@@ -131,21 +142,58 @@ pub fn show(goggles: &Goggles, boxes: &mut Boxes, wide: f32, is_in_the_way: bool
             boxes.fill(area, shade(much));
         }
     }
+    if goggles.tubes == Tubes::One {
+        let ends = high / 2.0 * (1.0 - round.radius * HOUSING.0);
+        mount(boxes, wide / 2.0, ends, round.raised * high / 2.0);
+    }
+}
+
+/// What a tube hangs from, down to `ends` if it is not `raised`.
+fn mount(boxes: &mut Boxes, middle: f32, ends: f32, raised: f32) {
+    let [metal, edge] = METAL.map(|[r, g, b]| Color::new(r, g, b, 255));
+    for (wide, from, to) in MOUNT {
+        let (x, y) = (
+            (middle - wide / 2.0).round(),
+            (from * ends - raised).round(),
+        );
+        let high = (to * ends - raised).round() - y;
+        let whole = Area { x, y, wide, high };
+        boxes.fill(whole, metal);
+        boxes.fill(
+            Area {
+                high: EDGE,
+                ..whole
+            },
+            edge,
+        );
+        boxes.fill(
+            Area {
+                wide: EDGE,
+                ..whole
+            },
+            edge,
+        );
+    }
 }
 
 /// What is dark in a row of the picture: from where to where, in pixels, and how much. `beside` is how dark it is
-/// beside the round pictures, and right around them.
-fn row(round: &Round, beside: (f32, f32), y: f32) -> Vec<(f32, f32, f32)> {
+/// beside the round pictures, right around them, and around that.
+fn row(round: &Round, beside: (f32, f32, f32), y: f32) -> Vec<(f32, f32, f32)> {
     let [wide, high] = round.pixels;
     let half = high / 2.0;
-    let up = y / half - 1.0;
-    let steps = [EDGES[0].0, EDGES[1].0, 1.0, HOUSING.0];
+    let up = 1.0 - y / half;
+    let above = up - round.raised;
+    if above < -round.radius * GUARD.0 && beside.0 >= 1.0 {
+        // They are on their way, and this is below them.
+        return Vec::new();
+    }
+    let steps = [EDGES[0].0, EDGES[1].0, 1.0, HOUSING.0, GUARD.0];
     // Between these places nothing changes.
     let mut places = vec![0.0, wide];
     for at in round.at {
         for step in steps {
             let size = step * round.radius;
-            let far = (size * size - up * up).max(0.0).sqrt();
+            let far = (size * size - above * above).max(0.0).sqrt();
             places.extend(
                 [at - far, at + far].map(|x| (wide / 2.0 + x * half).round().clamp(0.0, wide)),
             );
@@ -157,7 +205,8 @@ fn row(round: &Round, beside: (f32, f32), y: f32) -> Vec<(f32, f32, f32)> {
         let (from, to) = (ends[0], ends[1]);
         let away = round.outwards(((from + to) / 2.0 - wide / 2.0) / half, up);
         let much = match away {
-            away if away >= HOUSING.0 => beside.0,
+            away if away >= GUARD.0 => beside.0,
+            away if away >= HOUSING.0 => beside.2,
             away if away >= 1.0 => beside.1,
             away if away >= EDGES[1].0 => EDGES[1].1,
             away if away >= EDGES[0].0 => EDGES[0].1,
@@ -191,7 +240,7 @@ mod tests {
             tubes: 2,
         }));
         goggles.follow(true, [0.1; 2], TURNS * 0.4);
-        assert!(goggles.sees() == Sees::Eye && goggles.passes() > 0.5);
+        assert!(goggles.round([4.0, 3.0]).raised > 1.0 && !goggles.are_up());
         goggles.follow(true, [0.1; 2], TURNS);
         assert!(matches!(goggles.sees(), Sees::Night { gain, .. } if gain > 2.0));
         // Whoever puts the helmet down sees with their own eyes.
@@ -206,7 +255,7 @@ mod tests {
             for wide in [320.0, 427.0, 560.0] {
                 let round = tubes.round([wide, PICTURE_HEIGHT as f32]);
                 let rows = (0..PICTURE_HEIGHT as usize).step_by(ROW);
-                let all = rows.map(|y| row(&round, (1.0, 0.5), y as f32 + 1.0).len());
+                let all = rows.map(|y| row(&round, (1.0, 0.5, 0.7), y as f32 + 1.0).len());
                 let all: usize = all.sum();
                 assert!(all < BOXES, "{tubes:?} {wide}: {all}");
             }

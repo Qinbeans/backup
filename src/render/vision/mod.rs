@@ -113,14 +113,17 @@ impl Vision {
     }
 
     /// Whether it is with a single tube, and one eye sees by itself.
-    pub fn is_one(&self) -> bool {
-        matches!(
-            self.sees,
-            Sees::Night {
-                tubes: Tubes::One,
-                ..
-            }
-        )
+    pub fn has_free_view(&self) -> bool {
+        // Or they are on their way up or down.
+        let is_moving = self.is_night() && self.round.raised > 0.0;
+        is_moving
+            || matches!(
+                self.sees,
+                Sees::Night {
+                    tubes: Tubes::One,
+                    ..
+                }
+            )
     }
 
     pub fn is_night(&self) -> bool {

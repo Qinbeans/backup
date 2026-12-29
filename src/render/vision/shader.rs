@@ -56,9 +56,9 @@ impl Told {
         let [r, g, b] = phosphor;
         shader.set_vec3(self.phosphor, r, g, b);
         shader.set_float(self.thermal, thermal);
-        let is_one = vision.is_one();
-        shader.set_float(self.noisy, if is_one { ONE_NOISY } else { 1.0 });
-        shader.set_float(self.bare, if is_one { 1.0 } else { 0.0 });
+        let has_free_view = vision.has_free_view();
+        shader.set_float(self.noisy, if has_free_view { ONE_NOISY } else { 1.0 });
+        shader.set_float(self.bare, if has_free_view { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
         shader.set_float(self.grain, (time * PICTURES).floor() % AGAIN);
     }

@@ -73,7 +73,7 @@ impl AirShader {
             self.shader.set_vec3(place, r, g, b);
         }
         self.shader
-            .set_float(self.bare, if vision.is_one() { 1.0 } else { 0.0 });
+            .set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
         self.tubes.tell(&self.shader, &vision.round);
         self.shader.set_float(self.time, picture.time);
         let [from, to] = picture.look.fog_range;

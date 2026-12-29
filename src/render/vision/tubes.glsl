@@ -2,12 +2,14 @@
 // height from its middle.
 uniform vec4 tubes;   // how far to the right the middle of each is; fewer than four are at the same places
 uniform float round1; // how large each is
+uniform float raised; // how far above the middle they are
 uniform vec2 pixels;  // how large the picture is that is drawn
 
 // How far something is from the middle of the nearest one, as a part of how large they are.
 float outwards(vec2 here) {
     vec4 across = tubes - here.x;
-    vec4 away = sqrt(across * across + here.y * here.y);
+    float high = here.y - raised;
+    vec4 away = sqrt(across * across + high * high);
     return min(min(away.x, away.y), min(away.z, away.w)) / round1;
 }
 

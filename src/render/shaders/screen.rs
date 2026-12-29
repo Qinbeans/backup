@@ -97,7 +97,7 @@ impl ScreenShader {
         shader.set_float(self.veil, vision.veil);
         shader.set_float(self.blur, vision.blur);
         shader.set_float(self.coarse, coarse);
-        shader.set_float(self.bare, if vision.is_one() { 1.0 } else { 0.0 });
+        shader.set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
     }
 
