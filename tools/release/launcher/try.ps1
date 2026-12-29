@@ -21,7 +21,7 @@ $null = $launcher.Handle
 try {
     foreach ($i in 1..90) {
         Start-Sleep 1
-        $log = Get-ChildItem "$env:LOCALAPPDATA/backup/logs" -File -ErrorAction Ignore | Get-Content
+        $log = Get-ChildItem "$env:LOCALAPPDATA/insat.io/Backup/logs" -File -ErrorAction Ignore | Get-Content
         $launcher.Refresh()
         if ($launcher.HasExited) { throw "it has ended with $($launcher.ExitCode): $log" }
         $looked = $log -match 'release_(found|failed)'

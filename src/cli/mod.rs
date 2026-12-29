@@ -18,6 +18,7 @@ use crate::raid::{self, Acting, Appears, Hurt, Loading, Script, Setup, Start};
 use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
+use crate::storage::moving;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
@@ -274,7 +275,7 @@ impl Cli {
     pub fn run(self) -> Result<()> {
         // Kept until the end: dropping it writes out the last lines.
         let _logging = logging::start("game");
-        let result = self.play();
+        let result = moving::move_in().and_then(|()| self.play());
         if let Err(error) = &result {
             tracing::error!(
                 event = logging::events::GAME_FAILED,
