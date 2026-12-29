@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ar15"))
+import voxels
+
+# Wider than an AR is: these stand out to the side.
+voxels.LOW, voxels.SIZE = voxels.LOW - [8, 0, 0], voxels.SIZE + [16, 0, 0]
+voxels.X = voxels.np.arange(voxels.SIZE[0]).reshape(-1, 1, 1) + voxels.LOW[0] + 0.5
 from voxels import *
 
 BLACK, BLACK_EDGE, BLACK_DARK = ink("#2a2b2d"), ink("#3f4144"), ink("#1b1c1d")
