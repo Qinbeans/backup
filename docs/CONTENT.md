@@ -21,7 +21,7 @@ flowchart LR
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
 | `ammo`, `magazine` | Damage, penetration, speed, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
-| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it |
+| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it. One that is `infrared` is only seen with night vision |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `container` | What can be in a car or something else that stands around in a level, and how likely |
@@ -432,6 +432,7 @@ An attachment with a `dot` is a sight that one looks through:
   from 0 to 1.
 - `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
   one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
+- `"thermal": true` makes it show how warm things are, instead of light.
 - `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
   Without it, it stays at 50 m.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
@@ -533,6 +534,14 @@ An item with `armour` covers a `limb`, unless it is a plate: `head`, `torso`, `a
 covers both of them, and has one amount that hits on either wear. Its `level` is what it stops: `I`, `IIA`,
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
+
+Goggles are an item with `night`, whose `phosphor` is the colour of their picture. They go to the place `goggles` of a helmet, which
+lists those that it takes as below. On a person they are a part of the model with the name of the item, and it turns about its joint when they
+are flipped up.
+
+```json
+"night": {"phosphor": [70, 255, 96]}
+```
 
 What carries plates has the `places` `front` and `back`, with the plates that go there, and in
 `comes_with` those that are in it when it is new:
