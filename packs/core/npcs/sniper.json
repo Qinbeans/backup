@@ -5,7 +5,7 @@
   "experience": 140,
   "faction": "hunters",
   "model": "sniper/sniper.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "hunter/sounds",
   "voxel": 0.03,
   "equipped": {
     "item": "core:huntx",

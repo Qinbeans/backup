@@ -13,7 +13,7 @@ import posing
 from giant import HIP, Giant, held, in_torso
 from posing import turned
 
-who = Giant(91)
+who = Giant(91, ankles=True)
 b = who.b
 ink, pick, worn, Part = b.ink, b.pick, b.worn, b.Part
 

@@ -46,8 +46,8 @@ pub struct Beams {
     funnel: Funnel,
     /// The laser of each of the others.
     pointers: Vec<Pointer>,
-    /// The torch of the one of them who is nearest.
-    other: Option<Funnel>,
+    /// The torch of the one of them, or the lamp of the machine, that is nearest.
+    other: Funnel,
     /// The world's, and that of the hands, which sees less at once.
     cameras: [Camera3D; 2],
     /// Seconds that the dust has drifted for.
@@ -124,12 +124,11 @@ impl Beams {
         let own = pointer("a laser")?;
         let pointers = (0..others).map(|i| pointer(&format!("the laser of friend {i}")));
         let pointers = pointers.collect::<Result<_>>()?;
-        let other = (others > 0).then(|| funnel("the funnel of somebody's torch"));
         Ok(Self {
             me,
             pointer: own,
             pointers,
-            other: other.transpose()?,
+            other: funnel("the funnel of somebody's torch")?,
             funnel: funnel("the funnel of a torch")?,
             shader,
             cameras: [world.clone(), hands.clone()],
@@ -142,7 +141,7 @@ impl Beams {
     pub fn come_last(&self) {
         let [world, _] = &self.cameras;
         let pointers = std::iter::once(&self.pointer).chain(&self.pointers);
-        let funnels = self.other.iter().chain([&self.funnel]).map(Funnel::node);
+        let funnels = [&self.other, &self.funnel].map(Funnel::node);
         for node in pointers.flat_map(Pointer::nodes).chain(funnels) {
             world.remove(node);
             world.add(node);
@@ -225,7 +224,7 @@ impl Beams {
         shader: &WorldShader,
         picture: &Picture,
     ) {
-        let Some(funnel) = &self.other else { return };
+        let funnel = &self.other;
         let of = |kind| others.iter().filter(move |one| one.shines.kind == kind);
         let away = |one: &&Shining| (one.at - picture.head.eye).length();
         let nearest = of(Shine::Torch).min_by(|a, b| away(a).total_cmp(&away(b)));

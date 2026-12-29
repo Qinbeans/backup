@@ -14,6 +14,7 @@ from posing import Limb, Tracks, turned
 
 HIP, KNEE, SIDE = 40, 20, 7                                           # SIDE: from the middle to each leg
 SHOULDER, ELBOW, GRIP = (17, 0, 65), 50, 33
+ANKLE = 6                                                             # for whoever has them
 FACE = 2                                                              # so far ahead his head is
 SOLE = [(x, y, 0) for x in (-4.5, 4.5) for y in (-5.5, 9.5)]
 
@@ -48,9 +49,12 @@ def is_line(x, y, z):
 
 
 class Giant:
-    def __init__(self, seed):
-        self.b = posing.bandit(seed)
+    def __init__(self, seed, ankles=False):
+        """ankles: his feet turn, as those of `posing.Walker` do."""
+        self.b, self.ankles = posing.bandit(seed), ankles
         self.walker = posing.Biped(self.b, SIDE, HIP, KNEE, SOLE)
+        if ankles:
+            self.walker = posing.Walker(self.b, SIDE, HIP, KNEE, ANKLE, 5.5, 7.5, 4.5, 9)
         c, _, top = SHOULDER
         self.arms = {n: Limb(f"arm_{n}", f"forearm_{n}", (c * w, 0, top), (c * w, 0, ELBOW), (c * w, 0, GRIP), (0, -1, 0))
                      for n, w in (("left", -1), ("right", 1))}
@@ -103,7 +107,7 @@ class Giant:
 
             out += [b.Part(f"leg_{n}", (c - 7, -8, KNEE), (c + 7, 8, HIP + 2), (c, 0, HIP), "torso").fill(thigh),
                     b.Part(f"shin_{n}", (c - 6, -6, 0), (c + 6, 10, KNEE + 3), (c, 0, KNEE), f"leg_{n}").fill(shin)]
-        return out
+        return posing.with_feet(b, out, ANKLE) if self.ankles else out
 
     def head(self, paint):
         """paint(side, y, z, x): side from his nose on, y from the middle of the head."""
@@ -127,14 +131,19 @@ class Giant:
             turns |= self.arms[name].reach(body, body.at(fist), body.turn @ np.array(out, float))[0]
         return turns
 
-    def gait(self, clip, voxels, carries, lands, lift, kick, hip, lean, roll, twist, bob, rest):
+    def gait(self, clip, voxels, carries, lands, lift, kick, hip, lean, roll, twist, bob, rest, tips=(12, 30)):
         """voxels: how far two steps go. carries: how much of the time a foot is on the floor.
+        tips: how far its toes are up as it lands, and down as it leaves, if it has ankles.
         rest(body, swing, beat) gives the turns of everything else."""
         b, tracks = self.b, Tracks()
         for i in range(b.POSES + 1):
             at = i / b.POSES
             feet = {}
             for name, own in (("left", at), ("right", at + 0.5)):
+                if self.ankles:
+                    y, z, up = self.walker.step(own % 1, voxels, carries, voxels * carries / 2 + lands, lift, *tips)
+                    feet[name] = (SIDE * (-1 if name == "left" else 1), y, z, up)
+                    continue
                 y, z, on = b.foot(own % 1, voxels, carries, voxels * carries / 2 + lands, lift, kick)
                 feet[name] = (SIDE * (-1 if name == "left" else 1), y, z, on)
             mid = np.cos(2 * np.pi * (at - carries / 2))              # 1 when he stands on the left foot

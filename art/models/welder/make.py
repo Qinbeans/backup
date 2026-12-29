@@ -1,5 +1,5 @@
-"""make.py PACK [PICTURE]: a welder. Plate from its face to its knees, a lance in both hands, and on
-its back, higher than its head, the bottle that it all comes from. That one is yellow, to be seen.
+"""make.py PACK [PICTURE]: a welder. A broad man with his shield down, plate from his chest to his knees, a lance in both
+hands, and on his back, higher than his head, the bottle that it all comes from. That one is yellow, to be seen.
 
 Joints come from ../posing.py."""
 import sys
@@ -21,7 +21,8 @@ EDGE = ink(56, 58, 60)
 RIVET = ink(158, 160, 156)
 RUST = [ink(118, 68, 38), ink(98, 56, 34)]
 MASK = [ink(58, 62, 64), ink(50, 54, 56), ink(66, 70, 72)]
-SLIT = [ink(60, 150, 96), ink(120, 214, 140)]
+GLASS = [ink(28, 40, 36), ink(70, 90, 80)]
+SKIN, HAIR = [ink(166, 124, 98), ink(154, 113, 88)], [ink(78, 70, 64), ink(66, 59, 54)]
 BOTTLE = [ink(214, 164, 38), ink(200, 150, 34), ink(224, 176, 52)]
 BAND = ink(150, 34, 26)
 BLACK = ink(26, 26, 26)
@@ -52,18 +53,25 @@ def torso(x, y, z):
 
 
 def head(x, y, z):
-    return pick(SOOT) if rounded(x, y, 0, 0, 4.4 - max(0, z - 60) * 0.8, 4.6 - max(0, z - 60) * 0.8, 2.6) else 0
+    """Behind the shield: a neck, ears, grey hair, and the band that holds it."""
+    if not rounded(x, y, 0, 0, 4.4 - max(0, z - 60) * 0.8, 4.6 - max(0, z - 60) * 0.8, 2.6):
+        return 0
+    if z in (59, 60):
+        return BLACK
+    if z > 60 or y < 0 and z > 54:
+        return pick(HAIR)
+    return pick(LEATHER) if z < 53 else pick(SKIN)
 
 
 def mask(x, y, z):
-    """A flat shield before all of its face, bent back at the sides."""
+    """A flat shield before all of his face, bent back at the sides, with a window of dark glass."""
     side = abs(x + 0.5)
     front = 7 if side < 4 else 6 if side < 5 else 5
     if side > 6 - max(0, 52 - z) * 0.7 or not front - 2 <= y < front:
         return 0
-    if 57 <= z < 59 and side < 3:
-        return SLIT[1] if z == 58 and x < 0 else SLIT[0]
-    if 56 <= z < 60 and side < 4:
+    if 56 <= z < 59 and side < 3.2:
+        return GLASS[1] if z == 58 and x in (-3, -2) else GLASS[0]
+    if 55 <= z < 60 and side < 4.2:
         return EDGE
     if z in (50, 64):
         return EDGE
@@ -179,7 +187,9 @@ parts = [
     Part("lance", (0, 3, 28), (6, 33, 38), LANCE, "torso", {"nozzle": (3, 33, 34)}).fill(lance),
 ]
 
-WALKER = posing.Biped(b, SIDE, HIP, KNEE, [(x, y, 0) for x in (-3.5, 3.5) for y in (-3.8, 6.6)])
+ANKLE = 4
+parts = posing.with_feet(b, parts, ANKLE)
+WALKER = posing.Walker(b, SIDE, HIP, KNEE, ANKLE, 3.8, 5.4, 3.7)
 ARMS = {n: Limb(f"arm_{n}", f"forearm_{n}", (SHOULDER[0] * w, 0, SHOULDER[2]), (SHOULDER[0] * w, 0, ELBOW), (SHOULDER[0] * w, 0, GRIP), (0, -1, 0))
         for n, w in (("left", -1), ("right", 1))}
 
@@ -215,8 +225,8 @@ def gait(metres, carries, lift, hip, lean, roll):
         at = i / b.POSES
         feet = {}
         for name, own in (("left", at), ("right", at + 0.5)):
-            y, z, on = b.foot(own % 1, metres / 0.03, carries, metres / 0.03 * carries / 2 + 1, lift, 0.5)
-            feet[name] = (SIDE * (-1 if name == "left" else 1), y, z, on)
+            y, z, up = WALKER.step(own % 1, metres / 0.03, carries, metres / 0.03 * carries / 2 + 1, lift, 9, 24)
+            feet[name] = ((SIDE + 0.5) * (-1 if name == "left" else 1), y, z, up)
         mid = np.cos(2 * np.pi * (at - carries / 2))                  # 1 when it stands on the left foot
         beat = np.cos(4 * np.pi * (at - carries / 2))
         now = {"head": (-lean * 0.6, roll * mid, 2 * mid), "apron": (2 + 2 * beat, 0, 0), "lance": (LOW[0] + 3 * beat, 0, LOW[2] + 3 * mid)}
@@ -230,32 +240,35 @@ def still(v):
 
 posed = lambda *args, **more: WALKER.posed(*args, **more, holds=holds)
 FEET = {"foot_left": still((-5, 4, 0)), "foot_right": still((5, -4, 0))}
-walk = gait(0.84, 0.64, 2.0, 26.4, -4, 2.5)
-run = gait(1.00, 0.62, 2.6, 26.0, -8, 3.5)
-stand = posed(3.2, {
-    "torso": [(0, (-4, 0, 0)), (0.5, (-1, 0, 0)), (1, (-4, 0, 0))], "move": [(0, (0, 0, -1.4)), (0.5, (0, 0, -1)), (1, (0, 0, -1.4))],
-    "head": [(0, (2, 0, 0)), (0.3, (2, 0, 24)), (0.5, (2, 0, 24)), (0.8, (2, 0, -20)), (1, (2, 0, 0))],
-    "apron": still((2, 0, 0)), "lance": [(0, LOW), (0.5, (LOW[0] + 3, 0, LOW[2])), (1, LOW)], **FEET,
-}, True, 39)
+walk = gait(0.84, 0.64, 1.2, 26.8, -5, 3)
+run = gait(1.00, 0.62, 1.8, 26.4, -9, 4)
+# The bottle is heavy: he hitches it up, and leans against its weight.
+stand = posed(9.0, {
+    "torso": [(0, (-5, -1.5, 0)), (0.14, (-3, -1.5, 5)), (0.34, (-5, -1.5, 5)), (0.42, (-11, 0, 0)), (0.46, (-1, 0, 0)), (0.52, (-5, 1.5, 0)), (0.66, (-3, 1.5, -6)), (0.86, (-5, 1.5, -6)), (1, (-5, -1.5, 0))],
+    "move": [(0, (1.1, 0, -0.4)), (0.34, (1.1, 0, -0.3)), (0.42, (0, 0, -0.5)), (0.46, (0, 0, 0)), (0.52, (-1.1, 0, -0.4)), (0.86, (-1.1, 0, -0.3)), (1, (1.1, 0, -0.4))],
+    "head": [(0, (3, 0, 0)), (0.12, (3, 0, 22)), (0.34, (3, 0, 22)), (0.42, (8, 0, 0)), (0.52, (3, 0, 0)), (0.64, (3, 0, -22)), (0.86, (3, 0, -22)), (1, (3, 0, 0))],
+    "apron": [(0, (2, 0, 0)), (0.42, (8, 0, 0)), (0.46, (0, 0, 0)), (0.52, (3, 0, 0)), (1, (2, 0, 0))],
+    "lance": [(0, LOW), (0.14, (LOW[0] + 3, 0, LOW[2])), (0.42, (LOW[0] - 4, 0, LOW[2])), (0.52, LOW), (1, LOW)], **FEET,
+}, True, 60)
 startled = posed(0.6, {
-    "torso": [(0, (-4, 0, 0)), (0.5, (4, 0, 0)), (1, (-3, 0, 0))], "move": [(0, (0, 0, -1.4)), (1, (0, 0, -1.8))],
+    "torso": [(0, (-4, 0, 0)), (0.5, (4, 0, 0)), (1, (-3, 0, 0))], "move": [(0, (0, 0, -0.5)), (1, (0, 0, -0.8))],
     "head": [(0, (2, 0, 0)), (0.4, (10, 8, 0)), (1, (2, 0, 0))], "apron": still((2, 0, 0)),
     "lance": [(0, LOW), (0.5, (-6, 0, 20)), (1, (-14, 0, 16))], **FEET,
 })
 WIDE = {"foot_left": still((-6, 7, 0)), "foot_right": still((6, -6, 0))}
 wind_up = posed(0.9, {
-    "torso": [(0, (-8, 0, 0)), (0.6, (3, 0, 0)), (1, (-2, 0, 0))], "move": [(0, (0, 0, -2)), (1, (0, -1, -3.4))],
+    "torso": [(0, (-8, 0, 0)), (0.6, (3, 0, 0)), (1, (-2, 0, 0))], "move": [(0, (0, 0, -2)), (1, (0, -1, -1.6))],
     "head": [(0, (4, 0, 0)), (1, (0, 0, 0))], "apron": still((4, 0, 0)),
     # It strikes a spark, and then aims.
     "lance": [(0, LOW), (0.35, (26, 0, 16)), (0.6, (22, 0, 14)), (1, AIMS)], **WIDE,
 })
 spray = posed(1.0, {
-    "torso": [(0, (-5, 0, -4)), (0.5, (-4, 0, 4)), (1, (-5, 0, -4))], "move": [(0, (0, 0, -3.4)), (0.25, (0, -0.5, -3.2)), (0.5, (0, 0, -3.4)), (0.75, (0, -0.5, -3.2)), (1, (0, 0, -3.4))],
+    "torso": [(0, (-5, 0, -4)), (0.5, (-4, 0, 4)), (1, (-5, 0, -4))], "move": [(0, (0, 0, -1.6)), (0.25, (0, -0.5, -1.4)), (0.5, (0, 0, -1.6)), (0.75, (0, -0.5, -1.4)), (1, (0, 0, -1.6))],
     "head": [(0, (2, 0, 4)), (0.5, (2, 0, -4)), (1, (2, 0, 4))], "apron": still((4, 0, 0)),
     "lance": [(0, (1, 0, 8)), (0.25, (3, 0, 6)), (0.5, (1, 0, 0)), (0.75, (3, 0, 6)), (1, (1, 0, 8))], **WIDE,
 }, True)
 swing = posed(1.0, {
-    "torso": [(0, (-5, 0, -4)), (0.3, (2, 0, 0)), (1, (-8, 0, 0))], "move": [(0, (0, 0, -3.4)), (1, (0, 0, -2))],
+    "torso": [(0, (-5, 0, -4)), (0.3, (2, 0, 0)), (1, (-8, 0, 0))], "move": [(0, (0, 0, -1.6)), (1, (0, 0, -2))],
     "head": [(0, (2, 0, 4)), (1, (4, 0, 0))], "apron": still((3, 0, 0)), "lance": [(0, AIMS), (0.3, (10, 0, 10)), (1, LOW)], **WIDE,
 })
 hurt = posed(0.14, {

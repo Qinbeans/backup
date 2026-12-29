@@ -8,6 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import faces
+
 spec = importlib.util.spec_from_file_location("hunter", Path(__file__).parent.parent / "hunter/make.py")
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
@@ -21,9 +24,6 @@ SMOCK = [ink(146, 146, 132), ink(136, 136, 124), ink(156, 156, 140), ink(112, 11
 SEAM = ink(94, 96, 88)
 GREEN = [ink(74, 112, 38), ink(62, 98, 32), ink(88, 126, 46)]
 MASK = [ink(46, 48, 48), ink(38, 40, 40)]
-SKIN = [ink(170, 130, 104), ink(158, 118, 94)]
-EYES, WHITE = ink(44, 38, 34), ink(196, 186, 172)
-HAIR = [ink(64, 50, 38), ink(54, 42, 32)]
 WEB = [ink(62, 62, 48), ink(54, 54, 42), ink(72, 72, 56)]
 POUCH = [ink(76, 74, 56), ink(66, 64, 48)]
 MAG = [ink(110, 58, 32), ink(96, 50, 28)]                             # as old ones are
@@ -32,20 +32,8 @@ LEATHER = [ink(58, 44, 32), ink(50, 38, 28)]
 PACK_CLOTH = [ink(96, 100, 74), ink(86, 90, 66), ink(106, 110, 82)]
 
 
-def head(x, y, z):
-    """An open face, with stubble, and short hair behind."""
-    if z < 50:
-        return pick(SKIN) if rounded(x, y, 0, -0.4, 2.4, 2.4, 2) else 0
-    if not rounded(x, y, 0, 0, 3.7, 4.0, 2.6):
-        return 0
-    side = abs(x + 0.5)
-    if y >= 3 and 1 < side < 3 and z in (55, 56):
-        return HAIR[1] if z == 56 else EYES if side < 2 else WHITE    # brows and eyes
-    if y < -1 or y < 1 and z > 54 or z > 57:
-        return pick(HAIR)
-    if y >= 0 and z < 53:
-        return pick(HAIR) if (x * 5 + z * 3 + y) % 3 else pick(SKIN)
-    return SKIN[1] if y >= 3 and side < 1 and z in (53, 54) else pick(SKIN)
+# An open face, weathered, with a full beard.
+head = faces.Face(b, 7, ((170, 130, 104), (158, 118, 94)), (64, 50, 38), (44, 38, 34)).bare(beard=1)
 
 
 def scarf(x, y, z):
@@ -161,7 +149,7 @@ if __name__ == "__main__":
         import posing
         posing.sheet.palette = list(b.PALETTE)
         gear = {"a": {"wool_cap", "small_vest"}, "b": {"fur_hat", "plate_carrier"}, "c": {"wool_cap", "backpack"}, "d": {"combat_helmet", "plate_carrier"}}
-        clips = dict(stand=r.stand, run=r.run, aim=r.aim)
+        clips = h.people.armed(b, h.people.CALM, r.arms, r.seen_from, b.die)
         for name, has in gear.items():
             for p in parts:
                 p.hidden = p.name in set().union(*gear.values()) - has

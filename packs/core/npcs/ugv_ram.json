@@ -1,0 +1,79 @@
+{
+  "_": "A machine, see ugv_saw.json. Plate in front, and the vents behind are its weak point. It runs people down, see breaker_a.json.",
+  "id": "ugv_ram",
+  "name": "UGV Ram",
+  "experience": 70,
+  "model": "ugv_ram/ugv_ram.rig.json",
+  "sounds": "ugv_ram/sounds",
+  "voxel": 0.02,
+  "machine": true,
+  "inventory": [
+    {"item": "core:scrap", "loot": 90},
+    {"item": "core:scrap", "loot": 60},
+    {"item": "core:wiring", "loot": 50},
+    {"item": "core:nuts_and_bolts", "loot": 60}
+  ],
+  "health": {
+    "head": 45,
+    "torso": 110,
+    "left_arm": 45,
+    "right_arm": 45,
+    "left_leg": 45,
+    "right_leg": 45
+  },
+  "limbs": {
+    "head": ["camera"],
+    "torso": ["hull", "front", "vents"],
+    "left_arm": ["arm_beside"],
+    "right_arm": ["arm"],
+    "left_leg": ["track_left_0"],
+    "right_leg": ["track_right_0"]
+  },
+  "shown": ["antenna"],
+  "guards": {
+    "front": {"level": "III", "stops": 70},
+    "arm": {"level": "III", "stops": 70},
+    "arm_beside": {"level": "III", "stops": 70}
+  },
+  "weak": {
+    "vents": 3
+  },
+  "flinches": 30,
+  "staggers": 100,
+  "moves": {
+    "half_width": 0.36,
+    "height": 0.48,
+    "roams": 0.7,
+    "hunts": 2.3,
+    "turns_per_second": 130,
+    "strides": [0.36, 0.75],
+    "weaves": 0
+  },
+  "senses": {
+    "eyes": 0.38,
+    "sees": 14,
+    "hears": 12,
+    "startled_ms": 500,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 1.25,
+    "wind_up_ms": 700,
+    "recover_ms": 1000,
+    "damage": 24,
+    "limbs": {"legs": 5, "arms": 1},
+    "penetration": 10,
+    "charges": {
+      "from": 3.5,
+      "to": 9,
+      "speed": 5.2,
+      "stride": 0.75,
+      "wind_up_ms": 1000,
+      "lasts_ms": 2000,
+      "turns_per_second": 14,
+      "damage": 34,
+      "dazed_ms": 2400,
+      "every_ms": 7000
+    }
+  }
+}

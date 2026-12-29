@@ -51,6 +51,8 @@ const WEAKENS: [u16; 3] = [100, 75, 50];
 pub(super) const LUNGES: f32 = 0.35;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
+/// After so many footsteps whoever came with a wave has looked for long enough, and goes to the player.
+const ENOUGH: f32 = 110.0;
 /// What tells its choices from its other chances.
 const CHOICES: u64 = 0x0046_4f45;
 /// Another enemy has to have moved by this part of the way there for a new way to be looked for.
@@ -506,6 +508,9 @@ impl Enemy {
     /// Where to look next: anywhere, but it comes closer to the player with time.
     fn searches(&self, around: &Around, whom: &Whom, rng: &mut Rng) -> Vec3 {
         let paths = &*around.paths;
+        if around.level.arrivals.around.is_none() && self.steps > ENOUGH {
+            return whom.position;
+        }
         let places = (0..LOOKS_IN).filter_map(|_| match around.level.arrivals.around {
             Some(far) => paths.anywhere_near(whom.position, far, rng),
             None => paths.anywhere(rng),

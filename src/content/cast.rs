@@ -366,7 +366,7 @@ mod tests {
                 );
             }
             let all = [
-                "bandit", "breaker", "crawler", "gunner", "raider", "welder", "worker",
+                "bandit", "breaker", "gunner", "raider", "ugv", "welder", "worker",
             ];
             assert!(known.iter().eq(all), "{id}: {known:?}");
         }

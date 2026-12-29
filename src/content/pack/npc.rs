@@ -75,6 +75,9 @@ pub struct Npc {
     /// Whoever only runs away has none.
     #[serde(default)]
     attack: Attack,
+    /// Whether it is one, with sparks and smoke instead of blood and breath.
+    #[serde(default)]
+    machine: bool,
     /// If it hunts the player over a large level.
     hunts: Option<Hunts>,
     /// If it is an animal, that grazes and runs away.
@@ -580,6 +583,10 @@ impl Npc {
         self.flees.is_some()
     }
 
+    pub fn is_machine(&self) -> bool {
+        self.machine
+    }
+
     /// The gun in its hand, if that is one, with what is on it.
     pub fn gun(&self) -> Result<Option<Gun>> {
         let Some(Carried { item, fitted, .. }) = &self.equipped else {
@@ -588,8 +595,18 @@ impl Npc {
         placeholders::gun(item, fitted)
     }
 
-    /// Whether a part of the model is there: those of its limbs, and what it has.
+    /// Whether a part of the model is there: those of its limbs, with the feet on its shins and every
+    /// picture of its tracks, and what it has.
     pub fn shows(&self, part: &str) -> bool {
+        let shin = part
+            .strip_prefix("foot_")
+            .map(|side| format!("shin_{side}"));
+        let track = part
+            .strip_prefix("track_")
+            .and_then(|one| one.rsplit_once('_'));
+        let track = track.map(|(side, _)| format!("track_{side}_0"));
+        let whole = shin.or(track);
+        let part = whole.as_deref().unwrap_or(part);
         let mut limbs = self.limbs.0.iter().flatten().chain(&self.shown);
         limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
     }

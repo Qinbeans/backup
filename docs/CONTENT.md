@@ -8,7 +8,7 @@ same system with what it taught us. The format below is a proposal.
 flowchart LR
   core["packs/core<br/>the game's own"] --> load
   mod["Another pack<br/>depends on core"] --> load
-  load["Load in dependency order<br/>resolve extends, check everything"] --> reg["Registry<br/>core:g9, core:crawler"]
+  load["Load in dependency order<br/>resolve extends, check everything"] --> reg["Registry<br/>core:g9, core:ugv_saw"]
   reg -- "numbers and rules" --> sim["backup-sim"]
   reg -- "models, clips, sounds" --> game["Game only"]
   load -- "hash of the rules" --> net["Must match to play together"]
@@ -137,7 +137,8 @@ An npc's body and how it moves:
 | --- | --- |
 | `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
 | `health` | How much each limb takes: `head`, `torso`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. All six have to be there. Left is the body's own left. A file from before 0.5 with `arms` or `legs` is refused |
-| `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most |
+| `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most. Feet that are parts of their own, `foot_left` and `foot_right`, go with the shins and are no boxes |
+| `machine` | `true` for one: sparks, scrap and smoke instead of blood, and no breath. Its model has the part `hull`, three pictures of each track, `track_left_0` to `track_left_2` and the same on the right, of which the first belongs to a limb, and the points `lamp` and `smoke` |
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
@@ -813,9 +814,10 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   are in the pack's own `sounds`, and every `.ogg`
   in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
   `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
-  ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well. A welder
-  has `light`, `roar`, `burn` and `weak` for its fire and its bottle, one that charges `brace` and `crash`, and one with
-  a gun in its model `spin_up` and `fire`. The core pack's are made by `art/sounds/source/make.py`.
+  ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well, and
+  `gear`, which is heard with every step: what hangs on it. A welder has `light`, `roar`, `burn` and `weak` for
+  its fire and its bottle, one that charges `brace` and `crash`, and one with a gun in its model `spin_up` and
+  `fire`. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

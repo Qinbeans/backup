@@ -1,10 +1,12 @@
 //! Whoever else is in the raid, as the rules say they are.
 
+mod bearing;
 mod behind;
 mod distant;
 mod eyes;
 mod flames;
 mod injuries;
+mod machine;
 mod pose;
 mod splashes;
 
@@ -20,6 +22,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::body::{Body, Dress, Front, Stance};
+use super::friend::Shining;
 use super::hands::arms::look;
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
@@ -29,10 +32,12 @@ use crate::content::looks::Colours;
 use crate::content::models::Placed;
 use crate::content::pack::Npc;
 use crate::utils::rotation::Rotation;
+use bearing::Bearing;
 pub use behind::Behind;
 pub use distant::Distant;
 use eyes::Eyes;
 pub use flames::Flames;
+use machine::Machine;
 pub use splashes::Splashes;
 
 /// The edge of a voxel of the fire at a muzzle, and the steps for which that is there.
@@ -55,6 +60,8 @@ pub struct Creature {
     nozzle: Option<(usize, Vec3)>,
     /// If they glow.
     eyes: Option<Eyes>,
+    /// If it is one, and nobody.
+    machine: Option<Machine>,
     /// If it shoots with something that is a part of its model.
     flash: Option<Flash>,
     nozzle_at: Cell<Option<Vec3>>,
@@ -62,8 +69,10 @@ pub struct Creature {
     tint: [f32; 3],
     /// Parts that somebody took off it.
     bare: BTreeSet<String>,
-    /// How many had its number before the one that it is.
+    /// Its number, and how many had that before the one that it is.
+    who: usize,
     before: u16,
+    bearing: Bearing,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
     /// So that no two shots look the same.
@@ -122,18 +131,24 @@ impl Creature {
         let nozzle = nozzle.zip(body.shape.piece_with("nozzle"));
         let is_own = nozzle.is_some() && npc.shoots() && muzzle.is_none();
         let eyes = Eyes::new(&name, &body.shape, camera, shader, manager)?;
+        let machine = npc
+            .is_machine()
+            .then(|| Machine::new(&name, &body.shape, camera, shader, manager));
         let covers = npc.covers()?.into_iter();
         Ok(Self {
             nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             nozzle_at: Cell::new(None),
             eyes,
+            machine: machine.transpose()?,
             flash: is_own.then(flash).transpose()?,
             covers: covers.map(|(region, part)| (region, part.into())).collect(),
             body,
             muzzle,
             tint: npc.tint,
             bare: BTreeSet::new(),
+            who,
             before: 0,
+            bearing: Bearing::new(who, 0),
             has_struck: false,
             shots: 0,
         })
@@ -164,6 +179,7 @@ impl Creature {
     pub fn is_now(&mut self, before: u16) {
         if self.before != before {
             self.before = before;
+            self.bearing = Bearing::new(self.who, before);
             self.bare.clear();
         }
     }
@@ -191,6 +207,9 @@ impl Creature {
         if let Some(eyes) = &self.eyes {
             eyes.hide();
         }
+        if let Some(machine) = &self.machine {
+            machine.glow(None);
+        }
         self.body.hide();
     }
 
@@ -201,10 +220,17 @@ impl Creature {
         let facing = f32::from(before.facing.0) + f32::from(turned) * part;
         // The rules count to the right, and turning around y goes to the left.
         let facing = Rotation::about(1, -facing * 360.0 / 65536.0);
-        let (clip, seconds) = pose::of(now, self.has_struck, part, time);
+        let shape = &self.body.shape;
+        let own = self.bearing.time(time);
+        let (clip, seconds) = pose::of(shape, now, self.has_struck, part, own);
         // That it has them was checked when it was loaded.
         let mut moved = self.body.moved(clip, seconds);
-        injuries::show(&self.body.shape, now, &mut moved);
+        if self.machine.is_some() {
+            machine::show(shape, now, &mut moved);
+        } else {
+            self.bearing.show(shape, now, time, &mut moved);
+            injuries::show(shape, now, &mut moved);
+        }
         self.body.stance(&moved, at, facing)
     }
 
@@ -229,6 +255,24 @@ impl Creature {
         eyes.show(placed, level, eye, field);
     }
 
+    /// Where its lamp is, if it has one that is on, also if nobody sees the rest of it.
+    pub fn shining(&self, [before, now]: [&Enemy; 2], [part, time]: [f32; 2]) -> Option<Shining> {
+        let (piece, at) = self.machine.as_ref()?.lamp.filter(|_| !now.is_dead())?;
+        let stance = self.stance(before, now, part, time);
+        Some(machine::shining(self.body.put(&stance, piece, at)))
+    }
+
+    /// Where smoke comes out of what is left of it.
+    pub fn smokes(&self, now: &Enemy) -> Option<Vec3> {
+        let (piece, at) = self.machine.as_ref()?.smoke?;
+        let smokes = Machine::smokes(now);
+        smokes.then(|| {
+            self.body
+                .put(&self.stance(now, now, 0.0, 0.0), piece, at)
+                .by
+        })
+    }
+
     /// Show it `part` of the way from one step to the next. `time` is in seconds.
     pub fn show(
         &self,
@@ -243,10 +287,16 @@ impl Creature {
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
             let covers = self.covers.iter().find(|(_, part)| part == name);
-            covers.is_none_or(|(region, _)| holds(*region)) && !self.bare.contains(name)
+            covers.is_none_or(|(region, _)| holds(*region))
+                && !self.bare.contains(name)
+                && (self.machine.is_none() || machine::has(name, now))
         };
         let lit = |at| self.lit(at, eye, lights);
         self.body.show(&stance, &lit, &is_there);
+        if let Some(machine) = &self.machine {
+            let lamp = machine.lamp.filter(|_| !now.is_dead());
+            machine.glow(lamp.map(|(piece, at)| self.body.put(&stance, piece, at)));
+        }
         let nozzle = self.nozzle;
         let nozzle = nozzle.map(|(piece, nozzle)| self.body.put(&stance, piece, nozzle));
         self.nozzle_at.set(nozzle.map(|nozzle| nozzle.by));
