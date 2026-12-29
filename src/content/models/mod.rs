@@ -458,6 +458,16 @@ pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
     })
 }
 
+/// How large a gun is, and where its places are on it, in voxels from its middle.
+pub fn marks(gun: &Gun) -> Result<([i32; 3], BTreeMap<String, [f32; 3]>)> {
+    let shape = Shape::of_gun(gun)?;
+    let middle = shape.size.map(|n| n as f32 / 2.0);
+    let points = shape.points.into_iter();
+    let beside = |at: [f32; 3]| std::array::from_fn(|i| at[i] - middle[i]);
+    let points = points.map(|(name, (_, at))| (name, beside(at)));
+    Ok((shape.size, points.collect()))
+}
+
 /// A magazine, or one round of a kind, to be seen from all around.
 pub fn solid(folder: &str) -> Result<Model> {
     let is_round = folder.starts_with("ammo/");

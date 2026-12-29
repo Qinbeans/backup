@@ -912,8 +912,8 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-right-click a thing and choose "Details". Decided: nothing opens by itself while the pointer lies somewhere,
-as that is in the way while thinking.
+right-click a thing and choose "Details"; for a gun it is on F in its window. Decided: nothing opens by itself
+while the pointer lies somewhere, as that is in the way while thinking.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -921,6 +921,9 @@ as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
+- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F: a window that can be moved, with
+  the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
+  shows what gets better or worse before it is fitted.
 - **Not for what has not been found yet**, on a body that is still being searched.
 
 How the diagram of a gun works:

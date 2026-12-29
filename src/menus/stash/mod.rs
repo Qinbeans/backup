@@ -9,6 +9,7 @@ mod drag;
 mod inspect;
 pub mod layout;
 pub mod letters;
+mod parts;
 mod pictures;
 mod swap;
 mod view;

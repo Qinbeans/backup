@@ -920,7 +920,8 @@ impl Playing {
             return self.stage.fail(error);
         }
         let list_closed = input.back && self.search.as_mut().is_some_and(Search::close_list);
-        let done = input.back || input.inventory || input.search;
+        let is_used = self.search.as_ref().is_some_and(Search::has_used_key);
+        let done = input.back || input.inventory || (input.search && !is_used);
         if done && !list_closed {
             self.stop_search(manager);
         }
