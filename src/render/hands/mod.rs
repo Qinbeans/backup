@@ -5,6 +5,7 @@ pub mod arms;
 mod blend;
 mod carry;
 mod casings;
+mod clear;
 mod dot;
 pub mod flash;
 mod gun;

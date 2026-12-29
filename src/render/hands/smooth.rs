@@ -2,7 +2,8 @@
 //! are played for every gun, a frame for every step, and what is shown is compared from
 //! frame to frame.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 use backup_sim::STEP;
 use backup_sim::health::{Limb, Medicine};
@@ -16,8 +17,10 @@ use backup_sim::utils::vec3::Vec3;
 use super::arms::grasp::{Grasp, Hand, Pose, Shown};
 use super::arms::{self, COARSE};
 use super::carry::{Carried, Carry, Moment, SELECTOR, in_hand};
+use super::clear::{BEGINS, is_cut, outside};
 use super::motion::{Belongs, Motion};
-use super::plan::{Plan, VOXEL, tests::each_gun};
+use super::plan::tests::{each_gun, each_of, magnified, with_second_sights};
+use super::plan::{Plan, VOXEL};
 use super::{FIELD_OF_VIEW, Holding, Through, moment};
 use crate::content::kit::{self, Kit};
 use crate::content::models::{Piece, Placed};
@@ -819,6 +822,100 @@ fn above_the_edge(plan: &Plan, piece: &Piece, placed: Placed) -> f32 {
         seen.y - seen.z * half
     });
     above.fold(f32::MIN, f32::max)
+}
+
+/// Nothing of a gun that is in view is nearer to the eye than the picture begins, or one sees into it.
+#[test]
+fn nothing_of_a_second_sight_or_a_magnifier_is_cut_open() {
+    fn canted(command: &mut Command) {
+        aim(command);
+        command.canted = true;
+    }
+    fn swing(command: &mut Command) {
+        command.magnifier = true;
+    }
+    fn swing_aiming(command: &mut Command) {
+        aim(command);
+        swing(command);
+    }
+    fn fire_aiming(command: &mut Command) {
+        aim(command);
+        command.fire = true;
+    }
+    // At the hip and up, to the second sight and back, and all of that once more with the magnifier aside.
+    let played: &[Then] = &[
+        (10, aim),
+        (50, canted),
+        (52, aim),
+        (90, canted),
+        (92, aim),
+        (130, swing_aiming),
+        (132, aim),
+        (170, canted),
+        (172, aim),
+        (210, nothing),
+        (250, aim),
+        (290, canted),
+        (292, aim),
+        (330, swing_aiming),
+        (332, aim),
+        (370, nothing),
+        (410, swing),
+        (412, aim),
+        (450, fire_aiming),
+        (452, aim),
+        (490, canted),
+        (492, fire_aiming),
+        (530, nothing),
+        (570, nothing),
+    ];
+    let mut all = magnified();
+    all.extend(magnified().into_iter().map(|mut gun| {
+        gun.fitted.remove(CANTED);
+        gun
+    }));
+    all.extend(with_second_sights());
+    let wrong = Mutex::new(BTreeMap::new());
+    each_of(&all, |gun| {
+        let plan = Plan::new(&gun).unwrap();
+        let outsides: Vec<_> = plan.parts.iter().map(outside).collect();
+        for frame in play(&gun, &plan, played).iter().step_by(2) {
+            let now = &frame.now;
+            let [hip, eye] = FIELD_OF_VIEW;
+            let half = ((hip + (eye - hip) * now.aimed) / 2.0).to_radians().tan();
+            for (part, cells) in plan.parts.iter().zip(&outsides) {
+                if !part.belongs.is_seen(frame.carried.magazine) {
+                    continue;
+                }
+                let placed = in_hand(
+                    &plan.shape,
+                    frame.carried.held,
+                    frame.carried.placed[part.piece],
+                );
+                for cell in cells {
+                    let at = placed.put(*cell);
+                    let away = -at.z;
+                    if is_cut(at, half, BEGINS) {
+                        let what = format!(
+                            "{} {} {:?} {:?} canted {:.0} aside {:.0} aimed {:.0}",
+                            gun.folder,
+                            part.name,
+                            gun.fitted.get("magnifier"),
+                            gun.fitted.get("scope"),
+                            now.canted * 2.0,
+                            now.aside * 2.0,
+                            now.aimed * 2.0
+                        );
+                        let mut wrong = wrong.lock().unwrap();
+                        let nearest = wrong.entry(what).or_insert(away);
+                        *nearest = nearest.min(away);
+                    }
+                }
+            }
+        }
+    });
+    let wrong = wrong.into_inner().unwrap();
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 /// Whatever is in front of somebody, and however long the gun is.

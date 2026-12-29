@@ -7,15 +7,16 @@ use backup_sim::player::{Magazine, SETTLES, Stage, room};
 use backup_sim::utils::vec3::Vec3;
 
 use super::blend::{Blend, Takes};
+use super::clear::arc;
 use super::motion::{Belongs, Motion};
 use super::plan::{CANTED_BY, Plan, VOXEL};
 use crate::content::models::{FOLD, Placed, Shape};
 use crate::utils::rotation::Rotation;
 
 /// Degrees that a gun leans over halfway to the eye.
-const LEANING: f32 = 7.0;
+pub const LEANING: f32 = 7.0;
 /// How much of a shot's push back is left at the eye.
-const PUSHED_AIMED: f32 = 0.6;
+pub const PUSHED_AIMED: f32 = 0.6;
 /// How a gun is held to work on it: where to from the hip, in metres, and how far its muzzle
 /// goes up and to the left and its top to the left, in degrees. The magazine comes out towards the other hand.
 const WORKING: Vec3 = Vec3::new(-0.055, 0.105, -0.050);
@@ -434,6 +435,11 @@ pub fn eased(part: f32) -> f32 {
     part * part * (3.0 - 2.0 * part)
 }
 
+/// What `eased` makes this of, near enough.
+pub fn uneased(part: f32) -> f32 {
+    0.5 - ((1.0 - 2.0 * part.clamp(0.0, 1.0)).asin() / 3.0).sin()
+}
+
 /// Where a gun would be if it had always been held like this.
 fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     let near = eased(now.aimed);
@@ -444,6 +450,11 @@ fn wanted(plan: &Plan, now: &Moment, stance: Stance) -> Placed {
     });
     let second = plan.canted.as_ref();
     let at_eye = second.map_or(first, |canted| first.lerp(canted.at_eye, eased(now.canted)));
+    // Each only for what is on the gun, and the swing only while the first sight is used.
+    let [swinging, rolling] = plan.on_the_way;
+    let (aside, over) = (eased(now.aside), eased(now.canted));
+    let detour = swinging * arc(aside) * (1.0 - over) + rolling * arc(over);
+    let at_eye = at_eye + detour;
     let by = plan.at_hip.lerp(at_eye, near);
     let ready = Placed {
         turn: Rotation::about(2, leaning),
