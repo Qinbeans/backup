@@ -27,6 +27,7 @@ ALL = {
     "stanag_20_round_magazine": (STANAG, -22, None),
     "stanag_40_round_magazine": (STANAG, 20, None),
     "stanag_drum_magazine": (STANAG, -26, 23),
+    "mk7_10_round_magazine": (MK7, -24, None),
     "mk7_25_round_magazine": (MK7, 14, None),
     "mk7_drum_magazine": (MK7, -26, 26),
     "saba_5_round_magazine": (SABA, -20, None),

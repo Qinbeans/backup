@@ -8,6 +8,8 @@ use super::drag::{Drag, Subject, Target};
 use super::inspect::Closeup;
 use super::layout::{self, Area, Seen, TILE};
 use super::letters;
+use super::paper::Paper;
+use super::parts::{self, Parts};
 use super::pictures::Pictures;
 use super::work;
 use crate::content::pack::{POINT, SIDES};
@@ -20,8 +22,6 @@ use crate::storage::stash::Locker;
 const EMPTY: Color = Color::rgb(24, 32, 27);
 const GRID: Color = Color::rgb(52, 64, 54);
 const WORDS: Color = Color::rgb(104, 118, 98);
-/// A place that is not there with what is on the gun now.
-const FAINT: Color = Color::rgb(50, 60, 50);
 const LIGHT: Color = Color::rgb(232, 232, 212);
 const FITS: Color = Color::rgb(64, 156, 72);
 const REFUSED: Color = Color::rgb(178, 40, 28);
@@ -46,7 +46,6 @@ const SHADE: Color = Color::new(0, 0, 0, 90);
 const METAL: [u8; 3] = [34, 44, 38];
 /// The same for a gun that misses a part, and a place on it that needs one.
 const BROKEN: [u8; 3] = [150, 34, 26];
-const NEEDED: Color = Color::rgb(58, 18, 15);
 
 /// What has not been looked at yet.
 const UNKNOWN: [u8; 3] = [38, 42, 40];
@@ -75,10 +74,13 @@ pub struct View {
     /// How many rounds there are.
     numbers: Boxes,
     pictures: Pictures,
+    /// The window of a gun, below the model that it shows.
+    parts: parts::Drawn,
+    closeup: Closeup,
     held: Boxes,
     held_picture: Pictures,
     card: Card,
-    closeup: Closeup,
+    paper: Paper,
 }
 
 impl View {
@@ -87,7 +89,7 @@ impl View {
     /// edge. And the bar beside the stash.
     const MOST: usize = {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
-        let places = Slot::ALL.len() + layout::MOST_MOUNTS;
+        let places = Slot::ALL.len() + layout::MOST_PLATES;
         let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
         Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
@@ -97,7 +99,7 @@ impl View {
             size.wide as usize * size.high as usize
         }
         let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
-        let places = Slot::ALL.len() + layout::MOST_MOUNTS;
+        let places = Slot::ALL.len() + layout::MOST_PLATES;
         let names = "pocketsfrontback".len() * letters::MOST;
         (4 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
@@ -106,7 +108,7 @@ impl View {
     const MOST_HELD: usize = {
         let size = placeholders::STASH_SIZE;
         let things = size.wide as usize * size.high as usize + 50;
-        4 * (things + layout::MOST_MOUNTS) + 40
+        4 * (things + layout::MOST_PLATES) + 40
     };
 
     /// For a grid with something on every tile.
@@ -134,10 +136,12 @@ impl View {
             boxes,
             pictures,
             numbers: Boxes::new(scene, Self::MOST_NUMBERS),
+            parts: parts::Drawn::new(scene),
+            closeup: Closeup::new(&close, scene, stage)?,
             held: Boxes::new(scene, Self::MOST_HELD),
             held_picture: Pictures::new(&held, scene, stage, locker, more)?,
             card: Card::new(scene),
-            closeup: Closeup::new(&close, scene, stage)?,
+            paper: Paper::new(scene, stage)?,
         })
     }
 
@@ -155,6 +159,8 @@ impl View {
         self.held_picture.clear();
         self.card.clear();
         self.closeup.clear();
+        self.parts.clear();
+        self.paper.clear();
     }
 
     fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
@@ -187,6 +193,10 @@ impl View {
     ) -> Vec<Words> {
         if let Some(inspect) = &drag.inspected {
             self.clear();
+            let looked_at = locker.stash.get(inspect.id);
+            if looked_at.is_some_and(|packed| self.paper.show(&packed.item.kind, width)) {
+                return Vec::new();
+            }
             return self.closeup.show(locker, inspect, width);
         }
         let mut words = self.show_things(locker, drag, pointer, width);
@@ -203,19 +213,34 @@ impl View {
         words
     }
 
-    /// The details of what is looked at closely, over all else. `words` are all that there are,
+    /// The window of a gun, and the details of what is asked about, over all else. `words` are all that there are,
     /// and those behind it go.
     pub fn show_details(
         &mut self,
         locker: &Locker,
         drag: &Drag,
+        pointer: (f32, f32),
         width: f32,
         words: &mut Vec<Words>,
     ) {
+        if let Some(parts) = &drag.parts {
+            let held = drag.held.as_ref();
+            // Why it does not go there, said once: in the window if there is room.
+            let why = drag.refused().and_then(|_| said(locker, drag, pointer));
+            let why = why.map(|(words, _)| words);
+            let closeup = &mut self.closeup;
+            self.parts
+                .show(locker, parts, held, why.as_deref(), pointer, closeup, words);
+        }
+        if let Some(context) = &drag.context {
+            words.retain(|words| !context.covers(words.at));
+        }
         let Some(subject) = drag.details() else {
             return;
         };
         let area = match subject {
+            _ if drag.parts.is_some() => drag.parts.as_ref().map(Parts::area),
+            Subject::New(_) => None,
             Subject::Thing(id) if locker.unknown.contains(&id) => None,
             Subject::Thing(id) => locker.stash.get(id).and_then(|packed| {
                 let (stash, all) = (&locker.stash, &locker.catalogue);
@@ -224,8 +249,14 @@ impl View {
             Subject::Place(gun, at) => mount_on(locker, gun, at),
         };
         let Some(area) = area else { return };
-        self.card
-            .show(locker, subject, drag.in_raid, area, width, words);
+        self.card.show(
+            locker,
+            subject,
+            drag.in_raid || drag.to_try,
+            area,
+            width,
+            words,
+        );
     }
 
     fn show_things(
@@ -246,7 +277,7 @@ impl View {
         }
         let mut words = Vec::new();
         if let Some(gun) = drag.selected {
-            self.places(locker, gun, &mut words);
+            self.plates(locker, gun, &mut words);
         }
         let pockets = locker.stash.room(Grid::Vest, &locker.catalogue);
         if pockets.high > 0 {
@@ -275,13 +306,7 @@ impl View {
                 continue;
             };
             let looks = looks(&packed.item.kind);
-            let is_plate = locker.catalogue.lasts(&packed.item).is_some();
-            let on_gun = matches!(packed.place, Place::Fitted { .. }) && !is_plate;
-            let is_high = locker.catalogue.size(&packed.item);
-            let is_high = is_high.is_some_and(|size| size.high > size.wide);
-            // The places on a gun are low and wide.
-            let turned =
-                matches!(packed.place, Place::Tiles { turned: true, .. }) || (on_gun && is_high);
+            let turned = matches!(packed.place, Place::Tiles { turned: true, .. });
             let away = held.is_some_and(|held| held.id == id);
             if locker.unknown.contains(&id) {
                 thing(&mut self.boxes, area, "?", UNKNOWN);
@@ -306,7 +331,7 @@ impl View {
                 if is_magazine {
                     self.write_magazine(area, (count, most), away);
                 } else {
-                    self.write_count(area, on_gun, count, (count, most), away);
+                    self.write_count(area, count, (count, most), away);
                 }
                 self.write_mix(area, locker, &packed.item);
             } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
@@ -319,10 +344,20 @@ impl View {
             if locker.catalogue.has_tube(&packed.item) && !locker.unknown.contains(&id) {
                 self.write_mix(area, locker, &packed.item);
             }
+            let magazine = locker.stash.magazine_in(id, &locker.catalogue);
+            if let Some((_, item)) = magazine.filter(|_| !away && !locker.unknown.contains(&id)) {
+                // How many rounds are in a gun.
+                let end = Area {
+                    x: area.x + area.wide - TILE,
+                    wide: TILE,
+                    ..area
+                };
+                digits::write(&mut self.numbers, foot(end), item.count, LIGHT);
+            }
             let left = locker.left(id).filter(|_| !locker.unknown.contains(&id));
             if let Some((left, new)) = left {
                 let points = left.div_ceil(POINT);
-                self.write_count(area, on_gun, points, (left, new), away);
+                self.write_count(area, points, (left, new), away);
             }
         }
 
@@ -330,10 +365,18 @@ impl View {
             let (_, color) = title("", locker.stash.get(gun)?.place);
             Some((covered(locker, gun, drag.top)?, color))
         });
+        let is_behind = |area: &Area| {
+            let window = drag.parts.as_ref().map(Parts::area);
+            window.is_some_and(|window| meets(window, *area))
+        };
+        let selected = selected.filter(|(area, _)| !is_behind(area));
         if let Some((area, color)) = selected {
             frame(&mut self.held, area, color);
         }
-        for area in lit(locker, drag, pointer) {
+        for area in lit(locker, drag, pointer)
+            .into_iter()
+            .filter(|area| !is_behind(area))
+        {
             frame(&mut self.held, area, FITS);
         }
         let Some(held) = held else { return words };
@@ -353,7 +396,8 @@ impl View {
                 }
                 Target::Across => {}
                 Target::Thing(gun) => {
-                    if let Some(area) = covered(locker, gun, drag.top) {
+                    let area = covered(locker, gun, drag.top);
+                    if let Some(area) = area.filter(|area| !is_behind(area)) {
                         frame(&mut self.held, area, color);
                         frame(&mut self.held, grown(area, -1.0), color);
                     }
@@ -408,22 +452,8 @@ impl View {
     }
 
     /// How many there are, at the foot of a thing, and under it how much of all that is gone.
-    fn write_count(
-        &mut self,
-        area: Area,
-        on_gun: bool,
-        count: u16,
-        (left, most): (u16, u16),
-        away: bool,
-    ) {
-        // Beside it where there is room for that.
-        let beside = Area {
-            x: area.x + area.wide - TILE,
-            wide: TILE,
-            ..area
-        };
-        let at = if on_gun { beside } else { area };
-        digits::write(&mut self.numbers, foot(at), count, LIGHT);
+    fn write_count(&mut self, area: Area, count: u16, (left, most): (u16, u16), away: bool) {
+        digits::write(&mut self.numbers, foot(area), count, LIGHT);
         if away || left >= most {
             return;
         }
@@ -459,68 +489,43 @@ impl View {
         }
     }
 
-    /// The places on a gun. What is on them is drawn like any other thing.
-    fn places(&mut self, locker: &Locker, gun: Id, words: &mut Vec<Words>) {
-        let Some(packed) = locker.stash.get(gun) else {
+    /// The places of the plates in what carries them. Those are drawn like any other thing.
+    fn plates(&mut self, locker: &Locker, carrier: Id, words: &mut Vec<Words>) {
+        let Some(packed) = locker.stash.get(carrier) else {
             return;
         };
         let mounts = locker.catalogue.kind(&packed.item).map(|kind| &kind.mounts);
-        let (title, color) = title(looks(&packed.item.kind).name, packed.place);
-        words.push(Words {
-            words: title,
-            at: layout::SELECTED,
-            color,
-        });
-        for (at, mount) in (0..).zip(mounts.into_iter().flatten()) {
-            let area = layout::place_on(&mount.name, at);
+        let mounts = (0..).zip(mounts.into_iter().flatten());
+        let mut plates = mounts.filter(|(_, mount)| SIDES.contains(&mount.name.as_str()));
+        let mut is_first = true;
+        for (at, mount) in &mut plates {
+            if std::mem::take(&mut is_first) {
+                let (title, color) = title(looks(&packed.item.kind).name, packed.place);
+                words.push(Words {
+                    words: title,
+                    at: layout::SELECTED,
+                    color,
+                });
+            }
+            let area = layout::plate(at);
             self.draw(grown(area, 1.0), GRID, "", GRID);
-            let (color, ink) = if !locker.stash.has_place(gun, at, &locker.catalogue) {
-                // Only something else brings it.
-                (EMPTY, FAINT)
-            } else if mount.is_needed {
-                (NEEDED, REFUSAL)
-            } else {
-                (EMPTY, WORDS)
+            self.draw(area, EMPTY, "", WORDS);
+            // Like the tiles, with its name over it.
+            let middle = TILE - 1.0;
+            let across = Area {
+                x: area.x + middle,
+                wide: 1.0,
+                ..area
             };
-            self.draw(area, color, "", ink);
-            if SIDES.contains(&mount.name.as_str()) {
-                // Like the tiles, with its name over it.
-                let middle = TILE - 1.0;
-                self.boxes.fill(
-                    Area {
-                        x: area.x + middle,
-                        wide: 1.0,
-                        ..area
-                    },
-                    GRID,
-                );
-                self.boxes.fill(
-                    Area {
-                        y: area.y + middle,
-                        high: 1.0,
-                        ..area
-                    },
-                    GRID,
-                );
-                letters::write(
-                    &mut self.numbers,
-                    layout::name_over(area),
-                    &mount.name,
-                    SELECTED,
-                );
-                continue;
-            }
-            // The place, unless something is on it, which is drawn over this.
-            if locker.stash.fitted(gun).any(|(place, ..)| place == at) {
-                continue;
-            }
-            let mut name = mount.name.clone();
-            name[..1].make_ascii_uppercase();
-            words.push(Words {
-                words: name,
-                at: (area.x + 3.0, area.y + 2.0),
-                color: ink,
-            });
+            let down = Area {
+                y: area.y + middle,
+                high: 1.0,
+                ..area
+            };
+            self.boxes.fill(across, GRID);
+            self.boxes.fill(down, GRID);
+            let over = layout::name_over(area);
+            letters::write(&mut self.numbers, over, &mount.name, SELECTED);
         }
     }
 
@@ -570,15 +575,23 @@ fn covered(locker: &Locker, id: Id, top: u8) -> Option<Area> {
     layout::area(id, packed.place, seen, &locker.stash, &locker.catalogue)
 }
 
-/// Where a place on a gun is.
+/// Whether two areas have anything in common.
+fn meets(a: Area, b: Area) -> bool {
+    let across = a.x < b.x + b.wide && b.x < a.x + a.wide;
+    across && a.y < b.y + b.high && b.y < a.y + a.high
+}
+
+/// Where the place of a plate is.
 fn mount_on(locker: &Locker, gun: Id, at: u8) -> Option<Area> {
     let kind = locker.catalogue.kind(&locker.stash.get(gun)?.item)?;
     let mount = kind.mounts.get(usize::from(at))?;
-    Some(layout::place_on(&mount.name, at))
+    SIDES
+        .contains(&mount.name.as_str())
+        .then(|| layout::plate(at))
 }
 
-/// What goes with what is held or pointed at: for a part the guns that it fits and its places on
-/// the shown one, and for a place on a gun the things that fit there.
+/// What goes with what is held or pointed at: for a part the things that it fits, and for a place
+/// the things that fit there.
 fn lit(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Vec<Area> {
     let (stash, all) = (&locker.stash, &locker.catalogue);
     if drag.context.is_some() {
@@ -708,10 +721,17 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         _ if locker.catalogue.most(&packed.item).is_some() => return Some((named?, SELECTED)),
         Place::Fitted { .. } => "Drag it onto the tiles to take it off",
         _ if fitted => "Drag it onto a gun to fit it",
+        _ if drag.parts.as_ref().is_some_and(|parts| parts.gun == id) => {
+            return Some((named?, SELECTED));
+        }
         _ if drag.held.is_none()
             && super::drag::has_places(id, &locker.stash, &locker.catalogue) =>
         {
-            "Click to see what is on it"
+            if placeholders::is_gun(&packed.item.kind) {
+                "Click twice to change its parts"
+            } else {
+                "Click to see what is on it"
+            }
         }
         _ => return Some((named?, SELECTED)),
     };
@@ -822,13 +842,12 @@ mod tests {
 
     #[test]
     fn there_are_boxes_for_a_full_stash() {
-        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 18 on a gun
+        // 130 tiles and a pack of 25 with a magazine on each, 6 things worn and 2 plates
         // with their edges and what is under them, and the lines of two grids.
-        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 18) + 26 + 13) };
+        const { assert!(View::MOST >= 2 * (130 + 25) + 4 * (6 + 2) + 26 + 13) };
         let catalogue = placeholders::catalogue().unwrap();
         for kind in placeholders::weapons().chain(["placeholder:backpack"]) {
             let kind = catalogue.kind(&catalogue.new_item(kind)).unwrap();
-            assert!(kind.mounts.len() <= layout::MOST_MOUNTS);
             let holds = kind.holds.unwrap_or(layout::LARGEST_PACK);
             assert!(holds.wide <= layout::LARGEST_PACK.wide);
             assert!(holds.high <= layout::LARGEST_PACK.high);

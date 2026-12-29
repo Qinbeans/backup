@@ -334,7 +334,7 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Rapture handle | time to close the bolt -25% | 40 g | Radian Raptor |
 
 Also as on the submachine gun: red dot, holo and tube dot; the rubber and the slim grip; the crisp trigger;
-the torch on the left; the slanted foregrip and the finger stop below.
+the torch on the left; the slanted foregrip and the finger stop below. The second sights and leaning grips have a chapter of their own.
 
 - **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
   quicker, and the Giselle's large bolt catch closes it quicker.
@@ -440,6 +440,43 @@ The first part in each place is what the gun comes with.
 - **The bolt** is worked by the right hand after each shot, while the eye stays at the scope.
 - **Changed on purpose:** the HUNTX's stock folds to the left. The real one folds to the right, over the handle of the bolt.
 - **Guesses:** how fast the Mk7 fires, how long the bolt takes, and the speeds of 6.8 from the HUNTX.
+
+## K47, K74, K74U and K9 (rifles, roughly the AK-47, AK-74, AKS-74U and AK-9)
+
+Links are in [research/2026-12-28-new-guns.md](research/2026-12-28-new-guns.md). All four are made by `art/models/k_rifles/make.py` around one receiver.
+The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and the K9 only its own 20. The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
+
+| Place | Part | Fits | What it does | Weight | After |
+| --- | --- | --- | --- | --- | --- |
+| Cover | K47 cover, K74 cover | K47, K74, K9 | Smooth, and with ribs. Each fits all three guns, and a mount at the side goes with it | 110 g, 100 g | AKM, AK-74 |
+| | K74U cover, K9 cover | their guns | The first turns up on a hinge and has the rear sight on it | 130 g, 100 g | AKS-74U, AK-9 |
+| | Fib cover | K47, K74, K9 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
+| | Hind Leg cover | K47, K74, K9 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
+| | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
+| Rail | Midwife mount | K47, K74 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
+| | Kobold dot | K47, K74 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
+| | Peso scope | K47, K74, K9 | 4 times. Time to aim +20% | 580 g | PSO-1 |
+| Muzzle | K47 slant | K47 | kick -8% | 40 g | AKM |
+| | K74 brake | K74 | kick -26%, noise +15%, flash -20% | 110 g | AK-74 |
+| | K74U booster | K74U | flash -30%, kick -6% | 230 g | AKS-74U |
+| | K9 hider | K9 | flash -65%. The K9 can goes over it | 90 g | AK-9 |
+| | Jaymack brake K47 | K47 | kick -22%, noise +20%, flash +20%. A Sandbag can goes over it | 110 g | JMAC RRD-4C, 14x1 left |
+| | Jaymack brake K74 | K74, K74U | kick -28%, noise +20%, flash +20%. No can goes over it | 120 g | JMAC RRD-4C, 24x1.5 |
+| | Woolverine can | K47, K74, K74U | noise -62%, no flash, kick -10%, time to aim +18%, time to draw +12% | 690 g | Dead Air Wolverine |
+| Silencer | K9 can | the K9 hider | noise -70%, no flash, kick -8%, time to aim +14%, time to draw +10% | 480 g | AK-9 |
+| Handguard | Midwife guard | K47, K74 | Places on both sides and below, hip spread -3% | 213 g | Midwest Industries Gen 2 |
+| | Jaymack guard | K74U | the same | 190 g | JMAC |
+| Stock | K74U stock, K9 stock | their guns | Fold to the left | 330 g, 400 g | AKS-74, AK-9 |
+| | Marshall stock | K47, K74 | kick -4%, time to aim -6%. Folds to the right | 425 g | Magpul Zhukov-S |
+| Trigger | Algae trigger | K47, K74 | aimed spread -14% | 60 g | ALG AKT |
+| | DTT K47 | K47 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers for a stamped AK |
+
+- **A cover with a rail and anything on the side rail exclude each other,** in both directions: `not_with` in the files of these covers. The arm of a
+  mount reaches over the gun to where their rail is. Plain covers go with both.
+- **The K9 takes the covers of the K47** and what goes on their rails. That was decided for the game: no source confirms that they fit an AK-9.
+- The Hoagie grip Saba and the Skinny grip Saba go on the K47 and K74 too, as those are the versions for an AK.
+- **The K74U and the K9 take less** of the other parts, as no source says that more fits them. The K9 has a rail below its handguard for a grip.
+- **Guesses:** the weights of single parts of the guns, of the K9 can and of both Jaymack parts, and how fast a K9's bullet is.
 - **Not in the game:** the M7's two gas settings, and a bipod.
 
 How they compare, each as it is sold:
@@ -452,6 +489,98 @@ How they compare, each as it is sold:
 | Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
 | Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
 | Rounds | 30 | 30 | 20 | 10 |
+## Shaft, Threadcutter and Thunderstorm (roughly an AS Val, a VSS and an OTs-14-4A)
+
+Made, in 9x39. The first two are one gun with two backs, and the silencer that is half of it does not come off. The research is in
+[research/2026-12-28-quiet-guns.md](research/2026-12-28-quiet-guns.md). What the guns come with is first in each place.
+
+| Place | Part | Goes on | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Handguard | Quiet handguard | Shaft, Threadcutter | | 90 g | |
+| | Quiet rail guard | the same | kick -4%, time to aim +4%, and places for a torch, a laser and a grip | 210 g (estimate) | ASM, VSSM |
+| Rail | Quiet rail cover | the same | A place for any dot | 160 g (estimate) | ASM, VSSM |
+| Scope | Psst scope | all three | 4x, always. Time to aim +20%, aimed spread -20%. Not with the rail cover | 580 g | PSO-1-1 |
+| Stock | Shaft stock | Shaft | Folds to the left | 400 g (estimate) | |
+| | Birch stock | Threadcutter | | 580 g (estimate) | |
+| | Alloy stock | Threadcutter | aimed spread -12%, kick -6%, time to aim +5% | 620 g (estimate) | VSSM |
+| Front | Sleeve grip | Thunderstorm | | 190 g | OTs-14-4A-01 |
+| | Thunderstorm can | Thunderstorm | noise -65%, no flash, kick -10%, time to aim +14% | 480 g | OTs-14-4A-03 |
+| Magazine | Shaft magazine | Shaft, Threadcutter | 20 rounds | 190 g empty (estimate) | |
+| | Threadcutter magazine | the same | 10 rounds | 120 g empty (estimate) | |
+| | Shaft 30-round magazine | the same | 30 rounds | 250 g empty (estimate) | SR-3M |
+| | Thunderstorm magazine | Thunderstorm | 20 rounds | 230 g empty (estimate) | |
+
+- **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
+- **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+
+## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
+
+Made. The research is in [research/2026-12-28-jukebox-and-xrc.md](research/2026-12-28-jukebox-and-xrc.md). Both fire 8.6 BLK, one shot at a time,
+from the magazine of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
+
+| Place | Part | On | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Barrel | Jukebox barrel | Jukebox | 8.6 BLK, 320 m/s with the slow round and 600 with the fast one | 700 g | Boombox, 12 in |
+| | Jukebox long barrel | Jukebox | speed +2%, kick -6%, aimed spread -12%, time to aim +12%, time to draw +8% | 860 g | Boombox, 16 in |
+| | XRC barrel | XRC | 8.6 BLK, speed +2% | 1300 g | XCR-M, 16 in |
+| | XRC stub | XRC | speed -3%, kick +8%, aimed spread +12%, time to aim -16%, time to draw -14%, flash +25% | 900 g | XCR-M, 9.5 in |
+| | XRC 7.62 NATO barrel | XRC | **7.62 NATO**, 812 m/s, kick +30% | 1320 g | XCR-M in .308, 16 in |
+| | XRC 7.62 NATO long barrel | XRC | **7.62 NATO**, 828 m/s, kick +23%, aimed spread -14%, time to aim +12%, time to draw +8% | 1500 g | the same, 18.6 in |
+| Muzzle | Sherry bomb | Jukebox | kick -14%, noise +12%, flash -20% | 90 g | Q Cherry Bomb for 8.6, M18x1.5 |
+| | Sherry bomb XRC | XRC, 8.6 | the same | 90 g | the same with 5/8-24 |
+| | Silentco hider 30, Jaymack brake 30 | XRC, 7.62 | as on the Mk7 | | |
+| Silencer | Pork shop | either Sherry bomb | noise -68%, no flash, kick -5%, time to aim +10%, time to draw +10% | 340 g | Q Porq Chop |
+| | Sandbag can | XRC, 7.62 | on the Jaymack brake 30 | | |
+| Stock | Jukebox stock | Jukebox | **Slides in**, a tile shorter then | 260 g | Boombox |
+| | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
+| | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
+| Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
+| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
+| Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
+| | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
+
+- **From the AR-15s:** sights, scopes, grips, torch, laser and foregrips go on both. The XRC comes with a Gate grip. Triggers, DTTs, stocks and
+  barrels of others do not, as with the real ones.
+- **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
+- **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
+- **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
+## Second sights and leaning grips
+
+All guns with a rail all along the top take a second sight at an angle: the Mk4, Mk16, NovaCain, Giselle, HYNA, Canis, Mk7, HUNTX and SMG9. The
+grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29-canted.md](research/2026-12-29-canted.md).
+
+| Place | Part | What it changes | Weight | After |
+|---|---|---|---|---|
+| Canted sight | Side eye | second sight with a dot of 5 MOA: time to aim -12%, aimed spread +35%, both against the gun without a sight. Time to aim with the first one +2% | 85 g | Small dots on a 45 degree mount |
+| | Plan B irons | second sight: time to aim -3%, aimed spread +60%. With the first one, time to aim +1% | 80 g | Offset folding irons |
+| Lower rail | Leaning tower | kick -20%, time to aim +7% | 75 g | A3 vertical grip, canted forward |
+| | Slanted foregrip | kick -15% | 80 g | (to compare) |
+| | Crooked stub | kick -8%, time to aim -3%, hip spread -7% | 55 g | BCM KAG |
+| | Finger stop | kick -5%, time to aim -8% | 30 g | (to compare) |
+
+- **It needs a first sight or a scope,** whichever, irons too. Taking that off takes it off as well; another one in its place keeps it. A bare mount is
+  nothing to aim with, so the scope has to be on it first.
+- **It is always beside a first sight, never instead of it.** What a scope costs in time does not count for it, and that is what it is for.
+- **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
+- **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.
+
+## Magnifiers
+
+They stand on the rail behind a sight and swing aside with H. The same nine guns take them as take a second sight. Sources are in
+[research/2026-12-29-magnifiers.md](research/2026-12-29-magnifiers.md).
+
+| Part | Zoom | View | While it is up | Always | Weight | Price | After |
+|---|---|---|---|---|---|---|---|
+| Eyeotek G30 | 3.25x | as wide as a scope | time to aim +18%, aimed spread -28% | time to aim +5% | 320 g | 690 | EOTECH G33 |
+| Apollo Micro-D3X | 3x | 78% of that | time to aim +9%, aimed spread -18% | time to aim +2% | 240 g | 340 | Holosun HM3X-MICRO |
+
+- **Behind** the Eyeotek holo, the Maelstrom hughie and the Maelstrom sparq. The Red dot and the Maelstrom venim are too low, and a scope needs none.
+- **With a second sight** there is room for both: that goes to the front of the rail. Not with the Plan B irons, which need the front for themselves.
+- **Not on** the Saba, Bernard, ADD and G9: no room behind the sight.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

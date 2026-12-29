@@ -4,10 +4,10 @@ use anyhow::{Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::Kind;
 use backup_sim::protocol::MOST_ENEMIES;
-use backup_sim::raid::{Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
+use backup_sim::raid::{Elites, Flood, Hunt, MOST_OF_FLOOD, Raid, Roamer, Roamers, Wave};
 use backup_sim::utils::rng::Rng;
 
-use super::pack::{self, Npc};
+use super::pack::{self, Guarded, Npc};
 
 /// Those of a raid without waves, in turns.
 const PLAIN: [&str; 2] = ["bandit_a", "bandit_b"];
@@ -29,9 +29,14 @@ pub struct Cast {
     /// How many of them open at once, from so many to so many, and how far apart, in metres.
     pub ways_out: [usize; 2],
     pub apart: f32,
-    /// Which of those who hunt keep together, one number for each of them. 0 is for whoever is
-    /// alone.
-    parties: Vec<u8>,
+    /// Which of those who hunt keep together, one number for each of them, and whether they
+    /// hold the guarded place. 0 is for whoever is alone.
+    parties: Vec<(u8, bool)>,
+    /// After how many steps each of the elite comes who does so by the time. They have the last
+    /// numbers.
+    timed: Vec<u64>,
+    /// So many of the elite are there at once at most.
+    at_once: usize,
     /// Steps until somebody comes in the place of one of them, and before the first wave.
     again: u32,
     quiet: u32,
@@ -47,6 +52,30 @@ fn draw(of: &[usize], count: usize, rng: &mut Rng) -> Vec<usize> {
         drawn.swap(i, below(i + 1));
     }
     drawn
+}
+
+/// Who of the elite comes in each wave, or in each part of the time, by the place in its list. They
+/// have chances of their own, so that all others are who they would be without them.
+fn elites(elite: &pack::Elite, rng: &mut Rng) -> Vec<Vec<usize>> {
+    let all: u32 = elite.of.iter().map(|one| one.share).sum();
+    let one = |rng: &mut Rng| {
+        let mut drawn = rng.below(all.max(1));
+        let is_it = |one: &pack::EliteType| {
+            let is_it = drawn < one.share;
+            drawn = drawn.saturating_sub(one.share);
+            is_it
+        };
+        elite.of.iter().position(is_it).unwrap_or(0)
+    };
+    let numbers = elite.percent.iter().enumerate();
+    let counts = numbers.map(|(i, percent)| {
+        let drawn = rng.below(100);
+        usize::from(drawn < u32::from(*percent)) + usize::from(drawn < u32::from(elite.two(i)))
+    });
+    let counts: Vec<usize> = counts.collect();
+    let all = counts.into_iter();
+    all.map(|count| (0..count).map(|_| one(rng)).collect())
+        .collect()
 }
 
 impl Cast {
@@ -71,8 +100,20 @@ impl Cast {
             ways_out: [1, 1],
             apart: 0.0,
             parties: Vec::new(),
+            timed: Vec::new(),
+            at_once: usize::MAX,
             again: 0,
             quiet: 0,
+        })
+    }
+
+    /// Just these, by their ids, each with the number of its place. Nobody comes after them.
+    pub fn only(who: &[&str]) -> Result<Self> {
+        let npcs = who.iter().map(|id| Npc::load(pack::name(id)?));
+        Ok(Self {
+            npcs: npcs.collect::<Result<_>>()?,
+            slots: (0..who.len()).collect(),
+            ..Self::new(0, &[])?
         })
     }
 
@@ -89,8 +130,11 @@ impl Cast {
             Ok(npcs.len() - 1)
         };
         let mut rng = Rng::new(chance ^ 0x0ca5_7000);
+        let mut own = Rng::new(chance ^ 0x00e1_17e0);
+        let elite = raid.elite.as_ref();
+        let elite = elite.map(|elite| (elite, elites(elite, &mut own)));
         let (mut slots, mut waves) = (Vec::new(), Vec::new());
-        for wave in raid.waves.iter().skip(skipped) {
+        for (i, wave) in raid.waves.iter().enumerate().skip(skipped) {
             let mut who = Vec::new();
             for group in &wave.groups {
                 let of = group.of.iter().map(&mut number);
@@ -99,6 +143,18 @@ impl Cast {
                     group.count,
                     &mut rng,
                 ));
+            }
+            let by_wave = elite.as_ref().filter(|(elite, _)| elite.every_s.is_none());
+            for (elite, one) in by_wave.iter().flat_map(|(elite, all)| {
+                let here = all.get(i).into_iter().flatten();
+                here.map(move |one| (elite, *one))
+            }) {
+                let of = elite.instead_of.iter().map(&mut number);
+                let of = of.collect::<Result<Vec<_>>>()?;
+                let place = |kind: &usize| who.iter().position(|one| one == kind);
+                if let Some(place) = of.iter().find_map(place) {
+                    who[place] = number(&elite.of[one].is)?;
+                }
             }
             waves.push((
                 who.len(),
@@ -120,10 +176,34 @@ impl Cast {
         for group in raid.roamers.iter().flat_map(|roamers| &roamers.groups) {
             let of = group.of.iter().map(&mut number);
             let of = of.collect::<Result<Vec<_>>>()?;
+            if let Some(Guarded { who, chance: often }) = &group.guards {
+                party += 1;
+                // Whether they are there does not change who the others are.
+                if Rng::new(chance ^ 0x0ca5_7001).below(100) < *often {
+                    slots.push(number(who)?);
+                    parties.push((party, true));
+                }
+                slots.extend(draw(&of, group.count, &mut rng));
+                parties.extend((0..group.count).map(|_| (party, true)));
+                continue;
+            }
             slots.extend(draw(&of, group.count, &mut rng));
             for i in 0..group.count {
                 party += u8::from(i % group.together == 0);
-                parties.push(if group.together > 1 { party } else { 0 });
+                let own = if group.together > 1 { party } else { 0 };
+                parties.push((own, false));
+            }
+        }
+        let mut timed = Vec::new();
+        let by_time = elite.as_ref();
+        let by_time = by_time.and_then(|(elite, all)| Some((elite, all, elite.every_s?)));
+        if let Some((elite, all, every)) = by_time {
+            let every = every * STEP_RATE;
+            for (i, of) in (0u64..).zip(all) {
+                for one in of {
+                    slots.push(number(&elite.of[*one].is)?);
+                    timed.push(i * u64::from(every) + u64::from(own.below(every)));
+                }
             }
         }
         ensure!(
@@ -142,6 +222,8 @@ impl Cast {
             ways_out: raid.ways_out,
             apart: raid.ways_apart_m,
             parties,
+            timed,
+            at_once: elite.map_or(usize::MAX, |(elite, _)| elite.at_once),
             again: raid.roamers.as_ref().map_or(0, |all| all.again_s) * STEP_RATE,
             quiet: raid.quiet_s * STEP_RATE,
         })
@@ -178,28 +260,43 @@ impl Cast {
         waves.collect()
     }
 
+    /// The number of the first who hunts, and of the first of the elite who comes by the time.
+    fn after_flood(&self) -> [usize; 2] {
+        let elites = self.slots.len() - self.timed.len();
+        [elites - self.parties.len(), elites]
+    }
+
     pub fn flood(&self, kinds: &[Kind]) -> Flood {
         Flood {
-            who: kinds[self.first..self.slots.len() - self.parties.len()].to_vec(),
+            who: kinds[self.first..self.after_flood()[0]].to_vec(),
             every: self.flood_every,
         }
     }
 
-    /// A raid with all that comes after the waves: the ways out, the flood, and whoever hunts.
+    /// A raid with all that comes after the waves: the ways out, the flood, whoever hunts, and
+    /// the elite.
     pub fn ends(&self, raid: Raid, kinds: &[Kind]) -> Raid {
         let raid = raid.with_flood(self.flood(kinds), self.stays);
         let raid = raid.with_ways_out(self.ways_out, self.apart);
-        let hunt = &kinds[self.slots.len() - self.parties.len()..];
-        if hunt.is_empty() {
-            return raid;
-        }
-        let who = hunt.iter().zip(&self.parties);
-        let who = who.map(|(kind, party)| Roamer {
+        let [hunt, elites] = self.after_flood();
+        let timed = kinds[elites..]
+            .iter()
+            .copied()
+            .zip(self.timed.iter().copied());
+        let elites = Elites::new(self.at_once, timed.collect());
+        let who = kinds[hunt..].iter().zip(&self.parties);
+        let who = who.map(|(kind, (party, holds))| Roamer {
             kind: *kind,
             party: *party,
+            holds: *holds,
         });
-        raid.with_quiet(self.quiet)
-            .with_roamers(Roamers::new(who.collect(), self.again))
+        let raid = match self.parties.is_empty() {
+            true => raid,
+            false => raid
+                .with_quiet(self.quiet)
+                .with_roamers(Roamers::new(who.collect(), self.again)),
+        };
+        raid.with_elites(elites)
     }
 }
 
@@ -272,6 +369,121 @@ mod tests {
                 "bandit", "breaker", "crawler", "gunner", "raider", "welder", "worker",
             ];
             assert!(known.iter().eq(all), "{id}: {known:?}");
+        }
+    }
+
+    const RAIDS: u64 = 400;
+    const MAPS: [&str; 5] = ["factory", "forest", "dam", "moor", "carpathia"];
+
+    /// Seldom at first and nearly always in the end, as the raid says, and nobody else is another one
+    /// because of them.
+    #[test]
+    fn the_elite_comes_more_often_the_longer_it_takes() {
+        for id in MAPS {
+            let raid = pack::Raid::load(id).unwrap();
+            let mut without = raid.clone();
+            let said = without.elite.take().unwrap();
+            assert!(said.percent.is_sorted() && said.second.is_sorted());
+            assert_eq!(said.percent[..2], [0, 0], "{id}");
+            assert!(*said.percent.last().unwrap() >= 80, "{id}");
+            assert_eq!(said.at_once, 1, "{id}");
+            let mut with = vec![[0; 2]; said.percent.len()];
+            let mut each = std::collections::BTreeMap::<String, usize>::new();
+            for chance in 0..RAIDS {
+                let [cast, others] =
+                    [&raid, &without].map(|raid| Cast::of_raid(raid, 0, chance).unwrap());
+                let is_elite = |cast: &Cast, who| cast.npc(who).id.starts_with("elite_");
+                assert!(!(0..others.most()).any(|who| is_elite(&others, who)));
+                let mut here = vec![0; with.len()];
+                for who in (0..cast.most()).filter(|who| is_elite(&cast, *who)) {
+                    *each.entry(cast.npc(who).id.clone()).or_default() += 1;
+                    if who >= others.most() {
+                        let at = cast.timed[who - others.most()];
+                        let every = said.every_s.unwrap() * STEP_RATE;
+                        here[(at / u64::from(every)) as usize] += 1;
+                        continue;
+                    }
+                    let instead = &others.npc(who).id;
+                    assert!(said.instead_of.contains(&format!("core:{instead}")));
+                    let mut end = 0;
+                    let wave = cast.waves.iter().position(|(count, _)| {
+                        end += count;
+                        who < end
+                    });
+                    here[wave.unwrap()] += 1;
+                }
+                for who in (0..others.most()).filter(|who| !is_elite(&cast, *who)) {
+                    assert_eq!(cast.npc(who).id, others.npc(who).id);
+                }
+                for (with, count) in with.iter_mut().zip(here) {
+                    with[0] += u64::from(count > 0);
+                    with[1] += u64::from(count > 1);
+                    assert!(count <= 2);
+                }
+            }
+            for (i, [one, two]) in with.into_iter().enumerate() {
+                for (found, said) in [(one, said.percent[i]), (two, said.two(i))] {
+                    let found = found * 100 / RAIDS;
+                    let off = found.abs_diff(u64::from(said));
+                    assert!(off <= 8, "{id} {}: {found} and not {said}", i + 1);
+                }
+            }
+            let all: usize = each.values().sum();
+            let shares: u32 = said.of.iter().map(|one| one.share).sum();
+            for one in &said.of {
+                let found = each[pack::name(&one.is).unwrap()] * 100 / all;
+                let said = (one.share * 100 / shares) as usize;
+                assert!(
+                    found.abs_diff(said) <= 4,
+                    "{id} {}: {found} and not {said}",
+                    one.is
+                );
+            }
+            // The Mk7 is the rarest.
+            let mk7 = each["elite_raider_mk7"];
+            assert!(each.values().all(|count| *count >= mk7), "{each:?}");
+        }
+    }
+
+    /// However many of them there are, there are numbers left.
+    #[test]
+    fn there_is_room_for_as_many_as_can_come() {
+        for id in MAPS {
+            let mut raid = pack::Raid::load(id).unwrap();
+            let elite = raid.elite.as_mut().unwrap();
+            for (i, percent) in elite
+                .percent
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, p)| **p > 0)
+            {
+                *percent = 100;
+                if elite.second.get(i).is_some_and(|two| *two > 0) {
+                    elite.second[i] = 100;
+                }
+            }
+            let cast = Cast::of_raid(&raid, 0, 1).unwrap();
+            println!("{id}: {} of {MOST_ENEMIES}", cast.most());
+        }
+    }
+
+    /// How many there are on average for whoever leaves after some of the waves.
+    #[test]
+    #[ignore = "only prints numbers"]
+    fn how_many_of_the_elite_there_are() {
+        for id in MAPS {
+            let elite = pack::Raid::load(id).unwrap().elite.unwrap();
+            let sum = |last: usize| -> f32 {
+                let one: u32 = elite.percent.iter().take(last).map(|p| u32::from(*p)).sum();
+                let two: u32 = (0..last).map(|i| u32::from(elite.two(i))).sum();
+                (one + two) as f32 / 100.0
+            };
+            println!(
+                "{id}: {:?} {:?} {:?}",
+                elite.percent,
+                elite.second,
+                [3, 5, 8, 10].map(sum)
+            );
         }
     }
 

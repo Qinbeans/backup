@@ -5,7 +5,8 @@ PARK, PARK_EDGE, PARK_DARK = ink("#37393b"), ink("#63666a"), ink("#26282a")
 
 POINTS = dict(
     grip=(0, 9, 41), trigger=(0, 35, 59), stock=(0, 0, 80), sight=(0, 40, RAIL), aim=(0, 8, LINE), magazine=(0, 62, 50),
-    barrel=(0, 79, 80), handguard=(0, 79, 80), bolt=(4, 54, 81), charging_handle=(0, 0, 88), port=(7, 54, 81))
+    barrel=(0, 79, 80), handguard=(0, 79, 80), bolt=(4, 54, 81), charging_handle=(0, 0, 88), port=(7, 54, 81),
+    canted=(0, 9, RAIL), magnifier=(0, 12, RAIL))
 
 
 def upper(s, main, edge, dark):

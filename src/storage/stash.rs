@@ -168,10 +168,19 @@ impl SavedPlace {
 }
 
 /// Magazines and loose rounds, as the rules know them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stock {
     pub magazines: Vec<Magazine>,
     pub shells: [u16; KINDS],
+}
+
+impl Default for Stock {
+    fn default() -> Self {
+        Self {
+            magazines: Vec::new(),
+            shells: [0; KINDS],
+        }
+    }
 }
 
 /// What a piece of armour is for.
@@ -206,7 +215,7 @@ impl Locker {
     /// are broken. For whoever `is_online` this is only what was seen last of what they have at the
     /// server, and it has a file of its own.
     pub fn open(is_online: bool) -> Result<Self> {
-        match paths::owned(is_online) {
+        match paths::whose(is_online) {
             Ok(folder) => Self::at(folder.join("stash.json")),
             Err(error) => {
                 file::failed(&error);
@@ -567,6 +576,16 @@ impl Locker {
             path: None,
             home: self.path.clone(),
         })
+    }
+
+    /// A copy to try things with, that is kept nowhere: whatever is done with it, nothing is ever
+    /// written, and nothing of it comes home.
+    pub fn to_try(&self) -> Self {
+        Self {
+            path: None,
+            home: None,
+            ..self.clone()
+        }
     }
 
     /// What is left of what was taken along by whoever does not come back: nothing.
@@ -1292,7 +1311,7 @@ pub(super) mod tests {
             assert_eq!((again.rows(), &again.made), (locker.rows(), &locker.made));
             locker = again;
         }
-        assert_eq!((locker.rows(), locker.made.len()), (31, 4));
+        assert_eq!((locker.rows(), locker.made.len()), (31, 5));
 
         // Down there things are kept too, also by whoever comes home from a raid.
         let last = corner(30);
@@ -1306,7 +1325,7 @@ pub(super) mod tests {
             let mut things = again.stash.things();
             assert!(things.any(|(_, packed)| packed.place == place), "{place:?}");
         }
-        assert_eq!((again.rows(), again.made.len()), (31, 4));
+        assert_eq!((again.rows(), again.made.len()), (31, 5));
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1340,6 +1359,57 @@ pub(super) mod tests {
             assert!(y + 3 >= locker.rows(), "{y} of {}", locker.rows());
             assert!(locker.sell(&[id], 50).is_ok());
         }
+    }
+
+    #[test]
+    fn the_range_stays_open_once_it_is_built() {
+        let (folder, path) = new_file();
+        let mut locker = Locker::unsaved().unwrap();
+        locker.path = Some(path.clone());
+        locker.save();
+        let mut locker = Locker::at(path.clone()).unwrap();
+        assert!(!recipes::has_range(&locker.made), "closed in an old save");
+        let range = recipes::all().iter();
+        let mut range = range.filter(|one| recipes::has_range(&[one.recipe.id.clone()].into()));
+        let recipe = &range.next().unwrap().recipe;
+        assert!(range.next().is_none());
+        let before = places(&locker);
+        // For two of them, so that a second one would not fail for want of materials.
+        lay_out(&mut locker, recipe);
+        lay_out(&mut locker, recipe);
+        let with_both = locker.stash.things().count();
+        assert_eq!(locker.make(recipe, recipe.level), Ok(()));
+        let mut again = Locker::at(path).unwrap();
+        assert!(recipes::has_range(&again.made));
+        let left = places(&again);
+        assert!(left.len() > before.len() && left.len() < with_both);
+        assert_eq!(again.make(recipe, 10), Err(Unmade::Done));
+        assert_eq!(places(&again), left, "it is not taken twice");
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_copy_to_try_things_with_is_never_written() {
+        let (folder, path) = new_file();
+        let mut locker = Locker::unsaved().unwrap();
+        locker.path = Some(path.clone());
+        locker.save();
+        let before = fs::read(&path).unwrap();
+        let mut copy = Locker::at(path.clone()).unwrap().to_try();
+        let ids: Vec<Id> = copy.stash.things().map(|(id, _)| id).collect();
+        for id in ids {
+            let _ = copy.stash.use_up(id, &copy.catalogue);
+        }
+        copy.money = 0;
+        copy.save();
+        copy.set_out();
+        copy.help_out().unwrap();
+        copy.send_home().unwrap();
+        copy.bring_home(&copy.clone()).unwrap();
+        assert_eq!(copy.beside("away.json"), None);
+        assert_eq!(fs::read(&path).unwrap(), before);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_dir_all(folder).unwrap();
     }
 
     /// Before the file has its name there is only the old one: with all that was needed, and

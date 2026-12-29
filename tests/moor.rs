@@ -1,4 +1,4 @@
-//! Raids on the moor with everybody from the pack, played without a window: who hunts the player,
+//! Raids on the moor and on Carpathia with everybody from the pack, played without a window: who hunts the player,
 //! and the three ways out.
 
 use std::time::Instant;
@@ -152,7 +152,7 @@ fn opened(map: &str, chance: u64) -> Player {
     let mut player = Player::new(map, chance, 0);
     for _ in 0..STEP_RATE * 60 * 8 {
         if player
-            .fight(60.0, map == "moor")
+            .fight(60.0, ["moor", "carpathia"].contains(&map))
             .contains(&Event::PortalOpened)
         {
             return player;
@@ -180,31 +180,37 @@ fn walks(player: &mut Player) -> Vec<f32> {
 
 #[test]
 fn three_to_five_ways_out_open_far_from_each_other_and_one_is_never_far() {
+    ways_out_open("moor", 220.0, 8);
+    ways_out_open("carpathia", 90.0, 4);
+}
+
+/// So far from each other, while at least so many hunters and snipers are about.
+fn ways_out_open(map: &str, apart: f32, hunt: usize) {
     let mut all = Vec::new();
     for chance in 0..6 {
-        let mut player = opened("moor", chance);
+        let mut player = opened(map, chance);
         let now = player.raid.snapshot();
         let places = ways_out(&player);
         assert!((3..=5).contains(&places.len()), "{chance}: {places:?}");
         for (i, one) in places.iter().enumerate() {
             for other in &places[..i] {
-                let apart = (*one - *other).length();
-                assert!(apart >= 220.0, "{chance}: {apart} m from {one:?}");
+                let far = (*one - *other).length();
+                assert!(far >= apart, "{map} {chance}: {far} m from {one:?}");
             }
         }
         let far = walks(&mut player);
         // They do not keep the way out closed.
         let enemies = now.enemies.iter().flatten().filter(|one| !one.is_dead());
-        assert!(enemies.filter(|one| one.kind().stalks.is_some()).count() > 7);
+        assert!(enemies.filter(|one| one.kind().stalks.is_some()).count() >= hunt);
         let open = now.portals[0].unwrap().left / STEP_RATE;
         assert_eq!(open, 60);
         // Whoever walks and never runs gets to the nearest while it is open.
         let nearest = far.iter().copied().fold(f32::INFINITY, f32::min);
-        println!("{chance}: {far:?}");
-        assert!(nearest < 3.0 * open as f32, "{chance}: {far:?}");
+        println!("{map} {chance}: {far:?}");
+        assert!(nearest < 3.0 * open as f32, "{map} {chance}: {far:?}");
         all.push(places);
     }
-    assert_eq!(ways_out(&opened("moor", 2)), all[2]);
+    assert_eq!(ways_out(&opened(map, 2)), all[2]);
     assert!(all.windows(2).all(|two| two[0] != two[1]), "{all:?}");
     let counts: std::collections::BTreeSet<_> = all.iter().map(Vec::len).collect();
     assert!(counts.len() > 1, "always {counts:?}");
@@ -212,8 +218,8 @@ fn three_to_five_ways_out_open_far_from_each_other_and_one_is_never_far() {
 
 #[test]
 fn whoever_sets_out_at_once_gets_through_the_nearest() {
-    for chance in [2, 6] {
-        let mut player = opened("moor", chance);
+    for (map, chance) in [("moor", 2), ("moor", 6), ("carpathia", 2), ("carpathia", 5)] {
+        let mut player = opened(map, chance);
         let far = walks(&mut player);
         let near = (0..far.len()).min_by(|a, b| far[*a].total_cmp(&far[*b]));
         let to = ways_out(&player)[near.unwrap()];
@@ -224,8 +230,8 @@ fn whoever_sets_out_at_once_gets_through_the_nearest() {
             left = events.contains(&Event::Escaped);
             steps += 1;
         }
-        println!("{chance}: {} s", steps / STEP_RATE);
-        assert!(left, "{chance}: {} m away", player.away(to));
+        println!("{map} {chance}: {} s", steps / STEP_RATE);
+        assert!(left, "{map} {chance}: {} m away", player.away(to));
         assert!(player.raid.is_over());
     }
 }
@@ -507,7 +513,13 @@ fn how_the_hunt_goes() {
 #[test]
 #[ignore = "only prints numbers"]
 fn how_long_a_step_takes() {
-    for (map, wave) in [("dam", 0), ("dam", 9), ("moor", 0), ("moor", 9)] {
+    for (map, wave) in [
+        ("dam", 9),
+        ("moor", 0),
+        ("moor", 9),
+        ("carpathia", 0),
+        ("carpathia", 9),
+    ] {
         let mut player = Player::new(map, 5, wave);
         let (mut most, mut all) = (0, Vec::new());
         for _ in 0..STEP_RATE * 180 {

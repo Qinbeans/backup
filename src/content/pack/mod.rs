@@ -4,6 +4,8 @@
 
 mod ammo;
 mod container;
+mod day;
+mod elite;
 mod extends;
 pub mod file;
 mod item;
@@ -11,6 +13,7 @@ mod magazine;
 mod map;
 mod npc;
 mod raid;
+mod range;
 mod terms;
 mod weapon;
 
@@ -22,19 +25,22 @@ use crate::config::paths;
 
 pub use ammo::{Ammo, Tracer, calibre_name};
 pub use container::Container;
+pub use day::{Day, Skylight};
+pub use elite::{Elite, Type as EliteType};
 pub use item::{
-    Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
-    Protection, Region, SIDES, Set, Shine, Shines,
+    Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Magnifier, Mark,
+    Medicine, POINT, Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::{Handled, Magazine};
-pub use map::{Air, Fog, Map, Moon, Place, Sky};
+pub use map::{Air, Fog, Lies, Map, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
-pub use raid::Raid;
+pub use raid::{Guarded, Raid};
+pub use range::{Board, LONG as RANGE_LONG, Moves, Range, Target, WIDE as RANGE_WIDE};
 pub use terms::Terms;
-pub use weapon::{Fitted, Handling, Jump, Muzzle, Weapon};
+pub use weapon::{CANTED, Fitted, Handling, Jump, MAGNIFIER, Muzzle, Weapon, first_dot};
 
 /// The names of everything of a kind, such as `ammo`, in order.
-pub(super) fn names(kind: &str) -> Result<Vec<String>> {
+pub(crate) fn names(kind: &str) -> Result<Vec<String>> {
     let folder = paths::core_pack()?.join(kind);
     let shown = folder.display();
     let entries = fs::read_dir(&folder).with_context(|| format!("could not read {shown}"))?;

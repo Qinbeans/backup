@@ -7,7 +7,9 @@
   "tags": ["rifle", "gun"],
   "model": "mk7.rig.json",
   "calibre": "core:6_8_spicy",
-  "magazines": ["core:mk7_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine"],
+  "magazines": [
+    "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine"
+  ],
   "muzzle": {"round": "core:6_8_spicy", "speed": 812},
   "selector": ["safe", "semi", "auto"],
   "fire": {"rounds_per_minute": 700},
@@ -42,9 +44,11 @@
     ],
     "trigger": ["core:mk7_trigger", "core:dtt_mk7"],
     "charging_handle": ["core:mk7_handle", "core:mk7_backward_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
     "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

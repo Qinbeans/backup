@@ -54,6 +54,7 @@ pub struct Search {
     said: Option<(&'static str, f32)>,
     /// A round has just gone into a magazine or come out of one.
     clicked: bool,
+    has_used_key: bool,
     /// The pictures are of something else.
     has_changed: bool,
     drag: Drag,
@@ -78,6 +79,7 @@ impl Search {
             floors: Floors::by_chance(chance),
             said: None,
             clicked: false,
+            has_used_key: false,
             has_changed: false,
             drag: Drag::default(),
             stats,
@@ -319,6 +321,11 @@ impl Search {
         self.drag.close()
     }
 
+    /// Whether the key for details was meant for the window of a gun, and so not for this.
+    pub fn has_used_key(&self) -> bool {
+        self.has_used_key
+    }
+
     /// What was used since this was last asked, and whether it helped. It is gone if it did.
     pub fn used(&mut self) -> Vec<(Medicine, bool)> {
         std::mem::take(&mut self.used)
@@ -334,11 +341,12 @@ impl Search {
     }
 
     pub fn update(&mut self, input: &Input, delta: f32) {
-        let Locker {
-            stash, catalogue, ..
-        } = &mut self.pack;
         let was_at_work = self.drag.work.is_some();
-        let moved = self.drag.update(input, stash, catalogue, delta);
+        let had_window = self.drag.parts.as_ref().map(|parts| parts.gun);
+        let moved = self.drag.go_on(input, &mut self.pack, delta);
+        // One key may both tell more of a gun and end the search.
+        let has_window = self.drag.parts.as_ref().map(|parts| parts.gun);
+        self.has_used_key = input.details && (had_window.is_some() || has_window.is_some());
         self.has_changed |= moved;
         self.clicked |= moved && was_at_work;
         let said = self.said.map(|(words, left)| (words, left - delta));
@@ -372,7 +380,7 @@ impl Search {
 
     /// Whether something is seen so large that it covers everything else.
     pub fn is_inspecting(&self) -> bool {
-        self.drag.inspected.is_some()
+        self.drag.covers_all()
     }
 
     /// Returns the words that go with it. `treating` is how far the player is with that, from 0
@@ -382,7 +390,10 @@ impl Search {
             return Vec::new();
         };
         let mut words = view.show(&self.pack, &self.drag, pointer, width);
-        if self.drag.inspected.is_some() {
+        let swapping = self.drag.swap.as_ref();
+        let swapping = swapping.map(|s| format!("Changing magazine... {:.0}%", s.part() * 100.0));
+        if self.drag.covers_all() {
+            words.extend(swapping.map(|said| Words::plain(&said, SAID)));
             return words;
         }
         let (stash, catalogue) = (&self.pack.stash, &self.pack.catalogue);
@@ -414,15 +425,13 @@ impl Search {
         let is_worn = matches!(place, Some(Place::Worn(_)));
         let note = (is_gun && !is_worn).then(|| "Put it on to use it".into());
         let said = self.said.map(|(words, _)| words.to_owned());
-        let swapping = self.drag.swap.as_ref();
-        let swapping = swapping.map(|s| format!("Changing magazine... {:.0}%", s.part() * 100.0));
         let busy = treating.or(swapping).or(working);
         if let Some(note) = said.or(busy).or(note) {
             words.retain(|words| words.at != SAID);
             words.push(Words::plain(&note, SAID));
         }
         if let Some(view) = &mut self.view {
-            view.show_details(&self.pack, &self.drag, width, &mut words);
+            view.show_details(&self.pack, &self.drag, pointer, width, &mut words);
         }
         words
     }
@@ -440,6 +449,7 @@ mod tests {
     use crate::content::looks::Looks;
     use crate::loot::tests::pack;
     use crate::loot::{Answer, Answers, Store, There};
+    use crate::menus::stash::layout;
     use crate::online::book;
 
     const HERE: Vec3 = Vec3::new(4.0, 0.5, 4.0);
@@ -682,6 +692,27 @@ mod tests {
         table.screens[0].end();
         table.go_on(2);
         assert_eq!(near(&table), None);
+    }
+
+    #[test]
+    fn the_key_that_opens_the_window_of_a_gun_does_not_end_the_search() {
+        let mut search = Search::new(Locker::dressed(), Stats::default(), 1);
+        let (gun, _) = layout::slot(Slot::FirstWeapon);
+        let mut press = |pointer| {
+            let input = Input {
+                pointer,
+                details: true,
+                search: true,
+                width: 427.0,
+                ..Input::default()
+            };
+            search.update(&input, 0.1);
+            (search.has_used_key(), search.drag.parts.is_some())
+        };
+        assert_eq!(press((2.0, 2.0)), (false, false));
+        assert_eq!(press((gun.x + 5.0, gun.y + 5.0)), (true, true));
+        // The next one tells the details, wherever the pointer is.
+        assert_eq!(press((2.0, 2.0)), (true, true));
     }
 
     #[test]

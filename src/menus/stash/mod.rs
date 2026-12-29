@@ -10,6 +10,8 @@ mod drag;
 mod inspect;
 pub mod layout;
 pub mod letters;
+mod paper;
+mod parts;
 mod pictures;
 mod swap;
 mod view;

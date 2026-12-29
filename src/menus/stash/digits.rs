@@ -13,7 +13,7 @@ const HIGH: u8 = 5;
 const GAP: u8 = 1;
 
 /// The rectangles of a digit, as x, y, width and height in pixels.
-const fn shape(digit: u8) -> &'static [[u8; 4]] {
+pub const fn shape(digit: u8) -> &'static [[u8; 4]] {
     match digit {
         0 => &[[0, 0, 1, 5], [2, 0, 1, 5], [1, 0, 1, 1], [1, 4, 1, 1]],
         1 => &[[1, 0, 1, 4], [0, 1, 1, 1], [0, 4, 3, 1]],
@@ -69,16 +69,28 @@ fn parts(area: Area, number: u16) -> impl Iterator<Item = Area> {
     let digits = digits.into_iter().skip(usize::from(2 - all));
     (0..).zip(digits).flat_map(move |(at, digit): (u8, u8)| {
         let left = left + f32::from(at * (WIDE + GAP));
-        shape(digit).iter().map(move |part| {
-            let [x, y, wide, high] = part.map(f32::from);
-            Area {
-                x: left + x,
-                y: top + y,
-                wide,
-                high,
-            }
-        })
+        glyph((left, top), 1.0, digit)
     })
+}
+
+/// The boxes of one digit with its top left corner at a point, so many times as large.
+fn glyph((left, top): (f32, f32), large: f32, digit: u8) -> impl Iterator<Item = Area> {
+    shape(digit).iter().map(move |part| {
+        let [x, y, wide, high] = part.map(|n| f32::from(n) * large);
+        Area {
+            x: left + x,
+            y: top + y,
+            wide,
+            high,
+        }
+    })
+}
+
+/// One digit with its top left corner at a point, so many times as large.
+pub fn digit(boxes: &mut Boxes, at: (f32, f32), large: f32, digit: u8, color: Color) {
+    for part in glyph(at, large, digit) {
+        boxes.fill(part, color);
+    }
 }
 
 /// Write a number of at most two digits in the middle of an area.

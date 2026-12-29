@@ -1,0 +1,15 @@
+{
+  "model": "k47_20_round_magazine.vox",
+  "size": [
+    10,
+    38,
+    63
+  ],
+  "points": {
+    "magazine": [
+      5.0,
+      25.0,
+      55.0
+    ]
+  }
+}

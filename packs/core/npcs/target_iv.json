@@ -1,0 +1,7 @@
+{
+  "extends": "core:target",
+  "_": "The best plates there are, in front and behind, and the best helmet.",
+  "id": "target_iv",
+  "name": "IV",
+  "wears": [{"item": "core:plate_carrier", "part": "plate_carrier", "loot": 0, "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}}, {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 0}]
+}

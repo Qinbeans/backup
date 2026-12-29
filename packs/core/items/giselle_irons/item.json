@@ -3,7 +3,7 @@
   "name": "Giselle irons",
   "description": "Folding sights in sand, thin enough to see past.",
   "price": 220,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "giselle_irons.rig.json",
   "changes": {"raise_ms": 0.98}
 }

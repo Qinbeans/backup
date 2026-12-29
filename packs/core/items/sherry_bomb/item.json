@@ -1,0 +1,10 @@
+{
+  "id": "sherry_bomb",
+  "name": "Sherry bomb",
+  "description": "A small round brake for the Jukebox. A Pork shop sits on its cone.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "sherry_bomb.vox",
+  "calibres": ["core:8_6_blk"],
+  "changes": {"recoil": 0.86, "loud": 1.12, "flash": 0.8}
+}

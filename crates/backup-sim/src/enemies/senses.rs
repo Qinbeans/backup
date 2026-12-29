@@ -1,6 +1,6 @@
 //! What an enemy sees and hears.
 
-use super::behaviour::REMEMBERS;
+use super::behaviour::{Around, REMEMBERS};
 use super::foes::KEEPS;
 use super::{Enemy, Foe, Mood, Whom};
 use crate::level::Level;
@@ -37,12 +37,15 @@ impl Enemy {
         away.normalized().dot(self.ahead()) > WIDE
     }
 
-    pub(super) fn sees(&self, level: &Level, whom: &Whom) -> bool {
+    pub(super) fn sees(&self, around: &Around, whom: &Whom) -> bool {
         let away = (whom.position - self.position).length();
+        let bright = self.kind.sees * whom.shows * whom.seen;
         !whom.is_dead
-            && away <= self.kind.sees * whom.shows * whom.seen
+            && away <= bright
             && (away < FELT || self.is_facing(whom.position))
-            && level.is_seen(self.eye(), whom.eye)
+            // Looking for a lamp takes longer than all of that.
+            && (away <= bright * around.night.sees() || around.night.shows(around.level, whom))
+            && around.level.is_seen_by_enemies(self.eye(), whom.eye)
     }
 
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from

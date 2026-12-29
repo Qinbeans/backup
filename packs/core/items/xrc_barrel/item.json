@@ -1,0 +1,9 @@
+{
+  "id": "xrc_barrel",
+  "name": "XRC barrel",
+  "description": "Sixteen inches for 8.6 BLK, held by one screw. Two violet rings.",
+  "price": 420,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:xrc", "piece": "barrel"},
+  "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 326}
+}

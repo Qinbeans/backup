@@ -57,6 +57,8 @@ pub const PISTOL: Weapon = Weapon {
     is_whole: true,
     fold: None,
     again: None,
+    canted: None,
+    magnifier: None,
     grams: 900,
 };
 pub const AUTOMATIC: Weapon = Weapon {
@@ -134,6 +136,8 @@ pub const NOTHING: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    canted: false,
+    magnifier: false,
     turn: 0,
     elevate: 0,
     fold: false,

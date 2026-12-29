@@ -174,6 +174,12 @@ impl Card {
                 let other = details.beside(locker, Details::rival(locker, id))?;
                 (details, other)
             }
+            Subject::New(kind) => {
+                let Some(details) = Details::of_new(locker, kind)? else {
+                    return Ok(());
+                };
+                (details, None)
+            }
             Subject::Place(gun, at) => {
                 let Some((name, fits)) = fits::for_place(locker, gun, at, in_raid) else {
                     return Ok(());
@@ -190,7 +196,7 @@ impl Card {
     }
 }
 
-fn covers(area: Area, words: &Words) -> bool {
+pub fn covers(area: Area, words: &Words) -> bool {
     let ((x, y), wide) = (words.at, words.words.len() as f32 * LETTER);
     x < area.x + area.wide && x + wide > area.x && y < area.y + area.high && y + LINE > area.y
 }

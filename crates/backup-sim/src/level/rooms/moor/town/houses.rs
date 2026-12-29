@@ -1,7 +1,7 @@
 //! The houses of the town. No two of them are alike.
 
-use super::site::Site;
 use crate::level::Block;
+use crate::level::rooms::site::Site;
 
 #[derive(Clone, Copy)]
 enum Side {

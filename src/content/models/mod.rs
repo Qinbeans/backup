@@ -28,6 +28,10 @@ const SIGHT: &str = "sight";
 /// points begin that it can go on.
 const FRONT: &str = "front";
 const FRONT_ON: &str = "front_on_";
+/// Where that of a second sight goes.
+const CANTED_FRONT: &str = "canted_front";
+/// What swings aside with a magnifier, and the point that it turns around.
+const HINGE: &str = "hinge";
 
 /// Named places on a model, in the editor's own cells: x to the right, y ahead, z up.
 #[derive(Debug, Deserialize)]
@@ -280,11 +284,18 @@ impl Shape {
             }
         }
         let mut fronts = Vec::new();
+        let mut hinged = Vec::new();
         let load = |(place, folder): (&String, &&'static str)| {
             let mut own = Self::load(folder)?;
             if own.pieces.iter().any(|piece| piece.name == FRONT) {
-                fronts.push((format!("{folder}/{FRONT}"), own.clone().only(FRONT)?));
+                let front = own.clone().only(FRONT)?;
+                fronts.push((place.clone(), format!("{folder}/{FRONT}"), front));
                 own = own.only("rear")?;
+            }
+            if own.pieces.iter().any(|piece| piece.name == HINGE) {
+                hinged.push((format!("{folder}/{HINGE}"), own.clone().only(HINGE)?));
+                own.keep(|name| name != HINGE);
+                own.enclose();
             }
             Ok((place.clone(), *folder, own))
         };
@@ -294,13 +305,20 @@ impl Shape {
         while !left.is_empty() {
             let waits = |place: &str| {
                 let mut others = left.iter().filter(|(own, ..)| own != place);
-                others.any(|(.., other)| other.point(place).is_some())
+                let is_crowded = place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER);
+                others.any(|(.., other)| {
+                    let leads = is_crowded && other.point(CANTED_FRONT).is_some();
+                    leads || other.point(place).is_some()
+                })
             };
             let next = left.iter().position(|(place, ..)| !waits(place));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
             if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
                 // The gun's own stays where it is, and a rail does not lift it.
                 shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
+            }
+            if place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER) {
+                shape.make_way();
             }
             shape
                 .fit(&place, folder, own)
@@ -309,17 +327,47 @@ impl Shape {
                 shape.leave_out_what_folds(&places_of);
             }
         }
-        for (name, front) in fronts {
-            if let Some(foremost) = shape.foremost() {
-                shape.points.insert(FRONT.into(), foremost);
+        for (place, name, front) in fronts {
+            let spot = match place == pack::CANTED {
+                true => shape.point_there(CANTED_FRONT),
+                false => shape.foremost(),
+            };
+            if let Some(spot) = spot {
+                shape.points.insert(FRONT.into(), spot);
                 shape.fit(FRONT, &name, front)?;
             }
+        }
+        for (name, own) in hinged {
+            shape.fit(HINGE, &name, own)?;
         }
         if gun.flipped && shape.clip(FOLD).is_ok() {
             shape = shape.folded()?;
         }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// Behind the first sight there is a magnifier. If the second sight would be there too, it goes
+    /// ahead of both.
+    fn make_way(&mut self) {
+        let behind = |name: &str| self.point(name).map(|at| at[2]);
+        let is_behind = behind(pack::CANTED) > behind(SIGHT);
+        if let Some(ahead) = self.point_there(CANTED_FRONT).filter(|_| is_behind) {
+            self.points.insert(pack::CANTED.into(), ahead);
+        }
+    }
+
+    /// Whether a piece is what swings aside with a magnifier, by its name.
+    pub fn swings(piece: &str) -> bool {
+        piece
+            .strip_suffix(HINGE)
+            .is_some_and(|item| item.ends_with('/'))
+    }
+
+    /// What that turns around, if there is a magnifier.
+    pub fn hinge(&self) -> Option<Vec3> {
+        let mut pieces = self.pieces.iter();
+        Some(pieces.find(|piece| Self::swings(&piece.name))?.joint)
     }
 
     /// Its own stock is gone, and with it the pieces on that which only move when it folds.
@@ -361,6 +409,12 @@ impl Shape {
         }
         self.clips.clear();
         Ok(self)
+    }
+
+    /// A point and its piece, if that is not gone.
+    fn point_there(&self, name: &str) -> Option<(usize, [f32; 3])> {
+        let point = self.points.get(name).copied();
+        point.filter(|(on, _)| self.pieces[*on].model.size() != [0; 3])
     }
 
     /// Where a front sight goes: on the rail or gas block that is furthest ahead.
@@ -533,6 +587,19 @@ pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
         shape.enclose();
     }
     Ok(shape.whole())
+}
+
+/// How large a gun is, and where on it its places are, by their names.
+pub type Marks = ([i32; 3], BTreeMap<String, [f32; 3]>);
+
+/// How large a gun is, and where its places are on it, in voxels from its middle.
+pub fn marks(gun: &Gun) -> Result<Marks> {
+    let shape = Shape::of_gun(gun)?;
+    let middle = shape.size.map(|n| n as f32 / 2.0);
+    let points = shape.points.into_iter();
+    let beside = |at: [f32; 3]| std::array::from_fn(|i| at[i] - middle[i]);
+    let points = points.map(|(name, (_, at))| (name, beside(at)));
+    Ok((shape.size, points.collect()))
 }
 
 /// A magazine, or one round of a kind, to be seen from all around.
@@ -738,6 +805,11 @@ mod tests {
             ("weapons/canis", 5),
             ("weapons/mk7", 6),
             ("weapons/huntx", 4),
+            ("weapons/shaft", 2),
+            ("weapons/threadcutter", 2),
+            ("weapons/thunderstorm", 1),
+            ("weapons/jukebox", 3),
+            ("weapons/xrc", 3),
         ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);

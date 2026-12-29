@@ -167,6 +167,8 @@ mod tests {
         count: false,
         chamber: false,
         adjust: false,
+        canted: false,
+        magnifier: false,
         turn: 0,
         elevate: 0,
         fold: false,

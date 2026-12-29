@@ -24,7 +24,8 @@ LONG_RIFLE = {
     "7_62": (120, 58, 30), "7_62_match": (226, 104, 14), "7_62_armour_piercing": (190, 22, 20), "7_62_subsonic": (112, 60, 190), "7_62_tracer": (236, 60, 34)}
 NEW_RIFLE = {
     "9x39": (120, 58, 30), "9x39_armour_piercing": (190, 22, 20), "7_62x39": (150, 78, 40), "7_62x39_armour_piercing": (190, 22, 20),
-    "5_45x39": (120, 58, 30), "5_45x39_armour_piercing": (190, 22, 20), "8_6_blk_subsonic": (112, 60, 190), "8_6_blk_copper": (198, 74, 52)}
+    "5_45x39": (120, 58, 30), "5_45x39_armour_piercing": (190, 22, 20), "8_6_blk_subsonic": (112, 60, 190), "8_6_blk_copper": (198, 74, 52),
+    "5_45x39_tracer": (52, 168, 60), "7_62x39_tracer": (52, 168, 60)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
 
 
@@ -97,6 +98,8 @@ RIFLE_BULLETS = {
     "7_62x39": (35, 0.9, COPPER, COPPER, 0),
     "7_62x39_armour_piercing": (35, 0.8, COPPER, (28, 28, 32), 9),
     "5_45x39": (35, 0.6, COPPER, COPPER, 0),
+    "5_45x39_tracer": (36, 0.6, COPPER, (58, 150, 62), 11),
+    "7_62x39_tracer": (36, 0.9, COPPER, (58, 150, 62), 12),
     "5_45x39_armour_piercing": (35, 0.5, COPPER, (28, 28, 32), 9),
     "8_6_blk_subsonic": (58, 2.4, (122, 78, 176), (122, 78, 176), 0),
     "8_6_blk_copper": (52, 1.5, (202, 96, 58), (38, 92, 168), 8),
@@ -232,7 +235,7 @@ def main(pack):
         is_long = name in RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE
         rows = ["T.T.T.T.T", *(["t.t.t.t.t"] * (1 + is_long)), "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * (4 - is_long), "CCCCCCCCC"]
         save(pack / "ammo" / name / "tile", rows, colors)
-        lies = ["BBt.", "bbtt"] if name in ROUNDS else ["BBBBtt"] if name in RIFLE else ["BBBttt"] if name in SHORT_RIFLE else ["BBBBt..", "bbbbttt"]
+        lies = ["BBt.", "bbtt"] if name in ROUNDS else ["BBBBtt"] if name in RIFLE or "x39" in name and name[0] != "9" else ["BBBttt"] if name in SHORT_RIFLE or name[0] == "9" else ["BBBBt..", "bbbbttt"]
         save(pack / "ammo" / name / "tile_round", lies, colors, {"round": [1, 0, 0]})
         save(pack / "ammo" / name / "tile_end", ["Tt", "Bb"], colors, {"round": [1, 1, 0]})
         write(pack / "ammo" / name / "round", *(rifle if is_long else nine)(name))

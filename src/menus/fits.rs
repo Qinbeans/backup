@@ -40,6 +40,7 @@ fn place(name: &str) -> String {
     match name {
         "left" | "right" | "under" | "side" => "rail".into(),
         "front" | "back" => "plate".into(),
+        "canted" => "canted sight".into(),
         _ => name.replace('_', " "),
     }
 }
@@ -330,6 +331,7 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
     let mount = catalogue.kind(host)?.mounts.get(usize::from(at))?;
     let mut name = match mount.name.as_str() {
         "under" => "lower rail".into(),
+        "canted" => "canted sight".into(),
         side @ ("left" | "right" | "side") => format!("{side} rail"),
         name => name.replace('_', " "),
     };

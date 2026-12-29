@@ -13,6 +13,7 @@ use backup_sim::player::{BODY, Loadout};
 use backup_sim::protocol::Command;
 use backup_sim::raid::Raid;
 use backup_sim::stash::{Grid, Item, Place as At, Slot, Stash};
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -65,6 +66,8 @@ impl Player {
             map: "factory",
             seed,
             chance,
+            // It goes on into the night.
+            time: Time::of_clock(20, 15),
         };
         let begin = book::begin(core.pack(), raid, &pack, Stats::default()).unwrap();
         let weapons =

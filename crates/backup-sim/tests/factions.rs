@@ -94,6 +94,17 @@ fn hunter() -> Kind {
     }
 }
 
+/// One of those who hold a place.
+fn guard() -> Kind {
+    let hunter = hunter();
+    let role = Role::Guard { keeps: 40 };
+    Kind {
+        faction: Some(Faction::Solenya),
+        stalks: hunter.stalks.map(|stalks| Stalks { role, ..stalks }),
+        ..hunter
+    }
+}
+
 /// A long field with the player in a corner at the far end of it, out of sight of whoever is at the
 /// other. There is a way past the wall, as nobody goes where the player cannot get to.
 fn field() -> Level {
@@ -179,6 +190,19 @@ fn a_hunter_goes_for_a_raider_far_away() {
     }
     let first = first.expect("he hits him within a minute");
     assert!(first > 60, "he has to be sure first, and aim: {first}");
+}
+
+#[test]
+fn guards_fight_every_other_faction_and_not_their_own() {
+    for other in [bandit(), raider(), hunter()] {
+        let mut raid = face_to_face(guard(), other, 20.0);
+        let events = watch(&mut raid, 60 * 60);
+        assert!(hits(&events) > 0, "{:?}", other.faction);
+        assert_eq!(dead(&raid), 1, "{:?}", other.faction);
+    }
+    let mut raid = face_to_face(guard(), guard(), 10.0);
+    let events = watch(&mut raid, 60 * 20);
+    assert_eq!((hits(&events), dead(&raid)), (0, 0));
 }
 
 /// Two who fight for long, with the player so far beside them.

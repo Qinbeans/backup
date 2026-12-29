@@ -1,0 +1,19 @@
+{
+  "_": "After the 7T3M, 3.2 grams. See 5_56_tracer for what tracer means. The Russian ones burn green.",
+  "id": "5_45x39_tracer",
+  "name": "5.45x39 tracer",
+  "description": "A green line as far as you can hit with it. Everybody sees both ends.",
+  "tags": ["ammo"],
+  "price": 150,
+  "calibre": "core:5_45x39",
+  "pellets": 1,
+  "damage": 45,
+  "penetration": 24,
+  "speed": 880,
+  "slows": 10.0,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.25,
+  "stack": 40,
+  "tracer": {"lights": 10, "burns_out": 800, "color": [96, 255, 92]}
+}

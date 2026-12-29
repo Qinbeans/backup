@@ -523,6 +523,25 @@ mod tests {
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 
+    /// A second sight or a magnifier with no first sight before it lies in the stash.
+    #[test]
+    fn a_second_sight_alone_is_laid_down() {
+        let things = [
+            gun("mk4", 0, &[("canted", "side_eye")]),
+            gun(
+                "mk7",
+                3,
+                &[("sight", "red_dot"), ("magnifier", "eyeotek_g30")],
+            ),
+        ];
+        let (locker, path) = read(&file(LIKE_REAL_ONES, 0, &things));
+        assert_eq!(on(&locker, "mk4"), BTreeMap::new());
+        assert_eq!(on(&locker, "mk7").len(), 1);
+        assert_eq!(loose(&locker), ["eyeotek_g30", "mk4", "mk7", "side_eye"]);
+        assert_eq!(locker.money, 0);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     /// Stashes from elsewhere: `BACKUP_OLD_STASHES=folder cargo test old_stashes -- --ignored`.
     #[test]
     #[ignore = "needs a folder of copies"]

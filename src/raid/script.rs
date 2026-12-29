@@ -22,6 +22,10 @@ enum Act {
     Count,
     Chamber,
     Sight,
+    /// Aim with the other sight.
+    Canted,
+    /// Swing the magnifier aside, or back.
+    Magnifier,
     /// A notch of the wheel for each step that it is held.
     WheelUp,
     WheelDown,
@@ -55,7 +59,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 31] = [
+const ACTS: [(&str, Act, u64); 33] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -65,6 +69,8 @@ const ACTS: [(&str, Act, u64); 31] = [
     ("count", Act::Count, SHORT),
     ("chamber", Act::Chamber, SHORT),
     ("sight", Act::Sight, SHORT),
+    ("canted", Act::Canted, SHORT),
+    ("magnifier", Act::Magnifier, SHORT),
     ("wheel_up", Act::WheelUp, 1),
     ("wheel_down", Act::WheelDown, 1),
     ("further", Act::Further, 1),
@@ -117,6 +123,8 @@ impl Script {
                 Act::Count => command.count |= on,
                 Act::Chamber => command.chamber |= on,
                 Act::Sight => command.adjust |= on,
+                Act::Canted => command.canted |= on,
+                Act::Magnifier => command.magnifier |= on,
                 Act::WheelUp => command.turn += i8::from(on),
                 Act::WheelDown => command.turn -= i8::from(on),
                 Act::Further => command.elevate += i8::from(on),

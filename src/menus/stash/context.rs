@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Catalogue, Grid, Id, Layers, Place, Slot, Stash};
 
-use super::drag::has_places;
+use super::drag::{has_parts, has_places};
 use super::layout::{self, Area};
 use super::pictures::Shown;
 use super::work;
@@ -89,8 +89,11 @@ impl Context {
         if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
             add(Choice::Use, "Use");
         }
-        add(Choice::Details, "Details");
-        if Shown::is_there(&packed.item.kind) {
+        let has_window = has_parts(id, stash, catalogue);
+        if !has_window {
+            add(Choice::Details, "Details");
+        }
+        if has_window || Shown::is_there(&packed.item.kind) {
             add(Choice::Inspect, "Inspect");
         }
         if work::can_be_filled(id, stash, catalogue) {
@@ -174,10 +177,11 @@ impl Context {
             };
             add(Choice::Flip, words);
         }
-        if matches!(packed.place, Place::Fitted { .. }) {
+        // On a gun that is seen in its window.
+        if matches!(packed.place, Place::Fitted { to, .. } if !has_parts(to, stash, catalogue)) {
             add(Choice::Others, "What else fits here");
         }
-        if has_places(id, stash, catalogue) {
+        if has_places(id, stash, catalogue) && !has_window {
             add(Choice::Look, "See what is on it");
         }
         if !in_raid {
@@ -199,6 +203,13 @@ impl Context {
             choices,
             mix: Layers::new(),
         })
+    }
+
+    /// Without what would only frighten somebody who has a copy of their things in front of them.
+    pub fn harmless(mut self) -> Self {
+        self.choices
+            .retain(|(choice, _)| *choice != Choice::Discard);
+        self
     }
 
     /// Ask once more before something is thrown away.
@@ -302,6 +313,14 @@ fn beside(point: (f32, f32), width: f32, high: f32) -> (f32, f32) {
 }
 
 impl Choice {
+    /// Whether it is about the rounds in something, and not about where that is.
+    pub fn is_about_rounds(&self) -> bool {
+        matches!(
+            self,
+            Self::Load(_) | Self::Unload | Self::Chamber(_) | Self::Clear
+        )
+    }
+
     /// What it does with a thing, if it does anything.
     pub fn deed(&self, id: Id) -> Option<Deed> {
         let most = u16::MAX;

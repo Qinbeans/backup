@@ -22,6 +22,8 @@ pub struct Recipe {
 pub enum Gives {
     /// So many rows of tiles at home, in all.
     Rows(u8),
+    /// The range is open. That it was made is all there is of it here.
+    Range,
 }
 
 /// Why something cannot be made.
@@ -109,6 +111,7 @@ impl Stash {
         }
         match recipe.gives {
             Gives::Rows(rows) => after.grow(rows),
+            Gives::Range => {}
         }
         made.insert(recipe.id.clone());
         *self = after;
@@ -212,6 +215,24 @@ mod tests {
         assert_eq!(stash.room(Grid::Stash, &all).high, 7, "it was larger");
         stash.make(&next, &mut made, 10, &all).unwrap();
         assert_eq!(stash.room(Grid::Stash, &all).high, 9);
+    }
+
+    #[test]
+    fn the_range_takes_its_materials_once_and_no_room() {
+        let all = catalogue();
+        let (mut stash, _) = stash();
+        let mut made = BTreeSet::new();
+        let range = Recipe {
+            id: "range".into(),
+            needs: vec![("dot".into(), 1)],
+            gives: Gives::Range,
+            ..shelf()
+        };
+        let room = stash.room(Grid::Stash, &all);
+        assert_eq!(stash.make(&range, &mut made, 4, &all), Ok(()));
+        assert_eq!(stash.make(&range, &mut made, 4, &all), Err(Unmade::Done));
+        assert_eq!(stash.to_use("dot"), 1);
+        assert_eq!(stash.room(Grid::Stash, &all), room);
     }
 
     #[test]

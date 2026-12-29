@@ -11,7 +11,7 @@ use backup_sim::utils::angle::Turn;
 use super::contents;
 use crate::content::pack::{
     Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
-    calibre_name,
+    calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -348,7 +348,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         let rate = 60.0 / seconds(again.between_shots.max(1));
         numbers.push(number("Held on semi", format!("{rate:.0} a min")));
     }
-    if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+    if let Some(dot) = first_dot(&fitted) {
         let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
         numbers.push(number(what, value));
@@ -604,6 +604,15 @@ fn plain(item: Item) -> Result<Details> {
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
     }
+    if let Some(magnifier) = item.magnifier {
+        numbers.push(number("Magnifies", format!("{}x", magnifier.zoom)));
+        // Only while it is not aside.
+        numbers.extend(changed(&Changes {
+            raise_ms: magnifier.raise_ms * item.changes.raise_ms,
+            aimed: magnifier.aimed,
+            ..Changes::default()
+        }));
+    }
     if let Some(again) = item.again {
         numbers.extend(held(again));
     }
@@ -642,7 +651,12 @@ fn plain(item: Item) -> Result<Details> {
             format!("{flat:.0} x as wide as high"),
         ));
     }
-    numbers.extend(changed(&item.changes));
+    let aside = item.magnifier.map(|_| "To aim, aside");
+    let own = changed(&item.changes).map(|own| Number {
+        what: aside.filter(|_| own.what == "To aim").unwrap_or(own.what),
+        ..own
+    });
+    numbers.extend(own);
     Ok(Details {
         name: item.name,
         shape: None,

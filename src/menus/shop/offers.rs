@@ -87,6 +87,8 @@ pub fn short(name: &str) -> String {
             "armour piercing" => "AP",
             "hollow point" => "HP",
             "subsonic" => "sub",
+            "8.6 BLK subsonic" => "8.6 sub",
+            "8.6 BLK copper" => "8.6 cppr",
             "00 buck" => "00",
             "No. 4 buck" => "#4",
             "flechette" => "flch",
@@ -110,6 +112,8 @@ pub fn short(name: &str) -> String {
         let magazine = magazine.replace("-round", "");
         let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
+        // One of another size than usual: "Shaft 30, ball".
+        let magazine = magazine.replace("-round", "");
         return format!("{magazine}{mag}, {round}");
     }
     let name = name.replace("armour piercing", "AP");
@@ -117,7 +121,10 @@ pub fn short(name: &str) -> String {
     let name = name.replace("choke barrel", "choke brl");
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
+    let name = name.replace("7.62 NATO long", "7.62 long");
+    let name = name.replace("NATO barrel", "NATO brl");
     let name = name.replace("long barrel", "long brl");
+    let name = name.replace("Mk7 7.62 NATO", "Mk7 NATO");
     let name = name.replace("backward handle", "back handle");
     let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")
@@ -317,7 +324,25 @@ mod tests {
     #[test]
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
-            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
+            "g9",
+            "smg9",
+            "mk4",
+            "mk16",
+            "novacain",
+            "giselle",
+            "hyna",
+            "canis",
+            "mk7",
+            "huntx",
+            "k47",
+            "k74",
+            "k74u",
+            "k9",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
+            "jukebox",
+            "xrc",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

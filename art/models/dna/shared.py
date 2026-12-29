@@ -57,4 +57,5 @@ def points(end, grip, trigger, sight, side_y, under_y, **others):
     return dict(
         grip=grip, trigger=trigger, sight=(0, sight, TOP), aim=(0, sight, SEEN), magazine=(0, 62, 50), barrel=(0, 79, BORE),
         bolt=(4, 54, 81), charging_handle=(-7, HANDLE_Y, 88), port=(9, 54, 81), left=(-7, side_y, 79), right=(7, side_y, 79),
-        under=(0, under_y, 72), support=(0, under_y, 72), front_on_handguard=(0, end - 8, TOP), **others)
+        under=(0, under_y, 72), support=(0, under_y, 72), front_on_handguard=(0, end - 8, TOP),
+        canted=(0, sight - 32, TOP), magnifier=(0, sight - 28, TOP), canted_front=(0, end - 21, TOP), **others)

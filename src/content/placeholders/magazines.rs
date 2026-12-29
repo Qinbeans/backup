@@ -33,6 +33,9 @@ const SMG9: &str = "core:smg9_magazine";
 const STANAG: &str = "core:stanag_magazine";
 const MK7: &str = "core:mk7_magazine";
 const SABA: &str = "core:saba_magazine";
+const SHAFT: &str = "core:shaft_magazine";
+const K47: &str = "core:k47_magazine";
+const K74: &str = "core:k74_magazine";
 
 /// One line for each. The weights are in docs/research/2026-12-28-magazines.md.
 #[rustfmt::skip]
@@ -45,11 +48,20 @@ const OTHERS: &[Other] = &[
     other([STANAG, "core:stanag_20_round_magazine", "STANAG 20-round magazine"], 100, [1, 1]),
     other([STANAG, "core:stanag_40_round_magazine", "STANAG 40-round magazine"], 180, [1, 3]),
     other([STANAG, "core:stanag_drum_magazine", "STANAG drum magazine"], 565, [2, 3]),
+    other([MK7, "core:mk7_10_round_magazine", "Mk7 10-round magazine"], 110, [1, 1]),
     other([MK7, "core:mk7_25_round_magazine", "Mk7 25-round magazine"], 185, [1, 2]),
     other([MK7, "core:mk7_drum_magazine", "Mk7 drum magazine"], 680, [2, 3]),
     other([SABA, "core:saba_5_round_magazine", "Saba 5-round magazine"], 180, [1, 1]),
     other([SABA, "core:saba_10_round_magazine", "Saba 10-round magazine"], 315, [1, 3]),
     other([SABA, "core:saba_drum_magazine", "Saba drum magazine"], 1000, [2, 3]),
+    // For the Threadcutter too, which comes with one for ten.
+    other([SHAFT, "core:shaft_30_round_magazine", "Shaft 30-round magazine"], 250, [1, 2]),
+    // Of these the weight of the 45 has a source, in docs/research/2026-12-28-new-guns.md.
+    other([K47, "core:k47_20_round_magazine", "K47 20-round magazine"], 250, [1, 1]),
+    other([K47, "core:k47_40_round_magazine", "K47 40-round magazine"], 400, [1, 3]),
+    other([K47, "core:k47_drum_magazine", "K47 drum magazine"], 1000, [2, 3]),
+    other([K74, "core:k74_20_round_magazine", "K74 20-round magazine"], 175, [1, 1]),
+    other([K74, "core:k74_45_round_magazine", "K74 45-round magazine"], 300, [1, 3]),
 ];
 
 /// Each of the others with each of the rounds that go into the usual one, for as long as the game

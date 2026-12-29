@@ -15,8 +15,9 @@ impl Loaded {
             turned,
             set,
             flipped,
+            aside,
         } = self;
-        let is = [chambered, spent, flipped, cleared];
+        let is = [chambered, spent, flipped, cleared, aside];
         let is = is.into_iter().rev();
         let is = is.fold(0, |all, is| all << 1 | u8::from(is));
         [is, round, last, turned, set]
@@ -25,7 +26,7 @@ impl Loaded {
     /// The same again. None if there is no such thing.
     pub fn from_bytes(bytes: [u8; 5], magazine: Option<Magazine>) -> Option<Self> {
         let [is, round, last, turned, set] = bytes;
-        (is < 16).then_some(Self {
+        (is < 32).then_some(Self {
             chambered: is & 1 != 0,
             spent: is & 2 != 0,
             magazine,
@@ -35,6 +36,7 @@ impl Loaded {
             turned,
             set,
             flipped: is & 4 != 0,
+            aside: is & 16 != 0,
         })
     }
 }

@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_sim::character::Stat;
+use backup_sim::time::Time;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
@@ -13,7 +14,7 @@ use super::pages::{Outcome, Pages};
 use super::party::{self, Agree, Goes};
 use super::portrait::Portrait;
 use super::region::Region;
-use super::screens::{Mode, Screen, Tab, lounge, maps as places};
+use super::screens::{Act, Mode, Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
@@ -38,6 +39,7 @@ use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 use crate::trade::Deal;
+use crate::utils::now::Now;
 
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
@@ -61,6 +63,7 @@ pub fn new(
     stage: &Stage,
     path: &[Screen],
     seed: Option<u64>,
+    now: Now,
     locker: Locker,
     messages: bool,
 ) -> Result<Scene> {
@@ -83,6 +86,7 @@ pub fn new(
         Menu {
             stage: stage.clone(),
             seed,
+            now,
             pages,
             booth: booth.clone(),
             locker,
@@ -127,6 +131,8 @@ struct Menu {
     stage: Stage,
     /// For the levels of all raids, in place of one of its own for each.
     seed: Option<u64>,
+    /// What time it is in the game.
+    now: Now,
     pages: Pages,
     booth: Booth,
     locker: Locker,
@@ -263,6 +269,7 @@ impl Menu {
                         },
                         pack: Some(pack),
                         chance: ticket.chance,
+                        time: self.now.time(),
                         waves: Some(0),
                         ..Setup::default()
                     };
@@ -320,9 +327,11 @@ impl Menu {
                 }
                 self.hear(heard);
             }
+            Outcome::Range => self.go_to_range(),
+            Outcome::Refused => self.stage.deal_sound(Heard::Refusal.sound()),
             Outcome::Exit => self.stage.manager.close(),
-            // Only there is something to go back to in a raid's own menu.
-            Outcome::Resume | Outcome::Abandon => {}
+            // Only there is something to go back to in a raid's own menu, and on the range.
+            Outcome::Resume | Outcome::Abandon | Outcome::SetUp | Outcome::Round(_) => {}
         }
     }
 }
@@ -442,9 +451,6 @@ impl Menu {
         let stat = Stat::ALL.get(self.pages.selected()).copied();
         let character = self.stage.character();
         self.points.at(stat.filter(|_| is_character), &character);
-        let Locker {
-            stash, catalogue, ..
-        } = &mut self.locker;
         match self.pages.screen() {
             Screen::Lounge(_, map) => {
                 let stats = self.stage.character().stats();
@@ -466,7 +472,7 @@ impl Menu {
                 return Vec::new();
             }
             Screen::Stash => {
-                if self.drag.update(input, stash, catalogue, delta) {
+                if self.drag.go_on(input, &mut self.locker, delta) {
                     self.locker.save();
                     let online = self.stage.online();
                     online.moved(&self.locker, &self.stage.character());
@@ -498,7 +504,7 @@ impl Menu {
                 let view = self.view.as_mut();
                 let words =
                     view.map(|view| view.show(&self.locker, &self.drag, input.pointer, width));
-                if self.drag.inspected.is_some() {
+                if self.drag.covers_all() {
                     self.pages.say(vec!["Esc goes back".into()]);
                     return words.unwrap_or_default();
                 }
@@ -506,7 +512,13 @@ impl Menu {
                 let money = format!("{} {MONEY}", self.locker.money);
                 words.push(Words::plain(&money, MONEY_AT));
                 if let Some(view) = &mut self.view {
-                    view.show_details(&self.locker, &self.drag, input.width, &mut words);
+                    view.show_details(
+                        &self.locker,
+                        &self.drag,
+                        input.pointer,
+                        input.width,
+                        &mut words,
+                    );
                 }
                 return words;
             }
@@ -558,6 +570,22 @@ impl Menu {
             self.follow(outcome);
         }
     }
+    /// To the range, with a copy of everything that the player owns. Nothing is told to anybody, and
+    /// nothing of it is ever written.
+    fn go_to_range(&mut self) {
+        if !recipes::has_range(&self.locker.made) {
+            return self.stage.deal_sound(Heard::Refusal.sound());
+        }
+        self.stage.hush();
+        let setup = Setup::on_the_range(self.locker.to_try(), self.stage.looks());
+        match Loading::new(&self.stage, setup) {
+            Ok(range) => {
+                self.loading = Some((range, Pages::new(&[Screen::RangeLoading])));
+            }
+            Err(error) => self.stage.fail(error),
+        }
+    }
+
     /// Whom the player would go with now, and whether there is a connection to them.
     fn others(&self) -> Option<(Goes, bool)> {
         let known = self.stage.online().people()?.known();
@@ -648,6 +676,7 @@ impl Menu {
             friends,
             seed: begins.seed,
             chance: begins.chance,
+            time: Time::from_steps(begins.time),
             map: Some(maps::Id::of_number(map)),
             kit: Kit {
                 looks: self.stage.looks(),
@@ -829,6 +858,9 @@ impl SceneBehavior for Menu {
         }
         // A list at the pointer has it all to itself.
         let asked = self.drag.asks();
+        let is_open = recipes::has_range(&self.locker.made);
+        self.pages
+            .shut((!is_open).then_some((Act::Range, "Build it at the workbench")));
         let outcome = match asked {
             true if input.back => {
                 self.drag.close();
@@ -847,7 +879,7 @@ impl SceneBehavior for Menu {
         let figure = self.figure(width);
         words.extend(self.recipes(width));
         if let Some(region) = &mut self.region {
-            words.extend(region.show(&self.pages));
+            words.extend(region.show(&self.pages, self.now.time(), width));
         }
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {

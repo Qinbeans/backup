@@ -3,9 +3,13 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod eight_six;
+mod k_rifles;
 mod long_rifles;
 mod magazines;
+mod papers;
 mod places;
+mod quiet;
 mod rifles;
 mod rounds;
 mod scopes;
@@ -246,6 +250,16 @@ const THINGS: &[Thing] = &[
         grams: 4_000,
         color: [128, 40, 36],
         model: Some("items/venison"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:pickles",
+        name: "Jar of pickles",
+        short: "Jar",
+        grams: 2_300,
+        color: [88, 122, 40],
+        model: Some("items/pickles"),
         size: Size::new(2, 2),
         ..PLAIN
     },
@@ -748,6 +762,60 @@ const THINGS: &[Thing] = &[
         grams: 30,
         color: [60, 62, 60],
         model: Some("items/finger_stop"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:leaning_tower",
+        name: "Leaning tower",
+        short: "Lean",
+        grams: 75,
+        color: [51, 53, 47],
+        model: Some("items/leaning_tower"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:crooked_stub",
+        name: "Crooked stub",
+        short: "Stub",
+        grams: 55,
+        color: [106, 90, 74],
+        model: Some("items/crooked_stub"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:side_eye",
+        name: "Side eye",
+        short: "Side",
+        grams: 85,
+        color: [42, 43, 45],
+        model: Some("items/side_eye"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:eyeotek_g30",
+        name: "Eyeotek G30",
+        short: "G30",
+        grams: 320,
+        color: [48, 50, 52],
+        model: Some("items/eyeotek_g30"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:apollo_micro_d3x",
+        name: "Apollo Micro-D3X",
+        short: "D3X",
+        grams: 240,
+        color: [42, 43, 45],
+        model: Some("items/apollo_micro_d3x"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plan_b_irons",
+        name: "Plan B irons",
+        short: "PlnB",
+        grams: 80,
+        color: [42, 43, 45],
+        model: Some("items/plan_b_irons"),
         ..PLAIN
     },
     Thing {
@@ -1338,12 +1406,16 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         THINGS,
         rifles::THINGS,
         dna::THINGS,
+        eight_six::THINGS,
         long_rifles::THINGS,
+        k_rifles::THINGS,
         rounds::THINGS,
+        quiet::THINGS,
         shotguns::THINGS,
         tracers::THINGS,
         scopes::THINGS,
         versions::THINGS,
+        papers::THINGS,
     ];
     packs.into_iter().flatten()
 }
@@ -1858,7 +1930,7 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..=1000).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=1100).contains(&empty), "{kind}: {empty}");
         }
     }
 
@@ -1958,7 +2030,9 @@ mod tests {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         let mounts = format!("{mounts} spurr_mount");
-        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "huntx"] {
+        for gun in [
+            "mk4", "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
+        ] {
             assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         // On any barrel.
@@ -1980,11 +2054,19 @@ mod tests {
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 14,
-                "placeholder:mk4" | "placeholder:mk16" => 14,
-                "placeholder:hyna" | "placeholder:canis" => 14,
-                "placeholder:mk7" => 14,
-                "placeholder:huntx" => 13,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:hyna" | "placeholder:canis" => 16,
+                "placeholder:mk7" => 16,
+                "placeholder:huntx" => 15,
+                "placeholder:k47" => 16,
+                "placeholder:k74" => 15,
+                "placeholder:k74u" => 13,
+                "placeholder:k9" => 14,
+                "placeholder:shaft" | "placeholder:threadcutter" => 11,
+                "placeholder:thunderstorm" => 3,
+                "placeholder:jukebox" => 13,
+                "placeholder:xrc" => 14,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

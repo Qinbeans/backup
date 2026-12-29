@@ -4,12 +4,17 @@ use anyhow::{Context, Result};
 use backup_sim::player::Magazine;
 use backup_sim::utils::vec3::Vec3;
 
+use super::carry::{LEANING, PUSHED_AIMED, in_hand, swung, uneased};
+use super::clear;
 use super::motion::{self, Belongs};
 use crate::content::kit;
-use crate::content::models::{Piece, Shape};
-use crate::content::pack::{self, Dot, Jump, Shines, Weapon};
+use crate::content::models::{Piece, Placed, Shape};
+use crate::content::pack::{
+    self, CANTED, Dot, Jump, MAGNIFIER, Magnifier, Shines, Weapon, first_dot,
+};
 use crate::render::voxel::Model;
 pub use crate::render::voxel::VOXEL;
+use crate::utils::rotation::Rotation;
 
 pub struct Planned {
     pub name: String,
@@ -35,11 +40,40 @@ const BOLT_KNOB: &str = "bolt_knob";
 /// Voxels from the glass of a sight to where a hand sets it.
 const KNOB: f32 = 9.0;
 
+/// How far a gun is rolled over for its second sight, in degrees.
+pub const CANTED_BY: f32 = 45.0;
+/// The least from the eye to that one, in metres. It can be further back than the first one.
+const CANTED_AWAY: f32 = 0.16;
+
+/// How a gun is aimed with its second sight.
+pub struct Canted {
+    /// The light in its glass, if it has one.
+    pub dot: Option<Dot>,
+    /// Of the grip, while the gun is rolled over.
+    pub at_eye: Vec3,
+    /// Where one looks through it, from the grip.
+    pub aim: Vec3,
+}
+
+/// How far the eye is behind a magnifier, in metres.
+const RELIEF: f32 = 0.045;
+
+/// What enlarges the first sight.
+pub struct Magnified {
+    pub by: Magnifier,
+    /// Of the grip, while one looks through it.
+    pub at_eye: Vec3,
+    /// What a hand takes to swing it, with its piece.
+    pub body: (usize, Vec3),
+}
+
 pub struct Plan {
     pub shape: Shape,
     pub parts: Vec<Planned>,
     /// If it is aimed with a light in a glass.
     pub dot: Option<Dot>,
+    pub canted: Option<Canted>,
+    pub magnifier: Option<Magnified>,
     /// What can be switched on, each with the place it is at.
     pub shines: Vec<(String, Shines)>,
     /// How bright the flash of a shot is.
@@ -54,6 +88,8 @@ pub struct Plan {
     /// Of the grip.
     pub at_hip: Vec3,
     pub at_eye: Vec3,
+    /// How far it goes out of its way while its magnifier swings, and while it is rolled over.
+    pub on_the_way: [Vec3; 2],
     /// Its own middle, from the grip.
     pub middle: Vec3,
     /// What the other hand takes to load it, each with its piece and in metres from the grip:
@@ -161,7 +197,35 @@ impl Plan {
         let port = need("port")?[2];
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
         let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
-        let dot = items.values().find_map(|item| item.dot.as_ref());
+        let dot = first_dot(&items);
+        let at_eye = metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye);
+        let second = items.get(CANTED).zip(shape.point("aim_canted"));
+        let canted = second.map(|(item, aim)| {
+            let aim = metres(minus(aim, grip));
+            let Vec3 { x, y, .. } = Rotation::about(2, CANTED_BY).turn(aim);
+            Canted {
+                dot: item.dot.clone(),
+                at_eye: Vec3::new(-x, -y, at_eye.z.min(-CANTED_AWAY - aim.z)),
+                aim,
+            }
+        });
+        let magnifier = items.get(MAGNIFIER).and_then(|item| item.magnifier);
+        let end = shape.point("aim_magnifier");
+        let magnifier = magnifier.zip(end).map(|(by, end)| {
+            let behind = metres(minus(end, grip)).z;
+            let [x, y, z] = end;
+            Magnified {
+                by,
+                at_eye: Vec3 {
+                    z: at_eye.z.min(-RELIEF - behind),
+                    ..at_eye
+                },
+                body: (
+                    shape.piece_with("aim_magnifier").unwrap_or(0),
+                    metres(minus([x - KNOB, y, z - KNOB], grip)),
+                ),
+            }
+        });
         let knob = dot.map(|dot| {
             let [x, y, z] = aim;
             // A scope is turned by its end, and others have buttons at their side.
@@ -176,7 +240,9 @@ impl Plan {
                 let size = piece.model.size();
                 std::array::from_fn(|i| piece.at[i] as f32 + size[i] as f32 / 2.0)
             }),
-            dot: items.values().find_map(|item| item.dot.clone()),
+            dot: dot.cloned(),
+            canted,
+            magnifier,
             shines: shines.collect(),
             flash: changes.flash,
             throws_shells: weapon.throws_shells(),
@@ -184,7 +250,8 @@ impl Plan {
             eye: handling.eye,
             raise: handling.raise_ms as f32 * changes.raise_ms / 1000.0,
             at_hip: Vec3::new(right, up, back),
-            at_eye: metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye),
+            at_eye,
+            on_the_way: [Vec3::ZERO; 2],
             middle: metres(minus(middle, grip)),
             magazine,
             others: ends.collect(),
@@ -193,7 +260,91 @@ impl Plan {
             gate,
             parts,
             shape,
-        })
+        }
+        .kept_clear())
+    }
+
+    /// Held further ahead at the eye, if something of it would be too near there.
+    fn kept_clear(mut self) -> Self {
+        let outsides: Vec<_> = self.parts.iter().map(clear::outside).collect();
+        // Of a gun held like this: where its grip is, how far it is rolled over and how far its
+        // magnifier is aside.
+        type At = (Vec3, f32, f32);
+        let voxels = |(at_eye, over, aside): At| {
+            let held = Placed {
+                turn: Rotation::about(2, over),
+                by: at_eye,
+            };
+            let pieces = self.shape.pieces.iter();
+            let moved = pieces.map(|piece| match Shape::swings(&piece.name) {
+                true => swung(aside),
+                false => Placed::AT_REST,
+            });
+            let placed = self.shape.placed(&moved.collect::<Vec<_>>());
+            // The magazine is far below, and not always there.
+            let parts = self.parts.iter().zip(&outsides);
+            let parts = parts.filter(|(part, _)| part.belongs == Belongs::ToGun);
+            let held = |part: &Planned| in_hand(&self.shape, held, placed[part.piece]);
+            let parts = parts.map(|(part, cells)| (cells.as_slice(), held(part)));
+            parts.collect::<Vec<_>>()
+        };
+        // Halfway from one to the other, a corner can come nearer than at both ends.
+        let on_the_way = |ways: &[(At, At)]| {
+            let needed = clear::DETOURS.map(|way| {
+                let mut most = 0.0_f32;
+                for ((from, over, aside), (to, over_to, aside_to)) in ways {
+                    for part in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9] {
+                        let between = |from: f32, to: f32| from + (to - from) * part;
+                        let aside = uneased(between(*aside, *aside_to));
+                        let at = from.lerp(*to, part);
+                        let held = voxels((at, between(*over, *over_to), aside));
+                        let by = clear::further(&held, way, 0.0);
+                        most = most.max(by / clear::arc(part));
+                    }
+                }
+                way * most
+            });
+            let shortest = |a: &Vec3, b: &Vec3| a.length().total_cmp(&b.length());
+            needed.into_iter().min_by(shortest).unwrap_or(Vec3::ZERO)
+        };
+        // Half as much again, since it jumps up as well.
+        let thrown = self.jump.back * PUSHED_AIMED * 1.5;
+        let kept = |at: Vec3, over: f32, asides: &[f32]| {
+            // Just before it is up it still leans over.
+            const NEARLY: f32 = 0.94;
+            let leans = LEANING * clear::arc(NEARLY);
+            let nearly = self.at_hip.lerp(at, NEARLY);
+            let ways = asides.iter().flat_map(|aside| {
+                let held = [(at, over, *aside), (nearly, over + leans, *aside)];
+                held.into_iter().flat_map(voxels)
+            });
+            let ways: Vec<_> = ways.collect();
+            at + clear::AHEAD * clear::further(&ways, clear::AHEAD, thrown)
+        };
+        let first = kept(self.at_eye, 0.0, &[1.0]);
+        let magnified = self.magnifier.as_ref();
+        let magnified = magnified.map(|by| kept(by.at_eye, 0.0, &[0.0]));
+        let second = self.canted.as_ref();
+        let second = second.map(|by| kept(by.at_eye, CANTED_BY, &[0.0, 1.0]));
+        let aside = (first, 0.0, 1.0);
+        let up = magnified.map(|at| (at, 0.0, 0.0));
+        let swinging: Vec<_> = up.map(|up| (up, aside)).into_iter().collect();
+        let mut rolling = Vec::new();
+        if let Some(second) = second {
+            rolling.push((aside, (second, CANTED_BY, 1.0)));
+            rolling.extend(up.map(|up| (up, (second, CANTED_BY, 0.0))));
+        }
+        let ways = [on_the_way(&swinging), on_the_way(&rolling)];
+        self.on_the_way = ways;
+        self.eye += self.at_eye.z - first.z;
+        self.at_eye = first;
+        if let Some((by, at)) = self.magnifier.as_mut().zip(magnified) {
+            by.at_eye = at;
+        }
+        if let Some((by, at)) = self.canted.as_mut().zip(second) {
+            by.at_eye = at;
+        }
+        self
     }
 
     /// Where a hand takes this magazine, by its lower end, with the piece of the gun that it is.
@@ -330,9 +481,12 @@ fn minus(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+    use std::sync::Mutex;
+
     use backup_sim::stash::Mount;
 
-    use crate::content::pack::Npc;
+    use crate::content::pack::{self, Npc};
     use crate::content::placeholders;
 
     /// The corners of a gun whose grip is here.
@@ -348,7 +502,7 @@ pub mod tests {
     /// Every weapon there is as it comes, and with everything that can be fitted to it, one at
     /// a time but for what that goes on. The shotguns with a lot on them too.
     pub fn guns() -> Vec<kit::Gun> {
-        let (mut guns, mut tried) = (Vec::new(), std::collections::BTreeSet::new());
+        let (mut guns, mut tried) = (Vec::new(), BTreeSet::new());
         let catalogue = placeholders::catalogue().unwrap();
         for kind in placeholders::weapons() {
             let folder = placeholders::looks(kind).model.expect("a model");
@@ -373,8 +527,11 @@ pub mod tests {
         }
         assert!(guns.len() >= 8);
         // Those that others carry.
-        for npc in ["raider_a", "raider_b"] {
-            let npc = Npc::load(npc).unwrap();
+        let elite = ["giselle", "hyna", "mk4", "mk7", "saba"];
+        let elite = elite.map(|gun| format!("elite_raider_{gun}"));
+        let raiders = ["raider_a", "raider_b", "raider_f", "hunter_b"].map(str::to_owned);
+        for npc in raiders.into_iter().chain(elite) {
+            let npc = Npc::load(&npc).unwrap();
             guns.push(npc.gun().unwrap().expect("a gun"));
         }
         guns.extend(loaded_with_parts());
@@ -474,8 +631,11 @@ pub mod tests {
 
     /// Several at once: they are many, and what is done with each takes a while.
     pub fn each_gun(check: impl Fn(kit::Gun) + Sync) {
+        each_of(&guns(), check);
+    }
+
+    pub fn each_of(guns: &[kit::Gun], check: impl Fn(kit::Gun) + Sync) {
         const AT_ONCE: usize = 4;
-        let guns = guns();
         std::thread::scope(|scope| {
             for part in 0..AT_ONCE {
                 let own = guns.iter().skip(part).step_by(AT_ONCE).cloned();
@@ -556,6 +716,10 @@ pub mod tests {
         let half = (super::super::FIELD_OF_VIEW[1] / 2.0).to_radians().tan();
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
+            if plan.magnifier.is_some() {
+                // One looks through it as through a scope, and has a test of its own for the rest.
+                return;
+            }
             for corner in corners(&plan, plan.at_eye) {
                 let away = -corner.z;
                 // Twice as wide as high is wider than most screens.
@@ -572,7 +736,7 @@ pub mod tests {
     fn the_sights_are_in_line_with_the_eye() {
         each_gun(|gun| {
             let plan = Plan::new(&gun).unwrap();
-            if plan.dot.as_ref().is_some_and(Dot::is_scope) {
+            if plan.magnifier.is_some() || plan.dot.as_ref().is_some_and(Dot::is_scope) {
                 // The gun is gone once the eye is at that.
                 return;
             }
@@ -605,5 +769,228 @@ pub mod tests {
             let front = front.min_by(f32::total_cmp).expect("a front sight");
             assert!(front < -plan.eye - 0.1, "{gun:?}: {front}");
         });
+    }
+
+    /// A gun with the cover and the handguard that have rails, if it has a choice, and without a scope at its side, which does not go with such a cover.
+    fn with_rails(folder: &'static str) -> kit::Gun {
+        let places = Weapon::load(folder).unwrap().places;
+        let mut gun = kit::Gun::new(folder);
+        let cover = ["rail", "cover"][usize::from(places.contains_key("cover"))];
+        for place in [cover, "handguard"] {
+            let ids = places.get(place).into_iter().flatten();
+            if let Some(last) = ids.filter(|id| !id.ends_with("_scope")).last() {
+                let last = placeholders::folder(&pack::Item::folder(last).unwrap());
+                gun = gun.with(place, last.unwrap());
+            }
+        }
+        if places.contains_key(cover) {
+            gun.fitted.remove("scope");
+        }
+        gun
+    }
+
+    /// Every gun with each second sight that goes on it, beside each first one and with whatever
+    /// else can be on its rails.
+    pub fn with_second_sights() -> Vec<kit::Gun> {
+        let mut guns = Vec::new();
+        for kind in placeholders::weapons() {
+            let folder = placeholders::looks(kind).model.unwrap();
+            let places = Weapon::load(folder).unwrap().places;
+            let all = |place: &str| {
+                let ids = places.get(place).into_iter().flatten();
+                let models = ids.map(|id| pack::Item::folder(id).unwrap());
+                let models = models.map(|model| placeholders::folder(&model).unwrap());
+                models.collect::<Vec<_>>()
+            };
+            for second in all(CANTED) {
+                let mut gun = with_rails(folder).with(CANTED, second);
+                for place in ["left", "right", "under"] {
+                    if let Some(first) = all(place).first() {
+                        gun = gun.with(place, first);
+                    }
+                }
+                for handguard in all("handguard") {
+                    let mut gun = gun.clone().with("handguard", handguard);
+                    // Those without rails take no lights and no grips.
+                    if Shape::of_gun(&gun).is_err() {
+                        for place in ["left", "right", "under"] {
+                            gun.fitted.remove(place);
+                        }
+                    }
+                    guns.push(gun);
+                }
+                for sight in all("sight") {
+                    let gun = gun.clone().with("sight", sight);
+                    if Shape::load(sight).unwrap().point("scope").is_some() {
+                        let scopes = all("scope").into_iter();
+                        guns.extend(scopes.map(|scope| gun.clone().with("scope", scope)));
+                    }
+                    guns.push(gun);
+                }
+            }
+        }
+        assert!(guns.len() > 200, "{}", guns.len());
+        guns
+    }
+
+    /// Nothing goes through it, and nothing hides what one sees through it.
+    #[test]
+    fn a_second_sight_has_room_beside_everything_else() {
+        let wrong = Mutex::new(BTreeSet::new());
+        each_of(&with_second_sights(), |gun| {
+            let shape = Shape::of_gun(&gun).unwrap();
+            let second = gun.fitted[CANTED];
+            let is_it = |piece: &&Piece| piece.name.starts_with(second);
+            let own: Vec<_> = shape.pieces.iter().filter(is_it).collect();
+            let fronts = Shape::load(second).unwrap().pieces.len();
+            assert_eq!(own.len(), fronts, "{gun:?} has not all of it");
+            for piece in &shape.pieces {
+                if piece.name.starts_with(second) {
+                    continue;
+                }
+                for own in &own {
+                    let [wide, high, long] = own.model.size();
+                    let cells = (0..wide).flat_map(|x| {
+                        (0..high).flat_map(move |y| (0..long).map(move |z| [x, y, z]))
+                    });
+                    let both = cells.filter(|cell| {
+                        let other = std::array::from_fn(|i| cell[i] + own.at[i] - piece.at[i]);
+                        let size = piece.model.size();
+                        let inside = (0..3).all(|i| (0..size[i]).contains(&other[i]));
+                        inside && own.model.at(*cell).is_some() && piece.model.at(other).is_some()
+                    });
+                    let both = both.count();
+                    if both > 0 {
+                        wrong.lock().unwrap().insert(format!(
+                            "{} {}: {} in {both}",
+                            gun.folder, own.name, piece.name
+                        ));
+                    }
+                }
+            }
+            let plan = Plan::new(&gun).unwrap();
+            let aim = plan.canted.as_ref().unwrap().aim;
+            let over = Rotation::about(2, -CANTED_BY).turn(Vec3::new(0.0, 1.5, 0.0));
+            for part in &plan.parts {
+                let at = |i: usize, aim: f32, over: f32| {
+                    (aim / VOXEL + part.origin[i] + over).floor() as i32
+                };
+                let (x, y) = (at(0, aim.x, over.x), at(1, aim.y, over.y));
+                let [wide, high, long] = part.model.size();
+                let inside = (0..wide).contains(&x) && (0..high).contains(&y);
+                if inside && (0..long).any(|z| part.model.at([x, y, z]).is_some()) {
+                    wrong
+                        .lock()
+                        .unwrap()
+                        .insert(format!("{}: {} is in the way", gun.folder, part.name));
+                }
+            }
+        });
+        let wrong = wrong.into_inner().unwrap();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// Every gun with both magnifiers behind every sight that they go with, and with a second sight.
+    pub fn magnified() -> Vec<kit::Gun> {
+        let mut guns = Vec::new();
+        for kind in placeholders::weapons() {
+            let folder = placeholders::looks(kind).model.unwrap();
+            let places = Weapon::load(folder).unwrap().places;
+            if !places.contains_key(MAGNIFIER) {
+                continue;
+            }
+            let on = |place: &str| {
+                let first = places.get(place).and_then(|ids| ids.first())?;
+                placeholders::folder(&pack::Item::folder(first).unwrap())
+            };
+            for by in ["items/eyeotek_g30", "items/apollo_micro_d3x"] {
+                for sight in [
+                    "items/eyeotek_holo",
+                    "items/maelstrom_sparq",
+                    "items/maelstrom_hughie",
+                ] {
+                    let mut gun = with_rails(folder);
+                    gun = gun.with("sight", sight);
+                    gun = gun.with(MAGNIFIER, by).with(CANTED, "items/side_eye");
+                    for place in ["left", "right"] {
+                        if let Some(part) = on(place) {
+                            gun = gun.with(place, part);
+                        }
+                    }
+                    guns.push(gun);
+                }
+            }
+        }
+        assert_eq!(guns.len(), 17 * 6);
+        guns
+    }
+
+    /// Behind the sight, aside and on the way it goes through nothing, nothing is in the ring of the sight, and aside it is below what one looks along.
+    #[test]
+    fn a_magnifier_has_room_behind_the_sight_and_aside() {
+        let wrong = Mutex::new(BTreeSet::new());
+        each_of(&magnified(), |gun| {
+            let shape = Shape::of_gun(&gun).unwrap();
+            let by = gun.fitted[MAGNIFIER];
+            let (own, others): (Vec<_>, Vec<_>) =
+                shape.pieces.iter().partition(|p| p.name.starts_with(by));
+            assert_eq!(own.len(), 2, "{gun:?}");
+            let (aim, end) = (shape.point("aim").unwrap(), shape.point("aim_magnifier"));
+            let off = minus(aim, end.unwrap());
+            assert!(off[0].abs() < 1.0 && off[1].abs() < 1.1, "{gun:?}: {off:?}");
+            let hinge = shape.hinge().unwrap();
+            // What is ahead may be in the glass, but not where one aims.
+            for piece in others
+                .iter()
+                .filter(|piece| piece.name != gun.fitted["sight"])
+            {
+                let [x, y] = [0, 1].map(|i| (aim[i] - piece.at[i] as f32).floor() as i32);
+                let long = piece.model.size()[2];
+                let mut near = (-3..=3).flat_map(|a| (-3..=3).map(move |b| (x + a, y + b)));
+                if near.any(|(x, y)| (0..long).any(|z| piece.model.at([x, y, z]).is_some())) {
+                    let what = format!("{gun:?}: {} is in the ring", piece.name);
+                    wrong.lock().unwrap().insert(what);
+                }
+            }
+            for piece in own {
+                let [wide, high, long] = piece.model.size();
+                let cells = (0..wide)
+                    .flat_map(|x| (0..high).flat_map(move |y| (0..long).map(move |z| [x, y, z])));
+                let cells = cells.filter(|cell| piece.model.at(*cell).is_some());
+                let middle = |cell: [i32; 3]| {
+                    let [x, y, z] = std::array::from_fn(|i| (cell[i] + piece.at[i]) as f32 + 0.5);
+                    Vec3::new(x, y, z)
+                };
+                let cells: Vec<_> = cells.map(middle).collect();
+                for aside in (0..=20).map(|part| part as f32 / 20.0) {
+                    if aside > 0.0 && !Shape::swings(&piece.name) {
+                        continue;
+                    }
+                    let turn = super::super::swung(aside).turn;
+                    for cell in &cells {
+                        let at = turn.turn(*cell - hinge) + hinge;
+                        if aside == 1.0 && at.y > aim[1] {
+                            wrong
+                                .lock()
+                                .unwrap()
+                                .insert(format!("{gun:?}: in the view"));
+                        }
+                        let at = [at.x, at.y, at.z].map(|n| n.floor() as i32);
+                        for other in &others {
+                            let inside = std::array::from_fn(|i| at[i] - other.at[i]);
+                            let size = other.model.size();
+                            if (0..3).all(|i| (0..size[i]).contains(&inside[i]))
+                                && other.model.at(inside).is_some()
+                            {
+                                let what = format!("{} {by} {aside}: {}", gun.folder, other.name);
+                                wrong.lock().unwrap().insert(what);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        let wrong = wrong.into_inner().unwrap();
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

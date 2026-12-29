@@ -119,6 +119,20 @@ impl Whom {
 }
 
 impl Enemy {
+    /// A shell that burst there hits somebody else as hard as this.
+    pub(super) fn blasts(&self, who: usize, other: &Self, burst: Vec3, damage: u16) -> Struck {
+        let parts = || other.kind.boxes.iter();
+        let torso = parts().find(|part| part.limb == Limb::Torso);
+        let part = torso.or_else(|| parts().next()).copied();
+        Struck {
+            part: Part::Enemy(who, part.unwrap_or(HitBox::new(Limb::Torso, burst, burst))),
+            direction: (other.middle() - burst).normalized(),
+            at: other.middle(),
+            damage,
+            penetration: self.kind.attack.penetration,
+        }
+    }
+
     /// Hit the middle of a friend, whatever is in between.
     pub(super) fn strikes(&self, who: usize, friend: &Self) -> Option<Struck> {
         let direction = (friend.middle() - self.nozzle()).normalized();
