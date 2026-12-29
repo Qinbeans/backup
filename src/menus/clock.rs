@@ -2,7 +2,7 @@
 //! until that changes.
 
 use backup_sim::STEP_RATE;
-use backup_sim::time::Time;
+use backup_sim::time::{self, Time};
 use beam::Color;
 
 use super::boxes::{Area, Boxes};
@@ -29,7 +29,11 @@ const LIGHT: (u32, u32) = (5, 45);
 
 /// Whether it is night, and in how many minutes of the player's own time that is over.
 fn left(now: Time) -> (bool, u32) {
-    let until = |(hours, minutes)| now.until(Time::of_clock(hours, minutes));
+    // When it changes right now, the next time is a day away.
+    let until = |(hours, minutes)| match now.until(Time::of_clock(hours, minutes)) {
+        0 => time::DAY,
+        steps => steps,
+    };
     let (dark, light) = (until(DARK), until(LIGHT));
     let minutes = |steps: u32| steps.div_ceil(STEP_RATE * 60);
     match light < dark {

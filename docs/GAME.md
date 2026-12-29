@@ -839,7 +839,7 @@ Moor has in width, it has in height. The places are proposals.
 - **Between the ways there are ledges and rock faces** of up to 7 metres. The ways are of gravel, and lead everywhere without a climb.
 - **Falling hurts,** everywhere in the game: up to 2.8 metres nothing happens, 5 metres take half of both legs, 9 metres break
   them, and nobody lives through 12. Enemies stop at an edge, also when they are pushed,
-  unless no way at all leads to where they stand.
+  unless no way at all leads to where they stand and it is no deeper than 3.5 metres.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
   clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
 - **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
