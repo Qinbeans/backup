@@ -118,6 +118,9 @@ pub(crate) struct Blow {
     pub how: Harm,
 }
 
+/// So many blocks one gets down from a rock at once, if there is no other way.
+const DROPS: i32 = 7;
+
 /// Whether somebody who goes from one place to another would fall there, and stands before that.
 pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
     body.ground(level, to).is_none() && body.ground(level, from).is_some()
@@ -573,9 +576,12 @@ impl Enemy {
         // Down a slope the way can lead past a corner that is too deep. Along an edge it goes on.
         let mut ways = [&[0, 2][..], &[0], &[2]].into_iter().map(along);
         // Whoever has come to a rock that no way leads to has to get down from it.
-        let is_cut_off = || around.paths.stands(before, BLOCK_SIZE * 2.0).is_none();
-        let there =
-            ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || is_cut_off());
+        let drops = |to: Vec3| {
+            let mut down = (1..=DROPS).map(|n| to - Vec3::new(0.0, n as f32 * BLOCK_SIZE, 0.0));
+            down.any(|at| body.is_held(around.level, at))
+                && around.paths.stands(before, BLOCK_SIZE * 2.0).is_none()
+        };
+        let there = ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || drops(*to));
         self.position = there.unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;

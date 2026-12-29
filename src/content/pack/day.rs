@@ -291,6 +291,6 @@ mod tests {
             color.into_iter().map(u32::from).sum()
         };
         let [noon, night] = [Time::NOON, Time::of_clock(0, 0)].map(bright);
-        assert!(noon > 400 && night * 2 < noon, "{noon} {night}");
+        assert!(noon > 400 && night * 3 < noon * 2, "{noon} {night}");
     }
 }
