@@ -817,7 +817,7 @@ corner says so.
 
 These are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`. The real makers' names never appear in the game: where one
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`, `jukebox`, `xrc`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many

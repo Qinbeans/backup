@@ -8,6 +8,7 @@ import soundfile as sf
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
+from eight_six import SOUNDS as EIGHT_SIX
 from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
@@ -35,7 +36,7 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG).items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | EIGHT_SIX).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])
