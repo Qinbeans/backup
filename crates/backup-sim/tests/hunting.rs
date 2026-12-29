@@ -374,7 +374,7 @@ fn nobody_hides_in_the_dark_from_night_vision() {
     let mut who = kind(Role::Sniper);
     who.sees_in_dark = true;
     let [night, noon] = [Time::of_clock(0, 0), Time::NOON]
-        .map(|time| one_notices(who.clone(), land(), time, 200.0, false));
+        .map(|time| one_notices(who, land(), time, 200.0, false));
     assert!(night.is_some());
     assert_eq!(night, noon);
 }
