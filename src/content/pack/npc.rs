@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::item::{ByLimb, LIMBS, Level, Region};
-use super::{Item, Protection, file};
+use super::{Item, Protection, extends, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
 use crate::content::models::Shape;
@@ -335,7 +335,9 @@ impl Npc {
     /// From `npcs/<id>.json` in the core pack.
     pub fn load(id: &str) -> Result<Self> {
         let path = paths::core_pack()?.join(format!("npcs/{id}.json"));
-        let mut npc: Self = file::json(&path)?;
+        let read = Value::Object(extends::read("npc", id)?);
+        let npc = serde_json::from_value::<Self>(read);
+        let mut npc = npc.with_context(|| format!("{} is broken", path.display()))?;
         if let Some(held) = &mut npc.equipped {
             held.part.get_or_insert_with(|| HELD.into());
         }

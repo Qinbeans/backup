@@ -9,7 +9,17 @@ use crate::config::paths;
 /// No file builds on more others than this, so that a circle of them is noticed.
 const DEEPEST: usize = 8;
 
-/// Read `<kind>s/<name>/<kind>.json` together with everything it builds on.
+/// Where one is: `<kind>s/<name>/<kind>.json`. An npc is `npcs/<name>.json`, and what several of them
+/// build on is in the folder of their model, `npcs/<name>/<name>.json`.
+fn place(kind: &str, name: &str, is_base: bool) -> String {
+    match (kind, is_base) {
+        ("npc", false) => format!("npcs/{name}.json"),
+        ("npc", true) => format!("npcs/{name}/{name}.json"),
+        _ => format!("{kind}s/{name}/{kind}.json"),
+    }
+}
+
+/// Read one together with everything it builds on.
 pub fn read(kind: &str, name: &str) -> Result<Map<String, Value>> {
     let mut read = load(kind, name)?;
     ensure!(
@@ -20,11 +30,10 @@ pub fn read(kind: &str, name: &str) -> Result<Map<String, Value>> {
 }
 
 fn load(kind: &str, name: &str) -> Result<Map<String, Value>> {
-    let folder = paths::core_pack()?.join(format!("{kind}s"));
-    let one = |name: &str| -> Result<Map<String, Value>> {
-        file::json(&folder.join(name).join(format!("{kind}.json")))
-    };
-    together(one(name)?, &one).with_context(|| format!("{name} cannot be read"))
+    let core = paths::core_pack()?;
+    let one = |name: &str, is_base| file::json(&core.join(place(kind, name, is_base)));
+    together(one(name, false)?, &|name| one(name, true))
+        .with_context(|| format!("{name} cannot be read"))
 }
 
 /// `one` reads a single file by its name.
@@ -98,5 +107,6 @@ mod tests {
             assert!(error.to_string().contains(named), "{error}");
         }
         assert!(read("weapon", "shotgun_base").is_err(), "it is no gun");
+        assert!(read("npc", "elite_raider").is_err(), "it is nobody");
     }
 }

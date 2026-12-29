@@ -4,6 +4,7 @@
 
 mod ammo;
 mod container;
+mod elite;
 mod extends;
 pub mod file;
 mod item;
@@ -22,6 +23,7 @@ use crate::config::paths;
 
 pub use ammo::{Ammo, calibre_name};
 pub use container::Container;
+pub use elite::{Elite, Type as EliteType};
 pub use item::{
     Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
     Protection, Region, SIDES, Set, Shine, Shines,

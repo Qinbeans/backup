@@ -27,8 +27,8 @@ pub enum Role {
     Sniper,
     /// Roams, follows tracks and sounds, and comes from the side.
     Hunter,
-    /// Comes from the side as well, and after a few shots gets behind something. There is only one
-    /// of them, and nobody takes their place.
+    /// Comes from the side as well, and after a few shots gets behind something. Nobody takes
+    /// their place.
     Elite,
 }
 

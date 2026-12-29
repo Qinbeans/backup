@@ -130,7 +130,7 @@ impl Raid {
         let last = first + self.waves[number].who.len();
         let players = self.whom_for(first).into_iter().map(|(_, at)| at);
         let players: Vec<Vec3> = players.collect();
-        let enemies = &mut self.state.enemies;
+        let enemies = &self.state.enemies;
         let away = |enemy: &Enemy| nearest(&players, enemy.position);
         let alive = |enemy: &&Enemy| !enemy.is_dead();
         let mut there = enemies[..last].iter().flatten().filter(alive).count();
@@ -148,7 +148,7 @@ impl Raid {
             let Some((i, _)) = lost.max_by(|(_, a), (_, b)| a.total_cmp(b)) else {
                 return;
             };
-            enemies[i] = None;
+            self.state.enemies[i] = None;
             there -= 1;
         }
         // First those who have not been there, and then the places of the dead.
@@ -161,8 +161,10 @@ impl Raid {
                 && (far > LEFT_ALONE && since >= LIES
                     || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
         };
-        let own = || (first..last).zip(&enemies[first..last]);
-        let new = own().find(|(_, one)| one.is_none()).map(|(i, _)| i);
+        let own = || (first..last).zip(&self.state.enemies[first..last]);
+        let comes = |i: usize| !self.waits(&self.waves[number].who[i - first]);
+        let new = own().find(|(i, one)| one.is_none() && comes(*i));
+        let new = new.map(|(i, _)| i);
         let oldest = || {
             let dead = own().filter_map(|(i, one)| Some((i, one.as_ref()?)));
             let dead = dead.filter(|(_, one)| has_room(one));

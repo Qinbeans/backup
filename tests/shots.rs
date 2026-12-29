@@ -48,7 +48,7 @@ fn how_many_kill_an_enemy() {
         "bandit_a",
         "raider_a",
         "raider_c",
-        "elite_raider",
+        "elite_raider_mk7",
         "worker_a",
         "crawler",
         "welder",

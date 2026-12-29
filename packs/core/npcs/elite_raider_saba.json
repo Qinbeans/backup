@@ -1,0 +1,37 @@
+{
+  "extends": "core:elite_raider",
+  "_": "The shortest reach: slugs, and everybody hears them.",
+  "id": "elite_raider_saba",
+  "equipped": {
+    "item": "core:saba",
+    "fitted": {
+      "rail": "core:hind_leg_rail",
+      "sight": "core:maelstrom_hughie",
+      "barrel": "core:saba_pipe",
+      "muzzle": "core:saba_brake",
+      "handguard": "core:saba_rail_guard",
+      "stock": "core:strikefarce_stock",
+      "grip": "core:hoagie_grip_saba"
+    }
+  },
+  "shown": ["scarf_orange"],
+  "inventory": [
+    {"item": "core:saba_magazine_slug", "loot": 100},
+    {"item": "core:saba_magazine_slug", "loot": 25},
+    {"item": "core:slug", "loot": 30, "count": [3, 8]},
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:bandage", "loot": 60}
+  ],
+  "moves": {"hunts": 3.4},
+  "attack": {
+    "reach": 18,
+    "wind_up_ms": 2000,
+    "recover_ms": 1400,
+    "damage": 34,
+    "penetration": 26,
+    "hits": 55,
+    "shots": 2,
+    "between_ms": 480
+  },
+  "hunts": {"leaves_after": 4}
+}

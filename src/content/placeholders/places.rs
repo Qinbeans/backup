@@ -232,6 +232,8 @@ mod tests {
             }
             guns += 1;
             let mut parts = comes_with(kind).unwrap();
+            // It is one that suits the parts, as on a body.
+            parts.remove(MAGAZINE);
             for (place, on) in &thing.fitted {
                 parts.insert(place.clone(), super::super::kind(on).unwrap());
             }

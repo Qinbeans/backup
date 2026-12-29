@@ -574,9 +574,11 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The NovaCain and the Giselle are only sold.
-- **An elite raider** comes in one of three raids, and never twice: in one of the waves 5 to 8 of the Forest, the Dam and
-  the Moor, or 8 to 10 of the Factory, in the place of another raider. Numbers are under `elite` in `packs/core/raids`.
+  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
+- **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
+  in the tenth. On the Factory they begin with the fifth. On the Moor it is the time that counts, and they begin after ten
+  minutes. Late in a raid a second one may come, but not before the first is dead. All look the same but for the scarf and the gun,
+  which can always be taken: an Mk4, a Giselle, a Saba, a HYNA, or very seldom an Mk7. Numbers are under `elite` in `packs/core/raids`.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -594,7 +596,7 @@ All of them are people, or were. Each is told apart by its outline and by what o
 | --- | --- | --- |
 | **Bandit** | A wrench, or a G9 | Any gun |
 | **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
-| **Elite raider** | Black, with a white scarf and white bands around the arms, both with red stripes, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. A silenced Mk7 with hybrid rounds and a scope, the best armour there is. Comes from the side, fires three at a time, and after six is behind something, loads, and comes from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
+| **Elite raider** | Black, with a scarf that says which gun it is, and white bands with a red stripe around the arms, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. The best armour there is, and one of five guns with the best parts and rounds for it. **Mk7** (white, with red stripes): silenced, with a scope, from up to 60 m, three hybrid rounds at a time. **Mk4** (blue): silenced, with a smaller scope, from 45 m, four fast ones. **HYNA** (green): silenced, from 36 m, two heavy ones. **Giselle** (yellow): silenced, runs, and shoots from 28 m. **Saba** (orange): loud, runs, two slugs from 18 m. All come from the side, are behind something after a few shots, load, and come from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
 | **Worker** | A grey-blue overall, bent and slow. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
 | **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
