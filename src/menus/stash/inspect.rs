@@ -108,7 +108,7 @@ pub struct Closeup {
 }
 
 /// How large a voxel is, so that a model of this size has room.
-fn voxel(size: [i32; 3]) -> f32 {
+pub fn voxel(size: [i32; 3]) -> f32 {
     let [right, up, back] = size.map(|n| n as f32 / 2.0);
     (ROOM[0] / right.hypot(back)).min(ROOM[1] / up)
 }
@@ -175,6 +175,28 @@ impl Closeup {
             parts: made.len(),
         });
         Ok(())
+    }
+
+    /// Only the model, in this area and with boxes of somebody else. Returns its name.
+    pub fn show_in(
+        &mut self,
+        locker: &Locker,
+        id: Id,
+        turning: &Turning,
+        room: Area,
+        width: f32,
+    ) -> String {
+        self.clear();
+        if let Err(error) = self.look_up(locker, id) {
+            let error = format!("{error:#}");
+            tracing::warn!(event = events::DETAILS_MISSING, error);
+        }
+        let Some(seen) = &self.seen else {
+            return Default::default();
+        };
+        turning.aim(&self.camera, &self.shader, room, width);
+        self.camera.set_active(seen.parts > 0);
+        seen.name.clone()
     }
 
     /// Returns the words that go with it.

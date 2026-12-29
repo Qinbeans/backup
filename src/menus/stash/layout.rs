@@ -101,29 +101,12 @@ pub fn slot(slot: Slot) -> (Area, &'static str) {
     (area, name)
 }
 
-/// Where the name of the selected gun is, and under it its places in three columns, of so
-/// many each. Only the first of them fits on the narrowest screen.
+/// Where the name of the selected carrier is, and under it the places of its plates.
 pub const SELECTED: (f32, f32) = (252.0, 129.0);
-const MOUNTS: u8 = 6;
-pub const MOST_MOUNTS: usize = 3 * MOUNTS as usize;
+pub const MOST_PLATES: usize = SIDES.len();
 /// What there is room for on the screen.
 pub const LARGEST_PACK: Size = Size::new(5, 6);
 pub const LARGEST_POCKETS: Size = Size::new(3, 2);
-const MOUNT: (f32, f32) = (61.0, 15.0);
-/// How far the places may go on a screen of 16 by 9.
-const LAST: f32 = 424.0;
-
-/// One of the places on the selected gun.
-pub fn mount(at: u8) -> Area {
-    let x = SELECTED.0 + f32::from(at / MOUNTS) * MOUNT.0;
-    Area {
-        x,
-        y: SELECTED.1 + 13.0 + f32::from(at % MOUNTS) * MOUNT.1,
-        // As wide as the longest name, which is "Handguard". The third column has short ones.
-        wide: (MOUNT.0 - 3.0).min(LAST - x),
-        high: TILE,
-    }
-}
 
 /// The place of a plate in what carries it, as large as the plate. Its name is over it, and the
 /// front is on the left.
@@ -137,22 +120,13 @@ pub fn plate(at: u8) -> Area {
     }
 }
 
-/// The place with this name and number on the selected thing.
-pub fn place_on(name: &str, at: u8) -> Area {
-    if SIDES.contains(&name) {
-        plate(at)
-    } else {
-        mount(at)
-    }
-}
-
 /// Where the small name of an area is.
 pub fn name_over(area: Area) -> (f32, f32) {
     (area.x, area.y - letters::HIGH - 2.0)
 }
 
-/// What a thing would cover on the screen at a place, as far as it is seen. What is fitted to another is only seen
-/// by itself if that one is selected.
+/// What a thing would cover on the screen at a place, as far as it is seen. Of what is on others
+/// only plates are seen, if what carries them is selected.
 pub fn area(
     id: Id,
     place: Place,
@@ -187,10 +161,8 @@ pub fn whole(
         Place::Worn(place) => slot(place).0,
         // What can be worn down and is on something is a plate.
         Place::Fitted { to, at } if seen.selected == Some(to) => {
-            match catalogue.lasts(&stash.get(id)?.item) {
-                Some(_) => plate(at),
-                None => mount(at),
-            }
+            catalogue.lasts(&stash.get(id)?.item)?;
+            plate(at)
         }
         Place::Fitted { .. } => return None,
         Place::Tiles {
@@ -261,13 +233,11 @@ mod tests {
     use crate::config::constants::PICTURE_HEIGHT;
 
     #[test]
-    fn all_places_of_a_gun_are_on_the_screen() {
-        for at in 0..MOST_MOUNTS as u8 {
-            let area = mount(at);
-            // On one of 16 by 9.
-            assert!(area.x + area.wide < PICTURE_HEIGHT as f32 * 16.0 / 9.0);
+    fn all_plates_are_on_the_screen() {
+        for at in 0..MOST_PLATES as u8 {
+            let area = plate(at);
+            assert!(area.x + area.wide < 320.0);
             assert!(area.y + area.high < PICTURE_HEIGHT as f32);
-            assert!(area.wide > 40.0);
         }
     }
 }
