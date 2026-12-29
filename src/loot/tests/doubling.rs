@@ -496,9 +496,25 @@ fn a_round_that_is_asked_for_twice_comes_out_once() {
         (11, Ask::Open(None)),
         (12, Ask::Do(Deed::Clear(gun))),
         (13, Ask::Do(Deed::Unload { id: gun, most: 1 })),
-        (14, Ask::Do(Deed::Chamber { kind: kind("slug"), gun })),
+        (
+            14,
+            Ask::Do(Deed::Chamber {
+                kind: kind("slug"),
+                gun,
+            }),
+        ),
     ];
-    let shells = |world: &World| world.store.pack(0).unwrap().stash.get(gun).unwrap().item.count;
+    let shells = |world: &World| {
+        world
+            .store
+            .pack(0)
+            .unwrap()
+            .stash
+            .get(gun)
+            .unwrap()
+            .item
+            .count
+    };
     let first = shells(&world);
     for many in [2, 3, 3, 4, 4] {
         let answers = world.store.hear(0, &asks[..many], &mut world.raid);

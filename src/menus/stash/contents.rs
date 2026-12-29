@@ -32,7 +32,11 @@ fn goes_on(layers: &Layers) -> bool {
     let whole = layers.get(1..layers.len().saturating_sub(1));
     let whole = whole.unwrap_or_default();
     (2..ROWS).any(|each| {
-        whole.len() > each && whole.iter().zip(&whole[each..]).all(|(one, next)| one == next)
+        whole.len() > each
+            && whole
+                .iter()
+                .zip(&whole[each..])
+                .all(|(one, next)| one == next)
     })
 }
 

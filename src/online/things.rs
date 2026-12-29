@@ -169,7 +169,9 @@ impl Contents {
                     let parts = on.values().map(|part| part.kind.as_str());
                     let holds = [kind.as_str()].into_iter().chain(parts);
                     // One that is not known holds nothing.
-                    let holds = holds.map(|kind| placeholders::shells(kind).unwrap_or(0)).sum();
+                    let holds = holds
+                        .map(|kind| placeholders::shells(kind).unwrap_or(0))
+                        .sum();
                     let usual = placeholders::usual_shell(kind).filter(|_| holds > 0);
                     all.add_with(kind, 0, &[]);
                     usual.into_iter().for_each(|usual| all.add(usual, holds));
@@ -198,7 +200,14 @@ impl Contents {
     /// One more thing with these rounds in it, if they are not all what its kind says.
     fn add_with(&mut self, kind: &str, count: u16, rounds: &[(String, u16)]) {
         let is_gun = placeholders::is_gun(kind);
-        self.add(kind, if is_gun || !rounds.is_empty() { 0 } else { count });
+        self.add(
+            kind,
+            if is_gun || !rounds.is_empty() {
+                0
+            } else {
+                count
+            },
+        );
         for (round, many) in rounds {
             self.add(round, *many);
         }
@@ -260,7 +269,13 @@ pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -
         let id = stash.add(item, place, catalogue);
         let id = id.map_err(|why| anyhow!("{kind} cannot be at {place:?}: {why:?}"))?;
         fit(&mut stash, id, &thing.on, catalogue)?;
-        fill_gun(&mut stash, id, thing.rounds.clone(), thing.chamber.clone(), catalogue);
+        fill_gun(
+            &mut stash,
+            id,
+            thing.rounds.clone(),
+            thing.chamber.clone(),
+            catalogue,
+        );
         let there = stash.get(id).map(|packed| &packed.item.chamber);
         ensure!(there == Some(&thing.chamber), "{kind} does not fire that");
         ensure!(

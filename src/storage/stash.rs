@@ -765,7 +765,10 @@ pub fn magazine(item: &Item) -> Result<Option<Magazine>> {
 fn numbers(layers: &[(String, u16)]) -> Result<Vec<u8>> {
     let mut all = Vec::new();
     for (kind, many) in layers {
-        all.extend(std::iter::repeat_n(placeholders::round(kind)?, usize::from(*many)));
+        all.extend(std::iter::repeat_n(
+            placeholders::round(kind)?,
+            usize::from(*many),
+        ));
     }
     Ok(all)
 }
@@ -784,7 +787,12 @@ pub(crate) fn fill_gun(
     };
     if let Some(holds) = stash.tube(gun, catalogue) {
         let usual = catalogue.kind(&item).and_then(|kind| kind.fed_by.first());
-        let full = || usual.map(|usual| (usual.clone(), holds)).into_iter().collect();
+        let full = || {
+            usual
+                .map(|usual| (usual.clone(), holds))
+                .into_iter()
+                .collect()
+        };
         load(&mut item, rounds.unwrap_or_else(full), catalogue);
     }
     if let Some(loaded) = catalogue.chambered(&item, chamber) {
@@ -1549,7 +1557,10 @@ pub(super) mod tests {
         }
         let (_, item) = of(&again, "placeholder:g9_magazine_subsonic");
         let layers = [("placeholder:9mm_subsonic", 7), ("placeholder:9mm", 2)];
-        assert_eq!(item.layers, layers.map(|(kind, many)| (kind.to_owned(), many)));
+        assert_eq!(
+            item.layers,
+            layers.map(|(kind, many)| (kind.to_owned(), many))
+        );
         fs::remove_dir_all(folder).unwrap();
     }
 

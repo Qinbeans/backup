@@ -359,7 +359,15 @@ fn a_tube_and_a_chamber_are_emptied_and_filled_by_hand() {
             most,
         })
     };
-    world.ask(0, [Ask::Open(None), load("00_buck", 2), load("slug", 1), Ask::Close]);
+    world.ask(
+        0,
+        [
+            Ask::Open(None),
+            load("00_buck", 2),
+            load("slug", 1),
+            Ask::Close,
+        ],
+    );
     let magazine = loaded(&world, 0).magazine.unwrap();
     assert_eq!(magazine.rounds, 3);
     assert_eq!(magazine.top(), ready, "the last in is the first out");
@@ -381,7 +389,10 @@ fn one_more_goes_into_the_chamber_of_a_full_gun() {
         to: magazine,
         most: u16::MAX,
     };
-    world.ask(0, [Ask::Open(None), done(load("9mm_hollow_point")), Ask::Close]);
+    world.ask(
+        0,
+        [Ask::Open(None), done(load("9mm_hollow_point")), Ask::Close],
+    );
     let holds = u16::from(loaded(&world, 0).magazine.unwrap().holds);
     assert_eq!(rounds(&world), holds + 1);
     assert!(rounds(&world) > first);
@@ -389,7 +400,15 @@ fn one_more_goes_into_the_chamber_of_a_full_gun() {
         kind: kind("9mm_hollow_point"),
         gun,
     };
-    world.ask(0, [Ask::Open(None), done(Deed::Clear(gun)), done(other), Ask::Close]);
+    world.ask(
+        0,
+        [
+            Ask::Open(None),
+            done(Deed::Clear(gun)),
+            done(other),
+            Ask::Close,
+        ],
+    );
     assert_eq!(rounds(&world), holds + 1);
     assert_eq!(world.whole(), before);
 }

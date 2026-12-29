@@ -154,9 +154,8 @@ impl Pile {
                 let chance = chance ^ u64::from(self.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
                 // Spare ones are loaded like the one in the gun.
-                let same = |other: &&&Carried| {
-                    other.item == thing.item && !other.pattern.is_empty()
-                };
+                let same =
+                    |other: &&&Carried| other.item == thing.item && !other.pattern.is_empty();
                 let own = Some(thing).filter(|own| !own.pattern.is_empty());
                 let own = own.or(all.iter().find(same).copied());
                 item = mixed(item, own.map_or(&[], |own| &own.pattern), catalogue)?;

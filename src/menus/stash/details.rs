@@ -132,11 +132,19 @@ impl Details {
                     let count = packed.item.count;
                     let layers = locker.catalogue.layers(&packed.item);
                     // The one that comes next is what it does.
-                    let next = layers.last().and_then(|(kind, _)| match placeholders::loads(kind) {
-                        Some(Loads::Rounds(next)) => Some(next),
-                        _ => None,
-                    });
-                    in_magazine(&Magazine::load(magazine)?, next.unwrap_or(round), &layers, count)?
+                    let next =
+                        layers
+                            .last()
+                            .and_then(|(kind, _)| match placeholders::loads(kind) {
+                                Some(Loads::Rounds(next)) => Some(next),
+                                _ => None,
+                            });
+                    in_magazine(
+                        &Magazine::load(magazine)?,
+                        next.unwrap_or(round),
+                        &layers,
+                        count,
+                    )?
                 }
                 Some(Loads::Rounds(round)) => {
                     let ammo = Ammo::load(round)?;
@@ -403,12 +411,7 @@ fn shape_of_round(ammo: &Ammo) -> Shape {
     }
 }
 
-fn in_magazine(
-    magazine: &Magazine,
-    round: &str,
-    layers: &Layers,
-    count: u16,
-) -> Result<Details> {
+fn in_magazine(magazine: &Magazine, round: &str, layers: &Layers, count: u16) -> Result<Details> {
     let ammo = Ammo::load(round)?;
     let mut numbers = vec![number("Rounds", format!("{count} of {}", magazine.holds))];
     let Handled {
@@ -423,7 +426,11 @@ fn in_magazine(
     let is_loaded = count > 0;
     if is_loaded {
         if layers.len() > 1 {
-            numbers.extend(contents::rows(layers).into_iter().map(|(what, value)| number(what, value)));
+            numbers.extend(
+                contents::rows(layers)
+                    .into_iter()
+                    .map(|(what, value)| number(what, value)),
+            );
         }
         // Of the next one only what it does, or there would be no room for all.
         let told = if layers.len() > 1 { 3 } else { usize::MAX };

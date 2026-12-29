@@ -115,7 +115,12 @@ mod tests {
         assert_eq!(work.update(IN / 2.0), None);
         let mut went = Vec::new();
         while went.len() < 6 {
-            if let Some(Deed::Load { kind, to: 7, most: 1 }) = work.update(IN / 2.0) {
+            if let Some(Deed::Load {
+                kind,
+                to: 7,
+                most: 1,
+            }) = work.update(IN / 2.0)
+            {
                 went.push(kind);
             }
         }

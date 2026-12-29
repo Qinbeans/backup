@@ -590,7 +590,10 @@ impl Npc {
         let holds = own.map_or(gun.magazine.holds, |(_, holds)| holds);
         let from = own.map(|(thing, _)| thing).or(self.equipped.as_ref());
         let rounds = from.map_or(&[][..], |thing| &thing.pattern);
-        ensure!(rounds.len() <= PATTERN, "pattern: more than {PATTERN} rounds");
+        ensure!(
+            rounds.len() <= PATTERN,
+            "pattern: more than {PATTERN} rounds"
+        );
         let mut pattern = [None; PATTERN];
         let does = |round: &Round| f32::from(round.damage) * f32::from(round.pellets);
         for (load, id) in pattern.iter_mut().zip(rounds) {
@@ -911,13 +914,22 @@ mod tests {
         };
         let hunter = attack("hunter");
         let loads: Vec<_> = hunter.pattern.iter().flatten().collect();
-        assert_eq!(loads.iter().map(|one| one.glows).collect::<Vec<_>>(), [false, false, true]);
-        assert_eq!((loads[0].damage, loads[0].penetration), (hunter.damage, hunter.penetration));
+        assert_eq!(
+            loads.iter().map(|one| one.glows).collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        assert_eq!(
+            (loads[0].damage, loads[0].penetration),
+            (hunter.damage, hunter.penetration)
+        );
         assert_ne!(loads[2].round, loads[0].round);
         assert_eq!(hunter.holds, 30);
         for id in ["raider_a", "raider_b", "raider_c", "sniper", "bandit_b"] {
             let attack = attack(id);
-            assert!(attack.holds > 0 && attack.pattern == [None; PATTERN], "{id}");
+            assert!(
+                attack.holds > 0 && attack.pattern == [None; PATTERN],
+                "{id}"
+            );
         }
     }
 

@@ -443,7 +443,11 @@ impl Drag {
     /// others.
     fn move_rounds(&mut self, deed: Deed, stash: &mut Stash, catalogue: &Catalogue) -> bool {
         let work = Work::new(deed.clone());
-        if self.in_raid && !work.on().is_some_and(|id| work::is_loose(id, stash, catalogue)) {
+        if self.in_raid
+            && !work
+                .on()
+                .is_some_and(|id| work::is_loose(id, stash, catalogue))
+        {
             return self.work_on(work, stash, catalogue);
         }
         let done = self.act(deed, stash, catalogue);
@@ -1352,7 +1356,12 @@ mod tests {
                 if in_raid {
                     assert_eq!(chamber(&locker), before, "not at once");
                     for _ in 0..25 {
-                        drag.update(&Input::default(), &mut locker.stash, &locker.catalogue, 0.05);
+                        drag.update(
+                            &Input::default(),
+                            &mut locker.stash,
+                            &locker.catalogue,
+                            0.05,
+                        );
                     }
                     assert!(drag.work.is_none());
                 }

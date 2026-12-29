@@ -178,12 +178,7 @@ impl Carrier {
     }
 
     /// Everything that somebody dead had. Nothing is left with them.
-    pub fn fall(
-        &mut self,
-        kinds: &Kinds,
-        hands: &Hands,
-        health: &Health,
-    ) -> Result<Fallen> {
+    pub fn fall(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) -> Result<Fallen> {
         self.pack.wear_down(&self.pack.guards(), health);
         let guns = (&mut self.weapons, &mut self.flips);
         keeping::count(&mut self.pack, kinds, guns, hands);

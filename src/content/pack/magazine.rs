@@ -63,7 +63,10 @@ impl Magazine {
         let has_any = !magazine.calibres.is_empty();
         ensure!(has_any, "{shown}: calibres has to name at least one");
         ensure!(magazine.holds > 0, "{shown}: holds has to be more than 0");
-        ensure!(usize::from(magazine.holds) <= MOST, "{shown}: holds is over {MOST}");
+        ensure!(
+            usize::from(magazine.holds) <= MOST,
+            "{shown}: holds is over {MOST}"
+        );
         let Handled {
             magazine_ms,
             raise_ms,
