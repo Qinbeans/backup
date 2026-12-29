@@ -39,8 +39,8 @@ struct Picture {
 /// What a picture of a thing is made from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// With what is on it, and whether there is a magazine in it if it takes any.
-    Model(Gun, bool),
+    /// With what is on it, and the folder of the magazine in it, if there is any.
+    Model(Gun, Option<&'static str>),
     /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
     Still(String, Option<String>),
 }
@@ -51,9 +51,9 @@ impl Shown {
         let item = &locker.stash.get(id)?.item;
         Self::stills(&item.kind, item.count).or_else(|| {
             let (stash, catalogue) = (&locker.stash, &locker.catalogue);
-            let is_empty = stash.magazine_place(id, catalogue).is_some()
-                && stash.magazine_in(id, catalogue).is_none();
-            Some(Self::Model(locker.gun(id)?, !is_empty))
+            let inside = stash.magazine_in(id, catalogue);
+            let inside = inside.and_then(|(_, item)| placeholders::looks(&item.kind).model);
+            Some(Self::Model(locker.gun(id)?, inside))
         })
     }
 
@@ -73,7 +73,9 @@ impl Shown {
                 fitted: fitted.collect(),
                 flipped: false,
             };
-            Some(Self::Model(gun, true))
+            let magazine = placeholders::usual_magazine(kind);
+            let magazine = magazine.and_then(|kind| placeholders::looks(kind).model);
+            Some(Self::Model(gun, magazine))
         })
     }
 
@@ -96,7 +98,7 @@ impl Shown {
 
     pub fn model(&self) -> Result<Model> {
         match self {
-            Self::Model(gun, with_magazine) => models::with_fitted(gun, *with_magazine),
+            Self::Model(gun, magazine) => models::with_fitted(gun, *magazine),
             Self::Still(folder, round) => models::still(folder, round.as_deref()),
         }
     }

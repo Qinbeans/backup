@@ -1,0 +1,11 @@
+{
+  "id": "stanag_20_round_magazine",
+  "name": "STANAG 20-round magazine",
+  "description": "Short, straight, and out of the way when you lie down. Goes into a pocket.",
+  "tags": ["magazine"],
+  "price": 45,
+  "calibres": ["core:5_56", "core:300_blk"],
+  "holds": 20,
+  "part_of": "core:mk4",
+  "changes": {"magazine_ms": 0.85, "raise_ms": 0.95}
+}

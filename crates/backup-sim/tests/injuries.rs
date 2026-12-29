@@ -73,6 +73,8 @@ fn magazine(rounds: u8) -> Magazine {
         holds: 200,
         rounds,
         round: 0,
+        change: 100,
+        raise: 100,
         id: None,
     }
 }

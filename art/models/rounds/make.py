@@ -63,13 +63,32 @@ def magazine(high, bend):
     return rows + ["eeeeeeeee"]
 
 
-def wide_magazine():
+def wide_magazine(high=22):
     """For shells: as wide as the tile, with ribs, and leaning ahead towards the foot."""
     rows = ["." * 9] * 2 + [".lllLLLL."]
-    for row in range(18):
+    for row in range(high - 4):
         body = "eSSSSSE" if row % 3 == 2 else "esssssE"
-        rows.append("." + body + "." if row < 9 else body + "..")
+        rows.append("." + body + "." if row < (high - 4) / 2 else body + "..")
     return rows + ["eeeeeeee."]
+
+
+def drum(high):
+    """Seen from the front, as it is round only there: a stem with the round on top, and the drum below it."""
+    wide, half = 22, min(10.5, (high - 7) / 2)
+    rows, middle = [], high - 0.5 - half
+    for y in range(high):
+        row = ""
+        for x in range(wide):
+            away, turn = math.hypot(x + 0.5 - wide / 2, y + 0.5 - middle), math.atan2(y + 0.5 - middle, x + 0.5 - wide / 2)
+            stem = 7 <= x < 15 and 2 <= y < middle
+            if away <= half:
+                row += "e" if away > half - 1.6 or away < 2.4 else "S" if abs(math.sin(turn * 3)) < 0.25 else "s"
+            elif stem:
+                row += ("l" if x < 12 else "L") if y == 2 else "e" if x == 7 else "E" if x == 14 else "s"
+            else:
+                row += "."
+        rows.append(row)
+    return rows
 
 
 def turned(across, length, radius, color):
@@ -247,11 +266,19 @@ def main(pack):
     rust = steel | dict(zip("sSeE", (RUST, bright(RUST, 0.8), bright(RUST, 1.35), bright(RUST, 0.7))))
     for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10), ("mk7_magazine", 21, 4), ("huntx_magazine", 13, 0),
                              ("k47_magazine", 21, 13), ("k74_magazine", 21, 10), ("k9_magazine", 15, 6),
-                             ("shaft_magazine", 20, 4), ("threadcutter_magazine", 13, 0), ("shaft_30_round_magazine", 22, 12), ("thunderstorm_magazine", 20, 0)):
+                             ("shaft_magazine", 20, 4), ("threadcutter_magazine", 9, 0), ("shaft_30_round_magazine", 22, 12), ("thunderstorm_magazine", 20, 0)):
         # The round lies on the lips, its middle over theirs.
         middle = 5.5 if bend else 4.5
         save(pack / "magazines" / name / "tile", magazine(high, bend), rust if name.startswith("k74") else steel, {"round": [1, middle, high - 2]})
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
+    # The sizes beside those.
+    for name, high, bend in (("g9_17_round", 9, 0), ("g9_33_round", 22, 0), ("smg9_15_round", 9, 0), ("stanag_20_round", 9, 0),
+                             ("stanag_40_round", 35, 16), ("mk7_25_round", 22, 8)):
+        save(pack / "magazines" / f"{name}_magazine" / "tile", magazine(high, bend), steel, {"round": [1, 5.5 if bend else 4.5, high - 2]})
+    for name, high in (("saba_5_round", 9), ("saba_10_round", 35)):
+        save(pack / "magazines" / f"{name}_magazine" / "tile", wide_magazine(high), steel, {"round": [1, 4.5, high - 2]})
+    for name, high in (("g9", 22), ("smg9", 22), ("stanag", 35), ("mk7", 35), ("saba", 35)):
+        save(pack / "magazines" / f"{name}_drum_magazine" / "tile", drum(high), steel, {"round": [1, 11, high - 2]})
     for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         # Rifle rounds stand higher in their box, and the one on a magazine is longer and thinner.

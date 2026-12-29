@@ -43,8 +43,9 @@ def main(pack):
             ("thunderstorm", "Thunderstorm", of_the_thunderstorm())):
         on = {piece: "body" for piece in made if piece != "body"} | {"round": "magazine"}
         write_rig(weapons / gun, gun, title, made, on, getattr(moves, gun.upper()))
-    name = "shaft_30_round_magazine"
-    write_rig(Path(pack) / "magazines" / name, name, "Shaft 30-round magazine", family.long_magazine(), {"round": "magazine"})
+    for name, (solid, points) in (
+            ("threadcutter_magazine", (family.magazine(10), dict(magazine=family.MAGAZINE))), ("shaft_30_round_magazine", family.long_magazine())):
+        write_part(Path(pack) / "magazines" / name, name, solid, points)
     guard, points = family.quiet_rail_guard()
     can, can_points = thunderstorm.thunderstorm_can()
     for name, solid, points in (

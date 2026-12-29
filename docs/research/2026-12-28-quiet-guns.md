@@ -39,6 +39,7 @@ good as that summary. "Estimate" is mine. "Nothing found" means just that.
 - **The side mount:** a dovetail on the left of the receiver, the same as on an AK and an SVD *(s)*. A scope has the other half of it on an arm, is slid on
   from behind and held by a lever, and stands over the middle of the gun. No other mount is needed. On the OTs-14 it goes onto the carrying handle
   instead, on a mount of its own that comes off quickly [q3]; Wikipedia says that PSO scopes go right onto the handle [g1].
+  In the game its dovetail is lower, on the receiver, so that the scope is just over the handle.
 
 ## Magazines
 

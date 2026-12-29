@@ -9,7 +9,7 @@ use super::casings::Casings;
 use super::dot::{Dot, Eye, Through};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
-use super::plan::{Of, Plan, Planned, VOXEL, is_seen};
+use super::plan::{Plan, Planned, VOXEL, is_seen};
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
 use crate::render::view::vector;
@@ -19,7 +19,7 @@ struct Part {
     /// The piece of the gun that it is.
     piece: usize,
     belongs: Belongs,
-    of: Option<Of>,
+    sizes: Option<Vec<u8>>,
 }
 
 /// A gun as it is seen by the one who holds it.
@@ -56,12 +56,12 @@ impl Gun {
                 mesh.set_active(false);
                 camera.add(&mesh);
                 let Planned { piece, belongs, .. } = *planned;
-                let of = planned.of.clone();
+                let sizes = planned.sizes.clone();
                 parts.push(Part {
                     mesh,
                     piece,
                     belongs,
-                    of,
+                    sizes,
                 });
             }
         }
@@ -96,8 +96,8 @@ impl Gun {
             part.mesh.set_position(vector(at.by));
             part.mesh.set_euler(x, y, z);
             part.mesh.set_tint(tint);
-            let seen = is_seen(part.belongs, part.of.as_ref(), carried.magazine);
-            part.mesh.set_active(!eye.through.hides() && seen);
+            let is_seen = is_seen(part.belongs, part.sizes.as_deref(), carried.magazine);
+            part.mesh.set_active(!eye.through.hides() && is_seen);
         }
         self.reticle = self.dot.as_ref().and_then(|dot| {
             // The glass moves with the slide, and the light is where the gun points.

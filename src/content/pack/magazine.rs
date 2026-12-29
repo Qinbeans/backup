@@ -1,4 +1,4 @@
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use backup_sim::player;
 use serde::Deserialize;
 use serde_json::Value;
@@ -25,9 +25,30 @@ pub struct Magazine {
     pub calibres: Vec<String>,
     /// How many rounds.
     pub holds: u8,
-    /// The weapon that it is a part of, such as `core:g9`. It looks like the one in that, unless
-    /// it has a model of its own beside this file.
+    /// The weapon that it is a part of, such as `core:g9`. It goes into every gun that takes the
+    /// first of that one's magazines. Without a model of its own, it looks like the one in it.
     pub part_of: String,
+    #[serde(default)]
+    pub changes: Handled,
+}
+
+/// What handling a gun with it takes, as a part of what the gun says: 1.2 is a fifth longer.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Handled {
+    /// Taking it out, and putting it in.
+    pub magazine_ms: f32,
+    /// Raising the gun to the eye with it in.
+    pub raise_ms: f32,
+}
+
+impl Default for Handled {
+    fn default() -> Self {
+        Self {
+            magazine_ms: 1.0,
+            raise_ms: 1.0,
+        }
+    }
 }
 
 impl Magazine {
@@ -42,17 +63,40 @@ impl Magazine {
         let has_any = !magazine.calibres.is_empty();
         ensure!(has_any, "{shown}: calibres has to name at least one");
         ensure!(magazine.holds > 0, "{shown}: holds has to be more than 0");
+        let Handled {
+            magazine_ms,
+            raise_ms,
+        } = magazine.changes;
+        let is_sane = [magazine_ms, raise_ms]
+            .iter()
+            .all(|by| (0.5..=2.5).contains(by));
+        ensure!(is_sane, "{shown}: changes have to be from 0.5 to 2.5");
         Ok(magazine)
+    }
+
+    /// Of all those that go into the same guns, the one that these come with: the first of the gun
+    /// that it is a part of.
+    pub fn family(&self) -> Result<String> {
+        let gun = super::name(&self.part_of)?;
+        let gun = super::Weapon::load(&format!("weapons/{gun}"))?;
+        let first = gun.magazines.first().cloned();
+        first.with_context(|| format!("{} takes no magazines", self.part_of))
     }
 
     /// A full one with rounds of this id, as the rules know it.
     pub fn rules(&self, round: &str) -> Result<player::Magazine> {
         Ok(player::Magazine {
-            kind: super::number("magazines", &format!("core:{}", self.id))?,
+            kind: super::number("magazines", &self.family()?)?,
             holds: self.holds,
             rounds: self.holds,
             round: super::number("ammo", round)?,
+            change: percent(self.changes.magazine_ms),
+            raise: percent(self.changes.raise_ms),
             id: None,
         })
     }
+}
+
+fn percent(by: f32) -> u8 {
+    (by * 100.0).round() as u8
 }

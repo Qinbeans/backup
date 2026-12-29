@@ -203,8 +203,7 @@ impl Grasp {
             at => at,
         };
         let part = now.doing.map_or(1.0, |(_, part)| part);
-        let magazine = plan.magazine_of(carried.magazine);
-        let wanted = match (at, magazine, plan.slide) {
+        let wanted = match (at, plan.end_of(carried.magazine), plan.slide) {
             (At::Magazine, Some((piece, under)), _) => hand(Pose::Hold, piece, under),
             (At::Slide, _, Some((piece, back))) => hand(Pose::Rack, piece, back),
             (At::Shells, ..) => {

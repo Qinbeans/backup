@@ -1,0 +1,11 @@
+{
+  "id": "saba_drum_magazine",
+  "name": "Saba drum magazine",
+  "description": "Twenty shells. Whoever is behind that door had better have another one.",
+  "tags": ["magazine"],
+  "price": 620,
+  "calibres": ["core:12g"],
+  "holds": 20,
+  "part_of": "core:saba",
+  "changes": {"magazine_ms": 1.85, "raise_ms": 1.45}
+}

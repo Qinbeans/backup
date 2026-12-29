@@ -178,8 +178,5 @@ def magazine(rounds):
 
 def long_magazine():
     """Thirty, for a shorter gun that takes the same ones, and curved. It is drawn UP higher than it would be, to have room."""
-    up = lambda at: (*at[:2], at[2] + UP)
     solid = box_magazine((65, 91), 66 + UP, 66 + UP - 78, 11, POLY, POLY_LIGHT, POLY_DARK)
-    return {
-        "magazine": (solid, up(MAGAZINE), dict(magazine=up(MAGAZINE), round=up(ROUND))),
-        "round": (cartridge(*up(ROUND)[1:]), up(ROUND), {})}
+    return solid, dict(magazine=(*MAGAZINE[:2], MAGAZINE[2] + UP))

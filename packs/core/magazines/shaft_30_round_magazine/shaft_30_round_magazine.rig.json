@@ -1,1 +1,0 @@
-{"name": "Shaft 30-round magazine", "parts": [{"name": "magazine", "model": "shaft_30_round_magazine.vox#0", "joint": [5.0, -65.0, -8.0], "attach": [0.0, 0.0, 0.0], "points": {"magazine": [5.0, 25.0, 76.0], "round": [5.0, 0.0, 80.0]}}, {"name": "round", "model": "shaft_30_round_magazine.vox#1", "joint": [2.0, 0.0, 2.0], "attach": [5.0, 0.0, 80.0], "parent": "magazine"}]}

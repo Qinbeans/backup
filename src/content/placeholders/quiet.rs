@@ -10,22 +10,19 @@ const WOOD: [u8; 3] = [124, 76, 44];
 const OLIVE: [u8; 3] = [92, 98, 70];
 const RED: [u8; 3] = [132, 40, 40];
 
-/// What feeds the Shaft and the Threadcutter: each takes all three.
+/// What feeds the Shaft and the Threadcutter: each takes both, and the longer one of
+/// `magazines`.
 const SHAFT_MAGAZINES: &[&str] = &[
     "placeholder:shaft_magazine",
     "placeholder:shaft_magazine_armour_piercing",
     "placeholder:threadcutter_magazine",
     "placeholder:threadcutter_magazine_armour_piercing",
-    "placeholder:shaft_30_round_magazine",
-    "placeholder:shaft_30_round_magazine_armour_piercing",
 ];
 const THREADCUTTER_MAGAZINES: &[&str] = &[
     "placeholder:threadcutter_magazine",
     "placeholder:threadcutter_magazine_armour_piercing",
     "placeholder:shaft_magazine",
     "placeholder:shaft_magazine_armour_piercing",
-    "placeholder:shaft_30_round_magazine",
-    "placeholder:shaft_30_round_magazine_armour_piercing",
 ];
 const THUNDERSTORM_MAGAZINES: &[&str] = &[
     "placeholder:thunderstorm_magazine",
@@ -95,50 +92,34 @@ pub(super) const THINGS: &[Thing] = &[
         ["magazines/shaft_magazine", "core:shaft_magazine"],
         "core:9x39_armour_piercing",
     ),
-    magazine(
-        "placeholder:threadcutter_magazine",
-        ["Threadcutter magazine, ball", "Mag"],
-        350,
-        BLACK,
-        [
-            "magazines/threadcutter_magazine",
-            "core:threadcutter_magazine",
-        ],
-        "core:9x39",
-    ),
-    magazine(
-        "placeholder:threadcutter_magazine_armour_piercing",
-        ["Threadcutter magazine, armour piercing", "AP"],
-        350,
-        RED,
-        [
-            "magazines/threadcutter_magazine",
-            "core:threadcutter_magazine",
-        ],
-        "core:9x39_armour_piercing",
-    ),
-    magazine(
-        "placeholder:shaft_30_round_magazine",
-        ["Shaft 30-round magazine, ball", "Mag"],
-        940,
-        BLACK,
-        [
-            "magazines/shaft_30_round_magazine",
-            "core:shaft_30_round_magazine",
-        ],
-        "core:9x39",
-    ),
-    magazine(
-        "placeholder:shaft_30_round_magazine_armour_piercing",
-        ["Shaft 30-round magazine, armour piercing", "AP"],
-        940,
-        RED,
-        [
-            "magazines/shaft_30_round_magazine",
-            "core:shaft_30_round_magazine",
-        ],
-        "core:9x39_armour_piercing",
-    ),
+    Thing {
+        size: Size::new(1, 1),
+        ..magazine(
+            "placeholder:threadcutter_magazine",
+            ["Threadcutter magazine, ball", "Mag"],
+            350,
+            BLACK,
+            [
+                "magazines/threadcutter_magazine",
+                "core:threadcutter_magazine",
+            ],
+            "core:9x39",
+        )
+    },
+    Thing {
+        size: Size::new(1, 1),
+        ..magazine(
+            "placeholder:threadcutter_magazine_armour_piercing",
+            ["Threadcutter magazine, armour piercing", "AP"],
+            350,
+            RED,
+            [
+                "magazines/threadcutter_magazine",
+                "core:threadcutter_magazine",
+            ],
+            "core:9x39_armour_piercing",
+        )
+    },
     magazine(
         "placeholder:thunderstorm_magazine",
         ["Thunderstorm magazine, ball", "Mag"],
