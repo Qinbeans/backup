@@ -39,7 +39,7 @@ impl Enemy {
         !whom.is_dead
             && away <= self.kind.sees * whom.shows * whom.seen
             && (away < FELT || self.is_facing(whom.position))
-            && level.is_seen(self.eye(), whom.eye)
+            && level.is_seen_by_enemies(self.eye(), whom.eye)
     }
 
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from

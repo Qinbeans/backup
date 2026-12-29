@@ -3,6 +3,7 @@
 
 use anyhow::Result;
 use backup_sim::enemies::{Enemy, Mood, Role, Stalks};
+use backup_sim::level::clouds::HIDES;
 use backup_sim::raid::Raid;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -87,7 +88,9 @@ impl Distant {
         let aiming = aiming.filter(|one| has_scope(one) && one.mood == Mood::WindingUp);
         let mut stars = self.glints.iter();
         let aiming = aiming.map(|enemy| (enemy, glass(enemy)));
-        let aiming = aiming.filter(|(_, at)| level.is_open_land(eye, *at));
+        let aiming = aiming.filter(|(_, at)| {
+            level.is_open_land(eye, *at) && level.clouds_between(eye, *at) < HIDES
+        });
         for ((enemy, at), mesh) in aiming.zip(&mut stars) {
             let bright = glints(enemy, time);
             let away = at - eye;

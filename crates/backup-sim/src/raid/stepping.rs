@@ -30,6 +30,9 @@ impl Raid {
     pub fn step_all(&mut self, commands: &Commands) -> Vec<Told> {
         let mut events = Events::default();
         self.state.step += 1;
+        if let Some(clouds) = &mut self.level.clouds {
+            clouds.go_to(self.state.step);
+        }
         if self.is_over() && self.state.players.iter().any(|(_, one)| one.out.is_some()) {
             return events.all;
         }

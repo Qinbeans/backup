@@ -559,6 +559,7 @@ impl Heard {
                 | Event::Crossfire { .. }
                 | Event::Hurt { .. }
                 | Event::Hobbled { .. }
+                | Event::Fell { .. }
                 | Event::Swung
                 | Event::Knocked { .. }
                 | Event::PortalOpened

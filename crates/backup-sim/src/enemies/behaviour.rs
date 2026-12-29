@@ -3,7 +3,7 @@
 use super::{Attack, Enemy, Foe, Friends, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
-use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
+use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
 use crate::party::MOST_PLAYERS;
 use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
@@ -115,6 +115,11 @@ pub(crate) struct Blow {
     pub damage: u16,
     pub penetration: u8,
     pub how: Harm,
+}
+
+/// Whether somebody who goes from one place to another would fall there, and stands before that.
+pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
+    body.ground(level, to).is_none() && body.ground(level, from).is_some()
 }
 
 impl Enemy {
@@ -561,7 +566,10 @@ impl Enemy {
         let before = self.position;
         let body = self.kind.body;
         for axis in [0, 2] {
-            (self.position, _) = body.stride(around.level, self.position, axis, step[axis]);
+            let (there, _) = body.stride(around.level, self.position, axis, step[axis]);
+            if !is_over_an_edge(body, around.level, self.position, there) {
+                self.position = there;
+            }
         }
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;

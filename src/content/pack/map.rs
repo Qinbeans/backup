@@ -51,6 +51,8 @@ pub struct Air {
     pub wind: f32,
     /// What lies low over water.
     pub mist: Option<Mist>,
+    /// How those look that lie on a mountain. Where they are is a matter of the level.
+    pub clouds: Option<Clouds>,
     /// What it is like where no daylight gets to. Without it, that is as bright as outdoors.
     pub inside: Option<Inside>,
     /// How much dust or mist there is for light to be seen in, from 0, clear, to 1.
@@ -69,6 +71,13 @@ pub struct Mist {
     pub fades: f32,
     /// How much of what is far away it hides, from 0 to 1.
     pub hides: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Clouds {
+    /// Their colour from above. From below they are duller.
+    pub color: [u8; 3],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -167,6 +176,7 @@ impl Default for Air {
             sky: None,
             wind: 0.0,
             mist: None,
+            clouds: None,
             inside: None,
             thick: thick(),
             places: Places::default(),

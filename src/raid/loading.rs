@@ -230,7 +230,7 @@ impl Adding {
             building.follow(NAME, &mut self.shown, of, camera, shader, manager)?;
             let ways_out = cast.as_ref().map_or(1, |cast| cast.ways_out[1]);
             self.around = Some((
-                Sky::new(NAME, air, camera, manager)?,
+                Sky::new(NAME, air, camera, shader, manager)?,
                 Marks::new(camera, shader, manager)?,
                 Splashes::new(camera, shader, manager)?,
                 Flames::new(camera, shader, manager)?,
