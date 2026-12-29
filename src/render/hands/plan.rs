@@ -266,7 +266,12 @@ impl Plan {
 
     /// Held further ahead at the eye, if something of it would be too near there.
     fn kept_clear(mut self) -> Self {
-        let outsides: Vec<_> = self.parts.iter().map(clear::outside).collect();
+        // Only what is around the eye can ever come near it.
+        const AROUND: f32 = 0.45;
+        let eye = Vec3::ZERO - self.at_eye;
+        let outsides = self.parts.iter();
+        let outsides = outsides.map(|part| clear::outside(part, eye, AROUND));
+        let outsides: Vec<_> = outsides.collect();
         // Of a gun held like this: where its grip is, how far it is rolled over and how far its
         // magnifier is aside.
         type At = (Vec3, f32, f32);

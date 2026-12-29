@@ -17,8 +17,9 @@ const WIDEST: f32 = 1.8;
 const STEP: f32 = 0.002;
 const MOST: f32 = 0.16;
 
-/// The voxels on the outside of a part, in metres from the grip.
-pub fn outside(part: &Planned) -> Vec<Vec3> {
+/// The voxels on the outside of a part that are not further than this from a place, all in metres from
+/// the grip.
+pub fn outside(part: &Planned, place: Vec3, far: f32) -> Vec<Vec3> {
     const SIDES: [[i32; 3]; 6] = [
         [1, 0, 0],
         [-1, 0, 0],
@@ -35,11 +36,12 @@ pub fn outside(part: &Planned) -> Vec<Vec3> {
     let [wide, high, long] = part.model.size();
     let cells = (0..long).flat_map(|z| (0..high).map(move |y| (y, z)));
     let cells = cells.flat_map(|(y, z)| (0..wide).map(move |x| [x, y, z]));
-    let cells = cells.filter(|cell| is_there(*cell) && is_out(*cell));
     let from_grip = |cell: [i32; 3]| {
         let [x, y, z] = std::array::from_fn(|i| cell[i] as f32 + 0.5 - part.origin[i]);
         Vec3::new(x, y, z) * VOXEL
     };
+    let cells = cells.filter(|cell| (from_grip(*cell) - place).length() < far);
+    let cells = cells.filter(|cell| is_there(*cell) && is_out(*cell));
     cells.map(from_grip).collect()
 }
 

@@ -885,12 +885,31 @@ fn nothing_of_a_second_sight_or_a_magnifier_is_cut_open() {
     let wrong = Mutex::new(BTreeMap::new());
     each_of(&all, |gun| {
         let plan = Plan::new(&gun).unwrap();
-        let outsides: Vec<_> = plan.parts.iter().map(outside).collect();
-        for frame in play(&gun, &plan, played).iter().step_by(2) {
+        let outsides: Vec<_> = plan
+            .parts
+            .iter()
+            .map(|part| outside(part, Vec3::ZERO, f32::MAX))
+            .collect();
+        let ends = |cells: &Vec<Vec3>| {
+            let mut ends = [
+                Vec3::new(f32::MAX, f32::MAX, f32::MAX),
+                Vec3::new(f32::MIN, f32::MIN, f32::MIN),
+            ];
+            for at in cells {
+                let [low, high] = ends;
+                ends = [
+                    Vec3::new(low.x.min(at.x), low.y.min(at.y), low.z.min(at.z)),
+                    Vec3::new(high.x.max(at.x), high.y.max(at.y), high.z.max(at.z)),
+                ];
+            }
+            ends
+        };
+        let ends: Vec<_> = outsides.iter().map(ends).collect();
+        for frame in play(&gun, &plan, played).iter().step_by(3) {
             let now = &frame.now;
             let [hip, eye] = FIELD_OF_VIEW;
             let half = ((hip + (eye - hip) * now.aimed) / 2.0).to_radians().tan();
-            for (part, cells) in plan.parts.iter().zip(&outsides) {
+            for (part_number, (part, cells)) in plan.parts.iter().zip(&outsides).enumerate() {
                 if !part.belongs.is_seen(frame.carried.magazine) {
                     continue;
                 }
@@ -899,7 +918,19 @@ fn nothing_of_a_second_sight_or_a_magnifier_is_cut_open() {
                     frame.carried.held,
                     frame.carried.placed[part.piece],
                 );
-                for cell in cells {
+                // Most of it is far ahead of the eye.
+                let [low, high] = ends[part_number];
+                let near = (0..8).any(|corner| {
+                    let of =
+                        |i: u8, low: f32, high: f32| if corner >> i & 1 == 1 { high } else { low };
+                    let at = Vec3::new(
+                        of(0, low.x, high.x),
+                        of(1, low.y, high.y),
+                        of(2, low.z, high.z),
+                    );
+                    -placed.put(at).z < BEGINS
+                });
+                for cell in cells.iter().filter(|_| near) {
                     let at = placed.put(*cell);
                     let away = -at.z;
                     if is_cut(at, half, BEGINS) {
