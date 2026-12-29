@@ -130,6 +130,7 @@ impl Hands {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new("hands", Vector3::default(), ahead);
         camera.set_clear_depth(true);
+        camera.set_fine(true);
         let shader = WorldShader::new()?;
         let arms = Arms::new(gloves, looks, &camera, &shader, manager)?;
         let gun = |number: usize| {

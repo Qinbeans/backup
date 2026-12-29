@@ -192,6 +192,9 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
 
 **How a party goes there and comes back** (a proposal, `src/online/live` and `src/menus/together.rs`):
 
+- **Play is the way in**, alone and with others, decided. In a party, the lounge says who comes and who is ready, and its Ready is the one
+  of the party, as in the messages. Whoever leads chooses the map by going to its lounge, and that of the others follows.
+  To go alone, one leaves the party. One in which nobody else is yet does not count.
 - **It begins by itself** for everybody once all are ready, wherever they are in the menus, with what they wear and have packed. Who has
   loaded sees for whom they are waiting, and Escape stays at home. All have 30 seconds to come, or nobody goes, and
   then 45 seconds to load. After that the others begin, and whoever is late comes into it when they have loaded.
@@ -428,6 +431,10 @@ blows 15 or 40 in 100 miss, and the rest do three quarters or half of the damage
 
 - **240 lines tall, as wide as the screen needs** (about 427x240 on a 16:9 monitor),
   scaled up without smoothing. No black sides; 4:3 is an option.
+- **In a raid the world and the hands have 480 lines** (`WORLD_HEIGHT`), behind the text, the
+  HUD and the menus with their 240, so that somebody far away is more than two pixels high.
+  The same for everybody, on every map. Dithering follows the finer lines; vertices still jump
+  on the grid of 240.
 - **Opens as a borderless window filling the screen.** Windowed and exclusive fullscreen
   are in settings.
 - **15-bit colour with dithering**, wobbling vertices, and textures that swim slightly.
@@ -722,8 +729,8 @@ looked at from another.
 - **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
-  has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one sees
-  its streak and hears where it came from. A bullet takes a while: whoever changes direction is not where it goes. After
+  has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one hears
+  where it came from. Shots are not seen on their way, decided: only tracers will be. A bullet takes a while: whoever changes direction is not where it goes. After
   about three shots, or as soon as they are hit, they go to another height.
 - **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
   than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly
@@ -1215,6 +1222,8 @@ tools/                   scripts for development, such as drawing textures and p
 - Logging goes through a channel to its own thread, from the first test room on.
 - `--friends N` brings up to three made-up friends into a raid on one computer, to look at them and to try things. They stay with one
   and fight, or stand in a row and do what `--friends-act` says.
+  With `drop` in it they put down their helmet, and are drawn anew: `--friends-act 95:drop --act 80:light` shows whether torches
+  leave them whole.
 - As in Dungeon and Friends: `--frames N` closes after N frames and `--shot PATH` saves a
   picture, so an agent can check its own work. This game's shots must include the HUD.
 

@@ -49,6 +49,10 @@ impl Laser {
             .set_float(self.wide, WIDE * picture.pixel);
     }
 
+    pub fn node(&self) -> &Mesh3D {
+        &self.ribbon
+    }
+
     pub fn hide(&self) {
         self.ribbon.set_active(false);
     }

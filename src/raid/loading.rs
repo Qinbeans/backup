@@ -177,8 +177,10 @@ impl Adding {
         let sounds = stage
             .sound()
             .map(|_| audio::Loading::new(present(&prepared)));
+        let camera = Camera3D::new("world", Vector3::default(), Vector3::default());
+        camera.set_fine(true);
         let mut adding = Self {
-            camera: Camera3D::new("world", Vector3::default(), Vector3::default()),
+            camera,
             shown: prepared.building.shown(),
             around: None,
             creatures: Vec::new(),
