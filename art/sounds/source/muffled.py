@@ -1,5 +1,5 @@
-"""Shots through a silencer. Not the shot itself made quieter: no crack, and no hard beginning. The gas is squeezed out of the
-can, a soft and wet thump that sinks, with a breath of air after it and the gun's own parts, dull, behind it."""
+"""Shots through a silencer. Not the shot itself made quieter: no crack, no deep tone and no echo, or it sounds like a ball in
+a hall. Only gas that is let out quickly, a tight "thwip" that sinks, and then the gun's own parts, which one hears now."""
 import numpy as np
 from scipy.signal import butter, sosfilt
 
@@ -22,17 +22,14 @@ def squeezed(b, seconds, start, end, attack):
 
 
 def muffled(shot, seed):
-    """`shot` is what the open gun sounds like: a deep one stays the deeper one."""
-    b = Bench(1.2, seed)
-    low, high = shot["mid"]
-    deep, body = shot["low"], shot["body"]
-    long = b.vary(0.11 + body * 0.75)
-    b.add(0, squeezed(b, long, min(high, 1500) * 0.85, low * 0.42, 0.0045), 1.6)       # the squish
-    b.add(0.003, b.thump(deep[0] * 0.95, deep[1] * 1.1, b.vary(body * 0.60), 0.030), 0.75)
-    b.add(0.016, squeezed(b, long * 1.7, 2600, 900, 0.018), 0.20)                     # air
-    b.drive(1.3)
-    b.add(b.vary(0.040, 0.08), b.burst(260, 1300, 0.012, 0.0015), 0.16)               # what moves in the gun
-    b.add(b.vary(0.078, 0.08), b.burst(320, 1700, 0.010, 0.0012), 0.13)
-    b.hall(shot["tail"][0] * 0.35, shot["tail"][1] * 0.6, 1100)
-    b.y = sosfilt(butter(2, 3600, "low", fs=R, output="sos"), b.y)
-    return b.drive(1.05).y
+    """`shot` is what the open gun sounds like: a big one lasts longer and is darker."""
+    b = Bench(0.5, seed)
+    big = (shot["body"] - 0.04) / 0.12                                               # 0 for a pistol, 1 for the longest rifle
+    long = b.vary(0.055 + 0.035 * big)
+    b.add(0, squeezed(b, long, 2800 - 900 * big, 700 - 250 * big, 0.0012), 1.4)       # the gas
+    b.add(0.001, b.burst(200, 650, 0.011 + 0.006 * big, 0.0012), 0.8)                 # what one feels of it
+    b.drive(1.4)
+    b.add(b.vary(0.034, 0.08), b.clack(1500 - 500 * big, 0.007, 0.3), 0.34)           # back, and forward again
+    b.add(b.vary(0.066, 0.08), b.clack(1250 - 400 * big, 0.008, 0.4), 0.31)
+    b.y = sosfilt(butter(2, 7000, "low", fs=R, output="sos"), b.y)
+    return b.y
