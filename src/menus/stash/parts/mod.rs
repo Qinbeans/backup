@@ -209,14 +209,15 @@ impl Parts {
         let room = self.room();
         let mut marks: Vec<(u8, (f32, f32))> = Vec::new();
         for spot in &self.places {
-            let (mut x, mut y) = self.turning.seen_at(spot.point, room, self.width);
-            // Some are in the same place, one below another.
-            while marks
-                .iter()
-                .any(|(_, (a, b))| (a - x).abs() < NEAR && (b - y).abs() < NEAR)
-            {
-                y += NEAR;
-            }
+            let (mut x, seen_y) = self.turning.seen_at(spot.point, room, self.width);
+            let is_free = |y: f32| {
+                let mut others = marks.iter().map(|(_, at)| *at);
+                !others.any(|(a, b)| (a - x).abs() < NEAR && (b - y).abs() < NEAR)
+            };
+            // Some are in the same place: then one is as little below or above it as there is room.
+            let mut steps = (0..).flat_map(|step| [step as f32 * NEAR, step as f32 * -NEAR]);
+            let step = steps.find(|step| is_free(seen_y + step));
+            let mut y = seen_y + step.unwrap_or_default();
             x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
             y = y.clamp(room.y + 5.0, room.y + room.high - 5.0);
             marks.push((spot.at, (x, y)));

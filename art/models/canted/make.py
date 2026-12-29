@@ -52,18 +52,22 @@ def side_eye():
     return s, dict(canted=(0, 0, RAIL), aim_canted=(AIM[0], 6, AIM[1]))
 
 
+# How far the front one is from the rear one in a hand. On a gun it is where that has its place for it.
+NEAR = 14
+
+
 def plan_b_irons():
-    rear, front = clamp(Solid(), 0, 4), clamp(Solid(), 60, 4)
+    rear, front = clamp(Solid(), 0, 4), clamp(Solid(), NEAR, 4)
     ring = U ** 2 + V ** 2
     rear.put(rolled((-3, 3), (-3, 3), (-9.5, -4)), BLACK)
     rear.put((ring < 24) & (Y > -1) & (Y < 1), BLACK).put((ring < 8) & (Y > -2) & (Y < 2), 0)
-    front.put(rolled((-4.6, 4.6), (58, 62), (-9.5, -5)), BLACK)
-    front.put(rolled((-4.8, 4.8), (59, 61), (-6, 3)) & (abs(U) > 3.1), BLACK)
-    front.put(rolled((-0.8, 0.8), (59, 61), (-6, 0.3)), BLACK_EDGE).paint(rolled((-0.8, 0.8), (59, 60), (-1.4, 0.3)), WHITE)
+    front.put(rolled((-4.6, 4.6), (NEAR - 2, NEAR + 2), (-9.5, -5)), BLACK)
+    front.put(rolled((-4.8, 4.8), (NEAR - 1, NEAR + 1), (-6, 3)) & (abs(U) > 3.1), BLACK)
+    front.put(rolled((-0.8, 0.8), (NEAR - 1, NEAR + 1), (-6, 0.3)), BLACK_EDGE).paint(rolled((-0.8, 0.8), (NEAR - 1, NEAR), (-1.4, 0.3)), WHITE)
     for number, s in enumerate((rear, front)):
         s.wear([BLACK], BLACK_EDGE, 0.2, 92 + number)
     return {"rear": (rear, (0, 0, RAIL), dict(canted=(0, 0, RAIL), aim_canted=(AIM[0], 0, AIM[1]))),
-            "front": (front, (0, 60, RAIL), dict(front=(0, 60, RAIL)))}
+            "front": (front, (0, NEAR, RAIL), dict(front=(0, NEAR, RAIL)))}
 
 
 # Where the rail below a barrel ends.

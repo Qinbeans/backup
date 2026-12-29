@@ -295,9 +295,11 @@ impl Hands {
     /// How far it is rolled over from the first sight to the second one, from 0 to 1.
     pub fn canted(&self) -> f32 {
         let part = match self.doing {
-            Some(Doing { stage, done, takes }) if stage == Stage::Cant => {
-                f32::from(done) / f32::from(takes)
-            }
+            Some(Doing {
+                stage: Stage::Cant,
+                done,
+                takes,
+            }) => f32::from(done) / f32::from(takes),
             _ => 0.0,
         };
         if self.canted { 1.0 - part } else { part }
