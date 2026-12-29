@@ -85,7 +85,7 @@ impl Keeper {
         };
         let who = match launcher {
             Some(launcher) => Who::signed_in(launcher),
-            None if address::is_here(address) => Who::here(folder.join(account::FILE), address),
+            None if address::is_here(address) => Who::here(folder.join(account::FILE)),
             None => return Self::default(),
         };
         Self::start(address, folder, who).unwrap_or_else(|error| {

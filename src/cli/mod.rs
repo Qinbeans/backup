@@ -314,7 +314,7 @@ impl Cli {
         );
         logging::context::set_graphics(card);
         let sheet = match (self.experience, self.stash) {
-            (None, Owned::Saved) => Sheet::open(),
+            (None, Owned::Saved) => Sheet::open()?,
             (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
         };
         // Only what is kept here is worth telling anybody. Dropped last, when all is said.

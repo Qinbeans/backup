@@ -152,13 +152,14 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// Whoever was saved, or a beginner. A file that cannot be used is put aside.
-    pub fn open() -> Self {
+    /// Whoever was saved, or a beginner. A file that makes no sense is put aside, and it only fails
+    /// if there is one that can neither be read nor put aside.
+    pub fn open() -> Result<Self> {
         match paths::share() {
             Ok(folder) => Self::at(folder.join("character.json")),
             Err(error) => {
                 file::failed(&error);
-                Self::default()
+                Ok(Self::default())
             }
         }
     }
@@ -170,27 +171,20 @@ impl Sheet {
         sheet
     }
 
-    fn at(path: PathBuf) -> Self {
-        let read = || -> Result<Option<(Character, Looks)>> {
-            let Some(saved) = file::read::<Saved>(&path)? else {
-                return Ok(None);
-            };
+    fn at(path: PathBuf) -> Result<Self> {
+        let read = file::read(&path, |saved: Saved| {
             let looks = saved.looks.looks();
             let character = saved.character();
             let character = character.context("nobody can have these stats")?;
-            Ok(Some((character, looks)))
-        };
-        let read = read().unwrap_or_else(|error| {
-            file::failed(&error);
-            file::put_aside(&path);
-            None
+            Ok((character, looks))
         });
+        let read = read.context(file::Unreadable("character"))?;
         let (character, looks) = read.unwrap_or_default();
-        Self {
+        Ok(Self {
             character,
             looks,
             path: Some(path),
-        }
+        })
     }
 
     pub fn save(&self) {
@@ -213,7 +207,7 @@ mod tests {
         let name = format!("backup-character-{}", uuid::Uuid::new_v4());
         let folder = std::env::temp_dir().join(name);
         let path = folder.join("character.json");
-        let mut sheet = Sheet::at(path.clone());
+        let mut sheet = Sheet::at(path.clone()).unwrap();
         assert_eq!(sheet.character, Character::default());
         sheet.character.earn(350);
         assert!(sheet.character.spend(Stat::Agility));
@@ -224,32 +218,32 @@ mod tests {
             ..Record::default()
         };
         sheet.save();
-        assert_eq!(Sheet::at(path.clone()).character, sheet.character);
+        assert_eq!(Sheet::at(path.clone()).unwrap().character, sheet.character);
 
         // From before there was stamina.
         let old = fs::read_to_string(&path).unwrap();
         let old = old.replace("    \"stamina\": 3,\n", "");
         assert!(!old.contains("stamina"));
         fs::write(&path, old).unwrap();
-        assert_eq!(Sheet::at(path.clone()).character, sheet.character);
+        assert_eq!(Sheet::at(path.clone()).unwrap().character, sheet.character);
         sheet.save();
 
         // What they look like, from before there was any of it and with something that is gone.
         assert_eq!(sheet.looks, Looks::default());
         sheet.looks = sheet.looks.with(Kind::Shirt, 3).with(Kind::Pants, 1);
         sheet.save();
-        assert_eq!(Sheet::at(path.clone()).looks, sheet.looks);
+        assert_eq!(Sheet::at(path.clone()).unwrap().looks, sheet.looks);
         let new = fs::read_to_string(&path).unwrap();
         let shirt = sheet.looks.get(Kind::Shirt).unwrap().id.as_str();
         let gone = new.replace(shirt, "a_shirt_of_gold");
         assert_ne!(gone, new);
         fs::write(&path, gone).unwrap();
-        let other = Sheet::at(path.clone());
+        let other = Sheet::at(path.clone()).unwrap();
         assert_eq!(other.looks, sheet.looks.with(Kind::Shirt, 0));
         assert_eq!(other.character, sheet.character);
         let looks = new.find(",\n  \"looks\"").unwrap();
         fs::write(&path, format!("{}\n}}\n", &new[..looks])).unwrap();
-        let old = Sheet::at(path.clone());
+        let old = Sheet::at(path.clone()).unwrap();
         assert_eq!(old.looks, Looks::default());
         assert_eq!(old.character, sheet.character);
 
@@ -258,8 +252,30 @@ mod tests {
         let doctored = text.replace("\"strength\": 3", "\"strength\": 9");
         assert_ne!(doctored, text);
         fs::write(&path, doctored).unwrap();
-        assert_eq!(Sheet::at(path.clone()).character, Character::default());
+        assert_eq!(
+            Sheet::at(path.clone()).unwrap().character,
+            Character::default()
+        );
         assert!(path.with_extension("json.broken").exists());
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn nobody_begins_anew_because_the_file_cannot_be_read() {
+        use crate::storage::file::tests::Kept;
+
+        let sheet = Sheet::unsaved(350);
+        let text = serde_json::to_string(&Saved::of(&sheet.character, &sheet.looks)).unwrap();
+        let kept = Kept::new("character.json", &text);
+        let held = kept.make_unreadable();
+        let error = Sheet::at(kept.path()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .starts_with("Your character cannot be read. ")
+        );
+        drop(held);
+        assert!(kept.is_untouched());
+        assert_eq!(Sheet::at(kept.path()).unwrap().character, sheet.character);
     }
 }

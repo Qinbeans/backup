@@ -11,6 +11,8 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::storage::file;
+
 /// The file in the folder of what the player owns.
 pub const FILE: &str = "account.json";
 
@@ -23,29 +25,30 @@ pub struct Known {
 
 impl Known {
     /// Accounts are kept by the address of their server, so that none learns the key of another.
-    pub fn read(path: &Path, address: &str) -> Option<Self> {
-        let text = fs::read(path).ok()?;
-        let mut all: BTreeMap<String, Self> = serde_json::from_slice(&text).ok()?;
-        all.remove(address)
+    /// It only fails if the file cannot be read, and may have one in it.
+    pub fn read(path: &Path, address: &str) -> Result<Option<Self>> {
+        let text = file::text(path)?.unwrap_or_default();
+        let all = serde_json::from_slice::<BTreeMap<String, Self>>(&text);
+        Ok(all.ok().and_then(|mut all| all.remove(address)))
     }
 
     pub fn keep(&self, path: &Path, address: &str) -> Result<()> {
-        let mut all = accounts(path);
+        let mut all = accounts(path)?;
         all.insert(address.into(), self.clone());
         write_secretly(path, &all)
     }
 }
 
-/// A file that cannot be read is one with nobody in it. It is kept beside the new one.
-fn accounts(path: &Path) -> BTreeMap<String, Known> {
-    let Ok(text) = fs::read(path) else {
-        return BTreeMap::new();
+/// A file that cannot be understood is one with nobody in it. It is kept beside the new one.
+fn accounts(path: &Path) -> Result<BTreeMap<String, Known>> {
+    let Some(text) = file::text(path)? else {
+        return Ok(BTreeMap::new());
     };
-    serde_json::from_slice(&text).unwrap_or_else(|_| {
+    Ok(serde_json::from_slice(&text).unwrap_or_else(|_| {
         // Without its old name it is in nobody's way.
         let _ = fs::rename(path, path.with_extension("json.broken"));
         BTreeMap::new()
-    })
+    }))
 }
 
 /// Only the player can read it.
@@ -81,7 +84,11 @@ mod tests {
             account: Uuid::new_v4(),
             token: token.into(),
         };
-        let read = |address| Known::read(&path, address).map(|known| known.token);
+        let read = |address| {
+            Known::read(&path, address)
+                .unwrap()
+                .map(|known| known.token)
+        };
         assert_eq!(read("http://localhost"), None);
         known("one").keep(&path, "http://localhost").unwrap();
         known("two").keep(&path, "http://[::1]").unwrap();
@@ -94,5 +101,22 @@ mod tests {
         assert_eq!(read("http://localhost").as_deref(), Some("three"));
         assert!(path.with_extension("json.broken").is_file());
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn an_account_that_cannot_be_read_is_not_replaced() {
+        use crate::storage::file::tests::Kept;
+
+        let (account, token) = (Uuid::new_v4(), "one".into());
+        let one = Known { account, token };
+        let all = BTreeMap::from([("http://localhost", &one)]);
+        let kept = Kept::new(FILE, &serde_json::to_string(&all).unwrap());
+        let held = kept.make_unreadable();
+        assert!(Known::read(&kept.path(), "http://localhost").is_err());
+        assert!(one.keep(&kept.path(), "http://[::1]").is_err());
+        drop(held);
+        assert!(kept.is_untouched());
+        let read = Known::read(&kept.path(), "http://localhost").unwrap();
+        assert_eq!(read.unwrap().token, "one");
     }
 }

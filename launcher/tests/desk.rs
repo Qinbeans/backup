@@ -168,7 +168,17 @@ fn from_signing_in_to_an_update() {
         Does::SignIn,
         "that is not what it says"
     );
+    // Nobody signs in without the old key while that cannot be read, such as a folder.
+    let away = path.with_extension("away");
+    fs::rename(&path, &away).unwrap();
+    fs::create_dir(&path).unwrap();
     launcher.desk.press(Does::SignIn);
+    let view = launcher.wait("reason", |view| view.is_bad);
+    assert!(view.note.unwrap().contains("cannot be read"));
+    assert!(there.signed_in.lock().unwrap().is_none());
+    fs::remove_dir(&path).unwrap();
+    fs::rename(&away, &path).unwrap();
+    launcher.desk.press(Does::TryAgain);
 
     let view = launcher.until("INSTALL");
     assert_eq!(view.name.as_deref(), Some("Ann"));
