@@ -126,10 +126,15 @@ class Biped:
         what gives them for the body."""
         body = Body((0, 0, self.hip), turn, move)
         turns = {"torso": turn, **(rest(body) if callable(rest) else rest)}
-        for name, (x, y, z, on) in feet.items():
-            out = (0.12 if name == "right" else -0.12, 1, 0)
-            turns |= self.legs[name].stand(body, (x, y, z), self.sole, on, out)
+        for name, foot in feet.items():
+            turns |= self.leg(name, body, foot)
         tracks.add(at, turns, {"torso": move})
+
+    def leg(self, name, body, foot):
+        """How that leg is turned, for a foot as `pose` is told of it."""
+        x, y, z, on = foot
+        out = (0.12 if name == "right" else -0.12, 1, 0)
+        return self.legs[name].stand(body, (x, y, z), self.sole, on, out)
 
     def posed(self, seconds, keys, loop=False, poses=None, holds=None):
         """keys: for the turn and move of the body, the feet and every other part, what it is at
@@ -143,6 +148,92 @@ class Biped:
             turn, move = now.pop("torso"), now.pop("move")
             self.pose(tracks, at, turn, move, feet, (lambda body: holds(body, now)) if holds else now)
         return self.b.clip(seconds, tracks.turns, tracks.moves, loop)
+
+
+class Walker(Biped):
+    """The same with ankles, so that soles are flat on the floor, heels come down first, and toes leave it last. Its
+    model has feet made by `with_feet`.
+
+    A foot is x, y, z and how far its toes are up, in degrees: 0 is flat. Tipped, it turns around its heel or its
+    ball, whatever is on the floor. x, y and z are where the ankle would be over a flat sole."""
+
+    def __init__(self, b, side, hip, knee, ankle, heel, ball, wide, toes_out=8):
+        super().__init__(b, side, hip, knee, None)
+        self.ankle, self.heel, self.ball, self.wide, self.toes_out = ankle, heel, ball, wide, toes_out
+        self.legs = {n: Limb(f"leg_{n}", f"shin_{n}", (x, 0, hip), (x, 0, knee), (x, 0, ankle), (0, 1, 0))
+                     for n, x in (("left", -side), ("right", side))}
+
+    def leg(self, name, body, foot):
+        x, y, z, up, *_ = (*foot, 0) if len(foot) == 3 else foot
+        way = 1 if name == "right" else -1
+        sole = about(2, -way * self.toes_out) @ about(0, up)
+        on = np.array((0, -self.heel if up > 0 else self.ball if up < 0 else 0, -self.ankle), float)
+        flat = about(2, -way * self.toes_out)
+        ankle = np.array((x, y, z + self.ankle)) + flat @ on - sole @ on
+        turns, lower = self.legs[name].reach(body, ankle, (0.16 * way, 1, 0))
+        return {**turns, f"foot_{name}": angles(lower.T @ sole)}
+
+    def step(self, at, voxels, carries, lands, lift, strikes=16, leaves=36):
+        """Where a foot is at a part of the cycle: y, z, and its toes up. voxels: how far two steps go. carries: how
+        much of the time it is on the floor. lands: how far ahead of the hip that begins. strikes, leaves: how far
+        the toes are up as it lands, and down as it leaves."""
+        if at < carries:
+            part = at / carries
+            up = strikes * max(0, 1 - part / 0.22) - leaves * max(0, (part - 0.58) / 0.42) ** 1.4
+            return lands - at * voxels, 0.0, up
+        t = (at - carries) / (1 - carries)
+        back, slope = lands - voxels * carries, -voxels * (1 - carries)
+        y = ((2 * t**3 - 3 * t**2 + 1) * back + (t**3 - 2 * t**2 + t) * slope
+             + (-2 * t**3 + 3 * t**2) * lands + (t**3 - t**2) * slope)
+        up = between([(0, (-leaves,)), (0.55, (-leaves * 0.25,)), (1, (strikes,))], t)[0]
+        return y, lift * np.sin(np.pi * t) ** 1.2, up
+
+    def gait(self, voxels, carries, lands, lift, hip, bob, lean, sway, roll, twist, apart, rest, strikes=16, leaves=36, soft=0.0):
+        """A clip of two steps, a second long. hip, bob: how high the hips are, and how much that changes; they are
+        highest over the leg that carries them. sway, roll, twist: how far they go over it, tip and turn.
+        apart: how far each foot is from the middle. rest(swing, beat) gives the turns of everything else; swing is 1 as
+        the left foot lands, and -1 as the right one does. soft: how much later the hips are highest."""
+        tracks = Tracks()
+        for i in range(self.b.POSES + 1):
+            at = i / self.b.POSES
+            feet = {}
+            for name, own, way in (("left", at, -1), ("right", at + 0.5, 1)):
+                y, z, up = self.step(own % 1, voxels, carries, lands, lift, strikes, leaves)
+                feet[name] = (apart * way, y, z, up)
+            over = np.cos(2 * np.pi * (at - carries / 2))             # 1 on the left foot
+            beat = np.cos(4 * np.pi * (at - carries / 2 - soft))
+            swing = np.cos(2 * np.pi * at)
+            turn = (lean - 0.6 * beat, -roll * over, -twist * swing)
+            self.pose(tracks, at, turn, (-sway * over, 0, hip - self.hip + bob * beat), feet, rest(swing, beat))
+        return self.b.clip(1.0, tracks.turns, tracks.moves, True)
+
+    def posed(self, seconds, keys, loop=False, poses=None, holds=None):
+        tracks = Tracks()
+        n = poses or max(2, round(seconds * self.b.POSES))
+        for i in range(n + 1):
+            at = i / n
+            now = {name: between(own, at) for name, own in keys.items()}
+            feet = {name: tuple(now.pop(f"foot_{name}")) for name in ("left", "right")}
+            turn, move = now.pop("torso"), now.pop("move")
+            self.pose(tracks, at, turn, move, feet, (lambda body: holds(body, now)) if holds else now)
+        return self.b.clip(seconds, tracks.turns, tracks.moves, loop)
+
+
+def with_feet(b, parts, ankle):
+    """The lowest layers of the shins become parts of their own, which turn at the ankle. The shins stay as large
+    as they were, with nothing there, as their size is what one hits."""
+    out = []
+    for part in parts:
+        out.append(part)
+        if not part.name.startswith("shin"):
+            continue
+        side = part.name.split("_")[1]
+        own = b.Part(f"foot_{side}", part.low, (*part.high[:2], ankle), (part.joint[0], 0, ankle), part.name)
+        n = ankle - int(part.low[2])
+        own.cells[:] = part.cells[:, :, :n]
+        part.cells[:, :, :n] = 0
+        out.append(own)
+    return out
 
 
 def between(keys, at):
