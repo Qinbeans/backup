@@ -5,6 +5,10 @@ from zlib import crc32
 
 import soundfile as sf
 
+import dna
+import guns
+import long_rifles
+import rifles
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
@@ -12,6 +16,7 @@ from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
 from long_rifles import SOUNDS as LONG
+from muffled import muffled
 from npcs import BANDIT, CRAWLER, DEER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
@@ -20,6 +25,8 @@ from strike import SOUNDS as STRIKE
 from synth import ps1, trim
 from wind import gust
 
+# Every gun that can take a silencer or has one, and how its open shot sounds.
+SHOTS = guns.SHOT | rifles.SHOT | dna.SHOT | long_rifles.SHOT
 LOUD = {"fire": 0.97, "fire_last": 0.97, "fire_far": 0.80, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "optic": 0.24, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
 
 
@@ -39,6 +46,9 @@ def main(out):
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])
+    for gun, shot in SHOTS.items():
+        for k in range(4):
+            save(out / "weapons" / gun / "sounds", f"fire_muffled_{k + 1}", muffled(shot, seed(gun, "fire_muffled", k)), 0.97)
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)

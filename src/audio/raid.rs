@@ -10,7 +10,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::Manager;
 
 use super::bank::{self, Bank, rolls};
-use super::cues::{Cues, Sounding, Source};
+use super::cues::{Cues, MUFFLED, Sounding, Source, is_shot};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
 use crate::content::cast::Cast;
@@ -23,11 +23,12 @@ const SHOTS: f32 = 0.7;
 /// How much louder than something quiet a shot is that comes from elsewhere.
 const CARRIES: f32 = 2.2;
 
-/// How loud the shots of a gun are with its usual round, as those of an enemy are.
-fn loud(gun: &Gun) -> Result<f32> {
+/// How loud the shots of a gun are with its usual round, as those of an enemy are, and whether
+/// they go through a silencer.
+fn loud(gun: &Gun) -> Result<(f32, bool)> {
     let weapon = gun.rules()?;
-    let noise = weapon.round(weapon.magazine.round).noise;
-    Ok(f32::from(noise) / f32::from(HEARD))
+    let round = weapon.round(weapon.magazine.round);
+    Ok((f32::from(round.noise) / f32::from(HEARD), round.muffled))
 }
 
 /// Metres that sound comes in a second.
@@ -194,7 +195,7 @@ pub struct Sounds {
     /// What blows all the time, and how loud.
     wind: (Bank, f32),
     /// The voices of the npcs, what they shoot with, and how loud that is.
-    voices: Vec<(Bank, Bank, f32)>,
+    voices: Vec<(Bank, Bank, (f32, bool))>,
     cast: Option<Cast>,
     cues: Cues,
     rolling: Vec<Rolling>,
@@ -234,7 +235,7 @@ impl Sounds {
             };
             let gun = folder.map(|folder| bank(&folder)).transpose()?;
             let voice = bank(&pack.join(npc.sounds()))?;
-            voices.push((voice, gun.unwrap_or_default(), own.unwrap_or(1.0)));
+            voices.push((voice, gun.unwrap_or_default(), own.unwrap_or((1.0, false))));
         }
         let gusts = match wind > 0.0 {
             true => bank(&pack.join("sounds/wind"))?,
@@ -354,11 +355,17 @@ impl Sounds {
                     None => continue,
                 },
             };
-            let shot = matches!(cue.name, "fire" | "fire_last");
+            let shot = is_shot(cue.name);
             // How loud the shot of a player is comes with its cue.
-            let loud = match cue.source {
-                Source::EnemyGun(who) => voices(who).map_or(1.0, |(.., loud)| *loud),
-                _ => 1.0,
+            let (loud, muffled) = match cue.source {
+                Source::EnemyGun(who) => voices(who).map_or((1.0, false), |(.., loud)| *loud),
+                _ => (1.0, cue.name == MUFFLED),
+            };
+            // A gun of a pack that has no such sound is only quieter.
+            let name = match (shot, muffled && bank.has(MUFFLED)) {
+                (true, true) => MUFFLED,
+                (true, false) if cue.name == MUFFLED => "fire",
+                _ => cue.name,
             };
             let volume = if shot { volume * SHOTS * loud } else { volume };
             // Shots carry a lot further than steps.
@@ -383,7 +390,7 @@ impl Sounds {
                 }
             }
             let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");
-            let name = if is_own { "step" } else { cue.name };
+            let name = if is_own { "step" } else { name };
             let is_voice = matches!(cue.source, Source::Enemy(_));
             let played = bank.play_from(name, volume, from)
                 || (is_voice && self.injuries.play_from(name, volume, from));

@@ -425,6 +425,14 @@ impl Cues {
 }
 
 /// Where the hands of somebody are, about.
+/// A shot through a silencer. It is soft, and not the open shot made quieter.
+pub const MUFFLED: &str = "fire_muffled";
+
+/// Whether this is the sound of a gun that is fired.
+pub fn is_shot(name: &str) -> bool {
+    matches!(name, "fire" | "fire_last" | MUFFLED)
+}
+
 fn hands_of(player: &Player) -> Vec3 {
     player.eye() - Vec3::new(0.0, HANDS, 0.0)
 }
@@ -433,9 +441,7 @@ fn hands_of(player: &Player) -> Vec3 {
 fn from_there(who: u8, ears: Vec3, player: &Player, cue: Cue) -> Cue {
     let at = match cue.source {
         Source::Steps | Source::Cases => player.position,
-        Source::Gun(_) if matches!(cue.name, "fire" | "fire_last") => {
-            carried(ears, hands_of(player), GUN_FAR)
-        }
+        Source::Gun(_) if is_shot(cue.name) => carried(ears, hands_of(player), GUN_FAR),
         Source::Own => player.eye(),
         _ => hands_of(player),
     };
@@ -525,6 +531,7 @@ impl Heard {
                     weapon,
                     last,
                     noise,
+                    muffled,
                     ..
                 } => {
                     // A trigger that is pushed forward again clicks by itself, with each shot.
@@ -536,7 +543,11 @@ impl Heard {
                     // The slide stays back only where there is a magazine.
                     let by_hand = guns.get(usize::from(weapon)).is_some_and(|gun| gun.by_hand);
                     let stays = by_hand || hands.has_bolt();
-                    let name = if last && !stays { "fire_last" } else { "fire" };
+                    let name = match (muffled, last && !stays) {
+                        (true, _) => MUFFLED,
+                        (false, true) => "fire_last",
+                        (false, false) => "fire",
+                    };
                     let loud = f32::from(noise) / f32::from(HEARD);
                     let shot = Cue::here(Source::Gun(weapon), name);
                     cues.push(Cue { loud, ..shot });
