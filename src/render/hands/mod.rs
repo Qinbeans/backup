@@ -25,6 +25,7 @@ use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
 use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
+use crate::render::vision::Vision;
 pub use plan::VOXEL;
 
 use arms::Arms;
@@ -207,6 +208,11 @@ impl Hands {
     /// What was seen last in the sight of the gun that is out.
     pub fn reticle(&self) -> Option<&Reticle> {
         self.guns.iter().flatten().find_map(Gun::reticle)
+    }
+
+    /// Draw them as they are seen through this. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.shader.see(vision, time);
     }
 
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light

@@ -44,6 +44,7 @@ impl Dot {
         Through {
             scoped: eased((aimed - SCOPED_FROM) / (1.0 - SCOPED_FROM)),
             zoom: self.dot.zoom(setting),
+            thermal: self.dot.thermal,
         }
     }
 
@@ -109,6 +110,8 @@ pub struct Through {
     pub scoped: f32,
     /// How many times nearer everything in it seems.
     pub zoom: f32,
+    /// It shows how warm everything is.
+    pub thermal: bool,
 }
 
 impl Default for Through {
@@ -116,6 +119,7 @@ impl Default for Through {
         Self {
             scoped: 0.0,
             zoom: 1.0,
+            thermal: false,
         }
     }
 }

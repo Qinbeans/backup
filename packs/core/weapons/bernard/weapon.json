@@ -21,7 +21,7 @@
     "tube": ["core:bernard_long_tube", "core:tony_tube"],
     "choke": ["core:choke_artist", "core:loose_cannon", "core:silentco_salvage"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "parts": {

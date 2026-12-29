@@ -10,6 +10,7 @@ use beam::{Camera3D, Manager, Mesh3D};
 use super::faces::cross;
 use crate::content::pack::Air;
 use crate::render::view::vector;
+use crate::render::vision::{SkyShader, Vision};
 use crate::render::voxel::{MeshArrays, node};
 
 /// Metres to it, at least: it is beyond all that is drawn.
@@ -30,6 +31,7 @@ const MOON: f32 = 3.2;
 
 pub struct Sky {
     dome: Mesh3D,
+    shader: SkyShader,
 }
 
 impl Sky {
@@ -45,10 +47,17 @@ impl Sky {
         }
         let name = format!("{name} sky");
         let mesh = arrays(air).upload()?;
-        // It has a shader that knows of no fog: the engine's own.
+        // It has a shader that knows of no fog.
         let dome = node(&name, mesh, manager)?;
+        let shader = SkyShader::new()?;
+        dome.set_shader(&shader.shader);
         camera.add(&dome);
-        Ok(Some(Self { dome }))
+        Ok(Some(Self { dome, shader }))
+    }
+
+    /// Draw it as it is seen through this. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.shader.see(vision, time);
     }
 
     pub fn follow(&self, eye: Vec3) {

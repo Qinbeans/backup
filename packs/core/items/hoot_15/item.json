@@ -1,0 +1,9 @@
+{
+  "id": "hoot_15",
+  "name": "Hoot 15 goggles",
+  "description": "Two old tubes that make a green day out of a night. Heavy before the face, and any lamp blinds them.",
+  "price": 2600,
+  "tags": ["clothes"],
+  "model": "hoot_15.vox",
+  "night": {"phosphor": [70, 255, 96]}
+}

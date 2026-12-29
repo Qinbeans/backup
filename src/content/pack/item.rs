@@ -42,6 +42,8 @@ pub struct Item {
     pub dot: Option<Dot>,
     /// If it can be switched on.
     pub shines: Option<Shines>,
+    /// If it is worn before the eyes, on a helmet, and shows what little light there is.
+    pub night: Option<Night>,
     /// If it is a trigger that each shot pushes forward again.
     pub again: Option<Again>,
     #[serde(default)]
@@ -366,6 +368,9 @@ pub struct Dot {
     pub zoom: Vec<f32>,
     /// How far off a scope can be set for, in metres. Without it, it stays as it is.
     pub ranges_to_m: Option<u16>,
+    /// It shows how warm everything is, and no light.
+    #[serde(default)]
+    pub thermal: bool,
 }
 
 /// One of the things that a sight can show.
@@ -474,6 +479,10 @@ impl Dot {
     pub fn check(&self) -> Result<()> {
         ensure!(!self.sets.is_empty(), "dot: there is nothing in sets");
         ensure!(
+            self.is_scope() || !self.thermal,
+            "dot: only a scope is thermal"
+        );
+        ensure!(
             self.sets.len() == 1 || self.zoom.is_empty(),
             "dot: only one of sets and zoom can have several"
         );
@@ -533,6 +542,17 @@ pub struct Shines {
     pub light: [u8; 3],
     /// How much further off enemies see whoever has it on.
     pub seen: f32,
+    /// Only night vision shows it.
+    #[serde(default)]
+    pub infrared: bool,
+}
+
+/// Night vision goggles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Night {
+    /// The colour of its picture: red, green and blue, of which the brightest is 255.
+    pub phosphor: [u8; 3],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -669,6 +689,13 @@ impl Item {
             (1.0..=5.0).contains(&seen),
             "{shown}: shines.seen is {seen}, and has to be from 1 to 5"
         );
+        if let Some(night) = item.night {
+            let brightest = night.phosphor.into_iter().max();
+            ensure!(
+                brightest == Some(255),
+                "{shown}: night.phosphor has no channel that is 255"
+            );
+        }
         if let Some(dot) = &item.dot {
             dot.check().with_context(|| shown.to_string())?;
         }

@@ -16,6 +16,8 @@ enum Act {
     LookOver,
     /// Switch what shines on or off.
     Light,
+    /// Turn the goggles down or up.
+    Goggles,
     LeanLeft,
     LeanRight,
     /// Count what is in the magazine, and look into the chamber.
@@ -55,7 +57,7 @@ enum Act {
 }
 
 /// Each with its name, and the steps for which it is held.
-const ACTS: [(&str, Act, u64); 31] = [
+const ACTS: [(&str, Act, u64); 32] = [
     ("fire", Act::Fire, SHORT),
     ("mode", Act::Mode, SHORT),
     ("reload", Act::Reload, SHORT),
@@ -72,6 +74,7 @@ const ACTS: [(&str, Act, u64); 31] = [
     ("fold", Act::Fold, SHORT),
     ("strike", Act::Strike, SHORT),
     ("light", Act::Light, SHORT),
+    ("goggles", Act::Goggles, SHORT),
     ("left", Act::LeanLeft, LONG),
     ("right", Act::LeanRight, LONG),
     ("change", Act::Change, SHORT),
@@ -105,7 +108,7 @@ pub struct Script(Vec<Press>);
 impl Script {
     /// Add what is pressed at `step` to a command. The wheel turns a sight up with 1.
     pub fn press(&self, step: u64, command: &mut Command) {
-        let (mut changes, mut switched) = (0, 0);
+        let (mut changes, mut switched, mut turned) = (0, 0, 0);
         for press in self.0.iter().filter(|press| press.from <= step) {
             let on = step < press.until;
             match press.act {
@@ -127,6 +130,7 @@ impl Script {
                 Act::LeanRight => command.lean += i8::from(on),
                 Act::Change => changes += 1,
                 Act::Light => switched += 1,
+                Act::Goggles => turned += 1,
                 Act::Walk => command.forward |= i8::from(on),
                 Act::Sprint => {
                     command.forward |= i8::from(on);
@@ -148,6 +152,7 @@ impl Script {
         }
         command.weapon ^= changes % 2;
         command.light ^= switched % 2 == 1;
+        command.goggles ^= turned % 2 == 1;
     }
 
     /// Whether to look at whatever matters most at `step`.

@@ -64,7 +64,8 @@
     "core:slacks_can", "core:huntx_barrel", "core:huntx_long_barrel", "core:huntx_6_8_pipe",
     "core:huntx_6_8_long_pipe", "core:huntx_stock", "core:huntx_fixed_stock", "core:huntx_trigger",
     "core:tuba_stage_trigger", "core:huntx_bolt", "core:greased_bolt", "core:huntx_brake",
-    "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker"
+    "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker",
+    "core:tripecon_reaper", "core:peck_15"
   ],
   "buys": ["gun", "attachment", "magazine", "ammo"],
   "asks": 100,

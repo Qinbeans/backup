@@ -122,6 +122,26 @@ def heavy_helmet(x, y, z):
     return pick(steel)
 
 
+def goggles(colours, deep):
+    """Two tubes before the eyes, whose front lenses give them away, and an arm up to the mount."""
+    tube, arm, lens = ([ink(*one) for one in some] for some in colours)
+
+    def fill(x, y, z):
+        side = abs(x + 0.5)
+        if 5 <= y < 9 and 54 <= z < 57 and 0.6 < side < 4:
+            if y == 8:
+                return lens[int(z == 55)] if 1 < side < 3 and z < 57 else tube[1]
+            return pick(tube)
+        if side < 1 and (5 <= y < 5 + deep and 56 <= z < 60 or 4 <= y < 7 and 59 <= z < 61):
+            return pick(arm)
+        return 0
+    return fill
+
+
+HOOT_15 = [(47, 58, 44), (33, 42, 32)], [(38, 38, 36), (30, 30, 28)], [(60, 150, 74), (126, 240, 140)]
+HOOT_31 = [(41, 42, 46), (30, 31, 34)], [(138, 115, 80), (108, 89, 64)], [(120, 150, 164), (214, 240, 250)]
+
+
 def heavy_suit(x, y, z):
     """Thick all round, with a high collar, caps on the shoulders and a flap below."""
     cloth = [ink(72, 82, 54), ink(64, 74, 48), ink(80, 90, 60)]
@@ -157,6 +177,9 @@ parts = [
     Part("soft_vest", (-9, -5, 31), (9, 5, 49), (0, 0, 31), "torso").fill(b.soft_vest),
     Part("heavy_suit", (-11, -7, 24), (11, 7, 52), (0, 0, 31), "torso").fill(heavy_suit),
     Part("heavy_helmet", (-7, -7, 49), (7, 7, 65), (0, 0, 57), "head").fill(heavy_helmet),
+    # They turn up around the mount on the front of the combat helmet.
+    Part("hoot_15", (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(goggles(HOOT_15, 2)),
+    Part("hoot_31", (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(goggles(HOOT_31, 1)),
 ]
 
 

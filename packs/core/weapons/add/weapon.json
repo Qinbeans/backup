@@ -30,7 +30,7 @@
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "comes_with": {

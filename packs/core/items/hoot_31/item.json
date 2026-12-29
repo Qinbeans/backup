@@ -1,0 +1,9 @@
+{
+  "id": "hoot_31",
+  "name": "Hoot 31 goggles",
+  "description": "Light, and grey like moonlight instead of green. Every shadow has a shape in them.",
+  "price": 3900,
+  "tags": ["clothes"],
+  "model": "hoot_31.vox",
+  "night": {"phosphor": [186, 236, 255]}
+}

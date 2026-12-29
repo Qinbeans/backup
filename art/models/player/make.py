@@ -180,7 +180,7 @@ parts = [
     *b.arm(-1), *b.arm(1),
     *b.leg(-1), *b.leg(1),
     *(theirs("bandit", name) for name in ("helmet", "hard_hat", "vest", "soft_vest", "padded_jacket", "backpack")),
-    *(theirs("raider", name) for name in ("combat_helmet", "heavy_helmet", "plate_carrier", "heavy_suit")),
+    *(theirs("raider", name) for name in ("combat_helmet", "heavy_helmet", "plate_carrier", "heavy_suit", "hoot_15", "hoot_31")),
 ]
 parts = b.with_hands(parts, "loose")
 parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").fill(small_vest))

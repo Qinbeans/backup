@@ -18,7 +18,7 @@
     "sight": [
       "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons", "core:red_dot",
       "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:dna_irons"
-    ],
+    , "core:tripecon_reaper"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": [
       "core:mk4_barrel", "core:mk16_barrel", "core:novacain_barrel", "core:giselle_barrel", "core:faxxon_stub"

@@ -467,6 +467,7 @@ impl Locker {
             gloves: self
                 .worn(Slot::Gloves)
                 .and_then(|id| placeholders::looks(&self.stash.get(id)?.item.kind).model),
+            goggles: self.outfit(Looks::default()).goggles,
             ..Kit::default()
         }
     }
@@ -484,6 +485,10 @@ impl Locker {
         Outfit {
             looks,
             helmet: worn(Slot::Helmet).and_then(folder),
+            goggles: worn(Slot::Helmet).and_then(|helmet| {
+                let mut on = self.stash.fitted(helmet);
+                on.find_map(|(_, id, _)| folder(id).filter(|on| placeholders::night(on).is_some()))
+            }),
             gear: gear
                 .into_iter()
                 .filter_map(|slot| folder(worn(slot)?))

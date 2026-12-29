@@ -47,6 +47,7 @@ pub const STRIKE_KNOCKED: &str = "strike_knocked";
 pub const GUN_HANDLED: &str = "gun_handled";
 /// A torch or a laser goes on or off.
 pub const LIGHT_SWITCHED: &str = "light_switched";
+pub const GOGGLES_TURNED: &str = "goggles_turned";
 pub const SWAP_BEGAN: &str = "magazine_swap_began";
 pub const SWAP_DONE: &str = "magazine_swap_done";
 pub const MAGAZINE_CHECKED: &str = "magazine_checked";

@@ -38,6 +38,7 @@ impl Appearance {
 struct Written {
     looks: [String; Kind::ALL.len()],
     helmet: Option<String>,
+    goggles: Option<String>,
     gear: Vec<String>,
     gloves: Option<String>,
     guns: [Option<WrittenGun>; 2],
@@ -57,6 +58,7 @@ impl From<Appearance> for Written {
         let Outfit {
             looks,
             helmet,
+            goggles,
             gear,
             gloves,
             gun: _,
@@ -73,6 +75,7 @@ impl From<Appearance> for Written {
         Self {
             looks: looks.ids().map(String::from),
             helmet: helmet.map(String::from),
+            goggles: goggles.map(String::from),
             gear: gear.into_iter().map(String::from).collect(),
             gloves: gloves.map(String::from),
             guns: one.guns.map(|gun| gun.map(written)),
@@ -87,6 +90,7 @@ impl From<Written> for Appearance {
         let worn = Outfit {
             looks: Looks::named(looks),
             helmet: known(one.helmet),
+            goggles: known(one.goggles),
             // A vest and a backpack.
             gear: one
                 .gear
@@ -112,7 +116,8 @@ mod tests {
     fn somebody() -> Appearance {
         let worn = Outfit {
             looks: Looks::default().with(Kind::Hair, 1),
-            helmet: Some("items/helmet"),
+            helmet: Some("items/combat_helmet"),
+            goggles: Some("items/hoot_15"),
             gear: vec!["items/vest"],
             gloves: None,
             gun: Some(Gun::new("weapons/g9")),

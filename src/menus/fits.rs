@@ -40,6 +40,7 @@ fn place(name: &str) -> String {
     match name {
         "left" | "right" | "under" | "side" => "rail".into(),
         "front" | "back" => "plate".into(),
+        "goggles" => "front".into(),
         _ => name.replace('_', " "),
     }
 }

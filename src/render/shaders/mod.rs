@@ -12,6 +12,8 @@ pub use close::CloseShader;
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
 
+use super::vision::{Told, Vision, whole};
+
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
@@ -49,6 +51,7 @@ pub struct WorldShader {
     other_ahead: i32,
     other_color: i32,
     other_reach: i32,
+    told: Told,
 }
 
 impl WorldShader {
@@ -56,7 +59,7 @@ impl WorldShader {
     pub fn new() -> Result<Self> {
         let shader = beam::load_shader_from_memory(
             Some(include_str!("world.vert")),
-            Some(include_str!("world.frag")),
+            Some(&whole(include_str!("world.frag"))),
         )
         .context("the world shader did not compile")?;
         Ok(Self {
@@ -79,6 +82,7 @@ impl WorldShader {
             other_ahead: shader.get_location("otherAhead"),
             other_color: shader.get_location("otherColor"),
             other_reach: shader.get_location("otherReach"),
+            told: Told::of(&shader),
             shader,
         })
     }
@@ -86,6 +90,11 @@ impl WorldShader {
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
     pub fn flash(&self, strength: f32) {
         self.shader.set_float(self.flash, strength);
+    }
+
+    /// Draw everything as it is seen through this from now on. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.told.tell(&self.shader, vision, time);
     }
 
     /// Let water flow on until so many seconds have passed.

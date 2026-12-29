@@ -25,7 +25,7 @@
       "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim",
       "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount",
       "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons"
-    ],
+    , "core:tripecon_reaper"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": [
       "core:huntx_barrel", "core:huntx_long_barrel", "core:huntx_6_8_pipe", "core:huntx_6_8_long_pipe"
@@ -42,7 +42,7 @@
     "trigger": ["core:huntx_trigger", "core:tuba_stage_trigger"],
     "bolt": ["core:huntx_bolt", "core:greased_bolt"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "comes_with": {

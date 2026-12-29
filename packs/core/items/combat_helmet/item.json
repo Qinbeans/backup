@@ -5,5 +5,6 @@
   "price": 900,
   "tags": ["armour"],
   "model": "combat_helmet.vox",
-  "armour": {"limb": "head", "level": "IIIA", "lasts": 8}
+  "armour": {"limb": "head", "level": "IIIA", "lasts": 8},
+  "places": {"goggles": ["core:hoot_15", "core:hoot_31"]}
 }

@@ -11,6 +11,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use anyhow::Result;
+use backup_sim::STEP;
 use backup_sim::enemies::Enemy;
 use backup_sim::health::Region;
 use backup_sim::protocol::Did;
@@ -23,8 +24,10 @@ use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
+use super::vision::{Sees, warmth};
 use crate::content::looks::Colours;
 use crate::content::models::Placed;
+use crate::content::outfit::glows;
 use crate::content::pack::Npc;
 use crate::utils::rotation::Rotation;
 pub use behind::Behind;
@@ -35,6 +38,8 @@ pub use splashes::Splashes;
 /// The edge of a voxel of the fire at a muzzle, and the steps for which that is there.
 pub(super) const FIRE: f32 = 0.022;
 pub(super) const FLASHES: u16 = 4;
+/// How light it always is on what glows a little.
+pub(super) const GLOW: f32 = 0.9;
 
 /// The fire of the gun in its hand.
 struct Muzzle {
@@ -192,7 +197,7 @@ impl Creature {
         part: f32,
         time: f32,
         eye: Vec3,
-        lights: &Lights,
+        (lights, sees): (&Lights, Sees),
     ) {
         let at = before.feet().lerp(now.feet(), part);
         let turned = now.facing.0.wrapping_sub(before.facing.0) as i16;
@@ -209,7 +214,14 @@ impl Creature {
             let covers = self.covers.iter().find(|(_, part)| part == name);
             covers.is_none_or(|(region, _)| holds(*region)) && !self.bare.contains(name)
         };
-        let lit = |at| self.lit(at, eye, lights);
+        let dead = now.is_dead().then(|| f32::from(now.since) * STEP);
+        let lit = |at, piece: &str| match sees {
+            Sees::Heat => warmth(piece, dead),
+            Sees::Eye | Sees::Night { .. } => {
+                let least = if glows(piece) { GLOW } else { 0.0 };
+                self.lit(at, eye, lights, least)
+            }
+        };
         self.body.show(&stance, &lit, &is_there);
         let nozzle = self.nozzle;
         let nozzle = nozzle.map(|(piece, nozzle)| self.body.put(&stance, piece, nozzle));
@@ -225,10 +237,10 @@ impl Creature {
         }
     }
 
-    /// How light it is there, for something that is seen from `eye`.
-    fn lit(&self, at: Vec3, eye: Vec3, lights: &Lights) -> Color {
+    /// How light it is there, for something that is seen from `eye`: `least` if it glows.
+    fn lit(&self, at: Vec3, eye: Vec3, lights: &Lights, least: f32) -> Color {
         let light = lights.at(at, (eye - at).normalized());
-        let [r, g, b] = std::array::from_fn(|i| to_color(light[i] * self.tint[i]));
+        let [r, g, b] = std::array::from_fn(|i| to_color((light[i] * self.tint[i]).max(least)));
         Color::rgb(r, g, b)
     }
 }

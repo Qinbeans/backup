@@ -1,4 +1,3 @@
-#version 330
 in vec4 light;
 in vec2 uv;
 noperspective in vec2 flatUv;
@@ -71,5 +70,16 @@ void main() {
     // It lies low, and what is near by is seen through it.
     float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
-    color = vec4(mix(lit, fogColor, fog), 1.0);
+    if (thermal > 0.0) {
+        // Everything is about as warm as the air, and only a little warmer where fire is.
+        vec3 side = normalize(cross(dFdx(place), dFdy(place)));
+        float much = AMBIENT * (0.55 + 0.6 * grey(own)) * (0.85 + 0.15 * abs(side.y) + 0.08 * side.x);
+        much += grey(glow + plain * fire) * 0.4;
+        // What shines by itself is hot, and bodies are drawn as if they did.
+        if (colDiffuse.a < 0.99) much = colDiffuse.r * (0.88 + 0.12 * abs(side.y));
+        color = vec4(warm(mix(much, AIR, fog)), 1.0);
+        return;
+    }
+    vec3 seen = mix(lit, fogColor, fog);
+    color = vec4(gain > 0.0 ? amplified(seen) : seen, 1.0);
 }

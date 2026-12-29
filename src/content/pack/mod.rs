@@ -23,7 +23,7 @@ use crate::config::paths;
 pub use ammo::{Ammo, calibre_name};
 pub use container::Container;
 pub use item::{
-    Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
+    Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, Night, POINT,
     Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::Magazine;

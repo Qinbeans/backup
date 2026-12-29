@@ -32,7 +32,7 @@
     "trigger": ["core:smg9_trigger", "core:giselle_trigger_smg9", "core:dtt_smg9"],
     "well": ["core:big_mouth_funnel"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop"]
   },
   "parts": {

@@ -1,0 +1,10 @@
+{
+  "id": "tripecon_reaper",
+  "name": "Tripecon reaper",
+  "description": "Shows what is warm, and not what is lit. It gets through the dark and some fog, but not through walls or glass.",
+  "price": 7200,
+  "tags": ["attachment"],
+  "model": "tripecon_reaper.vox",
+  "dot": {"glass": [14, 14], "light": [255, 60, 40], "sets": [{"moa": 1, "ring": 12, "mark": "lines"}], "zoom": [1.75, 3.5, 7], "thermal": true},
+  "changes": {"raise_ms": 1.3, "aimed": 0.85, "recoil": 0.97}
+}
