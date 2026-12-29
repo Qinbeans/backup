@@ -33,8 +33,9 @@ pub fn choose_screen(manager: &Manager, screen: u8) {
 pub fn open(look: &Look, settings: &Settings) -> Result<(App, ScreenShader)> {
     let (width, height) = WINDOW_SIZE;
     let limit = settings.frame_limit;
-    let app = App::with_options(TITLE, width, height, limit as i32, false, true)
-        .context("could not open a window")?;
+    let app = App::with_options(TITLE, width, height, limit as i32, false, true).context(
+        "The game needs a graphics card with OpenGL 3.3. A newer driver for it may help",
+    )?;
     let manager = app.get_manager();
     count_screens(&manager);
     choose_screen(&manager, settings.screen);

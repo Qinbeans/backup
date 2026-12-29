@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Error, Result, ensure};
+use beam::App;
 use clap::{Parser, ValueEnum};
 use uuid::Uuid;
 
@@ -12,9 +13,10 @@ use crate::content::kit::Kit;
 use crate::content::maps;
 use crate::content::pack::Air;
 use crate::menus::screens::{Mode, Screen, Tab};
-use crate::online::Keeper;
 use crate::online::launcher::Launcher;
+use crate::online::{Keeper, Online};
 use crate::raid::{self, Acting, Appears, Hurt, Loading, Script, Setup, Start};
+use crate::render::shaders::ScreenShader;
 use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
@@ -202,6 +204,19 @@ impl Opening {
     }
 }
 
+/// What the menus need all comes out of the pack.
+const BROKEN: &str = "Files of the game may be missing or broken. Install it again";
+
+/// What a player is told when it has failed: what is wrong and what to do, below it the cause, and
+/// where the log is.
+pub fn explain(error: &Error) -> String {
+    let mut lines: Vec<String> = error.chain().map(ToString::to_string).collect();
+    if let Ok(state) = paths::state() {
+        lines.push(format!("The log is in {}", state.join("logs").display()));
+    }
+    lines.join("\n\n")
+}
+
 fn png(text: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(text);
     match path.extension() {
@@ -256,6 +271,17 @@ impl Cli {
         }
     }
 
+    /// Whoever takes pictures of it is not sitting there playing, and nothing may wait for a click.
+    pub fn is_played(&self) -> bool {
+        self.frames.is_none() && self.shot.is_none()
+    }
+
+    /// Whether it begins in a raid. Only the command line can say so, and it may ask for what there
+    /// is not.
+    fn is_raid(&self) -> bool {
+        matches!(self.screen, Opening::Room | Opening::Paused) || self.start.is_some()
+    }
+
     fn settings(&self) -> Store {
         let mut store = Store::open();
         store.override_with(|settings| {
@@ -264,8 +290,7 @@ impl Cli {
             settings.wobble = self.wobble.unwrap_or(settings.wobble);
             settings.swim = self.swim.unwrap_or(settings.swim);
             settings.map = self.map.unwrap_or(settings.map);
-            // Whoever takes pictures of it is not sitting there playing.
-            if self.frames.is_some() || self.shot.is_some() {
+            if !self.is_played() {
                 settings.master = 0.0;
             }
         });
@@ -321,13 +346,39 @@ impl Cli {
         let folder = is_kept.then(paths::share).transpose().unwrap_or_default();
         let launcher = self.from_launcher.then(Launcher::open).transpose()?;
         let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder, launcher));
-        let stage = Stage::new(
-            (&app, screen),
-            store,
-            sheet,
-            Frames::new(self.frames, self.shot.clone()),
-        )?
-        .with_online(keeper.online());
+        let stage = self.begin((&app, screen), store, sheet, keeper.online());
+        let stage = if self.is_raid() {
+            stage?
+        } else {
+            stage.context(BROKEN)?
+        };
+        stage.run(&app)?;
+        // beam only prints it when a picture cannot be saved.
+        match &self.shot {
+            Some(path) => {
+                ensure!(
+                    is_newer(path, started),
+                    "no picture was saved to {}",
+                    path.display()
+                );
+                tracing::info!(event = logging::events::SHOT_SAVED, path = %path.display());
+                Ok(())
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// Everything up to the first frame.
+    fn begin(
+        &self,
+        (app, screen): (&App, ScreenShader),
+        store: Store,
+        sheet: Sheet,
+        online: Online,
+    ) -> Result<Stage> {
+        let map = store.get().map;
+        let frames = Frames::new(self.frames, self.shot.clone());
+        let stage = Stage::new((app, screen), store, sheet, frames)?.with_online(online);
         // The menu is there from the start, for the raid to go back to.
         let locker = match self.stash {
             Owned::Saved => Locker::open()?,
@@ -343,10 +394,9 @@ impl Cli {
         let going = going.filter(|_| self.friends == 0);
         let pack = locker.taken_along(raid::ROOM)?;
         let opening = self.opening();
-        let path = opening.path(settings.map.number());
+        let path = opening.path(map.number());
         let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
-        let paused = opening == Opening::Paused;
-        if paused || opening == Opening::Room || self.start.is_some() {
+        if self.is_raid() {
             stage.add(&menu);
             let (friends, acting) = match usize::from(self.friends) {
                 0 => (Vec::new(), None),
@@ -370,7 +420,7 @@ impl Cli {
                 start: self.start,
                 hurt: self.hurt.unwrap_or_default(),
                 hurt_enemies: self.hurt_enemy.unwrap_or_default(),
-                paused,
+                paused: opening == Opening::Paused,
                 me: 0,
                 // Nobody is told of a raid that somebody made up is in.
                 friends,
@@ -386,21 +436,9 @@ impl Cli {
         } else {
             stage.show_new(&menu);
         }
-        drop(menu);
-        stage.run(&app)?;
-        // beam only prints it when a picture cannot be saved.
-        match &self.shot {
-            Some(path) => {
-                ensure!(
-                    is_newer(path, started),
-                    "no picture was saved to {}",
-                    path.display()
-                );
-                tracing::info!(event = logging::events::SHOT_SAVED, path = %path.display());
-                Ok(())
-            }
-            None => Ok(()),
-        }
+        // Scenes that were added have nobody else to tell.
+        stage.failed()?;
+        Ok(stage)
     }
 }
 
@@ -452,6 +490,36 @@ mod tests {
         for id in ["quarry", "nowhere"] {
             assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
         }
+    }
+
+    #[test]
+    fn a_player_is_told_what_to_do_before_the_cause() {
+        let error = Error::msg("it is in use").context("moving a stash");
+        let told = explain(&error.context("Close it and start again"));
+        let (told, log) = told.rsplit_once("\n\n").unwrap();
+        let before = "Close it and start again\n\nmoving a stash\n\nit is in use";
+        assert_eq!(told, before);
+        let logs = paths::state().unwrap().join("logs");
+        assert_eq!(log, format!("The log is in {}", logs.display()));
+    }
+
+    #[test]
+    fn only_the_command_line_begins_in_a_raid() {
+        let is_raid = |args: &[&str]| Cli::parse_from([&["backup"], args].concat()).is_raid();
+        assert!(!is_raid(&[]));
+        assert!(!is_raid(&["--from-launcher", "--messages"]));
+        assert!(is_raid(&["--start", "2,6,0,0"]));
+        assert!(is_raid(&["--screen", "room"]));
+        assert!(is_raid(&["--screen", "paused"]));
+    }
+
+    #[test]
+    fn nothing_waits_for_somebody_who_only_takes_pictures() {
+        let is_played = |args: &[&str]| Cli::parse_from([&["backup"], args].concat()).is_played();
+        assert!(is_played(&[]));
+        assert!(is_played(&["--from-launcher", "--messages"]));
+        assert!(!is_played(&["--frames", "60"]));
+        assert!(!is_played(&["--shot", "x.png"]));
     }
 
     #[test]
