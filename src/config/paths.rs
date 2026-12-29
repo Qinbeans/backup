@@ -19,12 +19,14 @@ pub fn core_pack() -> Result<PathBuf> {
 /// [`share`] from now on has never been there.
 ///
 /// `away.json` comes first: without it, a stash counts that may not count any more.
-const OWNED: [&str; 5] = [
+const OWNED: [&str; 6] = [
     "away.json",
     "stash.json",
     "character.json",
     "account.json",
     "raids",
+    // Newer, but it is there if the old folder could not be moved for a while.
+    "online",
 ];
 const SETTINGS: [&str; 1] = ["settings.json"];
 
@@ -97,7 +99,7 @@ impl Kept {
 }
 
 /// Where that is of whoever has signed in, or else of whoever has not.
-pub fn owned(is_online: bool) -> Result<PathBuf> {
+pub fn whose(is_online: bool) -> Result<PathBuf> {
     let share = share()?;
     Ok(if is_online {
         share.join("online")

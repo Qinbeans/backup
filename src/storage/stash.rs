@@ -199,7 +199,7 @@ impl Locker {
     /// are broken. For whoever `is_online` this is only what was seen last of what they have at the
     /// server, and it has a file of its own.
     pub fn open(is_online: bool) -> Result<Self> {
-        match paths::owned(is_online) {
+        match paths::whose(is_online) {
             Ok(folder) => Self::at(folder.join("stash.json")),
             Err(error) => {
                 file::failed(&error);
