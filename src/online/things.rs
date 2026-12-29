@@ -349,7 +349,7 @@ pub fn stash(things: &[Thing], made: &BTreeSet<String>, catalogue: &Catalogue) -
 pub fn with_room(thing: &Thing, stash: &Stash, catalogue: &Catalogue) -> Result<Option<Thing>> {
     let new = Item {
         dials: thing.dials,
-        ..item(&thing.kind, thing.count, catalogue)?
+        ..item(&thing.kind, thing.count, thing.rounds.as_ref(), catalogue)?
     };
     let room = stash.room(Grid::Stash, catalogue);
     let tiles = (0..room.high).flat_map(|y| (0..room.wide).map(move |x| (x, y)));

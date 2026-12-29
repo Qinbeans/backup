@@ -664,7 +664,7 @@ fn percent((x, _): (f32, f32)) -> u8 {
 mod tests {
     use super::*;
     use crate::content::maps;
-    use crate::menus::screens::Group;
+    use crate::menus::screens::{Group, Trade};
 
     const FACTORY: maps::Id = maps::Id::FIRST;
 
@@ -1220,7 +1220,7 @@ mod tests {
 
     #[test]
     fn a_page_with_nothing_to_choose_minds_no_key() {
-        let market = Pages::new(&[Screen::Main, Screen::Terminal(Tab::Market)]);
+        let market = Pages::new(&[Screen::Main, Screen::Market(Trade::Buy)]);
         for mut pages in [deals(0), market] {
             for key in [
                 press(|i| i.up = true),

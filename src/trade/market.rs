@@ -76,6 +76,9 @@ pub fn may_offer(thing: &Thing, price: u32) -> Result<(), Why> {
     if !matches!(thing.at, At::Stash { .. }) || placeholders::is_given_away(&thing.kind) {
         return Err(Why::NotForSale);
     }
+    if !thing.holds.is_empty() {
+        return Err(Why::NotEmpty);
+    }
     match (1..=MOST_PRICE).contains(&price) {
         true => Ok(()),
         false => Err(Why::Price),
