@@ -520,6 +520,20 @@ For these, and any later song:
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+| Papers | One drawn map of each map, only to be read: see Papers below |
+
+### Papers
+
+Of each map there is a drawn one, which somebody has made for themselves: a printed plan, a sheet for walkers, a
+blueprint, a card, a page of a book. Each has its own material and its own hand.
+
+- **The land is the real one**, drawn from the level itself, though people get things a little wrong.
+- **They are of no use.** They do not show where one is, ways in or out, who is there or what can be found. Nobody needs
+  them for anything.
+- **Each is found now and then on its own map only:** on the floor, or in what suits it. It takes one tile, is lost and
+  kept like everything else, and sells for next to nothing.
+- **What lies there from the beginning stays** until somebody has touched it. From then on it is gone when all have been away
+  for long enough, like what players put down.
 
 ### Night and day
 
@@ -989,6 +1003,7 @@ as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
+- **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.
 - **Not for what has not been found yet**, on a body that is still being searched.
 
 How the diagram of a gun works:

@@ -31,7 +31,7 @@ pub use item::{
     Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::Magazine;
-pub use map::{Air, Fog, Map, Place, Sky};
+pub use map::{Air, Fog, Lies, Map, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use terms::Terms;

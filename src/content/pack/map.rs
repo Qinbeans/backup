@@ -33,6 +33,21 @@ pub struct Map {
     pub raid: Option<String>,
     #[serde(default)]
     pub air: Air,
+    /// What lies around there now and then.
+    #[serde(default)]
+    pub lies: Vec<Lies>,
+}
+
+/// Something that lies on the floor of a map, in some raids.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lies {
+    /// Its full id.
+    pub item: String,
+    /// The chance that it is there, in percent.
+    pub loot: u8,
+    /// Where it can be then, one of these: the feet of whoever put it down, in metres.
+    pub at: Vec<[f32; 3]>,
 }
 
 /// What one sees by, and through.
@@ -265,6 +280,10 @@ impl Map {
             self.level.is_some() == self.raid.is_some(),
             "a level needs a raid, and a raid a level"
         );
+        for Lies { item, loot, at } in &self.lies {
+            ensure!(*loot <= 100, "lies: {loot} percent of {item}");
+            ensure!(!at.is_empty(), "lies: {item} is nowhere");
+        }
         self.air.check().context("air")
     }
 }

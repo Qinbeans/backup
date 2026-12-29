@@ -1,0 +1,7 @@
+{
+  "id": "moor_range_card",
+  "name": "Moor range card",
+  "description": "What somebody saw from where they lay, and what they thought of it.",
+  "price": 10,
+  "model": "moor_range_card.vox"
+}

@@ -47,6 +47,8 @@ packs/core/
   magazines/g9_magazine/  magazine.json
   raids/factory.json
   maps/factory.json    maps/region.png is the picture they are places in
+  papers/papers.json   what is written on the papers that can be read, beside their pictures and the letters of each hand.
+                       art/papers/make.py draws those
   containers/car.json  what can be in a car; van.json and lorry.json beside it
   cars/saloon.vox      what one looks like, in three colours. art/models/cars/make.py makes them
   traders/foreman.json
@@ -181,6 +183,7 @@ Whatever a level says can be searched, apart from bodies, is a container. What i
 - `says` is written over what is in it. `full` is the chance, in percent, that there is anything in it at all. Then each
   of the `things` is there by its own chance, `loot`. They have the same fields as what an npc carries, but for
   `part`.
+- With `"on": "core:moor"` a thing is only there on that map, even if such containers stand on others too.
 - The list can be as long as one likes. What finds no room in the 7 by 9 tiles is left out, the smallest first.
 - The number of the raid and that of the container decide, so it is the same however often a raid is
   played again.
@@ -325,6 +328,9 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - **`level` is code**: a function that makes one from a number, listed by name in `src/content/maps.rs`.
   A new map that uses one there needs no code at all.
 - Without `level` and `raid`, a map is shown with a lock.
+- `lies` is what is on the floor there in some raids: `[{"item": "core:dam_blueprint", "loot": 15, "at": [[62, 24, 12]]}]`.
+  `loot` is the chance in percent, and `at` are the places where it can be then, one of them: x, up and z in metres, where
+  somebody can stand.
 - `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
   painted. `fog` starts at `from` and hides everything at `to`, in metres. `wind` is how loud that is, from
   0 to 1. Without `air` it is as in the test room.
@@ -535,6 +541,26 @@ A file in `recipes` for each thing that can be made at the workbench:
   make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
+
+### Papers
+
+A thing that is held up and read when it is inspected. The item and its model are like any other. What is on it is in
+`papers/papers.json`:
+
+```json
+{"item": "core:dam_blueprint", "picture": "dam_blueprint.png", "size": [288, 180], "lines": [
+  {"hand": "chalk", "ink": [232, 196, 120], "at": [22, 66], "says": "MIND"}
+]}
+```
+
+- **`says` can be changed freely**: nothing has to be made anew, and it is no part of what has to be equal to play together.
+- `picture` is drawn pixel for pixel, at most 292 by 184. `size` is how large it is.
+- `hand` is a font beside the file: `print`, `pencil`, `ink`, `chalk`, `grease` or `pen`. `print`, `chalk` and `grease` have
+  only capitals.
+- `at` is the upper left corner of a line, which is 11 pixels high. `cargo test papers` tells what does not fit, or is over
+  something else.
+- The pictures come from `art/papers/make.py`, out of the ground plan of each level. Do not add anything that would help a
+  player.
 
 ### Gloves
 

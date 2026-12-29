@@ -22,6 +22,7 @@
     {"item": "core:mission_thirst_stock", "loot": 8},
     {"item": "core:mk16", "loot": 5},
     {"item": "core:mk4", "loot": 4},
-    {"item": "core:canis", "loot": 3}
+    {"item": "core:canis", "loot": 3},
+    {"item": "core:moor_range_card", "loot": 6, "on": "core:moor"}
   ]
 }

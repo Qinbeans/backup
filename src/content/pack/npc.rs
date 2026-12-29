@@ -103,6 +103,8 @@ pub struct Carried {
     pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
     pub(super) loot: u8,
+    /// If it is in a container: the full id of the only map where it can be.
+    pub on: Option<String>,
     /// If it is rounds or a magazine: the least and the most there are of them. All that there
     /// can be, if it does not say.
     count: Option<[u16; 2]>,
@@ -351,6 +353,11 @@ impl Npc {
             );
             for thing in npc.things() {
                 thing.check()?;
+                ensure!(
+                    thing.on.is_none(),
+                    "on: {} is not in a container",
+                    thing.item
+                );
             }
             for ((name, _), health) in LIMBS.iter().zip(npc.health.0) {
                 ensure!(health > 0, "health: {name} has none");

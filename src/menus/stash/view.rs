@@ -8,6 +8,7 @@ use super::drag::{Drag, Subject, Target};
 use super::inspect::Closeup;
 use super::layout::{self, Area, Seen, TILE};
 use super::letters;
+use super::paper::Paper;
 use super::pictures::Pictures;
 use crate::content::pack::{POINT, SIDES};
 use crate::content::placeholders::{self, Looks, looks};
@@ -73,6 +74,7 @@ pub struct View {
     held_picture: Pictures,
     card: Card,
     closeup: Closeup,
+    paper: Paper,
 }
 
 impl View {
@@ -132,6 +134,7 @@ impl View {
             held_picture: Pictures::new(&held, scene, stage, locker, more)?,
             card: Card::new(scene),
             closeup: Closeup::new(&close, scene, stage)?,
+            paper: Paper::new(scene, stage)?,
         })
     }
 
@@ -149,6 +152,7 @@ impl View {
         self.held_picture.clear();
         self.card.clear();
         self.closeup.clear();
+        self.paper.clear();
     }
 
     fn draw(&mut self, area: Area, color: Color, words: &str, ink: Color) {
@@ -181,6 +185,10 @@ impl View {
     ) -> Vec<Words> {
         if let Some(inspect) = &drag.inspected {
             self.clear();
+            let looked_at = locker.stash.get(inspect.id);
+            if looked_at.is_some_and(|packed| self.paper.show(&packed.item.kind, width)) {
+                return Vec::new();
+            }
             return self.closeup.show(locker, inspect, width);
         }
         let mut words = self.show_things(locker, drag, pointer, width);

@@ -4,6 +4,7 @@
 
 mod dna;
 mod long_rifles;
+mod papers;
 mod places;
 mod rifles;
 mod scopes;
@@ -1334,6 +1335,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         shotguns::THINGS,
         scopes::THINGS,
         versions::THINGS,
+        papers::THINGS,
     ];
     packs.into_iter().flatten()
 }

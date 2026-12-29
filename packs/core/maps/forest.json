@@ -6,6 +6,7 @@
   "place": [0.3125, 0.38],
   "level": "forest",
   "raid": "core:forest",
+  "lies": [{"item": "core:forest_walking_map", "loot": 25, "at": [[62.0, 3.0, 25.0], [75.0, 5.0, 69.5], [20.5, 3.5, 27.0]]}],
   "air": {
     "day": {"highest": [0.55, 0.72, -0.42], "stars": 260, "hours": [
       {"at": 0, "light": [0.246, 0.302, 0.381], "shines": [0.46, 0.57, 0.72], "sky": [9, 14, 32], "stars": 1,

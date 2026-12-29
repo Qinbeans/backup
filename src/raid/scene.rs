@@ -395,6 +395,9 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     }
     let things = pack.filter(|_| together.is_none()).map(|pack| {
         let mut things = Store::new(chance, cast.clone(), raid.level())?;
+        if let Some(map) = map {
+            things = things.on(map, raid.level())?;
+        }
         things.enter(me, pack, Looks::default())?;
         for (who, pack, looks) in acting.iter().flat_map(Acting::packs) {
             things.enter(who, pack.clone(), looks)?;
