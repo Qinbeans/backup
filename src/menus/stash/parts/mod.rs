@@ -1,0 +1,412 @@
+//! The window on which a gun is looked at and its parts are changed. The gun is turned with the
+//! mouse and its places are marked on it. Parts are dragged there and away, or chosen from what
+//! goes to a place. It lies beside the tiles and is moved by its title.
+
+mod compare;
+mod draw;
+mod list;
+
+use std::cell::Cell;
+use std::collections::BTreeSet;
+
+use backup_sim::stash::{Id, Stash};
+
+pub use draw::Drawn;
+use list::{From, Row};
+
+use super::context::Choice;
+use super::drag::Subject;
+use super::layout::Area;
+use crate::logging::events;
+use crate::loot::Deed;
+use crate::menus::input::Input;
+use crate::menus::turning::Turning;
+use crate::storage::stash::Locker;
+
+/// From the right, straight, so that the places are where one looks for them.
+const FIRST: (f32, f32) = (-90.0, -6.0);
+const WIDE: f32 = 172.0;
+/// Of the title, with the cross at its end.
+const TITLE: f32 = 12.0;
+/// How high the gun is seen, by itself and with a list below it.
+const GUN: (f32, f32) = (75.0, 62.0);
+/// So that a gun fits in there.
+const CLOSENESS: (f32, f32) = (0.62, 0.52);
+/// A row of the list, and every other line.
+const ROW: f32 = 10.0;
+/// So many rows of the list are seen at once, and so many lines about the chosen one.
+const SEEN: usize = 4;
+const LINES: usize = 3;
+/// How far it may go up, below the title of the page, and down.
+const ENDS: (f32, f32) = (46.0, 238.0);
+/// Where it opens first: below what is in the backpack.
+const OPENS: (f32, f32) = (252.0, 122.0);
+/// How far from a mark on the gun a click still means it.
+const NEAR: f32 = 6.0;
+/// How far something is pulled before it comes along.
+const PULL: f32 = 4.0;
+/// The place that most come for.
+const USUAL: &str = "Sight";
+
+thread_local! {
+    /// Where it was moved to, as long as the game runs.
+    static CORNER: Cell<(f32, f32)> = const { Cell::new(OPENS) };
+}
+
+/// What the player wants by what they did on it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Wish {
+    Nothing,
+    Close,
+    Do(Deed),
+    /// What is in the list of a thing.
+    Choose(Choice, Id),
+    /// See that list.
+    Ask(Id),
+    /// Take this along with the mouse.
+    Pull(Id),
+    /// Know all about something.
+    Details(Subject),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Parts {
+    pub gun: Id,
+    /// The number of the chosen place.
+    at: Option<u8>,
+    row: Option<usize>,
+    /// The first row that is seen.
+    top: usize,
+    /// Its top left corner without a list, which makes it grow upwards if it has to.
+    corner: (f32, f32),
+    /// Where the pointer has hold of its title, from that corner.
+    title: Option<(f32, f32)>,
+    /// A part that the pointer went down on, and where.
+    pressed: Option<((f32, f32), Id)>,
+    /// Whether something is dragged, and so no list is in the way.
+    is_dragged_to: bool,
+    width: f32,
+    turning: Turning,
+    /// The places that are there now, from the back of the gun to its front.
+    places: Vec<list::Spot>,
+    rows: Vec<Row>,
+    /// What those were made from.
+    known: Option<(Option<u8>, Stash)>,
+}
+
+impl Parts {
+    pub fn new(gun: Id, width: f32) -> Self {
+        Self {
+            gun,
+            at: None,
+            row: None,
+            top: 0,
+            corner: CORNER.get(),
+            title: None,
+            pressed: None,
+            is_dragged_to: false,
+            width,
+            turning: Turning::from_afar(FIRST, CLOSENESS.0),
+            places: Vec::new(),
+            rows: Vec::new(),
+            known: None,
+        }
+    }
+
+    /// Work out what there is, if anything changed.
+    pub fn look(&mut self, locker: &Locker, fixed: &BTreeSet<Id>, in_raid: bool) {
+        let is_known = |(at, stash): &(Option<u8>, Stash)| *at == self.at && *stash == locker.stash;
+        if self.known.as_ref().is_some_and(is_known) {
+            return;
+        }
+        match list::places(locker, self.gun) {
+            Ok(places) => self.places = places,
+            Err(error) => {
+                let error = format!("{error:#}");
+                tracing::warn!(event = events::DETAILS_MISSING, error);
+            }
+        }
+        // It may have gone with what brought it.
+        if self
+            .at
+            .is_some_and(|at| self.places.iter().all(|spot| spot.at != at))
+        {
+            self.choose(None);
+        }
+        let rows = self
+            .at
+            .map(|at| list::rows(locker, self.gun, at, fixed, in_raid));
+        self.rows = rows.unwrap_or_default();
+        self.row = self.row.filter(|row| *row < self.rows.len());
+        self.known = Some((self.at, locker.stash.clone()));
+    }
+
+    fn has_list(&self) -> bool {
+        self.at.is_some() && !self.is_dragged_to
+    }
+
+    /// All of it, always whole on the screen.
+    pub fn area(&self) -> Area {
+        let compact = TITLE + GUN.0 + ROW + 1.0;
+        let high = match self.has_list() {
+            true => TITLE + GUN.1 + ROW * (2 + SEEN + LINES) as f32 + 6.0,
+            false => compact,
+        };
+        let (x, y) = self.corner;
+        let x = x.min(self.width - WIDE - 2.0).max(2.0);
+        let y = y.clamp(ENDS.0, ENDS.1 - compact);
+        let y = if y + high > ENDS.1 {
+            y + compact - high
+        } else {
+            y
+        };
+        Area {
+            x: x.round(),
+            y: y.max(ENDS.0).round(),
+            wide: WIDE,
+            high,
+        }
+    }
+
+    pub fn holds(&self, point: (f32, f32)) -> bool {
+        self.area().holds(point)
+    }
+
+    fn cross(&self) -> Area {
+        let area = self.area();
+        Area {
+            x: area.x + area.wide - TITLE,
+            wide: TITLE,
+            high: TITLE,
+            ..area
+        }
+    }
+
+    /// Where the gun is seen.
+    fn room(&self) -> Area {
+        let area = self.area();
+        let high = if self.has_list() { GUN.1 } else { GUN.0 };
+        Area {
+            y: area.y + TITLE,
+            high,
+            ..area
+        }
+    }
+
+    /// The row of the list that is so far down.
+    fn line(&self, down: usize) -> Area {
+        let room = self.room();
+        let y = room.y + room.high + ROW * (down + 1) as f32;
+        Area {
+            y,
+            high: ROW,
+            ..room
+        }
+    }
+
+    /// Where the places are seen, by their numbers.
+    fn marks(&self) -> Vec<(u8, (f32, f32))> {
+        let room = self.room();
+        let mut marks: Vec<(u8, (f32, f32))> = Vec::new();
+        for spot in &self.places {
+            let (mut x, mut y) = self.turning.seen_at(spot.point, room, self.width);
+            // Some are in the same place, one below another.
+            while marks
+                .iter()
+                .any(|(_, (a, b))| (a - x).abs() < NEAR && (b - y).abs() < NEAR)
+            {
+                y += NEAR;
+            }
+            x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
+            y = y.clamp(room.y + 5.0, room.y + room.high - 5.0);
+            marks.push((spot.at, (x, y)));
+        }
+        marks
+    }
+
+    /// The place that is meant by a point.
+    pub fn place_at(&self, (x, y): (f32, f32)) -> Option<u8> {
+        let off = |(_, (a, b)): &(u8, (f32, f32))| (a - x).hypot(b - y);
+        let marks = self.marks().into_iter().filter(|mark| off(mark) < NEAR);
+        marks
+            .min_by(|a, b| off(a).total_cmp(&off(b)))
+            .map(|(at, _)| at)
+    }
+
+    /// The place that things are looked for: the one pointed at, or else the chosen one.
+    pub fn looks_for(&self, point: (f32, f32)) -> Option<u8> {
+        self.place_at(point).or(self.at)
+    }
+
+    fn name_of(&self, at: u8) -> &str {
+        let spot = self.places.iter().find(|spot| spot.at == at);
+        spot.map_or("", |spot| &spot.name)
+    }
+
+    fn chosen(&self) -> Option<&Row> {
+        self.rows.get(self.row?)
+    }
+
+    pub fn choose(&mut self, at: Option<u8>) {
+        if self.at.is_some() != at.is_some() {
+            let (alone, above) = CLOSENESS;
+            self.turning
+                .go_to(if at.is_some() { above } else { alone }, 0.0);
+        }
+        (self.at, self.row, self.top) = (at, None, 0);
+    }
+
+    /// Once something was done, so that nobody undoes it by mistake.
+    pub fn done(&mut self) {
+        (self.row, self.top) = (None, 0);
+    }
+
+    /// One step back. Returns whether it stays open.
+    pub fn back(&mut self) -> bool {
+        if self.row.is_some() {
+            self.done();
+        } else if self.at.is_some() {
+            self.choose(None);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Something is dragged, or a list is open that has the mouse and the keys.
+    pub fn wait(&mut self, input: &Input, is_dragging: bool, delta: f32) {
+        (self.width, self.is_dragged_to) = (input.width, is_dragging);
+        (self.pressed, self.title) = (None, None);
+        let nothing = Input {
+            pointer: input.pointer,
+            width: input.width,
+            ..Input::default()
+        };
+        self.turning.update(&nothing, self.room(), 0.0, delta);
+    }
+
+    /// The first click on a row chooses it and the second does it, as everywhere.
+    pub fn update(&mut self, input: &Input, delta: f32) -> Wish {
+        (self.width, self.is_dragged_to) = (input.width, false);
+        let (x, y) = input.pointer;
+        if let Some((by_x, by_y)) = self.title.filter(|_| input.holding) {
+            self.corner = (x - by_x, y - by_y);
+            // It does not go further than it is seen to go.
+            let compact = TITLE + GUN.0 + ROW + 1.0;
+            self.corner.0 = self.corner.0.min(self.width - WIDE - 2.0).max(2.0);
+            self.corner.1 = self.corner.1.clamp(ENDS.0, ENDS.1 - compact);
+            CORNER.set(self.corner);
+        } else {
+            self.title = None;
+        }
+        if let Some((from, id)) = self.pressed {
+            if !input.holding {
+                self.pressed = None;
+            } else if (from.0 - x).hypot(from.1 - y) > PULL {
+                self.pressed = None;
+                return Wish::Pull(id);
+            }
+        }
+        let is_inside = self.holds(input.pointer);
+        let mark = self.place_at(input.pointer).filter(|_| is_inside);
+        let part_at = |at| self.places.iter().find(|spot| spot.at == at)?.part;
+        if is_inside && (input.click || input.context) {
+            let Area { y: top, .. } = self.area();
+            if self.cross().holds(input.pointer) {
+                return if input.click {
+                    Wish::Close
+                } else {
+                    Wish::Nothing
+                };
+            }
+            if y < top + TITLE {
+                self.title = input
+                    .click
+                    .then_some((x - self.corner.0, y - self.corner.1));
+                return Wish::Nothing;
+            }
+            if let Some(at) = mark {
+                let part = part_at(at);
+                if let Some(id) = part.filter(|_| input.context) {
+                    return Wish::Ask(id);
+                }
+                if let Some(id) = part.filter(|_| input.quick) {
+                    return Wish::Do(Deed::Across(id));
+                }
+                self.pressed = part.map(|id| (input.pointer, id));
+                self.choose(Some(at));
+                return Wish::Nothing;
+            }
+        }
+        let room = self.room();
+        let is_on_gun = room.holds(input.pointer);
+        let wheel = if is_on_gun { input.wheel } else { 0.0 };
+        self.turning.update(input, room, wheel, delta);
+        if self.has_list() && is_inside && !is_on_gun {
+            let last = self.rows.len().saturating_sub(SEEN);
+            let by = -input.wheel.round() as i32;
+            self.top = (self.top as i32 + by).clamp(0, last as i32) as usize;
+            let mut seen = (0..SEEN).filter(|down| down + self.top < self.rows.len());
+            let under = seen.find(|down| self.line(*down).holds(input.pointer));
+            if let Some(row) = under.map(|down| down + self.top).filter(|_| input.click) {
+                if self.row == Some(row) {
+                    return self.wish();
+                }
+                self.row = Some(row);
+            }
+        }
+        self.keys(input)
+    }
+
+    fn keys(&mut self, input: &Input) -> Wish {
+        let along = i32::from(input.right) - i32::from(input.left);
+        if along != 0 && !self.places.is_empty() {
+            let many = self.places.len() as i32;
+            let now = self.places.iter().position(|spot| Some(spot.at) == self.at);
+            let usual = self.places.iter().position(|spot| spot.name == USUAL);
+            let next = match now {
+                Some(now) => (now as i32 + along).rem_euclid(many) as usize,
+                None => usual.unwrap_or(0),
+            };
+            self.choose(Some(self.places[next].at));
+        }
+        let down = i32::from(input.down) - i32::from(input.up);
+        let last = self.rows.len() as i32 - 1;
+        if self.has_list() && last >= 0 && (down != 0 || (input.choose && self.row.is_none())) {
+            // What is there already is the first, and nobody comes for that.
+            let is_there = matches!(self.rows[0].from, From::There(_));
+            let first = i32::from(is_there && last > 0);
+            let row = self
+                .row
+                .map_or(first, |row| (row as i32 + down).clamp(0, last))
+                as usize;
+            self.row = Some(row);
+            self.top = self.top.clamp((row + 1).saturating_sub(SEEN), row);
+            return Wish::Nothing;
+        }
+        if input.choose {
+            return self.wish();
+        }
+        if input.details {
+            return Wish::Details(match self.chosen().map(|row| &row.from) {
+                Some(From::There(id) | From::Yours(id, _) | From::Act(_, id)) => {
+                    Subject::Thing(*id)
+                }
+                Some(From::Trader(_, _, kind)) => Subject::New(kind),
+                None => Subject::Thing(self.gun),
+            });
+        }
+        Wish::Nothing
+    }
+
+    /// What the chosen row is for.
+    fn wish(&self) -> Wish {
+        match (self.chosen(), self.at) {
+            (Some(row), Some(at)) if row.why.is_none() => row.wish(self.gun, at),
+            _ => Wish::Nothing,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
