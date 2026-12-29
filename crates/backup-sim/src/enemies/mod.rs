@@ -8,6 +8,7 @@ mod foes;
 mod friends;
 mod hit_boxes;
 mod kind;
+mod night;
 mod players;
 mod senses;
 mod spray;
@@ -23,6 +24,7 @@ pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
+pub(crate) use night::Night;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
 

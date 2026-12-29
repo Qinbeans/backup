@@ -88,6 +88,22 @@ pub fn write(boxes: &mut Boxes, area: Area, number: u16, color: Color) {
     }
 }
 
+/// One digit with its top left corner at a point, so many times as large.
+pub fn digit(boxes: &mut Boxes, (left, top): (f32, f32), large: f32, digit: u8, color: Color) {
+    for [x, y, wide, high] in shape(digit)
+        .iter()
+        .map(|part| part.map(|n| f32::from(n) * large))
+    {
+        let part = Area {
+            x: left + x,
+            y: top + y,
+            wide,
+            high,
+        };
+        boxes.fill(part, color);
+    }
+}
+
 /// Write one into the lower right corner of an area, over a picture. What is around the digits gets
 /// darker, and all else is still seen.
 pub fn write_corner(boxes: &mut Boxes, area: Area, number: u16, [color, shade]: [Color; 2]) {

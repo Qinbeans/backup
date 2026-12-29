@@ -146,10 +146,10 @@ fn no_enemy_goes_over_an_edge() {
 fn is_noticed(clouds: Option<Clouds>) -> bool {
     let mut level = Level::filled([60, 100, 60], Block::Air);
     level.has_sky = true;
-    level.fill([0, 0, 0], [60, 72, 60], Block::Rock);
-    level.spawn = Vec3::new(15.25, 36.0, 21.0);
+    level.fill([0, 0, 0], [60, 60, 60], Block::Rock);
+    level.spawn = Vec3::new(15.25, 30.0, 21.0);
     level.clouds = clouds;
-    let at = Vec3::new(15.25, 36.0, 10.0);
+    let at = Vec3::new(15.25, 30.0, 10.0);
     let kind = enemy(Some(100));
     let mut raid = Raid::new(level, 3, &Loadout::default()).with_enemy_at(kind, at, Turn(1 << 15));
     (0..STEP_RATE * 2).any(|_| {
@@ -161,14 +161,14 @@ fn is_noticed(clouds: Option<Clouds>) -> bool {
 
 #[test]
 fn enemies_see_nobody_through_the_clouds() {
-    let around = Vec3::new(15.0, 37.6, 15.0);
+    let around = Vec3::new(15.0, 31.6, 15.0);
     let begins = |is_in: bool| {
         let mut all = (0..200).map(Clouds::new);
         let one = all.find(|clouds| {
             let [bottom, top] = clouds.now().ends(around);
             match is_in {
-                true => bottom < 35.0 && top > 41.0,
-                false => bottom > 39.5,
+                true => bottom < 29.0 && top > 35.0,
+                false => bottom > 33.5,
             }
         });
         one.expect("some raid begins like that")

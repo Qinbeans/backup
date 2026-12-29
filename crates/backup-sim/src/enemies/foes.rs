@@ -206,9 +206,8 @@ impl Enemy {
     /// Somebody else than it is after has hit it.
     fn is_struck(&mut self, by: Foe, around: &Around, events: &mut Events) {
         // Of two players it does not turn to and fro between them with every shot.
-        let is_busy = self.foe.is_player()
-            && self.held < HOLDS
-            && self.sees(around.level, &self.whom(around));
+        let is_busy =
+            self.foe.is_player() && self.held < HOLDS && self.sees(around, &self.whom(around));
         let whom = match by {
             Foe::Player(who) => (!is_busy).then(|| around.player(who)),
             Foe::Enemy { .. } => find(around.friends.all, by)
@@ -251,7 +250,7 @@ impl Enemy {
             if self.hears_shot(player, events).is_some() && rng.below(100) < TURNS {
                 return Some((*player, false));
             }
-            if is_time && self.sees(around.level, player) {
+            if is_time && self.sees(around, player) {
                 let finds = match self.kind.stalks {
                     Some(_) => HUNTERS_FIND,
                     None => FINDS,
@@ -281,7 +280,7 @@ impl Enemy {
                 let whom = Whom::from(one);
                 self.hears_shot(&whom, events).map(|_| whom)
             });
-            if heard.is_some_and(|_| !self.sees(around.level, &self.whom(around))) {
+            if heard.is_some_and(|_| !self.sees(around, &self.whom(around))) {
                 return heard.map(|whom| (whom, false));
             }
         }
@@ -293,7 +292,7 @@ impl Enemy {
         let count = others.clone().filter(in_sight).count() as u64;
         let nth = (around.step / LOOKS + u64::from(self.number)) % count.max(1);
         let whom = Whom::from(others.by_ref().filter(in_sight).nth(nth as usize)?);
-        if !self.sees(around.level, &whom) {
+        if !self.sees(around, &whom) {
             return None;
         }
         let now = self.whom(around);
@@ -303,7 +302,7 @@ impl Enemy {
         let is_better = match (has_game, is_game) {
             (true, false) => true,
             (false, true) if !self.is_idle() => false,
-            _ => away(&whom) < away(&now) * NEARER || !self.sees(around.level, &now),
+            _ => away(&whom) < away(&now) * NEARER || !self.sees(around, &now),
         };
         is_better.then_some((whom, true))
     }

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use super::ground::{FENCE, is_within};
@@ -155,7 +155,7 @@ fn the_tunnel_leads_through_the_mountain() {
 fn the_camp_has_room_and_three_ways_in() {
     let level = one();
     let large = crate::level::collision::Body {
-        half_width: 0.6,
+        half_width: 0.49,
         height: 3.45,
     };
     let mut paths = Paths::new(level, large);
@@ -179,7 +179,7 @@ fn the_camp_has_room_and_three_ways_in() {
 fn whoever_falls_gets_away_again() {
     let level = one();
     let paths = Paths::new(level, BODY);
-    let known: HashSet<[i32; 3]> = (paths.places())
+    let known: BTreeSet<[i32; 3]> = (paths.places())
         .map(|at| [at.x, at.y, at.z].map(|n| (n * 2.0).round() as i32))
         .collect();
     let is_known = |at: Vec3| {

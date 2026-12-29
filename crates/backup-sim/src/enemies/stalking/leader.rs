@@ -137,7 +137,7 @@ impl Enemy {
                     events.push(self.did(Did::Swung));
                     self.become_(Mood::Recovering);
                     let lands = away <= self.kind.attack.reach + LUNGES
-                        && self.sees(around.level, whom)
+                        && self.sees(around, whom)
                         && !(self.shakes() && rng.below(100) < FUMBLES[self.broken_arms()]);
                     return lands.then(|| self.blow(Harm::Blow, rng));
                 }

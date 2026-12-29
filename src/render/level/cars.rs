@@ -7,11 +7,12 @@ use anyhow::{Context, Result, ensure};
 use backup_sim::level::{BLOCK_SIZE, Car, CarKind, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
+use super::baked::Baked;
 use super::light::{Lights, to_color};
 use super::material::Material;
 use super::meshes::Meshes;
 use crate::config::paths;
-use crate::render::voxel::{Model, Shade, mesh};
+use crate::render::voxel::{Corner, Model, Shade, mesh};
 
 /// The edge of their voxels, in metres.
 const VOXEL: f32 = 0.08;
@@ -73,13 +74,13 @@ fn one(car: &Car, model: &Model, lights: &Lights) -> Meshes {
         [x * VOXEL, y * VOXEL, z * VOXEL]
     };
     // It would stand in its own light.
-    let mut known: HashMap<(Cell, Cell), [f32; 3]> = HashMap::new();
+    let mut known: HashMap<(Cell, Cell), Baked> = HashMap::new();
     let mut light = |corner: Cell, normal: Cell| {
         let [nx, ny, nz] = normal.map(|n| n as f32);
         let out = right * nx + Vec3::new(0.0, ny, 0.0) - ahead * nz;
         let low = corner.map(|n| n.div_euclid(APART));
         let part = corner.map(|n| n.rem_euclid(APART) as f32 / APART as f32);
-        let mut sum = [0.0; 3];
+        let mut sum = Baked::default();
         for i in 0..8 {
             let away = [i & 1, i >> 1 & 1, i >> 2];
             let share: f32 = (0..3)
@@ -93,7 +94,7 @@ fn one(car: &Car, model: &Model, lights: &Lights) -> Meshes {
                 let at = car.place(from_middle(cell.map(|n| (n * APART) as f32)));
                 lights.without_shadows(at + out * 0.1, out)
             });
-            sum = std::array::from_fn(|i| sum[i] + found[i] * share);
+            sum = sum.plus(*found, share);
         }
         sum
     };
@@ -115,12 +116,14 @@ fn one(car: &Car, model: &Model, lights: &Lights) -> Meshes {
         }
         let lit = [0, 1, 2, 3].map(|i: usize| {
             let open = 0.64 + 0.12 * f32::from(tile.openness[i]);
-            light(tile.corners[i], tile.normal).map(|channel| channel * open)
+            light(tile.corners[i], tile.normal).times(open)
         });
-        let shade = tile.material.map(|n| f32::from(n) / 255.0);
-        let colors = lit.map(|light| std::array::from_fn(|i| to_color(shade[i] * light[i])));
+        let colors = lit.map(|light| Corner {
+            color: tile.material,
+            sky: light.sky(),
+        });
         let painted = meshes.push(Material::Painted, &tile, at, [[0.0; 2]; 4], colors);
-        painted.lit_by(lit.map(|light| light.iter().sum::<f32>() / 3.0));
+        painted.painted(lit.map(|light| light.lamps.map(to_color)));
     }
     meshes
 }

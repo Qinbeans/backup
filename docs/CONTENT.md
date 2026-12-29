@@ -27,7 +27,7 @@ flowchart LR
 | `container` | What can be in a car or something else that stands around in a level, and how likely |
 | `recipe` | What can be made at the workbench: what it uses up, the level it needs, what comes before, and what it gives |
 | `trader` | Call sign and talk, what is sold, what is bought, and for how much |
-| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, mist, dust, moon and sky |
+| `map` | Somewhere a raid can be: its name and place in the region, which code builds its level, who comes, and its light, fog, mist, dust and sky, at each hour of the day |
 
 ## Layout
 
@@ -292,10 +292,12 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   "level": "forest",
   "raid": "core:forest",
   "air": {
-    "light": [0.31, 0.37, 0.44],
-    "fog": {"color": [50, 62, 74], "from": 6, "to": 44},
-    "moon": {"color": [0.8, 0.95, 1.1], "from": [0.55, 0.72, -0.42]},
-    "sky": {"top": [18, 26, 50], "stars": 260},
+    "day": {"highest": [0.55, 0.72, -0.42], "stars": 260, "hours": [
+      {"at": 0, "light": [0.19, 0.24, 0.31], "shines": [0.5, 0.62, 0.78], "sky": [9, 14, 32], "stars": 1,
+       "fog": {"color": [30, 39, 51], "from": 5, "to": 38}},
+      {"at": 12, "light": [0.52, 0.56, 0.54], "shines": [1.05, 1.0, 0.86], "sky": [92, 122, 150],
+       "fog": {"color": [126, 142, 138], "from": 8, "to": 64}}
+    ]},
     "wind": 0.3,
     "thick": 0.55,
     "places": [{"from": [34, 0, 0], "to": [44, 2.8, 40], "thick": 0.95}]
@@ -307,11 +309,18 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   A new map that uses one there needs no code at all.
 - Without `level` and `raid`, a map is shown with a lock.
 - `air` is what one sees by and through. `light` comes from everywhere, and 1.0 is as bright as things are
-  painted. `fog` starts at `from` and hides everything at `to`, in metres. `moon` shines along one
-  direction, `from`: right, up and back, and throws shadows. `sky` is seen above the fog, up to its
-  colour `top`. Without it there is a ceiling. `wind` is how loud that is, from 0 to 1. Without `air` it is as
-  in the factory.
-- `clouds`, also in `air`, is the `color` of those that lie on a mountain, seen from above. Where they are is made with the level, in
+  painted. `fog` starts at `from` and hides everything at `to`, in metres. `wind` is how loud that is, from
+  0 to 1. Without `air` it is as in the test room.
+- `day`, also in `air`, takes the place of `light` and `fog` outdoors, and brings the sky, the sun and the moon.
+  `hours` are from 2 to 10 moments of the day in their order, each `at` an hour from 0 to 24, and between two of them
+  everything is between theirs. `shines` is the light of the sun, or from 20:00 to 6:00 of the moon, which throws
+  shadows; both fade by themselves near the horizon. `highest` is the way to them in the middle of their way: right, up
+  and back. `sky` is its colour straight up, and at the horizon it is that of the fog. `stars` of the day is how many there
+  are, and `stars` of an hour how much is seen of them, from 0 to 1. Without a `day` there is a ceiling, and it is always
+  as light. A day takes three and a half hours, see `DAY` in `crates/backup-sim/src/time.rs`. To look at one hour:
+  `--map forest --start 60,60,0,0 --time 21:30`.
+- `clouds`, also in `air`, is the `color` of those that lie on a mountain, seen from above at the brightest time of
+  the day; at others they are as dark as everything. Where they are is made with the level, in
   `crates/backup-sim/src/level/clouds.rs`, as enemies do not see through them either. In a level without any it does nothing.
 - `thick`, also in `air`, is how much dust or mist hangs there, from 0 to 1. It is what the beams of
   lasers and torches are seen in, and does nothing else: at 0 a laser is hardly more than its dot, at 0.25 one has
@@ -321,7 +330,7 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   later one counts.
 - `mist`, also in `air`, lies low, as over water: `{"up_to": 23.9, "fades": 1.6, "hides": 0.6}` is up to that
   height, fades over so many metres there, and hides so much of what is far away. It has the colour of the fog.
-- `inside` is what `light` and `fog` are where no daylight gets to:
+- `inside` is what `light` and `fog` are where no daylight gets to, at the brightest hour of the day; at night they are darker too:
   `{"light": [0.15, 0.18, 0.18], "fog": {"color": [9, 11, 12], "from": 2.5, "to": 24}}`. Daylight gets about 9 metres into a
   building or down a flight of stairs, less with each. Without `inside`, it is as bright in there as outdoors.
 - A level with a `lake` has still water at that height. Its deep part is made of `Lake`, which nobody gets into, and

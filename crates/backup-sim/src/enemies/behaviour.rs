@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Whom};
+use super::{Attack, Enemy, Foe, Friends, Night, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
@@ -88,6 +88,7 @@ pub enum Mood {
 /// Where it is and what time it is.
 pub(crate) struct Around<'a> {
     pub level: &'a Level,
+    pub night: Night<'a>,
     pub paths: &'a mut Paths,
     pub friends: Friends<'a>,
     /// The players as they are now, by their numbers. All about them is in `friends.party`.
@@ -171,7 +172,7 @@ impl Enemy {
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
         let (sees, hears) = (
-            self.sees(around.level, whom),
+            self.sees(around, whom),
             !whom.is_dead
                 // Whoever is hit knows of it, however quiet the shot was.
                 && (whom.is_player() && (self.is_flood || self.kind.tracks)
@@ -264,7 +265,7 @@ impl Enemy {
                     self.become_(Mood::Recovering);
                     let away = (whom.position - self.position).length();
                     let lands = away <= self.kind.attack.reach + LUNGES
-                        && self.sees(around.level, whom)
+                        && self.sees(around, whom)
                         && !(self.shakes() && rng.below(100) < FUMBLES[self.broken_arms()]);
                     return lands.then(|| self.blow(Harm::Blow, &mut rng));
                 }
@@ -569,12 +570,17 @@ impl Enemy {
     pub(super) fn walk(&mut self, around: &Around, step: Vec3, stride: f32, events: &mut Events) {
         let before = self.position;
         let body = self.kind.body;
-        for axis in [0, 2] {
-            let (there, _) = body.stride(around.level, self.position, axis, step[axis]);
-            if !is_over_an_edge(body, around.level, self.position, there) {
-                self.position = there;
-            }
-        }
+        let along = |axes: &[usize]| {
+            let stride = |at, &axis: &usize| body.stride(around.level, at, axis, step[axis]).0;
+            axes.iter().fold(before, stride)
+        };
+        // Down a slope the way can lead past a corner that is too deep. Along an edge it goes on.
+        let mut ways = [&[0, 2][..], &[0], &[2]].into_iter().map(along);
+        // Whoever has come to a rock that no way leads to has to get down from it.
+        let is_cut_off = || around.paths.stands(before, BLOCK_SIZE * 2.0).is_none();
+        let there =
+            ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || is_cut_off());
+        self.position = there.unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;

@@ -513,7 +513,7 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
-| Forest | A valley at night: see The Forest below |
+| Forest | A valley full of trees: see The Forest below |
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Carpathia | A mountain with clouds around it: see Carpathia below |
@@ -524,6 +524,25 @@ For these, and any later song:
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+
+### Night and day
+
+Outdoors it is day, dusk, night and dawn, and it goes on during a raid. A day takes three and a half hours, and goes by the
+time of the world, so it is the same for everybody. Whoever does not like the night waits a while, or goes to the factory,
+which has no sky.
+
+| Time | What it is like |
+| --- | --- |
+| 6:00 | The sun rises. It has become light since 5:00, and by 6:30 enemies see as far as ever |
+| 20:00 | It sets, and the moon rises. It gets dark from 19:30 until 21:00 |
+| Night | The moon throws shadows and shows the way. Nobody needs night vision |
+
+- **In the dark enemies see less than half as far**, 0.4 of it, whoever they are: a sniper on the moor 144 metres instead of 360, a
+  hunter 52 instead of 130. They hear as well as ever.
+- **A light gives one away**: with a torch or a laser on, or within 5 metres of a lamp with nothing in between, one is seen from as far
+  as by day. So lamps are good to find the way by, and bad to stand under.
+- The same goes for what enemies see of each other.
+- A recording has the time at which the raid began, and in a raid with others the server says it.
 
 ### The factory
 
@@ -665,7 +684,7 @@ tell: if a group bolts on the next hill, somebody is there. It is the same the o
 
 ### The Forest
 
-A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
+A valley of 92 by 92 metres with a clear sky, and rocks and trees around it instead of walls. One can
 get anywhere in it on foot.
 
 | Landmark | Where | What it is good for |
@@ -687,11 +706,11 @@ get anywhere in it on foot.
   rock to hide behind.
 - **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
   them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
-- Below the trees it is dark. A torch helps, and gives one away.
+- Below the trees it is dark even by day. A torch helps, and gives one away.
 
 ### The Dam
 
-A dam at dusk, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
+A dam, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
 cliff, and a river far below. A road goes over it, 76 metres long and full of cars, which were left as if everybody
 had run.
 
@@ -798,6 +817,8 @@ Moor has in width, it has in height. The places are proposals.
   what is 5 metres away well, and nothing that is further than 12.
 - **They rise and sink** by up to 7 metres in a few minutes, and their waves drift along. The foot and the two tops are always
   free. The hut and the station in the middle are in them for more than half of the time, and then all at once they are not.
+- **By night they are as dark as the land,** and above them the moon and the stars are clear. Enemies then see less for both
+  reasons: the dark, and the clouds.
 - **They are the same for everybody in a raid,** as they come from its seed and its step. Everybody can reckon where they are.
 - **Enemies see less in them than people do:** nobody who is more than 9 metres of cloud away. They come to where they have heard
   something, and so should you: the wind drops in the clouds, and steps are plain to hear. A scope that glints is not seen
@@ -817,7 +838,8 @@ Moor has in width, it has in height. The places are proposals.
 
 - **Between the ways there are ledges and rock faces** of up to 7 metres. The ways are of gravel, and lead everywhere without a climb.
 - **Falling hurts,** everywhere in the game: up to 2.8 metres nothing happens, 5 metres take half of both legs, 9 metres break
-  them, and nobody lives through 12. Enemies stop at an edge, also when they are pushed.
+  them, and nobody lives through 12. Enemies stop at an edge, also when they are pushed,
+  unless no way at all leads to where they stand.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
   clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
 - **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
@@ -1132,15 +1154,17 @@ and then opens the lounge.
   not exist.
 - Up and down go through all of them, left and right to the nearest on that side, and the mouse works.
 - **The last one is chosen already** the next time.
+- **A clock** at the top right says what time it is out there, and in how many minutes it gets dark or light. A raid begins at that
+  time: see Night and day.
 - The picture is made by `art/maps/make.py`; the maps on it are data.
 
 | Map | What it is |
 | --- | --- |
 | Factory | Indoors, tight and dark |
-| Forest | Outdoors, by moonlight |
-| Dam | Outdoors at dusk, dark and narrow below |
-| Moor | Outdoors by day, a kilometre long. One is hunted |
-| Carpathia | A mountain by day, with thick clouds that rise and sink |
+| Forest | Outdoors, among trees |
+| Dam | Outdoors, dark and narrow below |
+| Moor | Outdoors, a kilometre long. One is hunted |
+| Carpathia | A mountain, with thick clouds that rise and sink |
 | Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is

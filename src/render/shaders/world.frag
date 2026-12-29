@@ -1,3 +1,4 @@
+#version 330
 in vec4 light;
 in vec2 uv;
 noperspective in vec2 flatUv;
@@ -69,8 +70,6 @@ void main() {
     if (colDiffuse.a < 0.99) lit = (0.6 + 0.4 * light.rgb) * colDiffuse.rgb * 2.0; // it shines by itself
     lit = min(lit * shaded(), vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
-    // The sky is behind all fog, but not behind the clouds.
-    if (colDiffuse.a < 0.998 && colDiffuse.a > 0.99) fog = 0.0;
     // It lies low, and what is near by is seen through it.
     float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
