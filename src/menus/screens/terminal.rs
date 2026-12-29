@@ -44,6 +44,32 @@ impl Tab {
     }
 }
 
+/// The lists of the market.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trade {
+    Buy,
+    Sell,
+    Own,
+}
+
+impl Trade {
+    pub const ALL: [Self; 3] = [Self::Buy, Self::Sell, Self::Own];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Buy => "BUY",
+            Self::Sell => "SELL",
+            Self::Own => "MY OFFERS",
+        }
+    }
+
+    /// The one after it or before it, around.
+    pub fn beside(self, after: bool) -> Self {
+        let by = if after { 1 } else { Self::ALL.len() - 1 };
+        Self::ALL[(self as usize + by) % Self::ALL.len()]
+    }
+}
+
 pub fn page(tab: Tab) -> Page {
     match tab {
         Tab::Traders => {
@@ -71,15 +97,12 @@ pub fn page(tab: Tab) -> Page {
             }
         }
         Tab::Market => {
-            let lines = [
-                "ATDT 0451",
-                "NO CARRIER",
-                "",
-                "Nobody else is on the line yet.",
-            ];
+            let open = |trade: Trade| Row::Choice(trade.name(), Act::Open(Screen::Market(trade)));
             Page {
-                lines: lines.map(String::from).into(),
+                rows: Trade::ALL.map(open).into(),
                 body: (WHO, TOP),
+                pitch: PITCH,
+                reach: 270.0,
                 ..Page::default()
             }
         }
@@ -101,10 +124,8 @@ pub fn deals() -> Page {
 
 /// Whether a line is written in amber.
 pub fn warns(line: &str) -> bool {
-    let refused = ["NOT ", "NO ROOM", "AGAIN", "NOTHING"];
-    line == "NO CARRIER"
-        || line.starts_with("WIP")
-        || refused.iter().any(|start| line.starts_with(start))
+    let refused = ["NOT ", "NO ", "AGAIN", "NOTHING", "THE PRICE"];
+    line.starts_with("WIP") || refused.iter().any(|start| line.starts_with(start))
 }
 
 #[cfg(test)]

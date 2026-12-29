@@ -16,10 +16,11 @@ use super::launcher::Launcher;
 use super::live::Join;
 use super::messages::{
     self, Account, Answered, Asks, Data, End, Home, MOST_BYTES, Session, Stands, Start, State,
-    Ticket,
+    Ticket, Traded,
 };
 use super::people::{Answer as Told, Found, Wish, goes_in_a_name};
 use super::version::Version;
+use crate::trade::market::Bid;
 
 /// How long anything may take.
 const CONNECTS: Duration = Duration::from_secs(5);
@@ -235,6 +236,12 @@ impl Server {
     pub fn settle(&self, asks: &Asks) -> Answer<Answered> {
         let body = serde_json::to_vec(asks).map_err(|error| here(error.into()))?;
         self.post("home", body)
+    }
+
+    /// Buy from others and sell to them. May be said again.
+    pub fn trade(&self, bid: &Bid) -> Answer<Traded> {
+        let body = serde_json::to_vec(bid).map_err(|error| here(error.into()))?;
+        self.post("market", body)
     }
 
     /// Have this from now on, which only some may, and once.

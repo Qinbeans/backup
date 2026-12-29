@@ -73,6 +73,10 @@ impl Messages {
     }
 
     /// Open the dialogue and say this in it.
+    pub fn is_open(&self) -> bool {
+        self.is_open
+    }
+
     pub fn say(&mut self, words: &str) {
         self.is_open = true;
         self.said = Some((words.into(), SAID_FOR));

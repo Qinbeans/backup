@@ -32,7 +32,7 @@ impl Closely {
     /// Call every frame, before moving along the rows. Returns what is left to do for those.
     pub fn update(&mut self, pages: &mut Pages, offers: &[Offer], input: &Input) -> Input {
         let screen = pages.screen();
-        if !matches!(screen, Screen::Buy(_) | Screen::Sell(_)) {
+        if !screen.is_list() {
             *self = Self::default();
             return *input;
         }

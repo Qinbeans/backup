@@ -3,18 +3,21 @@
 
 use backup_sim::stash::{Id, Place, Slot};
 
+mod market;
 mod offers;
 mod types;
 
 use super::fits;
 use super::input::Input;
-use super::screens::Screen;
+use super::screens::{Screen, Trade};
 use crate::content::placeholders::looks;
 use crate::content::traders::{self, Trader};
 use crate::logging::events;
 use crate::online::things::At;
 use crate::storage::stash::Locker;
 use crate::trade::{self, Deal};
+pub use market::NOBODY;
+use market::Stall;
 pub use offers::{Offer, short};
 use types::Type;
 
@@ -73,6 +76,8 @@ pub struct Counter {
     dealt: Option<Deal>,
     /// What each trader has for the player's guns, once that has been counted.
     help: Vec<(usize, Vec<String>)>,
+    /// The market of the players.
+    stall: Stall,
 }
 
 /// The trader of a list, and whether it is what is bought from them.
@@ -107,7 +112,7 @@ impl Counter {
         if self.screen == Some(screen) {
             return false;
         }
-        if let Some(before) = self.screen.filter(|&before| dealing(before).is_some()) {
+        if let Some(before) = self.screen.filter(|before| before.is_list()) {
             self.left.retain(|(list, _)| *list != before);
             self.left.push((before, self.type_));
         }
@@ -150,13 +155,17 @@ impl Counter {
 
     /// Everything that is on this list now.
     fn list(&mut self, screen: Screen, locker: &Locker) {
+        self.stall.typed_enough();
         self.all = match dealing(screen) {
             Some((trader, true)) => offers::buying(trader, locker),
             Some((trader, false)) => offers::selling(trader, locker),
-            None => Vec::new(),
+            None => match screen {
+                Screen::Market(trade) => self.stall.offers(trade, locker),
+                _ => Vec::new(),
+            },
         };
         self.guns.clear();
-        if matches!(screen, Screen::Buy(_)) {
+        if matches!(screen, Screen::Buy(_) | Screen::Market(Trade::Buy)) {
             let takes = |gun| self.all.iter().any(|offer| offer.takers.contains(&gun));
             self.guns = worn(locker);
             self.guns.retain(|(gun, _)| takes(*gun));
@@ -208,7 +217,7 @@ impl Counter {
     /// Go to the type that a key asks for or that was clicked, or to what goes on a gun. Returns
     /// the row to choose if the list is another now.
     pub fn turn(&mut self, input: &Input, clicked: Option<usize>) -> Option<usize> {
-        self.screen.filter(|&screen| dealing(screen).is_some())?;
+        self.screen.filter(|screen| screen.is_list())?;
         if input.own && self.has_guns() {
             return Some(self.turn_to_gun());
         }
@@ -259,6 +268,7 @@ impl Counter {
         let screen = self.screen.filter(|_| self.offers.is_empty())?;
         Some(match screen {
             Screen::Buy(_) => "WIP: NOTHING FOR SALE YET",
+            Screen::Market(trade) if self.type_.is_none() => self.stall.nothing(trade),
             _ if self.type_.is_some() => "NOTHING LEFT OF THAT",
             _ => "NOTHING HERE THAT I TAKE",
         })
@@ -268,6 +278,7 @@ impl Counter {
     pub fn at(&mut self, row: usize) {
         if self.at != row {
             self.at = row;
+            self.stall.typed_enough();
             self.quiet();
         }
     }
@@ -291,6 +302,9 @@ impl Counter {
     /// Buy or sell what is on a row, or sell all that is the same.
     pub fn choose(&mut self, row: usize, all: bool, locker: &mut Locker) -> Option<Heard> {
         let screen = self.screen?;
+        if let Screen::Market(trade) = screen {
+            return self.bid(trade, row, locker);
+        }
         let (trader, buys) = dealing(screen)?;
         let offer = self.offers.get(row)?.clone();
         let all = all && !buys && offer.many > 1;

@@ -77,14 +77,14 @@ struct Picture {
 /// The offer whose large picture is shown.
 pub fn chosen<'a>(pages: &Pages, counter: &'a Counter) -> Option<&'a Offer> {
     match pages.screen() {
-        Screen::Buy(_) | Screen::Sell(_) => counter.offers().get(pages.selected()),
+        screen if screen.is_list() => counter.offers().get(pages.selected()),
         _ => None,
     }
 }
 
 /// The small pictures that are on the glass: the row, its place among those seen, and what.
 fn listed<'a>(pages: &Pages, counter: &'a Counter) -> Vec<(usize, usize, &'a Shown)> {
-    if !matches!(pages.screen(), Screen::Buy(_) | Screen::Sell(_)) {
+    if !pages.screen().is_list() {
         return Vec::new();
     }
     let seen = counter.offers().iter().enumerate().skip(pages.scroll());

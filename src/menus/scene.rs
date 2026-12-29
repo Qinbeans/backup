@@ -39,6 +39,7 @@ use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 use crate::trade::Deal;
+use crate::trade::market;
 use crate::utils::now::Now;
 
 pub const NAME: &str = "menu";
@@ -96,6 +97,7 @@ pub fn new(
             terminal: None,
             pictures,
             counter: Counter::default(),
+            looked: Screen::Title,
             bench: Bench::default(),
             sheet: None,
             closely: Closely::default(),
@@ -142,6 +144,8 @@ struct Menu {
     terminal: Option<terminal::View>,
     pictures: Pictures,
     counter: Counter,
+    /// The screen that was open the last time, for what has to be asked when one is.
+    looked: Screen,
     bench: Bench,
     sheet: Option<workbench::View>,
     closely: Closely,
@@ -313,6 +317,9 @@ impl Menu {
                 if let Some(deal) = self.counter.dealt() {
                     self.did(deal);
                 }
+                if let Some(wish) = self.counter.wished() {
+                    self.stage.online().wants(wish);
+                }
                 self.hear(heard);
             }
             Outcome::Make(row) => {
@@ -390,7 +397,11 @@ impl Menu {
             && !self.drag.asks();
         let online = self.stage.online();
         let (people, apart) = (online.people(), online.apart());
-        let input = (input, &Typed::read(manager));
+        let typed = Typed::read(manager);
+        if !self.messages.is_open() {
+            self.counter.type_price(&typed);
+        }
+        let input = (input, &typed);
         self.messages.update(people, apart, input, is_free, delta)
     }
 
@@ -434,10 +445,19 @@ impl Menu {
     /// What a trader's list shows, which changes with every deal.
     fn deal(&mut self) {
         let screen = self.pages.screen();
+        let online = self.stage.online();
+        let is_there = online.is_there() && online.may_deal().is_ok();
+        self.counter.connect(is_there, &self.locker);
+        if screen != self.looked {
+            self.looked = screen;
+            if screen.tab() == Some(Tab::Market) {
+                online.wants(market::Wish::Look);
+            }
+        }
         if self.counter.look(screen, &self.locker) {
             self.pages.restart(0);
         }
-        if matches!(screen, Screen::Buy(_) | Screen::Sell(_)) {
+        if screen.is_list() {
             self.pages.list(self.counter.offers().len());
             self.counter.at(self.pages.selected());
         }
@@ -560,6 +580,10 @@ impl Menu {
             if let Some(says) = says {
                 self.messages.say(says);
             }
+        }
+        if let Some(news) = self.stage.online().news() {
+            let heard = self.counter.hear(news, &self.locker);
+            self.hear(heard);
         }
         if let Some((outcome, left)) = self.starts.take() {
             if left <= 0.0 {

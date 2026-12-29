@@ -6,7 +6,7 @@ use super::pen::{FAINT, GREEN, Pen};
 use super::view::Seen;
 use crate::menus::input::Input;
 use crate::menus::letters::width;
-use crate::menus::screens::{Screen, Tab};
+use crate::menus::screens::{Screen, Tab, Trade};
 
 /// Between a key and what it does, and between that and the next one.
 const GAP: f32 = 5.0;
@@ -22,6 +22,8 @@ pub enum Does {
     Details,
     /// To the next row.
     Next,
+    /// It is not one key.
+    Nothing,
     /// Take the gear off the figure, or put it on again.
     Gear,
 }
@@ -43,7 +45,9 @@ pub fn hints(seen: Seen) -> Vec<Hint> {
     };
     let chosen = counter.offers().get(pages.selected());
     match (pages.screen(), chosen) {
-        (Screen::Terminal(Tab::Traders), _) => hints.push(hint("ENTER", "open", Does::Choose)),
+        (Screen::Terminal(Tab::Traders | Tab::Market), _) => {
+            hints.push(hint("ENTER", "open", Does::Choose))
+        }
         (screen, _) if screen.section().is_some() => {
             let does = match screen {
                 Screen::Looks(_) => "wear",
@@ -61,6 +65,18 @@ pub fn hints(seen: Seen) -> Vec<Hint> {
         }
         (Screen::Buy(_), Some(_)) => {
             hints.push(hint("ENTER", "buy", Does::Choose));
+            hints.push(more);
+        }
+        (Screen::Market(trade), Some(_)) => {
+            let does = match trade {
+                Trade::Buy => "buy",
+                Trade::Sell => "offer",
+                Trade::Own => "take back",
+            };
+            hints.push(hint("ENTER", does, Does::Choose));
+            if trade == Trade::Sell && !seen.closely.is_open() {
+                hints.push(hint("0-9", "price", Does::Nothing));
+            }
             hints.push(more);
         }
         (Screen::Sell(_), Some(offer)) => {
@@ -110,6 +126,7 @@ pub fn click(hints: &[Hint], at: (f32, f32), input: &mut Input) {
     };
     input.click = false;
     match hint.does {
+        Does::Nothing => {}
         Does::Back => input.back = true,
         Does::Choose => input.choose = true,
         Does::ChooseAll => (input.choose, input.quick) = (true, true),

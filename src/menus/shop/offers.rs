@@ -2,14 +2,18 @@
 
 use anyhow::Result;
 use backup_sim::stash::{Grid, Id, Item, Place, Rounds, paid};
+use uuid::Uuid;
 
+use super::market::you_get;
 use super::types::{self, Type};
 use crate::content::placeholders::{self, looks};
-use crate::content::traders::Trader;
+use crate::content::traders::{self, Trader};
 use crate::menus::fits::{self, Fits};
 use crate::menus::letters::{cut, width};
 use crate::menus::stash::{Details, Shown};
+use crate::online::things::Thing;
 use crate::storage::stash::Locker;
+use crate::trade::market::{Listed, MOST_PRICE, Stands};
 
 /// One row of the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +40,10 @@ pub struct Offer {
     pub picture: Option<Shown>,
     /// Guns, and what has something on it, are not sold by mistake.
     pub(super) asks_twice: bool,
+    /// Which offer of the market it is.
+    pub(super) on_market: Option<(Uuid, Stands)>,
+    /// What else is to be known about its price.
+    pub notes: Vec<(&'static str, String)>,
 }
 
 impl Offer {
@@ -64,6 +72,18 @@ impl Offer {
         }
         let end = format!("{tail}{many}");
         format!("{}{end}", cut(name, room - width(&end) - 1.0))
+    }
+
+    /// Whether somebody has bought it from the player.
+    pub fn is_sold(&self) -> bool {
+        matches!(self.on_market, Some((_, Stands::Sold)))
+    }
+
+    /// The player wants so much for it.
+    pub(super) fn set_price(&mut self, price: u32) {
+        self.price = price;
+        self.notes.pop();
+        self.notes.push(you_get(price));
     }
 
     /// Whether it goes on nothing that the player has, though it belongs on something.
@@ -210,6 +230,8 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
             .count(),
         picture: None,
         asks_twice: is_gun || parts > 0,
+        on_market: None,
+        notes: Vec::new(),
     }
 }
 
@@ -235,19 +257,91 @@ pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
     offers
 }
 
+/// What is on the market. A kind that this game does not know is left out.
+pub(super) fn on_sale(listed: &[Listed], locker: &Locker) -> Vec<Offer> {
+    let catalogue = &locker.catalogue;
+    let known = listed.iter().filter_map(|one| {
+        let Thing {
+            kind,
+            count,
+            dials,
+            on,
+            ..
+        } = &one.thing;
+        let item = Item {
+            count: *count,
+            dials: *dials,
+            ..catalogue.new_item(kind)
+        };
+        catalogue.kind(&item)?;
+        let parts = more(kind, on.values().map(|part| part.kind.as_str()));
+        let mut new = offer(&item, parts, one.price, locker);
+        if let Some(magazine) = on.get(placeholders::MAGAZINE) {
+            new.holds = loaded(magazine.count, parts);
+        }
+        if parts > 0 {
+            new.name = format!("{} +{parts}", new.name);
+        }
+        new.picture = Shown::new_of(kind);
+        new.on_market = Some((one.id, one.stands));
+        let says = match one.stands {
+            Stands::Open => "on sale",
+            Stands::Over => "too old",
+            Stands::Sold => "SOLD",
+        };
+        new.notes = vec![("It is", says.into())];
+        Some(new)
+    });
+    known.collect()
+}
+
+/// What the player can offer there, each for itself, for what it is worth until they say
+/// something else.
+pub(super) fn to_offer(locker: &Locker) -> Vec<Offer> {
+    let worth = |id, item: &Item| {
+        let is_own = !placeholders::is_given_away(&item.kind);
+        is_own.then(|| {
+            locker
+                .stash
+                .value(id, &locker.catalogue)
+                .clamp(1, MOST_PRICE)
+        })
+    };
+    let mut offers = lying(locker, worth);
+    for offer in &mut offers {
+        offer.many = 1;
+        let pays = |trader: &&Trader| trader.takes.contains(offer.kind.as_str());
+        let pays = traders::all().iter().filter(pays).map(|one| one.pays).max();
+        if let Some(pays) = pays {
+            let pays = paid(offer.price, pays).to_string();
+            offer.notes = vec![("Traders", pays)];
+        }
+        offer.notes.push(you_get(offer.price));
+    }
+    offers
+}
+
 /// What a trader takes of what lies in the stash. Things that are the same are one row.
 pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    lying(locker, |id, item| {
+        let price = paid(locker.stash.value(id, &locker.catalogue), trader.pays);
+        // Nothing is given away.
+        let takes = price > 0 && trader.takes.contains(item.kind.as_str());
+        takes.then_some(price)
+    })
+}
+
+/// What lies in the stash and has a price.
+fn lying(locker: &Locker, price: impl Fn(Id, &Item) -> Option<u32>) -> Vec<Offer> {
     let (stash, catalogue) = (&locker.stash, &locker.catalogue);
     let mut offers = Vec::new();
     for (id, many) in stash.alike(catalogue) {
         let Some(packed) = stash.get(id) else {
             continue;
         };
-        let price = paid(stash.value(id, catalogue), trader.pays);
-        // Nothing is given away.
-        if price == 0 || !trader.takes.contains(packed.item.kind.as_str()) {
+        let Some(price) = price(id, &packed.item) else {
             continue;
-        }
+        };
         let parts = stash.fitted(id);
         let parts = more(
             &packed.item.kind,
