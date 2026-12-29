@@ -93,6 +93,7 @@ fn cracks(
     let shader = WorldShader::new().unwrap();
     let camera = Camera3D::new("camera", Vector3::default(), Vector3::default());
     camera.set_fovy(Settings::default().field_of_view);
+    camera.set_fine(true);
     fill(&app, &camera, &shader).unwrap();
     let looking = Looking {
         shots,

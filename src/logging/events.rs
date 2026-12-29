@@ -16,6 +16,8 @@ pub const SCREEN_OPENED: &str = "screen_opened";
 pub const SETTINGS_SAVED: &str = "settings_saved";
 /// A file of ours could not be read or written.
 pub const STORAGE_FAILED: &str = "storage_failed";
+/// `count` files of ours were moved to where they are kept now.
+pub const FILES_MOVED: &str = "files_moved";
 /// There is nothing to play sound on. The game goes on without.
 pub const NO_SOUND: &str = "no_sound";
 pub const SONG_STARTED: &str = "song_started";

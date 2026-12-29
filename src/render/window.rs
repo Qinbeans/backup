@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use beam::{App, Color, Manager};
 
 use super::shaders::{Look, ScreenShader};
-use crate::config::constants::{PICTURE_HEIGHT, TITLE, WINDOW_SIZE};
+use crate::config::constants::{PICTURE_HEIGHT, TITLE, WINDOW_SIZE, WORLD_HEIGHT};
 use crate::config::settings::Settings;
 
 /// How many screens there were when it was last looked.
@@ -42,6 +42,7 @@ pub fn open(look: &Look, settings: &Settings) -> Result<(App, ScreenShader)> {
         manager.set_borderless(true);
     }
     manager.set_virtual_size(0, PICTURE_HEIGHT);
+    manager.set_fine_height(WORLD_HEIGHT);
     let screen = ScreenShader::new()?;
     manager.set_screen_shader(&screen.shader);
     // Where nothing is drawn, the fog is complete.

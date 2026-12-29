@@ -134,7 +134,7 @@ but nothing should call beam's `log_*` functions during a raid.
 | --- | --- |
 | Game | Version, graphics card, settings, screens opened, raid start and end with its seed, how long each took to load, connection changes, slow frames, errors |
 
-- **Game:** `~/.local/state/backup/logs/`, a file a day, the last 7 kept. The settings
+- **Game:** `~/.local/state/backup/logs/`, on Windows `%LOCALAPPDATA%\insat.io\Backup\logs\`, a file a day, the last 7 kept. The settings
   screen has a button that opens the folder, for bug reports.
 - **Never:** passwords, tokens, or addresses of players.
 

@@ -1,5 +1,5 @@
 //! What one sees around the glass of a scope: its rim, and the dark, which is all the darker the
-//! more it magnifies. In rows of the small picture, so that it is as coarse as everything else.
+//! more it magnifies. In rows of the small picture, so that it is as coarse as the HUD.
 
 use beam::Color;
 

@@ -440,6 +440,10 @@ blows 15 or 40 in 100 miss, and the rest do three quarters or half of the damage
 
 - **240 lines tall, as wide as the screen needs** (about 427x240 on a 16:9 monitor),
   scaled up without smoothing. No black sides; 4:3 is an option.
+- **In a raid the world and the hands have 480 lines** (`WORLD_HEIGHT`), behind the text, the
+  HUD and the menus with their 240, so that somebody far away is more than two pixels high.
+  The same for everybody, on every map. Dithering follows the finer lines; vertices still jump
+  on the grid of 240.
 - **Opens as a borderless window filling the screen.** Windowed and exclusive fullscreen
   are in settings.
 - **15-bit colour with dithering**, wobbling vertices, and textures that swim slightly.
