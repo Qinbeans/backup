@@ -9,6 +9,8 @@ const CONE: (f32, f32) = (0.90, 0.995);
 const HALF: f32 = 18.0;
 /// The flash of a shot takes as much of the picture at most.
 const SHOT: f32 = 0.55;
+/// What a torch right in the eyes takes.
+const MOST: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Veil(f32);
@@ -35,7 +37,7 @@ impl Veil {
         let torches = torches.map(|torch| dazzles(torch, eye));
         let now = torches.fold(flash * SHOT, f32::max);
         self.0 = (self.0 * LEFT.powf(delta)).max(now);
-        self.0
+        self.0 * MOST
     }
 }
 

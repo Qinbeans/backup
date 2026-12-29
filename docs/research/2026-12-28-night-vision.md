@@ -27,6 +27,19 @@ through the dark and through a little fog, but not through walls or glass.
 | Worn on | A mount on the front of the helmet | The same, a dovetail [n1] |
 | In the game | **Hoot 15**, 726 g | **Hoot 31**, 450 g |
 
+Two more, added on 2026-12-29:
+
+| | One tube | Four tubes |
+| --- | --- | --- |
+| Model for it | AN/PVS-14 | GPNVG-18 |
+| Weight | about 350 g with battery [n6, seller's copy of the maker's sheet] | 765 g [n7, seller], under 800 g [n8, seller] |
+| Sees | 40° ± 2 [n6] | 97° wide and 40° high [n8] |
+| Picture | Green or white | White [n7] |
+| In the game | **Hoot 14**, 350 g, green | **Hoot 18**, 765 g |
+
+- That one tube has more noise than two is a choice: with two eyes noise is averaged, and here nothing else would show that.
+- That daylight only blinds, and ruins nothing, is a choice too.
+
 - A helmet needs a plate on its front that holds the mount. Those are made for the helmets of armies [n4, maker]. Of the game's
   helmets only the **combat helmet** is one, and its model has had such a plate from the start. A hard hat, the plain helmet and
   the one with a face shield take none. That the last cannot is a choice: its shield would be in the way.
@@ -74,6 +87,9 @@ real one also has a visible laser and a lamp. In the game it is the **Peck 15**,
 - [n3] BNVD 1531 data sheet at l3harris.com: phosphor P43 or P45
 - [n4] Wilcox, plates for helmets: https://www.wilcoxind.com
 - [n5] TNVC, high mounts for red dots: https://tnvc.com
+- [n6] AN/PVS-14: https://rtkllc.com/content/cs-ivs-an-pvs-14-m914a-datasheet.pdf, read as a search summary
+- [n7] GPNVG-18: https://darqindustries.com/products/l3harris-gpnvg-18 (27 oz), read as a search summary
+- [n8] GPNVG-18 beside another: https://nightfalloptics.com/guides/apnvg-vs-gpnvg/, read as a search summary
 - [t1] REAP-IR sheet: https://img.trex-arms.com/wp/uploads/2025/05/PML4060-1_Rev3_REAP-IR_Spec_Sheet_Web.pdf
 - [t2] American Hunter, 2019-08-20, at americanhunter.org
 - [t3] Shooting Sports USA, at ssusa.org

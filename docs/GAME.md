@@ -872,11 +872,22 @@ has to be named, Colt is Gate and PSA is DNA.
 What it is made after is in [research/2026-12-28-night-vision.md](research/2026-12-28-night-vision.md).
 
 - **Goggles** go on the front of a combat helmet, the only one with a plate for them, in the stash as parts go on guns. N flips
-  them down and up. The Hoot 15 is heavy and green, the Hoot 31 light and white.
+  them down and up. There are four:
+
+  | | Tubes | Picture | Weight | From |
+  | --- | --- | --- | --- | --- |
+  | Hoot 14 | 1 | green, smaller, more noise | 350 g | Magpie, raiders |
+  | Hoot 15 | 2 | green | 726 g | Magpie |
+  | Hoot 31 | 2 | white | 450 g | Magpie, raiders |
+  | Hoot 18 | 4 | white, nearly as wide as the screen | 765 g | very rarely a raider |
+- **One tube leaves an eye free:** beside its picture one sees as without it, a light in the eyes blinds only the picture, and a scope is for
+  the free eye, which sees as little as ever.
 - **They make much of little light:** a round picture of one colour, with noise where there is hardly any light. Folded
   up they do nothing.
 - **Light dazzles them:** a torch that shines into them, a lamp nearby, and the flash of one's own gun. One's own torch
   makes whoever stands in its light harder to see, not easier.
+- **Daylight blinds them,** the brighter it is, the more: at dusk the picture is pale, in the sun there is none. In the shade, in dark rooms and
+  at night they are of use. It does no lasting harm.
 - **A red dot works with them, a scope does not:** through one that zooms everything is blurred.
 - **The Tripecon reaper** shows how warm things are, in coarse grey: people bright, heads and hands the brightest, what they wear less so. It
   shows them in the dark and through most of the fog, but not behind walls or glass. Goggles do not help and do not hurt. The dead cool down: half

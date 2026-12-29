@@ -1,4 +1,3 @@
-#version 330
 // The small picture, brought down to 15-bit colour with the PS1's own dither pattern.
 in vec2 fragTexCoord;
 
@@ -22,8 +21,9 @@ uniform vec3 phosphor; // of what the world is drawn in; black if it has all its
 uniform float bloom;   // how much shines around what is bright
 uniform float veil;    // how much of it a light in the eyes takes
 uniform float blur;    // from 0, sharp, to 1
+uniform float bare;    // 1 if what is beside it is seen with the eye alone
 uniform float coarse;  // how many of the picture's pixels are one of the thermal scope's; 0 is without it
-uniform float round1; // how large the round part is in which that is so, in halves of the picture's height
+// The round part in which that is so is in tubes.glsl, which goes before this.
 
 out vec4 color;
 
@@ -87,7 +87,8 @@ vec3 through(vec3 seen, ivec2 at, ivec2 size) {
     float own = world(seen);
     if (own <= 0.0) return seen;
     vec2 here = (vec2(at) + 0.5) / vec2(size) * 2.0 - 1.0;
-    float inside = step(length(here * vec2(float(size.x) / float(size.y), 1.0)), round1);
+    float inside = step(outwards(here * vec2(float(size.x) / float(size.y), 1.0)), 1.0);
+    if (bare > 0.0 && inside <= 0.0) return seen;
     if (coarse > 1.0) {
         ivec2 cell = ivec2((floor(vec2(at) / coarse) + 0.5) * coarse);
         vec3 there = texelFetch(texture0, clamp(cell, ivec2(0), size - 1), 0).rgb;
@@ -112,7 +113,7 @@ vec3 through(vec3 seen, ivec2 at, ivec2 size) {
         much += halo * bloom * (1.0 - much);
         seen = phosphor * much;
     }
-    return mix(seen, phosphor, 0.85 * veil * inside);
+    return mix(seen, phosphor, veil * inside);
 }
 
 void main() {

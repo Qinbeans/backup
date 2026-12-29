@@ -11,5 +11,7 @@ void main() {
     float bright = (0.02 + thickAt(place)) * (0.15 + 2.6 * grains) * seen(depth);
     float stepped = floor(min(bright, 1.0) * STEPS + dither()) / STEPS;
     if (stepped <= 0.0) discard;
-    painted = vec4(color, stepped);
+    vec3 light = seenHere();
+    if (light == vec3(0.0)) discard;
+    painted = vec4(light, stepped);
 }

@@ -557,6 +557,7 @@ fn plain(item: Item) -> Result<Details> {
         numbers.extend([
             number("Worn on", "combat helmet"),
             number("Picture", colour),
+            number("Tubes", night.tubes.to_string()),
         ]);
     }
     if let Some(dot) = &item.dot {

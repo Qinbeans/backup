@@ -543,12 +543,12 @@ covers both of them, and has one amount that hits on either wear. Its `level` is
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 
-Goggles are an item with `night`, whose `phosphor` is the colour of their picture. They go to the place `goggles` of a helmet, which
+Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. They go to the place `goggles` of a helmet, which
 lists those that it takes as below. On a person they are a part of the model with the name of the item, and it turns about its joint when they
 are flipped up.
 
 ```json
-"night": {"phosphor": [70, 255, 96]}
+"night": {"phosphor": [70, 255, 96], "tubes": 2}
 ```
 
 What carries plates has the `places` `front` and `back`, with the plates that go there, and in

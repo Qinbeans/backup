@@ -3,6 +3,8 @@ uniform float gain;    // how many times brighter night vision makes it; 0 is wi
 uniform vec3 phosphor; // the colour of its picture
 uniform float thermal; // 1 if it is warmth that is seen
 uniform float grain;   // another number for each picture
+uniform float noisy;   // how much noise there is, 1 is usual
+uniform float bare;    // 1 if what is beside the tubes is seen with the eye alone
 
 const float NOISE = 0.13;  // of night vision, where there is hardly any light
 const float FAINT = 0.05;  // and of warmth
@@ -20,8 +22,9 @@ float grey(vec3 light) {
 
 // The picture of night vision for so much light. What is bright is all the same.
 vec3 amplified(vec3 light) {
+    if (bare > 0.0 && !inTubes()) return light;
     float much = 1.0 - exp(-1.3 * grey(light) * gain);
-    much += speck() * NOISE * (1.0 - much);
+    much += speck() * NOISE * noisy * (1.0 - much);
     return phosphor * clamp(much, 0.02, 1.0);
 }
 

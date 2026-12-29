@@ -118,12 +118,11 @@ impl Stage {
             .look(self.settings().look(&self.air.get()))
     }
 
-    /// Everything is seen through this from now on, in a round picture of this size, in halves of the
-    /// picture's height. `time` is in seconds.
-    pub fn see(&self, vision: Vision, round: f32, time: f32) {
+    /// Everything is seen through this from now on. `time` is in seconds.
+    pub fn see(&self, vision: Vision, time: f32) {
         self.vision.set(vision);
         self.shader.see(&vision, time);
-        self.screen.see(&vision, round);
+        self.screen.see(&vision);
     }
 
     pub fn store(&self) -> RefMut<'_, Store> {

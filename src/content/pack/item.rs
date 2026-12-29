@@ -553,6 +553,8 @@ pub struct Shines {
 pub struct Night {
     /// The colour of its picture: red, green and blue, of which the brightest is 255.
     pub phosphor: [u8; 3],
+    /// How many tubes it has: 1 before one eye, 2, or 4 for a wide picture.
+    pub tubes: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -694,6 +696,10 @@ impl Item {
             ensure!(
                 brightest == Some(255),
                 "{shown}: night.phosphor has no channel that is 255"
+            );
+            ensure!(
+                [1, 2, 4].contains(&night.tubes),
+                "{shown}: night.tubes has to be 1, 2 or 4"
             );
         }
         if let Some(dot) = &item.dot {

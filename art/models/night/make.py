@@ -1,6 +1,6 @@
 """What helps to see in the dark. Run from this folder: make.py ../../../packs/core
 
-Two pairs of goggles, a thermal scope and a laser that only goggles show. They are drawn on the SMG9, like the other
+Four kinds of goggles, a thermal scope and a laser that only goggles show. They are drawn on the SMG9, like the other
 parts, and as large as the real ones: see docs/research/2026-12-28-night-vision.md. What the goggles look like on a
 helmet is in the raider's own file."""
 import sys
@@ -15,10 +15,10 @@ PALE, PALE_DARK = ink("#cfeaf2"), ink("#6e8a96")
 AMBER = ink("#6a4a86")                                                # a germanium lens: purple, and nothing goes through it
 
 
-def goggles(name, body, dark, light, r, long, lens, lens_dark, apart):
-    """Two tubes from the eye, behind, to the front lens, on a bridge with the arm to the helmet."""
+def goggles(name, body, dark, light, r, long, lens, lens_dark, places):
+    """Tubes at these places, each from the eye, behind, to the front lens, on a bridge with the arm to the helmet."""
     p = Part(name, "goggles", (0, 0, 70))
-    for x in (-apart, apart):
+    for x in places:
         p.put(tube(r, (0, long), 50, x), body).put(tube(r + 1.2, (long - 14, long), 50, x), dark)
         p.put(tube(r + 1.6, (-8, 2), 50, x), RUBBER).paint(tube(r + 2, (long - 12, long - 3), 50, x) & every(3, 1), light)
         p.put(tube(r - 1.4, (long - 2, long + 1), 50, x), 0).put(tube(r - 1.4, (long - 3, long - 2), 50, x), lens_dark)
@@ -28,18 +28,30 @@ def goggles(name, body, dark, light, r, long, lens, lens_dark, apart):
 
 
 # The old kind: one thick housing, and green.
-hoot_15 = goggles("hoot_15", DRAB, DRAB_DARK, DRAB_LIGHT, 8.6, 46, GLOW, GLOW_DARK, 12.5)
+hoot_15 = goggles("hoot_15", DRAB, DRAB_DARK, DRAB_LIGHT, 8.6, 46, GLOW, GLOW_DARK, (-12.5, 12.5))
 hoot_15.put(box(13, (6, 28), (45, 60)) & ~tube(6, (0, 50), 50, -12.5) & ~tube(6, (0, 50), 50, 12.5), DRAB)
 hoot_15.put(box(6, (8, 24), (60, 66)), DRAB_DARK).put(box(4, (12, 20), (66, 74)), PART)
 hoot_15.paint(box(13, (6, 7), (45, 60)) | (Z > 59) & (Z < 60) & (abs(X) > 6), DRAB_LIGHT)
 hoot_15.put(cross(3.2, (13, 17), 17, 58), PART).paint(cross(3.2, (16, 17), 17, 58), DRAB_LIGHT)
 
 # The light kind: two slim tubes, each on a hinge of its own, and white.
-hoot_31 = goggles("hoot_31", POLY, PART, EDGE, 7.4, 44, PALE, PALE_DARK, 12.5)
+hoot_31 = goggles("hoot_31", POLY, PART, EDGE, 7.4, 44, PALE, PALE_DARK, (-12.5, 12.5))
 hoot_31.put(box(7, (12, 22), (55, 60)), TAN).put(box(4.5, (13, 21), (60, 70)), TAN)
 for x in (-9, 9):
     hoot_31.put(tube(3.4, (10, 24), 57, x), TAN_DARK).paint(tube(3.4, (10, 12), 57, x), TAN_LIGHT)
 hoot_31.paint(box(5, (13, 14), (60, 70)), TAN_LIGHT)
+
+# One tube, with a rail on its side for the arm.
+hoot_14 = goggles("hoot_14", POLY, PART, EDGE, 8.2, 46, GLOW, GLOW_DARK, (0,))
+hoot_14.put(box(4, (10, 26), (57, 63)), PART).put(box(3, (13, 21), (63, 73)), PART).put(cross(3, (8, 11), 18, 50), RUBBER)
+hoot_14.paint(box(5, (10, 11), (57, 63)), EDGE)
+
+# Four in a row on a bridge, the outer ones shorter.
+hoot_18 = goggles("hoot_18", POLY, PART, EDGE, 7.0, 44, PALE, PALE_DARK, (-8, 8))
+for x in (-24, 24):
+    hoot_18.put(tube(7.0, (0, 34), 50, x), POLY).put(tube(8.2, (22, 34), 50, x), PART).put(tube(8.4, (-6, 2), 50, x), RUBBER)
+    hoot_18.put(tube(5.6, (32, 35), 50, x), 0).put(tube(5.6, (31, 32), 50, x), PALE_DARK).put(tube(3, (31, 32.1), 50, x), PALE)
+hoot_18.put(box(28, (10, 20), (56, 61)), GROOVE).put(box(5, (11, 20), (61, 72)), PART).paint(box(28, (10, 11), (56, 61)), EDGE)
 
 # As long as a hand: a low box with a lens as large as an egg, a stick on its left and a rubber eyecup.
 tripecon_reaper = Part("tripecon_reaper", "sight", SIGHT, aim=(0, 4, 84))
@@ -66,5 +78,5 @@ for z in (45, 57):
 peck_15.put(tube(1.6, (134, 136), 51, 13), RED_DARK).put(cross(3, (20, 26), 126, 51), RUBBER_LIGHT)
 
 if __name__ == "__main__":
-    for part in (hoot_15, hoot_31, tripecon_reaper, peck_15):
+    for part in (hoot_15, hoot_31, hoot_14, hoot_18, tripecon_reaper, peck_15):
         print(*part.save(sys.argv[1]))

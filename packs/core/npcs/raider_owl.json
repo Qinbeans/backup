@@ -38,7 +38,8 @@
     {"item": "core:saba", "loot": 6},
     {"item": "core:stanag_magazine", "loot": 12},
     {"item": "core:welding_rods", "loot": 40},
-    {"item": "core:hoot_15", "loot": 6}
+    {"item": "core:hoot_15", "loot": 6},
+    {"item": "core:hoot_18", "loot": 1}
   ],
   "health": {
     "head": 35,

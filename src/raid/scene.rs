@@ -64,7 +64,7 @@ use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::shaders::Reticle;
 use crate::render::view::{self, Head};
-use crate::render::vision::{self, Goggles, Sees, Veil, Vision};
+use crate::render::vision::{self, Goggles, Round, Sees, Veil, Vision};
 use crate::stage::Stage;
 use crate::storage::file;
 use crate::storage::stash::Locker;
@@ -480,11 +480,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     } = added;
     let cameras = [camera.clone(), hands.camera().clone()];
     let mut goggles = Goggles::default();
-    goggles.wear(
-        kit.goggles
-            .and_then(placeholders::night)
-            .map(|night| night.phosphor),
-    );
+    goggles.wear(kit.goggles.and_then(placeholders::night));
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -805,7 +801,7 @@ impl Playing {
             Answer::Looks { who, looks } if *who == self.me => {
                 self.hands.wear(looks.worn.gloves, manager)?;
                 let night = looks.worn.goggles.and_then(placeholders::night);
-                self.goggles.wear(night.map(|night| night.phosphor));
+                self.goggles.wear(night);
             }
             Answer::Looks { who, looks } => {
                 let mut friends = self.friends.iter_mut();
@@ -1177,16 +1173,24 @@ impl Playing {
         let light = [1.0, -1.0].map(|up| self.lights.at(eye, Vec3::new(0.0, up, 0.0)));
         // The moon is only on one side of everything, and what lies in shadow matters.
         let light = light.map(|light| light.iter().sum::<f32>() / 3.0);
-        let light = light[0].min(light[1]);
+        let light = [light[0].min(light[1]), light[0]];
         let is_down = self.player().goggles && !self.player().health.is_dead();
         self.goggles.follow(is_down, light, delta);
         let is_scoped = self.through.hides();
-        let through_goggles = self.goggles.sees();
-        let sees = match through_goggles {
-            _ if is_scoped && self.through.thermal => Sees::Heat,
+        let is_thermal = is_scoped && self.through.thermal;
+        // Whoever has a free eye takes that one for a scope.
+        let goggles = match self.goggles.sees() {
+            _ if is_thermal || is_scoped && self.goggles.leaves_an_eye() => Sees::Eye,
             sees => sees,
         };
-        let has_goggles = through_goggles != Sees::Eye;
+        let has_goggles = goggles != Sees::Eye;
+        let picture = &self.stage.manager;
+        let pixels =
+            [picture.get_screen_width(), picture.get_screen_height()].map(|side| side as f32);
+        let (sees, round) = match is_thermal {
+            true => (Sees::Heat, Round::one(scope::RADIUS, pixels)),
+            false => (goggles, self.goggles.round(pixels)),
+        };
         let flash = self.effects.light(self.raid.state().step);
         let level = self.raid.level();
         let torches = shining.iter().filter(|one| one.shines.kind == Shine::Torch);
@@ -1196,7 +1200,12 @@ impl Playing {
             .follow(torches.map(|one| [one.at, one.ahead]), flash, eye, delta);
         Vision {
             sees,
-            veil: if has_goggles { veil } else { 0.0 },
+            round,
+            veil: if has_goggles {
+                veil.max(self.goggles.glare())
+            } else {
+                0.0
+            },
             // Two pictures one behind the other, neither of which is where the eye wants it.
             blur: if has_goggles && is_scoped { 1.0 } else { 0.0 },
         }
@@ -1699,11 +1708,7 @@ impl Playing {
         // Where the others are does not depend on how they are seen, but their lights are part of that.
         let shining = std::mem::take(&mut self.shining);
         let vision = self.vision(eye, &shining, delta);
-        let round = match vision.sees {
-            Sees::Heat => scope::RADIUS,
-            Sees::Eye | Sees::Night { .. } => vision::RADIUS,
-        };
-        self.stage.see(vision, round, self.time);
+        self.stage.see(vision, self.time);
         self.hands.see(&vision, self.time);
         if let Some(sky) = &self.sky {
             sky.see(&vision, self.time);
@@ -1841,7 +1846,9 @@ impl Playing {
         self.shining = shining;
         let width = manager.get_screen_width() as f32;
         if let Some(boxes) = &mut self.before_the_eyes {
-            vision::show(&self.goggles, boxes, width);
+            // An eye that looks through a scope sees nothing of them.
+            let is_in_the_way = vision.is_night() || !self.through.hides();
+            vision::show(&self.goggles, boxes, width, is_in_the_way);
         }
         if let Some(rim) = &mut self.rim {
             scope::show(self.through, rim, width);
@@ -2046,7 +2053,7 @@ impl SceneBehavior for Playing {
         self.stage.shader.fire(Vec3::ZERO, [0.0; 3]);
         self.stage.shader.other_torch(None);
         self.stage.screen.show(None);
-        self.stage.see(Vision::default(), 0.0, 0.0);
+        self.stage.see(Vision::default(), 0.0);
         self.stage.set_air(Air::default());
         self.report(None);
         // Whatever is still to be seen there, one does not go back for it.

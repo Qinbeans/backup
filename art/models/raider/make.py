@@ -138,6 +138,33 @@ def goggles(colours, deep):
     return fill
 
 
+def single(colours):
+    """One tube, before the left eye."""
+    both = goggles(colours, 2)
+    return lambda x, y, z: both(x, y, z) if x < 0 or abs(x + 0.5) < 1 else 0
+
+
+def wide(colours):
+    """Four tubes in a row, the outer ones shorter and turned to the sides, on a bridge above."""
+    tube, arm, lens = ([ink(*one) for one in some] for some in colours)
+
+    def fill(x, y, z):
+        side = abs(x + 0.5)
+        inner, front = side < 3, 8 if side < 3 else 7
+        if 54 <= z < 57 and 0.6 < side < 6 and 5 <= y <= front and side not in (3.5,):
+            if y == front:
+                return lens[int(z == 55)] if side in (1.5, 2.5, 4.5, 5.5) else tube[1]
+            return pick(tube)
+        if z == 57 and 5 <= y < 7 and side < 5 or side == 3.5 and 5 <= y < 7 and 55 <= z < 57:
+            return arm[1]
+        if side < 1 and (5 <= y < 7 and 56 <= z < 60 or 4 <= y < 7 and 59 <= z < 61):
+            return pick(arm)
+        return 0
+    return fill
+
+
+HOOT_14 = [(52, 54, 50), (38, 40, 37)], [(38, 38, 36), (30, 30, 28)], [(60, 150, 74), (126, 240, 140)]
+HOOT_18 = [(44, 45, 48), (31, 32, 35)], [(74, 76, 80), (56, 58, 62)], [(120, 150, 164), (214, 240, 250)]
 HOOT_15 = [(47, 58, 44), (33, 42, 32)], [(38, 38, 36), (30, 30, 28)], [(60, 150, 74), (126, 240, 140)]
 HOOT_31 = [(41, 42, 46), (30, 31, 34)], [(138, 115, 80), (108, 89, 64)], [(120, 150, 164), (214, 240, 250)]
 
@@ -180,6 +207,8 @@ parts = [
     # They turn up around the mount on the front of the combat helmet.
     Part("hoot_15", (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(goggles(HOOT_15, 2)),
     Part("hoot_31", (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(goggles(HOOT_31, 1)),
+    Part("hoot_14", (-5, 3, 53), (5, 10, 62), (0, 6, 60), "head").fill(single(HOOT_14)),
+    Part("hoot_18", (-7, 3, 53), (7, 10, 62), (0, 6, 60), "head").fill(wide(HOOT_18)),
 ]
 
 

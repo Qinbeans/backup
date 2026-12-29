@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use beam::Shader;
 
 use crate::content::pack::{Mark, Set};
-use crate::render::vision::{Sees, Vision};
+use crate::render::vision::{Sees, TUBES, ToldTubes, Vision};
 
 /// How many pixels of the small picture one of a thermal scope is, at its usual zoom.
 const COARSE: f32 = 2.0;
@@ -46,12 +46,14 @@ pub struct ScreenShader {
     veil: i32,
     blur: i32,
     coarse: i32,
-    round: i32,
+    bare: i32,
+    tubes: ToldTubes,
 }
 
 impl ScreenShader {
     pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(None, Some(include_str!("screen.frag")))
+        let fragment = ["#version 330\n", TUBES, include_str!("screen.frag")].concat();
+        let shader = beam::load_shader_from_memory(None, Some(&fragment))
             .context("the screen shader did not compile")?;
         Ok(Self {
             at: shader.get_location("at"),
@@ -70,14 +72,14 @@ impl ScreenShader {
             veil: shader.get_location("veil"),
             blur: shader.get_location("blur"),
             coarse: shader.get_location("coarse"),
-            round: shader.get_location("round1"),
+            bare: shader.get_location("bare"),
+            tubes: ToldTubes::of(&shader),
             shader,
         })
     }
 
-    /// Show the world as it is seen through this from now on, in a round picture of this size, in halves
-    /// of the picture's height.
-    pub fn see(&self, vision: &Vision, round: f32) {
+    /// Show the world as it is seen through this from now on.
+    pub fn see(&self, vision: &Vision) {
         let (phosphor, bloom, coarse) = match vision.sees {
             Sees::Eye => ([0.0; 3], 0.0, 0.0),
             Sees::Night { phosphor, .. } => (phosphor, BLOOM, 0.0),
@@ -90,7 +92,8 @@ impl ScreenShader {
         shader.set_float(self.veil, vision.veil);
         shader.set_float(self.blur, vision.blur);
         shader.set_float(self.coarse, coarse);
-        shader.set_float(self.round, round);
+        shader.set_float(self.bare, if vision.is_one() { 1.0 } else { 0.0 });
+        self.tubes.tell(shader, &vision.round);
     }
 
     /// Show this from now on, or nothing.

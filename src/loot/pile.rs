@@ -255,6 +255,7 @@ mod tests {
             "raider_b",
             "raider_c",
             "raider_owl",
+            "raider_owl_b",
             "sniper",
             "stag",
             "welder",

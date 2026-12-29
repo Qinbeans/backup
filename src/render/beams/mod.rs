@@ -96,9 +96,9 @@ impl Pointer {
     }
 
     /// The line from where it is seen to start to where it ends, coming in the direction `way`.
-    fn show(&self, [start, met]: [Vec3; 2], way: Vec3, light: [u8; 3], picture: &Picture) {
+    fn show(&self, [start, met]: [Vec3; 2], way: Vec3, shines: &Shines, picture: &Picture) {
         self.dot.set_active(true);
-        self.laser.show([start, met], light, picture);
+        self.laser.show([start, met], shines, picture);
         let away = (met - picture.head.eye).length();
         // Through a scope it is as large on the picture as without.
         let size = DOT + WIDER * away * (picture.half[1] / USUAL).min(1.0);
@@ -106,7 +106,7 @@ impl Pointer {
         self.dot
             .set_position(vector(met - way * (size * 0.5 + 0.03)));
         self.dot.set_scale(vector(Vec3::new(size, size, size)));
-        let [r, g, b] = light;
+        let [r, g, b] = picture.vision.light(shines.light);
         self.dot.set_tint(Color::rgb(r, g, b));
     }
 }
@@ -205,8 +205,8 @@ impl Beams {
                 // Towards the middle of its light on the walls.
                 let start = starts(torch);
                 let shines = (at + ahead * SET_TO - start).normalized();
-                let light = vision.light(light);
-                self.funnel.show([start, shines], f32::MAX, light, &picture);
+                self.funnel
+                    .show([start, shines], f32::MAX, &torch.shines, &picture);
             }
             None => {
                 shader.torch(Vec3::ZERO, Vec3::ZERO, [0.0; 3]);
@@ -227,9 +227,8 @@ impl Beams {
         };
         let (from, way) = aimed(laser, head);
         let met = raid.first_met(self.me, from, way);
-        let light = vision.light(laser.shines.light);
         self.pointer
-            .show([starts(laser), met], way, light, &picture);
+            .show([starts(laser), met], way, &laser.shines, &picture);
     }
 
     /// Only one torch of the others lights anything up, as each costs time for every pixel.
@@ -252,7 +251,7 @@ impl Beams {
                 let reach = (met - torch.at).length();
                 let beam = [torch.at, torch.ahead];
                 shader.other_torch(Some((beam, bright, reach)));
-                funnel.show(beam, reach + 0.5, picture.vision.light(light), picture);
+                funnel.show(beam, reach + 0.5, &torch.shines, picture);
             }
             None => {
                 shader.other_torch(None);
@@ -266,8 +265,7 @@ impl Beams {
                 continue;
             };
             let met = raid.first_met(laser.who, laser.at, laser.ahead);
-            let light = picture.vision.light(laser.shines.light);
-            pointer.show([laser.at, met], laser.ahead, light, picture);
+            pointer.show([laser.at, met], laser.ahead, &laser.shines, picture);
         }
     }
 }

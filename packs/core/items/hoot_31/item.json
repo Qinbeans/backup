@@ -5,5 +5,5 @@
   "price": 3900,
   "tags": ["clothes"],
   "model": "hoot_31.vox",
-  "night": {"phosphor": [186, 236, 255]}
+  "night": {"phosphor": [186, 236, 255], "tubes": 2}
 }

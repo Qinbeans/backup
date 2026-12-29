@@ -4,15 +4,17 @@
 mod goggles;
 mod heat;
 mod shader;
+mod tubes;
 mod veil;
 
 use crate::content::pack::Air;
 
 use super::shaders::Look;
 
-pub use goggles::{BOXES, Goggles, RADIUS, show};
+pub use goggles::{BOXES, Goggles, show};
 pub use heat::warmth;
-pub use shader::{Told, whole};
+pub use shader::{TUBES, Told, whole};
+pub use tubes::{Round, ToldTubes, Tubes};
 pub use veil::Veil;
 
 /// How much further one sees in the dark with night vision, as it is the dark that hides most
@@ -24,8 +26,11 @@ const HEAT_MIST: f32 = 0.5;
 /// The light that night vision makes out of what there is around somebody, how little and how much
 /// it can do for that, and the seconds in which it gets most of the way there.
 const BRIGHT: f32 = 0.75;
-const GAIN: (f32, f32) = (1.5, 16.0);
+const GAIN: (f32, f32) = (4.0, 16.0);
 const SETTLES: f32 = 0.35;
+/// From how much light on it is too bright for that, where nearly nothing is seen, and how much that is.
+const DAY: (f32, f32) = (0.35, 0.9);
+const DAZED: f32 = 0.96;
 /// How warm the air looks through a thermal scope, as in vision.glsl.
 const AIR: f32 = 0.09;
 
@@ -37,17 +42,31 @@ pub enum Sees {
     Night {
         gain: f32,
         phosphor: [f32; 3],
+        tubes: Tubes,
     },
     Heat,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vision {
     pub sees: Sees,
-    /// How much of the picture a light in the eyes takes, from 0 to 1.
+    /// The part of the picture in which that is so.
+    pub round: Round,
+    /// How much of it a light in the eyes takes, or the day, from 0 to 1.
     pub veil: f32,
     /// How far it is out of focus, from 0 to 1.
     pub blur: f32,
+}
+
+impl Default for Vision {
+    fn default() -> Self {
+        Self {
+            sees: Sees::Eye,
+            round: Tubes::Two.round([1.0; 2]),
+            veil: 0.0,
+            blur: 0.0,
+        }
+    }
 }
 
 impl Vision {
@@ -82,7 +101,7 @@ impl Vision {
     /// How a light looks that is drawn in its own colour.
     pub fn light(&self, light: [u8; 3]) -> [u8; 3] {
         match self.sees {
-            Sees::Night { gain, phosphor } => {
+            Sees::Night { gain, phosphor, .. } => {
                 let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
                 // As in vision.glsl.
                 let grey = 0.3 * r + 0.59 * g + 0.11 * b;
@@ -93,9 +112,28 @@ impl Vision {
         }
     }
 
+    /// Whether it is with a single tube, and one eye sees by itself.
+    pub fn is_one(&self) -> bool {
+        matches!(
+            self.sees,
+            Sees::Night {
+                tubes: Tubes::One,
+                ..
+            }
+        )
+    }
+
     pub fn is_night(&self) -> bool {
         matches!(self.sees, Sees::Night { .. })
     }
+}
+
+/// How much of the picture the day takes for somebody who stands in so much light. It is too much for night
+/// vision long before it is as bright as the sun.
+fn glare(light: f32) -> f32 {
+    let (from, to) = DAY;
+    let part = ((light - from) / (to - from)).clamp(0.0, 1.0);
+    part * part * (3.0 - 2.0 * part) * DAZED
 }
 
 /// How many times brighter night vision makes everything for somebody who stands in so much light,
@@ -113,10 +151,16 @@ mod tests {
     #[test]
     fn the_darker_it_is_the_more_there_is_made_of_it() {
         let after = |light| gained(1.0, light, 60.0);
-        assert!(after(0.05) > after(0.2) && after(0.2) > after(0.5));
+        assert!(after(0.05) > after(0.1) && after(0.1) > after(0.5));
         assert_eq!((after(0.0), after(5.0)), (GAIN.1, GAIN.0));
         // It takes a moment to get used to a lamp.
         assert!(gained(16.0, 5.0, 0.05) > 10.0);
+    }
+
+    #[test]
+    fn the_day_blinds_and_the_night_does_not() {
+        assert_eq!((glare(0.2), glare(1.5)), (0.0, DAZED));
+        assert!(glare(0.5) > 0.1 && glare(0.5) < glare(0.7));
     }
 
     #[test]
@@ -125,6 +169,7 @@ mod tests {
             sees: Sees::Night {
                 gain: 4.0,
                 phosphor: [0.5, 1.0, 0.0],
+                tubes: Tubes::Two,
             },
             ..Vision::default()
         };
