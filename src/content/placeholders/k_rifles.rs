@@ -17,10 +17,12 @@ const RED: [u8; 3] = [132, 40, 40];
 const K47_MAGAZINES: &[&str] = &[
     "placeholder:k47_magazine",
     "placeholder:k47_magazine_armour_piercing",
+    "placeholder:k47_magazine_tracer",
 ];
 const K74_MAGAZINES: &[&str] = &[
     "placeholder:k74_magazine",
     "placeholder:k74_magazine_armour_piercing",
+    "placeholder:k74_magazine_tracer",
 ];
 const K9_MAGAZINES: &[&str] = &[
     "placeholder:k9_magazine",
