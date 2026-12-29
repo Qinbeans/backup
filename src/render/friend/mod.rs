@@ -211,7 +211,7 @@ impl Friend {
     pub fn follow(&mut self, event: &Event, step: u64) {
         match event {
             Event::Fired { .. } => self.shots = (self.shots.0.wrapping_add(1), Some(step)),
-            Event::Hurt { wound, .. } | Event::Hobbled { wound } => {
+            Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
                 if wound.killed {
                     self.died = Some(step);

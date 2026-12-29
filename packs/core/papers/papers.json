@@ -1,0 +1,106 @@
+{
+  "_": "What is written on the papers that lie around on the maps. Change `says` as you like; nothing has to be made anew. item: the thing that it is. picture and size: what is drawn, which art/papers/make.py makes. hand: whose letters, one of print, pencil, ink, chalk, grease and pen; print, chalk and grease have only capitals. ink: red, green and blue. at: the upper left corner, in pixels from that of the paper. A line is 11 high. `cargo test papers` says whether all of it fits.",
+  "papers": [
+    {
+      "item": "core:factory_floor_plan",
+      "picture": "factory_floor_plan.png",
+      "size": [288, 180],
+      "lines": [
+        {"hand": "print", "ink": [52, 54, 64], "at": [10, 6], "says": "PUMP HALL - GROUND FLOOR"},
+        {"hand": "print", "ink": [52, 54, 64], "at": [214, 6], "says": "SHEET 2 OF 5"},
+        {"hand": "print", "ink": [52, 54, 64], "at": [18, 56], "says": "1"},
+        {"hand": "print", "ink": [52, 54, 64], "at": [18, 124], "says": "2"},
+        {"hand": "print", "ink": [52, 54, 64], "at": [64, 92], "says": "CHANNEL"},
+        {"hand": "print", "ink": [52, 54, 64], "at": [180, 48], "says": "3"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 28], "says": "Kettle is mine."},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 44], "says": "Pump 1 sings"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 54], "says": "on Mondays"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 104], "says": "Do not lean"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 114], "says": "on this one"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 136], "says": "Mopped here"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [206, 146], "says": "twice. Still wet"},
+        {"hand": "pencil", "ink": [70, 66, 80], "at": [14, 166], "says": "Who keeps moving the crates?"}
+      ]
+    },
+    {
+      "item": "core:forest_walking_map",
+      "picture": "forest_walking_map.png",
+      "size": [288, 184],
+      "lines": [
+        {"hand": "print", "ink": [74, 96, 66], "at": [8, 5], "says": "FOREST WALKS"},
+        {"hand": "print", "ink": [74, 96, 66], "at": [214, 5], "says": "SHEET 4"},
+        {"hand": "print", "ink": [74, 96, 66], "at": [170, 170], "says": "KEEP TO THE PATH"},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [174, 40], "says": "Mum says cabin."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [174, 50], "says": "I say shed."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [174, 74], "says": "Old bridge."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [174, 84], "says": "I counted 14 planks"},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [178, 108], "says": "Lunch here."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [178, 118], "says": "So did the ants."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [170, 140], "says": "Saw a deer."},
+        {"hand": "ink", "ink": [52, 70, 150], "at": [170, 150], "says": "It saw us first."}
+      ]
+    },
+    {
+      "item": "core:dam_blueprint",
+      "picture": "dam_blueprint.png",
+      "size": [288, 180],
+      "lines": [
+        {"hand": "print", "ink": [214, 226, 236], "at": [8, 6], "says": "DAM, SEEN FROM THE VALLEY"},
+        {"hand": "print", "ink": [214, 226, 236], "at": [204, 6], "says": "SHEET 7 OF 7"},
+        {"hand": "print", "ink": [214, 226, 236], "at": [84, 124], "says": "LAKE"},
+        {"hand": "print", "ink": [214, 226, 236], "at": [222, 150], "says": "ROAD"},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [164, 46], "says": "CRACK? MEASURE"},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [164, 56], "says": "AGAIN MONDAY."},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [20, 24], "says": "IT LOOKED SMALLER ON PAPER"},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [112, 111], "says": "DEEPER THAN DRAWN"},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [22, 66], "says": "MIND"},
+        {"hand": "chalk", "ink": [232, 196, 120], "at": [22, 76], "says": "THE GULLS"}
+      ]
+    },
+    {
+      "item": "core:moor_range_card",
+      "picture": "moor_range_card.png",
+      "size": [288, 176],
+      "lines": [
+        {"hand": "print", "ink": [88, 74, 58], "at": [8, 6], "says": "RANGE CARD"},
+        {"hand": "print", "ink": [88, 74, 58], "at": [112, 6], "says": "WEATHER:"},
+        {"hand": "print", "ink": [88, 74, 58], "at": [8, 163], "says": "KEEP DRY"},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [160, 6], "says": "WET"},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [66, 46], "says": "BOARDS"},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [120, 124], "says": "TOWN. BEHAVE."},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [196, 28], "says": "MAST"},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [208, 82], "says": "NOBODY HOME"},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [22, 136], "says": "SHEEP. NOT A TARGET."},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [20, 112], "says": "BOG. ASK MY BOOTS."},
+        {"hand": "grease", "ink": [48, 44, 42], "at": [80, 163], "says": "THE WIND LIES"}
+      ]
+    },
+    {
+      "item": "core:carpathia_weather_page",
+      "picture": "carpathia_weather_page.png",
+      "size": [288, 182],
+      "lines": [
+        {"hand": "print", "ink": [52, 54, 92], "at": [20, 6], "says": "WEATHER STATION"},
+        {"hand": "print", "ink": [52, 54, 92], "at": [20, 21], "says": "DAY"},
+        {"hand": "print", "ink": [52, 54, 92], "at": [52, 21], "says": "SKY"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 34], "says": "Mon"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 46], "says": "Tue"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 58], "says": "Wed"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 70], "says": "Thu"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 82], "says": "Fri"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 94], "says": "Sat"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 106], "says": "Sun"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 34], "says": "Cloud"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 46], "says": "Cloud"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 58], "says": "Cloud, lower"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 70], "says": "Saw my feet"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 82], "says": "Cloud"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 94], "says": "Sun! 4 minutes"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [52, 106], "says": "Cloud"},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [180, 28], "says": "Home. Bring socks."},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [20, 127], "says": "The cloud lives here."},
+        {"hand": "pen", "ink": [52, 54, 92], "at": [150, 166], "says": "Nobody believes the sun."}
+      ]
+    }
+  ]
+}

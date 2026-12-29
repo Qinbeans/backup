@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_sim::character::Stat;
+use backup_sim::time::Time;
 use beam::{Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
@@ -38,6 +39,7 @@ use crate::raid::{self, Loading, Setup};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 use crate::trade::Deal;
+use crate::utils::now::Now;
 
 pub const NAME: &str = "menu";
 /// Where the money is on the stash screen: beside its way back.
@@ -61,6 +63,7 @@ pub fn new(
     stage: &Stage,
     path: &[Screen],
     seed: Option<u64>,
+    now: Now,
     locker: Locker,
     messages: bool,
 ) -> Result<Scene> {
@@ -83,6 +86,7 @@ pub fn new(
         Menu {
             stage: stage.clone(),
             seed,
+            now,
             pages,
             booth: booth.clone(),
             locker,
@@ -127,6 +131,8 @@ struct Menu {
     stage: Stage,
     /// For the levels of all raids, in place of one of its own for each.
     seed: Option<u64>,
+    /// What time it is in the game.
+    now: Now,
     pages: Pages,
     booth: Booth,
     locker: Locker,
@@ -263,6 +269,7 @@ impl Menu {
                         },
                         pack: Some(pack),
                         chance: ticket.chance,
+                        time: self.now.time(),
                         waves: Some(0),
                         ..Setup::default()
                     };
@@ -669,6 +676,7 @@ impl Menu {
             friends,
             seed: begins.seed,
             chance: begins.chance,
+            time: Time::from_steps(begins.time),
             map: Some(maps::Id::of_number(map)),
             kit: Kit {
                 looks: self.stage.looks(),
@@ -871,7 +879,7 @@ impl SceneBehavior for Menu {
         let figure = self.figure(width);
         words.extend(self.recipes(width));
         if let Some(region) = &mut self.region {
-            words.extend(region.show(&self.pages));
+            words.extend(region.show(&self.pages, self.now.time(), width));
         }
         self.booth.update(self.pages.screen(), self.time, delta);
         if let (Some(writing), Some(terminal)) = (&mut self.writing, &mut self.terminal) {

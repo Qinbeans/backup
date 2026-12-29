@@ -7,6 +7,7 @@ mod eight_six;
 mod k_rifles;
 mod long_rifles;
 mod magazines;
+mod papers;
 mod places;
 mod quiet;
 mod rifles;
@@ -1402,6 +1403,7 @@ fn base() -> impl Iterator<Item = &'static Thing> {
         shotguns::THINGS,
         scopes::THINGS,
         versions::THINGS,
+        papers::THINGS,
     ];
     packs.into_iter().flatten()
 }

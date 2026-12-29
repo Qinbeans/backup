@@ -4,6 +4,7 @@
 
 mod ammo;
 mod container;
+mod day;
 mod elite;
 mod extends;
 pub mod file;
@@ -24,13 +25,14 @@ use crate::config::paths;
 
 pub use ammo::{Ammo, calibre_name};
 pub use container::Container;
+pub use day::{Day, Skylight};
 pub use elite::{Elite, Type as EliteType};
 pub use item::{
     Again, Armour, ByLimb, Canted, Changes, Dot, Folds, Item, LIMBS, Level, Magnifier, Mark,
     Medicine, POINT, Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::{Handled, Magazine};
-pub use map::{Air, Fog, Map, Moon, Place, Sky};
+pub use map::{Air, Fog, Lies, Map, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use range::{Board, LONG as RANGE_LONG, Moves, Range, Target, WIDE as RANGE_WIDE};

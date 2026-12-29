@@ -1,6 +1,11 @@
 //! Lines across the land: ridges, ways and streams.
 
-use super::{Spot, between};
+/// A place on the ground, in metres along x and z.
+type Spot = [f32; 2];
+
+fn between([ax, az]: Spot, [bx, bz]: Spot) -> f32 {
+    ((ax - bx) * (ax - bx) + (az - bz) * (az - bz)).sqrt()
+}
 
 /// The nearest place on a line to a spot.
 pub struct Near {

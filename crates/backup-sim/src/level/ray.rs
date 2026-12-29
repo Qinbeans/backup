@@ -1,5 +1,6 @@
 //! What is straight ahead.
 
+use super::clouds::HIDES_FROM_ENEMIES;
 use super::{BLOCK_SIZE, Block, Cell, Level};
 use crate::utils::vec3::Vec3;
 use crate::wire::wire;
@@ -21,6 +22,17 @@ impl Level {
     /// blocks to it, which is enough for shadows, and it takes no notice of cars.
     pub fn is_open(&self, from: Vec3, to: Vec3) -> bool {
         self.is_open_but(from, to, |_| false)
+    }
+
+    /// How many metres of the clouds are between two places, where there are any.
+    pub fn clouds_between(&self, from: Vec3, to: Vec3) -> f32 {
+        self.clouds.map_or(0.0, |all| all.now().between(from, to))
+    }
+
+    /// Whether an enemy whose eyes are at `from` sees what is at `to`. In the clouds they see no
+    /// further than people do.
+    pub fn is_seen_by_enemies(&self, from: Vec3, to: Vec3) -> bool {
+        self.clouds_between(from, to) < HIDES_FROM_ENEMIES && self.is_seen(from, to)
     }
 
     /// Whether no ground and nothing that was built is between two places in the open. Trees and

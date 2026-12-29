@@ -254,11 +254,17 @@ pub struct Report {
 impl Report {
     pub fn new(online: Online, going: Going, place: Place) -> Self {
         let Going { raid, data } = going;
-        let Place { map, seed, chance } = place;
+        let Place {
+            map,
+            seed,
+            chance,
+            time,
+        } = place;
         let start = Some(Start {
             map: map.into(),
             seed,
             chance,
+            time: time.steps(),
             data,
         });
         Self {

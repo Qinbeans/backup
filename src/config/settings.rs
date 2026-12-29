@@ -126,11 +126,16 @@ impl Settings {
     /// How everything is drawn, in this air.
     pub fn look(&self, air: &Air) -> Look {
         let fog = air.fog;
+        let shines = air.shines;
         Look {
             wobble: self.wobble,
             swim: self.swim,
             fog_color: fog.color,
             fog_range: [fog.from, fog.to],
+            light: air.light,
+            inside: air.inside.map_or([0.0; 3], |inside| inside.light),
+            shines: shines.map_or([0.0; 3], |shines| shines.color),
+            way: shines.map_or(0.0, |shines| shines.way),
             mist: air
                 .mist
                 .map_or([0.0; 3], |mist| [mist.up_to, mist.fades, mist.hides]),

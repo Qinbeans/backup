@@ -1,5 +1,6 @@
 //! A level as meshes: some for each chunk, by material.
 
+mod baked;
 mod cars;
 mod daylight;
 mod light;
@@ -8,6 +9,7 @@ mod material;
 mod meshes;
 mod outdoors;
 mod shown;
+mod tops;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -19,6 +21,7 @@ use backup_sim::level::{BLOCK_SIZE, Car, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Manager};
 
+use baked::Baked;
 pub use light::{Lights, SODIUM, to_color};
 pub use marks::Marks;
 use material::Material;
@@ -30,7 +33,7 @@ pub use shown::{Shown, Sight};
 
 use super::shaders::WorldShader;
 use super::textures;
-use super::voxel::{Tile, node};
+use super::voxel::{Corner, Tile, node};
 
 /// The edge of a chunk, in blocks. Small enough to leave many out, and large enough for few
 /// meshes.
@@ -260,7 +263,7 @@ fn rows(level: &Level, low: Cell, end: Cell) -> Option<[i32; 2]> {
 }
 
 /// The light at each corner and normal so far, as mostly four tiles share one.
-type Lit = HashMap<(Cell, Cell), [f32; 3]>;
+type Lit = HashMap<(Cell, Cell), Baked>;
 
 fn chunk(level: &Level, lights: &Lights, low: Cell) -> Meshes {
     let long = chunk_of(level);
@@ -293,16 +296,17 @@ fn push(meshes: &mut Meshes, tile: &Tile<Material>, cars: &[Car], lights: &Light
         [0, 1, 0] => cars::shade(cars, at),
         _ => 1.0,
     });
-    let colors = std::array::from_fn(|i| {
+    let colors: [Corner; 4] = std::array::from_fn(|i| {
         if let Some(glow) = tile.material.glow() {
-            return glow;
+            return glow.into();
         }
         let [x, y, z] = corners[i];
         let [nx, ny, nz] = normal;
         let known = lit.entry((tile.corners[i], tile.normal));
-        let light = known.or_insert_with(|| lights.at(Vec3::new(x, y, z), Vec3::new(nx, ny, nz)));
+        let light =
+            known.or_insert_with(|| lights.baked(Vec3::new(x, y, z), Vec3::new(nx, ny, nz)));
         let open = [0.45, 0.65, 0.85, 1.0][usize::from(tile.openness[i])];
-        light.map(|channel| to_color(channel * open * under[i]))
+        light.times(open * under[i]).into()
     });
     let uv = corners.map(|corner| tile.material.texcoord(corner, tile.normal));
     meshes.push(tile.material, tile, corners, uv, colors);

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Result, ensure};
+use backup_sim::time::Time;
 use clap::{Parser, ValueEnum};
 use uuid::Uuid;
 
@@ -23,6 +24,7 @@ use crate::storage::moving;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
+use crate::utils::now::Now;
 use crate::{logging, menus, render};
 
 /// Backup: a small first-person extraction shooter.
@@ -36,7 +38,7 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// Where to go: factory, forest, dam, moor or another of packs/core/maps. Without this it is the factory
+    /// Where to go: factory, forest, dam, moor, carpathia or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,
@@ -44,6 +46,10 @@ pub struct Cli {
     /// trees. Without it each raid from the menus has its own, and the others have 1
     #[arg(long, value_name = "N")]
     seed: Option<u64>,
+    /// What time it is in the game, such as 21:30. Without it, raids from the menus go by the clock
+    /// that all players have, and the others begin at noon
+    #[arg(long, value_name = "HH:MM", value_parser = time)]
+    time: Option<Time>,
     /// Open this screen at once
     #[arg(long, value_enum, default_value_t = Opening::Splash)]
     screen: Opening,
@@ -230,6 +236,14 @@ fn map(text: &str) -> Result<maps::Id, String> {
     })
 }
 
+fn time(text: &str) -> Result<Time, String> {
+    let parts = text.split_once(':');
+    let parts = parts.and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)));
+    let time = parts.filter(|(hours, minutes)| *hours < 24 && *minutes < 60);
+    let time = time.map(|(hours, minutes)| Time::of_clock(hours, minutes));
+    time.ok_or_else(|| "it has to be hours and minutes, from 00:00 to 23:59".into())
+}
+
 fn start(text: &str) -> Result<Start, String> {
     let numbers: Vec<f32> = text
         .split(',')
@@ -359,7 +373,14 @@ impl Cli {
         // To try it without having built it, but not in a game that is given to anybody.
         let is_open = cfg!(debug_assertions) || recipes::has_range(&locker.made);
         let range = (opening == Opening::Range && is_open).then(|| locker.to_try());
-        let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
+        let menu = menus::scene::new(
+            &stage,
+            &path,
+            self.seed,
+            Now::said(self.time),
+            locker,
+            self.messages,
+        )?;
         let paused = opening == Opening::Paused;
         if let Some(copy) = range {
             stage.add(&menu);
@@ -388,6 +409,7 @@ impl Cli {
                 pack: Some(pack),
                 going,
                 chance: self.chance,
+                time: self.time.unwrap_or_default(),
                 enemies: self.enemy.clone(),
                 who: self.who.clone(),
                 waves: self.wave.map(|wave| usize::from(wave) - 1),

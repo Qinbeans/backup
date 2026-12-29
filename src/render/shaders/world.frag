@@ -23,6 +23,8 @@ uniform float otherReach; // how far it is to the wall that it shines on
 
 out vec4 color;
 
+// Here comes what is in clouds.glsl.
+
 // A bright middle in a wider, fainter ring. Walls are too large to do this at their corners.
 vec3 cone(vec3 at, vec3 points, vec3 bright) {
     vec3 way = place - at;
@@ -66,11 +68,12 @@ void main() {
     }
     vec3 lit = texel * light.rgb * colDiffuse.rgb * 2.0 + plain * fire + own * glow + paint * torches();
     if (colDiffuse.a < 0.99) lit = (0.6 + 0.4 * light.rgb) * colDiffuse.rgb * 2.0; // it shines by itself
-    lit = min(lit, vec3(1.0));
+    lit = min(lit * shaded(), vec3(1.0));
     float fog = clamp((depth - fogRange.x) / (fogRange.y - fogRange.x), 0.0, 1.0);
     // It lies low, and what is near by is seen through it.
     float low = clamp((mist.x - place.y) / max(mist.y, 0.01), 0.0, 1.0);
     fog = max(fog, low * mist.z * clamp((depth - 3.0) / 17.0, 0.0, 1.0));
     if (colDiffuse.a < 0.96) fog = 0.0; // it shines through all of it
-    color = vec4(mix(lit, fogColor, fog), 1.0);
+    lit = mix(lit, fogColor * shaded(), fog);
+    color = vec4(behindClouds(lit, fogColor, fogRange, colDiffuse.a < 0.99 ? 1.0 : 0.0), 1.0);
 }

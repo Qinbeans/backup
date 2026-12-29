@@ -8,6 +8,7 @@ mod foes;
 mod friends;
 mod hit_boxes;
 mod kind;
+mod night;
 mod players;
 mod senses;
 mod spray;
@@ -23,6 +24,7 @@ pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind};
+pub(crate) use night::Night;
 pub use spray::Spray;
 pub use stalking::{Role, Stalks, Trail};
 
@@ -269,7 +271,10 @@ impl Enemy {
         let out = away.normalized() * inside.min(0.03);
         for axis in [0, 2] {
             let body = self.kind.body;
-            (self.position, _) = body.slide(level, self.position, axis, out[axis]);
+            let (there, _) = body.slide(level, self.position, axis, out[axis]);
+            if !behaviour::is_over_an_edge(body, level, self.position, there) {
+                self.position = there;
+            }
         }
     }
 

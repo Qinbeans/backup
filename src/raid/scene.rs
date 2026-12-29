@@ -17,6 +17,7 @@ use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Player, WALK_SPEED};
 use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot, Told};
 use backup_sim::raid::Raid;
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::{STEP, STEP_RATE};
@@ -109,6 +110,8 @@ const ENDS: f32 = 1.5;
 /// How high the eyes of the dead are above the floor, in metres, and how far their view tilts.
 const FALLEN: f32 = 0.28;
 const FALLEN_ROLL: f32 = 62.0;
+/// How much of the wind is left within clouds.
+const WIND_IN_CLOUDS: f32 = 0.25;
 
 /// Where an enemy is at first.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,6 +151,8 @@ pub struct Setup {
     pub seed: u64,
     /// Whatever happens by chance goes by this.
     pub chance: u64,
+    /// The time of the day at which it begins.
+    pub time: Time,
     pub kit: Kit,
     /// Everything that is taken along. Without it, nothing can be taken home.
     pub pack: Option<Locker>,
@@ -280,6 +285,7 @@ pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Seen)> {
         map: place,
         seed: setup.seed,
         chance: setup.chance,
+        time: setup.time,
     };
     let begin = going.is_some().then(|| {
         let pack = pack.as_ref().context("nothing is taken along")?;
@@ -328,6 +334,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         map,
         seed,
         chance,
+        time,
         kit,
         pack: _,
         going: _,
@@ -381,7 +388,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         })
         .context("no thread for the building")?
     };
-    let mut raid = Raid::new(room, chance, &loadout);
+    let mut raid = Raid::new(room, chance, &loadout).with_time(time);
     if let Some(acting) = &mut acting {
         raid = acting.join(raid, aim.yaw)?;
     }
@@ -429,6 +436,9 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
     }
     let things = pack.filter(|_| together.is_none()).map(|pack| {
         let mut things = Store::new(chance, cast.clone(), raid.level())?;
+        if let Some(map) = map {
+            things = things.on(map, raid.level())?;
+        }
         things.enter(me, pack, Looks::default())?;
         for (who, pack, looks) in acting.iter().flat_map(Acting::packs) {
             things.enter(who, pack.clone(), looks)?;
@@ -1352,6 +1362,14 @@ impl Playing {
         self.note(&told);
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());
+        // The wind is loud on the tops, and in the clouds one hears who walks there.
+        let ears = now.players[self.me].eye();
+        let hidden = self
+            .raid
+            .level()
+            .clouds
+            .is_some_and(|all| all.now().has(ears));
+        self.sounds.hush(if hidden { WIND_IN_CLOUDS } else { 1.0 });
         self.sounds
             .step(before, &now, &told, command.fire, self.aim.yaw, volume);
         for &Told { who, event } in &told {
@@ -1461,7 +1479,7 @@ impl Playing {
                     tracing::debug!(event = events::PLAYER_HURT, who, player, how, wound = ?wound);
                     self.feel(&wound);
                 }
-                Event::Hobbled { wound } => {
+                Event::Hobbled { wound } | Event::Fell { wound } => {
                     let how = Harm::Walking;
                     tracing::debug!(event = events::PLAYER_HURT, how = ?how, wound = ?wound);
                     self.feel(&wound);
@@ -1627,7 +1645,8 @@ impl Playing {
         if let Some(things) = self.search.as_mut().and_then(Search::on_the_floor) {
             self.floor.set(things, &self.lights, manager)?;
         }
-        self.floor.show(sight, self.script.is_some(), manager)
+        self.floor
+            .show(sight, &self.lights, self.script.is_some(), manager)
     }
 
     /// The fire of those that have any: a small one at the lance, or what they spray.
@@ -1700,12 +1719,16 @@ impl Playing {
             roll,
         };
         view::aim(&self.camera, head);
+        let air = self.air.at(self.raid.time());
+        self.lights.become_(&air);
+        let clouds = self.raid.level().clouds.zip(air.clouds);
+        let clouds = clouds.map(|(all, looks)| (all.at(step, part), looks.color));
         if let Some(sky) = &self.sky {
-            sky.follow(head.eye);
+            sky.show(head.eye, &air, clouds);
         }
-        self.stage
-            .set_air(self.air.with_daylight(self.lights.day(eye)));
+        self.stage.set_air(air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
+        self.stage.shader.clouds(clouds, eye);
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let sight = Sight::new(
@@ -2009,7 +2032,7 @@ impl SceneBehavior for Playing {
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
-        self.stage.set_air(self.air);
+        self.stage.set_air(self.air.at(self.raid.time()));
         if self.range.is_some() {
             // It is no raid, and nobody is told or writes down that there was one.
             return tracing::info!(event = events::RANGE_OPENED);
