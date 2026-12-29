@@ -1,6 +1,7 @@
 //! Whoever hunts the players over a large level: they are never sure at once that somebody is there,
 //! remember where they last were, and shoot from so far off that their bullets take a while.
 
+mod elite;
 mod hunter;
 mod placing;
 mod sniper;
@@ -26,6 +27,9 @@ pub enum Role {
     Sniper,
     /// Roams, follows tracks and sounds, and comes from the side.
     Hunter,
+    /// Comes from the side as well, and after a few shots gets behind something. There is only one
+    /// of them, and nobody takes their place.
+    Elite,
 }
 
 /// What the rules have to know about whoever hunts. Times are in steps.
@@ -88,6 +92,8 @@ pub(super) struct Stalk {
     left: u8,
     /// Places they have looked into since they lost them.
     tried: u8,
+    /// They are behind something, or on their way there.
+    hides: bool,
     /// They were hit in this step.
     is_hit: bool,
     /// The footprint they have found last, by when it was made.
@@ -132,6 +138,7 @@ impl Stalk {
             shots,
             left,
             tried,
+            hides,
             is_hit,
             followed,
             party,
@@ -160,13 +167,15 @@ impl Stalk {
             floats.into_iter().chain(small)
         });
         let last = [last.x, last.y, last.z].map(f32::to_bits);
-        last.into_iter().chain(small).chain(bullet)
+        // Only the elite does that, and the others count as they always did.
+        let hides = hides.then_some(1);
+        last.into_iter().chain(small).chain(bullet).chain(hides)
     }
 
     /// Somebody else is on their mind now, who was there when they learned of them.
     pub(super) fn turn_to(&mut self, at: Vec3) {
         (self.sure, self.sees) = (HEARD, false);
-        (self.shots, self.tried) = (0, 0);
+        (self.shots, self.tried, self.hides) = (0, 0, false);
         self.learn(at);
     }
 
@@ -233,7 +242,8 @@ impl Enemy {
         }
         match stalks.role {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
-            Role::Hunter => self.hunt_down(stalks, around, whom, &mut rng, events),
+            Role::Elite if self.keeps_hidden(stalks, around, whom, &mut rng, events) => {}
+            Role::Hunter | Role::Elite => self.hunt_down(stalks, around, whom, &mut rng, events),
         }
         blow
     }
@@ -415,6 +425,7 @@ wire!(
     enum Role {
         Sniper,
         Hunter,
+        Elite,
     }
 );
 wire!(struct Stalks { role, notices, hears_shots, leaves_after, speed, holds, reloads });

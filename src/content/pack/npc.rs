@@ -243,6 +243,7 @@ struct Hunts {
 enum Hunting {
     Sniper,
     Hunter,
+    Elite,
 }
 
 fn as_others() -> f32 {
@@ -656,6 +657,7 @@ impl Npc {
                 role: match hunts.role {
                     Hunting::Sniper => Role::Sniper,
                     Hunting::Hunter => Role::Hunter,
+                    Hunting::Elite => Role::Elite,
                 },
                 notices: steps(hunts.notices_ms),
                 hears_shots: (hunts.hears_shots * 100.0).round() as u16,

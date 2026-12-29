@@ -49,6 +49,24 @@ fn draw(of: &[usize], count: usize, rng: &mut Rng) -> Vec<usize> {
     drawn
 }
 
+/// The wave of a raid that somebody seldom comes in, if they come at all. It has chances of its own,
+/// so that all others are who they would be without them.
+fn elite_wave(raid: &pack::Raid, chance: u64) -> Option<usize> {
+    let elite = raid.elite.as_ref()?;
+    let mut rng = Rng::new(chance ^ 0x00e1_17e0);
+    if rng.below(100) >= u32::from(elite.percent) {
+        return None;
+    }
+    let [first, last] = elite.waves;
+    let has_place = |i: &usize| {
+        let mut of = raid.waves[*i].groups.iter().flat_map(|group| &group.of);
+        of.any(|id| elite.instead_of.contains(id))
+    };
+    let all: Vec<usize> = (first - 1..last).filter(has_place).collect();
+    all.get(rng.below(all.len().max(1) as u32) as usize)
+        .copied()
+}
+
 impl Cast {
     /// So many that are there from the beginning, and the flood after them. They are `who`
     /// in turns, or the plain ones if that is empty.
@@ -89,8 +107,9 @@ impl Cast {
             Ok(npcs.len() - 1)
         };
         let mut rng = Rng::new(chance ^ 0x0ca5_7000);
+        let elite = raid.elite.as_ref().zip(elite_wave(raid, chance));
         let (mut slots, mut waves) = (Vec::new(), Vec::new());
-        for wave in raid.waves.iter().skip(skipped) {
+        for (i, wave) in raid.waves.iter().enumerate().skip(skipped) {
             let mut who = Vec::new();
             for group in &wave.groups {
                 let of = group.of.iter().map(&mut number);
@@ -99,6 +118,13 @@ impl Cast {
                     group.count,
                     &mut rng,
                 ));
+            }
+            if let Some((elite, _)) = elite.filter(|(_, at)| *at == i) {
+                let of = elite.instead_of.iter().map(&mut number);
+                let of = of.collect::<Result<Vec<_>>>()?;
+                if let Some(place) = who.iter_mut().find(|one| of.contains(one)) {
+                    *place = number(&elite.is)?;
+                }
             }
             waves.push((
                 who.len(),
@@ -272,6 +298,50 @@ mod tests {
                 "bandit", "breaker", "crawler", "gunner", "raider", "welder", "worker",
             ];
             assert!(known.iter().eq(all), "{id}: {known:?}");
+        }
+    }
+
+    /// Seldom, never twice, only in the waves that the raid says, and nobody else is another one
+    /// because of them.
+    #[test]
+    fn there_is_never_more_than_one_elite_raider() {
+        const RAIDS: u64 = 600;
+        for id in ["factory", "forest", "dam", "moor"] {
+            let raid = pack::Raid::load(id).unwrap();
+            let mut without = raid.clone();
+            let said = without.elite.take().unwrap();
+            let mut with = 0;
+            for chance in 0..RAIDS {
+                let who = |raid| {
+                    let cast = Cast::of_raid(raid, 0, chance).unwrap();
+                    let all = (0..cast.most()).map(|who| cast.npc(who).id.clone());
+                    (all.collect::<Vec<_>>(), cast.waves)
+                };
+                let ((all, waves), (others, _)) = (who(&raid), who(&without));
+                let is_elite = |id: &String| id == "elite_raider";
+                assert!(!others.iter().any(is_elite) && all.len() == others.len());
+                let changed = all.iter().zip(&others).filter(|(one, other)| one != other);
+                let changed: Vec<_> = changed.collect();
+                assert!(changed.len() <= 1, "{id} {chance}: {changed:?}");
+                let Some(at) = all.iter().position(is_elite) else {
+                    assert!(changed.is_empty());
+                    continue;
+                };
+                assert!(changed[0].1.starts_with("raider_"));
+                with += 1;
+                let mut end = 0;
+                let wave = waves.iter().position(|(count, _)| {
+                    end += count;
+                    at < end
+                });
+                let wave = wave.unwrap() + 1;
+                assert!(
+                    (said.waves[0]..=said.waves[1]).contains(&wave),
+                    "{id} {wave}"
+                );
+            }
+            let share = with * 100 / RAIDS;
+            assert!((27..40).contains(&share), "{id}: {share} percent");
         }
     }
 
