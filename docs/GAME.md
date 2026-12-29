@@ -387,6 +387,8 @@ The real standard has no level I and no III+: the first is ours, the second what
 
 Enemies wear used armour, so what is taken from them has fewer points.
 
+Every bag is seen on the back of whoever wears it, on friends and on the dead too.
+
 | Bag | Room | Weight |
 | --- | --- | --- |
 | Sling bag | 3 x 3 | 0.5 kg |
@@ -397,7 +399,7 @@ Enemies wear used armour, so what is taken from them has fewer points.
 | Expedition pack | 5 x 10 | 3.75 kg |
 
 The expedition pack is for whoever takes several guns along: four rifles of 5 x 2 and five magazines fill it. It takes
-4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. Full of rifles it
+4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. The breaker rarely has one. Full of rifles it
 weighs some 22 kg, and whoever is not strong goes at three quarters of their speed. Like every bag it only comes off empty.
 
 Pockets hold magazines and rounds first when things are picked up, and guns are loaded from there as from the bag.

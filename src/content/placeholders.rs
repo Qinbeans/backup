@@ -1404,6 +1404,13 @@ pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
     Ok(Some(gun))
 }
 
+/// The folder of everything that is worn on the back.
+#[cfg(test)]
+pub fn bags() -> std::collections::BTreeSet<&'static str> {
+    let worn = things().filter(|thing| thing.worn == Some(Worn::Backpack));
+    worn.filter_map(|thing| thing.model).collect()
+}
+
 /// What the core pack calls by this folder, if somebody can own it.
 pub fn folder(name: &str) -> Option<&'static str> {
     things()

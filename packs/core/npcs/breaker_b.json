@@ -9,6 +9,7 @@
   "inventory": [
     {"item": "core:level_iv_plate", "loot": 100},
     {"item": "core:rucksack", "loot": 60},
+    {"item": "core:expedition_pack", "loot": 5},
     {"item": "core:medkit", "loot": 100},
     {"item": "core:medkit", "loot": 60},
     {"item": "core:slug", "loot": 100, "count": [8, 16]},

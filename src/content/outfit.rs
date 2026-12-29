@@ -49,7 +49,9 @@ impl Outfit {
                 return hair.is_some_and(|look| look.shows.contains(piece));
             }
             let mut gear = self.gear.iter().chain(&self.helmet);
-            is_body(piece) || gear.any(|gear| name(gear) == piece)
+            // The top of a bag is a piece of its own, as it gives way to the head.
+            let whole = piece.strip_suffix("_top").unwrap_or(piece);
+            is_body(piece) || gear.any(|gear| name(gear) == whole)
         });
         for piece in &mut shape.pieces {
             let colours = self.looks.colours_of(&piece.name);
@@ -89,7 +91,7 @@ fn is_body(piece: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::looks;
+    use crate::content::{looks, placeholders};
     use crate::render::voxel::Shade;
 
     fn seen(outfit: &Outfit) -> Vec<String> {
@@ -177,6 +179,32 @@ mod tests {
             }
             for piece in ["torso", "arm_left", "forearm_right"] {
                 assert_eq!(shades(&pants, piece), shades(&first, piece));
+            }
+        }
+    }
+
+    #[test]
+    fn every_bag_is_seen_on_the_back_and_no_other_with_it() {
+        let bags = [
+            "sling_bag",
+            "day_pack",
+            "backpack",
+            "hiking_pack",
+            "rucksack",
+            "expedition_pack",
+        ];
+        let all = placeholders::bags();
+        assert_eq!(all.len(), bags.len());
+        for bag in all {
+            let outfit = Outfit {
+                gear: vec![bag],
+                ..Outfit::default()
+            };
+            let there = seen(&outfit);
+            let of = |other: &str| there.iter().any(|piece| piece == name(other));
+            assert!(of(bag), "{bag}");
+            for other in bags {
+                assert_eq!(of(other), other == name(bag), "{other} with {bag}");
             }
         }
     }

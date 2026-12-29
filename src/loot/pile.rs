@@ -4,7 +4,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use backup_sim::health::Health;
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Slot, Stash};
 use serde::{Deserialize, Serialize};
@@ -144,12 +144,14 @@ impl Pile {
                 let chance = chance ^ u64::from(self.things.things().count() as u32) << 16;
                 item.count = thing.count(item.count, chance);
             }
-            let id = match self.things.add_anywhere(&item, Grid::Stash, catalogue) {
-                Ok(id) => id,
-                // They hold what they hold.
-                Err(_) if of.is_none() => continue,
-                Err(_) => bail!("there is no room on the body for {kind}"),
+            let id = match of {
+                // A body has as many rows as it takes, and a container holds what it holds.
+                Some(_) => self.things.add_below(&item, catalogue),
+                None => (self.things)
+                    .add_anywhere(&item, Grid::Stash, catalogue)
+                    .ok(),
             };
+            let Some(id) = id else { continue };
             let mut parts = placeholders::comes_with(kind)?;
             parts.remove(placeholders::MAGAZINE);
             for (place, on) in &thing.fitted {
@@ -234,6 +236,7 @@ mod tests {
 
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
+        let catalogue = placeholders::catalogue().unwrap();
         let casts = ["factory", "forest", "dam", "moor"].map(|id| {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
@@ -274,8 +277,28 @@ mod tests {
         ];
         assert_eq!(ids, BTreeSet::from(all));
         for npc in npcs() {
-            body(&npc.clone().with_everything(), &holds(1, 1), 0);
+            let (all, health) = (npc.clone().with_everything(), holds(1, 1));
+            let there = kinds(&body(&all, &health, 0)).len();
+            // Whatever is in its file, there are more rows, and no raid ends for that.
+            let things: Vec<_> = all.things().collect();
+            let has = Has {
+                loot: things.repeat(8),
+                all: things,
+                of: Some((&all, &health)),
+                chance: 0,
+            };
+            let mut pile = Pile::empty("", 1);
+            pile.fill(&has, &mut Insides::new(), &catalogue).unwrap();
+            assert_eq!(kinds(&pile).len(), 8 * there, "{}", npc.id);
         }
+        // The largest pack is rarely on the breaker.
+        let breaker = Npc::load("breaker_b").unwrap();
+        let has_one = |chance: &u64| {
+            let mut loot = breaker.loot(*chance);
+            loot.any(|thing| thing.item == "core:expedition_pack")
+        };
+        let with = (0..1000).filter(has_one).count();
+        assert!((20..90).contains(&with), "{with} of 1000");
     }
 
     /// However much there is by chance, it is no mistake, and the same for the same raid.
