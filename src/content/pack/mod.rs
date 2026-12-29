@@ -4,6 +4,7 @@
 
 mod ammo;
 mod container;
+mod day;
 mod extends;
 pub mod file;
 mod item;
@@ -22,12 +23,13 @@ use crate::config::paths;
 
 pub use ammo::{Ammo, calibre_name};
 pub use container::Container;
+pub use day::{Day, Skylight};
 pub use item::{
     Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, Night, POINT,
     Protection, Region, SIDES, Set, Shine, Shines,
 };
 pub use magazine::Magazine;
-pub use map::{Air, Fog, Map, Moon, Place, Sky};
+pub use map::{Air, Fog, Map, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::Raid;
 pub use terms::Terms;

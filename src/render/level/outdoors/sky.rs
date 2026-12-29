@@ -2,15 +2,15 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
-use beam::{Camera3D, Manager, Mesh3D};
+use beam::{Camera3D, Manager, Mesh3D, Shader};
 
 use super::faces::cross;
 use crate::content::pack::Air;
 use crate::render::view::vector;
-use crate::render::vision::{SkyShader, Vision};
+use crate::render::vision::{Told, Vision, whole};
 use crate::render::voxel::{MeshArrays, node};
 
 /// Metres to it, at least: it is beyond all that is drawn.
@@ -21,17 +21,26 @@ const RINGS: [f32; 11] = [
     -12.0, 0.0, 4.0, 8.0, 13.0, 19.0, 27.0, 38.0, 52.0, 70.0, 90.0,
 ];
 const AROUND: usize = 32;
-/// Where the fog ends and where the sky has its own colour, in degrees.
-const HAZE: [f32; 2] = [3.0, 42.0];
 /// The nearest part of the dome that is before all of its flat sides.
 const BEFORE: f32 = 0.97;
 /// How large stars and the moon look, in degrees.
 const STAR: f32 = 0.22;
 const MOON: f32 = 3.2;
+/// What a corner can belong to.
+const DOME: f32 = 0.0;
+const STARS: f32 = 1.0;
+const SHINES: f32 = 2.0;
 
 pub struct Sky {
     dome: Mesh3D,
-    shader: SkyShader,
+    shader: Shader,
+    told: Told,
+    low: i32,
+    top: i32,
+    stars: i32,
+    shines: i32,
+    towards: i32,
+    is_sun: i32,
 }
 
 impl Sky {
@@ -42,26 +51,53 @@ impl Sky {
         camera: &Camera3D,
         manager: &Manager,
     ) -> Result<Option<Self>> {
-        if air.sky.is_none() {
+        if air.day.is_none() {
             return Ok(None);
         }
+        let shader = beam::load_shader_from_memory(
+            Some(include_str!("sky.vert")),
+            Some(&whole(include_str!("sky.frag"))),
+        )
+        .context("the shader of the sky did not compile")?;
         let name = format!("{name} sky");
-        let mesh = arrays(air).upload()?;
-        // It has a shader that knows of no fog.
-        let dome = node(&name, mesh, manager)?;
-        let shader = SkyShader::new()?;
-        dome.set_shader(&shader.shader);
+        let dome = node(&name, arrays(air).upload()?, manager)?;
+        dome.set_shader(&shader);
         camera.add(&dome);
-        Ok(Some(Self { dome, shader }))
+        Ok(Some(Self {
+            told: Told::of(&shader),
+            dome,
+            low: shader.get_location("low"),
+            top: shader.get_location("top"),
+            stars: shader.get_location("stars"),
+            shines: shader.get_location("shines"),
+            towards: shader.get_location("towards"),
+            is_sun: shader.get_location("isSun"),
+            shader,
+        }))
     }
 
     /// Draw it as it is seen through this. `time` is in seconds.
     pub fn see(&self, vision: &Vision, time: f32) {
-        self.shader.see(vision, time);
+        self.told.tell(&self.shader, vision, time);
     }
 
-    pub fn follow(&self, eye: Vec3) {
+    /// Show it from there, as it is now.
+    pub fn show(&self, eye: Vec3, air: &Air) {
         self.dome.set_position(vector(eye));
+        let (Some(sky), Some(shines)) = (air.sky, air.shines) else {
+            return;
+        };
+        for (place, color) in [(self.low, air.fog.color), (self.top, sky.top)] {
+            let [r, g, b] = color.map(|channel| f32::from(channel) / 255.0);
+            self.shader.set_vec3(place, r, g, b);
+        }
+        self.shader.set_float(self.stars, sky.stars);
+        let [r, g, b] = shines.color;
+        self.shader.set_vec3(self.shines, r, g, b);
+        let Vec3 { x, y, z } = shines.towards;
+        self.shader.set_vec3(self.towards, x, y, z);
+        let is_sun = if shines.is_sun { 1.0 } else { 0.0 };
+        self.shader.set_float(self.is_sun, is_sun);
     }
 }
 
@@ -70,34 +106,18 @@ fn at(up: f32, around: f32) -> Vec3 {
     Vec3::new(sin * flat, up, cos * flat)
 }
 
-/// The colour of the sky in a direction.
-fn color(air: &Air, way: Vec3) -> [u8; 3] {
-    let top = air.sky.map_or(air.fog.color, |sky| sky.top);
-    let up = way.y.clamp(-1.0, 1.0).asin().to_degrees();
-    let part = ((up - HAZE[0]) / (HAZE[1] - HAZE[0])).clamp(0.0, 1.0);
-    let part = part * part * (3.0 - 2.0 * part);
-    let shine = air.moon.map_or([0.0; 3], |moon| {
-        let near = moon.towards().dot(way).max(0.0);
-        moon.color
-            .map(|n| n * (near.powi(24) * 46.0 + near.powi(5) * 14.0) * part)
-    });
-    std::array::from_fn(|i| {
-        let (low, high) = (f32::from(air.fog.color[i]), f32::from(top[i]));
-        (low + (high - low) * part + shine[i]).clamp(0.0, 255.0) as u8
-    })
-}
-
+/// All of it, for `sky.vert` to colour and to put where it is now. The first number where a texture
+/// would be says what a corner belongs to.
 fn arrays(air: &Air) -> MeshArrays {
-    let far = FAR.max(air.fog.to * BEYOND);
+    let far = FAR.max(air.furthest() * BEYOND);
     let mut arrays = MeshArrays::default();
-    let mut add = |mut corners: [Vec3; 3], mut colors: [[u8; 3]; 3]| {
+    let mut add = |of: f32, mut corners: [Vec3; 3], colors: [[u8; 3]; 3]| {
         // Seen from inside.
         if cross(corners[1] - corners[0], corners[2] - corners[0]).dot(corners[0]) > 0.0 {
             corners.swap(1, 2);
-            colors.swap(1, 2);
         }
         let corners = corners.map(|at| [at.x, at.y, at.z]);
-        arrays.triangle(corners, [[0.0; 2]; 3], colors);
+        arrays.triangle(corners, [[of, 0.0]; 3], colors);
     };
     for rings in RINGS.windows(2) {
         for i in 0..AROUND {
@@ -109,12 +129,11 @@ fn arrays(air: &Air) -> MeshArrays {
                 at(rings[1], left),
             ];
             for part in [[0, 1, 2], [0, 2, 3]] {
-                let colors = part.map(|i| color(air, ways[i]));
-                add(part.map(|i| ways[i] * far), colors);
+                add(DOME, part.map(|i| ways[i] * far), [[0; 3]; 3]);
             }
         }
     }
-    let mut disc = |way: Vec3, near: f32, degrees: f32, sides: usize, color: [u8; 3]| {
+    let mut disc = |of: f32, way: Vec3, near: f32, degrees: f32, sides: usize, color: [u8; 3]| {
         let side = cross(way, Vec3::new(0.0, 1.0, 0.0)).normalized();
         let up = cross(side, way);
         let far = far * near;
@@ -124,29 +143,25 @@ fn arrays(air: &Air) -> MeshArrays {
             way * far + side * (sin * half) + up * (cos * half)
         };
         for i in 0..sides {
-            add([way * far, rim(i), rim(i + 1)], [color; 3]);
+            add(of, [way * far, rim(i), rim(i + 1)], [color; 3]);
         }
     };
     let mut rng = Rng::new(0x5354_4152);
     let mut any = move || rng.below(10_000) as f32 / 10_000.0;
-    for _ in 0..air.sky.map_or(0, |sky| sky.stars) {
+    for _ in 0..air.day.map_or(0, |day| day.stars) {
         let up = (0.2 + any() * (FRAC_PI_2 - 0.3)).to_degrees();
         let (way, bright) = (at(up, any() * TAU), any() * any());
         // Those further down are dimmed by the haze.
         let clear = ((up - 10.0) / 40.0).clamp(0.0, 1.0);
-        let light = (30.0 + bright * 150.0) * clear;
-        let color = color(air, way).map(|n| (f32::from(n) + light).min(235.0) as u8);
-        disc(way, BEFORE, STAR * (0.8 + bright), 4, color);
+        let light = ((30.0 + bright * 150.0) * clear) as u8;
+        disc(STARS, way, BEFORE, STAR * (0.8 + bright), 4, [light; 3]);
     }
-    if let Some(moon) = &air.moon {
-        let brightest = moon.color.iter().copied().fold(0.01, f32::max);
-        let face = moon.color.map(|n| (n / brightest * 120.0 + 110.0) as u8);
-        disc(moon.towards(), BEFORE, MOON, 14, face);
-        let dark = face.map(|n| n - 26);
-        for (aside, up, wide) in [(-0.4, 0.45, 1.0), (0.5, 0.1, 0.8), (-0.3, -0.6, 0.6)] {
-            let to = moon.towards() + Vec3::new(aside, up, aside) * 0.02;
-            disc(to.normalized(), BEFORE - 0.01, wide, 7, dark);
-        }
+    // The sun or the moon, straight ahead: the shader turns it to where it is.
+    let ahead = Vec3::new(0.0, 0.0, -1.0);
+    disc(SHINES, ahead, BEFORE, MOON, 14, [255; 3]);
+    for (aside, up, wide) in [(-0.4, 0.45, 1.0), (0.5, 0.1, 0.8), (-0.3, -0.6, 0.6)] {
+        let to = ahead + Vec3::new(aside, up, 0.0) * 0.02;
+        disc(SHINES, to.normalized(), BEFORE - 0.01, wide, 7, [0; 3]);
     }
     arrays
 }
@@ -157,12 +172,14 @@ mod tests {
     use crate::content::maps;
 
     #[test]
-    fn the_sky_ends_in_the_fog() {
+    fn the_sky_is_beyond_the_fog() {
         for map in maps::open().unwrap() {
-            if map.air.sky.is_some() {
-                assert_eq!(color(&map.air, at(0.0, 1.0)), map.air.fog.color);
-                assert_ne!(color(&map.air, at(80.0, 1.0)), map.air.fog.color);
-                assert!(arrays(&map.air).vertices.len() / 3 < 1 << 16);
+            if map.air.day.is_some() {
+                let arrays = arrays(&map.air);
+                assert!(arrays.vertices.len() / 3 < 1 << 16);
+                let away = arrays.vertices.chunks_exact(3);
+                let mut away = away.map(|at| Vec3::new(at[0], at[1], at[2]).length());
+                assert!(away.all(|away| away > map.air.furthest()));
             }
         }
     }

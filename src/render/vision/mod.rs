@@ -12,7 +12,7 @@ use super::shaders::Look;
 
 pub use goggles::{BOXES, Goggles, RADIUS, show};
 pub use heat::warmth;
-pub use shader::{SkyShader, Told, whole};
+pub use shader::{Told, whole};
 pub use veil::Veil;
 
 /// How much further one sees in the dark with night vision, as it is the dark that hides most

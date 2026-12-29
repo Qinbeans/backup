@@ -89,6 +89,8 @@ pub struct Floor {
     maker: Maker,
     /// How many meshes are being made.
     waits: usize,
+    /// Which node is lit again in the next frame.
+    next: usize,
 }
 
 fn key(mesh: usize) -> String {
@@ -137,6 +139,7 @@ impl Floor {
             made: (0..MESHES).map(|_| Made::default()).collect(),
             maker: Maker::new()?,
             waits: 0,
+            next: 0,
         })
     }
 
@@ -240,8 +243,20 @@ impl Floor {
     }
 
     /// Draw whatever can be seen of it.
-    pub fn show(&mut self, sight: &Sight, waits: bool, manager: &Manager) -> Result<()> {
+    pub fn show(
+        &mut self,
+        sight: &Sight,
+        lights: &Lights,
+        waits: bool,
+        manager: &Manager,
+    ) -> Result<()> {
         self.take(waits, manager)?;
+        // It gets dark slowly, so one of them in each frame will do.
+        self.next = (self.next + 1) % MOST;
+        let next = self.nodes.get(self.next);
+        if let Some((node, lies)) = next.and_then(|node| Some((node, node.lies.as_ref()?))) {
+            node.mesh.set_tint(lit(lies.at, lights));
+        }
         for node in &self.nodes {
             let seen = node.lies.as_ref().filter(|_| node.shows.is_some());
             let seen = seen.is_some_and(|lies| sight.has(lies.at, lies.reach));

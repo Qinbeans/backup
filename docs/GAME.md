@@ -505,7 +505,7 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
-| Forest | A valley at night: see The Forest below |
+| Forest | A valley full of trees: see The Forest below |
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
 | Arena | The factory, a dead pump hall: see The factory below |
@@ -515,6 +515,25 @@ For these, and any later song:
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+
+### Night and day
+
+Outdoors it is day, dusk, night and dawn, and it goes on during a raid. A day takes three and a half hours, and goes by the
+time of the world, so it is the same for everybody. Whoever does not like the night waits a while, or goes to the factory,
+which has no sky.
+
+| Time | What it is like |
+| --- | --- |
+| 6:00 | The sun rises. It has become light since 5:00, and by 6:30 enemies see as far as ever |
+| 20:00 | It sets, and the moon rises. It gets dark from 19:30 until 21:00 |
+| Night | The moon throws shadows and shows the way. Nobody needs night vision |
+
+- **In the dark enemies see less than half as far**, 0.4 of it, whoever they are: a sniper on the moor 144 metres instead of 360, a
+  hunter 52 instead of 130. They hear as well as ever.
+- **A light gives one away**: with a torch or a laser on, or within 5 metres of a lamp with nothing in between, one is seen from as far
+  as by day. So lamps are good to find the way by, and bad to stand under.
+- The same goes for what enemies see of each other.
+- A recording has the time at which the raid began, and in a raid with others the server says it.
 
 ### The factory
 
@@ -640,7 +659,7 @@ tell: if a group bolts on the next hill, somebody is there. It is the same the o
 
 ### The Forest
 
-A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
+A valley of 92 by 92 metres with a clear sky, and rocks and trees around it instead of walls. One can
 get anywhere in it on foot.
 
 | Landmark | Where | What it is good for |
@@ -662,11 +681,11 @@ get anywhere in it on foot.
   rock to hide behind.
 - **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
   them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
-- Below the trees it is dark. A torch helps, and gives one away.
+- Below the trees it is dark even by day. A torch helps, and gives one away.
 
 ### The Dam
 
-A dam at dusk, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
+A dam, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
 cliff, and a river far below. A road goes over it, 76 metres long and full of cars, which were left as if everybody
 had run.
 
@@ -1068,14 +1087,16 @@ and then opens the lounge.
   not exist.
 - Up and down go through all of them, left and right to the nearest on that side, and the mouse works.
 - **The last one is chosen already** the next time.
+- **A clock** at the top right says what time it is out there, and in how many minutes it gets dark or light. A raid begins at that
+  time: see Night and day.
 - The picture is made by `art/maps/make.py`; the maps on it are data.
 
 | Map | What it is |
 | --- | --- |
 | Factory | Indoors, tight and dark |
-| Forest | Outdoors, by moonlight |
-| Dam | Outdoors at dusk, dark and narrow below |
-| Moor | Outdoors by day, a kilometre long. One is hunted |
+| Forest | Outdoors, among trees |
+| Dam | Outdoors, dark and narrow below |
+| Moor | Outdoors, a kilometre long. One is hunted |
 | Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is

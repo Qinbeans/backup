@@ -1,13 +1,16 @@
-//! Light worked out once, at the corners of tiles, as the PS1 did. Walls stop it.
+//! Light worked out once, at the corners of tiles, as the PS1 did. Walls stop it. What changes with the
+//! time of the day is only worked out as shares: see [`Baked`].
 
+use std::sync::{PoisonError, RwLock};
 use std::thread;
 
 use backup_sim::level::cells::Cells;
 use backup_sim::level::{BLOCK_SIZE, Block, Cell, Level};
 use backup_sim::utils::vec3::Vec3;
 
+use super::baked::{Baked, WAYS, way};
 use super::daylight::Daylight;
-use crate::content::pack::{Air, Moon};
+use crate::content::pack::{Air, Day, Skylight};
 
 /// Light has no upper end, but textures at most double in brightness.
 pub const SODIUM: [f32; 3] = [2.0, 1.25, 0.5];
@@ -21,7 +24,7 @@ const ENDS: f32 = 14.0;
 const THREADS: usize = 12;
 
 /// Nothing that throws a shadow is further off than this, in metres.
-const MOON_FAR: f32 = 26.0;
+const FAR: f32 = 26.0;
 
 struct Lamp {
     position: Vec3,
@@ -51,17 +54,35 @@ pub struct Lights {
     which: Cells<u32>,
     seen: Vec<Vec<u16>>,
     level: Level,
-    /// What comes from everywhere.
+    /// How much of the light outdoors gets into rooms, if there are any.
+    daylight: Option<Daylight>,
+    /// The ways to the sun and the moon that shadows are known for.
+    ways: Option<[Vec3; WAYS]>,
+    /// What it is like now.
+    now: RwLock<Now>,
+}
+
+/// What comes from everywhere, where daylight gets to and where it does not, and from the sky.
+struct Now {
     around: [f32; 3],
-    /// And how much of that gets into rooms, and what there is where none does.
-    day: Option<(Daylight, [f32; 3])>,
-    /// What comes from the sky, and what stands in its way.
-    moon: Option<Moon>,
+    inside: [f32; 3],
+    shines: Option<Skylight>,
+}
+
+impl Now {
+    fn of(air: &Air) -> Self {
+        Self {
+            around: air.light,
+            inside: air.inside.map_or([0.0; 3], |inside| inside.light),
+            shines: air.shines,
+        }
+    }
 }
 
 impl Lights {
     pub fn of(level: &Level, air: &Air) -> Self {
         let lamps = lamps(level);
+        let day: Option<&Day> = air.day.as_ref().filter(|_| level.has_sky);
         // Most cubes of a large level are far from any lamp.
         let near = level.cubes().filter_map(|(low, end, _)| {
             let near = |lamp: &Lamp| away([low, end], lamp.position) < ENDS + BLOCK_SIZE;
@@ -75,9 +96,9 @@ impl Lights {
             which: Cells::filled(level.size(), 0),
             seen: vec![Vec::new()],
             level: level.clone(),
-            around: air.light,
-            day: air.inside.map(|inside| (Daylight::of(level), inside.light)),
-            moon: air.moon.filter(|_| level.has_sky),
+            daylight: air.inside.map(|_| Daylight::of(level)),
+            ways: day.map(|day| std::array::from_fn(|i| day.towards(way(i)))),
+            now: RwLock::new(Now::of(air)),
         };
         let parts: Vec<_> = thread::scope(|scope| {
             let look = |near: &'_ [Near]| {
@@ -100,45 +121,66 @@ impl Lights {
         lights
     }
 
-    /// The light on a surface at `point`.
+    /// From now on it is like this.
+    pub fn become_(&self, air: &Air) {
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Now::of(air);
+    }
+
+    /// The light on a surface at `point` now.
     pub fn at(&self, point: Vec3, normal: Vec3) -> [f32; 3] {
-        self.lit(point, normal, true)
+        let now = self.now.read().unwrap_or_else(PoisonError::into_inner);
+        let (lamps, day) = (self.lamps(point, normal), self.day(point));
+        let open = self.open(normal);
+        let shines = now.shines.filter(|_| self.ways.is_some());
+        let strength = shines.map_or(0.0, |one| self.shone_on(point, normal, one.towards, true));
+        let color = shines.map_or([0.0; 3], |one| one.color);
+        std::array::from_fn(|i| {
+            let around = now.inside[i] + (now.around[i] - now.inside[i]) * day;
+            around * open + color[i] * strength + lamps[i]
+        })
     }
 
-    /// The same as if nothing stood between it and the moon.
-    pub fn without_shadows(&self, point: Vec3, normal: Vec3) -> [f32; 3] {
-        self.lit(point, normal, false)
+    /// The light on a surface that stays where it is, at all times.
+    pub fn baked(&self, point: Vec3, normal: Vec3) -> Baked {
+        self.bake(point, normal, true)
     }
 
-    fn lit(&self, point: Vec3, normal: Vec3, has_shadows: bool) -> [f32; 3] {
-        let lamps = self.lamps(point, normal);
-        let around = self.around(point);
-        let Some(moon) = &self.moon else {
-            return std::array::from_fn(|i| around[i] + lamps[i]);
-        };
-        let from = moon.towards();
-        let facing = from.dot(normal);
+    /// The same as if nothing stood between it and the sky.
+    pub fn without_shadows(&self, point: Vec3, normal: Vec3) -> Baked {
+        self.bake(point, normal, false)
+    }
+
+    fn bake(&self, point: Vec3, normal: Vec3, has_shadows: bool) -> Baked {
+        let (day, open) = (self.day(point), self.open(normal));
+        let shone_on = |to: Vec3| self.shone_on(point, normal, to, has_shadows);
+        Baked {
+            lamps: self.lamps(point, normal),
+            around: open * day,
+            inside: open * (1.0 - day),
+            shines: self.ways.map_or([0.0; WAYS], |ways| ways.map(shone_on)),
+        }
+    }
+
+    /// There is more light above than below, if it comes from the sky.
+    fn open(&self, normal: Vec3) -> f32 {
+        match self.ways {
+            Some(_) => 0.8 + 0.2 * normal.y,
+            None => 1.0,
+        }
+    }
+
+    /// How much of what shines from there is on a surface.
+    fn shone_on(&self, point: Vec3, normal: Vec3, to: Vec3, has_shadows: bool) -> f32 {
+        let facing = to.dot(normal);
         // What it lies on is no shadow.
         let start = point + normal * 0.06;
-        let is_lit =
-            facing > 0.0 && (!has_shadows || self.level.is_open(start, start + from * MOON_FAR));
-        let strength = if is_lit { facing } else { 0.0 };
-        // There is more light above than below.
-        let open = 0.8 + 0.2 * normal.y;
-        std::array::from_fn(|i| around[i] * open + moon.color[i] * strength + lamps[i])
+        let is_lit = facing > 0.0 && (!has_shadows || self.level.is_open(start, start + to * FAR));
+        if is_lit { facing } else { 0.0 }
     }
 
     /// How much of the daylight there is at a place, from 0 to 1.
     pub fn day(&self, at: Vec3) -> f32 {
-        self.day.as_ref().map_or(1.0, |(day, _)| day.at(at))
-    }
-
-    fn around(&self, at: Vec3) -> [f32; 3] {
-        let Some((day, dark)) = &self.day else {
-            return self.around;
-        };
-        let day = day.at(at);
-        std::array::from_fn(|i| dark[i] + (self.around[i] - dark[i]) * day)
+        self.daylight.as_ref().map_or(1.0, |day| day.at(at))
     }
 
     /// The part of it that comes from lamps. What each of the open cells around the point sees

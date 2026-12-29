@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, ensure};
-use backup_sim::utils::vec3::Vec3;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::day::{Day, Skylight};
 use super::file;
 use crate::config::paths;
 
@@ -37,27 +37,29 @@ pub struct Map {
 
 /// What one sees by, and through.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, default)]
 pub struct Air {
     /// The light that comes from everywhere: how much red, green and blue. 1.0 is as bright as
     /// things are painted.
     pub light: [f32; 3],
     pub fog: Fog,
-    pub moon: Option<Moon>,
-    /// Without one, there is a ceiling.
+    /// What takes the place of those two outdoors, and brings the sky: see [`Air::at`].
+    pub day: Option<Day>,
+    /// The sun or the moon, at one time of the day.
+    #[serde(skip)]
+    pub shines: Option<Skylight>,
+    /// The same of the sky. Without one, there is a ceiling.
+    #[serde(skip)]
     pub sky: Option<Sky>,
     /// How loud the wind is, from 0, not to be heard, to 1.
-    #[serde(default)]
     pub wind: f32,
     /// What lies low over water.
     pub mist: Option<Mist>,
     /// What it is like where no daylight gets to. Without it, that is as bright as outdoors.
     pub inside: Option<Inside>,
     /// How much dust or mist there is for light to be seen in, from 0, clear, to 1.
-    #[serde(default = "thick")]
     pub thick: f32,
     /// Where it is different.
-    #[serde(default)]
     pub places: Places,
 }
 
@@ -128,29 +130,13 @@ pub struct Fog {
     pub to: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Moon {
-    pub color: [f32; 3],
-    /// The way to it: right, up and back.
-    pub from: [f32; 3],
-}
-
-impl Moon {
-    /// The same way, one long.
-    pub fn towards(&self) -> Vec3 {
-        let [x, y, z] = self.from;
-        Vec3::new(x, y, z).normalized()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// What is seen of it at one time.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sky {
     /// Its colour straight up. Down at the horizon it is that of the fog.
     pub top: [u8; 3],
-    #[serde(default)]
-    pub stars: u16,
+    /// How much there is to see of its stars, from 0 to 1.
+    pub stars: f32,
 }
 
 impl Default for Air {
@@ -163,7 +149,8 @@ impl Default for Air {
                 from: 2.0,
                 to: 13.0,
             },
-            moon: None,
+            day: None,
+            shines: None,
             sky: None,
             wind: 0.0,
             mist: None,
@@ -178,7 +165,7 @@ impl Default for Air {
 const FURTHEST: f32 = 500.0;
 
 impl Fog {
-    fn check(&self) -> Result<()> {
+    pub(super) fn check(&self) -> Result<()> {
         let Self { from, to, .. } = *self;
         ensure!(
             0.0 <= from && from < to && to <= FURTHEST,
@@ -194,17 +181,8 @@ impl Air {
         let Some(inside) = self.inside else {
             return *self;
         };
-        let mix = |dark: f32, bright: f32| dark + (bright - dark) * day;
-        let (dark, bright) = (inside.fog, self.fog);
-        let color = std::array::from_fn(|i| {
-            mix(f32::from(dark.color[i]), f32::from(bright.color[i])) as u8
-        });
         Self {
-            fog: Fog {
-                color,
-                from: mix(dark.from, bright.from),
-                to: mix(dark.to, bright.to),
-            },
+            fog: inside.fog.mix(&self.fog, day),
             mist: self.mist.map(|mist| Mist {
                 hides: mist.hides * day,
                 ..mist
@@ -231,13 +209,8 @@ impl Air {
             ensure!(bright(light), "inside: light has to be from 0 to 2");
             fog.check().context("inside")?;
         }
-        if let Some(Moon { color, from }) = self.moon {
-            ensure!(bright(color), "moon: color has to be from 0 to 2");
-            let is_up = from.iter().all(|n| n.is_finite()) && from[1] > 0.0;
-            ensure!(is_up, "moon: from has to be above the ground");
-        }
-        if let Some(sky) = self.sky {
-            ensure!(sky.stars <= 2000, "sky: stars are at most 2000");
+        if let Some(day) = &self.day {
+            day.check().context("day")?;
         }
         let mut thick = self.places.iter().map(|place| place.thick);
         ensure!(
@@ -295,7 +268,11 @@ mod tests {
         let good = r#"{"id": "one", "name": "One", "says": "A.", "place": [0.5, 0.5],
             "level": "factory", "raid": "core:factory",
             "air": {"light": [0.1, 0.1, 0.1], "fog": {"color": [1, 2, 3], "from": 2, "to": 13},
-            "moon": {"color": [0.1, 0.1, 0.1], "from": [1, 1, 0]},
+            "day": {"highest": [1, 1, 0], "hours": [
+                {"at": 0, "light": [0, 0, 0], "shines": [0, 0, 0], "sky": [0, 0, 0],
+                 "fog": {"color": [1, 2, 3], "from": 2, "to": 14}},
+                {"at": 12, "light": [1, 1, 1], "shines": [1, 1, 1], "sky": [9, 9, 9],
+                 "fog": {"color": [1, 2, 3], "from": 2, "to": 14}}]},
             "mist": {"up_to": 2, "fades": 1, "hides": 0.5},
             "inside": {"light": [0, 0, 0], "fog": {"color": [1, 2, 3], "from": 1, "to": 9}},
             "thick": 0.5, "places": [{"from": [1, 0, 1], "to": [2, 3, 4], "thick": 0.9}]}}"#;
@@ -307,7 +284,9 @@ mod tests {
             ("[0.5, 0.5]", "[0.9, 0.5]", "place"),
             ("\"raid\": \"core:factory\",", "", "raid"),
             ("\"to\": 13", "\"to\": 1", "fog"),
-            ("[1, 1, 0]", "[1, 0, 0]", "moon"),
+            ("[1, 1, 0]", "[1, 0, 0]", "highest"),
+            ("\"at\": 0", "\"at\": 13", "order"),
+            ("\"to\": 14", "\"to\": 1", "hours: 0"),
             ("\"light\"", "\"lite\"", "lite"),
             ("\"hides\": 0.5", "\"hides\": 5", "mist"),
             ("\"to\": 9", "\"to\": 0", "inside"),

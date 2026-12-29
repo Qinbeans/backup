@@ -1,6 +1,5 @@
 //! What the shaders of the world have to know of how it is seen.
 
-use anyhow::{Context, Result};
 use beam::Shader;
 
 use super::{Sees, Vision};
@@ -48,26 +47,5 @@ impl Told {
         shader.set_vec3(self.phosphor, r, g, b);
         shader.set_float(self.thermal, thermal);
         shader.set_float(self.grain, (time * PICTURES).floor() % AGAIN);
-    }
-}
-
-/// Draws the sky.
-pub struct SkyShader {
-    pub shader: Shader,
-    told: Told,
-}
-
-impl SkyShader {
-    pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(None, Some(&whole(include_str!("sky.frag"))))
-            .context("the shader of the sky did not compile")?;
-        Ok(Self {
-            told: Told::of(&shader),
-            shader,
-        })
-    }
-
-    pub fn see(&self, vision: &Vision, time: f32) {
-        self.told.tell(&self.shader, vision, time);
     }
 }
