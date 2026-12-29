@@ -131,8 +131,9 @@ class Giant:
             turns |= self.arms[name].reach(body, body.at(fist), body.turn @ np.array(out, float))[0]
         return turns
 
-    def gait(self, clip, voxels, carries, lands, lift, kick, hip, lean, roll, twist, bob, rest):
+    def gait(self, clip, voxels, carries, lands, lift, kick, hip, lean, roll, twist, bob, rest, tips=(12, 30)):
         """voxels: how far two steps go. carries: how much of the time a foot is on the floor.
+        tips: how far its toes are up as it lands, and down as it leaves, if it has ankles.
         rest(body, swing, beat) gives the turns of everything else."""
         b, tracks = self.b, Tracks()
         for i in range(b.POSES + 1):
@@ -140,7 +141,7 @@ class Giant:
             feet = {}
             for name, own in (("left", at), ("right", at + 0.5)):
                 if self.ankles:
-                    y, z, up = self.walker.step(own % 1, voxels, carries, voxels * carries / 2 + lands, lift, 12, 30)
+                    y, z, up = self.walker.step(own % 1, voxels, carries, voxels * carries / 2 + lands, lift, *tips)
                     feet[name] = (SIDE * (-1 if name == "left" else 1), y, z, up)
                     continue
                 y, z, on = b.foot(own % 1, voxels, carries, voxels * carries / 2 + lands, lift, kick)
