@@ -24,7 +24,7 @@ use crate::config::keys;
 use crate::content::kit::Kit;
 use crate::content::looks;
 use crate::content::maps;
-use crate::content::placeholders::{MOST_ROWS, STASH_SIZE, looks};
+use crate::content::placeholders::{MOST_ROWS, STASH_SIZE};
 use crate::content::recipes;
 use crate::content::traders::{self, MONEY};
 use crate::logging::events;
@@ -486,10 +486,10 @@ impl Menu {
                 let (stash, catalogue) = (&self.locker.stash, &self.locker.catalogue);
                 let held = self.drag.held.map(|held| held.id);
                 let named = held.or_else(|| self.drag.under(input.pointer, stash, catalogue));
-                let name = named.and_then(|id| Some(looks(&stash.get(id)?.item.kind).name));
+                let name = named.and_then(|id| Some(Locker::called(&stash.get(id)?.item)));
                 let line = match (name, held) {
                     (Some(name), Some(_)) => format!("{name}: R turns it"),
-                    (Some(name), None) => name.into(),
+                    (Some(name), None) => name,
                     (None, _) => {
                         let weight = lounge::weight(&self.locker, self.stage.character().stats());
                         format!("{weight}   Shift+click moves things")

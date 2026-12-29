@@ -252,7 +252,8 @@ mod tests {
     #[test]
     fn a_closed_bag_says_nothing_about_what_is_in_it() {
         let all = catalogue();
-        let (stash, [bag, ..]) = packed();
+        let (mut stash, [bag, .., other]) = packed();
+        stash.throw_away(other, &all).unwrap();
         let mut empty = stash.clone();
         for id in stash.held_in(bag).map(|(id, _)| id) {
             empty.throw_away(id, &all).unwrap();
@@ -272,11 +273,11 @@ mod tests {
             );
             stash.throw_away(more, &all).unwrap();
             // It can be moved, and whoever wears it knows it.
-            stash.put(bag, at(0, 4), &all).unwrap();
+            stash.put(bag, at(4, 4), &all).unwrap();
             assert!(stash.is_closed(bag));
             stash.put(bag, WORN, &all).unwrap();
             assert!(!stash.is_closed(bag));
-            stash.put(bag, at(0, 4), &all).unwrap();
+            stash.put(bag, at(4, 4), &all).unwrap();
             assert!(!stash.is_closed(bag), "also when it is put down again");
         }
     }

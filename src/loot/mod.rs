@@ -9,7 +9,6 @@
 mod carrier;
 mod deed;
 mod ground;
-mod inside;
 mod messages;
 mod pile;
 mod rules;

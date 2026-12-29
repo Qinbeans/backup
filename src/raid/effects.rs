@@ -186,6 +186,7 @@ impl Effects {
             | Event::Lobbed { .. }
             | Event::Burst { .. }
             | Event::Struck { .. }
+            | Event::Traced { .. }
             | Event::Ejected => {}
         }
     }

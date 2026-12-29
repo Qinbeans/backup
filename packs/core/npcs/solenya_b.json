@@ -5,7 +5,7 @@
   "experience": 110,
   "faction": "solenya",
   "model": "solenya/solenya.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "raider/sounds",
   "voxel": 0.03,
   "tint": [0.92, 0.9, 0.84],
   "wears": [

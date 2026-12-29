@@ -1,0 +1,56 @@
+{
+  "_": "A machine, see ugv_saw.json. It keeps its lamp on whoever it is after.",
+  "id": "ugv_mast",
+  "name": "UGV Mast",
+  "experience": 30,
+  "model": "ugv_mast/ugv_mast.rig.json",
+  "sounds": "ugv_mast/sounds",
+  "voxel": 0.02,
+  "machine": true,
+  "inventory": [
+    {"item": "core:scrap", "loot": 40},
+    {"item": "core:wiring", "loot": 55},
+    {"item": "core:nuts_and_bolts", "loot": 40}
+  ],
+  "health": {
+    "head": 15,
+    "torso": 30,
+    "left_arm": 15,
+    "right_arm": 15,
+    "left_leg": 15,
+    "right_leg": 15
+  },
+  "limbs": {
+    "head": ["camera"],
+    "torso": ["hull"],
+    "left_arm": ["battery"],
+    "right_arm": ["arm"],
+    "left_leg": ["track_left_0"],
+    "right_leg": ["track_right_0"]
+  },
+  "shown": ["mast", "antenna"],
+  "moves": {
+    "half_width": 0.36,
+    "height": 0.96,
+    "roams": 0.8,
+    "hunts": 3.2,
+    "turns_per_second": 420,
+    "strides": [0.36, 0.75],
+    "weaves": 12
+  },
+  "senses": {
+    "eyes": 0.86,
+    "sees": 20,
+    "hears": 12,
+    "startled_ms": 350,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 1.15,
+    "wind_up_ms": 330,
+    "recover_ms": 900,
+    "damage": 7,
+    "limbs": {"legs": 5, "arms": 1},
+    "penetration": 10
+  }
+}

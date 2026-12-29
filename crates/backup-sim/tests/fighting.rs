@@ -2,12 +2,12 @@
 
 mod striking;
 
-use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Mood, Spray};
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Load, Mood, Spray};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
 use backup_sim::level::{BLOCK_SIZE, Block, Level, Paths};
-use backup_sim::player::{Canted, Loading, Loadout, Magazine, Mode, Recoil, Round, Weapon};
+use backup_sim::player::{Canted, Loading, Loadout, Magazine, Mixed, Mode, Recoil, Round, Weapon};
 use backup_sim::protocol::MOST_ENEMIES;
 use backup_sim::protocol::{Command, Did, Event, Harm, Snapshot};
 use backup_sim::raid::{Flight, Flood, Hunt, Raid, Wave};
@@ -49,6 +49,7 @@ fn bandit() -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 14.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 30,
@@ -66,6 +67,8 @@ fn bandit() -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -83,6 +86,7 @@ fn loadout(damage: u16) -> Loadout {
             holds: 30,
             rounds: 30,
             round: 0,
+            mixed: Mixed::NONE,
             change: 100,
             raise: 100,
             id: None,
@@ -112,7 +116,9 @@ fn loadout(damage: u16) -> Loadout {
                 noise: 36,
                 muffled: false,
                 slows: 0,
+                traces: [0; 2],
             }),
+            None,
             None,
             None,
             None,
@@ -317,6 +323,7 @@ fn two_bodies_are_never_in_one_place() {
     let mut raid = Raid::new(hall(), 1, &loadout(1));
     let kind = Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         ..bandit()
     };
@@ -607,6 +614,7 @@ fn a_wave_does_not_last_for_ever() {
     let hidden = Wave {
         who: vec![Kind {
             sees: 0.0,
+            sees_in_dark: false,
             hears: 0.0,
             ..bandit()
         }],
@@ -709,6 +717,7 @@ fn whoever_has_lost_the_player_makes_room_for_another() {
     level.spawn = Vec3::new(3.0, 0.5, 3.0);
     let hidden = Kind {
         sees: 0.0,
+        sees_in_dark: false,
         hears: 0.0,
         ..bandit()
     };
@@ -842,6 +851,7 @@ fn a_light_gives_one_away() {
         let far = raid.level().spawn - Vec3::new(0.0, 0.0, away);
         let short_sighted = Kind {
             sees: SEES,
+            sees_in_dark: false,
             ..bandit()
         };
         raid = raid.with_enemy_at(short_sighted, far, Turn::from_degrees(180.0));
@@ -1410,4 +1420,96 @@ fn nobody_slips_through_between_two_steps() {
         }
         assert_eq!(events.iter().filter(|e| is_hit(e)).count(), 1, "{distance}");
     }
+}
+
+/// A quiet shot flies this far beside somebody 60 metres away, who looks the other way. Whether they
+/// notice it, and where they are ten seconds later.
+fn flies_past(beside: f32, traces: [u16; 2], wall: bool) -> (bool, f32) {
+    let mut level = Level::filled([120, 12, 200], Block::Air);
+    level.spawn = Vec3::new(30.0, 0.0, 90.0);
+    if wall {
+        level.fill([55, 0, 40], [57, 12, 100], Block::Concrete);
+    }
+    let mut loadout = loadout(40);
+    let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
+    let round = round.unwrap();
+    (round.traces, round.noise) = (traces, 1);
+    let at = Vec3::new(30.0 - beside, 0.0, 30.0);
+    let mut raid = Raid::new(level, 1, &loadout).with_enemy_at(bandit(), at, Turn(0));
+    for _ in 0..5 {
+        raid.step(&Command::default());
+    }
+    let mut events = raid.step(&Command {
+        fire: true,
+        ..Command::default()
+    });
+    events.extend((0..600).flat_map(|_| raid.step(&Command::default())));
+    let noticed = |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Noticed);
+    let now = raid.snapshot().enemies[0].unwrap().position;
+    (events.iter().any(noticed), (now - at).length())
+}
+
+#[test]
+fn a_tracer_shows_whoever_it_flies_past_where_it_came_from() {
+    let glows = [15, 800];
+    assert!(!flies_past(5.0, [0; 2], false).0, "any other is not seen");
+    let (noticed, went) = flies_past(5.0, glows, false);
+    assert!(noticed && went > 10.0, "{went}");
+    assert!(!flies_past(20.0, glows, false).0, "too far away");
+    assert!(!flies_past(5.0, glows, true).0, "behind a wall");
+    assert!(!flies_past(5.0, [15, 40], false).0, "it has burnt out");
+}
+
+#[test]
+fn a_tracer_of_a_player_is_among_what_flies_and_one_of_an_enemy_is_told() {
+    let mut loadout = loadout(40);
+    let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
+    let round = round.unwrap();
+    // Slow, so that it has not come to a wall before anybody looks.
+    (round.traces, round.speed) = ([15, 800], 60);
+    let mut kind = shooter();
+    // Two that do 10 and one that glows and does 30, over and over.
+    let load = |round, damage| Load {
+        round,
+        damage,
+        penetration: 90,
+        speed: 900,
+        glows: round == 7,
+    };
+    kind.attack.holds = 6;
+    for (at, one) in [load(1, 10), load(1, 10), load(7, 30)]
+        .into_iter()
+        .enumerate()
+    {
+        kind.attack.pattern[at] = Some(one);
+    }
+    kind.attack.shots = 6;
+    let from = Vec3::new(5.0, 0.0, 4.0);
+    let raid = Raid::new(hall(), 1, &loadout);
+    let mut raid = raid.with_enemy_at(kind, from, Turn::from_degrees(180.0));
+    let events = raid.step(&Command {
+        fire: true,
+        pitch: Turn::from_degrees(60.0),
+        ..Command::default()
+    });
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::Fired { .. }))
+    );
+    let flying = raid.snapshot().flying.into_iter().flatten().next();
+    assert_eq!(flying.and_then(|volley| volley.tracer()), Some(0));
+    let fired = |event: &Event| matches!(event, Event::Enemy { did, .. } if *did == Did::Fired);
+    let mut lines = Vec::new();
+    while lines.len() < 6 {
+        let events = raid.step(&Command::default());
+        if events.iter().any(fired) {
+            let is_line = |event: &Event| matches!(event, Event::Traced { round: 7, .. });
+            lines.push(events.iter().any(is_line));
+            let left = raid.snapshot().enemies[0].unwrap().left();
+            assert_eq!(usize::from(left), 6 - lines.len());
+        }
+    }
+    // The last one in the magazine is the first that comes out.
+    assert_eq!(lines, [true, false, false, true, false, false]);
 }

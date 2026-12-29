@@ -255,6 +255,7 @@ fn footprints_of_any_player_are_followed() {
             reloads: 150,
         }),
         sees: 8.0,
+        sees_in_dark: false,
         hears: 1.0,
         ..gunner()
     };

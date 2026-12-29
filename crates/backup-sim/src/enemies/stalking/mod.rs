@@ -17,7 +17,7 @@ use leader::Shell;
 use super::behaviour::{Around, Blow, Stray};
 use super::{Enemy, Mood, Whom};
 use crate::health::Region;
-use crate::level::BLOCK_SIZE;
+use crate::level::{BLOCK_SIZE, Level};
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Did, Event, Events};
 use crate::utils::rng::Rng;
@@ -63,6 +63,8 @@ pub struct Stalks {
 const SURE: u16 = 1000;
 /// How sure a shot makes them that they hear.
 const HEARD: u16 = 450;
+/// And a tracer that flies past them: that shows exactly where it came from.
+const SEEN_LINE: u16 = 750;
 /// They look for the player every so many steps, and need so many to forget somebody whom they do
 /// not see any more.
 const LOOKS: u64 = 6;
@@ -87,6 +89,8 @@ const QUICKLY: f32 = 0.35;
 const STARTLES: f32 = 110.0;
 /// The furthest that a shot goes past whoever it misses, in metres and about.
 const PAST: f32 = 20.0;
+/// How far beside them the tracer of such a shot is seen, in metres and about.
+const PASSES: f32 = 0.6;
 
 /// What is on the mind of whoever hunts.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -130,6 +134,10 @@ impl Stalk {
     /// Told where somebody was, and not that they are still there.
     pub(super) fn sent_to(self, last: Vec3) -> Self {
         Self { last, ..self }
+    }
+
+    pub(super) fn left(&self) -> u8 {
+        self.left
     }
 
     pub fn new(party: u8, holds: u8) -> Self {
@@ -208,6 +216,12 @@ impl Stalk {
     pub(super) fn wonder(&mut self, at: Vec3) {
         self.sure = self.sure.max(HEARD);
         self.learn(at);
+    }
+
+    /// A tracer came from there.
+    pub(super) fn sees_line(&mut self, from: Vec3) {
+        self.sure = self.sure.max(SEEN_LINE);
+        self.learn(from);
     }
 
     /// Nobody is any more.
@@ -364,24 +378,44 @@ impl Enemy {
     }
 
     /// Fire at where somebody will be when it gets there.
-    fn fire(&mut self, stalks: &Stalks, whom: &Whom, rng: &mut Rng, events: &mut Events) {
+    fn fire(
+        &mut self,
+        stalks: &Stalks,
+        level: &Level,
+        whom: &Whom,
+        rng: &mut Rng,
+        events: &mut Events,
+    ) {
+        self.stalk.left = self.stalk.left.saturating_sub(1);
+        let load = self.load();
         let from = self.muzzle();
         let to = whom.chest;
         let far = (to - from).length();
-        let flies = far / f32::from(stalks.speed.max(1));
+        let flies = far / f32::from(load.map_or(stalks.speed, |load| load.speed).max(1));
         let first = FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0;
         let chance = self.good(far, whom) * first;
+        let to = to + flat(whom.velocity) * flies;
+        let is_good = (rng.below(100) as f32) < chance;
         self.stalk.bullet = Some(Bullet {
             from,
-            to: to + flat(whom.velocity) * flies,
+            to,
             arrives: (flies / STEP).ceil().max(1.0) as u16,
-            is_good: (rng.below(100) as f32) < chance,
+            is_good,
         });
         self.stalk.shots = self.stalk.shots.saturating_add(1);
-        self.stalk.left = self.stalk.left.saturating_sub(1);
         self.since_shot = 0;
         let (who, at, did) = (self.number, self.position, Did::Fired);
         events.push(Event::Enemy { who, at, did });
+        if let Some(round) = load.filter(|load| load.glows).map(|load| load.round) {
+            // One that misses goes over the shoulder, and on to whatever is behind.
+            let beside = Vec3::new(self.ahead().z, 0.6, -self.ahead().x) * PASSES;
+            let ahead = (to + beside - from).normalized();
+            let to = match is_good {
+                true => to,
+                false => level.first_hit(from, ahead).at,
+            };
+            events.push(Event::Traced { round, from, to });
+        }
     }
 
     /// What they have fired gets to where it was meant to.

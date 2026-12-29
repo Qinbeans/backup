@@ -1,6 +1,6 @@
 {
   "extends": "core:elite_raider",
-  "_": "The shortest reach: slugs, and everybody hears them.",
+  "_": "The shortest reach: slugs, and everybody hears them. See damage in docs/CONTENT.md: what it does is less with these rounds.",
   "id": "elite_raider_saba",
   "equipped": {
     "item": "core:saba",
@@ -16,8 +16,8 @@
   },
   "shown": ["scarf_orange"],
   "inventory": [
-    {"item": "core:saba_magazine_slug", "loot": 100},
-    {"item": "core:saba_magazine_slug", "loot": 25},
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 100},
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 25},
     {"item": "core:slug", "loot": 30, "count": [3, 8]},
     {"item": "core:medkit", "loot": 40},
     {"item": "core:bandage", "loot": 60}
@@ -27,8 +27,7 @@
     "reach": 18,
     "wind_up_ms": 2000,
     "recover_ms": 1400,
-    "damage": 34,
-    "penetration": 26,
+    "damage": 52,
     "hits": 55,
     "shots": 2,
     "between_ms": 480

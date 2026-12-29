@@ -333,7 +333,7 @@ impl Weapon {
 pub const POSITIONS: usize = 4;
 
 /// How many kinds of round one weapon can take.
-pub const ROUNDS: usize = 4;
+pub const ROUNDS: usize = 5;
 
 /// How far off a shot with a plain loudness is heard, in metres.
 pub const HEARD: u8 = 36;
@@ -360,10 +360,12 @@ pub struct Round {
     pub muffled: bool,
     /// How much the air slows it. See [`Flight`](crate::raid::Flight).
     pub slows: u16,
+    /// From where to where one sees it fly, in metres. Both are 0 if it is no tracer.
+    pub traces: [u16; 2],
 }
 
 impl Round {
-    const NUMBERS: usize = 7;
+    const NUMBERS: usize = 8;
 
     fn numbers(self) -> [u32; Self::NUMBERS] {
         let Self {
@@ -377,6 +379,7 @@ impl Round {
             noise,
             muffled,
             slows,
+            traces: [lights, burns_out],
         } = self;
         [
             u32::from_le_bytes([1, kind, pellets, penetration]),
@@ -386,6 +389,7 @@ impl Round {
             speed.into(),
             u32::from(muffled) << 8 | u32::from(noise),
             slows.into(),
+            u32::from(lights) << 16 | u32::from(burns_out),
         ]
     }
 }
@@ -453,7 +457,7 @@ wire!(struct Canted { aim_steps, spread });
 wire!(struct Magnifier { aim, spread });
 wire!(struct Again { between_shots, recoil, spread });
 wire!(struct Fold { takes, aim, draw, recoil, spread });
-wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows });
+wire!(struct Round { kind, pellets, pattern, damage, penetration, kick, speed, noise, muffled, slows, traces });
 wire!(
     enum Mode {
         Safe,

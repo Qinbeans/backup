@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Grid, Id, Place, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Layers, Place, Slot, Stash};
 
 use super::bag;
 use super::drag::{has_parts, has_places};
@@ -20,6 +20,8 @@ const NARROWEST: f32 = 320.0;
 const HIGH: f32 = 240.0;
 /// More guns than this are not offered.
 const GUNS: usize = 3;
+/// No more of one kind in a row in a mix.
+const IN_A_ROW: u16 = 9;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Choice {
@@ -45,8 +47,18 @@ pub enum Choice {
     Inspect,
     /// Put loose rounds of this kind into it.
     Load(String),
+    /// Ask how many of each kind to put into it in turn.
+    Mix,
+    /// One more of this kind each time.
+    More(String),
+    /// Put so many of each into it, over and over.
+    LoadMix(Layers),
     /// Take the rounds out of it.
     Unload,
+    /// One round of this kind into its chamber.
+    Chamber(String),
+    /// Take the round out of its chamber.
+    Clear,
     /// Ask whether to get rid of it, as it does not come back.
     Discard,
     /// Get rid of it.
@@ -60,6 +72,8 @@ pub struct Context {
     /// How many things are in it.
     holds: usize,
     pub choices: Vec<(Choice, String)>,
+    /// So many of each kind go into a magazine in turn, while that is asked.
+    mix: Layers,
 }
 
 impl Context {
@@ -96,15 +110,26 @@ impl Context {
         if has_window || Shown::is_there(&packed.item.kind) {
             add(Choice::Inspect, "Inspect");
         }
-        for (kind, count) in stash.rounds_for(id, fixed, catalogue) {
-            // It is loaded from their side, and not they from it.
-            if work::is_magazine(id, stash, catalogue) {
+        if work::can_be_filled(id, stash, catalogue) {
+            let rounds = stash.rounds_for(id, fixed, catalogue);
+            let can_mix = rounds.len() > 1;
+            for (kind, count) in rounds {
                 let name = placeholders::looks(&kind).name;
                 add(Choice::Load(kind), &format!("Load {name} ({count})"));
             }
+            if can_mix {
+                add(Choice::Mix, "Load a mix");
+            }
+            if packed.item.count > 0 {
+                add(Choice::Unload, "Unload");
+            }
         }
-        if work::is_magazine(id, stash, catalogue) && packed.item.count > 0 {
-            add(Choice::Unload, "Unload");
+        for (kind, _) in stash.rounds_to_chamber(id, fixed, catalogue) {
+            let name = placeholders::looks(&kind).name;
+            add(Choice::Chamber(kind), &format!("Chamber {name}"));
+        }
+        if packed.item.chamber.is_some() {
+            add(Choice::Clear, "Clear the chamber");
         }
         let packs = stash.clone().stow(id, catalogue).is_ok();
         match packed.place {
@@ -195,6 +220,7 @@ impl Context {
             at,
             choices,
             holds,
+            mix: Layers::new(),
         })
     }
 
@@ -215,6 +241,49 @@ impl Context {
         for (choice, words) in &mut self.choices {
             if *choice == Choice::Discard {
                 (*choice, *words) = (Choice::DiscardForGood, sure.clone());
+            }
+        }
+    }
+
+    /// Ask for the kinds of a mix instead. What was clicked on stays under the pointer's list.
+    pub fn ask_for_mix(&mut self) {
+        let kinds = self.choices.iter().filter_map(|(choice, _)| match choice {
+            Choice::Load(kind) => Some((Choice::More(kind.clone()), String::new())),
+            _ => None,
+        });
+        let mut choices: Vec<_> = kinds.collect();
+        choices.push((Choice::LoadMix(Layers::new()), String::new()));
+        self.choices = choices;
+        self.write_mix();
+    }
+
+    /// One more of a kind each time. After the most in a row there are none of it again.
+    pub fn add_to_mix(&mut self, kind: &str) {
+        match self.mix.iter().position(|(known, _)| known == kind) {
+            Some(at) if self.mix[at].1 >= IN_A_ROW => drop(self.mix.remove(at)),
+            Some(at) => self.mix[at].1 += 1,
+            None => self.mix.push((kind.into(), 1)),
+        }
+        self.write_mix();
+    }
+
+    fn write_mix(&mut self) {
+        for (choice, words) in &mut self.choices {
+            match choice {
+                Choice::More(kind) => {
+                    let many = self.mix.iter().find(|(known, _)| known == kind);
+                    let many = many.map_or(0, |(_, many)| *many);
+                    *words = format!("{many} x {}", placeholders::looks(kind).name);
+                }
+                Choice::LoadMix(mix) => {
+                    mix.clone_from(&self.mix);
+                    let each: Vec<_> = mix.iter().map(|(_, many)| many.to_string()).collect();
+                    *words = match each.is_empty() {
+                        true => "Click how many of each".into(),
+                        false => format!("Load {} in turn", each.join(" + ")),
+                    };
+                }
+                _ => {}
             }
         }
     }
@@ -270,7 +339,10 @@ fn beside(point: (f32, f32), width: f32, high: f32) -> (f32, f32) {
 impl Choice {
     /// Whether it is about the rounds in something, and not about where that is.
     pub fn is_about_rounds(&self) -> bool {
-        matches!(self, Self::Load(_) | Self::Unload)
+        matches!(
+            self,
+            Self::Load(_) | Self::Unload | Self::Chamber(_) | Self::Clear
+        )
     }
 
     /// What it does with a thing, if it does anything.
@@ -283,6 +355,9 @@ impl Choice {
             | Self::Others
             | Self::Inspect
             | Self::Open
+            | Self::Mix
+            | Self::More(_)
+            | Self::LoadMix(_)
             | Self::Discard => return None,
             Self::Load(kind) => Deed::Load {
                 kind: kind.clone(),
@@ -290,6 +365,11 @@ impl Choice {
                 most,
             },
             Self::Unload => Deed::Unload { id, most },
+            Self::Chamber(kind) => Deed::Chamber {
+                kind: kind.clone(),
+                gun: id,
+            },
+            Self::Clear => Deed::Clear(id),
             Self::DiscardForGood => Deed::ThrowAway(id),
             Self::Across => Deed::Across(id),
             Self::Pack => Deed::Pack(id),

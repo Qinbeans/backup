@@ -336,6 +336,92 @@ fn a_bag_that_was_taken_unsearched_is_known() {
     assert_eq!(world.whole(), before);
 }
 
+/// Mixed rounds and one ready to fire stay as they are in a bag that is dropped, taken by a friend, brought
+/// home, saved, and sent.
+#[test]
+fn a_mixed_magazine_and_a_loaded_gun_come_home_in_a_bag() {
+    use crate::online::things::{stash as stash_of, things};
+
+    let mut full = pack("g9", &["bandage"]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut full;
+    let mix = vec![
+        (kind("9mm"), 3),
+        (kind("9mm_subsonic"), 2),
+        (kind("9mm"), 4),
+    ];
+    let magazine = |mix| {
+        let magazine = catalogue.new_item(&kind("g9_magazine"));
+        catalogue.filled(&magazine, mix).unwrap()
+    };
+    let mixed = magazine(mix.clone());
+    stash
+        .add_anywhere(&mixed, Grid::Backpack, catalogue)
+        .unwrap();
+    let mut gun = catalogue.new_item(&kind("g9"));
+    gun.chamber = Some(kind("9mm_subsonic"));
+    let gun = stash.add_anywhere(&gun, Grid::Backpack, catalogue).unwrap();
+    placeholders::fit_usual(stash, gun, catalogue).unwrap();
+    assert!(stash.set_magazine(gun, Some(mixed.clone()), catalogue));
+
+    let mut world = World::new(vec![full, pack("g9", &[])]);
+    let before = world.whole();
+    let bag = world.has(0, "backpack");
+    let inside = |stash: &Stash| {
+        let mut all = Vec::new();
+        let bag = stash
+            .things()
+            .find(|(_, p)| p.item.kind == kind("backpack"));
+        for (id, held) in stash.held_in(bag.unwrap().0) {
+            all.push(held.item.clone());
+            all.extend(stash.fitted(id).map(|(.., on)| on.item.clone()));
+        }
+        all.sort_by_key(|item| format!("{item:?}"));
+        all
+    };
+    let had = inside(&world.store.pack(0).unwrap().stash);
+    let loaded = |all: &[Item]| {
+        all.iter()
+            .filter(|item| item.layers == mixed.layers)
+            .count()
+    };
+    assert_eq!(loaded(&had), 2);
+    assert!(
+        had.iter()
+            .any(|item| item.chamber == Some(kind("9mm_subsonic")))
+    );
+
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.ask(1, [Ask::Open(None), Ask::Do(on), Ask::Close]);
+    world.compare();
+    assert_eq!(world.whole(), before);
+    let pack = world.store.pack(1).unwrap().clone();
+    assert_eq!(inside(&pack.stash), had);
+
+    let folder = std::env::temp_dir().join(format!("backup-mixed-{}", uuid::Uuid::new_v4()));
+    let mut home = Locker::of(&folder).unwrap();
+    home.stash = Stash::new(placeholders::STASH_SIZE);
+    home.bring_home(&pack).unwrap();
+    assert_eq!(inside(&home.stash), had);
+    // Taken off at home, and the bag lies there with all of it.
+    let worn = home.stash.things().find(|(_, p)| p.place == worn_bag());
+    let worn = worn.unwrap().0;
+    home.stash.quick_move(worn, &home.catalogue).unwrap();
+    home.save();
+    let again = Locker::of(&folder).unwrap();
+    assert_eq!(inside(&again.stash), had, "saved");
+    let sent = serde_json::to_string(&things(&again, |_| true)).unwrap();
+    let sent: Vec<crate::online::things::Thing> = serde_json::from_str(&sent).unwrap();
+    let there = stash_of(&sent, &again.made, &again.catalogue).unwrap();
+    assert_eq!(inside(&there), had, "sent");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 fn worn_bag() -> Place {
     Place::Worn(Slot::Backpack)
 }
@@ -451,11 +537,9 @@ fn whoever_leaves_while_taking_takes_what_they_have_and_no_more() {
     assert_eq!(world.has(1, "bandage"), bandage);
     let mut both = world.whole();
     for (_, packed) in home.stash.things() {
-        both.add(&packed.item.kind, packed.item.count);
+        both.add_item(&packed.item);
     }
-    // What was ready to fire is a round again.
-    let more: Vec<_> = both.beyond(&before).into_values().collect();
-    assert_eq!(more, [1]);
+    assert_eq!(both, before);
     assert!(
         world.store.leave(0, &mut world.raid).unwrap().is_none(),
         "once"
@@ -567,10 +651,12 @@ fn nothing_is_there_twice_whatever_is_asked() {
     let mut rng = Rng::new(11);
     let kinds = [
         "9mm",
+        "9mm_hollow_point",
         "g9_magazine",
         "bandage",
         "medkit",
         "00_buck",
+        "slug",
         "shurfire_prong",
         "shurfire_hush",
         "sling_bag",
@@ -587,9 +673,9 @@ fn nothing_is_there_twice_whatever_is_asked() {
         ],
     );
     let mut done = BTreeMap::new();
-    let mut before = world.whole();
-    let (mut rounds, mut lost) = (world.rounds(), 0);
-    for round in 0..4000 {
+    let before = world.whole();
+    let mut did = [0; 5];
+    for turn in 0..6000 {
         let who = rng.below(4) as u8;
         let ids: Vec<Id> = world
             .store
@@ -598,7 +684,13 @@ fn nothing_is_there_twice_whatever_is_asked() {
             .map(|(id, _)| id)
             .collect();
         let mut id = || ids[rng.below(ids.len() as u32) as usize];
-        let (one, other) = (id(), id());
+        let (mut one, other) = (id(), id());
+        // Every third time it is a gun or a magazine that they carry or see, or there would seldom be one.
+        if turn % 3 == 0 {
+            let name = ["bernard", "g9_magazine", "g9", "smg9"][rng.below(4) as usize];
+            let near = world.find(who, name, false);
+            one = near.or(world.find(who, name, true)).unwrap_or(one);
+        }
         let mut any = |most: u32| rng.below(most) as u8;
         let place = match any(4) {
             0 => Place::Worn(Slot::ALL[usize::from(any(Slot::ALL.len() as u32))]),
@@ -619,23 +711,30 @@ fn nothing_is_there_twice_whatever_is_asked() {
             },
         };
         let most = u16::from(any(20)) + 1;
-        let deed = match any(12) {
+        let round = ["9mm", "9mm_hollow_point", "00_buck", "slug"][usize::from(any(4))];
+        let loads = if turn % 3 == 0 { 7 + any(6) } else { any(16) };
+        let deed = match loads {
             0..=2 => Deed::Across(one),
             3 => Deed::Pack(one),
             4 => Deed::Flip(one),
             5 => Deed::Fit { id: one, on: other },
             6 => Deed::FitAt { id: one, place },
             7 => Deed::Fill {
-                from: one,
-                to: other,
+                from: world.find(who, round, false).unwrap_or(other),
+                to: one,
                 most,
             },
             8 => Deed::Unload { id: one, most },
             9 => Deed::Load {
-                kind: kind("9mm"),
+                kind: kind(round),
                 to: one,
                 most,
             },
+            10 | 11 => Deed::Chamber {
+                kind: kind(round),
+                gun: one,
+            },
+            12 => Deed::Clear(one),
             _ => Deed::Put { id: one, place },
         };
         let ask = match any(24) {
@@ -646,53 +745,46 @@ fn nothing_is_there_twice_whatever_is_asked() {
             4 => Ask::Close,
             _ => Ask::Do(deed.clone()),
         };
-        let shown = format!("{round}: {who} {ask:?}");
+        let shown = format!("{turn}: {who} {ask:?}");
+        let was = [who].map(|who| world.store.pack(who).map(|pack| pack.stash.clone()));
         world.ask(who, [ask.clone()]);
-        if round % 5 == 0 {
+        if turn % 5 == 0 {
             // The answer was lost, so they ask again.
-            let again = [(world.last[usize::from(who)], ask)];
+            let again = [(world.last[usize::from(who)], ask.clone())];
             let answers = world.store.hear(who, &again, &mut world.raid).unwrap();
             world.hears(answers);
         }
-        if round % 97 == 0 {
+        if turn % 97 == 0 {
             let answers = world.store.again(who, &mut world.raid).unwrap();
             world.hears(answers);
         }
         world.compare();
-        if round % 7 == 0 {
+        let is = [who].map(|who| world.store.pack(who).map(|pack| pack.stash.clone()));
+        if let (Ask::Do(deed), true) = (&ask, was != is) {
+            let which = match deed {
+                Deed::Chamber { .. } => Some(0),
+                Deed::Clear(_) => Some(1),
+                Deed::Load { .. } => Some(2),
+                Deed::Unload { .. } => Some(3),
+                Deed::Fill { .. } => Some(4),
+                _ => None,
+            };
+            did[which.unwrap_or(0)] += i32::from(which.is_some());
+        }
+        if turn % 7 == 0 {
             world.wait(1);
         }
-        if round == 3000 {
+        if turn == 4500 {
             world.kill_the_first();
             world.wait(1);
         }
-        let now = world.whole();
-        let is_round = |name: &str| {
-            placeholders::loading().any(
-                |(_, loads)| matches!(loads, placeholders::Loads::Rounds(round) if round == name),
-            )
-        };
-        let thrown = matches!(deed, Deed::ThrowAway(_));
-        for (name, more) in now.beyond(&before) {
-            // They go into guns and out of them, which is counted below.
-            assert!(
-                is_round(&name) || thrown && more < 0,
-                "{shown}: {more} of {name}"
-            );
-        }
+        // Of every kind there is as much as ever, in guns, in magazines and beside them.
+        let other = world.whole().beyond(&before);
+        assert!(other.is_empty(), "{shown}: {other:?}");
         world.has_only_real_guns();
-        let many = world.rounds();
-        // One that comes out of a gun is lost if there is no room for it.
-        assert!(
-            (many - rounds == 0) || (rounds - many == 1),
-            "{shown}: {rounds} {many}"
-        );
-        lost += rounds - many;
-        rounds = many;
         *done.entry(world.seen.iter().flatten().count()).or_insert(0) += 1;
-        before = now;
     }
-    assert!(lost < 20, "{lost} rounds are lost");
+    assert!(did.iter().all(|many| *many > 3), "{did:?}");
     assert!(done.len() > 3, "{done:?}");
 }
 
@@ -729,4 +821,78 @@ fn everything_comes_as_it_was_said_and_nonsense_does_no_harm() {
         assert!(bytes.len() < 8000, "{}", bytes.len());
         assert_eq!(read_answer(&bytes).as_ref(), Some(answer));
     }
+}
+
+/// Two at one gun: whoever is first has its rounds, and the other is told so.
+#[test]
+fn two_who_unload_one_gun_have_its_shells_once() {
+    let mut world = World::new(vec![pack("bernard", &["slug"]), pack("g9", &[])]);
+    let gun = world.has(0, "bernard");
+    let before = world.whole();
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(gun))]);
+    world.ask(1, [Ask::Open(None)]);
+    let unload = |most| Ask::Do(Deed::Unload { id: gun, most });
+    for _ in 0..3 {
+        world.ask(0, [unload(1)]);
+        world.ask(1, [unload(1)]);
+        world.compare();
+        assert_eq!(world.whole(), before);
+    }
+    world.ask(1, [unload(u16::MAX), Ask::Do(Deed::Clear(gun))]);
+    world.ask(0, [unload(u16::MAX), Ask::Do(Deed::Clear(gun))]);
+    let item = |world: &World| {
+        let all = world.store.everything().into_iter();
+        let mut guns = all.filter(|(id, _)| *id == gun);
+        guns.next().unwrap().1
+    };
+    assert_eq!((item(&world).count, item(&world).chamber), (0, None));
+    assert_eq!(world.whole(), before);
+    // Both want to have a round ready in it.
+    let chamber = Ask::Do(Deed::Chamber {
+        kind: kind("slug"),
+        gun,
+    });
+    world.ask(0, [chamber.clone()]);
+    world.ask(1, [chamber]);
+    assert_eq!(item(&world).chamber, Some(kind("slug")));
+    world.compare();
+    assert_eq!(world.whole(), before);
+}
+
+/// Asked again after the line was cut, a deed is not done again.
+#[test]
+fn a_round_that_is_asked_for_twice_comes_out_once() {
+    let mut world = World::new(vec![pack("bernard", &["slug"]), pack("g9", &[])]);
+    let gun = world.has(0, "bernard");
+    let before = world.whole();
+    let asks = [
+        (11, Ask::Open(None)),
+        (12, Ask::Do(Deed::Clear(gun))),
+        (13, Ask::Do(Deed::Unload { id: gun, most: 1 })),
+        (
+            14,
+            Ask::Do(Deed::Chamber {
+                kind: kind("slug"),
+                gun,
+            }),
+        ),
+    ];
+    let shells = |world: &World| {
+        world
+            .store
+            .pack(0)
+            .unwrap()
+            .stash
+            .get(gun)
+            .unwrap()
+            .item
+            .count
+    };
+    let first = shells(&world);
+    for many in [2, 3, 3, 4, 4] {
+        let answers = world.store.hear(0, &asks[..many], &mut world.raid);
+        world.hears(answers.unwrap());
+    }
+    assert_eq!(shells(&world), first - 1);
+    assert_eq!(world.whole(), before);
 }

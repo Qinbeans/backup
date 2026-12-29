@@ -33,7 +33,9 @@ fn half(radius: f32, up: f32) -> f32 {
 /// `wide` is how wide the picture is, in its pixels.
 pub fn show(through: Through, boxes: &mut Boxes, wide: f32) {
     boxes.clear();
-    let Through { scoped, zoom, view } = through;
+    let Through {
+        scoped, zoom, view, ..
+    } = through;
     if scoped <= 0.01 {
         return;
     }

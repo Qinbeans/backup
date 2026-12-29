@@ -15,6 +15,8 @@ pub enum Call {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        /// The kinds of rounds that are ready to fire.
+        chambers: [Option<u8>; 2],
     },
     Carry {
         place: u8,
@@ -41,7 +43,7 @@ pub enum Entry {
     Same(u32),
     /// One step with a new one.
     Step(Command),
-    Call(Call),
+    Call(Box<Call>),
     End(Ending),
 }
 
@@ -92,6 +94,8 @@ const SIGHT: u8 = 13;
 const CANTED: u8 = 16;
 /// And the one for the magnifier.
 const MAGNIFIER: u8 = 17;
+/// And the one for the goggles.
+const GOGGLES: u8 = 18;
 const SIGHTS: [(i8, i8); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
 
 fn sight(command: &Command) -> usize {
@@ -117,6 +121,7 @@ fn keys(command: &Command) -> u32 {
         reload,
         look_over,
         light,
+        goggles,
         count,
         chamber,
         adjust,
@@ -130,17 +135,18 @@ fn keys(command: &Command) -> u32 {
     } = *command;
     let all = [
         sprint, jump, aiming, fire, mode, reload, look_over, light, count, chamber, adjust, fold,
-        strike,
+        strike, goggles,
     ];
     let held: u32 = (0..).zip(all).map(|(bit, on)| u32::from(on) << bit).sum();
     held | (sight(command) as u32) << SIGHT
         | u32::from(canted) << CANTED
         | u32::from(magnifier) << MAGNIFIER
+        | u32::from(goggles) << GOGGLES
 }
 
 fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     let sight = SIGHTS.get((keys >> SIGHT & 7) as usize);
-    let sight = sight.filter(|_| keys >> CANTED <= 3);
+    let sight = sight.filter(|_| keys >> CANTED <= 7);
     let sight = sight.ok_or(Wrong::Broken("there is no such key"))?;
     let on = |bit: u8| keys & 1 << bit != 0;
     command.sprint = on(0);
@@ -158,6 +164,7 @@ fn read_keys(keys: u32, command: &mut Command) -> Result<(), Wrong> {
     command.strike = on(12);
     command.canted = on(CANTED);
     command.magnifier = on(MAGNIFIER);
+    command.goggles = on(GOGGLES);
     (command.turn, command.elevate) = *sight;
     Ok(())
 }
@@ -197,18 +204,28 @@ pub fn write_step(to: &mut Vec<u8>, before: &Command, now: &Command) {
     }
 }
 
+fn read_chamber(from: &mut Reader) -> Result<Option<u8>, Wrong> {
+    let kind = from.number::<u16>()?.checked_sub(1).map(u8::try_from);
+    kind.transpose()
+        .map_err(|_| Wrong::Broken("there is no such round"))
+}
+
 pub fn write_call(to: &mut Vec<u8>, call: &Call) {
     match call {
         Call::Restock {
             magazines,
             shells,
             inside,
+            chambers,
         } => {
             to.push(RESTOCK);
             begin::write_magazines(to, magazines.iter().copied());
             begin::write_shells(to, shells);
             for inside in inside {
                 begin::in_a_gun(to, *inside);
+            }
+            for chamber in chambers {
+                number(to, chamber.map_or(0, |kind| u64::from(kind) + 1));
             }
         }
         Call::Carry { place, carried } => {
@@ -306,7 +323,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
     if what != STEP && changed != 0 {
         return Err(Wrong::Broken("there is no such entry"));
     }
-    Ok(Entry::Call(match what {
+    Ok(Entry::Call(Box::new(match what {
         SAME => return Ok(Entry::Same(from.number()?)),
         STEP => {
             let mut command = *before;
@@ -328,6 +345,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
             magazines: begin::read_magazines(from)?,
             shells: begin::read_shells(from)?,
             inside: [begin::read_in_a_gun(from)?, begin::read_in_a_gun(from)?],
+            chambers: [read_chamber(from)?, read_chamber(from)?],
         },
         CARRY => {
             let place = from.byte()?;
@@ -361,7 +379,7 @@ pub fn read(from: &mut Reader, before: &Command) -> Result<Entry, Wrong> {
         CLOSE => Call::Close,
         END => return Ok(Entry::End(read_end(from)?)),
         _ => return Err(Wrong::Broken("there is no such entry")),
-    }))
+    })))
 }
 
 #[cfg(test)]
@@ -378,7 +396,7 @@ mod tests {
             for keys in [
                 0, 1, 0x80, 0xff, 0x155, 0x100, 0x200, 0x400, 0x800, 0xfff, 0x1000, 0x2000, 0x4000,
                 0x3fff, 0x5fff, 0x6000, 0x7fff, 0x8000, 0x9fff, 0x1_0000, 0x1_9fff, 0x2_0000,
-                0x3_9fff,
+                0x3_9fff, 0x4_0000, 0x7_9fff,
             ] {
                 let mut now = Command {
                     yaw: Turn(u16::from(ways) * 400),
@@ -399,7 +417,7 @@ mod tests {
 
     #[test]
     fn there_are_no_other_keys() {
-        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 18] {
+        for keys in [5 << 13, 7 << 13, u64::from(u16::MAX), 1 << 19] {
             let mut bytes = vec![STEP | KEYS];
             number(&mut bytes, keys);
             assert!(read(&mut Reader::new(&bytes), &Command::default()).is_err());

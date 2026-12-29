@@ -11,6 +11,7 @@
     "core:level_iii_plus_plate", "core:level_iv_plate",
     "core:small_vest", "core:chest_rig", "core:sling_bag", "core:day_pack", "core:backpack", "core:hiking_pack",
     "core:rucksack", "core:expedition_pack",
+    "core:hoot_14", "core:hoot_15", "core:hoot_31",
     "core:work_gloves", "core:dark_gloves"
   ],
   "buys": "*",

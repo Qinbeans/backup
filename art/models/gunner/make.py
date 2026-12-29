@@ -13,7 +13,7 @@ import posing
 from giant import GRIP, HIP, Giant, held, in_torso
 from posing import turned
 
-him = Giant(67)
+him = Giant(67, ankles=True)
 b = him.b
 ink, pick, worn, Part = b.ink, b.pick, b.worn, b.Part
 
@@ -30,8 +30,7 @@ CLOTH = [ink(48, 46, 46), ink(40, 38, 40)]                            # over his
 HELMET = [ink(92, 98, 84), ink(82, 88, 76), ink(102, 106, 92)]
 EDGE = ink(50, 54, 48)
 SCRAPE = ink(142, 142, 130)
-SOCKET = ink(24, 20, 20)
-EYE = ink(224, 216, 196)
+BROW, EYE, WHITE = ink(54, 38, 30), ink(34, 28, 26), ink(180, 162, 144)
 BOX = [ink(104, 96, 62), ink(94, 86, 56), ink(114, 106, 70)]
 LABEL = ink(206, 190, 120)
 RED = ink(150, 44, 30)
@@ -71,10 +70,10 @@ def coat(x, y, z):
 def head(side, y, z, x):
     if y >= 3 and z in (78, 79) and side < 4:                         # all one sees of him
         if z == 79 and 1 < side < 3:
-            return EYE if side < 2 else SOCKET
-        return SOCKET if z == 79 and side < 1 else pick(SKIN)
+            return EYE if side < 2 else WHITE
+        return pick(SKIN)
     if y >= 3 and z == 80 and side < 4:
-        return SOCKET
+        return BROW if side > 0.9 else pick(SKIN)
     fold = (z * 2 + x) % 7 == 0
     return CLOTH[1] if fold else CLOTH[0]
 
@@ -244,14 +243,16 @@ def fixed(clip):
 WALK, RUN = 25, 29                                                    # voxels from one step to the next
 walk = fixed(him.gait(1.0, WALK * 2, 0.64, 1, 3, 1, 38.0, -3, 3.5, 3, 0.8, carried(-3)))
 run = fixed(him.gait(1.0, RUN * 2, 0.60, 1, 4, 2, 37.4, -6, 4.5, 4, 1.2, carried(-6)))
-OFF = (0, 0, -1.6)
+OFF = (0, 0, -0.6)
 FEET = {"foot_left": still((-10, 4, 0)), "foot_right": still((10, -4, 0))}
 WIDE = {"foot_left": still((-11, 11, 0)), "foot_right": still((11, -10, 0))}
-stand = posed(3.2, {
-    "torso": [(0, (-3, 0, 0)), (0.5, (-0.5, 0, 0)), (1, (-3, 0, 0))], "move": [(0, OFF), (0.5, (0, 0, -1)), (1, OFF)],
-    "head": [(0, (0, 0, 0)), (0.25, (0, 0, -28)), (0.45, (0, 0, -28)), (0.7, (2, 0, 24)), (0.85, (2, 0, 24)), (1, (0, 0, 0))],
-    "gun": [(0, LOW), (0.5, (-13, 0, 10)), (1, LOW)], "gun_move": still(LOW_MOVE), **FEET,
-}, True, 39)
+# He breathes slowly under all of it, shifts the box on his back, and turns his gun to wherever he looks.
+stand = posed(9.0, {
+    "torso": [(0, (-3, -1.5, 0)), (0.14, (-1, -1.5, 8)), (0.32, (-3, -1.5, 8)), (0.44, (-8, 0, 0)), (0.48, (1, 1.5, 0)), (0.54, (-3, 1.5, 0)), (0.68, (-1, 1.5, -10)), (0.86, (-3, 1.5, -10)), (1, (-3, -1.5, 0))],
+    "move": [(0, (1.6, 0, -0.7)), (0.14, (1.6, 0, -0.4)), (0.32, (1.6, 0, -0.7)), (0.44, (0, 0, -2)), (0.48, (-1.6, 0, 0)), (0.54, (-1.6, 0, -0.7)), (0.86, (-1.6, 0, -0.6)), (1, (1.6, 0, -0.7))],
+    "head": [(0, (0, 0, 0)), (0.12, (0, 0, 24)), (0.32, (0, 0, 24)), (0.44, (6, 0, 0)), (0.54, (0, 0, 0)), (0.66, (0, 0, -24)), (0.86, (0, 0, -24)), (1, (0, 0, 0))],
+    "gun": [(0, LOW), (0.14, (-14, 0, 12)), (0.44, LOW), (0.48, (-12, 0, 10)), (0.54, LOW), (1, LOW)], "gun_move": still(LOW_MOVE), **FEET,
+}, True, 60)
 startled = posed(0.6, {
     "torso": [(0, (-3, 0, 0)), (0.5, (4, 0, -6)), (1, (-3, 0, 0))], "move": [(0, OFF), (1, OFF)], "head": [(0, (0, 0, 0)), (0.5, (8, 0, 6)), (1, (0, 0, 0))],
     "gun": [(0, LOW), (0.5, (14, 0, 14)), (1, (-6, 0, 6))], "gun_move": [(0, LOW_MOVE), (1, (0, 1, 2))], **FEET,

@@ -38,6 +38,7 @@ pub enum Action {
     Nearer,
     Fold,
     Light,
+    Goggles,
     FirstGun,
     SecondGun,
     Inventory,
@@ -90,7 +91,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -116,6 +117,7 @@ impl Action {
         Self::Nearer,
         Self::Fold,
         Self::Light,
+        Self::Goggles,
         Self::FirstGun,
         Self::SecondGun,
         Self::Inventory,
@@ -150,6 +152,7 @@ impl Action {
             Self::Nearer => "Range down",
             Self::Fold => "Fold stock",
             Self::Light => "Light or laser",
+            Self::Goggles => "Goggles",
             Self::FirstGun => "First gun",
             Self::SecondGun => "Second gun",
             Self::Inventory => "Inventory",
@@ -184,6 +187,7 @@ impl Action {
             Self::Nearer => Bind::key(267),   // Page Down
             Self::Fold => Bind::with_control(70),
             Self::Light => Bind::key(67),      // C
+            Self::Goggles => Bind::key(78),    // N
             Self::FirstGun => Bind::key(49),   // 1
             Self::SecondGun => Bind::key(50),  // 2
             Self::Inventory => Bind::key(258), // Tab
@@ -228,9 +232,9 @@ const NONE: &str = "none";
 
 /// Where the sight was set before there was melee.
 const SIGHT_BEFORE: &str = "V";
-/// For what came later than somebody's settings, if its usual key is taken in those: N, J,
-/// K, L, M, Y, U, I, O and P. Nothing is usually on one of them.
-const SPARE: [i32; 10] = [78, 74, 75, 76, 77, 89, 85, 73, 79, 80];
+/// For what came later than somebody's settings, if its usual key is taken in those: J, K, L,
+/// M, Y, U, I, O and P. Nothing is usually on one of them.
+const SPARE: [i32; 9] = [74, 75, 76, 77, 89, 85, 73, 79, 80];
 
 impl From<Bindings> for BTreeMap<String, String> {
     fn from(bindings: Bindings) -> Self {
@@ -265,9 +269,11 @@ impl From<BTreeMap<String, String>> for Bindings {
         for action in left {
             let is_later = match action {
                 Action::Melee | Action::Sight => is_old,
-                Action::Canted | Action::Magnifier | Action::Further | Action::Nearer => {
-                    is_there && !names.contains_key(action.label())
-                }
+                Action::Canted
+                | Action::Magnifier
+                | Action::Further
+                | Action::Nearer
+                | Action::Goggles => is_there && !names.contains_key(action.label()),
                 _ => false,
             };
             let spare = SPARE.iter().filter(|_| is_later).map(|key| Bind::key(*key));
@@ -480,8 +486,8 @@ mod tests {
         assert_eq!(read(&[("Light or laser", "X")]), ["V", "N"]);
         assert_eq!(read(&[("Reload", "X"), ("Jump", "N")]), ["V", "J"]);
         // The sight, and what is on V, as somebody wanted them.
-        assert_eq!(read(&[("Set sight", "N")]), ["V", "N"]);
-        assert_eq!(read(&[("Set sight", "N"), ("Reload", "V")]), ["J", "N"]);
+        assert_eq!(read(&[("Set sight", "Y")]), ["V", "Y"]);
+        assert_eq!(read(&[("Set sight", "Y"), ("Reload", "V")]), ["J", "Y"]);
         // Whoever has melee and still wants the sight on V has it there.
         let mut own = old.clone();
         own.insert("Melee".into(), "N".into());

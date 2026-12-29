@@ -6,7 +6,7 @@ use beam::{Camera3D, Manager, Mesh3D};
 
 use super::Picture;
 use super::shader::AirShader;
-use crate::content::pack::Air;
+use crate::content::pack::{Air, Shines};
 use crate::render::view::vector;
 use crate::render::voxel::MeshArrays;
 
@@ -39,9 +39,9 @@ impl Laser {
         })
     }
 
-    pub fn show(&self, [start, end]: [Vec3; 2], light: [u8; 3], picture: &Picture) {
+    pub fn show(&self, [start, end]: [Vec3; 2], shines: &Shines, picture: &Picture) {
         self.ribbon.set_active(true);
-        self.shader.apply(light, picture);
+        self.shader.apply(shines, picture);
         self.shader.set(self.start, start);
         self.shader.set(self.end, end);
         self.shader

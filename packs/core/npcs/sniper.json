@@ -5,7 +5,7 @@
   "experience": 140,
   "faction": "hunters",
   "model": "sniper/sniper.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "hunter/sounds",
   "voxel": 0.03,
   "equipped": {
     "item": "core:huntx",
@@ -16,6 +16,7 @@
     {"item": "core:huntx_magazine", "loot": 100},
     {"item": "core:7_62", "loot": 70, "count": [5, 20]},
     {"item": "core:7_62_match", "loot": 30, "count": [5, 10]},
+    {"item": "core:7_62_tracer", "loot": 25, "count": [5, 10]},
     {"item": "core:medkit", "loot": 40},
     {"item": "core:bandage", "loot": 60},
     {"item": "core:day_pack", "loot": 20}

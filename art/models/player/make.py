@@ -26,7 +26,7 @@ def load(name):
 
 
 bandit, raider = load("bandit"), load("raider")
-THEIRS = {"bandit": (bandit.parts, list(bandit.PALETTE)), "raider": (raider.parts, list(raider.b.PALETTE))}
+THEIRS = {"bandit": (bandit.parts, list(bandit.PALETTE)[:bandit.WORN]), "raider": (raider.parts, list(raider.b.PALETTE)[:raider.WORN])}
 
 # His body once more, with colours and chances of its own.
 b = load("bandit")
@@ -181,7 +181,7 @@ parts = [
     *b.arm(-1), *b.arm(1),
     *b.leg(-1), *b.leg(1),
     *(theirs("bandit", name) for name in ("helmet", "hard_hat", "vest", "soft_vest", "padded_jacket", "backpack")),
-    *(theirs("raider", name) for name in ("combat_helmet", "heavy_helmet", "plate_carrier", "heavy_suit")),
+    *(theirs("raider", name) for name in ("combat_helmet", "heavy_helmet", "plate_carrier", "heavy_suit", "hoot_15", "hoot_31", "hoot_14", "hoot_18")),
 ]
 parts = b.with_hands(parts, "loose")
 parts.append(Part("small_vest", (-9, -5, 33), (9, 6, 49), (0, 0, 33), "torso").fill(small_vest))
@@ -202,8 +202,8 @@ def still(own, turns):
     return {**own, "tracks": tracks}
 
 
-stand = still(b.stand, [(0, (2, 0, 0)), (0.4, (0, 0, 3)), (0.6, (0, 0, 3)), (1, (2, 0, 0))])
-hold = still(raider.stand, [(0, (4, 0, 0)), (0.5, (3, 0, 4)), (1, (4, 0, 0))])
+stand = still(b.at_ease, [(0, (2, 0, 0)), (0.4, (0, 0, 3)), (0.6, (0, 0, 3)), (1, (2, 0, 0))])
+hold = still(raider.at_ease, [(0, (4, 0, 0)), (0.5, (3, 0, 4)), (1, (4, 0, 0))])
 
 # As others see them in a raid.
 moves = importlib.import_module("moves").clips(b, raider)

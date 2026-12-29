@@ -126,7 +126,7 @@ impl Enemy {
                     && self.stalk.bullet.is_none()
                 {
                     let fired = self.fired + 1;
-                    self.fire(stalks, whom, rng, events);
+                    self.fire(stalks, around.level, whom, rng, events);
                     self.fired = fired;
                     if fired >= attack.shots || self.stalk.left == 0 {
                         self.become_(Mood::Recovering);

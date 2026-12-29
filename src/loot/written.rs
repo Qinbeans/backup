@@ -1,6 +1,6 @@
 //! Things and places as they are sent.
 
-use backup_sim::stash::{Grid, Id, Item, Packed, Place, Slot};
+use backup_sim::stash::{Grid, Id, Item, Layers, Packed, Place, Slot};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::content::appearance::Appearance;
@@ -75,6 +75,10 @@ pub struct There {
     pub id: Id,
     kind: String,
     count: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    layers: Layers,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chamber: Option<String>,
     dials: [u8; 3],
     #[serde(with = "place")]
     place: Place,
@@ -87,6 +91,8 @@ impl There {
             id,
             kind: item.kind.clone(),
             count: item.count,
+            layers: item.layers.clone(),
+            chamber: item.chamber.clone(),
             dials: item.dials,
             place: *place,
         }
@@ -96,6 +102,8 @@ impl There {
         let item = Item {
             kind: self.kind.clone(),
             count: self.count,
+            layers: self.layers.clone(),
+            chamber: self.chamber.clone(),
             dials: self.dials,
         };
         let place = self.place;

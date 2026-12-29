@@ -149,6 +149,8 @@ pub struct Weapons {
     pub aiming: bool,
     /// Torches and lasers are switched on, on whichever gun they are.
     pub light: bool,
+    /// What is worn before the eyes is down.
+    pub goggles: bool,
     fire: Press,
     mode: Press,
     reload: Press,
@@ -242,6 +244,7 @@ impl Weapons {
             wheel: _,
             aiming: _,
             light: _,
+            goggles: _,
             out: _,
         } = self;
         [
@@ -292,6 +295,7 @@ impl Keys {
             jump: self.jump,
             aiming: weapons.aiming,
             light: weapons.light,
+            goggles: weapons.goggles,
             fire: weapons.fire.is_on(),
             mode: weapons.mode.is_on(),
             reload: weapons.reload.is_on(),

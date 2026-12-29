@@ -5,7 +5,7 @@
   "experience": 100,
   "faction": "solenya",
   "model": "solenya/solenya.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "raider/sounds",
   "voxel": 0.03,
   "tint": [1.0, 1.0, 1.0],
   "wears": [
@@ -15,9 +15,9 @@
   "equipped": {"item": "core:k74", "loot": 60},
   "inventory": [
     {"item": "core:5_45x39", "loot": 70, "count": [10, 30]},
-    {"item": "core:k74_magazine", "loot": 100},
-    {"item": "core:k74_magazine", "loot": 60},
-    {"item": "core:k74_magazine", "loot": 25},
+    {"item": "core:k74_magazine", "pattern": ["core:5_45x39", "core:5_45x39", "core:5_45x39_tracer"], "loot": 100},
+    {"item": "core:k74_magazine", "pattern": ["core:5_45x39", "core:5_45x39", "core:5_45x39_tracer"], "loot": 60},
+    {"item": "core:k74_magazine", "pattern": ["core:5_45x39", "core:5_45x39", "core:5_45x39_tracer"], "loot": 25},
     {"item": "core:bandage", "loot": 60},
     {"item": "core:medkit", "loot": 25},
     {"item": "core:nuts_and_bolts", "loot": 30}

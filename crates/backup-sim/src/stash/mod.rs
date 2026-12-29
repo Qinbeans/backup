@@ -10,6 +10,7 @@ mod fitting;
 mod folding;
 mod hosts;
 mod lengths;
+mod mixing;
 mod packing;
 mod parting;
 mod place;
@@ -22,6 +23,7 @@ mod trade;
 
 pub use catalogue::{Catalogue, Item, Kind, Mount, Rounds, Size};
 pub use crafting::{Gives, Recipe, Unmade};
+pub use mixing::{Layers, put_on};
 pub use packing::{Id, Packed, Refusal, Stash};
 pub use parting::lies_there;
 pub use place::{Grid, Place, Slot, Worn};

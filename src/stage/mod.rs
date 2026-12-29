@@ -16,6 +16,7 @@ use crate::content::pack::Air;
 use crate::menus::screens::Setting;
 use crate::online::Online;
 use crate::render::shaders::{Look, ScreenShader, WorldShader};
+use crate::render::vision::Vision;
 use crate::render::window;
 use crate::storage::character::Sheet;
 use crate::storage::settings::Store;
@@ -39,6 +40,7 @@ pub struct Stage {
     frames: Rc<RefCell<Frames>>,
     /// What the scene that is shown now is seen through.
     air: Rc<Cell<Air>>,
+    vision: Rc<Cell<Vision>>,
     music: Rc<RefCell<Music>>,
     /// To hear how loud sound effects are while that is changed, and how long not to yet.
     test: Rc<(Bank, Cell<f32>)>,
@@ -76,6 +78,7 @@ impl Stage {
             sheet: Rc::new(RefCell::new(sheet)),
             frames: Rc::new(RefCell::new(frames)),
             air: Rc::default(),
+            vision: Rc::default(),
             pack: Rc::default(),
             online: Online::default(),
             failure: Rc::default(),
@@ -104,13 +107,22 @@ impl Stage {
     pub fn set_air(&self, air: Air) {
         self.air.set(air);
         // Where nothing is drawn, the fog is complete.
-        let [r, g, b] = air.fog.color;
+        let [r, g, b] = self.vision.get().furthest(&air);
         self.manager.set_background_color(Color::rgb(r, g, b));
     }
 
     /// How everything is drawn now.
     pub fn look(&self) -> Look {
-        self.settings().look(&self.air.get())
+        self.vision
+            .get()
+            .look(self.settings().look(&self.air.get()))
+    }
+
+    /// Everything is seen through this from now on. `time` is in seconds.
+    pub fn see(&self, vision: Vision, time: f32) {
+        self.vision.set(vision);
+        self.shader.see(&vision, time);
+        self.screen.see(&vision);
     }
 
     pub fn store(&self) -> RefMut<'_, Store> {

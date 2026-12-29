@@ -23,12 +23,16 @@ pub enum Deed {
         #[serde(with = "written::place")]
         place: Place,
     },
-    /// At most so many of these loose rounds onto others, or into a magazine.
+    /// At most so many of these loose rounds onto others, or on top of what is in a magazine or a tube.
     Fill { from: Id, to: Id, most: u16 },
     /// The same with any loose ones of a kind.
     Load { kind: String, to: Id, most: u16 },
-    /// At most so many rounds out of a magazine.
+    /// At most so many rounds out of a magazine or a tube.
     Unload { id: Id, most: u16 },
+    /// One loose round of a kind into the chamber of a gun.
+    Chamber { kind: String, gun: Id },
+    /// Take the round out that is ready to fire in a gun.
+    Clear(Id),
     /// Wherever there is room on the other side.
     Across(Id),
     /// Into the backpack or a pocket, though it could be worn.
@@ -70,6 +74,8 @@ impl Deed {
             } => [Some(*one), Some(*other)],
             Self::Load { to: id, .. }
             | Self::Unload { id, .. }
+            | Self::Chamber { gun: id, .. }
+            | Self::Clear(id)
             | Self::Across(id)
             | Self::Pack(id)
             | Self::Flip(id)
@@ -115,6 +121,11 @@ impl Deed {
                 Ok(())
             }
             Self::Unload { id, most } => stash.empty(*id, *most, catalogue).map(|_| ()),
+            Self::Chamber { kind, gun } => {
+                let from = stash.next_for(*gun, kind, unknown);
+                stash.chamber(from.ok_or(Refusal::Unknown)?, *gun, catalogue)
+            }
+            Self::Clear(gun) => stash.clear(*gun, catalogue),
             Self::Across(id) => stash.quick_move(*id, catalogue),
             Self::Pack(id) => stash.stow(*id, catalogue),
             Self::Flip(id) => stash.flip(*id, catalogue),

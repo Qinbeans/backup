@@ -5,7 +5,7 @@
   "experience": 250,
   "faction": "raiders",
   "model": "elite_raider/elite_raider.rig.json",
-  "sounds": "bandit/sounds",
+  "sounds": "raider/sounds",
   "voxel": 0.03,
   "wears": [
     {"item": "core:heavy_helmet", "part": "heavy_helmet", "left": 90, "loot": 25},

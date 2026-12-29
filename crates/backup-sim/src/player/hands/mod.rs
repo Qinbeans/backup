@@ -3,6 +3,7 @@
 
 mod handling;
 mod magazines;
+mod mixed;
 #[cfg(test)]
 pub(super) mod range;
 mod ranging;
@@ -20,6 +21,7 @@ use striking::Strength;
 
 pub use handling::{Doing, SETTLES, Stage};
 pub use magazines::{Fullness, Magazine, Magazines};
+pub use mixed::{MOST, Mixed};
 pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
 pub use weapon::{
@@ -33,7 +35,7 @@ const OUT: u16 = 27_720;
 const LOWERS: u16 = 15;
 
 /// How many kinds of loose shells there can be.
-pub const KINDS: usize = 32;
+pub const KINDS: usize = 48;
 
 /// What is in a weapon when a raid begins.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,10 +45,12 @@ pub enum Begins {
     Full,
     /// This magazine, or none.
     With(Option<Magazine>),
+    /// The same, with one round of this kind more that is ready to fire.
+    Ready(Option<Magazine>, u8),
 }
 
 /// What somebody takes into a raid.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Loadout {
     pub weapons: [Option<Weapon>; 2],
     /// What is in them.
@@ -68,6 +72,22 @@ pub struct Loadout {
     pub grams: u32,
 }
 
+impl Default for Loadout {
+    fn default() -> Self {
+        Self {
+            weapons: Default::default(),
+            begins: Default::default(),
+            dials: Default::default(),
+            magazines: Default::default(),
+            shells: [0; KINDS],
+            armour: Default::default(),
+            plates: Default::default(),
+            stats: Default::default(),
+            grams: 0,
+        }
+    }
+}
+
 /// The most shells that a tube can hold.
 pub const TUBE: usize = 8;
 
@@ -84,9 +104,9 @@ pub struct Loaded {
     pub round: u8,
     /// The kind that was put in last.
     pub(super) last: u8,
-    /// The shells in a tube that are of another kind than it began with, by their places: the
-    /// kind and one more, or nothing.
-    pub(super) under: [u8; TUBE],
+    /// The round that was ready to fire was taken out on purpose, and the next one does not follow
+    /// before the gun is to fire or to be loaded.
+    pub(super) cleared: bool,
     /// How many positions its selector was turned on from where it begins.
     turned: u8,
     /// The same for how its sight is set.
@@ -223,6 +243,7 @@ impl Hands {
             let loaded = match begins[place] {
                 Begins::Full => Loaded::with(weapon.magazine),
                 Begins::With(magazine) => Loaded::of(&weapon, magazine),
+                Begins::Ready(magazine, round) => Loaded::left(&weapon, magazine, Some(round)),
             };
             loaded.dialled(dials[place], &weapon)
         };
@@ -480,27 +501,32 @@ impl Hands {
         shot
     }
 
-    /// From now on this is carried to load guns with, and these magazines are in the weapons
-    /// that take any. What is in the hands just then stays.
+    /// From now on this is carried to load guns with, and these magazines and tubes are in the weapons,
+    /// with the kinds of rounds that are ready to fire. What is in the hands just then stays.
     pub(crate) fn restock(
         &mut self,
         magazines: impl IntoIterator<Item = Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     ) {
         self.magazines.restock(magazines, self.doing.is_some());
         self.shells = shells;
-        for (place, magazine) in (0u8..).zip(inside) {
-            let takes_any = self
-                .weapon(place)
-                .is_some_and(|weapon| matches!(weapon.loading, Loading::Magazines { .. }));
+        for (place, (magazine, chamber)) in (0u8..).zip(inside.into_iter().zip(chambers)) {
+            let Some(weapon) = self.weapon(place) else {
+                continue;
+            };
             let loaded = &mut self.loaded[usize::from(place)];
-            let now = loaded.holding(magazine);
-            if !takes_any || *loaded == now {
+            // A tube is a part of its gun, and never gone.
+            let is_tube = matches!(weapon.loading, Loading::Shells { .. });
+            let magazine = magazine.or(loaded.magazine.filter(|_| is_tube));
+            let now = loaded.reloaded(magazine, chamber);
+            if *loaded == now {
                 continue;
             }
             *loaded = now;
-            if place == self.out && self.doing.is_some_and(|doing| doing.stage.loads()) {
+            let begun = self.doing.map(|doing| doing.stage);
+            if place == self.out && begun.is_some_and(|stage| stage != Stage::Strike) {
                 // It is not the gun any more that this was begun with.
                 self.break_off();
             }
@@ -613,21 +639,23 @@ impl Hands {
         let loaded = loaded.iter().zip(ranged).flat_map(|(loaded, ranged)| {
             let is = [loaded.chambered, loaded.spent].map(u32::from);
             let magazine = loaded.magazine.map_or(0, Magazine::number);
+            let mixed = loaded
+                .magazine
+                .map_or(0, |magazine| magazine.mixed.number());
             let burden = loaded.magazine.map_or(0, Magazine::burden);
-            let [a, b, c, d, e, f, g, h] = loaded.under;
             [
                 is[0],
                 is[1],
                 u32::from(loaded.turned)
                     | u32::from(loaded.flipped) << 8
-                    | u32::from(loaded.aside) << 9,
+                    | u32::from(loaded.aside) << 9
+                    | u32::from(loaded.cleared) << 10,
                 u32::from(loaded.set) | u32::from(*ranged) << 8,
                 magazine,
+                mixed,
                 burden,
                 u32::from(loaded.round),
                 u32::from(loaded.last),
-                u32::from_le_bytes([a, b, c, d]),
-                u32::from_le_bytes([e, f, g, h]),
             ]
         });
         let doing = doing.map_or([0; 2], |d| [d.stage as u32 + 1, u32::from(d.done)]);
@@ -675,7 +703,7 @@ fn loaded_first(mut weapon: Weapon, magazines: &Magazines, shells: &[u16; KINDS]
     weapon
 }
 
-wire!(struct Loaded { chambered, spent, magazine, round, last, under, turned, set, flipped, aside });
+wire!(struct Loaded { chambered, spent, magazine, round, last, cleared, turned, set, flipped, aside });
 wire!(struct Pressed { fire, aiming, mode, look_over, count, chamber, adjust, canted, magnifier, fold, strike });
 wire!(struct Hands { weapons, loaded, magazines, shells, ranged, out, raised, lowered, crowded, returning, aimed, lit, doing, before, waiting, tapped, wound_up, strength, is_weak, takes, canted, crossing, swinging, turning, burst, pushed, held, settling, cooling, recovering, shots });
 
@@ -796,9 +824,10 @@ mod tests {
         }
         assert!(hands.doing().is_some());
         // The same as before changes nothing.
-        hands.restock([spare], [0; KINDS], [None; 2]);
+        let ready = [0, 1].map(|place| hands.loaded(place)?.ready());
+        hands.restock([spare], [0; KINDS], [None; 2], ready);
         assert!(hands.doing().is_some());
-        hands.restock([], [0; KINDS], [Some(spare), None]);
+        hands.restock([], [0; KINDS], [Some(spare), None], ready);
         assert!(hands.doing().is_none());
         let loaded = hands.loaded(0).unwrap();
         assert_eq!(loaded.magazine.map(|m| (m.rounds, m.id)), Some((2, None)));

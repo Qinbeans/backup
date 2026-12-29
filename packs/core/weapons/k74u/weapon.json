@@ -31,7 +31,7 @@
     "grip": ["core:k74_grip"],
     "trigger": ["core:k47_trigger"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
+    "right": ["core:lazer_box", "core:peck_15"],
     "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {

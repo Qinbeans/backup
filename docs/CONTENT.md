@@ -8,7 +8,7 @@ same system with what it taught us. The format below is a proposal.
 flowchart LR
   core["packs/core<br/>the game's own"] --> load
   mod["Another pack<br/>depends on core"] --> load
-  load["Load in dependency order<br/>resolve extends, check everything"] --> reg["Registry<br/>core:g9, core:crawler"]
+  load["Load in dependency order<br/>resolve extends, check everything"] --> reg["Registry<br/>core:g9, core:ugv_saw"]
   reg -- "numbers and rules" --> sim["backup-sim"]
   reg -- "models, clips, sounds" --> game["Game only"]
   load -- "hash of the rules" --> net["Must match to play together"]
@@ -21,7 +21,7 @@ flowchart LR
 | `weapon` | Size of magazine, calibre, fire rate, recoil, reload stages, points for sights |
 | `ammo`, `magazine` | Damage, penetration, speed, pellets, how many go on a tile, what fits what |
 | `item` | Medicine, armour, backpacks, secured containers, loot: size in tiles, the grid inside if it holds things, weight, price, effect |
-| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it |
+| `item` with the tag `attachment` | A part for a gun: which places it fits, places it adds, what it cannot be used with, what it changes, its model. Looks, such as paint, are a kind that changes no numbers. One that can be switched on says so in `shines`: `as` a `torch` or a `laser`, its colour, and how much further off enemies see it. One that is `infrared` is only seen with night vision |
 | `npc` | What it wears, holds and carries, each with its chance to be looted; health by limb, senses, movement, attacks with their wind-up, and `experience`, what killing one teaches |
 | `raid` | Its waves: who comes, how many, how fast and for how long; how long the way out is open; and the flood at the end |
 | `container` | What can be in a car or something else that stands around in a level, and how likely |
@@ -137,7 +137,8 @@ An npc's body and how it moves:
 | --- | --- |
 | `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
 | `health` | How much each limb takes: `head`, `torso`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. All six have to be there. Left is the body's own left. A file from before 0.5 with `arms` or `legs` is refused |
-| `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most |
+| `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most. Feet that are parts of their own, `foot_left` and `foot_right`, go with the shins and are no boxes |
+| `machine` | `true` for one: sparks, scrap and smoke instead of blood, and no breath. Its model has the part `hull`, three pictures of each track, `track_left_0` to `track_left_2` and the same on the right, of which the first belongs to a limb, and the points `lamp` and `smoke` |
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
@@ -390,8 +391,27 @@ it is fired or pumped, and any other throws brass.
 ### Rounds
 
 One folder in `ammo` for each kind. A gun with magazines takes every kind of its `calibre`, a
-shotgun those that its `tube` names, and there is room for four kinds. A magazine names the
-`calibres` of the rounds that go into it, one kind at a time.
+shotgun those that its `tube` names, and there is room for five kinds. A magazine names the
+`calibres` of the rounds that go into it. It takes any mix of them, 60 at most.
+
+A round is a tracer with `"tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}`: from where to where one sees it
+fly, in metres, and in which colour. To give a calibre its tracers, add the round, one line for the loose ones and one for each
+kind of magazine in `src/content/placeholders/tracers.rs`, and those magazines to what feeds the guns.
+
+What an enemy fires is what is in its gun. Its magazine can have a `pattern` in the enemy's `inventory`:
+
+```json
+{"item": "core:stanag_magazine", "loot": 100, "pattern": ["core:5_56", "core:5_56", "core:5_56_tracer"]}
+```
+
+These are loose rounds by their full ids, at most 6, from the bottom of the magazine up and over again. The last
+one in is fired first. A gun with a tube has the `pattern` in `equipped`. Of the magazines that fit the gun, the first
+in the file is the one in it, and others of the same `item` are loaded alike. Each shot is one of these rounds:
+its line and the colour of that if it is a tracer, how fast it flies, its `penetration`, unless `attack` says one for all
+of them, and its damage. `damage` in `attack` is that of the gun's usual round, and another does more or less in
+proportion. For one kind only, name that one. **Without a `pattern` every shot is the usual round of the gun**, whatever
+the magazine is. On the body one finds what is left, in the same order. How loud a shot is still goes by the
+usual round.
 
 ```json
 {
@@ -542,6 +562,7 @@ An attachment with a `dot` is a sight that one looks through:
   from 0 to 1.
 - `zoom`, such as `[1, 3, 6]`, makes it a scope: the key and the wheel go through the zooms, which get closer
   one by one, `sets` has one entry, and `moa` counts at the last zoom. Its details say how far it zooms.
+- `"thermal": true` makes it show how warm things are, instead of light.
 - `ranges_to_m`, such as `400`, lets a scope be set for distances from 50 m up to that one, in steps of 50 m.
   Without it, it stays at 50 m.
 - A scope goes on a mount, not on the gun: the gun has the places `sight` and `scope`, and the mount brings the
@@ -714,6 +735,14 @@ covers both of them, and has one amount that hits on either wear. Its `level` is
 `II`, `IIIA`, `III`, `III+` or `IV`. `lasts` is how many points it has, and a hit that would do 60 damage
 takes 6 of them. See [GAME.md](GAME.md), "Rounds and armour", for how that meets `penetration`.
 
+Goggles are an item with `night`, whose `phosphor` is the colour of their picture, and `tubes` how many they have: 1, 2 or 4. They go to the place `goggles` of a helmet, which
+lists those that it takes as below. On a person they are a part of the model with the name of the item, and it turns about its joint when they
+are flipped up.
+
+```json
+"night": {"phosphor": [70, 255, 96], "tubes": 2}
+```
+
 What carries plates has the `places` `front` and `back`, with the plates that go there, and in
 `comes_with` those that are in it when it is new:
 
@@ -813,9 +842,10 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   are in the pack's own `sounds`, and every `.ogg`
   in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
   `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
-  ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well. A welder
-  has `light`, `roar`, `burn` and `weak` for its fire and its bottle, one that charges `brace` and `crash`, and one with
-  a gun in its model `spin_up` and `fire`. The core pack's are made by `art/sounds/source/make.py`.
+  ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well, and
+  `gear`, which is heard with every step: what hangs on it. A welder has `light`, `roar`, `burn` and `weak` for
+  its fire and its bottle, one that charges `brace` and `crash`, and one with a gun in its model `spin_up` and
+  `fire`. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 
 **JSON rather than YAML:** Dungeon and Friends and VoxEd already use it, and a schema for

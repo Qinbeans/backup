@@ -33,9 +33,9 @@
     {
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl_b", "core:raider_d", "core:raider_e"], "count": 2},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl_b", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
       "together": 4, "every_s": 12, "kills": 10, "most": 8
@@ -43,18 +43,18 @@
     {
       "groups": [
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 10},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 4}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl_b", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 4}
       ],
       "together": 5, "every_s": 11, "kills": 12, "most": 9
     },
     {
       "groups": [
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl_b", "core:raider_d", "core:raider_e"], "count": 2},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
-        {"of": ["core:crawler"], "count": 4},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl_b", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
-        {"of": ["core:crawler"], "count": 3}
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3}
       ],
       "together": 5, "every_s": 10, "kills": 14, "most": 9
     },
@@ -62,10 +62,10 @@
       "groups": [
         {"of": ["core:breaker_b"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 4},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3}
       ],
       "together": 6, "every_s": 9, "kills": 16, "most": 10
     },
@@ -73,7 +73,7 @@
       "groups": [
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 10},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 7},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 7},
         {"of": ["core:hunter", "core:hunter_quiet"], "count": 2}
       ],
       "together": 7, "every_s": 8, "kills": 18, "most": 11
@@ -81,21 +81,21 @@
     {
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:crawler"], "count": 5},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 5},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 3},
-        {"of": ["core:crawler"], "count": 4}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4}
       ],
       "together": 8, "every_s": 7, "kills": 20, "most": 12
     },
     {
       "groups": [
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 7},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 7},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 9},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:hunter", "core:hunter_quiet"], "count": 2}
       ],
@@ -104,12 +104,12 @@
     {
       "groups": [
         {"of": ["core:gunner_b"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 5},
-        {"of": ["core:crawler"], "count": 7},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 5},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast", "core:ugv_ram"], "count": 7},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:breaker_b"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 5}
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 5}
       ],
       "together": 10, "every_s": 4, "kills": 25, "most": 14
     }

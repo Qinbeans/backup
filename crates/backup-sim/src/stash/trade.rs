@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Catalogue, Grid, Id, Item, Packed, Place, Rounds, Stash};
+use super::{Catalogue, Grid, Id, Item, Kind, Packed, Place, Rounds, Stash};
 
 /// Why nothing was bought or sold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,19 +41,18 @@ impl Catalogue {
             u32::try_from(all).unwrap_or(u32::MAX)
         };
         match &kind.rounds {
-            None => match kind.lasts {
-                // What is used up is worth nothing.
-                Some(lasts) => share(kind.price, item.count, lasts),
-                None => kind.price,
-            },
             Some(Rounds::Loose { most }) => share(kind.price, item.count, *most),
-            Some(Rounds::Magazine { of, .. }) => {
-                let loose = self.kind(&self.new_item(of));
-                let rounds = loose.map_or(0, |loose| {
+            None if kind.lasts.is_some() => {
+                // What is used up is worth nothing.
+                share(kind.price, item.count, kind.lasts.unwrap_or(1))
+            }
+            _ => {
+                let worth = |(loose, count): (&Kind, u16)| {
                     let most = loose.rounds.as_ref().map_or(1, Rounds::most);
-                    share(loose.price, item.count, most)
-                });
-                kind.price.saturating_add(rounds)
+                    share(loose.price, count, most)
+                };
+                let inside = self.loose_in(item).map(worth);
+                inside.fold(kind.price, u32::saturating_add)
             }
         }
     }
@@ -85,7 +84,7 @@ impl Stash {
             }
             let fitted = self.fitted(id);
             let mut on: Vec<_> = fitted
-                .map(|(at, _, p)| (at, p.item.kind.as_str(), p.item.count))
+                .map(|(at, _, p)| (at, p.item.kind.as_str(), p.item.count, &p.item.layers))
                 .collect();
             on.sort_unstable();
             // Empty, it is the same magazine whatever was in it.
@@ -96,7 +95,8 @@ impl Stash {
             };
             // A bag with things in it is like no other.
             let full = self.holds_any(id).then_some(id);
-            let same = all.entry((kind.as_str(), item.count, on, full));
+            let of = (kind.as_str(), item.count, &item.layers, &item.chamber, on);
+            let same = all.entry((of, full));
             same.or_insert((id, 0)).1 += 1;
         }
         all.into_values().collect()

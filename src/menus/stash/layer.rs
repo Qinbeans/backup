@@ -1,6 +1,6 @@
 //! Tiles with what lies on them: boxes, and over those pictures, and over those numbers.
 
-use backup_sim::stash::{Grid, Id, Packed, Place};
+use backup_sim::stash::{Grid, Id, Item, Packed, Place};
 use beam::Color;
 
 use super::digits;
@@ -18,6 +18,9 @@ pub const GRID: Color = Color::rgb(52, 64, 54);
 pub const WORDS: Color = Color::rgb(104, 118, 98);
 pub const LIGHT: Color = Color::rgb(232, 232, 212);
 pub const REFUSED: Color = Color::rgb(178, 40, 28);
+
+/// No more kinds of rounds than this are shown on a tile, one under the other.
+const STRIPES: usize = 5;
 
 /// Around the number on a magazine.
 const SHADE: Color = Color::new(0, 0, 0, 90);
@@ -94,7 +97,7 @@ impl Layer {
             let color = looks.color.map(|c| c / 3);
             let color = if count > 0 { color } else { METAL };
             thing(&mut self.boxes, area, "", color);
-            let is_magazine = work::is_magazine(id, &locker.stash, &locker.catalogue);
+            let is_magazine = work::can_be_filled(id, &locker.stash, &locker.catalogue);
             if !away {
                 // A magazine on one tile takes no other tile when it is turned, and is easier to
                 // tell upright.
@@ -107,12 +110,16 @@ impl Layer {
             } else {
                 self.write_count(area, count, (count, most), away);
             }
+            self.write_mix(area, locker, &packed.item);
         } else if !away && self.pictures.show(id, whole, turned, 1.0, width) {
             thing(&mut self.boxes, area, "", behind(locker, id));
         } else {
             let part = if away { 3 } else { 1 };
             let color = looks.color.map(|c| c / part);
             thing(&mut self.boxes, area, label(looks, area), color);
+        }
+        if locker.catalogue.has_tube(&packed.item) {
+            self.write_mix(area, locker, &packed.item);
         }
         if let Some((_, item)) = locker
             .stash
@@ -170,6 +177,26 @@ impl Layer {
         let wide = gone.wide * f32::from(count) / f32::from(most);
         self.numbers.fill(gone, REFUSED);
         self.numbers.fill(Area { wide, ..gone }, LIGHT);
+    }
+
+    /// The colours of the rounds in something, the next one on top, if they are not all the same.
+    fn write_mix(&mut self, area: Area, locker: &Locker, item: &Item) {
+        let layers = locker.catalogue.layers(item);
+        let first = layers.first().map(|(kind, _)| kind);
+        if layers.iter().all(|(kind, _)| Some(kind) == first) {
+            return;
+        }
+        let inside = grown(area, -1.0);
+        for (row, (kind, _)) in layers.iter().rev().take(STRIPES).enumerate() {
+            let stripe = Area {
+                y: inside.y + row as f32 * 2.0,
+                wide: 3.0,
+                high: 2.0,
+                ..inside
+            };
+            let [r, g, b] = looks(kind).color;
+            self.numbers.fill(stripe, Color::rgb(r, g, b));
+        }
     }
 
     /// How many there are, at the foot of a thing, and under it how much of all that is gone.

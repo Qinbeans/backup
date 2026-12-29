@@ -135,7 +135,15 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             from: From::There(id),
             why: None,
         });
-        // Whatever is done with rounds belongs to where they are.
+    }
+    // Whatever is done with rounds belongs to where they are: in what is there, and in the chamber
+    // and the tube, which are a part of the gun.
+    let there = stash.fitted(gun).find(|(place, ..)| *place == at);
+    let mounts = stash.get(gun).and_then(|packed| all.kind(&packed.item));
+    let mount = mounts.and_then(|kind| kind.mounts.get(usize::from(at)));
+    let is_of_gun = mount.is_some_and(|mount| ["barrel", "magazine"].contains(&&*mount.name));
+    let about = there.map(|(_, id, _)| id).into_iter();
+    for id in about.chain(is_of_gun.then_some(gun)) {
         let context = Context::new(id, (0.0, 0.0), 0.0, stash, all, fixed, in_raid);
         let choices = context.into_iter().flat_map(|context| context.choices);
         for (choice, name) in choices.filter(|(choice, _)| choice.is_about_rounds()) {

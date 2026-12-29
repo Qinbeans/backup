@@ -1,5 +1,5 @@
 {
-  "_": "A boss. See bandit_a.json, crawler.json and welder.json for the rest. charges: how he runs somebody down, from as near and as far away as from and to. He braces for wind_up_ms before that, can hardly turn, and is dazed if a wall ends it.",
+  "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. charges: how he runs somebody down, from as near and as far away as from and to. He braces for wind_up_ms before that, can hardly turn, and is dazed if a wall ends it.",
   "id": "breaker_b",
   "name": "Breaker",
   "experience": 350,
@@ -35,7 +35,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["muzzle", "hammer"],
+  "shown": ["hammer"],
   "guards": {
     "plate": {"level": "III", "stops": 70}
   },
