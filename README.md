@@ -85,7 +85,9 @@ sight, unless you had put something else there: what you chose stays where it is
 
 The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that:
 60, 120, 144, 165, 240 or none. **Screen**, beside it, is the screen the game is on. Automatic is the one
-your mouse is on when it starts, and on Windows the primary one.
+your mouse is on when it starts, and on Windows the primary one. **Compass**, there too, is the strip at the top
+of a raid with your heading in degrees: north is 0, east is 90. **Compass panel** is how solid the dark panel
+behind it is, down to none at all.
 
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
 through the portal, and all of it already helps in the raid you find it in, as soon as you stop

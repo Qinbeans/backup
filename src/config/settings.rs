@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::bindings::Bindings;
 use crate::content::maps;
 use crate::content::pack::Air;
+use crate::raid::compass;
 use crate::render::shaders::Look;
 
 /// What the player can change.
@@ -20,6 +21,10 @@ pub struct Settings {
     pub screen: u8,
     /// Whether a corner tells how many pictures there are in a second.
     pub show_fps: bool,
+    /// Whether the top of the picture tells which way one looks in a raid.
+    pub show_compass: bool,
+    /// How solid the dark panel behind that is, from 0 to 1.
+    pub compass_panel: f32,
     /// The most pictures in a second. 0 is no limit.
     pub frame_limit: u32,
     /// The grid vertices jump on, in pixels of the small picture. 0 is off.
@@ -58,6 +63,8 @@ impl Default for Settings {
             borderless: true,
             screen: 0,
             show_fps: false,
+            show_compass: true,
+            compass_panel: compass::PANEL,
             frame_limit: 240,
             wobble: 1.0,
             swim: 1.0,
@@ -86,6 +93,8 @@ impl Settings {
             borderless: self.borderless,
             screen: self.screen,
             show_fps: self.show_fps,
+            show_compass: self.show_compass,
+            compass_panel: self.compass_panel.clamp(0.0, 1.0),
             frame_limit: match self.frame_limit {
                 0 => 0,
                 limit => limit.clamp(30, 1000),

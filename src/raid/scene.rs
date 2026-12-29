@@ -22,6 +22,7 @@ use beam::{Camera3D, Manager, Scene, SceneBehavior};
 use uuid::Uuid;
 
 use super::clock::Clock;
+use super::compass::Compass;
 use super::effects::Effects;
 use super::figure::{Figure, Spot};
 use super::friends::Acting;
@@ -516,6 +517,8 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             red: None,
             figure: Figure::new(),
             body_boxes: None,
+            compass: Compass::default(),
+            compass_boxes: None,
             earned: Earned::default(),
             brought: things
                 .as_ref()
@@ -629,6 +632,8 @@ struct Playing {
     /// How one's own body is.
     figure: Figure,
     body_boxes: Option<Boxes>,
+    compass: Compass,
+    compass_boxes: Option<Boxes>,
     /// What this raid has taught the player so far.
     earned: Earned,
     /// How many of each kind of thing they came with.
@@ -1818,6 +1823,12 @@ impl Playing {
                 self.figure.show(&now.health, spot, boxes);
             }
         }
+        if let Some(boxes) = &mut self.compass_boxes {
+            // Where they want to look: their breath would only make the number restless.
+            let is_seen = settings.show_compass && !is_open && !is_over;
+            let yaw = is_seen.then_some(self.aim.yaw);
+            self.compass.show(yaw, settings.compass_panel, boxes, width);
+        }
         if let Some(writing) = &mut self.writing {
             writing.fps(self.stage.fps(), width);
             writing.range(range, width);
@@ -1904,6 +1915,7 @@ impl SceneBehavior for Playing {
         self.rim = Some(Boxes::new(scene, scope::BOXES));
         self.red = Some(Boxes::new(scene, 16));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
+        self.compass_boxes = Some(Boxes::new(scene, Compass::MOST));
         if let Some(Err(error)) = self.search.as_mut().map(|s| s.init(scene, &self.stage)) {
             self.stage.fail(error);
         }
