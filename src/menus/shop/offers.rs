@@ -105,7 +105,8 @@ pub fn short(name: &str) -> String {
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
-        let is_long = magazine.len() > 5;
+        let magazine = magazine.replace("-round", "");
+        let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
         return format!("{magazine}{mag}, {round}");
     }

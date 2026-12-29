@@ -201,6 +201,9 @@ the waves are not larger, and that a dead friend can be searched. The rest is a 
 
 **How a party goes there and comes back** (a proposal, `src/online/live` and `src/menus/together.rs`):
 
+- **Play is the way in**, alone and with others, decided. In a party, the lounge says who comes and who is ready, and its Ready is the one
+  of the party, as in the messages. Whoever leads chooses the map by going to its lounge, and that of the others follows.
+  To go alone, one leaves the party. One in which nobody else is yet does not count.
 - **It begins by itself** for everybody once all are ready, wherever they are in the menus, with what they wear and have packed. Who has
   loaded sees for whom they are waiting, and Escape stays at home. All have 30 seconds to come, or nobody goes, and
   then 45 seconds to load. After that the others begin, and whoever is late comes into it when they have loaded.
@@ -740,8 +743,8 @@ looked at from another.
 - **Snipers** (7 of them) stand on the heights with a HUNTX and its large scope. They need a while to notice somebody: longer from far away, much longer if
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
-  has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one sees
-  its streak and hears where it came from. A bullet takes a while: whoever changes direction is not where it goes. After
+  has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one hears
+  where it came from. Shots are not seen on their way, decided: only tracers will be. A bullet takes a while: whoever changes direction is not where it goes. After
   about three shots, or as soon as they are hit, they go to another height.
 - **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
   than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly

@@ -6,7 +6,7 @@
   "description": "A shotgun fed by a magazine, as fast as you can pull the trigger. It fights back.",
   "price": 1650,
   "model": "saba.rig.json",
-  "magazines": ["core:saba_magazine"],
+  "magazines": ["core:saba_magazine", "core:saba_5_round_magazine", "core:saba_10_round_magazine", "core:saba_drum_magazine"],
   "muzzle": {"round": "core:00_buck", "speed": 400},
   "selector": ["safe", "semi"],
   "fire": {"rounds_per_minute": 260},

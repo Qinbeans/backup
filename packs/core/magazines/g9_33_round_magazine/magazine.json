@@ -1,0 +1,11 @@
+{
+  "id": "g9_33_round_magazine",
+  "name": "G9 33-round magazine",
+  "description": "Thirty-three rounds in a stick that is longer than the pistol is high. Fits no holster and no pocket.",
+  "tags": ["magazine"],
+  "price": 170,
+  "calibres": ["core:9mm"],
+  "holds": 33,
+  "part_of": "core:g9",
+  "changes": {"magazine_ms": 1.2, "raise_ms": 1.1}
+}

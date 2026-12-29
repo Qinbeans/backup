@@ -7,7 +7,7 @@
   "tags": ["submachine_gun", "gun"],
   "model": "smg9.rig.json",
   "calibre": "core:9mm",
-  "magazines": ["core:smg9_magazine"],
+  "magazines": ["core:smg9_magazine", "core:smg9_15_round_magazine", "core:smg9_drum_magazine"],
   "muzzle": {"round": "core:9mm", "speed": 380},
   "selector": ["safe", "semi", "auto"],
   "fire": {"rounds_per_minute": 900},

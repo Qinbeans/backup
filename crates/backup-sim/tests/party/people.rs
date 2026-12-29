@@ -95,6 +95,8 @@ pub fn loadout(damage: u16) -> Loadout {
         holds: 30,
         rounds: 30,
         round: 0,
+        change: 100,
+        raise: 100,
         id: None,
     };
     let round = Round {

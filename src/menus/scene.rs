@@ -10,9 +10,10 @@ use super::booth::Booth;
 use super::input::{Input, Typed};
 use super::messages::{self, Messages};
 use super::pages::{Outcome, Pages};
+use super::party::{self, Agree, Goes};
 use super::portrait::Portrait;
 use super::region::Region;
-use super::screens::{Screen, Tab, lounge, maps as places};
+use super::screens::{Mode, Screen, Tab, lounge, maps as places};
 use super::shop::{Counter, Heard};
 use super::stash::{Drag, View, Words};
 use super::terminal::{self, Closely, Held, Mirror, Panel, Pictures, Points, Session};
@@ -29,7 +30,7 @@ use crate::logging::events;
 use crate::online::connection::Connection;
 use crate::online::live::{self, Begins};
 use crate::online::messages::{Data, Ticket};
-use crate::online::people::{At, Raids};
+use crate::online::people::{At, Raids, Wish};
 use crate::online::things::stash;
 use crate::online::version::Version;
 use crate::online::{AWAY, Right};
@@ -106,6 +107,7 @@ pub fn new(
             above: None,
             together,
             starts: None,
+            maps: party::Maps::default(),
             loading: None,
             goes: None,
             time: 0.0,
@@ -154,6 +156,8 @@ struct Menu {
     together: Together,
     /// The raid that is to begin once the server knows of all that was done, and for how long yet.
     starts: Option<(Outcome, f32)>,
+    /// Which maps the party and the lounge are about.
+    maps: party::Maps,
     /// The raid that is getting ready, and what is seen meanwhile.
     loading: Option<(Loading, Pages)>,
     /// Which one that is, if it is one with others.
@@ -220,6 +224,10 @@ impl Menu {
                 if let Some(server) = self.stage.online().apart() {
                     let opened = self.pages.open(Screen::Apart(server));
                     return self.follow(opened);
+                }
+                if let Some(goes) = self.party() {
+                    self.starts = None;
+                    return self.wish(Wish::Ready(!goes.is_ready));
                 }
                 // One that has been handed out, or else any.
                 let online = self.stage.online();
@@ -440,7 +448,13 @@ impl Menu {
         match self.pages.screen() {
             Screen::Lounge(_, map) => {
                 let stats = self.stage.character().stats();
+                let goes = self.party();
+                self.pages.call(Goes::row(goes.as_ref()));
                 let mut lines = vec![lounge::whither(map)];
+                lines.extend(goes.iter().flat_map(Goes::lines));
+                if goes.is_none() && self.others().is_some() {
+                    lines.push("No connection to your party: you would go alone".into());
+                }
                 lines.extend(lounge::lines(&self.locker, stats));
                 lines.extend(self.together.says().map(String::from));
                 lines.extend(self.starts.as_ref().map(|_| "One moment".into()));
@@ -496,7 +510,12 @@ impl Menu {
                 }
                 return words;
             }
-            Screen::Maps(_) => self.pages.say(places::lines(self.pages.selected())),
+            Screen::Maps(_) => {
+                let mut lines = places::lines(self.pages.selected());
+                let leader = self.party().and_then(|goes| goes.leader);
+                lines.extend(leader.map(|leader| format!("{leader} chooses where you go")));
+                self.pages.say(lines);
+            }
             _ => {}
         }
         // Not on the stash screen: nothing can be held, and there are no tiles.
@@ -537,6 +556,45 @@ impl Menu {
             }
             self.starts = Some((outcome, left - delta));
             self.follow(outcome);
+        }
+    }
+    /// Whom the player would go with now, and whether there is a connection to them.
+    fn others(&self) -> Option<(Goes, bool)> {
+        let known = self.stage.online().people()?.known();
+        Some((Goes::with(known.state.as_deref()?)?, known.is_up))
+    }
+
+    /// The same, if there is one. Without, the player goes alone.
+    fn party(&self) -> Option<Goes> {
+        self.others()
+            .filter(|(_, is_up)| *is_up)
+            .map(|(goes, _)| goes)
+    }
+
+    fn wish(&self, wish: Wish) {
+        if let Some(people) = self.stage.online().people() {
+            people.wish(wish);
+        }
+    }
+
+    /// Have the lounge and the party be about the same map.
+    fn agree(&mut self) {
+        let lounge = match self.pages.screen() {
+            Screen::Lounge(Mode::Tunnels, map) => Some(map),
+            _ => None,
+        };
+        match self.maps.agree(self.party().as_ref(), lounge) {
+            Some(Agree::Show(map)) => {
+                self.pages
+                    .become_another(Screen::Lounge(Mode::Tunnels, map));
+                self.remember(map);
+            }
+            Some(Agree::Tell(map)) => {
+                if let Some(map) = maps::all().get(map) {
+                    self.wish(Wish::GoTo(map.id.into()));
+                }
+            }
+            None => {}
         }
     }
 
@@ -753,6 +811,7 @@ impl SceneBehavior for Menu {
         }
         self.go_together(delta);
         self.put_right(delta);
+        self.agree();
         self.pages.fit(width);
         let input = Input::read(manager, &self.stage.settings().keys);
         let input = self.messages(input, manager, delta);

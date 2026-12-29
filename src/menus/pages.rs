@@ -154,6 +154,20 @@ impl Pages {
         self.page.lines = lines;
     }
 
+    /// Call its first row something else.
+    pub fn call(&mut self, name: &'static str) {
+        if let Some(Row::Choice(called, _)) = self.page.rows.first_mut() {
+            *called = name;
+        }
+    }
+
+    /// Have another screen in the place of the one on top, with the same row chosen.
+    pub fn become_another(&mut self, screen: Screen) {
+        let top = self.open.len() - 1;
+        self.open[top].0 = screen;
+        self.page = screen.page();
+    }
+
     /// Give a trader's list so many rows. The same one stays chosen, or else the last there is.
     pub fn list(&mut self, count: usize) {
         if self.page.rows.len() != count {

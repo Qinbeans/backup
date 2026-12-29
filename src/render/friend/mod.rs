@@ -16,8 +16,7 @@ use super::creature::{FIRE, FLASHES};
 use super::hands::flash::Flash;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
-use super::view::vector;
-use super::voxel::MeshArrays;
+use super::voxel::{self, MeshArrays};
 use crate::content::appearance::Appearance;
 use crate::content::models::Placed;
 use crate::content::outfit::Outfit;
@@ -46,6 +45,9 @@ struct Armed {
     front: Option<Front>,
     /// What is seen of it now, or was last.
     outfit: Outfit,
+    /// Which of two names its meshes have. Those that come next have the other one, as these are
+    /// still there then.
+    second: bool,
 }
 
 /// Where the front of their gun is when it is shown, in metres.
@@ -123,7 +125,8 @@ fn add(
     shader: &WorldShader,
     manager: &Manager,
 ) -> Result<Mesh3D> {
-    let mesh = Mesh3D::new(manager, &name, &name, arrays.upload()?, vector(Vec3::ZERO));
+    // In the raid before, somebody else may have had this name, or other clothes.
+    let mesh = voxel::node(&name, arrays.upload()?, manager)?;
     mesh.set_shader(&shader.shader);
     mesh.set_active(false);
     camera.add(&mesh);
@@ -139,7 +142,7 @@ impl Friend {
         shader: &WorldShader,
         manager: &Manager,
     ) -> Result<Self> {
-        let of = |place| Self::armed(who, place, appearance, (camera, shader, manager));
+        let of = |place| Self::armed(who, (place, false), appearance, (camera, shader, manager));
         Ok(Self {
             who,
             armed: [of(0)?, of(1)?],
@@ -154,11 +157,12 @@ impl Friend {
     /// What they carry comes from their game. If it cannot be put together here, their hands are empty.
     fn armed(
         who: u8,
-        place: usize,
+        (place, second): (usize, bool),
         appearance: &Appearance,
         (camera, shader, manager): (&Camera3D, &WorldShader, &Manager),
     ) -> Result<Armed> {
-        let name = format!("friend {who} with {place}");
+        let which = if second { "again " } else { "" };
+        let name = format!("friend {who} {which}with {place}");
         let add = |name: String, arrays: &MeshArrays| add(name, arrays, camera, shader, manager);
         let outfit = appearance.outfit(place);
         let front = outfit.gun.as_ref().map(Front::of).transpose();
@@ -177,6 +181,7 @@ impl Friend {
             body,
             front,
             outfit,
+            second,
         })
     }
 
@@ -192,11 +197,11 @@ impl Friend {
             if armed.outfit == appearance.outfit(place) {
                 continue;
             }
-            // Before the new ones come, as they have the same names.
             for mesh in armed.body.meshes() {
                 camera.remove(mesh);
             }
-            *armed = Self::armed(self.who, place, appearance, (camera, shader, manager))?;
+            let next = (place, !armed.second);
+            *armed = Self::armed(self.who, next, appearance, (camera, shader, manager))?;
         }
         Ok(())
     }
