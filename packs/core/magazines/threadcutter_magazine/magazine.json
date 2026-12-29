@@ -7,5 +7,5 @@
   "calibres": ["core:9x39"],
   "holds": 10,
   "part_of": "core:shaft",
-  "changes": {"magazine_ms": 0.9, "raise_ms": 0.95}
+  "changes": {"raise_ms": 0.95}
 }
