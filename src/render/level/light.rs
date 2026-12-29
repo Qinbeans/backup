@@ -10,6 +10,7 @@ use backup_sim::utils::vec3::Vec3;
 
 use super::baked::{Baked, WAYS, way};
 use super::daylight::Daylight;
+use super::tops::Tops;
 use crate::content::pack::{Air, Day, Skylight};
 
 /// Light has no upper end, but textures at most double in brightness.
@@ -54,6 +55,8 @@ pub struct Lights {
     which: Cells<u32>,
     seen: Vec<Vec<u16>>,
     level: Level,
+    /// Above which height the way to the sky is free.
+    tops: Tops,
     /// How much of the light outdoors gets into rooms, if there are any.
     daylight: Option<Daylight>,
     /// The ways to the sun and the moon that shadows are known for.
@@ -96,6 +99,7 @@ impl Lights {
             which: Cells::filled(level.size(), 0),
             seen: vec![Vec::new()],
             level: level.clone(),
+            tops: Tops::of(level),
             daylight: air.inside.map(|_| Daylight::of(level)),
             ways: day.map(|day| std::array::from_fn(|i| day.towards(way(i)))),
             now: RwLock::new(Now::of(air)),
@@ -174,7 +178,8 @@ impl Lights {
         let facing = to.dot(normal);
         // What it lies on is no shadow.
         let start = point + normal * 0.06;
-        let is_lit = facing > 0.0 && (!has_shadows || self.level.is_open(start, start + to * FAR));
+        let is_lit =
+            facing > 0.0 && (!has_shadows || self.tops.is_open(&self.level, start, to, FAR));
         if is_lit { facing } else { 0.0 }
     }
 
