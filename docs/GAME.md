@@ -358,7 +358,7 @@ numbers are a proposal. Armour decides which one wants.
   with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. A silencer also makes it hard to
   say where a shot came from: hunters and snipers guess the place three times less exactly, whoever fired it. Whoever is
   hit knows of it all the same, and raiders know where you are anyway.
-- **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 15 m from
+- **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 5 m from
   the muzzle, falls as the bullet does and burns out after 800 or 900 m. They do a little less than ball.
   Whoever a tracer flies past within 12 m, in sight of it, knows exactly where it came from, however quiet the shot was.
   Hunters have them too, one shot in three, and one finds them there.

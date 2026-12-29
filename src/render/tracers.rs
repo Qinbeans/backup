@@ -20,7 +20,7 @@ const MOST: usize = 32;
 /// How long a line is, in metres: about what one flies while a picture is seen.
 const LONG: f32 = 14.0;
 /// How thick it is, in metres, and at least as a part of the height of the picture. Its head is larger.
-const THICK: f32 = 0.05;
+const THICK: f32 = 0.03;
 const THIN: f32 = 0.0075;
 const HEAD: f32 = 1.8;
 /// A shot is counted from the eye. This is how far beside and below that the muzzle is, in metres, and

@@ -1414,7 +1414,9 @@ fn a_tracer_shows_whoever_it_flies_past_where_it_came_from() {
 fn a_tracer_of_a_player_is_among_what_flies_and_one_of_an_enemy_is_told() {
     let mut loadout = loadout(40);
     let round = loadout.weapons[0].as_mut().unwrap().rounds[0].as_mut();
-    round.unwrap().traces = [15, 800];
+    let round = round.unwrap();
+    // Slow, so that it has not come to a wall before anybody looks.
+    (round.traces, round.speed) = ([15, 800], 60);
     let mut kind = shooter();
     kind.attack.tracers = Some(Tracers { round: 7, every: 3 });
     kind.attack.shots = 6;
