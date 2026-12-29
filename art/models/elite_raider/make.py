@@ -2,7 +2,7 @@
 white with red stripes, which one sees at night too, and on his back a rucksack with a roll and a tall antenna, so that one knows him from afar. His eyes glow red.
 
 He is built like the raider and moves like him, and can wear all that a raider can: which of it he
-has is up to elite_raider.json."""
+has, and which scarf, is up to elite_raider_*.json."""
 import importlib.util
 import json
 import sys
@@ -21,6 +21,13 @@ DUST = [ink(48, 46, 44), ink(20, 20, 22)]
 BOOTS = [ink(24, 23, 22), ink(32, 30, 28)]
 RED = [ink(168, 30, 26), ink(148, 24, 22), ink(186, 40, 32)]
 WHITE = [ink(236, 232, 220), ink(224, 219, 206), ink(246, 243, 233)]
+# Another scarf for each gun, so that one knows it before one sees it. The white one is for the Mk7.
+SCARVES = {
+    "scarf_blue": [ink(40, 92, 190), ink(34, 82, 174), ink(50, 104, 204)],
+    "scarf_yellow": [ink(228, 178, 40), ink(212, 162, 32), ink(240, 192, 56)],
+    "scarf_green": [ink(52, 150, 70), ink(44, 136, 60), ink(62, 164, 82)],
+    "scarf_orange": [ink(224, 104, 28), ink(206, 92, 22), ink(238, 118, 40)],
+}
 # These are the colours of the things as they lie on their tiles.
 OLIVE, WEB = [ink(92, 96, 66), ink(85, 89, 60), ink(99, 103, 72)], [ink(72, 76, 46), ink(65, 69, 40)]
 BAG, SEAM = [ink(84, 92, 60), ink(77, 85, 54), ink(91, 99, 66)], ink(52, 60, 28)
@@ -74,15 +81,15 @@ def rucksack(x, y, z):
     return 0
 
 
-def scarf(x, y, z):
+def scarf(x, y, z, plain=WHITE, stripe=RED):
     """Thick around the neck, with an end that hangs down in front."""
     side = abs(x + 0.5)
     if 47 <= z < 51 and rounded(x, y, 0, 0, 5.4 - (z - 47) * 0.4, 5.6 - (z - 47) * 0.4, 2.5):
         if rounded(x, y, 0, 0, 2.6, 2.6, 2):
             return 0
-        return pick(RED if (x + 2 * z) % 7 == 0 else WHITE)
+        return pick(stripe if (x + 2 * z) % 7 == 0 else plain)
     if 37 <= z < 48 and -5 <= x < -1 - (z < 39) and 6 <= y < 8:
-        return pick(RED if z in (38, 41) else WHITE)
+        return pick(stripe if z in (38, 41) else plain)
     return 0
 
 
@@ -100,6 +107,9 @@ parts += [
     Part("rucksack", (-11, -15, 29), (11, -5, 77), (0, -6, 31), "torso").fill(rucksack),
     Part("scarf", (-7, -7, 36), (7, 9, 52), (0, 0, 47), "torso").fill(scarf),
 ]
+for name, color in SCARVES.items():
+    own = lambda x, y, z, color=color: scarf(x, y, z, color, WHITE)
+    parts.append(Part(name, (-7, -7, 36), (7, 9, 52), (0, 0, 47), "torso").fill(own))
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]) / "npcs/elite_raider"
@@ -108,7 +118,5 @@ if __name__ == "__main__":
     rig = b.rig(parts)
     for one in rig:
         one["model"] = one["model"].replace("bandit.vox", "elite_raider.vox")
-    clips = dict(stand=r.stand, walk=r.walk, run=r.run, startled=r.startled, wind_up=r.aim, swing=r.swing, aim=r.aim,
-                 shoot=r.shoot, hurt=r.hurt, die=b.die)
-    (out / "elite_raider.rig.json").write_text(json.dumps({"name": "Elite raider", "parts": rig, "clips": clips}, default=float))
+    (out / "elite_raider.rig.json").write_text(json.dumps({"name": "Elite raider", "parts": rig, "clips": r.clips}, default=float))
     print({p.name: int((p.cells > 0).sum()) for p in parts}, len(b.PALETTE), "colours")

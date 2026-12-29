@@ -57,6 +57,8 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **A strike** is `strike_swung` when the gun goes ahead, and then `enemy_wounded`, or `strike_knocked` with the
   `block` if a wall was in the way, or nothing if there was only air. Both are `debug`.
 - **What is made at the workbench** is `recipe_made`, with the `recipe` and the `rows` of the stash.
+- **The range** is `range_opened` and `range_closed`, with how many `shots` were fired and with how many `guns`.
+  `targets_set_up` and `round_chosen` are what is done there. None of the events of a raid's beginning or end come from it, except `raid_loaded`.
 - **The free kit** is `kit_given`, when the lounge opens for somebody without a gun who cannot pay for one.
 - **A large level** is drawn in parts that are made on the way. If one cannot be, that is `ground_missing`, a `warn` with the
   `error`, and the simple one that is seen from afar stays.
@@ -134,7 +136,7 @@ but nothing should call beam's `log_*` functions during a raid.
 | --- | --- |
 | Game | Version, graphics card, settings, screens opened, raid start and end with its seed, how long each took to load, connection changes, slow frames, errors |
 
-- **Game:** `~/.local/state/backup/logs/`, a file a day, the last 7 kept. The settings
+- **Game:** `~/.local/state/backup/logs/`, on Windows `%LOCALAPPDATA%\insat.io\Backup\logs\`, a file a day, the last 7 kept. The settings
   screen has a button that opens the folder, for bug reports.
 - **Never:** passwords, tokens, or addresses of players.
 

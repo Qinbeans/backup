@@ -1,0 +1,7 @@
+{
+  "id": "dam_blueprint",
+  "name": "Dam blueprint",
+  "description": "White lines on blue. The engineer had doubts, and a pencil.",
+  "price": 10,
+  "model": "dam_blueprint.vox"
+}

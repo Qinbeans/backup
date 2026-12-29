@@ -43,8 +43,9 @@ impl Look {
         half * 2.0 / PICTURE_HEIGHT as f32 / self.closeness
     }
 
-    fn field_of_view(&self) -> f32 {
-        let half = (FIELD_OF_VIEW / 2.0).to_radians().tan() / self.closeness;
+    /// From so many metres away.
+    fn field_of_view(&self, away: f32) -> f32 {
+        let half = (FIELD_OF_VIEW / 2.0).to_radians().tan() / self.closeness / away;
         half.atan().to_degrees() * 2.0
     }
 }
@@ -58,6 +59,10 @@ pub struct Turning {
     held: Option<(f32, f32)>,
     /// Whether it goes round until it is taken hold of.
     by_itself: bool,
+    /// How little of its size it can have.
+    least: f32,
+    /// How far the eye is from it, in metres.
+    away: f32,
 }
 
 impl Turning {
@@ -74,7 +79,20 @@ impl Turning {
             goes: look,
             held: None,
             by_itself,
+            least: CLOSENESS.0,
+            away: 1.0,
         }
+    }
+
+    /// The same at rest and smaller, for where there is less room. It is seen from far away, as
+    /// beside the middle of the picture it would be askew.
+    pub fn from_afar(from: (f32, f32), closeness: f32) -> Self {
+        let mut turning = Self::new(from, false);
+        turning.look.closeness = closeness;
+        turning.goes.closeness = closeness;
+        turning.least = CLOSENESS.0 / 2.0;
+        turning.away = 6.0;
+        turning
     }
 
     /// Go so close to what is that far above the middle, in metres, and leave it turned as it is.
@@ -85,7 +103,7 @@ impl Turning {
     /// By so many notches of the wheel, as far as one can.
     pub fn get_closer(&mut self, notches: f32) {
         let closer = self.goes.closeness * NOTCH.powf(notches);
-        self.goes.closeness = closer.clamp(CLOSENESS.0, CLOSENESS.1);
+        self.goes.closeness = closer.clamp(self.least, CLOSENESS.1);
     }
 
     /// It is taken hold of with a click in this area, wherever the pointer goes from there.
@@ -134,9 +152,8 @@ impl Turning {
         self.held.is_some()
     }
 
-    /// Have a camera see what is around the origin like this, in the middle of an area of a picture
-    /// this wide and nowhere else.
-    pub fn aim(&self, camera: &Camera3D, shader: &CloseShader, area: Area, width: f32) {
+    /// The eye that sees what is around the origin in the middle of this area.
+    fn head(&self, area: Area, width: f32) -> Head {
         let look = self.look;
         let middle = (
             area.x + area.wide / 2.0 - width / 2.0,
@@ -144,7 +161,7 @@ impl Turning {
         );
         let pixel = look.pixel();
         // What is beside the middle of the picture would be seen from the side.
-        let beside = (middle.0 * pixel).atan().to_degrees();
+        let beside = (middle.0 * pixel / self.away).atan().to_degrees();
         let mut head = Head {
             eye: Vec3::ZERO,
             yaw: look.yaw - beside,
@@ -154,10 +171,31 @@ impl Turning {
         head.eye = head.turn(Vec3::new(
             look.aside.0 - middle.0 * pixel,
             look.aside.1 + middle.1 * pixel,
-            1.0,
+            self.away,
         ));
+        head
+    }
+
+    /// Where on the picture a point beside the origin is seen, in metres from there.
+    pub fn seen_at(&self, point: Vec3, area: Area, width: f32) -> (f32, f32) {
+        let head = self.head(area, width);
+        let from = point - head.eye;
+        let along = |side: Vec3| {
+            let side = head.turn(side);
+            from.x * side.x + from.y * side.y + from.z * side.z
+        };
+        let away = -along(Vec3::new(0.0, 0.0, 1.0)) / self.away * self.look.pixel();
+        let x = along(Vec3::new(1.0, 0.0, 0.0)) / away;
+        let y = along(Vec3::new(0.0, 1.0, 0.0)) / away;
+        (width / 2.0 + x, PICTURE_HEIGHT as f32 / 2.0 - y)
+    }
+
+    /// Have a camera see what is around the origin like this, in the middle of an area of a picture
+    /// this wide and nowhere else.
+    pub fn aim(&self, camera: &Camera3D, shader: &CloseShader, area: Area, width: f32) {
+        let head = self.head(area, width);
         view::aim(camera, head);
-        camera.set_fovy(look.field_of_view());
+        camera.set_fovy(self.look.field_of_view(self.away));
         shader.within(area.x, area.y, area.x + area.wide, area.y + area.high);
         shader.light_from(head.turn(Vec3::new(-0.5, 0.7, 0.8)));
     }

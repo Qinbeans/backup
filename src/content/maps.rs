@@ -8,7 +8,7 @@ use backup_sim::level::Level;
 use backup_sim::level::rooms;
 use serde::{Deserialize, Serialize};
 
-use super::pack::{self, Air};
+use super::pack::{self, Air, Lies};
 use crate::config::paths;
 
 /// Makes a level from a number.
@@ -21,6 +21,7 @@ fn builder(name: &str) -> Option<Builder> {
         "forest" => Some(rooms::forest),
         "dam" => Some(rooms::dam),
         "moor" => Some(rooms::moor),
+        "carpathia" => Some(rooms::carpathia),
         _ => None,
     }
 }
@@ -36,6 +37,8 @@ pub struct Map {
     /// The numbers of others that a way leads to.
     pub roads: Vec<usize>,
     pub air: Air,
+    /// What lies around there now and then.
+    pub lies: Vec<Lies>,
     /// Without these, nobody can go there yet.
     level: Option<(Builder, &'static str)>,
 }
@@ -129,6 +132,7 @@ fn known(file: &pack::Map, all: &[pack::Map]) -> Result<Map> {
         place: file.place,
         roads: roads.collect::<Result<_>>()?,
         air: file.air,
+        lies: file.lies.clone(),
         level: level.transpose()?,
     })
 }

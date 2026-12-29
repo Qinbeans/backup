@@ -1,0 +1,11 @@
+{
+  "id": "pork_shop",
+  "name": "Pork shop",
+  "description": "Thick, long, and light for that. Made for 8.6 BLK. It locks onto a Sherry bomb.",
+  "price": 1200,
+  "tags": ["attachment"],
+  "model": "pork_shop.vox",
+  "needs": [["core:sherry_bomb", "core:sherry_bomb_xrc"]],
+  "calibres": ["core:8_6_blk"],
+  "changes": {"loud": 0.32, "flash": 0.0, "recoil": 0.95, "raise_ms": 1.1, "draw_ms": 1.1}
+}

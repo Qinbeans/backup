@@ -111,11 +111,15 @@ mod tests {
         let mut store = Store::at(path.clone());
         store.override_with(|s| s.wobble = 0.0);
         store.change(|s| s.field_of_view = 75.0);
+        store.change(|s| s.show_compass = false);
+        store.change(|s| s.compass_panel = 0.3);
         assert_eq!((store.get().wobble, store.get().field_of_view), (0.0, 75.0));
         drop(store);
 
         let again = Store::at(path.clone()).get();
         assert_eq!(again.field_of_view, 75.0);
+        assert!(!again.show_compass);
+        assert_eq!(again.compass_panel, 0.3);
         assert_eq!(again.wobble, Settings::default().wobble);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
@@ -130,11 +134,13 @@ mod tests {
         let text = include_str!("settings/before_melee.json");
         for (text, melee, sight) in [
             (text.to_owned(), "V", "X"),
-            (text.replace(r#""C""#, r#""X""#), "V", "G"),
+            (text.replace(r#""C""#, r#""X""#), "V", "N"),
         ] {
             fs::write(&path, text).unwrap();
             let mut store = Store::at(path.clone());
             let keys = store.get().keys;
+            assert!(store.get().show_compass, "it did not know of one");
+            assert_eq!(store.get().compass_panel, Settings::default().compass_panel);
             assert_eq!(keys.name(Action::Melee), melee);
             assert_eq!(keys.name(Action::Sight), sight);
             store.change(|settings| settings.sight_hints += 1);

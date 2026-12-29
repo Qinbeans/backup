@@ -256,3 +256,50 @@ fn what_is_done_by_hand_with_the_magazine_in_a_gun_counts_at_once() {
     assert_eq!(world.weapon(0, 0), Some(full));
     assert_eq!(world.rounds(), rounds);
 }
+
+/// A larger one that comes out needs other tiles than the one that went in had. It is never two, and
+/// comes home even if there is no room for it.
+#[test]
+fn a_drum_that_comes_out_for_a_small_magazine_is_not_lost() {
+    for is_full in [false, true] {
+        let mut mine = pack("g9", &["g9_magazine"]);
+        let gun = mine.worn(WEAPONS[0]).unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut mine;
+        let drum = Item {
+            count: 9,
+            ..catalogue.new_item(&kind("g9_drum_magazine"))
+        };
+        stash.set_magazine(gun, Some(drum), catalogue);
+        while is_full
+            && let one = catalogue.new_item(&kind("bandage"))
+            && stash.add_along(&one, catalogue).is_ok()
+        {}
+        let mut world = World::new(vec![mine, pack("g9", &[])]);
+        world.wait(120);
+        let (rounds, before) = (world.rounds(), world.whole());
+        let reload = Command {
+            reload: true,
+            ..ahead()
+        };
+        world.does(reload, 3);
+        world.wait(400);
+        world.ask(0, [Ask::Open(None), Ask::Close]);
+        assert_eq!(loaded(&world, 0).magazine.unwrap().holds, 15);
+        let missing = world.whole().beyond(&before);
+        let drum = missing.get("core:g9_drum_magazine").copied();
+        assert_eq!(drum, is_full.then_some(-1), "{missing:?}");
+        if !is_full {
+            assert_eq!(world.rounds(), rounds);
+        }
+        world.raid.put_player(0, stands(0));
+        let carrier = world.store.take_home(0, &world.raid);
+        let home = carrier.stash.things();
+        let home: Vec<_> = home.map(|(_, p)| p.item.kind.clone()).collect();
+        for name in ["g9_drum_magazine", "g9_magazine"] {
+            let many = home.iter().filter(|own| **own == kind(name)).count();
+            assert_eq!(many, 1, "{is_full}: {name} in {home:?}");
+        }
+    }
+}

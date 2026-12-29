@@ -28,7 +28,11 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         true => &["brace", "charge", "dazed"],
         false => &[],
     };
-    let clips = CLIPS.iter().chain(attack).chain(charge);
+    let lobs: &[&str] = match npc.lobs() {
+        true => &["brace", "lob"],
+        false => &[],
+    };
+    let clips = CLIPS.iter().chain(attack).chain(charge).chain(lobs);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
@@ -73,6 +77,7 @@ pub fn of(
         // A second long, and it ends as it began.
         Mood::Spraying => ("spray", since.fract()),
         Mood::Bracing => ("brace", since),
+        Mood::Lobbing => ("lob", since),
         Mood::Charging => ("charge", walked),
         Mood::Dazed => ("dazed", since),
         Mood::Recovering if has_struck && shoots => ("shoot", since_shot),

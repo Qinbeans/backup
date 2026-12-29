@@ -43,6 +43,12 @@ const BEHIND: f32 = 6.0;
 /// The player has to be this far from where they were for another plan, in metres.
 const MOVED: f32 = 14.0;
 
+/// How far to the side the elite goes: nearer if its gun does not reach as far.
+fn in_reach(reach: f32) -> [f32; 2] {
+    let [near, far] = BESIDE;
+    [near.min(reach * 0.4), far.min(reach * 0.8)]
+}
+
 impl Enemy {
     pub(super) fn hunt_down(
         &mut self,
@@ -205,9 +211,12 @@ impl Enemy {
         let from = flat(self.position - last).normalized();
         // The two of a party come from both sides.
         let own = if self.number % 2 == 0 { 1 } else { -1 };
-        let [near, far] = BESIDE;
         let [least, most] = ASIDE;
         let is_elite = (self.kind.stalks).is_some_and(|stalks| stalks.role == Role::Elite);
+        let [near, far] = match is_elite {
+            true => in_reach(self.kind.attack.reach),
+            false => BESIDE,
+        };
         let mut places = (0..THOUGHT).filter_map(|i| {
             let turn = least + rng.below((most - least) as u32) as i32;
             let side = if i * 2 < THOUGHT { own } else { -own };
@@ -271,11 +280,13 @@ impl Enemy {
     }
 
     /// Whatever one of a party learns, the others know soon.
-    fn hear_from_party(&mut self, around: &Around) {
+    pub(super) fn hear_from_party(&mut self, around: &Around) {
         let party = self.stalk.party;
-        let mut others = around.friends.all.iter().flatten();
-        let other =
-            others.find(|other| party != 0 && other.stalk.party == party && !other.is_dead());
+        let others = around.friends.all.iter().flatten();
+        let others =
+            others.filter(|other| party != 0 && other.stalk.party == party && !other.is_dead());
+        // Of several the one who has learned something last.
+        let other = others.min_by_key(|other| other.stalk.age);
         let Some((told, foe)) = other.map(|other| (other.stalk, other.foe)) else {
             return;
         };

@@ -1,0 +1,7 @@
+{
+  "id": "factory_floor_plan",
+  "name": "Factory floor plan",
+  "description": "The ground floor, printed. Somebody who worked there has added what mattered.",
+  "price": 10,
+  "model": "factory_floor_plan.vox"
+}

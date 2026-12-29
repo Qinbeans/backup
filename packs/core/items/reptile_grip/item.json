@@ -1,0 +1,9 @@
+{
+  "id": "reptile_grip",
+  "name": "Reptile grip",
+  "description": "Steep, narrow and full of scales. Goes where any grip of an AR-15 goes, so they say.",
+  "price": 45,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:jukebox", "piece": "grip"},
+  "changes": {"raise_ms": 0.97, "hip": 0.97}
+}

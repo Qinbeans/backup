@@ -3,7 +3,7 @@ use backup_sim::raid::MOST_PORTALS;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::file;
+use super::{Elite, file};
 use crate::config::paths;
 
 /// No level is so large that ways out could be further apart, in metres.
@@ -25,7 +25,7 @@ pub struct Raid {
     /// How far each is from the others at least, in metres, if there is room for that.
     #[serde(default)]
     pub ways_apart_m: f32,
-    /// Somebody who seldom comes, and once at most.
+    /// Somebody better than the others, who comes more often the longer a raid takes.
     pub elite: Option<Elite>,
     pub flood: Flood,
     /// Before the first wave nobody comes for so long, in seconds.
@@ -53,19 +53,19 @@ pub struct Party {
     pub count: usize,
     #[serde(default = "one")]
     pub together: usize,
+    /// Then they hold the guarded place of the map together, however many they are, and nobody comes
+    /// for them when they are dead.
+    pub guards: Option<Guarded>,
 }
 
+/// Somebody whom others guard.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Elite {
-    /// The full id of an npc.
-    pub is: String,
-    /// They come in the place of the first of these in a wave.
-    pub instead_of: Vec<String>,
-    /// In so many of a hundred raids.
-    pub percent: u8,
-    /// In one of the waves from this one to that one, by chance. The first is number 1.
-    pub waves: [usize; 2],
+pub struct Guarded {
+    /// The full id of the npc.
+    pub who: String,
+    /// In so many of a hundred raids. In the others their guards are there alone.
+    pub chance: u32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -122,6 +122,11 @@ impl Raid {
                 parties().all(|party| party.count > 0 && party.together > 0),
                 "roamers: count or together is 0"
             );
+            ensure!(
+                (parties().flat_map(|party| &party.guards))
+                    .all(|one| (1..=100).contains(&one.chance)),
+                "roamers.guards: chance has to be from 1 to 100 percent"
+            );
             let again = raid.roamers.iter().map(|roamers| roamers.again_s);
             ensure!(
                 again.chain([raid.quiet_s]).all(|seconds| seconds <= 1000),
@@ -139,20 +144,7 @@ impl Raid {
                 "a wave has either lasts_s, or kills and most, which is not less than together"
             );
             if let Some(elite) = &raid.elite {
-                let [first, last] = elite.waves;
-                ensure!(
-                    1 <= first && first <= last && last <= raid.waves.len(),
-                    "elite: waves has to be two of the raid's, the smaller one first"
-                );
-                ensure!(elite.percent <= 100, "elite: percent is over 100");
-                let is_there = |wave: &Wave| {
-                    let mut of = wave.groups.iter().flat_map(|group| &group.of);
-                    of.any(|id| elite.instead_of.contains(id))
-                };
-                ensure!(
-                    raid.waves[first - 1..last].iter().any(is_there),
-                    "elite: in none of these waves there is anybody to come instead of"
-                );
+                elite.check(&raid.waves).context("elite")?;
             }
             let times = waves.flat_map(|wave| [Some(wave.every_s), wave.lasts_s]);
             let times = times.flatten();

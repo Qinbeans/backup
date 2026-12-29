@@ -1,0 +1,11 @@
+{
+  "id": "stanag_40_round_magazine",
+  "name": "STANAG 40-round magazine",
+  "description": "Ten more rounds, and as long as a forearm. It catches on things.",
+  "tags": ["magazine"],
+  "price": 140,
+  "calibres": ["core:5_56", "core:300_blk"],
+  "holds": 40,
+  "part_of": "core:mk4",
+  "changes": {"magazine_ms": 1.2, "raise_ms": 1.1}
+}

@@ -1,0 +1,11 @@
+{
+  "id": "saba_10_round_magazine",
+  "name": "Saba 10-round magazine",
+  "description": "Ten shells in a curve like a banana. Two more than usual.",
+  "tags": ["magazine"],
+  "price": 200,
+  "calibres": ["core:12g"],
+  "holds": 10,
+  "part_of": "core:saba",
+  "changes": {"magazine_ms": 1.2, "raise_ms": 1.1}
+}

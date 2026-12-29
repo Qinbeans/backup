@@ -1,0 +1,10 @@
+{
+  "id": "k74_magazine",
+  "name": "K74 magazine",
+  "description": "Thirty rounds in plastic the colour of rust. The K74U takes it too.",
+  "tags": ["magazine"],
+  "price": 60,
+  "calibres": ["core:5_45x39"],
+  "holds": 30,
+  "part_of": "core:k74"
+}

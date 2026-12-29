@@ -6,6 +6,8 @@ pub fn page() -> Page {
         rows: vec![
             Row::Choice("Stash", Act::Open(Screen::Stash)),
             Row::Choice("Workbench", Act::Open(Screen::Workbench)),
+            // Closed until it has been built, see `Pages::shut`.
+            Row::Choice("Range", Act::Range),
             Row::Choice("Back", Act::Back),
         ],
         ..Page::default()

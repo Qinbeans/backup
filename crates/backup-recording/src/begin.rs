@@ -3,6 +3,7 @@
 use backup_sim::character::Stats;
 use backup_sim::health::Armour;
 use backup_sim::player::{Begins, KINDS, Loaded, Loadout, Magazine, Magazines};
+use backup_sim::time::{DAY, Time};
 
 use crate::bytes::{Reader, name, number};
 use crate::{FORMAT, RULES, Wrong};
@@ -30,6 +31,8 @@ pub struct Begin {
     /// What the level is made from, and what happens by chance.
     pub seed: u64,
     pub chance: u64,
+    /// The time of the day at its first step.
+    pub time: Time,
     /// How many waves are left out.
     pub skipped: u8,
     /// The weapons in the loadout.
@@ -45,6 +48,7 @@ impl Begin {
             map,
             seed,
             chance,
+            time,
             skipped,
             guns,
             loadout,
@@ -69,6 +73,7 @@ impl Begin {
         for number in [seed, chance] {
             to.extend(number.to_le_bytes());
         }
+        number(to, u64::from(time.steps()));
         to.push(*skipped);
         for one in guns {
             gun(to, one.as_ref());
@@ -100,6 +105,10 @@ impl Begin {
         }
         let (pack, map) = (from.u64()?, from.name()?);
         let (seed, chance) = (from.u64()?, from.u64()?);
+        let time = from.number()?;
+        if time >= DAY {
+            return Err(Wrong::Broken("no day is that long"));
+        }
         let skipped = from.byte()?;
         let guns = [read_gun(from)?, read_gun(from)?];
         let mut begins = [Begins::Full; 2];
@@ -124,6 +133,7 @@ impl Begin {
             map,
             seed,
             chance,
+            time: Time::from_steps(time),
             skipped,
             guns,
             loadout,
@@ -160,14 +170,16 @@ fn magazine(to: &mut Vec<u8>, magazine: Magazine) {
         holds,
         rounds,
         round,
+        change,
+        raise,
         id,
     } = magazine;
-    to.extend([kind, holds, rounds, round]);
+    to.extend([kind, holds, rounds, round, change, raise]);
     number(to, id.map_or(0, |id| u64::from(id) + 1));
 }
 
 fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
-    let [kind, holds, rounds, round] = from.array()?;
+    let [kind, holds, rounds, round, change, raise] = from.array()?;
     if rounds > holds {
         return Err(Wrong::Broken("a magazine holds more than it can"));
     }
@@ -178,6 +190,8 @@ fn read_magazine(from: &mut Reader) -> Result<Magazine, Wrong> {
         holds,
         rounds,
         round,
+        change,
+        raise,
         id: id.map_err(|_| Wrong::Broken("a number is too large"))?,
     })
 }

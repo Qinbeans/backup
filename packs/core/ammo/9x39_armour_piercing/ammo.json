@@ -1,0 +1,18 @@
+{
+  "_": "After the SP-6: a steel core that looks out of its nose.",
+  "id": "9x39_armour_piercing",
+  "name": "9x39 armour piercing",
+  "description": "Steel all the way to the nose. As quiet as the other, and vests do not count.",
+  "tags": ["ammo"],
+  "price": 420,
+  "calibre": "core:9x39",
+  "pellets": 1,
+  "damage": 50,
+  "penetration": 38,
+  "speed": 290,
+  "slows": 1.7,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.0,
+  "stack": 30
+}

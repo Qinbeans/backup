@@ -1,0 +1,22 @@
+{
+  "_": "The real one has a grenade launcher under its barrel, and this grip when that is taken off. The grip and the silencer go on the same threads.",
+  "id": "thunderstorm",
+  "name": "Thunderstorm",
+  "description": "An AK turned inside out. Short, with the magazine behind the hand.",
+  "price": 1900,
+  "tags": ["rifle", "gun"],
+  "model": "thunderstorm.rig.json",
+  "calibre": "core:9x39",
+  "magazines": ["core:thunderstorm_magazine"],
+  "muzzle": {"round": "core:9x39", "speed": 300},
+  "selector": ["safe", "auto", "semi"],
+  "fire": {"rounds_per_minute": 720},
+  "recoil": {"up": 1.45, "side": 0.5, "recover_ms": 140, "jump": 5.0, "push": 0.02},
+  "spread": {"hip": 2.0, "aimed": 0.26},
+  "reload": [{"stage": "magazine_out", "ms": 780}, {"stage": "magazine_in", "ms": 1200}, {"stage": "slide_forward", "ms": 700}],
+  "check_ms": 1700,
+  "handling": {"held": [0.115, -0.19, -0.32], "eye": 0.16, "raise_ms": 240, "draw_ms": 560, "stow_ms": 420},
+  "places": {"scope": ["core:psst_scope"], "handguard": ["core:sleeve_grip", "core:thunderstorm_can"]},
+  "comes_with": {"handguard": "core:sleeve_grip"},
+  "needs": ["handguard"]
+}

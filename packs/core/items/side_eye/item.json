@@ -1,0 +1,12 @@
+{
+  "id": "side_eye",
+  "name": "Side eye",
+  "description": "A second sight at an angle: roll the gun over for what is near.",
+  "price": 480,
+  "tags": ["attachment"],
+  "model": "side_eye.vox",
+  "dot": {"glass": [9.8, 10], "light": [255, 36, 20], "sets": [{"moa": 5}]},
+  "needs": [["main_sight"]],
+  "canted": {"raise_ms": 0.88, "aimed": 1.35},
+  "changes": {"raise_ms": 1.02}
+}

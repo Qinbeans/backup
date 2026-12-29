@@ -1,0 +1,8 @@
+{
+  "id": "sleeve_grip",
+  "name": "Sleeve grip",
+  "description": "A sleeve over the muzzle, and a grip below it to hold.",
+  "price": 130,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:thunderstorm", "piece": "handguard"}
+}

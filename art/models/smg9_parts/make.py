@@ -97,12 +97,12 @@ SIGHT, GRIP, WELL, TRIGGER = (0, 36, 65), (0, 17, 12), (0, 73, 18), (0, 43, 30)
 BARREL, HANDGUARD, STOCK = (0, 117, 52), (0, 93, 51), (0, -3, 48)
 
 
-def shroud(name, end, colors, rail_low, under):
+def shroud(name, end, colors, rail_low, under, front):
     """The same outline as the receiver that it goes on."""
     main, dark, light = colors
     y, half = (93, end), (93 + end) // 2 + 4
     p = Part(name, "handguard", HANDGUARD, left=(-8, half, 51), right=(8, half, 51),
-             under=(0, under, 36), support=(0, under + 6, 36))
+             under=(0, under, 36), support=(0, under + 6, 36), canted_front=(0, front, 65))
     p.put(box(8, y, (42, 60)) | box(6, y, (38, 42)) | box(5, y, (60, 63)) | box(6, y, (60, 61)), main)
     p.put((abs(X) > 7) & (Y > 93) & (Y < end) & (((Z > 58) & (Z < 60)) | ((Z > 42) & (Z < 43))), 0)
     p.paint(((Z > 56) & (Z < 57)) | ((Z > 42) & (Z < 44)), light).paint((Z > 47) & (Z < 48), dark)
@@ -114,7 +114,7 @@ def shroud(name, end, colors, rail_low, under):
     return p
 
 
-long_shroud = shroud("long_shroud", 188, (TAN, TAN_DARK, TAN_LIGHT), (104, 184), 142)
+long_shroud = shroud("long_shroud", 188, (TAN, TAN_DARK, TAN_LIGHT), (104, 184), 142, 173)
 for i in range(5):                                                    # long slots that one can look through
     y = (101 + 17 * i, 113 + 17 * i)
     long_shroud.put(((X > 4) | (X < -4)) & (Y > y[0]) & (Y < y[1]) & (Z > 49.5) & (Z < 54.5)
@@ -122,7 +122,7 @@ for i in range(5):                                                    # long slo
     long_shroud.put(((X > 6.5) | (X < -6.5)) & (abs(X) < 8) & (Y > y[0] + 2) & (Y < y[1] - 2) & (Z > 44.5) & (Z < 46.5), 0)
 long_shroud.paint((abs(X) > 6) & (Y > 184) & (Y < 186) & (Z > 44) & (Z < 58), GROOVE)
 
-short_shroud = shroud("short_shroud", 123, (BRONZE, BRONZE_DARK, BRONZE_LIGHT), (99, 119), 109)
+short_shroud = shroud("short_shroud", 123, (BRONZE, BRONZE_DARK, BRONZE_LIGHT), (99, 119), 109, 117)
 for i in range(3):                                                    # slanted cuts, one behind the other
     middle = 100.5 + 8 * i
     short_shroud.put((abs(X) > 4) & (abs(Y - middle - (Z - 52) * 0.5) < 2) & (Z > 46) & (Z < 57), 0)

@@ -3,7 +3,7 @@
   "name": "Eyeotek holo",
   "description": "Wide window, with a ring around the dot. Easy to find in a hurry.",
   "price": 750,
-  "tags": ["attachment"],
+  "tags": ["attachment", "tall_dot", "main_sight"],
   "model": "eyeotek_holo.vox",
   "dot": {
     "glass": [14, 19], "light": [255, 48, 28],

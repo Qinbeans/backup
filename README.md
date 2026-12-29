@@ -51,6 +51,8 @@ unless you put things on other keys:
 | V | melee: strike whoever is right in front of you with the gun in your hands. It works with an empty one, too, and costs breath |
 | X | set the sight: the next zoom of a scope, or how bright its dot is or whether it has its ring |
 | Wheel | while aiming: up for a closer zoom or a brighter dot, down for the opposite |
+| G | while aiming: go to the canted sight, if there is one on the gun, or back to the main one |
+| H | swing the magnifier aside, if there is one on the gun, or back behind the sight |
 | Page Up, Page Down | while looking through a scope: set it for 50 metres further or nearer. The distance stands in the glass |
 | T | look the gun over |
 | Control and R | count what is in the magazine or the tube. It takes longer than holding R |
@@ -83,7 +85,9 @@ sight, unless you had put something else there: what you chose stays where it is
 
 The game draws at most 240 pictures a second. **FPS limit**, under Settings and Interface, changes that:
 60, 120, 144, 165, 240 or none. **Screen**, beside it, is the screen the game is on. Automatic is the one
-your mouse is on when it starts, and on Windows the primary one.
+your mouse is on when it starts, and on Windows the primary one. **Compass**, there too, is the strip at the top
+of a raid with your heading in degrees: north is 0, east is 90. **Compass panel** is how solid the dark panel
+behind it is, down to none at all.
 
 You begin with a G9 and the magazine in it. What you find on bodies is yours once you leave
 through the portal, and all of it already helps in the raid you find it in, as soon as you stop
@@ -116,12 +120,23 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
-`cargo run -- --help` lists the options, such as `--screen stash` or `--screen workbench` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
+**The range**, also in the **Workshop**, is closed until you have built it at the workbench. There you try out the guns
+you own, alone and also without a connection. It works on a copy: nothing there is used up, lost, learned or saved, and rounds are free. Boards stand from 10
+to 300 metres away, and targets shaped like people wear armour of every level. Some of them move, and none shoots back.
+The corner says what each hit did, and how many shots and how long it took until one was down. The keys are those of a raid, except for:
+
+| Key | On the range |
+| --- | --- |
+| F | set the targets up again |
+| Tab | open your guns and parts, and close them. A gun is put in your hands there, and right click changes its parts. Nothing is for sale |
+| Escape | menu: **Rounds** is which kind is in your gun, **Compare guns** is how each did, and **Leave** goes back to the Workshop |
+
+`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
 `~/.config/backup/`, and the stash and the character
-in `~/.local/share/backup/`; on Windows in `%APPDATA%\backup` and `%LOCALAPPDATA%\backup`. `--experience 700` starts as somebody with that much, who is not saved.
+in `~/.local/share/backup/`; on Windows in `%APPDATA%\insat.io\Backup` and `%LOCALAPPDATA%\insat.io\Backup`. `--experience 700` starts as somebody with that much, who is not saved.
 
 ### A build for Windows
 
