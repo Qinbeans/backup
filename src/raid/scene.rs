@@ -96,9 +96,8 @@ const DYING: f32 = 0.7;
 const FIGHTS: u64 = 12;
 /// How far ahead of somebody the end of a lance is that is not seen, in metres.
 const LANCE: f32 = 0.9;
-/// How far below the eyes a chest is, and how far a shot into the sky is seen to go, in metres.
+/// How far below the eyes a chest is, in metres.
 const CHEST: f32 = 0.4;
-const GONE: f32 = 150.0;
 /// Seconds after the way out until there is a menu.
 const GOES: f32 = 1.1;
 /// And after the server said that there is no raid any more.
@@ -1275,11 +1274,9 @@ impl Playing {
         let (before, now) = (&self.before, self.raid.snapshot());
         self.sounds
             .step(before, &now, &told, command.fire, self.aim.yaw, volume);
-        let events: Vec<_> = told.iter().map(|told| told.event).collect();
-        self.distant.follow(&now, &events);
-        for (i, &Told { who, event }) in told.iter().enumerate() {
+        for &Told { who, event } in &told {
             if let Some(who) = who.filter(|who| *who != self.me) {
-                self.follow_friend(who, &event, told.get(i + 1));
+                self.follow_friend(who, &event);
                 continue;
             }
             let event = match event {
@@ -1451,8 +1448,8 @@ impl Playing {
         }
     }
 
-    /// Show what another player did, or what happened to them. `then` is what came right after it in the same step.
-    fn follow_friend(&mut self, who: u8, event: &Event, then: Option<&Told>) {
+    /// Show what another player did, or what happened to them.
+    fn follow_friend(&mut self, who: u8, event: &Event) {
         let now = self.raid.state();
         let step = now.step;
         let mut all = self.friends.iter_mut();
@@ -1464,17 +1461,6 @@ impl Playing {
             return;
         };
         match *event {
-            Event::Fired { .. } => {
-                let other = |then: &Told| now.players.get(then.who?);
-                let to = match then.map(|then| (then.event, other(then))) {
-                    Some((Event::Struck { hit }, _)) => hit.at,
-                    Some((Event::Wounded { at, .. }, _)) => at,
-                    Some((Event::Hurt { .. }, Some(other))) => other.player.eye(),
-                    // Into the sky.
-                    _ => member.player.eye() + Moment::still(member).ahead() * GONE,
-                };
-                self.distant.shot(friend.muzzle(member), to);
-            }
             Event::Struck { hit } => self.mark(&hit),
             Event::Wounded {
                 at,
@@ -1676,7 +1662,7 @@ impl Playing {
             let away = eye - at;
             self.glow = glow.map(|much| much / (1.0 + away.dot(away) * 0.5));
         }
-        self.distant.show(&self.raid, eye, field, self.time, delta);
+        self.distant.show(&self.raid, eye, field, self.time);
         self.burn(delta, eye);
         let (at, fire) = self.flames.light(time);
         self.stage.shader.fire(at, fire);

@@ -8,6 +8,7 @@ mod letters;
 mod messages;
 mod needs;
 pub mod pages;
+mod party;
 mod portrait;
 mod radar;
 mod region;
