@@ -352,9 +352,13 @@ mod tests {
     /// above the glass of a scope.
     #[test]
     fn it_covers_nothing_that_is_there() {
-        let middle = 160.0;
-        assert!(middle - REACH > 9.0 + 24.0);
-        assert!(middle + REACH + 1.0 < 320.0 - "100 to kill".len() as f32 * 6.5 - 4.0);
-        assert!(BOTTOM <= 120.0 * (1.0 - crate::render::hands::scope::RADIUS));
+        const MIDDLE: f32 = 160.0;
+        const WORDS: f32 = 320.0 - "100 to kill".len() as f32 * 6.5 - 4.0;
+        const GLASS: f32 = 120.0 * (1.0 - crate::render::hands::scope::RADIUS);
+        const {
+            assert!(MIDDLE - REACH > 9.0 + 24.0);
+            assert!(MIDDLE + REACH + 1.0 < WORDS);
+            assert!(BOTTOM <= GLASS);
+        }
     }
 }
