@@ -239,8 +239,8 @@ mod tests {
             Cast::of_raid(&raid, 0, 1).unwrap()
         });
         // Not in every raid.
-        let elite = Npc::load("elite_raider").unwrap();
-        let npcs = || casts.iter().flat_map(|cast| &cast.npcs).chain([&elite]);
+        let seldom = ["elite_raider", "rick"].map(|id| Npc::load(id).unwrap());
+        let npcs = || casts.iter().flat_map(|cast| &cast.npcs).chain(&seldom);
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
@@ -264,7 +264,12 @@ mod tests {
             "raider_e",
             "raider_close",
             "raider_quiet",
+            "rick",
             "sniper",
+            "solenya_a",
+            "solenya_b",
+            "solenya_c",
+            "solenya_d",
             "stag",
             "welder",
             "worker_a",

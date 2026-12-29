@@ -319,7 +319,7 @@ mod tests {
     #[test]
     fn there_is_never_more_than_one_elite_raider() {
         const RAIDS: u64 = 600;
-        for id in ["factory", "forest", "dam", "moor"] {
+        for id in ["factory", "forest", "dam", "moor", "carpathia"] {
             let raid = pack::Raid::load(id).unwrap();
             let mut without = raid.clone();
             let said = without.elite.take().unwrap();
