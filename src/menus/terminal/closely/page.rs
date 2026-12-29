@@ -246,12 +246,19 @@ fn numbers(pen: &mut Pen, places: &Places, rows: &[Row]) {
         pen.write(row.what, LEFT, y, FAINT);
         pen.write(&row.value, values, y, of_number(row.tone));
         let Some(other) = &row.other else { continue };
-        // Where there is no room for the same twice.
-        let other = match end - values - width(&row.value) - width(other) {
-            ..4.0 if *other == row.value => "same",
-            _ => other,
-        };
+        let other = other_beside(&row.value, other, end - values);
         pen.write_to(other, end, y, AMBER);
+    }
+}
+
+/// What the other one has, or less of it where there is no room for both: how much it holds is said without the calibre.
+fn other_beside<'a>(value: &str, other: &'a str, room: f32) -> &'a str {
+    if width(value) + width(other) + 4.0 <= room {
+        other
+    } else if other == value {
+        "same"
+    } else {
+        other.split_once(", ").map_or(other, |(number, _)| number)
     }
 }
 
@@ -334,9 +341,9 @@ mod tests {
         for row in &compared.rows {
             assert!(LEFT + width(row.what) < values, "{kind}: {row:?}");
             let other = row.other.as_deref().unwrap_or_default();
+            let other = other_beside(&row.value, other, end - values);
             let both = width(&row.value) + width(other) + 4.0;
-            let is_same = other == row.value;
-            assert!(both <= end - values || is_same, "{kind}: {row:?}");
+            assert!(both <= end - values, "{kind}: {row:?}");
         }
         if let Beside::Words(words, _) = &compared.beside {
             let is_there = match details.shape {

@@ -3,6 +3,7 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod k_rifles;
 mod long_rifles;
 mod places;
 mod rifles;
@@ -1332,6 +1333,7 @@ fn things() -> impl Iterator<Item = &'static Thing> {
         rifles::THINGS,
         dna::THINGS,
         long_rifles::THINGS,
+        k_rifles::THINGS,
         rounds::THINGS,
         shotguns::THINGS,
         scopes::THINGS,
@@ -1816,7 +1818,7 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..=250).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=1100).contains(&empty), "{kind}: {empty}");
         }
     }
 
@@ -1913,6 +1915,10 @@ mod tests {
                 "placeholder:hyna" | "placeholder:canis" => 14,
                 "placeholder:mk7" => 14,
                 "placeholder:huntx" => 13,
+                "placeholder:k47" => 13,
+                "placeholder:k74" => 12,
+                "placeholder:k74u" => 9,
+                "placeholder:k9" => 9,
                 "placeholder:saba" => 10,
                 "placeholder:bernard" => 13,
                 "placeholder:add" => 16,

@@ -115,6 +115,7 @@ pub fn short(name: &str) -> String {
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
     let name = name.replace("long barrel", "long brl");
+    let name = name.replace("Mk7 7.62 NATO", "Mk7 NATO");
     let name = name.replace("backward handle", "back handle");
     let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")
@@ -301,6 +302,7 @@ mod tests {
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
             "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
+            "k47", "k74", "k74u", "k9",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

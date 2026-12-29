@@ -1,0 +1,10 @@
+{
+  "id": "k74_brake",
+  "name": "K74 brake",
+  "description": "As long as a thumb and very good at it. Those beside it disagree.",
+  "price": 120,
+  "tags": ["attachment"],
+  "model": "k74_brake.vox",
+  "calibres": ["core:5_45x39"],
+  "changes": {"recoil": 0.74, "loud": 1.15, "flash": 0.8}
+}

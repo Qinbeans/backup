@@ -14,6 +14,7 @@ from pathlib import Path
 DEEP = 2
 BRASS, SHINE = (150, 108, 36), (196, 156, 72)
 STEEL, EDGE, LIP = (20, 23, 28), (36, 41, 48), (78, 84, 90)
+RUST = (110, 48, 24)
 CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
 ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
 RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14)}
@@ -242,10 +243,13 @@ def shell(name, hull):
 
 def main(pack):
     steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
-    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10), ("mk7_magazine", 21, 4), ("huntx_magazine", 13, 0)):
+    # Some are of a plastic that is as brown as rust.
+    rust = steel | dict(zip("sSeE", (RUST, bright(RUST, 0.8), bright(RUST, 1.35), bright(RUST, 0.7))))
+    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10), ("mk7_magazine", 21, 4), ("huntx_magazine", 13, 0),
+                             ("k47_magazine", 21, 13), ("k74_magazine", 21, 10), ("k9_magazine", 15, 6)):
         # The round lies on the lips, its middle over theirs.
         middle = 5.5 if bend else 4.5
-        save(pack / "magazines" / name / "tile", magazine(high, bend), steel, {"round": [1, middle, high - 2]})
+        save(pack / "magazines" / name / "tile", magazine(high, bend), rust if name.startswith("k74") else steel, {"round": [1, middle, high - 2]})
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
     for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
