@@ -490,6 +490,9 @@ An attachment with a `dot` is a sight that one looks through:
   from the barrel as the first sight is above it: 18.4 voxels each way for one that is 26 above. With two pieces, `rear` has both, and `front` the point `front`.
 - The test `a_second_sight_has_room_beside_everything_else` finds what goes through it or hides what one sees.
 
+- **It needs something to aim with first**, `"needs": [["main_sight"]]`. So everything one aims with at `sight` or `scope`, irons too, has the tag
+  `main_sight`. A bare mount has not.
+
 **A magnifier** stands behind a holo or a dot and enlarges all of it. It says so in `magnifier`:
 
 ```json

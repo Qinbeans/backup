@@ -819,6 +819,7 @@ corner says so.
 - **A second sight sits at an angle** beside the first one, a small dot or small irons. G while aiming rolls the gun over to it in a quarter of a second,
   and back again. It does not zoom, cannot be set, is always for 50 metres and less exact, but the eye is at it much sooner than at a scope. The gun stays with
   it until another one is out or it is taken off. A shot waits until the gun has been rolled over, and that waits for the bolt. Friends see it rolled over.
+  It needs a first sight, or a scope, and comes off with that. A new one in its place keeps it.
 - **A magnifier stands behind a holo** and brings the target and the ring nearer, about three times. H swings it aside in 0.3 seconds, and back, also
   from the hip. Aside, it only weighs. It needs one of the two holos or the Maelstrom sparq, and comes off with it. It makes aiming slower and shots more exact. A shot
   waits for the swing, and that waits for reloading and the bolt.

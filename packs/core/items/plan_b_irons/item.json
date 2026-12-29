@@ -1,10 +1,11 @@
 {
   "id": "plan_b_irons",
   "name": "Plan B irons",
-  "description": "Small irons at an angle, for when the first sight sees too much. G changes to them.",
+  "description": "Small irons at an angle, for when the first sight sees too much.",
   "price": 190,
   "tags": ["attachment"],
   "model": "plan_b_irons.rig.json",
+  "needs": [["main_sight"]],
   "canted": {"raise_ms": 0.97, "aimed": 1.6},
   "changes": {"raise_ms": 1.01}
 }

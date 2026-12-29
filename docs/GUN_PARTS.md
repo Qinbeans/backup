@@ -466,6 +466,8 @@ grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29
 | | Crooked stub | kick -8%, time to aim -3%, hip spread -7% | 55 g | BCM KAG |
 | | Finger stop | kick -5%, time to aim -8% | 30 g | (to compare) |
 
+- **It needs a first sight or a scope,** whichever, irons too. Taking that off takes it off as well; another one in its place keeps it. A bare mount is
+  nothing to aim with, so the scope has to be on it first.
 - **It is always beside a first sight, never instead of it.** What a scope costs in time does not count for it, and that is what it is for.
 - **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
 - **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.

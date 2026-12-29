@@ -322,6 +322,98 @@ mod tests {
         }
     }
 
+    /// What stands beside or behind the first sight stays when that is changed for one that does as
+    /// well, comes off with one that does not, and all of it stays if there is no room for that.
+    #[test]
+    fn what_needs_the_first_sight_stays_when_another_takes_its_place() {
+        let catalogue = catalogue().unwrap();
+        let item = |kind: &str| catalogue.new_item(&format!("placeholder:{kind}"));
+        let build = |on: &[&str]| {
+            // Small, to have it full soon.
+            let mut stash = Stash::new(Size::new(30, 14));
+            let id = (stash.add_anywhere(&item("mk4"), Grid::Stash, &catalogue)).unwrap();
+            for kind in on {
+                let part = beside(&mut stash, &item(kind), &catalogue);
+                stash.fit(part, id, &catalogue).unwrap();
+            }
+            (stash, id)
+        };
+        let on = |stash: &Stash, gun: Id, kind: &str| {
+            let kind = format!("placeholder:{kind}");
+            stash.fitted(gun).any(|(_, _, on)| on.item.kind == kind)
+        };
+        // Alone it goes on none, not even with a mount for a scope.
+        for gun in ["mk4", "giselle", "mk7", "huntx", "smg9"] {
+            for part in ["side_eye", "plan_b_irons"] {
+                let (mut stash, gun) = bench(&format!("placeholder:{gun}"), &catalogue);
+                let all = mounts(&stash.get(gun).unwrap().item.kind, &catalogue);
+                let sight = all.iter().position(|mount| mount.name == "sight").unwrap();
+                let own = stash
+                    .fitted(gun)
+                    .find(|(at, ..)| usize::from(*at) == sight)
+                    .map(|(_, id, _)| id);
+                if let Some(own) = own {
+                    stash.lay_down(own, Grid::Stash, &catalogue).unwrap();
+                }
+                let part = beside(&mut stash, &item(part), &catalogue);
+                let bare = stash.clone();
+                assert_eq!(
+                    stash.fit(part, gun, &catalogue),
+                    Err(Refusal::NothingToBeOn)
+                );
+                assert_eq!(stash, bare);
+                let mount = beside(&mut stash, &item("scalawag_leap"), &catalogue);
+                stash.fit(mount, gun, &catalogue).unwrap();
+                assert_eq!(
+                    stash.fit(part, gun, &catalogue),
+                    Err(Refusal::NothingToBeOn)
+                );
+                let dot = beside(&mut stash, &item("red_dot"), &catalogue);
+                stash.fit(dot, gun, &catalogue).unwrap();
+                assert_eq!(stash.fit(part, gun, &catalogue), Ok(()));
+                assert_eq!(stash.comes_off_with(dot, &catalogue), [part]);
+            }
+        }
+        for (first, second, other, stays) in [
+            ("eyeotek_holo", "eyeotek_g30", "maelstrom_sparq", true),
+            ("eyeotek_holo", "eyeotek_g30", "red_dot", false),
+            ("eyeotek_holo", "side_eye", "mk4_irons", true),
+            ("mk4_irons", "plan_b_irons", "red_dot", true),
+            // Nothing to aim with until there is a scope on it.
+            ("red_dot", "side_eye", "spurr_mount", false),
+        ] {
+            let (mut stash, gun) = build(&[first, second]);
+            let new = beside(&mut stash, &item(other), &catalogue);
+            let place = stash.mount(new, gun, &catalogue).unwrap();
+            let goes = stash.comes_off(new, place, &catalogue).unwrap();
+            assert_eq!(goes.is_empty(), stays, "{other} says what comes off");
+            // With no room at all nothing changes, or nothing has to come off.
+            let mut full = stash.clone();
+            while (full.add_anywhere(&item("bandage"), Grid::Stash, &catalogue)).is_ok() {}
+            let before = full.clone();
+            if full.fit(new, gun, &catalogue).is_err() {
+                assert_eq!(full, before);
+            }
+            assert_eq!(full.things().count(), before.things().count());
+            let things = stash.things().count();
+            stash.fit(new, gun, &catalogue).unwrap();
+            assert!(on(&stash, gun, other) && !on(&stash, gun, first));
+            assert_eq!(on(&stash, gun, second), stays, "{second} with {other}");
+            assert_eq!(stash.things().count(), things, "nothing is lost");
+        }
+        // A scope does as well as a sight, and its mount takes both along.
+        let (mut stash, gun) = build(&["spurr_mount", "maelstrom_rasor", "side_eye"]);
+        let mount = stash
+            .fitted(gun)
+            .find(|(_, _, on)| on.item.kind.ends_with("spurr_mount"));
+        let mount = mount.unwrap().1;
+        assert_eq!(stash.comes_off_with(mount, &catalogue).len(), 2);
+        let things = stash.things().count();
+        stash.lay_down(mount, Grid::Stash, &catalogue).unwrap();
+        assert!(!on(&stash, gun, "side_eye") && !on(&stash, gun, "maelstrom_rasor"));
+        assert_eq!(stash.things().count(), things);
+    }
+
     /// Parts for one gun are for no other, and what is for one says which.
     #[test]
     fn a_part_that_only_fits_one_gun_goes_on_no_other() {
