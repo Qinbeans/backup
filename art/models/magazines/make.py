@@ -17,21 +17,21 @@ STANAG = ("mk4", 12, 0.24)
 MK7 = ("mk7", 10, 0.17)
 SABA = ("saba", 16, 0.62)
 
-# Layers more, or fewer. Of a drum also half its width and how long it is from front to back.
+# Layers more, or fewer. Of a drum also half its width.
 ALL = {
     "g9_17_round_magazine": (G9, 4, None),
     "g9_33_round_magazine": (G9, 34, None),
-    "g9_drum_magazine": (G9, 5, (19, 15)),
+    "g9_drum_magazine": (G9, 5, 19),
     "smg9_15_round_magazine": (SMG9, -26, None),
-    "smg9_drum_magazine": (SMG9, -26, (19, 15)),
+    "smg9_drum_magazine": (SMG9, -26, 19),
     "stanag_20_round_magazine": (STANAG, -22, None),
     "stanag_40_round_magazine": (STANAG, 20, None),
-    "stanag_drum_magazine": (STANAG, -26, (23, 25)),
+    "stanag_drum_magazine": (STANAG, -26, 23),
     "mk7_25_round_magazine": (MK7, 14, None),
-    "mk7_drum_magazine": (MK7, -26, (26, 31)),
+    "mk7_drum_magazine": (MK7, -26, 26),
     "saba_5_round_magazine": (SABA, -20, None),
     "saba_10_round_magazine": (SABA, 14, None),
-    "saba_drum_magazine": (SABA, -24, (32, 28)),
+    "saba_drum_magazine": (SABA, -16, 32),
 }
 
 
@@ -90,16 +90,25 @@ def shaded(color, by):
     return tuple(max(0, min(255, round(c * by))) for c in color)
 
 
-def drum(cells, half, long):
+def drum(cells, half):
     """Rounds lie in it as they do in the gun, so it is round when one sees it from the front."""
     foot = min(z for *_, z in cells)
-    lowest = [at for at in cells if at[2] == foot + 3]
-    xs, ys = [x for x, *_ in lowest], [y for _, y, _ in lowest]
+    # Under the middle of the neck where that goes in, and not of its foot, which leans. It is a little
+    # deeper than the neck, as the rounds go from one into the other.
+    deep = {}
+    for _, y, z in cells:
+        least, most = deep.get(z, (y, y))
+        deep[z] = min(least, y), max(most, y)
+    full = max(most - least for z, (least, most) in deep.items() if z > foot + 20)
+    into = next(z for z in sorted(deep) if z >= foot + 3 and deep[z][1] - deep[z][0] >= full - 3)
+    neck = [at for at in cells if into <= at[2] < into + 5]
+    xs, ys = [x for x, *_ in neck], [y for _, y, _ in neck]
+    long = max(ys) - min(ys) + 3
     # Between voxels, so that both halves are alike.
-    middle, ahead = (min(xs) + max(xs)) / 2, round((min(ys) + max(ys)) / 2 - (long - 1) / 2)
+    middle, ahead = (min(xs) + max(xs)) / 2, min(ys) - 1
     color = max(set(cells.values()), key=list(cells.values()).count)
-    made = {at: c for at, c in cells.items() if at[2] >= foot + 3}
-    center = foot + 5 - half
+    made = {at: c for at, c in cells.items() if at[2] >= into}
+    center = into + 2 - half
     for x in range(math.floor(middle - half), math.ceil(middle + half) + 1):
         for z in range(math.floor(center - half), math.ceil(center + half) + 1):
             away, turn = math.hypot(x - middle, z - center), math.atan2(z - center, x - middle)
@@ -135,7 +144,7 @@ def main(pack):
         cells, _ = read(pack / "weapons" / gun / file, int(number))
         cells = longer(cells, foot, lean, more)
         if round_one:
-            cells = drum(cells, *round_one)
+            cells = drum(cells, round_one)
         # The gun's point for magazines is not always where its own one is joined to it.
         body = next(part for part in rig["parts"] if part["name"] == piece["parent"])
         spot = body["points"]["magazine"]
@@ -143,4 +152,5 @@ def main(pack):
         write(pack / "magazines" / name, cells, where)
 
 
-main(Path(sys.argv[1]))
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))
