@@ -1,5 +1,6 @@
 //! Where a strike lands: on whoever is right ahead, or on what is in the way.
 
+use super::past::Seen;
 use super::shooting::ahead;
 use crate::enemies::Enemy;
 use crate::health::Side;
@@ -25,11 +26,11 @@ const WIDE: [(f32, f32); 9] = [
     (0.0, 10.0),
 ];
 
-/// Let it land. `by` is the player who strikes. Whoever fights beside them is not struck.
-pub fn land(
+/// Let it land on the enemies as they are seen. `by` is the player who strikes. Whoever fights beside them is not struck.
+pub(super) fn land(
     level: &Level,
     by: u8,
-    enemies: &mut [Option<Enemy>],
+    (enemies, seen): (&mut [Option<Enemy>], Seen),
     eye: Vec3,
     command: &Command,
     strike: Strike,
@@ -41,22 +42,23 @@ pub fn land(
     });
     for way in ways {
         let wall = (level.first_hit(eye, way).at - eye).length().min(REACH);
-        let hit = |enemy: &Option<Enemy>| {
-            let (away, part) = enemy.as_ref()?.first_hit(eye, way)?;
-            (away <= wall).then_some((away, *part))
+        let hit = |who: u8, enemy: &Option<Enemy>| {
+            let enemy = enemy.as_ref()?;
+            let (feet, facing) = seen.place(who.into(), enemy)?;
+            let (away, part) = enemy.first_hit_at(feet, facing, eye, way)?;
+            (away <= wall).then_some((away, *part, facing))
         };
-        let met = (0..).zip(enemies.iter());
-        let met = met.filter_map(|(who, enemy)| Some((who, hit(enemy)?)));
+        let met = (0u8..).zip(enemies.iter());
+        let met = met.filter_map(|(who, enemy)| Some((who, hit(who, enemy)?)));
         let nearest = met.min_by(|(_, a), (_, b)| a.0.total_cmp(&b.0));
-        let Some((who, (away, part))) = nearest else {
+        let Some((who, (away, part, facing))) = nearest else {
             continue;
         };
-        let Some(enemy) = &mut enemies[who] else {
+        let Some(enemy) = &mut enemies[usize::from(who)] else {
             continue;
         };
-        let side = Side::hit(way, enemy.facing);
+        let side = Side::hit(way, facing);
         let wound = part.club(&mut enemy.health, side, strike.damage);
-        let who = who as u8;
         let event = Event::Wounded {
             who,
             at: eye + way * away,

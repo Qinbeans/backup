@@ -8,7 +8,7 @@ use super::Member;
 use crate::level::Level;
 use crate::player::{InTheWay, Player};
 use crate::protocol::{Change, Command, Event, Snapshot};
-use crate::raid;
+use crate::raid::{self, Leaves, Shots};
 
 /// Whoever has heard nothing for so many steps does not remember any more of them.
 const MOST: usize = crate::STEP_RATE as usize * 4;
@@ -32,6 +32,9 @@ pub struct Ahead {
     step: u32,
     /// How many changes there have been.
     changes: u32,
+    /// What has left their hands in the last step, and all that is on its way.
+    leaves: Vec<Leaves>,
+    shots: Shots,
 }
 
 impl Ahead {
@@ -45,6 +48,8 @@ impl Ahead {
             waiting: VecDeque::new(),
             step: 0,
             changes: 0,
+            leaves: Vec::new(),
+            shots: Shots::default(),
         })
     }
 
@@ -78,7 +83,20 @@ impl Ahead {
     pub fn step(&mut self, level: &Level, view: &Snapshot, command: &Command) -> Vec<Event> {
         self.step += 1;
         self.wait(Deed::Command(*command));
+        self.leaves.clear();
         self.act(level, view, command)
+    }
+
+    /// Let what they have fired and struck at meet what they see, once after each [`Self::step`]. Returns
+    /// which walls and enemies that hits there. What it really does, and to whom else, the raid says.
+    pub fn hits(&mut self, level: &Level, seen: &Snapshot) -> Vec<Event> {
+        let leaves = std::mem::take(&mut self.leaves);
+        self.shots.step((level, seen), self.who, self.step, leaves)
+    }
+
+    /// Let whoever was hit be seen to feel it, until `at`, the step of the raid that is seen, is as far.
+    pub fn show_hits(&mut self, seen: &mut Snapshot, at: f64) {
+        self.shots.show(seen, at);
     }
 
     /// Do something with their things, before the next step. The raid has to do it at the same place.
@@ -136,6 +154,8 @@ impl Ahead {
             }
         }
         self.waiting = waiting;
+        // All of that has left their hands before.
+        self.leaves.clear();
         (self.player.position - before).length()
     }
 
@@ -156,8 +176,13 @@ impl Ahead {
         let acts = self.player.act(level, command, others, &mut events);
         if let Some((shot, pointed)) = acts.shot {
             let eye = self.player.eye();
-            let (fired, _) = raid::fire(self.seed, self.who, shot, eye, &pointed);
+            let (fired, volley) = raid::fire(self.seed, self.who, shot, eye, &pointed);
             events.push(fired);
+            self.leaves.push(Leaves::Shot(Box::new(volley)));
+        }
+        if let Some(strike) = acts.strike {
+            let eye = self.player.eye();
+            self.leaves.push(Leaves::Strike(strike, eye, *command));
         }
         events
     }

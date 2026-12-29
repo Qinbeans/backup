@@ -82,6 +82,20 @@ struct Waiting {
 #[derive(Clone)]
 pub struct Connection(Arc<Mutex<Waiting>>);
 
+/// See [`Connection::by_hand`].
+pub struct OtherSide(Arc<Mutex<Waiting>>);
+
+impl OtherSide {
+    /// Everything of the raid that was sent since the last time.
+    pub fn take(&self) -> Vec<Vec<u8>> {
+        lock(&self.0).out.drain(..).collect()
+    }
+
+    pub fn send(&self, bytes: Vec<u8>) {
+        put(&mut lock(&self.0).came, bytes);
+    }
+}
+
 fn lock(waiting: &Mutex<Waiting>) -> MutexGuard<'_, Waiting> {
     // Nobody holds it for longer than it takes to put something in or to take it out.
     waiting.lock().unwrap_or_else(PoisonError::into_inner)
@@ -131,6 +145,18 @@ impl Connection {
             }
         })?;
         Ok(Self(waiting))
+    }
+
+    /// One that is always open and that nobody carries, and its other side. For whoever plays both, to try
+    /// how something goes over it, step by step.
+    pub fn by_hand() -> (Self, OtherSide) {
+        let waiting = Waiting {
+            is_up: true,
+            times: 1,
+            ..Waiting::default()
+        };
+        let both = Arc::new(Mutex::new(waiting));
+        (Self(Arc::clone(&both)), OtherSide(both))
     }
 
     /// Whether it is open. If it was cut just now, that may not be known yet.

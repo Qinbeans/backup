@@ -1,6 +1,7 @@
 //! Where shots go. What leaves the muzzle flies on, a stretch in each step, until it hits
 //! something.
 
+use super::past::{Past, Seen};
 use crate::STEP;
 use crate::enemies::{Enemy, Foe, HitBox};
 use crate::health::{Limb, Side};
@@ -212,8 +213,8 @@ pub(crate) fn fire(seed: u64, by: u8, shot: Shot, eye: Vec3, command: &Command) 
 }
 
 /// Put a shot on its way. There is room, but if there were none, the oldest of the same player
-/// would give way.
-pub fn launch(flying: &mut [Option<Volley>; FLYING], by: u8, volley: Volley) {
+/// would give way. Returns its place.
+pub fn launch(flying: &mut [Option<Volley>; FLYING], by: u8, volley: Volley) -> Option<usize> {
     let first = usize::from(by) * FLYING_OF_EACH;
     let flying = &mut flying[first..first + FLYING_OF_EACH];
     let free = flying.iter().position(Option::is_none);
@@ -221,22 +222,25 @@ pub fn launch(flying: &mut [Option<Volley>; FLYING], by: u8, volley: Volley) {
         let flown = |i: &usize| flying[*i].map_or(0.0, |volley| volley.flown);
         (0..FLYING_OF_EACH).max_by(|a, b| flown(a).total_cmp(&flown(b)))
     };
-    if let Some(i) = free.or_else(oldest) {
-        flying[i] = Some(volley);
-    }
+    let i = free.or_else(oldest)?;
+    flying[i] = Some(volley);
+    Some(first + i)
 }
 
 /// Whom something meets on its way.
 #[derive(Clone, Copy)]
 enum Met {
     Nobody,
-    Enemy(usize, HitBox),
+    /// Which part of whom, and which way it faces.
+    Enemy(usize, HitBox, Turn),
     Player(u8, Limb),
 }
 
-/// Let what is on its way fly for one step, and hit the level, an enemy or another player.
-pub fn fly(
+/// Let what is on its way fly for one step, and hit the level, an enemy or another player. With a past,
+/// enemies are hit where whoever fired it saw them, if the last step that is over is this one.
+pub(super) fn fly(
     level: &Level,
+    past: Option<(&Past, u64)>,
     flying: &mut [Option<Volley>; FLYING],
     enemies: &mut [Option<Enemy>],
     players: &mut Party,
@@ -249,6 +253,7 @@ pub fn fly(
         let Some(volley) = place else { continue };
         let by = Volley::by(i);
         let reach = volley.flight.next(volley.flown);
+        let seen = past.map_or(Seen::Now, |(past, step)| past.seen_from(i, step));
         let mut rng = volley.rng;
         for pellet in 0..volley.pellets {
             let [aside, high] = volley.pattern;
@@ -266,12 +271,14 @@ pub fn fly(
             let mut nearest = ((hit.at - from).length(), Met::Nobody);
             let behind = BEHIND.min(volley.flown);
             for (who, enemy) in enemies.iter().enumerate() {
-                let met = enemy
-                    .as_ref()
-                    .and_then(|enemy| enemy.first_hit(from - direction * behind, direction));
-                let met = met.map(|(near, part)| (near - behind, part));
-                if let Some((near, part)) = met.filter(|(near, _)| *near < nearest.0) {
-                    nearest = (near, Met::Enemy(who, *part));
+                let start = from - direction * behind;
+                let met = enemy.as_ref().and_then(|enemy| {
+                    let (feet, facing) = seen.place(who, enemy)?;
+                    let (near, part) = enemy.first_hit_at(feet, facing, start, direction)?;
+                    Some((near - behind, *part, facing))
+                });
+                if let Some((near, part, facing)) = met.filter(|met| met.0 < nearest.0) {
+                    nearest = (near, Met::Enemy(who, part, facing));
                 }
             }
             for (who, other) in players.living().filter(|(who, _)| *who != by) {
@@ -291,11 +298,11 @@ pub fn fly(
             let damage = (f32::from(volley.damage) * hurts).round() as u16;
             let penetration = (f32::from(volley.penetration) * pierces).round() as u8;
             match whom {
-                Met::Enemy(who, part) => {
+                Met::Enemy(who, part, facing) => {
                     let Some(enemy) = &mut enemies[who] else {
                         continue;
                     };
-                    let side = Side::hit(direction, enemy.facing);
+                    let side = Side::hit(direction, facing);
                     let was_dead = enemy.health.is_dead();
                     let wound = part.hurt(&mut enemy.health, side, damage, penetration);
                     wounds[who].push(wound);

@@ -1,5 +1,6 @@
 //! Raids with several players.
 
+mod afar;
 mod ahead;
 mod between;
 mod chosen;
