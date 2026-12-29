@@ -31,7 +31,7 @@ goes with it.
 
 ## In the game
 
-Set against the rounds that are there. `damage` goes by energy and width, `penetration` by what steel and plates were gone through:
+Called 8.6 BLK, as 300 BLK is. Set against the rounds that are there. `damage` goes by energy and width, `penetration` by what steel and plates were gone through:
 a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many percent are lost on the first 100 m.
 
 | Round | Damage | Penetration | Speed | Slows | Beside |
@@ -42,8 +42,8 @@ a level III plate stops 30, III+ stops 40 and IV stops 50. `slows` is how many p
 | 7.62x39 armour piercing | 56 | 43 | 718 (that of the ball) | 11.8 | 5.56 armour piercing, 38 and 49: steel and not tungsten |
 | 5.45x39 ball | 47 | 29 | 880 | 10.0 | 5.56 ball, 50 and 29: 10% less energy, flies better and kicks less |
 | 5.45x39 armour piercing | 40 | 42 | 890 | 9.3 | After the 7N22 |
-| 8.6 Blackout subsonic | 72 | 20 | 320 | 1.2 (estimate) | 300 BLK subsonic with 40% more energy |
-| 8.6 Blackout copper | 80 | 33 | 600 | 8.9 | 300 BLK copper, 55 and 34: as much energy for its width, and a third more in all |
+| 8.6 BLK subsonic | 72 | 20 | 320 | 1.2 (estimate) | 300 BLK subsonic with 40% more energy |
+| 8.6 BLK copper | 80 | 33 | 600 | 8.9 | 300 BLK copper, 55 and 34: as much energy for its width, and a third more in all |
 
 - The weight of a whole 8.6 is an estimate from its bullet and a case of 6.5 Creedmoor: 30 and 26 g.
 - 7N23 flies like the ball round in the game, as nobody says how fast it is.
