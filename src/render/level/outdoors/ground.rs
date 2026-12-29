@@ -13,10 +13,18 @@ const BENDS: f32 = 0.09;
 /// How high the water of a stream stands above its bed.
 const DEEP: f32 = 0.1;
 
+/// How far the faces within rocks go to each side from the middle of a column, where the rock goes on
+/// and where it does not, and how far below its top they end, in metres.
+const LINES_ON: f32 = 0.55;
+const LINES_TO: f32 = 0.05;
+const LINES_BELOW: f32 = 0.04;
+
 /// The way to each side, as they are numbered here.
 const SIDES: [[i32; 2]; 4] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 /// How far the ground goes on below what rises from it, in metres.
 const BELOW: f32 = 0.3;
+/// A top is drawn at most so many blocks lower at a corner than it is.
+const LOWER: i32 = 2;
 
 pub(super) fn material(block: Block) -> Material {
     match block {
@@ -153,6 +161,43 @@ pub(super) fn column(faces: &mut Faces, level: &Level, [x, z]: [i32; 2]) {
             add(faces, level, [x, y, z]);
         }
     }
+    if top > 1 && level.block([x, top - 1, z]) != Block::Roof {
+        lining(faces, level, [x, top - 1, z]);
+    }
+}
+
+/// Behind each rock face of a column stands a plain one within it. Corners jump between pixels, so that
+/// there are slits between faces at times, and stone is seen through them instead of the sky.
+fn lining(faces: &mut Faces, level: &Level, [x, top, z]: Cell) {
+    let is_ground = |x, y, z| level.block([x, y, z]).is_sloped();
+    let middle = [x, z].map(|n| (n as f32 + 0.5) * BLOCK_SIZE);
+    let high = |sx, sz| height(level, [x, top, z], sx, sz).min((top + 1) as f32 * BLOCK_SIZE);
+    for [dx, dz] in SIDES {
+        let next = [x + dx, top, z + dz];
+        let is_low = !(top - 1..=top + 1).any(|y| is_ground(next[0], y, next[2]));
+        if !is_low || !level.is_inside(next) {
+            continue;
+        }
+        // Not into the tunnel, which goes through some of them.
+        let ends = |y: &i32| is_ground(next[0], *y, next[2]) || !is_ground(x, *y, z);
+        let foot = (0..top)
+            .rev()
+            .find(ends)
+            .map(|y| y + i32::from(!is_ground(x, y, z)));
+        let low = foot.unwrap_or(0) as f32 * BLOCK_SIZE;
+        // To each end it goes on into what is as high, and ends before a corner in the open.
+        let ends = [-1, 1].map(|way| {
+            let (sx, sz) = (dz * way, dx * way);
+            let goes_on = is_ground(x + sx, top, z + sz);
+            let far = if goes_on { LINES_ON } else { LINES_TO } * way as f32;
+            let up = high(sx, sz).min(high(sx + dx, sz + dz)) - LINES_BELOW;
+            let at = |y| Vec3::new(middle[0] + dz as f32 * far, y, middle[1] + dx as f32 * far);
+            [at(up.max(low)), at(low)]
+        });
+        let corners = [ends[0][0], ends[1][0], ends[1][1], ends[0][1]];
+        let out = Vec3::new(dx as f32, 0.0, dz as f32);
+        faces.quad(Material::Rock, corners, None, out, Lit::Shadowed);
+    }
 }
 
 pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
@@ -180,9 +225,15 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
     ];
     let middle = [x * 2 + 1, z * 2 + 1];
     let full = bottom + BLOCK_SIZE;
-    let high = AROUND.map(|[sx, sz]| match is_top {
-        true => height(level, cell, sx, sz),
-        false => full,
+    // Below a top that goes down to a corner, the sides end where it does. They would stand out above
+    // it otherwise, and nothing is seen of them from behind.
+    let is_roof = block == Block::Roof;
+    let lower = if is_roof { 0 } else { LOWER };
+    let above = (y..=y + lower).find(|y| self::is_top(level, [x, *y, z]));
+    let high = AROUND.map(|[sx, sz]| match above {
+        Some(top) if top == y => height(level, cell, sx, sz),
+        Some(top) => height(level, [x, top, z], sx, sz).min(full),
+        None => full,
     });
     let edge = |i: usize, y: f32| {
         let [sx, sz] = AROUND[i % 8];
@@ -254,6 +305,19 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
         } else {
             Material::of(other).is_none() && !(is_top && beside(level, cell, dx, dz).is_some())
         };
+        // Its boards go up in steps, which have to be closed for whoever looks up at them.
+        let goes_up = is_roof && is_top && level.block([x + dx, y + 1, z + dz]) == Block::Roof;
+        if goes_up && !other.is_sloped() && Material::of(other).is_none() {
+            let [i, k] = [side * 2, side * 2 + 2];
+            let corners = [
+                edge(i, full),
+                edge(k, full),
+                edge(k, bottom),
+                edge(i, bottom),
+            ];
+            let out = Vec3::new(dx as f32, 0.0, dz as f32);
+            faces.quad(Material::Planks, corners, None, out, Lit::Shadowed);
+        }
         if !is_open || !level.is_inside(next) {
             continue;
         }
@@ -264,10 +328,14 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             _ => Material::Earth,
         };
         let out = Vec3::new(dx as f32, 0.0, dz as f32);
+        let low = |high: f32| if is_roof { bottom } else { bottom.min(high) };
         for i in [side * 2, side * 2 + 1] {
             let (one, two) = (high[i], high[(i + 1) % 8]);
             // A slope may start above its block, and all sides are bent where blocks meet.
             let (low_one, low_two) = (one.min(full), two.min(full));
+            if !is_roof && low_one <= bottom && low_two <= bottom {
+                continue;
+            }
             if one > full || two > full {
                 let (a, b) = (edge(i, one), edge(i + 1, two));
                 let corners = [a, b, edge(i + 1, low_two), edge(i, low_one)];
@@ -276,8 +344,8 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
             let corners = [
                 edge(i, low_one),
                 edge(i + 1, low_two),
-                edge(i + 1, bottom),
-                edge(i, bottom),
+                edge(i + 1, low(low_two)),
+                edge(i, low(low_one)),
             ];
             faces.quad(material, corners, None, out, Lit::Shadowed);
         }

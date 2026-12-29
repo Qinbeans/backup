@@ -31,14 +31,14 @@ fn hut(land: &mut Land) {
     let ([wide, deep], high) = (size, 6);
     site.fill([0, -1, 0], [wide, 1, deep], Block::Planks);
     site.walls([0, 0, 0], [wide, high, deep], Block::Planks);
-    // Its foot is of stone.
+    // Its foot is of stone, but not of rock, which is drawn like the ground.
     for (from, size) in [
         ([0, 0, 0], [wide, 1, 1]),
         ([0, 0, deep - 1], [wide, 1, 1]),
         ([0, 0, 0], [1, 1, deep]),
         ([wide - 1, 0, 0], [1, 1, deep]),
     ] {
-        site.fill(from, size, Block::Rock);
+        site.fill(from, size, Block::Concrete);
     }
     gable(&mut site, [wide, deep], high);
     // The room where they ate, and the one with the beds.
