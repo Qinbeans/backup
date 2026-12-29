@@ -157,6 +157,8 @@ fn loadout() -> Loadout {
             rounds: 15,
             round: 0,
             id: None,
+            change: 100,
+            raise: 100,
         },
         loading: Loading::Magazines {
             out: 30,
