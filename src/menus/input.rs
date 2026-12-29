@@ -39,6 +39,8 @@ pub struct Input {
     pub before: bool,
     /// Only what goes on the player's own gun, or everything.
     pub own: bool,
+    /// So many steps more is asked for what one sells, or less, which only a click does.
+    pub dearer: i8,
     /// How wide the picture is.
     pub width: f32,
     /// Whether the button is still down.
@@ -104,6 +106,7 @@ impl Input {
             details: pressed(&[keys::DETAILS]),
             across: pressed(&[keys::ACROSS]),
             before: false,
+            dearer: 0,
             own: pressed(&[keys::OWN]),
             width: manager.get_screen_width() as f32,
             holding: manager.is_mouse_button_down(keys::LEFT_BUTTON),

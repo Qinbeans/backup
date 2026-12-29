@@ -873,6 +873,7 @@ impl SceneBehavior for Menu {
         // Before moving along the rows, of which there may be more or fewer now.
         self.deal();
         let clicked = terminal::clicks(self.seen(), &mut input);
+        self.counter.ask_more(input.dearer);
         let offers = self.counter.offers();
         let input = self.closely.update(&mut self.pages, offers, &input);
         let input = self.mirror.update(&self.pages, &input, delta);

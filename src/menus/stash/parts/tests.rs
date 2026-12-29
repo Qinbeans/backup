@@ -490,3 +490,42 @@ fn what_is_on_a_helmet_or_in_a_carrier_comes_off_in_the_same_window() {
         println!("{kind}: {deed:?}");
     }
 }
+
+#[test]
+fn a_long_list_goes_on_with_the_wheel_and_the_bar() {
+    let (mut locker, gun) = with(&[]);
+    let mut drag = looks_at(&mut locker, gun);
+    let parts = drag.parts.as_ref().unwrap();
+    let names: Vec<_> = parts.places.iter().map(|spot| spot.at).collect();
+    let long = names.into_iter().find(|at| {
+        let parts = drag.parts.as_mut().unwrap();
+        parts.choose(Some(*at));
+        step(&mut drag, &mut locker, |_| ());
+        drag.parts.as_ref().unwrap().rows.len() > SEEN + 2
+    });
+    assert!(long.is_some(), "no list is long");
+    let top = |drag: &Drag| drag.parts.as_ref().unwrap().top;
+    let (row, [groove, _]) = {
+        let parts = drag.parts.as_ref().unwrap();
+        (parts.line(1), parts.bar().unwrap())
+    };
+    let over = (row.x + 9.0, row.y + 3.0);
+    let mut turn = |drag: &mut Drag, wheel| {
+        step(drag, &mut locker, |input| {
+            (input.pointer, input.wheel) = (over, wheel);
+        });
+        top(drag)
+    };
+    assert_eq!(turn(&mut drag, -1.0), 1);
+    // A fine wheel turns by less at a time.
+    let fine = [-0.25; 4].map(|wheel| turn(&mut drag, wheel));
+    assert_eq!(fine, [1, 1, 1, 2]);
+    assert_eq!(turn(&mut drag, 9.0), 0);
+    let low = (groove.x + 2.0, groove.y + groove.high - 1.0);
+    step(&mut drag, &mut locker, |input| {
+        (input.pointer, input.click, input.holding) = (low, true, true);
+    });
+    let parts = drag.parts.as_ref().unwrap();
+    assert_eq!(parts.top, parts.rows.len() - SEEN);
+    assert_eq!(parts.row, None, "nothing is chosen by that");
+}

@@ -80,6 +80,16 @@ pub const BUTTON: Area = Area {
 };
 /// The same, when another one below it sells all that is alike.
 pub const FIRST_BUTTON: Area = Area { y: 168.0, ..BUTTON };
+/// Where the price is that one asks for on the market, with what makes it lower and higher at its ends.
+pub const ASKED: Area = FIRST_BUTTON;
+pub const CHEAPER: Area = Area {
+    wide: 13.0,
+    ..ASKED
+};
+pub const DEARER: Area = Area {
+    x: ASKED.x + ASKED.wide - CHEAPER.wide,
+    ..CHEAPER
+};
 
 /// On the pages about the player: from where to where there is room beside the names of the pages,
 /// the player's own figure, and how far those names are apart, with a line after the first ones.

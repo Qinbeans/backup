@@ -75,7 +75,7 @@ pub fn hints(seen: Seen) -> Vec<Hint> {
             };
             hints.push(hint("ENTER", does, Does::Choose));
             if trade == Trade::Sell && !seen.closely.is_open() {
-                hints.push(hint("0-9", "price", Does::Nothing));
+                hints.push(hint("0-9", "type a price", Does::Nothing));
             }
             hints.push(more);
         }

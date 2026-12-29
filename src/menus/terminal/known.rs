@@ -110,7 +110,13 @@ fn facts(offer: &Offer, details: Option<&Details>, gun: Option<Id>, locker: &Loc
     } else if offer.many > 1 {
         last.push(plain(format!("{} {MONEY} each", offer.price)));
     }
-    let lines = if offer.many > 1 { ABOVE_TWO } else { LINES };
+    // The price that one asks for is where the first of two would be.
+    let is_asked = offer.notes.iter().any(|(what, _)| *what == "You get");
+    let lines = if offer.many > 1 || is_asked {
+        ABOVE_TWO
+    } else {
+        LINES
+    };
     let room = lines.saturating_sub(first.len() + last.len());
     let numbers = details.map_or(&[][..], |details| &details.numbers);
     let numbers = numbers.iter().filter_map(|number| {

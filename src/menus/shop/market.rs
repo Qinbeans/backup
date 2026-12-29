@@ -153,6 +153,31 @@ impl Counter {
         }
     }
 
+    /// More is asked for what is about to be offered, or less, by a step that goes with the price.
+    pub fn ask_more(&mut self, steps: i8) {
+        let is_selling = self.screen == Some(Screen::Market(Trade::Sell));
+        let Some(offer) = self.offers.get_mut(self.at).filter(|_| is_selling) else {
+            return;
+        };
+        let step = match offer.price {
+            0..20 => 1,
+            20..100 => 5,
+            100..500 => 10,
+            500..2000 => 50,
+            _ => 100,
+        };
+        // To the next that is a whole number of steps.
+        let price = match steps.signum() {
+            1 => (offer.price / step + 1) * step,
+            -1 => offer.price.saturating_sub(1) / step * step,
+            _ => return,
+        };
+        offer.set_price(price.clamp(1, crate::trade::market::MOST_PRICE));
+        // What is typed after that is another price.
+        self.stall.typed_enough();
+        self.quiet();
+    }
+
     /// Ask for what is on a row.
     pub(super) fn bid(&mut self, trade: Trade, row: usize, locker: &Locker) -> Option<Heard> {
         let offer = self.offers.get(row)?.clone();
@@ -206,6 +231,31 @@ mod tests {
 
     use super::*;
     use crate::trade::market::Listed;
+
+    #[test]
+    fn a_price_goes_up_and_down_by_steps() {
+        let locker = Locker::with_everything().unwrap();
+        let mut counter = Counter::default();
+        counter.look(Screen::Market(Trade::Sell), &locker);
+        counter.connect(true, &locker);
+        let market = Market::default();
+        counter.hear(News { came: None, market }, &locker);
+        counter.offers[0].set_price(19);
+        let mut goes = |steps| {
+            counter.ask_more(steps);
+            counter.offers()[0].price
+        };
+        let up = [1, 1, 1].map(&mut goes);
+        assert_eq!(up, [20, 25, 30]);
+        let down = [-1, -1, -1, -1].map(&mut goes);
+        assert_eq!(down, [25, 20, 15, 14]);
+        counter.offers[0].set_price(1);
+        counter.ask_more(-1);
+        assert_eq!(counter.offers()[0].price, 1);
+        counter.offers[0].set_price(99_999);
+        counter.ask_more(1);
+        assert_eq!(counter.offers()[0].price, 99_999);
+    }
 
     #[test]
     fn a_thing_is_offered_for_the_price_that_is_typed() {

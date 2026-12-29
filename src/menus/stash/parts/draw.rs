@@ -83,7 +83,7 @@ fn note(locker: &Locker, from: &From) -> String {
 impl Drawn {
     pub fn new(scene: &Scene) -> Self {
         Self {
-            boxes: Boxes::new(scene, 8),
+            boxes: Boxes::new(scene, 10),
             changes: None,
         }
     }
@@ -223,8 +223,16 @@ impl Drawn {
             let wide = many.len() as f32 * LETTER;
             write(&many, right - wide, parts.line(0).y - ROW, FAINT);
         }
+        let bar = parts.bar();
+        let end = right;
+        // The notes end before the bar.
+        let right = bar.map_or(right, |[groove, _]| groove.x - 3.0);
         for (down, i) in (parts.top..rows.len()).take(SEEN).enumerate() {
             let (row, line) = (&rows[i], parts.line(down));
+            let line = Area {
+                wide: bar.map_or(line.wide, |[groove, _]| groove.x - 1.0 - line.x),
+                ..line
+            };
             let is_chosen = parts.row == Some(i);
             if is_chosen {
                 self.boxes.fill(line, LIT);
@@ -251,6 +259,10 @@ impl Drawn {
             write(&cut(&row.name, from - x - 3.0), x, line.y, ink);
             write(&note, from, line.y, if is_chosen { CHOSEN } else { FAINT });
         }
+        for (area, color) in bar.into_iter().flatten().zip([LIT, EDGE]) {
+            self.boxes.fill(area, color);
+        }
+        let right = end;
         let Some(row) = parts.chosen() else { return };
         let mut below: Vec<(String, Color)> = Vec::new();
         let wide = right - x;

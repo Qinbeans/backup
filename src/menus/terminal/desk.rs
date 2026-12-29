@@ -114,6 +114,12 @@ pub fn click(pages: &Pages, counter: &Counter, at: (f32, f32), input: &mut Input
         (input.across, input.before) = (is_next, !is_next);
     } else if header.gun.is_some_and(|(_, area)| area.holds(at)) {
         input.own = true;
+    } else if pages.screen() == Screen::Market(Trade::Sell)
+        && chosen.is_some()
+        && layout::ASKED.holds(at)
+    {
+        // In its middle there is only the price, which is typed.
+        input.dearer = i8::from(layout::DEARER.holds(at)) - i8::from(layout::CHEAPER.holds(at));
     } else if chosen.is_some_and(|(one, _)| one.holds(at)) {
         (input.choose, input.quick) = (true, false);
     } else if chosen.is_some_and(|(_, all)| all.is_some_and(|all| all.holds(at))) {
@@ -264,10 +270,19 @@ fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {
     let price = offer.price;
     let (words, can) = match screen {
         Screen::Buy(_) | Screen::Market(Trade::Buy) => (format!("BUY {price}"), price <= money),
-        Screen::Market(Trade::Sell) => (format!("ASK {price}"), true),
+        Screen::Market(Trade::Sell) => ("OFFER IT".into(), true),
         Screen::Market(Trade::Own) => ("TAKE BACK".into(), !offer.is_sold()),
         _ => (format!("SELL {price}"), true),
     };
+    if screen == Screen::Market(Trade::Sell) {
+        pen.frame(layout::ASKED, FAINT);
+        pen.button("-", layout::CHEAPER, false);
+        pen.button("+", layout::DEARER, false);
+        let area = layout::ASKED;
+        let words = price.to_string();
+        let x = area.x + ((area.wide - width(&words)) / 2.0).floor();
+        pen.write(&words, x, area.y + 2.0, GREEN);
+    }
     pen.button(&words, one, can);
     if let Some(area) = all {
         let many = offer.many;

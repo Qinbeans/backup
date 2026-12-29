@@ -36,6 +36,8 @@ const CLOSENESS: (f32, f32) = (0.62, 0.52);
 const ROW: f32 = 10.0;
 /// So many rows of the list are seen at once, and so many lines about the chosen one.
 const SEEN: usize = 4;
+/// How wide the bar beside them is.
+const BAR: f32 = 4.0;
 const LINES: usize = 3;
 /// How far it may go up, below the title of the page, and down.
 const ENDS: (f32, f32) = (46.0, 238.0);
@@ -77,6 +79,10 @@ pub struct Parts {
     row: Option<usize>,
     /// The first row that is seen.
     top: usize,
+    /// What the wheel was turned beyond the last whole row: fine ones turn by less at a time.
+    turned: f32,
+    /// Whether the bar beside the list is held.
+    pulls_bar: bool,
     /// Its top left corner without a list, which makes it grow upwards if it has to.
     corner: (f32, f32),
     /// Where the pointer has hold of its title, from that corner.
@@ -101,6 +107,8 @@ impl Parts {
             at: None,
             row: None,
             top: 0,
+            turned: 0.0,
+            pulls_bar: false,
             corner: CORNER.get(),
             title: None,
             pressed: None,
@@ -202,6 +210,43 @@ impl Parts {
             high: ROW,
             ..room
         }
+    }
+
+    /// The groove beside the list and what moves in it, if there is more than is seen.
+    fn bar(&self) -> Option<[Area; 2]> {
+        let (rows, first) = (self.rows.len(), self.line(0));
+        let last = rows.checked_sub(SEEN).filter(|last| *last > 0)?;
+        let groove = Area {
+            x: first.x + first.wide - BAR,
+            wide: BAR,
+            high: ROW * SEEN as f32,
+            ..first
+        };
+        let high = (groove.high * SEEN as f32 / rows as f32).round().max(5.0);
+        let along = self.top.min(last) as f32 / last as f32;
+        let knob = Area {
+            y: groove.y + ((groove.high - high) * along).round(),
+            high,
+            ..groove
+        };
+        Some([groove, knob])
+    }
+
+    /// The bar is held, or let go of. Whether the mouse is busy with it.
+    fn pull_bar(&mut self, input: &Input) -> bool {
+        self.pulls_bar &= input.holding;
+        let Some([groove, knob]) = self.bar().filter(|_| self.has_list()) else {
+            self.pulls_bar = false;
+            return false;
+        };
+        self.pulls_bar |= input.click && groove.holds(input.pointer);
+        if self.pulls_bar {
+            let last = (self.rows.len() - SEEN) as f32;
+            let along = input.pointer.1 - groove.y - knob.high / 2.0;
+            let along = along / (groove.high - knob.high);
+            self.top = (along.clamp(0.0, 1.0) * last).round() as usize;
+        }
+        self.pulls_bar
     }
 
     /// Where the places are seen, by their numbers.
@@ -348,8 +393,13 @@ impl Parts {
         self.turning.update(input, room, wheel, delta);
         if self.has_list() && is_inside && !is_on_gun {
             let last = self.rows.len().saturating_sub(SEEN);
-            let by = -input.wheel.round() as i32;
-            self.top = (self.top as i32 + by).clamp(0, last as i32) as usize;
+            if self.pull_bar(input) {
+                return Wish::Nothing;
+            }
+            self.turned -= input.wheel;
+            let by = self.turned.trunc();
+            self.turned -= by;
+            self.top = (self.top as i32 + by as i32).clamp(0, last as i32) as usize;
             let mut seen = (0..SEEN).filter(|down| down + self.top < self.rows.len());
             let under = seen.find(|down| self.line(*down).holds(input.pointer));
             if let Some(row) = under.map(|down| down + self.top).filter(|_| input.click) {
