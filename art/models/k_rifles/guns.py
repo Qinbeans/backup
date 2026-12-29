@@ -153,11 +153,12 @@ def k47_drum_magazine(rounds=75, up=0):
     return s.put((abs(x) < 1.5) & (Y > 89) & (Y < 92) & (abs(Z - low) < 8), STEEL_EDGE)
 
 
-# The other sizes of them, each by what it is one of and how many it holds. They are drawn higher, as the long ones end below everything else.
+# The other sizes of them, each by what it is one of and how many it is long for: the 45 is a little shorter
+# than it would be, as a longer one is in the way of the eye. They are drawn higher, as the long ones end below everything else.
 UP = 40
 OTHER_SIZES = {
     "k47_20_round_magazine": (k47_magazine, 20), "k47_40_round_magazine": (k47_magazine, 40), "k47_drum_magazine": (k47_drum_magazine, 75),
-    "k74_20_round_magazine": (k74_magazine, 20), "k74_45_round_magazine": (k74_magazine, 45)}
+    "k74_20_round_magazine": (k74_magazine, 20), "k74_45_round_magazine": (k74_magazine, 41)}
 
 ROUNDS = {
     "k47": lambda: cartridge(15, 1.8, 1.7, COPPER, STEEL_EDGE), "k74": lambda: cartridge(15, 1.4, 1.2, COPPER, STEEL_EDGE),
