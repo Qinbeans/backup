@@ -1222,6 +1222,8 @@ tools/                   scripts for development, such as drawing textures and p
 - Logging goes through a channel to its own thread, from the first test room on.
 - `--friends N` brings up to three made-up friends into a raid on one computer, to look at them and to try things. They stay with one
   and fight, or stand in a row and do what `--friends-act` says.
+  With `drop` in it they put down their helmet, and are drawn anew: `--friends-act 95:drop --act 80:light` shows whether torches
+  leave them whole.
 - As in Dungeon and Friends: `--frames N` closes after N frames and `--shot PATH` saves a
   picture, so an agent can check its own work. This game's shots must include the HUD.
 

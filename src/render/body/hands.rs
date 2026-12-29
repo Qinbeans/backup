@@ -57,14 +57,10 @@ impl Hand {
             let model = &shape.pieces.first().context("a hand has no model")?.model;
             let arrays = model.recoloured(colours).whole(VOXEL * dress.scale, hold);
             let arrays = arrays.iter().enumerate();
-            // Those of life size are the same for everybody.
-            let whose = if dress.scale == 1.0 {
-                ""
-            } else {
-                &dress.names[0]
-            };
+            // Friends have skin of their own.
+            let whose = &dress.names[0];
             arrays
-                .map(|(i, arrays)| add(format!("{whose}{look} {pose} {i}"), arrays))
+                .map(|(i, arrays)| add(format!("{whose} {look} {pose} {i}"), arrays))
                 .collect()
         };
         let gloved = dress.gloves.as_ref();

@@ -64,7 +64,8 @@ pub struct Cli {
     /// shoot at whoever they see
     #[arg(long, value_name = "N", default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=3))]
     friends: u8,
-    /// With --friends: they stand in a row ahead of one and do this instead, as with --act
+    /// With --friends: they stand in a row ahead of one and do this instead, as with --act.
+    /// With drop they put down their helmet, and in the next step their first gun
     #[arg(long, value_name = "STEP:ACT,...", requires = "friends")]
     friends_act: Option<Script>,
     /// With --friends-act: how far they are turned to the right, in degrees. With 180 they look at one
