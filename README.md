@@ -121,7 +121,7 @@ to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:lef
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in
 `~/.config/backup/`, and the stash and the character
-in `~/.local/share/backup/`; on Windows in `%APPDATA%\Qinbeans\Backup` and `%LOCALAPPDATA%\Qinbeans\Backup`. `--experience 700` starts as somebody with that much, who is not saved.
+in `~/.local/share/backup/`; on Windows in `%APPDATA%\insat.io\Backup` and `%LOCALAPPDATA%\insat.io\Backup`. `--experience 700` starts as somebody with that much, who is not saved.
 
 ### A build for Windows
 

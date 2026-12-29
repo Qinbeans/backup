@@ -28,18 +28,18 @@ const OWNED: [&str; 5] = [
 ];
 const SETTINGS: [&str; 1] = ["settings.json"];
 
-/// Where logs and crash reports go: `~/.local/state/backup`, or `%LOCALAPPDATA%\Qinbeans\Backup`.
+/// Where logs and crash reports go: `~/.local/state/backup`, or `%LOCALAPPDATA%\insat.io\Backup`.
 pub fn state() -> Result<PathBuf> {
     Ok(base("XDG_STATE_HOME", ".local/state", "LOCALAPPDATA", &[])?.now)
 }
 
-/// Where settings are kept: `~/.config/backup`, or `%APPDATA%\Qinbeans\Backup`.
+/// Where settings are kept: `~/.config/backup`, or `%APPDATA%\insat.io\Backup`.
 pub fn config() -> Result<PathBuf> {
     Ok(settings()?.in_use())
 }
 
 /// Where what the player owns is kept: `~/.local/share/backup`, or
-/// `%LOCALAPPDATA%\Qinbeans\Backup`.
+/// `%LOCALAPPDATA%\insat.io\Backup`.
 pub fn share() -> Result<PathBuf> {
     Ok(owned()?.in_use())
 }
@@ -113,7 +113,7 @@ fn base(
     let (needed, otherwise) = if cfg!(windows) {
         let ours = |folder: PathBuf| {
             (
-                folder.join("Qinbeans").join("Backup"),
+                folder.join("insat.io").join("Backup"),
                 Some(folder.join("backup")),
             )
         };

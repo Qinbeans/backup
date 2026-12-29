@@ -119,7 +119,7 @@ mod tests {
 
         fn kept(&self) -> Kept {
             Kept {
-                now: self.0.join("Qinbeans/Backup"),
+                now: self.0.join("insat.io/Backup"),
                 before: Some(self.0.join("backup")),
                 names: &NAMES,
             }
@@ -158,8 +158,8 @@ mod tests {
         assert!(at.is_in_use("backup"));
 
         assert_eq!(bring(&at.kept()).unwrap(), 4);
-        assert!(at.is_in_use("Qinbeans/Backup"));
-        let read = |name: &str| at.read(&format!("Qinbeans/Backup/{name}"));
+        assert!(at.is_in_use("insat.io/Backup"));
+        let read = |name: &str| at.read(&format!("insat.io/Backup/{name}"));
         assert_eq!(read("stash.json").as_deref(), Some("a stash"));
         assert_eq!(read("character.json").as_deref(), Some("somebody"));
         assert_eq!(read("raids/1.raid").as_deref(), Some("a raid"));
@@ -175,30 +175,30 @@ mod tests {
         let at = Scratch::new();
         at.write("backup/lastCompatBackupTime.txt", "0");
         assert_eq!(bring(&at.kept()).unwrap(), 0);
-        assert!(at.is_in_use("Qinbeans/Backup"));
-        assert!(!at.0.join("Qinbeans").exists());
+        assert!(at.is_in_use("insat.io/Backup"));
+        assert!(!at.0.join("insat.io").exists());
     }
 
     /// The launcher logs there before the game has moved anything.
     #[test]
     fn a_new_folder_with_only_logs_is_in_nobodys_way() {
         let at = Scratch::new();
-        at.write("Qinbeans/Backup/logs/backup.jsonl", "");
+        at.write("insat.io/Backup/logs/backup.jsonl", "");
         at.write("backup/stash.json", "a stash");
         assert!(at.is_in_use("backup"));
         assert_eq!(bring(&at.kept()).unwrap(), 1);
-        assert!(at.is_in_use("Qinbeans/Backup"));
+        assert!(at.is_in_use("insat.io/Backup"));
     }
 
     /// Such as when an older version was played in between.
     #[test]
     fn nothing_in_the_new_folder_is_overwritten() {
         let at = Scratch::new();
-        at.write("Qinbeans/Backup/stash.json", "the newer one");
+        at.write("insat.io/Backup/stash.json", "the newer one");
         at.write("backup/stash.json", "the older one");
         assert_eq!(bring(&at.kept()).unwrap(), 0);
-        assert!(at.is_in_use("Qinbeans/Backup"));
-        let stash = at.read("Qinbeans/Backup/stash.json");
+        assert!(at.is_in_use("insat.io/Backup"));
+        let stash = at.read("insat.io/Backup/stash.json");
         assert_eq!(stash.as_deref(), Some("the newer one"));
         assert_eq!(
             at.read("backup/stash.json").as_deref(),
@@ -211,7 +211,7 @@ mod tests {
         let at = Scratch::new();
         at.write("backup/stash.json", "a stash");
         // A file where the new folder should be.
-        at.write("Qinbeans", "");
+        at.write("insat.io", "");
         assert!(bring(&at.kept()).is_err());
         assert!(at.is_in_use("backup"));
         assert_eq!(at.read("backup/stash.json").as_deref(), Some("a stash"));
@@ -220,12 +220,12 @@ mod tests {
     #[test]
     fn a_move_that_was_cut_short_is_finished() {
         let at = Scratch::new();
-        at.write("Qinbeans/Backup/stash.json", "a stash");
+        at.write("insat.io/Backup/stash.json", "a stash");
         at.write("backup/character.json", "somebody");
         assert!(at.kept().is_split());
         assert_eq!(bring(&at.kept()).unwrap(), 1);
         assert!(!at.kept().is_split());
-        let character = at.read("Qinbeans/Backup/character.json");
+        let character = at.read("insat.io/Backup/character.json");
         assert_eq!(character.as_deref(), Some("somebody"));
     }
 
@@ -246,10 +246,10 @@ mod tests {
         assert!(!at.kept().is_split());
         assert!(at.is_in_use("backup"));
         assert_eq!(at.read("backup/stash.json").as_deref(), Some("a stash"));
-        assert_eq!(at.read("Qinbeans/Backup/stash.json"), None);
+        assert_eq!(at.read("insat.io/Backup/stash.json"), None);
 
         drop(open);
         assert_eq!(bring(&at.kept()).unwrap(), 2);
-        assert!(at.is_in_use("Qinbeans/Backup"));
+        assert!(at.is_in_use("insat.io/Backup"));
     }
 }
