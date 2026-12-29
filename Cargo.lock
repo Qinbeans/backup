@@ -119,8 +119,8 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "beam-engine"
-version = "1.8.0"
-source = "git+https://github.com/Qinbeans/beam?tag=v1.8.0#5b9f7737d3bda42b28af371978ee787abe3884c2"
+version = "1.9.0"
+source = "git+https://github.com/Qinbeans/beam?tag=v1.9.0#8a1594cb92d807367fb9ee427e534d64567f9eca"
 dependencies = [
  "cmake",
 ]
