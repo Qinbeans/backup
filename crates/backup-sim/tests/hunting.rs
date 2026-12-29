@@ -6,9 +6,10 @@ use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Role, Stalks};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
-use backup_sim::player::{Loadout, Posture};
+use backup_sim::player::{Loading, Loadout, Magazine, Mode, Posture, Recoil, Round, Weapon};
 use backup_sim::protocol::{Command, Did, Event};
 use backup_sim::raid::{Raid, Roamer, Roamers};
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -280,6 +281,109 @@ fn a_hunter_gives_up_where_no_trail_is() {
     }
     assert!(!moods.contains(&Mood::WindingUp), "{moods:?}");
     assert!(moods.contains(&Mood::Roaming), "{moods:?}");
+}
+
+/// One with a torch on it.
+fn torch() -> Weapon {
+    let round = Round {
+        kind: 0,
+        pellets: 1,
+        pattern: [0; 2],
+        damage: 40,
+        penetration: 20,
+        kick: 100,
+        speed: 360,
+        noise: 36,
+        muffled: false,
+        slows: 0,
+    };
+    Weapon {
+        aim_steps: 10,
+        draw: 1,
+        stow: 1,
+        magazine: Magazine {
+            kind: 0,
+            holds: 30,
+            rounds: 30,
+            round: 0,
+            id: None,
+        },
+        loading: Loading::Magazines {
+            out: 30,
+            back_in: 42,
+            slide_forward: 18,
+        },
+        selector: [Some(Mode::Semi), None, None, None],
+        between_shots: 4,
+        recoil: Recoil {
+            up: 0,
+            side: 0,
+            recover: 1,
+        },
+        spread: [0, 0],
+        rounds: [Some(round), None, None, None],
+        check: 60,
+        settings: 1,
+        ranges: 1,
+        seen: 150,
+        grip: 0,
+        barrel: 0,
+        is_whole: true,
+        fold: None,
+        again: None,
+        grams: 900,
+    }
+}
+
+/// The first step in which somebody on the hill notices a player who carries this and does that, `away`
+/// metres before them.
+fn notices(level: Level, time: Time, away: f32, light: bool) -> Option<u32> {
+    let loadout = Loadout {
+        weapons: [Some(torch()), None],
+        ..Loadout::default()
+    };
+    let raid = Raid::new(level, 3, &loadout).with_time(time);
+    let mut raid = raid.with_enemy_at(kind(Role::Sniper), HILL, Turn::default());
+    raid.put_player(0, HILL + Vec3::new(0.0, 0.0, away));
+    let command = Command {
+        light,
+        ..Command::default()
+    };
+    let first = when(&mut raid, &command, STEP_RATE * 20, noticed);
+    first.first().copied()
+}
+
+#[test]
+fn the_dark_hides_whoever_has_no_light_and_is_not_near() {
+    let night = Time::of_clock(0, 0);
+    assert!(notices(land(), Time::NOON, 200.0, false).is_some());
+    assert_eq!(notices(land(), night, 200.0, false), None);
+    assert!(notices(land(), night, 100.0, false).is_some());
+    // A torch is seen as far as ever.
+    let torch = notices(land(), Time::NOON, 200.0, true);
+    assert_eq!(notices(land(), night, 200.0, true), torch);
+}
+
+#[test]
+fn whoever_stands_below_a_lamp_is_seen_at_night() {
+    let night = Time::of_clock(23, 0);
+    let mut lit = land();
+    // Three metres above them, and a bit to the side.
+    lit.fill([122, 7, 470], [123, 8, 471], Block::SodiumLamp);
+    assert!(notices(lit.clone(), night, 200.0, false).is_some());
+    // It shines on nobody behind a wall.
+    lit.fill([116, 5, 466], [126, 6, 476], Block::Rock);
+    assert_eq!(notices(lit, night, 200.0, false), None);
+}
+
+#[test]
+fn it_gets_dark_while_a_raid_goes_on() {
+    let raid = Raid::new(land(), 3, &Loadout::default());
+    let mut raid = raid.with_time(Time::of_clock(19, 30));
+    // Twenty minutes.
+    (0..STEP_RATE * 60 * 20).for_each(|_| drop(raid.step(&Command::default())));
+    assert_eq!(raid.time().clock(), (21, 47));
+    assert_eq!(raid.time().dark(), 1.0);
 }
 
 /// A recording of a hunt is only good while this stays as it is. Another number here needs

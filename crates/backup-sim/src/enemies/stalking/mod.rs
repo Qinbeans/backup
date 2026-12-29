@@ -275,7 +275,7 @@ impl Enemy {
         if (around.step + u64::from(self.number)) % LOOKS != 0 {
             return;
         }
-        self.stalk.sees = self.sees(around.level, whom);
+        self.stalk.sees = self.sees(around, whom);
         if !self.stalk.sees {
             let less = SURE * LOOKS as u16 / FORGETS;
             self.stalk.sure = self.stalk.sure.saturating_sub(less.max(1));

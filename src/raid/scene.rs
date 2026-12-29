@@ -15,6 +15,7 @@ use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Player, WALK_SPEED};
 use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot, Told};
 use backup_sim::raid::Raid;
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::{STEP, STEP_RATE};
@@ -146,6 +147,8 @@ pub struct Setup {
     pub seed: u64,
     /// Whatever happens by chance goes by this.
     pub chance: u64,
+    /// The time of the day at which it begins.
+    pub time: Time,
     pub kit: Kit,
     /// Everything that is taken along. Without it, nothing can be taken home.
     pub pack: Option<Locker>,
@@ -261,6 +264,7 @@ pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)>
         map: place,
         seed: setup.seed,
         chance: setup.chance,
+        time: setup.time,
     };
     let begin = going.is_some().then(|| {
         let pack = pack.as_ref().context("nothing is taken along")?;
@@ -307,6 +311,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         map,
         seed,
         chance,
+        time,
         kit,
         pack: _,
         going: _,
@@ -351,7 +356,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         })
         .context("no thread for the building")?
     };
-    let mut raid = Raid::new(room, chance, &loadout);
+    let mut raid = Raid::new(room, chance, &loadout).with_time(time);
     if let Some(acting) = &mut acting {
         raid = acting.join(raid, aim.yaw)?;
     }
@@ -1548,7 +1553,8 @@ impl Playing {
         if let Some(things) = self.search.as_mut().and_then(Search::on_the_floor) {
             self.floor.set(things, &self.lights, manager)?;
         }
-        self.floor.show(sight, self.script.is_some(), manager)
+        self.floor
+            .show(sight, &self.lights, self.script.is_some(), manager)
     }
 
     /// The fire of those that have any: a small one at the lance, or what they spray.
@@ -1618,17 +1624,16 @@ impl Playing {
             roll,
         };
         view::aim(&self.camera, head);
+        let air = self.air.at(self.raid.time());
+        self.lights.become_(&air);
+        let clouds = self.raid.level().clouds.zip(air.clouds);
+        let clouds = clouds.map(|(all, looks)| (all.at(step, part), looks.color));
         if let Some(sky) = &self.sky {
-            sky.follow(head.eye);
+            sky.show(head.eye, &air, clouds);
         }
-        self.stage
-            .set_air(self.air.with_daylight(self.lights.day(eye)));
+        self.stage.set_air(air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
-        let clouds = self.raid.level().clouds.zip(self.air.clouds);
-        let (layer, color) = clouds.map_or((None, [0; 3]), |(clouds, looks)| {
-            (Some(clouds.at(step, part)), looks.color)
-        });
-        self.stage.shader.clouds(layer, color, eye);
+        self.stage.shader.clouds(clouds, eye);
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let sight = Sight::new(
@@ -1879,7 +1884,7 @@ impl SceneBehavior for Playing {
 
     fn on_enter(&mut self, _: &Scene, manager: &Manager) {
         manager.set_mouse_captured(self.menu.is_none());
-        self.stage.set_air(self.air);
+        self.stage.set_air(self.air.at(self.raid.time()));
         let id = match self.raid.live() {
             Some(live) => Some(live.begins().raid),
             None => self.report.as_mut().map(Report::began),

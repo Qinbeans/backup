@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use backup_sim::raid::Raid;
+use backup_sim::time::Time;
 
 use super::{Begins, Live, pack};
 use crate::content::maps;
@@ -18,6 +19,7 @@ impl Live {
         let loadout = book::loadout(&taken, stats.stats())?;
         // What is really in it, the server says.
         let raid = Raid::new(level, begins.chance, &loadout);
+        let raid = raid.with_time(Time::from_steps(begins.time));
         Ok(Self::new(connection, begins, raid))
     }
 }

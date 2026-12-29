@@ -1,20 +1,18 @@
 //! The PS1 look: wobble, swim, fog, and 15-bit colour.
 
 mod close;
+mod clouds;
 mod picture;
 mod screen;
 
 use anyhow::{Context, Result};
-use backup_sim::level::clouds::{ALONG, BOTTOM, HALF, HIDES, Layer, TOP};
 use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
 pub use close::CloseShader;
+pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
-
-/// Where that is put into the shader for everything.
-const CLOUDS: &str = "// Here comes what is in clouds.glsl.\n";
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +27,12 @@ pub struct Look {
     /// Mist that lies low: up to which height, over how many metres it fades there, and how much
     /// of what is far away it hides, from 0, none.
     pub mist: [f32; 3],
+    /// What comes from everywhere on a level: outdoors, and where no daylight gets to.
+    pub light: [f32; 3],
+    pub inside: [f32; 3],
+    /// What comes from the sun or the moon, and how much of its way over the sky is done, from 0 to 1.
+    pub shines: [f32; 3],
+    pub way: f32,
 }
 
 /// Draws everything 3D. One program for all of it, so its uniforms are set once a frame.
@@ -40,6 +44,10 @@ pub struct WorldShader {
     fog_color: i32,
     fog_range: i32,
     mist: i32,
+    around: i32,
+    inside: i32,
+    shines: i32,
+    way: i32,
     time: i32,
     flash: i32,
     glow_at: i32,
@@ -53,32 +61,13 @@ pub struct WorldShader {
     other_ahead: i32,
     other_color: i32,
     other_reach: i32,
-    eye: i32,
-    clouds: i32,
-    cloud_color: i32,
-}
-
-/// What the picture of the clouds has from the rules, and how they are drawn.
-fn clouds() -> String {
-    let number = |name: &str, n: f32| format!("const float {name} = {n:?};\n");
-    let along = |name: &str, [x, z]: [f32; 2]| format!("const vec2 {name} = vec2({x:?}, {z:?});\n");
-    [
-        &number("HALF", HALF),
-        &number("TOP", TOP),
-        &number("BOTTOM", BOTTOM),
-        &number("HIDES", HIDES),
-        &along("ALONG_ONE", ALONG[0]),
-        &along("ALONG_TWO", ALONG[1]),
-        include_str!("clouds.glsl"),
-    ]
-    .concat()
+    clouds: Clouds,
 }
 
 impl WorldShader {
     /// Needs a window, as everything on the graphics card does.
     pub fn new() -> Result<Self> {
-        let own = include_str!("world.frag");
-        let fragment = ["#version 330\n", &own.replace(CLOUDS, &clouds())].concat();
+        let fragment = with_clouds(include_str!("world.frag"));
         let shader =
             beam::load_shader_from_memory(Some(include_str!("world.vert")), Some(&fragment))
                 .context("the world shader did not compile")?;
@@ -89,6 +78,10 @@ impl WorldShader {
             fog_color: shader.get_location("fogColor"),
             fog_range: shader.get_location("fogRange"),
             mist: shader.get_location("mist"),
+            around: shader.get_location("around"),
+            inside: shader.get_location("inside"),
+            shines: shader.get_location("shines"),
+            way: shader.get_location("way"),
             time: shader.get_location("time"),
             flash: shader.get_location("flash"),
             glow_at: shader.get_location("glowAt"),
@@ -102,22 +95,14 @@ impl WorldShader {
             other_ahead: shader.get_location("otherAhead"),
             other_color: shader.get_location("otherColor"),
             other_reach: shader.get_location("otherReach"),
-            eye: shader.get_location("eye"),
-            clouds: shader.get_location("clouds"),
-            cloud_color: shader.get_location("cloudColor"),
+            clouds: Clouds::of(&shader),
             shader,
         })
     }
 
-    /// Have clouds of this colour lie there, as they are seen from a place. They stay so, and none is none.
-    pub fn clouds(&self, layer: Option<Layer>, color: [u8; 3], from: Vec3) {
-        let ([one, two], middle) = layer.map_or(([0.0; 2], 0.0), |all| (all.waves, all.middle));
-        let is_there = f32::from(u8::from(layer.is_some()));
-        self.shader
-            .set_vec4(self.clouds, middle, one, two, is_there);
-        let [r, g, b] = color.map(|channel| f32::from(channel) / 255.0);
-        self.shader.set_vec3(self.cloud_color, r, g, b);
-        self.shader.set_vec3(self.eye, from.x, from.y, from.z);
+    /// Have clouds lie there, as they are seen from a place. They stay so, and none is none.
+    pub fn clouds(&self, clouds: Option<CloudsAt>, from: Vec3) {
+        self.clouds.set(&self.shader, clouds, from);
     }
 
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
@@ -175,5 +160,13 @@ impl WorldShader {
         shader.set_vec2(self.fog_range, look.fog_range[0], look.fog_range[1]);
         let [up_to, fades, hides] = look.mist;
         shader.set_vec3(self.mist, up_to, fades, hides);
+        for (place, [r, g, b]) in [
+            (self.around, look.light),
+            (self.inside, look.inside),
+            (self.shines, look.shines),
+        ] {
+            shader.set_vec3(place, r, g, b);
+        }
+        shader.set_float(self.way, look.way);
     }
 }

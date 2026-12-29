@@ -1,6 +1,6 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Whom};
+use super::{Attack, Enemy, Foe, Friends, Night, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
@@ -86,6 +86,7 @@ pub enum Mood {
 /// Where it is and what time it is.
 pub(crate) struct Around<'a> {
     pub level: &'a Level,
+    pub night: Night<'a>,
     pub paths: &'a mut Paths,
     pub friends: Friends<'a>,
     /// The players as they are now, by their numbers. All about them is in `friends.party`.
@@ -167,7 +168,7 @@ impl Enemy {
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
         let (sees, hears) = (
-            self.sees(around.level, whom),
+            self.sees(around, whom),
             !whom.is_dead
                 // Whoever is hit knows of it, however quiet the shot was.
                 && (whom.is_player() && (self.is_flood || self.kind.tracks)
@@ -260,7 +261,7 @@ impl Enemy {
                     self.become_(Mood::Recovering);
                     let away = (whom.position - self.position).length();
                     let lands = away <= self.kind.attack.reach + LUNGES
-                        && self.sees(around.level, whom)
+                        && self.sees(around, whom)
                         && !(self.shakes() && rng.below(100) < FUMBLES[self.broken_arms()]);
                     return lands.then(|| self.blow(Harm::Blow, &mut rng));
                 }

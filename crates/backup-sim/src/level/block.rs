@@ -150,6 +150,11 @@ impl Block {
             Self::Water | Self::Lake => Surface::Water,
         }
     }
+
+    /// Whether it is a part of a lamp that is always on.
+    pub fn shines(self) -> bool {
+        matches!(self, Self::SodiumLamp | Self::GreenLamp)
+    }
 }
 
 wire!(
