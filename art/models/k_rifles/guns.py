@@ -36,9 +36,9 @@ def k47_grip():
     return grain(grip(WOOD, WOOD_LIGHT, WOOD_DARK), WOOD, WOOD_LIGHT, WOOD_DARK, 23)
 
 
-def k47_magazine():
+def k47_magazine(rounds=30, up=0):
     """Much bent, as its rounds are cones, and with ribs along it."""
-    return magazine(78, 11.8, 54, BLUED, BLUED_EDGE, BLUED_DARK, "along")
+    return magazine(78, 11.8, 54 * (rounds + 3) / 33, BLUED, BLUED_EDGE, BLUED_DARK, "along", up=up)
 
 
 def k74_body():
@@ -58,9 +58,9 @@ def k74_grip():
     return grip(RUST, RUST_LIGHT, RUST_DARK)
 
 
-def k74_magazine():
+def k74_magazine(rounds=30, up=0):
     """Of a plastic that is as brown as rust, and smooth. Less bent."""
-    s = magazine(170, 11.4, 25, RUST, RUST_LIGHT, RUST_DARK, "along")
+    s = magazine(170, 11.4, 25 * (rounds + 3) / 33, RUST, RUST_LIGHT, RUST_DARK, "along", up=up)
     speckled = np.random.default_rng(33).random((SIZE[0], SIZE[1], SIZE[2])) < 0.07
     return s.paint(speckled & (s.v == RUST), RUST_DARK)
 
@@ -126,6 +126,12 @@ def k9_magazine():
     """Twenty thick ones, smooth, and hardly bent."""
     return magazine(160, 11.8, 22, POLY, POLY_LIGHT, POLY_DARK, "step")
 
+
+# The other sizes of them, each by what it is one of and how many it holds. They are drawn higher, as the long ones end below everything else.
+UP = 40
+OTHER_SIZES = {
+    "k47_20_round_magazine": (k47_magazine, 20), "k47_40_round_magazine": (k47_magazine, 40),
+    "k74_20_round_magazine": (k74_magazine, 20), "k74_45_round_magazine": (k74_magazine, 45)}
 
 ROUNDS = {
     "k47": lambda: cartridge(15, 1.8, 1.7, COPPER, STEEL_EDGE), "k74": lambda: cartridge(15, 1.4, 1.2, COPPER, STEEL_EDGE),
