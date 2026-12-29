@@ -238,7 +238,9 @@ mod tests {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
         });
-        let npcs = || casts.iter().flat_map(|cast| &cast.npcs);
+        // Not in every raid.
+        let elite = Npc::load("elite_raider").unwrap();
+        let npcs = || casts.iter().flat_map(|cast| &cast.npcs).chain([&elite]);
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
@@ -247,6 +249,7 @@ mod tests {
             "breaker_a",
             "breaker_b",
             "crawler",
+            "elite_raider",
             "gunner_a",
             "gunner_b",
             "hind",
@@ -318,10 +321,14 @@ mod tests {
 
     #[test]
     fn raiders_have_guns_with_everything_on_them() {
-        for id in ["raider_a", "raider_b"] {
+        for (id, gun) in [
+            ("raider_a", "smg9"),
+            ("raider_b", "smg9"),
+            ("elite_raider", "mk7"),
+        ] {
             let npc = Npc::load(id).unwrap().with_everything();
             let there = body(&npc, &holds(9, 9), 0);
-            let gun = has(&there, "smg9").unwrap();
+            let gun = has(&there, gun).unwrap();
             let mut model = Locker::unsaved().unwrap();
             model.stash = there.things;
             assert_eq!(model.gun(gun), npc.gun().unwrap());

@@ -159,6 +159,7 @@ And in its `attack`:
   `brace`, `charge` and `dazed`.
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
+- **Eyes glow red** if the rig has the points `eye_left` and `eye_right`, until whoever it is dies. Fog does not hide them.
 - **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
   hands on the floor, and `art/models/giant.py` is the body that both bosses share.
 
@@ -231,6 +232,16 @@ A raid on a large map can have more, which `raids/moor.json` does:
   the nearest is so near that whoever sets out at once and walks gets there within `way_out_s`. Where there are several, they
   open only under the open sky.
 
+Somebody who comes seldom, and never twice in a raid, is said by `elite`:
+
+```json
+{"elite": {"is": "core:elite_raider", "instead_of": ["core:raider_a", "core:raider_b"], "percent": 33, "waves": [5, 8]}}
+```
+
+- In `percent` of all raids they come, in one of the waves from the first number to the second. The first wave is 1.
+- They take the place of the first in that wave who is one of `instead_of`, so there are no more enemies for it. Waves without
+  one of those are left out.
+
 Whoever roams needs `hunts` in its file, and anybody else may have it too:
 
 ```json
@@ -241,7 +252,9 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
 }
 ```
 
-- `as` is `sniper`, who watches from the `lookouts` of a level, or `hunter`, who walks around and follows footprints and sounds.
+- `as` is `sniper`, who watches from the `lookouts` of a level, `hunter`, who walks around and follows footprints and sounds,
+  or `elite`, who comes from the side like a hunter, but gets behind something when hit from afar and after `leaves_after` shots, and loads there.
+  With `tracks` in its `senses` an elite learns every 20 seconds about where the player is. Nobody comes in the place of a dead one.
 - `notices_ms` is how long it takes to be sure that somebody is there who walks upright 100 metres away. Less from nearby and for who runs,
   more for who crouches, lies or keeps still.
 - `hears_shots` is how many times as far off as others it hears a shot, and after `leaves_after` shots it goes somewhere

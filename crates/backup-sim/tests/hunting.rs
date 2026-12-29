@@ -27,7 +27,7 @@ fn kind(role: Role) -> Kind {
     };
     let (sees, reach) = match role {
         Role::Sniper => (360.0, 360.0),
-        Role::Hunter => (130.0, 75.0),
+        Role::Hunter | Role::Elite => (130.0, 75.0),
     };
     Kind {
         faction: None,

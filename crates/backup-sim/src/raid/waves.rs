@@ -4,7 +4,7 @@
 
 use super::{Raid, portal};
 use crate::STEP_RATE;
-use crate::enemies::{Enemy, Kind, nearest};
+use crate::enemies::{Enemy, Kind, Role, nearest};
 use crate::level::Level;
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Event, Events};
@@ -155,7 +155,9 @@ impl Raid {
         let has_room = |enemy: &Enemy| {
             let (far, since) = (away(enemy), enemy.since);
             let is_hidden = far > ASIDE && !is_seen(&self.level, &players, enemy);
+            let is_only_one = enemy.kind().stalks.is_some_and(|s| s.role == Role::Elite);
             enemy.is_dead()
+                && !is_only_one
                 && (far > LEFT_ALONE && since >= LIES
                     || since >= LIES_HIDDEN && (is_hidden || there == 0 && far > BESIDE))
         };

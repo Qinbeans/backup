@@ -1650,6 +1650,8 @@ impl Playing {
             } else {
                 creature.leave();
             }
+            let steps = [same.unwrap_or(now), now];
+            creature.glow(steps, [part, time], self.raid.level(), eye, field);
         }
         let shining = self.show_friends(eye, &sight, time);
         self.glow = (self.gates).show(&present.portals, eye, &self.stage.shader);
