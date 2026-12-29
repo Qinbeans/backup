@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use backup_sim::health::Limb;
+use backup_sim::time::Time;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -128,8 +129,16 @@ pub struct Start {
     pub map: String,
     pub seed: u64,
     pub chance: u64,
+    /// The time of the day at which it begins, as `backup_sim::time::Time::steps` counts it.
+    #[serde(default = "noon")]
+    pub time: u32,
     /// Everything as it is before. What is worn and packed goes along.
     pub data: Data,
+}
+
+/// Who does not say it knows of no nights.
+pub(super) fn noon() -> u32 {
+    Time::NOON.steps()
 }
 
 /// How a raid went.

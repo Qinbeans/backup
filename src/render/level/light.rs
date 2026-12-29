@@ -206,87 +206,32 @@ fn middle([x, y, z]: Cell) -> Vec3 {
     Vec3::new(x as f32 + 0.5, y as f32 + 0.5, z as f32 + 0.5) * BLOCK_SIZE
 }
 
-/// The colour of a block that shines all the time.
-fn shines(block: Block) -> Option<[f32; 3]> {
+/// The colour of the light of a block that shines.
+fn color(block: Block) -> [f32; 3] {
     match block {
-        Block::SodiumLamp => Some(SODIUM),
-        Block::GreenLamp => Some(GREEN),
-        _ => None,
+        Block::GreenLamp => GREEN,
+        _ => SODIUM,
     }
 }
 
-/// Every group of such blocks that touch is one lamp.
+/// Every group of blocks that touch and shine all the time is one lamp.
 fn lamps(level: &Level) -> Vec<Lamp> {
-    let groups = groups(level, |block| shines(block).is_some());
-    let lamp = |group: Vec<Cell>| {
-        let color = shines(level.block(group[0]))?;
+    let lamps = level.lamps(Block::shines).into_iter();
+    let lamp = |lamp: backup_sim::level::Lamp| {
         // A lamp of two blocks is an ordinary one.
-        let much = group.len() as f32 / 2.0;
-        Some(Lamp {
-            position: in_front(level, &group)?,
-            color: color.map(|channel| channel * much),
-        })
+        let much = lamp.blocks as f32 / 2.0;
+        Lamp {
+            position: lamp.at,
+            color: color(lamp.block).map(|channel| channel * much),
+        }
     };
-    groups.into_iter().filter_map(lamp).collect()
+    lamps.map(lamp).collect()
 }
 
 /// Where lamps are that only come on now and then.
 pub fn dying(level: &Level) -> Vec<Vec3> {
-    let groups = groups(level, |block| block == Block::DyingLamp);
-    let places = groups.iter().filter_map(|group| in_front(level, group));
-    places.collect()
-}
-
-/// The blocks of a kind, those together that touch.
-fn groups(level: &Level, is_one: impl Fn(Block) -> bool) -> Vec<Vec<Cell>> {
-    let mut left: Vec<Cell> = level
-        .filled_blocks()
-        .filter(|(_, block)| is_one(*block))
-        .map(|(cell, _)| cell)
-        .collect();
-    // Row by row, whatever cubes they are in.
-    left.sort_unstable_by_key(|[x, y, z]| [*y, *z, *x]);
-    let mut groups = Vec::new();
-    while let Some(first) = left.pop() {
-        let mut group = vec![first];
-        let mut next = 0;
-        while let Some(&from) = group.get(next) {
-            next += 1;
-            left.retain(|cell| {
-                let apart: i32 = (0..3).map(|i| (cell[i] - from[i]).abs()).sum();
-                let same = level.block(*cell) == level.block(from);
-                if apart == 1 && same {
-                    group.push(*cell);
-                }
-                apart != 1 || !same
-            });
-        }
-        groups.push(group);
-    }
-    groups
-}
-
-/// Half a block out of a lamp: below it, or else on whichever side is open.
-fn in_front(level: &Level, group: &[Cell]) -> Option<Vec3> {
-    let sides = [
-        [0, -1, 0],
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-        [0, 1, 0],
-    ];
-    let out = sides.into_iter().find(|side| {
-        let mut before = group
-            .iter()
-            .map(|cell| std::array::from_fn(|i| cell[i] + side[i]));
-        before.any(|cell: Cell| !level.block(cell).is_solid())
-    })?;
-    let sum = group
-        .iter()
-        .fold(Vec3::ZERO, |sum, cell| sum + middle(*cell));
-    let [x, y, z] = out.map(|n| n as f32 * BLOCK_SIZE);
-    Some(sum * (1.0 / group.len() as f32) + Vec3::new(x, y, z))
+    let lamps = level.lamps(|block| block == Block::DyingLamp);
+    lamps.into_iter().map(|lamp| lamp.at).collect()
 }
 
 /// A brightness as a vertex colour, where 1.0 is half of the range.

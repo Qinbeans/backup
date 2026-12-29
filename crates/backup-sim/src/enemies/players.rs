@@ -60,7 +60,7 @@ impl Enemy {
         let away = |whom: &Whom| (whom.position - self.position).length();
         if now.is_dead {
             // Those whom it sees come first.
-            let seen = others.clone().filter(|whom| self.sees(around.level, whom));
+            let seen = others.clone().filter(|whom| self.sees(around, whom));
             let next = nearest(seen, self.position);
             return next.or(nearest(others, self.position)).map(Another::New);
         }
@@ -74,9 +74,9 @@ impl Enemy {
             let hears =
                 |whom: &Whom| self.hears_shot(whom, events).is_some() || self.hears(whom, events);
             // Whoever is about to notice one looks at all of them.
-            let is_known = self.sees(around.level, &now) || hears(&now);
+            let is_known = self.sees(around, &now) || hears(&now);
             let looks = is_time || is_known;
-            let notices = |whom: &Whom| hears(whom) || looks && self.sees(around.level, whom);
+            let notices = |whom: &Whom| hears(whom) || looks && self.sees(around, whom);
             let found = nearest(others.clone().filter(|whom| notices(whom)), self.position);
             if let Some(found) = found {
                 let is_nearer = away(&found) < away(&now) || !is_known;
@@ -90,12 +90,12 @@ impl Enemy {
         if !is_time || self.held < HOLDS {
             return None;
         }
-        let seen = |whom: &&Whom| self.sees(around.level, whom);
+        let seen = |whom: &&Whom| self.sees(around, whom);
         // Whoever knows where everybody is does not have to see them.
         let near = |whom: &&Whom| away(whom) < away(&now) * NEARER;
         let better = others.clone().filter(near).filter(|w| is_told || seen(w));
         let better = nearest(better, self.position).or_else(|| {
-            let is_lost = !self.sees(around.level, &now);
+            let is_lost = !self.sees(around, &now);
             nearest(others.filter(|whom| is_lost && seen(whom)), self.position)
         });
         better.map(Another::Better)

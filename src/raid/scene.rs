@@ -15,6 +15,7 @@ use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Player, WALK_SPEED};
 use backup_sim::protocol::{By, Commands, Did, Event, Harm, Snapshot, Told};
 use backup_sim::raid::Raid;
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 use backup_sim::{STEP, STEP_RATE};
@@ -147,6 +148,8 @@ pub struct Setup {
     pub seed: u64,
     /// Whatever happens by chance goes by this.
     pub chance: u64,
+    /// The time of the day at which it begins.
+    pub time: Time,
     pub kit: Kit,
     /// Everything that is taken along. Without it, nothing can be taken home.
     pub pack: Option<Locker>,
@@ -262,6 +265,7 @@ pub fn pack(setup: &mut Setup, stats: Stats) -> Result<(Packed, Option<Search>)>
         map: place,
         seed: setup.seed,
         chance: setup.chance,
+        time: setup.time,
     };
     let begin = going.is_some().then(|| {
         let pack = pack.as_ref().context("nothing is taken along")?;
@@ -308,6 +312,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         map,
         seed,
         chance,
+        time,
         kit,
         pack: _,
         going: _,
@@ -352,7 +357,7 @@ pub fn prepare(setup: Setup, packed: Packed) -> Result<Prepared> {
         })
         .context("no thread for the building")?
     };
-    let mut raid = Raid::new(room, chance, &loadout);
+    let mut raid = Raid::new(room, chance, &loadout).with_time(time);
     if let Some(acting) = &mut acting {
         raid = acting.join(raid, aim.yaw)?;
     }

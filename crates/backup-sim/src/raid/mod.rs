@@ -18,10 +18,11 @@ use past::Past;
 use crate::enemies::{Enemy, Kind};
 use crate::health::{Health, Limb};
 use crate::level::collision::Body;
-use crate::level::{Level, Paths};
+use crate::level::{Block, Level, Paths};
 use crate::party::{MOST_PLAYERS, Out, Party};
 use crate::player::{BODY, Loadout, Player};
 use crate::protocol::{Event, Events, MOST_ENEMIES, Snapshot};
+use crate::time::Time;
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
@@ -40,6 +41,10 @@ pub use waves::{Flood, Hunt, MOST_OF_FLOOD, Wave};
 pub struct Raid {
     level: Level,
     seed: u64,
+    /// The time of the day at its first step.
+    begins: Time,
+    /// Where lamps shine, if it is ever night there.
+    lamps: Vec<Vec3>,
     /// On the heap: it is large, and a raid is handed on often before it begins.
     state: Box<Snapshot>,
     /// The ways that each size of body can go.
@@ -74,6 +79,8 @@ impl Raid {
         Self {
             level,
             seed,
+            begins: Time::default(),
+            lamps: Vec::new(),
             state: Box::new(Snapshot {
                 step: 0,
                 players: Party::new(player),
@@ -105,6 +112,21 @@ impl Raid {
         let number = self.state.players.join(&self.level, player);
         assert!(number.is_some(), "more than {MOST_PLAYERS} players");
         self
+    }
+
+    /// It begins at this time of the day, and not at noon. In the dark, enemies see less far.
+    pub fn with_time(mut self, time: Time) -> Self {
+        self.begins = time;
+        if self.level.has_sky {
+            let lamps = self.level.lamps(Block::shines);
+            self.lamps = lamps.into_iter().map(|lamp| lamp.at).collect();
+        }
+        self
+    }
+
+    /// What time it is now.
+    pub fn time(&self) -> Time {
+        self.begins.later(self.state.step)
     }
 
     /// With one more enemy, of this kind, somewhere in it from the beginning.
