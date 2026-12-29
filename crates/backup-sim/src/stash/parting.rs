@@ -44,8 +44,13 @@ impl Stash {
     /// The same things, with numbers that are higher by so much.
     pub fn renumbered(self, by: Id) -> Self {
         let things = self.things.into_iter().map(|(id, mut packed)| {
-            if let Place::Fitted { to, .. } = &mut packed.place {
-                *to += by;
+            if let Place::Fitted { to: on, .. }
+            | Place::Tiles {
+                grid: Grid::Inside(on),
+                ..
+            } = &mut packed.place
+            {
+                *on += by;
             }
             (id + by, packed)
         });
@@ -75,14 +80,17 @@ impl Stash {
         self.things.append(&mut other.things);
     }
 
-    /// Take away what lies in front of this one, with what is on it. New things there get numbers
+    /// Take away what lies in front of this one, with what is on it and in it. New things there get numbers
     /// from `next` on.
     pub fn put_away(&mut self, next: Id) -> Self {
         let there: Vec<Id> = self
             .things
             .keys()
             .copied()
-            .filter(|id| self.under(*id).is_some_and(|(_, place)| lies_there(place)))
+            .filter(|id| {
+                let there = self.outermost(*id);
+                there.is_some_and(|(_, place)| lies_there(place))
+            })
             .collect();
         let there = there.into_iter();
         let things = there.filter_map(|id| Some((id, self.things.remove(&id)?)));
@@ -94,12 +102,18 @@ impl Stash {
     }
 
     /// Everything that somebody wore and had with them laid out side by side, on at least this many
-    /// tiles. Returns where the things were worn, too.
-    pub fn spread_out(self, size: Size, catalogue: &Catalogue) -> (Self, Vec<(Slot, Id)>) {
+    /// tiles. What was in a bag or in pockets still is. Returns where the things were worn, too.
+    pub fn spread_out(mut self, size: Size, catalogue: &Catalogue) -> (Self, Vec<(Slot, Id)>) {
+        // In nothing, and on nothing.
+        let is_loose = |packed: &Packed| match packed.place {
+            Place::Fitted { .. } => false,
+            Place::Tiles { grid, .. } => grid == Grid::Stash,
+            Place::Worn(_) => true,
+        };
         let mut order: Vec<(Id, Place, Reverse<u16>)> = Vec::new();
         let mut worn = Vec::new();
         for (id, packed) in self.things() {
-            if matches!(packed.place, Place::Fitted { .. }) {
+            if !is_loose(packed) {
                 continue;
             }
             if let Place::Worn(slot) = packed.place {
@@ -111,13 +125,13 @@ impl Stash {
         }
         // What was worn first, and the largest first, or small things would take the room of a gun.
         order.sort_by_key(|&(id, place, tiles)| (!matches!(place, Place::Worn(_)), tiles, id));
-        let (mut left, fitted): (BTreeMap<_, _>, BTreeMap<_, _>) = self
-            .things
+        self.take_all_off();
+        let (mut left, kept): (BTreeMap<_, _>, BTreeMap<_, _>) = (self.things)
             .into_iter()
-            .partition(|(_, packed)| !matches!(packed.place, Place::Fitted { .. }));
+            .partition(|(_, packed)| is_loose(packed));
         let mut all = Self {
             size,
-            things: fitted,
+            things: kept,
             next: self.next,
         };
         for (id, ..) in order {
@@ -206,6 +220,11 @@ mod tests {
         stash.lay_open(&mut there);
         assert_eq!(stash, whole);
         assert_eq!(there.things().count(), 0, "it is not there twice");
+        // A bag goes with what is in it.
+        stash.put(bag, at(3, 0), &catalogue()).unwrap();
+        let there = stash.put_away(100);
+        assert!([irons, bag, ball].iter().all(|id| there.get(*id).is_some()));
+        assert_eq!(there.things().count(), 3);
     }
 
     #[test]
@@ -229,12 +248,14 @@ mod tests {
         let ids: Vec<Id> = all.things().map(|(id, _)| id).collect();
         assert_eq!(ids, [gun, bag, dot, ball, irons]);
         for id in ids {
-            let (_, place) = all.under(id).unwrap();
+            let (_, place) = all.outermost(id).unwrap();
             assert!(lies_there(place));
             // Nothing is in the way of anything.
             let own = all.get(id).unwrap().place;
             assert_eq!(all.check(id, own, &catalogue()), Ok(()), "{id}");
         }
+        let inside = tiles(Grid::Inside(bag), 1, 1, false);
+        assert_eq!(all.get(ball).unwrap().place, inside, "it is still in there");
         let high = all.room(Grid::Stash, &catalogue()).high;
         assert!(high > 2);
         for _ in 0..9 {

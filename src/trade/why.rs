@@ -12,6 +12,8 @@ pub enum Why {
     NoRoom,
     /// Nobody sells it, or nobody takes it, or it does not lie there.
     NotForSale,
+    /// There are still things in it.
+    NotEmpty,
     /// It costs something else, or that is paid for it.
     Price,
     /// It cannot be made now.
@@ -34,6 +36,7 @@ impl From<Denied> for Why {
             Denied::NotEnough => Self::NotEnough,
             Denied::NoRoom => Self::NoRoom,
             Denied::Unknown => Self::NotForSale,
+            Denied::NotEmpty => Self::NotEmpty,
         }
     }
 }
@@ -45,6 +48,7 @@ impl Why {
             Self::NotEnough => format!("NOT ENOUGH {MONEY}"),
             Self::NoRoom => "NO ROOM IN THE STASH".into(),
             Self::NotForSale => "NOT FOR SALE".into(),
+            Self::NotEmpty => "EMPTY IT FIRST".into(),
             Self::Price => "THE PRICE HAS CHANGED".into(),
             _ => "NOT NOW".into(),
         }
@@ -57,6 +61,7 @@ impl Why {
             Self::InRaid => "You are in a raid in another game, so nothing was changed",
             Self::NotEnough => "Taken back: there was not enough money",
             Self::NoRoom => "Taken back: there was no room for it",
+            Self::NotEmpty => "Taken back: there were still things in it",
             Self::Price => "Taken back: the price is another one. Is the game up to date?",
             _ => "Taken back: the server says that this cannot be done",
         }

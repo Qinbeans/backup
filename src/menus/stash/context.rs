@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use backup_sim::stash::{Catalogue, Grid, Id, Place, Slot, Stash};
 
+use super::bag;
 use super::drag::{has_parts, has_places};
 use super::layout::{self, Area};
 use super::pictures::Shown;
@@ -38,6 +39,8 @@ pub enum Choice {
     Details,
     /// Show what else goes where this is.
     Others,
+    /// See what is in it, where it lies.
+    Open,
     /// Look at its model closely.
     Inspect,
     /// Put loose rounds of this kind into it.
@@ -54,6 +57,8 @@ pub enum Choice {
 pub struct Context {
     pub id: Id,
     at: (f32, f32),
+    /// How many things are in it.
+    holds: usize,
     pub choices: Vec<(Choice, String)>,
 }
 
@@ -74,6 +79,14 @@ impl Context {
         let mut add = |choice, words: &str| choices.push((choice, words.to_owned()));
         if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
             add(Choice::Use, "Use");
+        }
+        let holds = stash.held_in(id).count();
+        if bag::can_open(id, stash, catalogue) {
+            let words = match holds {
+                0 => "Look inside: empty".into(),
+                many => format!("Look inside ({many})"),
+            };
+            add(Choice::Open, &words);
         }
         let has_window = has_parts(id, stash, catalogue);
         if !has_window {
@@ -167,19 +180,33 @@ impl Context {
             choices.retain(|(choice, _)| {
                 matches!(
                     choice,
-                    Choice::Details | Choice::Others | Choice::Inspect | Choice::Look
+                    Choice::Details
+                        | Choice::Others
+                        | Choice::Inspect
+                        | Choice::Look
+                        | Choice::Open
                 )
             });
         }
         let at = beside(point, width.max(NARROWEST), choices.len() as f32 * ROW);
-        Some(Self { id, at, choices })
+        Some(Self {
+            id,
+            at,
+            choices,
+            holds,
+        })
     }
 
     /// Ask once more before something is thrown away.
     pub fn ask_again(&mut self) {
+        let sure = match self.holds {
+            0 => "Sure? Gone for good".into(),
+            1 => "Sure? With 1 thing in it".into(),
+            many => format!("Sure? With {many} things in it"),
+        };
         for (choice, words) in &mut self.choices {
             if *choice == Choice::Discard {
-                (*choice, *words) = (Choice::DiscardForGood, "Sure? Gone for good".into());
+                (*choice, *words) = (Choice::DiscardForGood, sure.clone());
             }
         }
     }
@@ -247,6 +274,7 @@ impl Choice {
             | Self::Details
             | Self::Others
             | Self::Inspect
+            | Self::Open
             | Self::Discard => return None,
             Self::Load(kind) => Deed::Load {
                 kind: kind.clone(),

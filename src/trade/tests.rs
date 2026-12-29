@@ -59,6 +59,65 @@ fn what_is_done_here_can_be_done_again_there() {
     assert_eq!(there.money, here.money);
 }
 
+/// A bag is sold empty, and there it is seen that what was in it is only somewhere else.
+#[test]
+fn a_bag_is_sold_empty_and_moves_with_what_is_in_it() {
+    const BAG: &str = "placeholder:sling_bag";
+    let mut here = Locker::unsaved().unwrap();
+    let Locker {
+        stash, catalogue, ..
+    } = &mut here;
+    let bag = catalogue.new_item(BAG);
+    let bag = stash.add_anywhere(&bag, Grid::Stash, catalogue).unwrap();
+    let mut there = here.clone();
+    let mut character = Character::default();
+    let bandage = {
+        let item = here.catalogue.new_item(BANDAGE);
+        let add = |locker: &mut Locker| {
+            let Locker {
+                stash, catalogue, ..
+            } = locker;
+            stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap()
+        };
+        add(&mut there);
+        add(&mut here)
+    };
+    let before = things(&here, |_| true);
+    let into = Grid::Inside(bag);
+    here.stash.lay_down(bandage, into, &here.catalogue).unwrap();
+    let after = things(&here, |_| true);
+    let deal = Deal::of_moving(&before, &after);
+    assert_eq!(deal, Deal::Arrange);
+    deal.settle(&after, &mut there, &mut character).unwrap();
+    assert_eq!(things(&there, |_| true), after);
+
+    let takes = traders::all().iter().find(|t| t.takes.contains(BAG));
+    let takes = takes.unwrap();
+    let price = backup_sim::stash::paid(here.stash.value(bag, &here.catalogue), takes.pays);
+    let sold = sell(&mut here, takes.id, &[bag], price);
+    assert_eq!(sold, Err(Why::NotEmpty));
+    assert_eq!(things(&here, |_| true), after);
+    // Whoever says that they sold it all the same is not believed.
+    let deal = Deal::Sell {
+        trader: takes.id.into(),
+        at: vec![At::of(here.stash.get(bag).unwrap().place).unwrap()],
+        price,
+    };
+    let money = there.money;
+    let settled = deal.settle(&before[..before.len() - 2], &mut there, &mut character);
+    assert_eq!(settled, Err(Why::NotEmpty));
+    assert_eq!(there.money, money);
+    // And neither is a thing in a bag twice.
+    let mut twice = after.clone();
+    let bag = twice.iter_mut().find(|t| !t.holds.is_empty()).unwrap();
+    bag.holds.push(bag.holds[0].clone());
+    assert_eq!(moved(&after, &twice), Moved::More);
+    assert!(
+        crate::online::things::stash(&twice, &there.made, &there.catalogue).is_err(),
+        "on the same tiles"
+    );
+}
+
 #[test]
 fn things_move_and_go_but_never_come() {
     let locker = Locker::dressed();

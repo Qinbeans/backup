@@ -97,7 +97,8 @@ gun to swap it. A raid begins with what is in there. Turn things with R while yo
 
 Attachments are fitted there too. Drag a red dot, a shell holder or the folding irons onto a
 gun: the guns that take it have a green frame. Click a gun to see what is on it, below the
-backpack, and drag that back onto the tiles to take it off. Vests that have pockets show them
+backpack, and drag that back onto the tiles to take it off. A bag that you take off or put down keeps
+what is in it: click it to look inside, and drag things in and out. Sell it empty. Vests that have pockets show them
 under the vest. Click a plate carrier to see its plates, front and back, and drag others onto it. The
 number on armour is how many points it has left: a hit that would do 60 damage takes 6.
 

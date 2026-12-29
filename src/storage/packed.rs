@@ -4,11 +4,14 @@ use std::fs;
 
 use backup_sim::character::Stats;
 use backup_sim::player::Magazines;
-use backup_sim::stash::{Grid, Id, Place, Refusal, Size, Slot, Stash};
+use backup_sim::stash::{Denied, Grid, Id, Place, Refusal, Size, Slot, Stash};
+use backup_sim::utils::rng::Rng;
 
 use super::stash::Locker;
 use crate::content::placeholders::{self, STASH_SIZE};
 use crate::menus::stash::layout::{LARGEST_PACK, LARGEST_POCKETS};
+use crate::online::things::{Contents, Thing, like_real_ones, stash as stash_of, things};
+use crate::trade::{Moved, moved as moved_now};
 
 const RIFLES: [&str; 4] = ["mk4", "giselle", "hyna", "mk7"];
 const BACK: Place = Place::Worn(Slot::Backpack);
@@ -62,13 +65,26 @@ pub fn is_empty(locker: &Locker) -> bool {
 
 /// Everything and where it is, whatever its number.
 fn all(locker: &Locker) -> Vec<String> {
+    // A bag is told by where it lies.
+    let there = |place| match place {
+        Place::Tiles {
+            grid: Grid::Inside(bag),
+            x,
+            y,
+            turned,
+        } => {
+            let bag = locker.stash.get(bag).unwrap();
+            format!("{x} {y} {turned} in {bag:?}")
+        }
+        place => format!("{place:?}"),
+    };
     let things = locker.stash.things().map(|(id, packed)| {
         let on = match packed.place {
             Place::Fitted { to, .. } => {
                 let (gun, under) = (locker.stash.get(to).unwrap(), locker.stash.under(id));
-                format!("{} {:?}", gun.item.kind, under.unwrap().1)
+                format!("{} {}", gun.item.kind, there(under.unwrap().1))
             }
-            place => format!("{place:?}"),
+            place => there(place),
         };
         format!("{:?} {on}", packed.item)
     });
@@ -99,7 +115,7 @@ fn four_rifles_with_magazines_fill_it_and_slow_down() {
 }
 
 #[test]
-fn it_is_not_taken_off_or_changed_for_another_while_anything_is_in_it() {
+fn it_is_taken_off_and_changed_for_another_with_all_that_is_in_it() {
     let mut locker = four_rifles(Stash::new(STASH_SIZE));
     let small = locker.catalogue.new_item(&kind("sling_bag"));
     let Locker {
@@ -108,27 +124,116 @@ fn it_is_not_taken_off_or_changed_for_another_while_anything_is_in_it() {
     let small = stash.add_anywhere(&small, Grid::Stash, catalogue).unwrap();
     let pack = stash.worn(Slot::Backpack).unwrap().clone();
     let id = stash.things().find(|(_, one)| **one == pack).unwrap().0;
-    // At first there is room at home, and then there is none.
-    for _ in 0..2 {
-        let before = all(&locker);
+    let worn = all(&locker);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut locker;
+    // Another takes its place, and then it is changed back.
+    stash.put(small, BACK, catalogue).unwrap();
+    assert_eq!(stash.held_in(id).count(), 9);
+    let refused = stash.stow(id, catalogue);
+    assert_eq!(refused, Err(Refusal::NotEmpty), "not into another");
+    stash.put(id, BACK, catalogue).unwrap();
+    assert_eq!(all(&locker), worn);
+    // It is not sold by mistake, wherever it is.
+    assert!(locker.sell(&[id], 30).is_err());
+    locker.stash.quick_move(id, &locker.catalogue).unwrap();
+    assert_eq!(locker.sell(&[id], 30), Err(Denied::NotEmpty));
+    locker.stash.quick_move(id, &locker.catalogue).unwrap();
+    assert_eq!(all(&locker), worn);
+    // It needs tiles for itself.
+    fill_home(&mut locker);
+    let before = all(&locker);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut locker;
+    assert_eq!(stash.quick_move(id, catalogue), Err(Refusal::NoRoom));
+    assert_eq!(stash.put(small, BACK, catalogue), Err(Refusal::NoRoom));
+    assert_eq!(all(&locker), before);
+}
+
+/// Bags with things in them are saved, are sent away and come back, whatever was done with them, and
+/// a raid leaves alone what is in those at home.
+#[test]
+fn bags_keep_what_is_in_them_whatever_is_done_and_wherever_it_is_kept() {
+    let folder = std::env::temp_dir().join(format!("backup-bags-{}", uuid::Uuid::new_v4()));
+    let path = folder.join("stash.json");
+    let mut locker = Locker::at(path.clone()).unwrap();
+    locker.stash = four_rifles(Stash::new(STASH_SIZE)).stash;
+    for thing in [
+        "sling_bag",
+        "day_pack",
+        "chest_rig",
+        "medkit",
+        "9mm",
+        "red_dot",
+    ] {
+        let item = locker.catalogue.new_item(&kind(thing));
         let Locker {
             stash, catalogue, ..
         } = &mut locker;
-        assert_eq!(stash.quick_move(id, catalogue), Err(Refusal::NotEmpty));
-        assert_eq!(stash.throw_away(id, catalogue), Err(Refusal::NotEmpty));
-        assert!(stash.put(small, BACK, catalogue).is_err());
-        assert!(locker.sell(&[id], 30).is_err());
-        assert_eq!(all(&locker), before);
-        fill_home(&mut locker);
+        stash.add_anywhere(&item, Grid::Stash, catalogue).unwrap();
     }
-    // Empty it still needs tiles for itself.
-    for id in within(&locker) {
-        locker.stash.throw_away(id, &locker.catalogue).unwrap();
+    let whole = |locker: &Locker| Contents::of(&things(locker, |_| true));
+    let had = whole(&locker);
+    let ids: Vec<Id> = (locker.stash.things())
+        .filter(|(_, p)| !matches!(p.place, Place::Fitted { .. }))
+        .map(|(id, _)| id)
+        .collect();
+    let mut rng = Rng::new(5);
+    let (mut moved, mut held) = (0, 0);
+    for _ in 0..600 {
+        let mut any = |most: usize| rng.below(most as u32) as usize;
+        let (one, other) = (ids[any(ids.len())], ids[any(ids.len())]);
+        let Locker {
+            stash, catalogue, ..
+        } = &mut locker;
+        let went = match any(5) {
+            0 => stash.quick_move(one, catalogue),
+            1 => stash.put(one, Place::Worn(Slot::ALL[any(Slot::ALL.len())]), catalogue),
+            2 => stash.stow(one, catalogue),
+            _ => stash.lay_down(one, Grid::Inside(other), catalogue),
+        };
+        if went.is_err() {
+            continue;
+        }
+        moved += 1;
+        held += usize::from(ids.iter().any(|id| {
+            stash.get(*id).is_some_and(|p| {
+                matches!(
+                    p.place,
+                    Place::Tiles {
+                        grid: Grid::Inside(_),
+                        ..
+                    }
+                )
+            })
+        }));
+        let (now, numbered) = (all(&locker), locker.stash.clone());
+        assert_eq!(whole(&locker), had);
+        locker.save();
+        let mut again = Locker::at(path.clone()).unwrap();
+        assert_eq!(all(&again), now, "saved");
+        let sent = things(&locker, |_| true);
+        let text = serde_json::to_string(&sent).unwrap();
+        let read: Vec<Thing> = serde_json::from_str(&text).unwrap();
+        again.stash = stash_of(&read, &again.made, &again.catalogue).unwrap();
+        assert_eq!(all(&again), now, "sent");
+        let (same, _) = like_real_ones(&read, &again.made, &again.catalogue).unwrap();
+        assert_eq!(moved_now(&sent, &same), Moved::Same);
+        let along = locker.taken_along(super::keeping::ROOM).unwrap();
+        locker.bring_home(&along).unwrap();
+        assert_eq!(all(&locker), now, "home again");
+        // Those have other numbers.
+        locker.stash = numbered;
     }
-    let before = all(&locker);
-    let off = locker.stash.quick_move(id, &locker.catalogue);
-    assert_eq!(off, Err(Refusal::NoRoom));
-    assert_eq!(all(&locker), before);
+    assert!(moved > 100 && held > 50, "{moved} {held}");
+    // Whoever dies keeps what is in the bags at home.
+    let along = locker.taken_along(super::keeping::ROOM).unwrap();
+    let home = things(&locker, |place| !place.goes_along());
+    locker.bring_home(&along.lost()).unwrap();
+    assert_eq!(things(&locker, |_| true), home);
+    fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

@@ -81,6 +81,9 @@ impl Stash {
 
     /// The tiles there are in a grid.
     pub fn room(&self, grid: Grid, catalogue: &Catalogue) -> Size {
+        if let Grid::Inside(bag) = grid {
+            return self.room_inside(bag, catalogue);
+        }
         let Some(slot) = grid.given_by() else {
             return self.size;
         };
@@ -92,12 +95,6 @@ impl Stash {
     /// Have at least so many rows of tiles at home. Everything stays where it is.
     pub fn grow(&mut self, rows: u8) {
         self.size.high = self.size.high.max(rows);
-    }
-
-    /// The grid that has its room from what is there.
-    fn gives(place: Place) -> Option<Grid> {
-        let mut grids = Grid::CARRIED.into_iter();
-        grids.find(|grid| grid.given_by().map(Place::Worn) == Some(place))
     }
 
     /// Put something new somewhere.
@@ -126,7 +123,7 @@ impl Stash {
     }
 
     /// Add those of another's things that lie or are worn where `there` says, at the same
-    /// places and with everything that is on them. Returns the new number of each.
+    /// places and with everything that is on them and in them. Returns the new number of each.
     pub fn add_from(
         &mut self,
         other: &Self,
@@ -134,19 +131,37 @@ impl Stash {
         catalogue: &Catalogue,
     ) -> Result<BTreeMap<Id, Id>, Refusal> {
         let mut moved = BTreeMap::new();
-        // Worn things first: without the backpack there is no room in it. And what is on
-        // another thing last.
+        // Worn things first: without the backpack there is no room in it. The same goes for bags
+        // that lie there. And what is on another thing last.
         let order = |place| match place {
             Place::Worn(_) => 0,
+            Place::Tiles {
+                grid: Grid::Inside(_),
+                ..
+            } => 2,
             Place::Tiles { .. } => 1,
-            Place::Fitted { .. } => 2,
+            Place::Fitted { .. } => 3,
         };
-        for now in 0..3 {
+        for now in 0..4 {
             for (id, Packed { item, place }) in other.things() {
                 let place = match *place {
                     place if order(place) != now => continue,
                     Place::Fitted { to, at } => match moved.get(&to) {
                         Some(&to) => Place::Fitted { to, at },
+                        None => continue,
+                    },
+                    Place::Tiles {
+                        grid: Grid::Inside(bag),
+                        x,
+                        y,
+                        turned,
+                    } => match moved.get(&bag) {
+                        Some(&bag) => Place::Tiles {
+                            grid: Grid::Inside(bag),
+                            x,
+                            y,
+                            turned,
+                        },
                         None => continue,
                     },
                     place if there(place) => place,
@@ -175,6 +190,9 @@ impl Stash {
     /// and has to have room somewhere.
     pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        if self.changes_with(id, place, catalogue).is_some() {
+            return self.clone().put(id, place, catalogue);
+        }
         if place == packed.place || self.comes_off(id, place, catalogue)?.is_empty() {
             return self.check_alone(id, place, catalogue);
         }
@@ -184,17 +202,7 @@ impl Stash {
     /// The same if nothing comes off with it.
     fn check_alone(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let own = Self::gives(packed.place).filter(|_| place != packed.place);
-        if let Some(own) = own {
-            // Taken off, a backpack would leave what is in it nowhere.
-            if self.in_grid(own).next().is_some() {
-                return Err(Refusal::NotEmpty);
-            }
-            // Its own room goes with it, so it cannot go in there.
-            if matches!(place, Place::Tiles { grid, .. } if grid == own) {
-                return Err(Refusal::Outside);
-            }
-        }
+        self.may_hold(id, place, catalogue)?;
         if let Place::Fitted { to, .. } = packed.place
             && place != packed.place
         {
@@ -213,10 +221,14 @@ impl Stash {
         Ok(())
     }
 
-    /// Move something there, and what needs it to wherever there is room. If it is refused,
-    /// everything stays where it was.
+    /// Move something there, and what needs it to wherever there is room. What is in a bag stays in
+    /// it, and one that is put on changes with the one that is worn. If it is refused, everything
+    /// stays where it was.
     pub fn put(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let before = self.get(id).ok_or(Refusal::Unknown)?.place;
+        if let Some(other) = self.changes_with(id, place, catalogue) {
+            return self.change_bags(id, other, catalogue);
+        }
         let off = match place == before {
             true => Vec::new(),
             false => self.comes_off(id, place, catalogue)?,
@@ -244,6 +256,7 @@ impl Stash {
             }
             return Err(why);
         }
+        self.keep_in(id, before);
         if let Place::Fitted { to, .. } = place {
             // There is room for it, as was asked before.
             self.settle(to, catalogue)?;
@@ -262,14 +275,10 @@ impl Stash {
         Ok(())
     }
 
-    /// Get rid of it for good, with everything that is on it. What gives room has to be empty, and
-    /// what needs it on a gun is not lost, but comes off.
+    /// Get rid of it for good, with everything that is on it and in it. What needs it on a gun
+    /// is not lost, but comes off.
     pub fn throw_away(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let own = Self::gives(packed.place);
-        if own.is_some_and(|own| self.in_grid(own).next().is_some()) {
-            return Err(Refusal::NotEmpty);
-        }
         let place = packed.place;
         let mut after = self.clone();
         let off = after.lift(&self.comes_off_with(id, catalogue), catalogue)?;
@@ -283,9 +292,10 @@ impl Stash {
         Ok(())
     }
 
-    /// Take it out with everything that is on it.
+    /// Take it out with everything that is on it and in it.
     fn remove(&mut self, id: Id) {
-        let on: Vec<Id> = self.fitted(id).map(|(_, on, _)| on).collect();
+        let on = self.fitted(id).map(|(_, on, _)| on);
+        let on: Vec<Id> = on.chain(self.held_in(id).map(|(held, _)| held)).collect();
         for on in on {
             self.remove(on);
         }
@@ -552,9 +562,13 @@ pub(super) mod tests {
         let pocket = tiles(Grid::Vest, 0, 0, false);
         assert_eq!(stash.get(ball).unwrap().place, pocket);
         assert_eq!(stash.carried().count(), 2);
-        // It stays on, as long as there is something in it.
-        assert_eq!(stash.put(vest, at(2, 0), &all), Err(Refusal::NotEmpty));
-        assert_eq!(stash.throw_away(vest, &all), Err(Refusal::NotEmpty));
+        // Taken off, it keeps what is in it.
+        stash.put(vest, at(2, 0), &all).unwrap();
+        let inside = tiles(Grid::Inside(vest), 0, 0, false);
+        assert_eq!(stash.get(ball).unwrap().place, inside);
+        assert_eq!(stash.carried().count(), 0);
+        stash.put(vest, Place::Worn(Slot::Vest), &all).unwrap();
+        assert_eq!(stash.get(ball).unwrap().place, pocket);
         stash.quick_move(ball, &all).unwrap();
         assert_eq!(stash.put(vest, pocket, &all), Err(Refusal::Outside));
         stash.put(vest, at(2, 0), &all).unwrap();
@@ -639,8 +653,7 @@ pub(super) mod tests {
         let worn = Place::Worn(Slot::Backpack);
         stash.put(bag, worn, &all).unwrap();
         assert_eq!(stash.put(magazine, inside, &all), Ok(()));
-        assert_eq!(stash.put(bag, at(0, 0), &all), Err(Refusal::NotEmpty));
-        // Nor can it go into itself.
+        // It cannot go into itself.
         let itself = tiles(Grid::Backpack, 0, 0, false);
         assert_eq!(stash.put(bag, itself, &all), Err(Refusal::NotEmpty));
         assert_eq!(stash.put(bag, worn, &all), Ok(()));
@@ -693,7 +706,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn what_is_thrown_away_is_gone_and_a_full_backpack_stays() {
+    fn what_is_thrown_away_is_gone_with_all_that_is_in_it() {
         let all = catalogue();
         let mut stash = Stash::new(Size::new(8, 8));
         let bag = stash.add(item("bag"), at(0, 0), &all).unwrap();
@@ -701,10 +714,12 @@ pub(super) mod tests {
         stash.put(bag, Place::Worn(Slot::Backpack), &all).unwrap();
         let inside = tiles(Grid::Backpack, 0, 0, false);
         stash.put(magazine, inside, &all).unwrap();
-        assert_eq!(stash.throw_away(bag, &all), Err(Refusal::NotEmpty));
         assert_eq!(stash.throw_away(magazine, &all), Ok(()));
         assert_eq!(stash.throw_away(magazine, &all), Err(Refusal::Unknown));
+        let magazine = stash.add(item("magazine"), inside, &all).unwrap();
+        stash.put(bag, at(0, 0), &all).unwrap();
         assert_eq!(stash.throw_away(bag, &all), Ok(()));
+        assert_eq!(stash.get(magazine), None);
         assert_eq!(stash.things().count(), 0);
     }
 }

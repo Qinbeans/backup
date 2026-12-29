@@ -173,24 +173,106 @@ fn the_largest_pack_is_found_on_a_body_with_all_that_was_in_it() {
     world.ask(1, [Ask::Open(Some(Where::Friend(0)))]);
     world.wait(48 * 12);
     let big = world.sees(1, "expedition_pack");
+    // One can look into it where it lies, and it goes with all that is in it.
+    let first = world.sees(1, "mk4");
+    let (_, there, _) = world.seen[1].clone().unwrap();
+    assert_eq!(there.outermost(first).unwrap().0, big);
     world.ask(1, [Ask::Do(Deed::Across(big))]);
     assert_eq!(world.has(1, "expedition_pack"), big);
     for gun in ["mk4", "giselle", "hyna", "mk7"] {
-        let id = world.sees(1, gun);
-        world.ask(1, [Ask::Do(Deed::Pack(id))]);
-        assert_eq!(world.has(1, gun), id);
-    }
-    for _ in 0..5 {
-        let id = world.sees(1, "stanag_magazine");
-        world.ask(1, [Ask::Do(Deed::Pack(id))]);
+        world.has(1, gun);
     }
     assert_eq!(world.find(1, "stanag_magazine", true), None);
-    // Full, it is neither put down nor given away.
-    world.ask(
-        1,
-        [Ask::Do(Deed::Across(big)), Ask::Do(Deed::ThrowAway(big))],
+    assert_eq!(world.whole(), before);
+}
+
+fn worn_bag() -> Place {
+    Place::Worn(Slot::Backpack)
+}
+
+/// Where a thing that this player has or sees is.
+fn place(world: &World, who: u8, id: Id) -> Option<Place> {
+    let seen = world.seen[usize::from(who)].as_ref();
+    let own = || Some(world.store.pack(who)?.stash.get(id)?.place);
+    match seen {
+        Some((_, stash, _)) => stash.get(id).map(|packed| packed.place),
+        None => own(),
+    }
+}
+
+#[test]
+fn a_bag_is_put_down_and_whoever_takes_it_has_what_is_in_it() {
+    let mut world = World::new(vec![
+        pack("g9", &["medkit", "g9_magazine"]),
+        pack("g9", &[]),
+    ]);
+    let before = (world.whole(), world.rounds());
+    let (bag, medkit) = (world.has(0, "backpack"), world.has(0, "medkit"));
+    let packed = place(&world, 0, medkit).unwrap();
+    let all = world.store.pack(0).unwrap().grams();
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    world.wait(3);
+    assert!(
+        world.store.pack(0).unwrap().grams() < all,
+        "that is off their back"
     );
-    assert_eq!(world.has(1, "expedition_pack"), big);
+    // The others see the bag, and are not told what is in it.
+    let floor = world
+        .told
+        .iter()
+        .rev()
+        .find_map(|(_, answer)| match answer {
+            Answer::Floor(floor) => Some(floor.stash()),
+            _ => None,
+        });
+    let floor = floor.unwrap();
+    assert!(floor.get(bag).is_some() && floor.get(medkit).is_none());
+    // Instead of their own, which they leave there.
+    let own = world.has(1, "backpack");
+    let on = Deed::Put {
+        id: bag,
+        place: worn_bag(),
+    };
+    world.ask(1, [Ask::Open(None), Ask::Do(on), Ask::Close]);
+    world.compare();
+    assert_eq!(place(&world, 1, medkit), Some(packed), "on the same tiles");
+    assert_eq!(world.store.pack(1).unwrap().stash.get(own), None);
+    assert_eq!((world.whole(), world.rounds()), before);
+    let magazines = world.store.pack(1).unwrap().stock().unwrap().magazines;
+    assert_eq!(magazines.len(), 1, "their gun can be loaded with it");
+}
+
+#[test]
+fn two_who_take_the_same_bag_at_once_have_it_once() {
+    let mut world = World::new(vec![
+        pack("g9", &["medkit"]),
+        pack("g9", &["bandage"]),
+        pack("g9", &[]),
+    ]);
+    let bag = world.has(0, "backpack");
+    let medkit = world.has(0, "medkit");
+    world.ask(0, [Ask::Open(None), Ask::Do(Deed::Across(bag)), Ask::Close]);
+    world.ask(1, [Ask::Open(None)]);
+    world.ask(2, [Ask::Open(None)]);
+    let before = world.whole();
+    // One takes something out of it, and both put it on.
+    let on = || {
+        let place = worn_bag();
+        Ask::Do(Deed::Put { id: bag, place })
+    };
+    let into = Deed::Pack(medkit);
+    world.ask(2, [Ask::Do(into), on(), Ask::Do(Deed::Across(medkit))]);
+    world.ask(1, [on(), Ask::Do(Deed::Across(medkit)), on()]);
+    world.compare();
+    assert_eq!(world.whole(), before);
+    let have = (1..3).filter(|who| place(&world, *who, bag) == Some(worn_bag()));
+    assert_eq!(have.collect::<Vec<_>>(), [2]);
+    // The same again, as after a connection that dropped, does nothing.
+    let last = world.last[2];
+    let asked = [(last - 2, Ask::Do(Deed::Pack(medkit))), (last - 1, on())];
+    let answers = world.store.hear(2, &asked, &mut world.raid).unwrap();
+    world.hears(answers);
+    world.compare();
     assert_eq!(world.whole(), before);
 }
 
@@ -341,6 +423,7 @@ fn nothing_is_there_twice_whatever_is_asked() {
         "00_buck",
         "shurfire_prong",
         "shurfire_hush",
+        "sling_bag",
     ];
     let guns = ["g9", "bernard", "smg9", "mk16"];
     let packs = guns.map(|gun| pack(gun, &kinds));
@@ -374,7 +457,12 @@ fn nothing_is_there_twice_whatever_is_asked() {
                 at: any(15),
             },
             _ => Place::Tiles {
-                grid: [Grid::Stash, Grid::Backpack, Grid::Vest][usize::from(any(3))],
+                grid: match any(5) {
+                    0 | 1 => Grid::Stash,
+                    2 => Grid::Backpack,
+                    3 => Grid::Vest,
+                    _ => Grid::Inside(other),
+                },
                 x: any(8),
                 y: any(10),
                 turned: any(2) > 0,
@@ -409,7 +497,17 @@ fn nothing_is_there_twice_whatever_is_asked() {
             _ => Ask::Do(deed.clone()),
         };
         let shown = format!("{round}: {who} {ask:?}");
-        world.ask(who, [ask]);
+        world.ask(who, [ask.clone()]);
+        if round % 5 == 0 {
+            // The answer was lost, so they ask again.
+            let again = [(world.last[usize::from(who)], ask)];
+            let answers = world.store.hear(who, &again, &mut world.raid).unwrap();
+            world.hears(answers);
+        }
+        if round % 97 == 0 {
+            let answers = world.store.again(who, &mut world.raid).unwrap();
+            world.hears(answers);
+        }
         world.compare();
         if round % 7 == 0 {
             world.wait(1);

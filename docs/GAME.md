@@ -400,7 +400,22 @@ Every bag is seen on the back of whoever wears it, on friends and on the dead to
 
 The expedition pack is for whoever takes several guns along: four rifles of 5 x 2 and five magazines fill it. It takes
 4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. The breaker rarely has one. Full of rifles it
-weighs some 22 kg, and whoever is not strong goes at three quarters of their speed. Like every bag it only comes off empty.
+weighs some 22 kg, and whoever is not strong goes at three quarters of their speed.
+
+**Bags keep what is in them**, decided. Taken off, put down, thrown on the floor or changed for another, everything stays on
+its tiles, and whoever picks the bag up has all of it, a friend too. So do the bags of the dead.
+
+- **Look inside** with a click on a bag that is not worn, or a right click: at home, on the floor and on a body. A
+  small window opens beside it that is moved by its title. Things are dragged in and out, and at home a click with
+  shift takes them in and out too. In a raid what is in there has to be found first, one by one, but the bag can be taken as it is.
+- **A number and a line** on its tile say that something is in it, and how many things.
+- **All of it weighs something**, and it needs only the tiles of the bag.
+- **Only an empty bag goes into another**, so that nobody packs ten into one. At home it lies on the tiles or is worn.
+- **Another bag put on** changes places with the worn one, if there is room for that one where the other lay.
+- **Nobody buys a bag with things in it.** Throwing one away asks first and says how many things are in it.
+- **Vests with pockets** do the same, as pockets are small bags. Plates are parts of the vest as before.
+- **An enemy's bag** has in it whatever they carried loosely, if it can be seen on their back.
+- **Whoever dies** loses only what they had with them. Bags at home keep everything.
 
 Pockets hold magazines and rounds first when things are picked up, and guns are loaded from there as from the bag.
 

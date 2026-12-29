@@ -49,9 +49,10 @@ impl Stash {
             Place::Worn(_) | Place::Fitted { .. } => (Grid::Stash, false),
         };
         let grids = match first {
-            Grid::Stash => [Grid::Stash, Grid::Backpack, Grid::Vest],
-            Grid::Backpack => [Grid::Backpack, Grid::Vest, Grid::Stash],
-            Grid::Vest => [Grid::Vest, Grid::Backpack, Grid::Stash],
+            Grid::Stash => vec![Grid::Stash, Grid::Backpack, Grid::Vest],
+            Grid::Backpack => vec![Grid::Backpack, Grid::Vest, Grid::Stash],
+            Grid::Vest => vec![Grid::Vest, Grid::Backpack, Grid::Stash],
+            Grid::Inside(_) => vec![first, Grid::Stash, Grid::Backpack, Grid::Vest],
         };
         let near = Some(near).filter(|near| matches!(near, Place::Tiles { .. }));
         let anywhere = grids.into_iter().flat_map(move |grid| {

@@ -4,10 +4,17 @@ use super::{Catalogue, Grid, Id, Place, Refusal, Slot, Stash};
 
 impl Stash {
     /// From the stash, or a body that is searched, it is put on if nothing like it is worn, or
-    /// else goes to what one has with them. From anywhere else it goes to the stash.
+    /// else goes to what one has with them. The same goes for what is in a bag there. From anywhere
+    /// else it goes to the stash.
     pub fn quick_move(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        if matches!(packed.place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
+        if matches!(
+            packed.place,
+            Place::Tiles {
+                grid: Grid::Stash | Grid::Inside(_),
+                ..
+            }
+        ) {
             let free = |slot: &Slot| self.worn(*slot).is_none();
             let slots: Vec<Slot> = Slot::ALL.into_iter().filter(free).collect();
             for slot in slots {
@@ -56,6 +63,12 @@ impl Stash {
 
     /// Move something to the first free tiles of a grid.
     pub fn lay_down(&mut self, id: Id, to: Grid, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let place = self.free_place(id, to, catalogue)?;
+        self.put(id, place, catalogue)
+    }
+
+    /// The first free tiles of a grid where something could go, or why there are none.
+    pub fn free_place(&self, id: Id, to: Grid, catalogue: &Catalogue) -> Result<Place, Refusal> {
         let place = self.get(id).ok_or(Refusal::Unknown)?.place;
         let turned = matches!(place, Place::Tiles { turned: true, .. });
         let room = self.room(to, catalogue);
@@ -68,8 +81,8 @@ impl Stash {
                     y,
                     turned,
                 };
-                match self.put(id, place, catalogue) {
-                    Ok(()) => return Ok(()),
+                match self.check(id, place, catalogue) {
+                    Ok(()) => return Ok(place),
                     // Free tiles would not help.
                     Err(Refusal::NotEmpty) => why = Refusal::NotEmpty,
                     Err(_) => {}
@@ -99,7 +112,9 @@ mod tests {
         assert_eq!(stash.quick_move(magazine, &all), Ok(()));
         let inside = tiles(Grid::Backpack, 0, 0, false);
         assert_eq!(stash.get(magazine).unwrap().place, inside);
-        assert_eq!(stash.quick_move(bag, &all), Err(Refusal::NotEmpty));
+        assert_eq!(stash.quick_move(bag, &all), Ok(()), "with what is in it");
+        assert_eq!(stash.quick_move(bag, &all), Ok(()));
+        assert_eq!(stash.get(magazine).unwrap().place, inside);
         assert_eq!(stash.quick_move(magazine, &all), Ok(()));
         assert_eq!(stash.get(magazine).unwrap().place, at(0, 0));
         assert_eq!(stash.quick_move(bag, &all), Ok(()));

@@ -7,12 +7,13 @@ use crate::content::appearance::Appearance;
 use crate::content::kit::Gun;
 
 /// Where something is: in a grid, by its number in [`GRIDS`], with the tile and whether it is turned;
-/// worn, by the number in `Slot::ALL`; or on another thing.
+/// worn, by the number in `Slot::ALL`; on another thing; or in a bag that lies there.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 enum At {
     In(u8, u8, u8, bool),
     Worn(u8),
     On(Id, u8),
+    Inside(Id, u8, u8, bool),
 }
 
 const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
@@ -21,6 +22,12 @@ impl From<Place> for At {
     fn from(place: Place) -> Self {
         let number = |at: Option<usize>| at.unwrap_or(0) as u8;
         match place {
+            Place::Tiles {
+                grid: Grid::Inside(bag),
+                x,
+                y,
+                turned,
+            } => Self::Inside(bag, x, y, turned),
             Place::Tiles { grid, x, y, turned } => {
                 Self::In(number(GRIDS.iter().position(|g| *g == grid)), x, y, turned)
             }
@@ -39,6 +46,10 @@ impl At {
             }
             Self::Worn(slot) => Place::Worn(*Slot::ALL.get(usize::from(slot))?),
             Self::On(to, at) => Place::Fitted { to, at },
+            Self::Inside(bag, x, y, turned) => {
+                let grid = Grid::Inside(bag);
+                Place::Tiles { grid, x, y, turned }
+            }
         })
     }
 }

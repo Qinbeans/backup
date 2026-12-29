@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Id, Place, Refusal, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Stash};
 use serde::{Deserialize, Serialize};
 
 use super::written;
@@ -53,7 +53,11 @@ impl Deed {
     /// The things that it is done with.
     fn things(&self) -> [Option<Id>; 2] {
         let on = |place: &Place| match place {
-            Place::Fitted { to, .. } => Some(*to),
+            Place::Fitted { to, .. }
+            | Place::Tiles {
+                grid: Grid::Inside(to),
+                ..
+            } => Some(*to),
             _ => None,
         };
         match self {
@@ -82,7 +86,8 @@ impl Deed {
     ) -> Result<(), Refusal> {
         for id in self.things().into_iter().flatten() {
             let (under, _) = stash.under(id).ok_or(Refusal::Unknown)?;
-            if unknown.contains(&under) {
+            let (bag, _) = stash.outermost(id).ok_or(Refusal::Unknown)?;
+            if unknown.contains(&under) || unknown.contains(&bag) {
                 return Err(Refusal::Unknown);
             }
         }

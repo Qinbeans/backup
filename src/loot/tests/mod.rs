@@ -191,6 +191,7 @@ impl World {
             match (ask, seen) {
                 (Ask::Do(deed), Some((_, stash, unknown))) => {
                     let _ = deed.carry_out(unknown, stash, &self.catalogue);
+                    stash.keep_unknown(unknown);
                 }
                 (Ask::Close, seen) => *seen = None,
                 _ => {}
@@ -282,7 +283,7 @@ impl World {
         };
         let mut things = stash.things();
         let found = things.find(|(id, packed)| {
-            let (_, under) = stash.under(*id).unwrap();
+            let (_, under) = stash.outermost(*id).unwrap();
             packed.item.kind == kind(name) && backup_sim::stash::lies_there(under) == there
         });
         found.map(|(id, _)| id)

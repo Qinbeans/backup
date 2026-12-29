@@ -97,7 +97,8 @@ pub fn count(
     let stash = &mut pack.stash;
     let known: BTreeMap<u32, Magazine> =
         (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
-    let in_pack = |place| matches!(place, Place::Tiles { grid, .. } if grid != Grid::Stash);
+    // Not what is in a bag that lies there: nobody has that with them.
+    let in_pack = |place: Place| matches!(place, Place::Tiles { .. }) && place.goes_along();
     let there: Vec<(Id, Option<Loads>)> = stash
         .things()
         .filter(|(_, packed)| in_pack(packed.place))

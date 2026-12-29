@@ -214,7 +214,9 @@ impl Store {
                         let Locker {
                             stash, catalogue, ..
                         } = &mut carrier.pack;
-                        deed.carry_out(&pile.unknown, stash, catalogue).is_ok()
+                        let is_done = deed.carry_out(&pile.unknown, stash, catalogue).is_ok();
+                        stash.keep_unknown(&mut pile.unknown);
+                        is_done
                     });
                     self.done(who, is_done, rules.raid().state());
                     if let Some(carrier) = self.carrier_mut(who).filter(|_| is_done) {
@@ -463,7 +465,12 @@ impl Store {
     fn floor(&self, number: u16) -> Option<Floor> {
         let ground = self.grounds.get(number)?;
         let things = self.piles.get(&Where::Floor(number));
-        let things = things.into_iter().flat_map(|pile| pile.things.things());
+        // What is in a bag is not seen, and nobody is told of it who does not look into it.
+        let is_seen = |stash: &Stash, id| stash.under(id).is_some_and(|(_, at)| lies_there(at));
+        let things = things.into_iter().flat_map(|pile| {
+            let all = pile.things.things();
+            all.filter(move |(id, _)| is_seen(&pile.things, *id))
+        });
         let (feet, facing) = ground.giver;
         Some(Floor {
             number,

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use backup_sim::health::Health;
-use backup_sim::stash::{Catalogue, Grid, Id, Item, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Item, Place, Slot, Stash, Worn};
 use serde::{Deserialize, Serialize};
 
 use super::inside::{Inside, Insides};
@@ -197,7 +197,33 @@ impl Pile {
             self.unknown.insert(id);
             self.seen.extend(part.map(|part| (id, part.to_owned())));
         }
+        if of.is_some() {
+            self.pack_up(catalogue);
+        }
         Ok(())
+    }
+
+    /// Whoever has a bag on their back had with them what is in it: all that is not seen on them, as
+    /// far as there is room.
+    fn pack_up(&mut self, catalogue: &Catalogue) {
+        let is_seen = |id: Id| self.seen.iter().any(|(seen, _)| *seen == id);
+        let is_bag = |item: &Item| {
+            let kind = catalogue.kind(item);
+            kind.is_some_and(|kind| kind.worn == Some(Worn::Backpack) && kind.holds.is_some())
+        };
+        let bag = (self.things.things())
+            .find(|(id, packed)| is_seen(*id) && is_bag(&packed.item))
+            .map(|(id, _)| id);
+        let Some(bag) = bag else { return };
+        let loose = self.things.things().filter(|(id, p)| {
+            let lies = matches!(p.place, Place::Tiles { .. });
+            lies && !is_seen(*id)
+        });
+        let loose: Vec<Id> = loose.map(|(id, _)| id).collect();
+        for id in loose {
+            // What has no room in it lies beside it.
+            let _ = (self.things).lay_down(id, Grid::Inside(bag), catalogue);
+        }
     }
 }
 

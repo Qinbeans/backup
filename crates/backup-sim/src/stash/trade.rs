@@ -13,6 +13,8 @@ pub enum Denied {
     NoRoom,
     /// There is no such thing, or it does not lie in the stash.
     Unknown,
+    /// There are still things in it, which nobody means to sell with it.
+    NotEmpty,
 }
 
 /// So many percent of a value, rounded up: what a trader asks for it.
@@ -92,7 +94,9 @@ impl Stash {
                 Some(Rounds::Magazine { family, .. }) if item.count == 0 => family,
                 _ => &item.kind,
             };
-            let same = all.entry((kind.as_str(), item.count, on));
+            // A bag with things in it is like no other.
+            let full = self.holds_any(id).then_some(id);
+            let same = all.entry((kind.as_str(), item.count, on, full));
             same.or_insert((id, 0)).1 += 1;
         }
         all.into_values().collect()
@@ -120,7 +124,8 @@ impl Stash {
         Ok(price)
     }
 
-    /// Sell what lies in the stash, with all that is on it, for `pays` percent of its value.
+    /// Sell what lies in the stash, with all that is on it, for `pays` percent of its value. A bag
+    /// has to be empty.
     /// Returns what was paid.
     pub fn sell(
         &mut self,
@@ -132,6 +137,9 @@ impl Stash {
         let place = self.get(id).ok_or(Denied::Unknown)?.place;
         if !matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash) {
             return Err(Denied::Unknown);
+        }
+        if self.holds_any(id) {
+            return Err(Denied::NotEmpty);
         }
         let price = paid(self.value(id, catalogue), pays);
         self.throw_away(id, catalogue)

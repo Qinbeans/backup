@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Grid, Id, Place, Refusal, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Packed, Place, Refusal, Stash};
 
+use super::bag::{self, Bag, Does};
 use super::context::{Choice, Context};
 use super::inspect::Inspect;
 use super::layout::{self, Seen, TILE};
@@ -84,6 +85,8 @@ pub struct Drag {
     pub inspected: Option<Inspect>,
     /// The window of a gun, beside the tiles.
     pub parts: Option<Parts>,
+    /// The window of a bag that lies there. Only one of the two is open.
+    pub bag: Option<Bag>,
     /// During a raid some things can be used.
     pub in_raid: bool,
     /// What the player wants to use now.
@@ -109,11 +112,28 @@ impl Drag {
             // The window lies over whatever is there.
             return None;
         }
-        let covers = |place, id| layout::area(id, place, self.seen(), stash, catalogue);
+        let seen = self.seen();
+        let is_in_bag = self.is_in_bag(point);
+        let covers = |place, id| {
+            let is_in = matches!(
+                place,
+                Place::Tiles {
+                    grid: Grid::Inside(_),
+                    ..
+                }
+            );
+            let area = layout::area(id, place, seen, stash, catalogue);
+            area.filter(|_| is_in == is_in_bag)
+        };
         let mut things = stash.things();
         let found = things
             .find(|(id, packed)| covers(packed.place, *id).is_some_and(|area| area.holds(point)));
         found.map(|(id, _)| id)
+    }
+
+    /// Whether the window of a bag is there.
+    fn is_in_bag(&self, point: (f32, f32)) -> bool {
+        self.bag.as_ref().is_some_and(|bag| bag.holds(point))
     }
 
     /// The place of a plate on the shown carrier that is under a point, whether one is there or
@@ -124,7 +144,7 @@ impl Drag {
         stash: &Stash,
         catalogue: &Catalogue,
     ) -> Option<(Id, u8)> {
-        if self.parts.as_ref().is_some_and(|parts| parts.holds(point)) {
+        if self.parts.as_ref().is_some_and(|parts| parts.holds(point)) || self.is_in_bag(point) {
             return None;
         }
         let carrier = self.selected?;
@@ -164,6 +184,7 @@ impl Drag {
         Seen {
             selected: self.selected,
             top: self.top,
+            open: self.bag.as_ref().map(Bag::open),
         }
     }
 
@@ -173,7 +194,9 @@ impl Drag {
         let last = layout::last_top(rows);
         self.pulls_bar &= input.holding;
         let bar = layout::bar(rows, self.top);
-        if let Some([groove, _]) = bar.filter(|_| input.click && self.context.is_none()) {
+        if let Some([groove, _]) =
+            bar.filter(|_| input.click && self.context.is_none() && !self.is_in_bag(input.pointer))
+        {
             let wide = layout::Area {
                 x: groove.x - 2.0,
                 wide: groove.wide + 5.0,
@@ -202,7 +225,7 @@ impl Drag {
         let window = layout::window();
         let (outside, inside) = EDGE;
         let bottom = window.y + window.high;
-        let is_beside = !(window.x..window.x + window.wide).contains(&x);
+        let is_beside = !(window.x..window.x + window.wide).contains(&x) || self.is_in_bag((x, y));
         let by = match y - window.y {
             _ if self.held.is_none() || is_beside => 0,
             over if (-outside..inside).contains(&over) => -1,
@@ -283,7 +306,7 @@ impl Drag {
     /// Whether a list or a panel is open that has to be closed first.
     pub fn asks(&self) -> bool {
         let is_open = self.context.is_some() || self.asked.is_some();
-        is_open || self.inspected.is_some() || self.parts.is_some()
+        is_open || self.inspected.is_some() || self.parts.is_some() || self.bag.is_some()
     }
 
     /// Whether something is open that nothing else is seen beside.
@@ -294,7 +317,7 @@ impl Drag {
     /// Go one step back: what is held stays where it was, and what was opened last is closed
     /// first. Returns whether there was anything.
     pub fn close(&mut self) -> bool {
-        if self.parts.is_some() && self.held.take().is_some() {
+        if (self.parts.is_some() || self.bag.is_some()) && self.held.take().is_some() {
             return true;
         }
         let was_open = self.context.is_some() || self.asked.is_some() || self.inspected.is_some();
@@ -303,7 +326,7 @@ impl Drag {
             return true;
         }
         let Some(parts) = &mut self.parts else {
-            return false;
+            return self.bag.take().is_some();
         };
         if !parts.back() {
             self.parts = None;
@@ -405,9 +428,17 @@ impl Drag {
         false
     }
 
+    /// Look into a bag where it lies.
+    fn look_into(&mut self, bag: Id, stash: &Stash, catalogue: &Catalogue) {
+        (self.asked, self.parts) = (None, None);
+        if self.bag.as_ref().is_none_or(|open| open.id != bag) {
+            self.bag = Bag::new(bag, self.width, stash, catalogue);
+        }
+    }
+
     /// Open the window of a gun.
     fn open(&mut self, gun: Id, width: f32) {
-        self.asked = None;
+        (self.asked, self.bag) = (None, None);
         self.selected = Some(gun);
         if self.parts.as_ref().is_none_or(|parts| parts.gun != gun) {
             self.parts = Some(Parts::new(gun, width));
@@ -439,6 +470,20 @@ impl Drag {
         {
             self.open(gun, input.width);
             return false;
+        }
+        if self.context.is_none()
+            && self.asked.is_none()
+            && self.held.is_none()
+            && let Some(bag) = &mut self.bag
+        {
+            let does = bag.update(input);
+            if does == Does::Close {
+                self.bag = None;
+            }
+            if does != Does::Nothing {
+                (self.work, self.swap) = (None, None);
+                return false;
+            }
         }
         if self.scroll(input, stash.room(Grid::Stash, catalogue).high, delta) {
             return false;
@@ -509,10 +554,18 @@ impl Drag {
             let Some(id) = under.filter(|id| !self.fixed.contains(id)) else {
                 return false;
             };
-            if self.takes_time(&Deed::Across(id), stash, catalogue) {
+            let deed = match self.quickly(id, stash, catalogue) {
+                Ok(deed) => deed,
+                Err(why) => {
+                    self.let_go = Some(id);
+                    self.refused = Some((Target::Across, why, SAID_FOR));
+                    return false;
+                }
+            };
+            if self.takes_time(&deed, stash, catalogue) {
                 return false;
             }
-            let moved = self.act(Deed::Across(id), stash, catalogue);
+            let moved = self.act(deed, stash, catalogue);
             self.go_to(id, stash, catalogue);
             self.refused = moved.err().map(|why| (Target::Across, why, SAID_FOR));
             return moved.is_ok();
@@ -579,10 +632,37 @@ impl Drag {
             // The first click chose it.
             self.open(held.id, input.width);
         }
-        if shown && has_places(held.id, stash, catalogue) {
+        let has_places = has_places(held.id, stash, catalogue);
+        if now == before
+            && (!has_places || self.selected == Some(held.id))
+            && bag::can_open(held.id, stash, catalogue)
+        {
+            // What carries plates shows those first.
+            self.look_into(held.id, stash, catalogue);
+        }
+        if shown && has_places {
             self.selected = Some(held.id);
         }
         now != before
+    }
+
+    /// Where something goes that is moved to the other side at once. At home, with a bag open, that is
+    /// into it or out of it.
+    fn quickly(&self, id: Id, stash: &Stash, catalogue: &Catalogue) -> Result<Deed, Refusal> {
+        let bag = self
+            .bag
+            .as_ref()
+            .filter(|bag| bag.id != id && !self.in_raid);
+        let Some(bag) = bag else {
+            return Ok(Deed::Across(id));
+        };
+        let is_in = |packed: &Packed| matches!(packed.place, Place::Tiles { grid, .. } if grid == Grid::Inside(bag.id));
+        let to = match stash.get(id).is_some_and(is_in) {
+            true => Grid::Stash,
+            false => Grid::Inside(bag.id),
+        };
+        let place = stash.free_place(id, to, catalogue)?;
+        Ok(Deed::Put { id, place })
     }
 
     /// Move rounds: at home all at once, and in a raid into magazines one after another.
@@ -604,6 +684,7 @@ impl Drag {
         self.held = self.held.filter(|held| is_there(held.id));
         self.selected = self.selected.filter(|id| is_there(*id));
         self.parts.take_if(|parts| !is_there(parts.gun));
+        self.bag.take_if(|bag| !is_there(bag.id));
         let asked = |subject: &Subject| match *subject {
             Subject::Thing(id) | Subject::Place(id, _) => is_there(id),
             Subject::New(_) => true,
@@ -625,6 +706,12 @@ impl Drag {
         catalogue: &Catalogue,
     ) -> Result<(), Refusal> {
         deed.carry_out(&self.fixed, stash, catalogue)?;
+        for hidden in [&mut self.fixed, &mut self.unknown] {
+            stash.keep_unknown(hidden);
+        }
+        // Whoever puts a bag on sees all that is in it already.
+        self.bag
+            .take_if(|bag| !bag::can_open(bag.id, stash, catalogue));
         if self.in_raid {
             self.deeds.push(deed);
         }
@@ -667,6 +754,7 @@ impl Drag {
                 }
             }
             // One can look at a gun and change it at once.
+            Choice::Open => self.look_into(id, stash, all),
             Choice::Inspect if has_parts(id, stash, all) => self.open(id, self.width),
             Choice::Inspect => self.inspected = Some(Inspect::new(id)),
             _ => {}
@@ -757,7 +845,7 @@ impl Drag {
                 return Some(Target::Thing(onto));
             }
         }
-        let place = layout::place(point, held.by, held.turned, self.top, stash, catalogue);
+        let place = layout::place(point, held.by, held.turned, self.seen(), stash, catalogue);
         place.map(Target::Place)
     }
 
@@ -965,7 +1053,11 @@ mod tests {
             layout::area(
                 medkit,
                 packed.place,
-                Seen { selected, top },
+                Seen {
+                    selected,
+                    top,
+                    ..Seen::default()
+                },
                 &locker.stash,
                 &locker.catalogue,
             )
@@ -1070,7 +1162,7 @@ mod tests {
         assert!(locker.stash.missing(&locker.catalogue).is_empty());
     }
 
-    /// Every tile of the largest pack can be reached, down to its last row, and it stays on.
+    /// Every tile of the largest pack can be reached, down to its last row.
     #[test]
     fn the_largest_pack_is_filled_and_emptied_with_the_mouse() {
         let mut locker = packed::four_rifles(Stash::new(STASH_SIZE));
@@ -1082,13 +1174,18 @@ mod tests {
             let found = Drag::default().under(point, &locker.stash, &locker.catalogue);
             assert!(found.is_some(), "{x}, {y}");
         }
-        // A smaller bag does not take its place, and nothing falls out.
+        // A smaller bag takes its place, and nothing falls out.
         let (count, bag) = (locker.stash.things().count(), packed::kind("sling_bag"));
         let bag = locker.catalogue.new_item(&bag);
         locker.stash.add(bag, at(0, 0), &locker.catalogue).unwrap();
         let back = worn(Slot::Backpack);
-        assert!(!drag(&mut locker, tile(Grid::Stash, 0, 0), back, false));
-        assert!(!drag(&mut locker, back, tile(Grid::Stash, 5, 5), false));
+        let first = tile(Grid::Stash, 0, 0);
+        assert!(drag(&mut locker, first, back, false));
+        assert_eq!(place_of(&locker, "sling_bag"), Place::Worn(Slot::Backpack));
+        assert!(drag(&mut locker, first, back, false));
+        assert_eq!(place_of(&locker, "sling_bag"), at(0, 0));
+        assert!(drag(&mut locker, back, tile(Grid::Stash, 5, 5), false));
+        assert!(drag(&mut locker, tile(Grid::Stash, 5, 5), back, false));
         assert_eq!(locker.stash.things().count(), count + 1);
 
         // The last row goes home and comes back, turned on its way.
@@ -1124,6 +1221,106 @@ mod tests {
             locker.stash.room(Grid::Backpack, &locker.catalogue),
             empty.room(Grid::Backpack, &locker.catalogue)
         );
+    }
+
+    #[test]
+    fn one_looks_into_a_bag_that_lies_there() {
+        let mut locker = packed::four_rifles(Stash::new(STASH_SIZE));
+        let count = locker.stash.things().count();
+        let mut drag = Drag::default();
+        let mut input = Input {
+            width: 426.0,
+            ..Input::default()
+        };
+        let mut press = |drag: &mut Drag, locker: &mut Locker, from, to, quick| {
+            (input.pointer, input.click, input.holding) = (from, true, true);
+            input.quick = quick;
+            let first = drag.go_on(&input, locker, 0.1);
+            (input.pointer, input.click, input.quick) = (to, false, false);
+            let on_the_way = drag.go_on(&input, locker, 0.1);
+            input.holding = false;
+            drag.go_on(&input, locker, 0.1) || first || on_the_way
+        };
+        let lies = tile(Grid::Stash, 1, 1);
+        assert!(press(
+            &mut drag,
+            &mut locker,
+            worn(Slot::Backpack),
+            lies,
+            false
+        ));
+        assert_eq!(drag.bag, None);
+        press(&mut drag, &mut locker, lies, lies, false);
+        let open = drag.bag.as_ref().unwrap().open();
+        assert!(open.area.y >= 46.0 && open.area.y + open.area.high <= 240.0);
+        let inside = |drag: &Drag, x: u8, y: u8| {
+            let (left, top) = drag.bag.as_ref().unwrap().open().tiles;
+            let middle = |from: f32, n: u8| from + (f32::from(n) + 0.5) * TILE;
+            (middle(left, x), middle(top, y))
+        };
+        // Moved by its title, it is still whole on the screen, and so is what is in it.
+        let title = (open.area.x + 8.0, open.area.y + 5.0);
+        press(&mut drag, &mut locker, title, (900.0, 900.0), false);
+        let moved = drag.bag.as_ref().unwrap().area();
+        assert!(moved.x > open.area.x && moved.x + moved.wide <= 426.0);
+        press(
+            &mut drag,
+            &mut locker,
+            (moved.x + 8.0, moved.y + 5.0),
+            title,
+            false,
+        );
+        for (x, y) in (0..10).flat_map(|y| (0..5).map(move |x| (x, y))) {
+            let point = inside(&drag, x, y);
+            let found = drag.under(point, &locker.stash, &locker.catalogue);
+            assert!(found.is_some(), "{x}, {y}");
+        }
+        // Out of it, and into it again.
+        let (first, home) = (inside(&drag, 1, 0), tile(Grid::Stash, 6, 0));
+        assert!(press(&mut drag, &mut locker, first, home, false));
+        assert_eq!(place_of(&locker, "mk4"), at(5, 0));
+        assert!(
+            !press(&mut drag, &mut locker, lies, first, false),
+            "not itself"
+        );
+        assert!(press(&mut drag, &mut locker, home, first, true));
+        let bag = drag.bag.as_ref().unwrap().id;
+        let into = Place::Tiles {
+            grid: Grid::Inside(bag),
+            x: 0,
+            y: 0,
+            turned: false,
+        };
+        assert_eq!(place_of(&locker, "mk4"), into);
+        assert!(press(&mut drag, &mut locker, first, first, true));
+        assert!(matches!(
+            place_of(&locker, "mk4"),
+            Place::Tiles {
+                grid: Grid::Stash,
+                ..
+            }
+        ));
+        // The cross closes it, and so does putting it on.
+        let cross = drag.bag.as_ref().unwrap().cross();
+        let cross = (cross.x + 5.0, cross.y + 5.0);
+        press(&mut drag, &mut locker, cross, cross, false);
+        assert_eq!(drag.bag, None);
+        press(&mut drag, &mut locker, lies, lies, false);
+        assert!(drag.asks() && drag.close() && !drag.asks());
+        press(&mut drag, &mut locker, lies, lies, false);
+        assert!(
+            press(&mut drag, &mut locker, lies, worn(Slot::Helmet), false) || drag.bag.is_some()
+        );
+        drag.close();
+        assert!(press(
+            &mut drag,
+            &mut locker,
+            lies,
+            worn(Slot::Backpack),
+            false
+        ));
+        assert_eq!(drag.bag, None);
+        assert_eq!(locker.stash.things().count(), count);
     }
 
     #[test]
@@ -1196,10 +1393,10 @@ mod tests {
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 0, 4), true);
         assert_eq!(
             names(&rows),
-            ["Details", "Inspect", "Put on"],
+            ["Look inside: empty", "Details", "Inspect", "Put on"],
             "the backpack"
         );
-        assert!(press(&mut locker, middle(&rows[2]), false).0);
+        assert!(press(&mut locker, middle(&rows[3]), false).0);
         assert_eq!(place_of(&locker, "backpack"), Place::Worn(Slot::Backpack));
 
         let (_, rows, _) = press(&mut locker, tile(Grid::Stash, 3, 4), true);
@@ -1219,6 +1416,46 @@ mod tests {
         assert!(words.contains(&"Fit to the G9".to_owned()), "{words:?}");
         let (moved, rows, _) = press(&mut locker, (1.0, 1.0), false);
         assert!(!moved && rows.is_empty(), "a click beside it closes it");
+    }
+
+    #[test]
+    fn a_full_bag_is_thrown_away_only_after_it_was_said_what_is_in_it() {
+        let mut locker = packed::four_rifles(Stash::new(STASH_SIZE));
+        let mut drag = Drag::default();
+        let lies = tile(Grid::Stash, 1, 1);
+        assert!(drag_with(
+            &mut drag,
+            &mut locker,
+            worn(Slot::Backpack),
+            lies,
+            false
+        ));
+        let mut press = |locker: &mut Locker, pointer, right: bool| {
+            let input = Input {
+                pointer,
+                click: !right,
+                context: right,
+                ..Input::default()
+            };
+            drag.go_on(&input, locker, 0.1);
+            let rows = drag.context.iter().flat_map(|context| {
+                let rows = context.choices.iter().enumerate();
+                rows.map(|(i, (_, words))| (words.clone(), context.row(i)))
+            });
+            rows.collect::<Vec<_>>()
+        };
+        let row = |rows: &[(String, layout::Area)], begin: &str| {
+            let (_, area) = rows.iter().find(|(words, _)| words.starts_with(begin))?;
+            Some((area.x + 5.0, area.y + 5.0))
+        };
+        let rows = press(&mut locker, lies, true);
+        assert!(row(&rows, "Look inside (9)").is_some(), "{rows:?}");
+        let before = locker.stash.things().count();
+        let rows = press(&mut locker, row(&rows, "Throw away").unwrap(), false);
+        assert_eq!(locker.stash.things().count(), before);
+        let sure = row(&rows, "Sure? With 9 things in it").unwrap();
+        press(&mut locker, sure, false);
+        assert!(locker.stash.things().count() <= before - 10);
     }
 
     #[test]
