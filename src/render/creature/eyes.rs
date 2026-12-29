@@ -18,7 +18,7 @@ const LARGE: f32 = 0.045;
 /// How large one is at least, and how far they are apart, as parts of the height of the picture. Or
 /// they would be lost between its lines from afar.
 const SEEN: f32 = 0.0055;
-const APART: f32 = 0.0105;
+const APART: f32 = 0.0135;
 /// They are drawn no further off than this, in metres, and as large as they are seen.
 const FURTHEST: f32 = 80.0;
 /// From how far to the side they are seen at all, and in full: the cosines.
@@ -79,9 +79,8 @@ impl Eyes {
             return self.hide();
         }
         let high = 2.0 * far * (field.to_radians() / 2.0).tan();
-        // From the side they are nearer to each other.
         let own = right - left;
-        let wider = (high * APART * faces / own.length().max(0.001)).max(1.0);
+        let wider = (high * APART / own.length().max(0.001)).max(1.0);
         let nearer = (FURTHEST / far).min(1.0);
         let large = LARGE.max(high * SEEN) * nearer;
         let [r, g, b] = RED.map(|much| (much * (0.35 + 0.65 * bright)) as u8);
