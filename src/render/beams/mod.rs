@@ -125,7 +125,7 @@ impl Beams {
         let pointers = (0..others).map(|i| pointer(&format!("the laser of friend {i}")));
         let pointers = pointers.collect::<Result<_>>()?;
         let other = (others > 0).then(|| funnel("the funnel of somebody's torch"));
-        Ok(Self {
+        let all = Self {
             me,
             pointer: own,
             pointers,
@@ -134,7 +134,9 @@ impl Beams {
             shader,
             cameras: [world.clone(), hands.clone()],
             time: 0.0,
-        })
+        };
+        all.come_last();
+        Ok(all)
     }
 
     /// Whatever the world draws after a beam has holes where that is, as beams count as something that is in
@@ -144,6 +146,8 @@ impl Beams {
         let pointers = std::iter::once(&self.pointer).chain(&self.pointers);
         let funnels = self.other.iter().chain([&self.funnel]).map(Funnel::node);
         for node in pointers.flat_map(Pointer::nodes).chain(funnels) {
+            // Their shaders put them elsewhere than their meshes say.
+            node.set_cullable(false);
             world.remove(node);
             world.add(node);
         }

@@ -149,11 +149,6 @@ impl Through {
     pub fn zoomed(&self) -> f32 {
         1.0 + (self.zoom - 1.0) * self.scoped
     }
-
-    /// Whether the gun itself is out of sight.
-    pub fn hides(&self) -> bool {
-        self.scoped > 0.5
-    }
 }
 
 pub fn without_glass(model: &Model) -> Model {

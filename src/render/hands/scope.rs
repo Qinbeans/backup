@@ -1,72 +1,91 @@
-//! What one sees around the glass of a scope: its rim, and the dark, which is all the darker the
-//! more it magnifies. In rows of the small picture, so that it is as coarse as the HUD.
+//! The glass of a scope or a magnifier: a second and narrower picture of the world, which lies on the
+//! gun where its glass is. Everything around it stays as it is.
 
-use beam::Color;
+use std::rc::Rc;
+
+use backup_sim::utils::vec3::Vec3;
+use beam::{Camera3D, Rectangle, Vector2, Vector3, View3D};
 
 use super::dot::Through;
 use crate::config::constants::PICTURE_HEIGHT;
-use crate::menus::{Area, Boxes};
+use crate::render::shaders::WorldShader;
+use crate::render::view::{Head, vector};
 
-/// How large the glass looks, in halves of the picture's height.
-pub const RADIUS: f32 = 0.84;
-/// Where the rim ends.
-const RIM: f32 = 0.97;
-/// Pixels.
-const ROW: usize = 2;
-/// How much of the light around it is gone at no zoom at all, and at most.
-const DARK: (f32, f32) = (0.45, 0.985);
-/// One box for the moment in which the eye finds the glass, and four for each row.
-pub const BOXES: usize = 1 + 4 * (PICTURE_HEIGHT as usize).div_ceil(ROW);
+/// How large the glass looks when it is wholly at the eye, in halves of the picture's height.
+pub const RADIUS: f32 = 0.66;
+/// Pixels of the second picture, about as many as the glass has in the finer picture.
+const PIXELS: i32 = 320;
+/// How much of it is darkened from its rim, once the eye is there.
+const RIM: f32 = 0.12;
 
-const BLACK: [u8; 3] = [3, 4, 5];
-const TUBE: [u8; 3] = [15, 16, 18];
-
-fn shade([r, g, b]: [u8; 3], much: f32) -> Color {
-    Color::new(r, g, b, (much.clamp(0.0, 1.0) * 255.0) as u8)
+/// Where the glass is on the screen, in halves of the picture's height from its middle.
+#[derive(Clone, Copy, Debug)]
+pub struct Lens {
+    pub middle: [f32; 2],
+    pub radius: f32,
+    /// What the gun points at, on the screen and seen from the eye.
+    pub at: [f32; 2],
+    pub ahead: Vec3,
 }
 
-/// Half as wide as a circle of this size is, so far above its middle.
-fn half(radius: f32, up: f32) -> f32 {
-    (radius * radius - up * up).max(0.0).sqrt()
+pub struct Glass {
+    view: View3D,
 }
 
-/// `wide` is how wide the picture is, in its pixels.
-pub fn show(through: Through, boxes: &mut Boxes, wide: f32) {
-    boxes.clear();
-    let Through { scoped, zoom, view } = through;
-    if scoped <= 0.01 {
-        return;
+impl Glass {
+    /// To be added to the scene after the hands.
+    pub fn new(world: &Camera3D, shader: &Rc<WorldShader>) -> Self {
+        let ahead = Vector3::new(0.0, 0.0, -1.0);
+        let view = View3D::new("glass", Vector3::default(), ahead, PIXELS, PIXELS);
+        view.show(world);
+        view.set_fine(true);
+        view.set_active(false);
+        let of_glass = Rc::clone(shader);
+        view.on_begin(move |_, _| {
+            let pixels = PICTURE_HEIGHT as f32 * RADIUS;
+            of_glass.picture(pixels, pixels);
+        });
+        let of_all = Rc::clone(shader);
+        view.on_end(move |_, manager| {
+            let [wide, high] = [manager.get_screen_width(), manager.get_screen_height()];
+            of_all.picture(wide as f32, high as f32);
+        });
+        Self { view }
     }
-    let high = PICTURE_HEIGHT as f32;
-    // For a moment there is nothing but the inside of the tube.
-    let lost = (scoped * std::f32::consts::PI).sin();
-    let all = Area {
-        x: 0.0,
-        y: 0.0,
-        wide,
-        high,
-    };
-    boxes.fill(all, shade(BLACK, lost * 0.8));
-    let dark = DARK.0 + (DARK.1 - DARK.0) * ((zoom - 1.0) / 1.5).clamp(0.0, 1.0);
-    let (middle, size) = (wide / 2.0, high / 2.0);
-    for y in (0..PICTURE_HEIGHT as usize).step_by(ROW) {
-        let up = (y as f32 + ROW as f32 / 2.0) / size - 1.0;
-        let [glass, rim] = [RADIUS, RIM].map(|radius| (half(radius * view, up) * size).round());
-        let mut row = |from: f32, to: f32, color| {
-            if to > from {
-                let area = Area {
-                    x: from,
-                    y: y as f32,
-                    wide: to - from,
-                    high: ROW as f32,
-                };
-                boxes.fill(area, color);
-            }
+
+    pub fn node(&self) -> &View3D {
+        &self.view
+    }
+
+    /// `half` is half of the height of the world's picture a metre away, and `wide` how many pixels wide
+    /// the picture is.
+    pub fn show(&self, lens: Option<Lens>, through: Through, head: Head, half: f32, wide: f32) {
+        let lens = lens.filter(|_| through.scoped > 0.01);
+        self.view.set_active(lens.is_some());
+        let Some(lens) = lens else {
+            return;
         };
-        let (dark, tube) = (shade(BLACK, dark * scoped), shade(TUBE, scoped));
-        row(0.0, middle - rim, dark);
-        row(middle + rim, wide, dark);
-        row(middle - rim, middle - glass, tube);
-        row(middle + glass, middle + rim, tube);
+        let to = head.eye + head.turn(lens.ahead);
+        self.view.set_position(vector(head.eye));
+        self.view.set_target(vector(to));
+        self.view
+            .set_up(vector(head.turn(Vec3::new(0.0, 1.0, 0.0))));
+        let narrow = (lens.radius * half / through.zoomed()).atan();
+        self.view.set_fovy(narrow.to_degrees() * 2.0);
+        let size = PICTURE_HEIGHT as f32 / 2.0;
+        let [x, y] = lens.middle;
+        let radius = lens.radius * size;
+        let area = Rectangle::new(
+            wide / 2.0 + x * size - radius,
+            size - y * size - radius,
+            radius * 2.0,
+            radius * 2.0,
+        );
+        self.view.set_area(area, 1.0);
+        // It is dark until the eye is there.
+        self.view
+            .set_rim(RIM + (1.0 - RIM) * (1.0 - through.scoped));
+        let [right, up] = [0, 1].map(|i| (lens.at[i] - lens.middle[i]) / (lens.radius * 2.0));
+        self.view.set_shift(Vector2::new(right, up));
     }
 }

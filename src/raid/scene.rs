@@ -63,7 +63,7 @@ use crate::render::beams::Beams;
 use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
-use crate::render::hands::{Hands, Holding, Motion, Through, scope};
+use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
 use crate::render::level::{Building, Lights, Marks, SODIUM, Shown, Sight, Sky};
 use crate::render::portal::Gates;
 use crate::render::view::{self, Head};
@@ -532,6 +532,8 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     let range = range
         .map(|(((range, targets), rack), signs)| Range::new(rack, targets, range.boards, signs));
     let cameras = [camera.clone(), hands.camera().clone()];
+    let glass = Glass::new(&camera, &stage.shader);
+    let in_glass = glass.node().clone();
     let scene = Scene::with_behavior(
         NAME,
         Playing {
@@ -573,7 +575,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             skipped,
             creatures,
             pain: Pain::default(),
-            rim: None,
+            glass,
             through: Through::default(),
             red: None,
             figure: Figure::new(),
@@ -609,6 +611,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     for camera in &cameras {
         scene.add(camera);
     }
+    scene.add(&in_glass);
     scene
 }
 
@@ -690,8 +693,8 @@ struct Playing {
     pain: Pain,
     /// Over the picture, for whoever is hurt.
     red: Option<Boxes>,
-    /// What is around the glass of a scope, and how the player looks through it.
-    rim: Option<Boxes>,
+    /// What is in the glass of a scope, and how the player looks through it.
+    glass: Glass,
     through: Through,
     /// How one's own body is.
     figure: Figure,
@@ -1724,7 +1727,9 @@ impl Playing {
         let looks = [aimed, canted, aside];
         self.through = self.hands.look_through(out, setting, looks, delta);
         let half = (settings.field_of_view * closer / 2.0).to_radians().tan();
-        let field = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
+        // Only what is in the glass is nearer.
+        let zoomed = (half / self.through.zoomed()).atan().to_degrees() * 2.0;
+        let field = half.atan().to_degrees() * 2.0;
         self.camera.set_fovy(field);
         // Straight from the mouse and not from the rules, so that aiming never lags.
         let over = between(before.leaning.over(), now.leaning.over(), part);
@@ -1832,7 +1837,7 @@ impl Playing {
             aside,
             setting,
             through: self.through,
-            field,
+            field: zoomed,
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
             crowded: between(before.hands.crowded(), now.hands.crowded(), part),
             aiming: now.hands.aimed() > before.hands.aimed(),
@@ -1878,9 +1883,8 @@ impl Playing {
         self.beams
             .show((&beams, &shining), head, &self.raid, &look, shader, manager);
         let width = manager.get_screen_width() as f32;
-        if let Some(rim) = &mut self.rim {
-            scope::show(self.through, rim, width);
-        }
+        let lens = self.hands.lens();
+        self.glass.show(lens, self.through, head, half, width);
         if let Some(red) = &mut self.red {
             self.pain.show(&now.health, red, width);
             pain::breath(now.running.breath(), red, width);
@@ -2039,7 +2043,6 @@ impl Drop for Playing {
 impl SceneBehavior for Playing {
     fn init(&mut self, scene: &Scene, manager: &Manager) {
         // What is drawn later is on top.
-        self.rim = Some(Boxes::new(scene, scope::BOXES));
         self.red = Some(Boxes::new(scene, 16));
         self.body_boxes = Some(Boxes::new(scene, self.figure.most()));
         self.compass_boxes = Some(Boxes::new(scene, Compass::MOST));

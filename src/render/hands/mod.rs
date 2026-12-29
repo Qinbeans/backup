@@ -224,6 +224,11 @@ impl Hands {
         self.guns.iter().flatten().find_map(Gun::reticle)
     }
 
+    /// The glass that enlarges, on the gun that is out.
+    pub fn lens(&self) -> Option<scope::Lens> {
+        self.guns.iter().flatten().find_map(Gun::looked_through)
+    }
+
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light
     /// around the eye. Returns what could shine on the gun that is out.
     pub fn show(

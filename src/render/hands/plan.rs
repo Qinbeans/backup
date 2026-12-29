@@ -55,8 +55,32 @@ pub struct Canted {
     pub aim: Vec3,
 }
 
-/// How far the eye is behind a magnifier, in metres.
-const RELIEF: f32 = 0.045;
+/// How far the opening at the end of a magnifier is from its middle to its rim, in voxels.
+const MAGNIFIES: f32 = 6.0;
+
+/// The same of a scope.
+fn opening(dot: &Dot) -> f32 {
+    (dot.glass[0] / 2.0).min(7.0)
+}
+
+/// How far the end of a scope is behind the point that one aims with, in metres.
+fn behind(shape: &Shape, aim: [f32; 3], dot: &Dot) -> f32 {
+    let Some(piece) = shape.piece_with("aim").map(|piece| &shape.pieces[piece]) else {
+        return 0.0;
+    };
+    let [x, y, z] = std::array::from_fn(|i| aim[i] as i32 - piece.at[i]);
+    let beside = x + opening(dot) as i32;
+    // It can be wider at its end.
+    let is_ring = |z: &i32| (0..5).any(|more| piece.model.at([beside + more, y, *z]).is_some());
+    let ring = (z..).take_while(is_ring);
+    ring.count() as f32 * VOXEL
+}
+
+/// How far from the eye an opening looks as large as it should, in metres.
+fn close(opening: f32) -> f32 {
+    let half = (super::FIELD_OF_VIEW[1] / 2.0).to_radians().tan();
+    opening * VOXEL / (half * super::scope::RADIUS)
+}
 
 /// What enlarges the first sight.
 pub struct Magnified {
@@ -198,7 +222,11 @@ impl Plan {
         let gate = surface(&shape, grip[0], port, false).filter(|_| magazine.is_none());
         let gate = gate.map(|y| metres(minus([grip[0], y, port], grip)));
         let dot = first_dot(&items);
-        let at_eye = metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling.eye);
+        let handling_eye = match dot {
+            Some(dot) if dot.is_scope() => close(opening(dot)) + behind(&shape, aim, dot),
+            _ => handling.eye,
+        };
+        let at_eye = metres(minus(grip, aim)) - Vec3::new(0.0, 0.0, handling_eye);
         let second = items.get(CANTED).zip(shape.point("aim_canted"));
         let canted = second.map(|(item, aim)| {
             let aim = metres(minus(aim, grip));
@@ -217,8 +245,9 @@ impl Plan {
             Magnified {
                 by,
                 at_eye: Vec3 {
-                    z: at_eye.z.min(-RELIEF - behind),
-                    ..at_eye
+                    z: at_eye.z.min(-close(MAGNIFIES) - behind),
+                    // It is not always as high as the sight in front of it.
+                    ..metres(minus(grip, end))
                 },
                 body: (
                     shape.piece_with("aim_magnifier").unwrap_or(0),
@@ -247,7 +276,7 @@ impl Plan {
             flash: changes.flash,
             throws_shells: weapon.throws_shells(),
             jump: weapon.jump(),
-            eye: handling.eye,
+            eye: handling_eye,
             raise: handling.raise_ms as f32 * changes.raise_ms / 1000.0,
             at_hip: Vec3::new(right, up, back),
             at_eye,
@@ -387,7 +416,24 @@ impl Plan {
         })
     }
 
-    /// A named point, in metres from the grip.
+    /// How large the glass that enlarges is, from its middle to its rim in voxels, if there is one.
+    pub fn enlarges(&self) -> Option<f32> {
+        let scope = self.dot.as_ref().filter(|dot| dot.is_scope());
+        let magnifier = self.magnifier.as_ref().map(|_| MAGNIFIES);
+        magnifier.or_else(|| scope.map(opening))
+    }
+
+    /// Where the middle of that is, in metres from the grip, and the point on the same piece.
+    pub fn opens(&self) -> Option<(&'static str, Vec3)> {
+        if self.magnifier.is_some() {
+            return Some(("aim_magnifier", self.point("aim_magnifier")?));
+        }
+        let dot = self.dot.as_ref()?;
+        let end = behind(&self.shape, self.shape.point("aim")?, dot);
+        Some(("aim", self.point("aim")? + Vec3::new(0.0, 0.0, end)))
+    }
+
+    /// Where a named point is, in metres from the grip.
     pub fn point(&self, name: &str) -> Option<Vec3> {
         let grip = self.shape.point("grip").unwrap_or_default();
         Some(metres(minus(self.shape.point(name)?, grip)))

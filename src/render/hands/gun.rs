@@ -10,6 +10,7 @@ use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL, is_seen};
+use super::scope::Lens;
 use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
@@ -33,6 +34,8 @@ pub struct Gun {
     canted: Option<Dot>,
     /// What was seen in it last.
     reticle: Option<Reticle>,
+    /// The glass that enlarges, when one looks through it.
+    lens: Option<Lens>,
     flash: Flash,
     casings: Casings,
     carry: Carry,
@@ -78,6 +81,7 @@ impl Gun {
             dot,
             canted,
             reticle: None,
+            lens: None,
             flash: Flash::new(&own, flash::NEAR, camera, shader, manager)?,
             casings: Casings::new(&own, plan.throws_shells, camera, shader, manager)?,
             carry: Carry::default(),
@@ -105,7 +109,7 @@ impl Gun {
             part.mesh.set_euler(x, y, z);
             part.mesh.set_tint(tint);
             let is_seen = is_seen(part.belongs, part.sizes.as_deref(), carried.magazine);
-            part.mesh.set_active(!eye.through.hides() && is_seen);
+            part.mesh.set_active(is_seen);
         }
         let is_canted = eye.canted > 0.5;
         let magnified = match self.plan.magnifier {
@@ -135,22 +139,23 @@ impl Gun {
                 },
             );
         }
+        self.lens = self.lens(&carried, eye).filter(|_| !is_canted);
+        if let Some((reticle, lens)) = self.reticle.as_mut().zip(self.lens)
+            && eye.through.scoped > 0.5
+        {
+            reticle.at = lens.at;
+            reticle.glass = (lens.middle, [lens.radius; 2]);
+        }
         if let Some(muzzle) = self.plan.point("muzzle") {
             let muzzle = self.on_piece(&carried, "muzzle", muzzle);
-            let flash = flash.filter(|_| self.plan.flash > 0.0 && !eye.through.hides());
+            let flash = flash.filter(|_| self.plan.flash > 0.0);
             self.flash.show(flash, muzzle, carried.held.turn);
         }
         if let (Some(shot), Some(port)) = (ejects, self.plan.point("port")) {
             self.casings.throw(carried.held.put(port), shot);
         }
         self.casings.update(delta);
-        if eye.through.hides() {
-            // The gun is right below the eye, and so are they.
-            self.casings.hide();
-            arms.hide();
-        } else {
-            self.casings.show(tint);
-        }
+        self.casings.show(tint);
         let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
         let shines = self.plan.shines.iter().map(|(place, shines)| {
             let named = [place.as_str(), "muzzle"];
@@ -199,6 +204,25 @@ impl Gun {
         dot.map_or_else(String::new, |dot| dot.says(setting))
     }
 
+    fn lens(&self, carried: &Carried, eye: &Eye) -> Option<Lens> {
+        let radius = (self.plan.enlarges()? + 0.5) * VOXEL;
+        let (point, middle) = self.plan.opens()?;
+        let glass = self.on_piece(carried, point, middle);
+        let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+        let on_screen = |at: Vec3| [at.x, at.y].map(|side| side / (-at.z).max(0.03) * eye.near);
+        Some(Lens {
+            middle: on_screen(glass),
+            radius: radius / (-glass.z).max(0.03) * eye.near,
+            at: on_screen(ahead),
+            ahead,
+        })
+    }
+
+    /// The glass that enlarges, as it was last.
+    pub fn looked_through(&self) -> Option<Lens> {
+        self.lens
+    }
+
     /// What is seen in its sight now.
     pub fn reticle(&self) -> Option<&Reticle> {
         self.reticle.as_ref()
@@ -218,6 +242,7 @@ impl Gun {
             part.mesh.set_active(false);
         }
         self.reticle = None;
+        self.lens = None;
         self.casings.hide();
         self.flash.hide();
         self.carry.put_away();

@@ -148,6 +148,11 @@ impl WorldShader {
         self.shader.set_float(self.other_reach, reach);
     }
 
+    /// How large the picture is that comes next. Corners snap to its pixels.
+    pub fn picture(&self, wide: f32, high: f32) {
+        self.shader.set_vec2(self.screen, wide, high);
+    }
+
     /// Set it up for the coming frame. The window may have changed shape since the last.
     pub fn apply(&self, look: &Look, manager: &Manager) {
         let (width, height) = (manager.get_screen_width(), manager.get_screen_height());
