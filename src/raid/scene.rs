@@ -811,6 +811,7 @@ impl Playing {
                 let mut friends = self.friends.iter_mut();
                 if let Some((_, friend)) = friends.find(|(one, _)| one == who) {
                     friend.wear(looks, &self.camera, &self.stage.shader, manager)?;
+                    self.beams.come_last();
                 }
                 for (place, gun) in looks.guns.iter().enumerate() {
                     let manager = self.stage.sound();
@@ -1489,7 +1490,16 @@ impl Playing {
             let manager = self.stage.manager.clone();
             self.answer(answers.map(|answer| (None, answer)).collect(), &manager);
         }
-        let answers = self.things.as_mut().map(|all| all.step(&mut self.raid));
+        let (raid, acting) = (&mut self.raid, &self.acting);
+        let answers = self.things.as_mut().map(|all| {
+            let mut answers = Answers::new();
+            let down = acting.iter().flat_map(|one| one.puts_down(step, all));
+            for (who, asks) in down.collect::<Vec<_>>() {
+                answers.extend(all.hear(who, &asks, raid)?);
+            }
+            answers.extend(all.step(raid)?);
+            anyhow::Ok(answers)
+        });
         match answers {
             Some(Ok(answers)) => {
                 let manager = self.stage.manager.clone();

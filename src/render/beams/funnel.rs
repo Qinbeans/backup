@@ -65,6 +65,10 @@ impl Funnel {
         }
     }
 
+    pub fn node(&self) -> &Mesh3D {
+        &self.slices
+    }
+
     pub fn hide(&self) {
         self.slices.set_active(false);
     }

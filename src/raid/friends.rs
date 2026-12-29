@@ -17,7 +17,7 @@ use super::script::Script;
 use crate::content::appearance::Appearance;
 use crate::content::looks::{self, Kind, Looks};
 use crate::content::placeholders;
-use crate::loot::Store;
+use crate::loot::{Ask, Deed, Store};
 use crate::online::book;
 use crate::storage::keeping::ROOM;
 use crate::storage::stash::Locker;
@@ -80,6 +80,8 @@ const PULLS: [u64; 2] = [16, 5];
 /// and from each other, in metres.
 const AHEAD: [f32; 6] = [3.5, 3.0, 4.0, 2.5, 4.5, 5.5];
 const APART: f32 = 1.3;
+/// What they put down, one after another, if their script says so.
+const PUTS_DOWN: [Slot; 2] = [Slot::Helmet, Slot::FirstWeapon];
 
 /// What they do, and with what.
 #[derive(Clone, Debug)]
@@ -196,6 +198,25 @@ impl Acting {
         Ok(raid)
     }
 
+    /// What they put down at a step with `drop` in the script: the first of `PUTS_DOWN` that they still wear.
+    pub(super) fn puts_down(&self, step: u64, things: &Store) -> Vec<(u8, [(u32, Ask); 3])> {
+        if !self.script.as_ref().is_some_and(|one| one.drops(step)) {
+            return Vec::new();
+        }
+        let all = self.packs.iter().filter_map(|(who, ..)| {
+            let stash = &things.pack(*who)?.stash;
+            let mut slots = PUTS_DOWN.into_iter().map(Place::Worn);
+            let worn = |place| stash.things().find(|(_, thing)| thing.place == place);
+            let (id, _) = slots.find_map(worn)?;
+            let asks = [Ask::Open(None), Ask::Do(Deed::Across(id)), Ask::Close];
+            // Those of every step have to be higher than those before.
+            let mut numbers = step as u32 * 3..;
+            let asks = asks.map(|ask| (numbers.next().unwrap_or_default(), ask));
+            Some((*who, asks))
+        });
+        all.collect()
+    }
+
     /// What they do in the coming step.
     pub(super) fn command(&mut self, raid: &Raid, me: u8, commands: &mut Commands) {
         for (number, aim) in self.aims.iter_mut().enumerate() {
@@ -280,6 +301,32 @@ mod tests {
     use backup_sim::player::Loadout;
 
     use super::*;
+
+    /// Whoever sees them has to be told, as they are drawn anew then.
+    #[test]
+    fn they_put_down_what_they_wear() {
+        let script = "5:drop*2".parse().unwrap();
+        let (_, mut acting) = Acting::new(1, Some(script), 0.0).unwrap();
+        let raid = Raid::new(test_room(1), 1, &Loadout::default());
+        let raid = acting.join(raid, 90.0).unwrap();
+        let mut things = Store::new(1, None, raid.level()).unwrap();
+        for (who, pack, looks) in acting.packs() {
+            things.enter(who, pack.clone(), looks).unwrap();
+        }
+        let mut raid = raid;
+        let mut told = Vec::new();
+        for step in 1..10 {
+            for (who, asks) in acting.puts_down(step, &things) {
+                told.extend(things.hear(who, &asks, &mut raid).unwrap());
+            }
+            told.extend(things.step(&mut raid).unwrap());
+        }
+        let stash = &things.pack(1).unwrap().stash;
+        let left = PUTS_DOWN.map(|slot| stash.worn(slot).is_some());
+        assert_eq!(left, [false; 2]);
+        let looks = |(_, answer): &&_| matches!(answer, crate::loot::Answer::Looks { who: 1, .. });
+        assert_eq!(told.iter().filter(looks).count(), 2);
+    }
 
     /// Three of them, who follow somebody who runs, and one enemy who does not get far.
     #[test]

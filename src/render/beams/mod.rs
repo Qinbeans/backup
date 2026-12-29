@@ -86,6 +86,10 @@ impl Pointer {
         Ok(Self { dot, laser })
     }
 
+    fn nodes(&self) -> [&Mesh3D; 2] {
+        [&self.dot, self.laser.node()]
+    }
+
     fn hide(&self) {
         self.dot.set_active(false);
         self.laser.hide();
@@ -108,7 +112,7 @@ impl Pointer {
 }
 
 impl Beams {
-    /// This has to come after everything else that `world` draws, as one sees through beams. `me` is the
+    /// This has to come after everything else that `world` draws, see [`Self::come_last`]. `me` is the
     /// number of whoever plays, with so many others.
     pub fn new(
         air: &Air,
@@ -119,19 +123,32 @@ impl Beams {
         let shader = WorldShader::new()?;
         let pointer = |whose: &str| Pointer::new(whose, air, world, &shader, manager);
         let funnel = |name| Funnel::new(name, air, world, manager);
+        let own = pointer("a laser")?;
+        let pointers = (0..others).map(|i| pointer(&format!("the laser of friend {i}")));
+        let pointers = pointers.collect::<Result<_>>()?;
         let other = (others > 0).then(|| funnel("the funnel of somebody's torch"));
         Ok(Self {
             me,
-            pointer: pointer("a laser")?,
-            funnel: funnel("the funnel of a torch")?,
-            pointers: (0..others)
-                .map(|i| pointer(&format!("the laser of friend {i}")))
-                .collect::<Result<_>>()?,
+            pointer: own,
+            pointers,
             other: other.transpose()?,
+            funnel: funnel("the funnel of a torch")?,
             shader,
             cameras: [world.clone(), hands.clone()],
             time: 0.0,
         })
+    }
+
+    /// Whatever the world draws after a beam has holes where that is, as beams count as something that is in
+    /// front of it. So this is needed whenever the world has something new.
+    pub fn come_last(&self) {
+        let [world, _] = &self.cameras;
+        let pointers = std::iter::once(&self.pointer).chain(&self.pointers);
+        let funnels = self.other.iter().chain([&self.funnel]).map(Funnel::node);
+        for node in pointers.flat_map(Pointer::nodes).chain(funnels) {
+            world.remove(node);
+            world.add(node);
+        }
     }
 
     /// Let the dust drift.
