@@ -252,8 +252,7 @@ mod tests {
     #[test]
     fn a_closed_bag_says_nothing_about_what_is_in_it() {
         let all = catalogue();
-        let (mut stash, [bag, .., other]) = packed();
-        stash.throw_away(other, &all).unwrap();
+        let (stash, [bag, .., other]) = packed();
         let mut empty = stash.clone();
         for id in stash.held_in(bag).map(|(id, _)| id) {
             empty.throw_away(id, &all).unwrap();
@@ -262,6 +261,7 @@ mod tests {
             stash.close_all(&all);
             assert_eq!(stash.closed().collect::<Vec<_>>(), [bag]);
             assert_eq!(stash.stow(bag, &all), Err(Refusal::Closed));
+            stash.throw_away(other, &all).unwrap();
             let more = stash.add(item("bag"), at(4, 4), &all).unwrap();
             assert_eq!(
                 stash.put(more, inside(bag, 0, 0), &all),
