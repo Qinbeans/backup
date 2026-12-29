@@ -47,10 +47,10 @@ const SIZE: Cell = [800, 208, 800];
 type Spot = [f32; 2];
 
 /// What makes its numbers others than those of the other maps.
-const OWN: u64 = 0x5355_4d4d_4954;
+const OWN: u64 = 0x4341_5250_4154;
 
 /// A raid on the mountain.
-pub fn summit(seed: u64) -> Level {
+pub fn carpathia(seed: u64) -> Level {
     let mut land = Land::new();
     fences::build(&mut land);
     tunnel::build(&mut land);

@@ -516,7 +516,7 @@ For these, and any later song:
 | Forest | A valley at night: see The Forest below |
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
-| Summit | A mountain with clouds around it: see The Summit below |
+| Carpathia | A mountain with clouds around it: see Carpathia below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **Crawler** and **Welder**: see The enemies below |
@@ -774,10 +774,10 @@ All of this is data, in `packs/core/raids/moor.json`: with other numbers there i
 
 Still to come: more towns, each with something else in it, snipers who lie down, and footprints that one can see.
 
-### The Summit
+### Carpathia
 
 Asked for on 2026-12-28: **a mountain with thick clouds.** 400 by 400 metres, and 70 metres from its foot to its top. What the
-Moor has in width, it has in height. The name and the places are proposals.
+Moor has in width, it has in height. The places are proposals.
 
 - **The clouds lie around it as a layer,** about 14 metres thick. Below them and above them one sees far. Within them one sees
   what is 5 metres away well, and nothing that is further than 12.
@@ -805,7 +805,7 @@ Moor has in width, it has in height. The name and the places are proposals.
 - **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
   clouds reach them they see nothing. Five hunters look for you, two pairs and one alone.
 - **Waves by kills** as on the Moor, from 5 to 22, after a minute of quiet, and three to five ways out for a minute, at least 90
-  metres from each other. Everything else is as there, in `packs/core/raids/summit.json`.
+  metres from each other. Everything else is as there, in `packs/core/raids/carpathia.json`.
 - **Always the same:** the land and all that was built. The seed chooses at which of four places one begins, what grows, how the
   clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
 
@@ -1104,7 +1104,7 @@ and then opens the lounge.
 | Forest | Outdoors, by moonlight |
 | Dam | Outdoors at dusk, dark and narrow below |
 | Moor | Outdoors by day, a kilometre long. One is hunted |
-| Summit | A mountain by day, with thick clouds that rise and sink |
+| Carpathia | A mountain by day, with thick clouds that rise and sink |
 | Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is

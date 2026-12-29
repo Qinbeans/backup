@@ -1,7 +1,7 @@
 //! What becomes of a party: kills, deaths, and the ways out.
 
 use backup_sim::STEP_RATE;
-use backup_sim::level::rooms::{dam, factory, forest, moor, summit, test_room};
+use backup_sim::level::rooms::{carpathia, dam, factory, forest, moor, test_room};
 use backup_sim::party::Out;
 use backup_sim::player::BODY;
 use backup_sim::protocol::{By, Change, Command, Event};
@@ -11,7 +11,7 @@ use crate::people::*;
 
 #[test]
 fn all_begin_beside_each_other_on_every_map() {
-    let maps = [test_room, factory, forest, dam, moor, summit];
+    let maps = [test_room, factory, forest, dam, moor, carpathia];
     for (number, map) in maps.into_iter().enumerate() {
         let level = map(3);
         let raid = Raid::new(level, 3, &loadout(20));
