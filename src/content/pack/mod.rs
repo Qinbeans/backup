@@ -26,7 +26,7 @@ pub use item::{
     Again, Armour, ByLimb, Changes, Dot, Folds, Item, LIMBS, Level, Mark, Medicine, POINT,
     Protection, Region, SIDES, Set, Shine, Shines,
 };
-pub use magazine::Magazine;
+pub use magazine::{Handled, Magazine};
 pub use map::{Air, Fog, Map, Moon, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::{Guarded, Raid};

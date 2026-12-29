@@ -13,15 +13,11 @@
     {"item": "core:plate_carrier", "loot": 70, "part": "plate_carrier", "left": 80},
     {"item": "core:dark_gloves", "loot": 40, "part": "gloves"}
   ],
-  "equipped": {
-    "item": "core:k9",
-    "loot": 100,
-    "fitted": {"silencer": "core:k9_can"}
-  },
+  "equipped": {"item": "core:shaft", "fitted": {"rail": "core:quiet_rail_cover"}, "loot": 55},
   "inventory": [
     {"item": "core:9x39", "loot": 80, "count": [10, 30]},
-    {"item": "core:k9_magazine", "loot": 100},
-    {"item": "core:k9_magazine", "loot": 60},
+    {"item": "core:shaft_magazine", "loot": 100},
+    {"item": "core:shaft_magazine", "loot": 60},
     {"item": "core:9x39_armour_piercing", "loot": 25, "count": [5, 15]},
     {"item": "core:medkit", "loot": 70},
     {"item": "core:level_iii_plus_plate", "loot": 20}

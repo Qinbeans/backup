@@ -19,6 +19,8 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
+    change: 100,
+    raise: 100,
     id: None,
 };
 
@@ -86,6 +88,8 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
+            change: 100,
+            raise: 100,
             id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },

@@ -1,7 +1,9 @@
-"""make.py PACK: magazines and rounds as they lie in the stash. These are still pictures, one voxel for each
+"""make.py PACK: rounds as they lie in the stash. These are still pictures, one voxel for each
 pixel on a tile, drawn so that the number of rounds has room at the foot,
-and darker than they look, because the light in the menu is strong. The magazines that one sees in
-the hands are pieces of the guns.
+and darker than they look, because the light in the menu is strong. Those of magazines are made
+by ../magazines/tiles.py. `tile_round` lies in the mouth of one that is seen from the side, and `tile_end` is
+the same from the front, for drums. Their point `round` is at the back of the lowest row, or in its middle.
+How large they are goes with the magazines that they are for: as long as there is room between the lips.
 
 `round` is one round by itself, to be turned around when it is looked at closely. It lies along +y,
 nose ahead, and its voxels are 0.7 mm for shells and 0.5 mm for all others."""
@@ -13,8 +15,6 @@ from pathlib import Path
 
 DEEP = 2
 BRASS, SHINE = (150, 108, 36), (196, 156, 72)
-STEEL, EDGE, LIP = (20, 23, 28), (36, 41, 48), (78, 84, 90)
-RUST = (110, 48, 24)
 CARD, CARD_EDGE = (22, 18, 12), (44, 36, 24)
 ROUNDS = {"9mm": (120, 58, 30), "9mm_hollow_point": (226, 104, 14), "9mm_armour_piercing": (190, 22, 20), "9mm_subsonic": (112, 60, 190)}
 RIFLE = {"5_56": (120, 58, 30), "5_56_green_tip": (46, 128, 44), "5_56_armour_piercing": (190, 22, 20), "5_56_open_tip": (226, 104, 14)}
@@ -52,24 +52,6 @@ def write(folder, size, cells, points=None, colors=()):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{folder.name}.vox").write_bytes(b"VOX " + struct.pack("<I", 150) + b"MAIN" + struct.pack("<II", 0, len(body)) + body)
     (folder / f"{folder.name}.points.json").write_text(json.dumps({"size": list(size), "points": points or {}}) + "\n")
-
-
-def magazine(high, bend):
-    """Two free rows for the round on top, its lips, and a foot. `bend` is how many rows lean ahead."""
-    rows = ["." * 9] * 2
-    for row in range(high - 3):
-        body = "llllLLL" if row == 0 else "esssssE" if row % 4 or high < 12 else "eSSSSSE"
-        rows.append(".." + body if row < bend else "." + body + ".")
-    return rows + ["eeeeeeeee"]
-
-
-def wide_magazine():
-    """For shells: as wide as the tile, with ribs, and leaning ahead towards the foot."""
-    rows = ["." * 9] * 2 + [".lllLLLL."]
-    for row in range(18):
-        body = "eSSSSSE" if row % 3 == 2 else "esssssE"
-        rows.append("." + body + "." if row < 9 else body + "..")
-    return rows + ["eeeeeeee."]
 
 
 def turned(across, length, radius, color):
@@ -242,28 +224,22 @@ def shell(name, hull):
 
 
 def main(pack):
-    steel = {"s": STEEL, "S": bright(STEEL, 0.8), "e": EDGE, "E": bright(EDGE, 0.7), "l": LIP, "L": bright(LIP, 0.8)}
-    # Some are of a plastic that is as brown as rust.
-    rust = steel | dict(zip("sSeE", (RUST, bright(RUST, 0.8), bright(RUST, 1.35), bright(RUST, 0.7))))
-    for name, high, bend in (("g9_magazine", 9, 0), ("smg9_magazine", 22, 8), ("stanag_magazine", 20, 10), ("mk7_magazine", 21, 4), ("huntx_magazine", 13, 0),
-                             ("k47_magazine", 21, 13), ("k74_magazine", 21, 10), ("k9_magazine", 15, 6)):
-        # The round lies on the lips, its middle over theirs.
-        middle = 5.5 if bend else 4.5
-        save(pack / "magazines" / name / "tile", magazine(high, bend), rust if name.startswith("k74") else steel, {"round": [1, middle, high - 2]})
-    save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
     for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}
         # Rifle rounds stand higher in their box, and the one on a magazine is longer and thinner.
         is_long = name in RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE
         rows = ["T.T.T.T.T", *(["t.t.t.t.t"] * (1 + is_long)), "B.B.B.B.B", "CCCCCCCCC", *["CcccccccC"] * (4 - is_long), "CCCCCCCCC"]
         save(pack / "ammo" / name / "tile", rows, colors)
-        save(pack / "ammo" / name / "tile_round", ["BBBB....", "bbbbbttt"] if is_long else ["BBBBTT.", "bbbbttt"], colors, {"round": [1, 4 if is_long else 3.5, 0]})
+        lies = ["BBt.", "bbtt"] if name in ROUNDS else ["BBBBtt"] if name in RIFLE or "5_45" in name else ["BBBttt"] if name in SHORT_RIFLE or "9x39" in name else ["BBBBt..", "bbbbttt"]
+        save(pack / "ammo" / name / "tile_round", lies, colors, {"round": [1, 0, 0]})
+        save(pack / "ammo" / name / "tile_end", ["Tt", "Bb"], colors, {"round": [1, 1, 0]})
         write(pack / "ammo" / name / "round", *(rifle if is_long else nine)(name))
     for name, hull in SHELLS.items():
         colors = {"h": hull, "H": bright(hull, 1.35), "d": bright(hull, 0.65), "c": CARD, "C": CARD_EDGE}
         save(pack / "ammo" / name / "tile", ["HHhd.HHhd", *["Hhhd.Hhhd"] * 2, "CCCCCCCCC", *["CcccccccC"] * 4, "CCCCCCCCC"], colors)
         colors |= {"b": BRASS, "B": SHINE}
-        save(pack / "ammo" / name / "tile_round", ["BBHHHHHH", "bbhhhhhh"], colors, {"round": [1, 4, 0]})
+        save(pack / "ammo" / name / "tile_round", ["BHHHHHH", "bhhhhhh", "bdddddd"], colors, {"round": [1, 0, 0]})
+        save(pack / "ammo" / name / "tile_end", [".HH.", "HhhH", "hhhd", ".dd."], colors, {"round": [1, 2, 0]})
         write(pack / "ammo" / name / "round", *shell(name, hull))
 
 

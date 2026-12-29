@@ -69,8 +69,8 @@ const APART: i32 = 2;
 /// What a thing looks like. All that are equal share a mesh.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Look {
-    /// With what is on it, and whether its magazine is in it.
-    Thing(Gun, bool),
+    /// With what is on it, and the folder of the magazine in it.
+    Thing(Gun, Option<&'static str>),
     /// By its folder.
     Magazine(String),
     /// Loose rounds, by their folder, and how many are seen.
@@ -88,7 +88,7 @@ impl Look {
     /// Of `count` of a thing that is shown so.
     pub fn new(shown: Shown, count: u16) -> Self {
         match shown {
-            Shown::Model(gun, with_magazine) => Self::Thing(gun, with_magazine),
+            Shown::Model(gun, magazine) => Self::Thing(gun, magazine),
             Shown::Still(folder, _) if folder.starts_with("ammo/") => {
                 Self::Rounds(folder, count.clamp(1, MOST_ROUNDS) as u8)
             }
@@ -104,9 +104,9 @@ impl Look {
                 let voxel = if is_shell(folder) { SHELL } else { ROUND };
                 (models::solid(folder)?, voxel)
             }
-            Self::Thing(gun, with_magazine) => {
+            Self::Thing(gun, magazine) => {
                 // Without what is empty around it, as where a part is missing.
-                let model = turned(&models::with_fitted(gun, *with_magazine)?, Rotation::NONE);
+                let model = turned(&models::with_fitted(gun, *magazine)?, Rotation::NONE);
                 let long = LONG.iter().find(|(folder, _)| *folder == gun.folder);
                 let Some((_, long)) = long else {
                     return Ok((model, VOXEL));

@@ -162,7 +162,7 @@ which takes the place of the end that its own and the Trombone stock go on, and 
 | Slide stop | Factory / extended | reload + from empty |
 | Magazine release | Factory / extended | reload + |
 | Magazine well | Factory / flared | reload + |
-| Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
+| Magazine | 15 / 17 / 33 / drum of 50; 24 is not made | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
 
 Made: the slide it comes with, which has no place for a sight, and the Zebra slide (290 g), which has one. Its triggers are its
@@ -279,7 +279,7 @@ submachine gun, on one of two rails.
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
 | Stock | Side-folding polymer / Tapioca stock (480 g) / Strikefarce stock (650 g) | The first slides and is quick, the second takes the most kick and is slow |
 | Grip | Factory / Hoagie grip Saba (110 g) / Skinny grip Saba (85 g) | As on the submachine gun, made for this one |
-| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+| Magazine | 8 shells | 5, 10 and a drum of 20 |
 
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.
@@ -444,7 +444,7 @@ The first part in each place is what the gun comes with.
 ## K47, K74, K74U and K9 (rifles, roughly the AK-47, AK-74, AKS-74U and AK-9)
 
 Links are in [research/2026-12-28-new-guns.md](research/2026-12-28-new-guns.md). All four are made by `art/models/k_rifles/make.py` around one receiver.
-The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
+The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and the K9 only its own 20. The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
 
 | Place | Part | Fits | What it does | Weight | After |
 | --- | --- | --- | --- | --- | --- |
@@ -481,6 +481,31 @@ How they compare, each as it is sold:
 | Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
 | Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
 | Rounds | 30 | 30 | 20 | 10 |
+## Shaft, Threadcutter and Thunderstorm (roughly an AS Val, a VSS and an OTs-14-4A)
+
+Made, in 9x39. The first two are one gun with two backs, and the silencer that is half of it does not come off. The research is in
+[research/2026-12-28-quiet-guns.md](research/2026-12-28-quiet-guns.md). What the guns come with is first in each place.
+
+| Place | Part | Goes on | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Handguard | Quiet handguard | Shaft, Threadcutter | | 90 g | |
+| | Quiet rail guard | the same | kick -4%, time to aim +4%, and places for a torch, a laser and a grip | 210 g (estimate) | ASM, VSSM |
+| Rail | Quiet rail cover | the same | A place for any dot | 160 g (estimate) | ASM, VSSM |
+| Scope | Psst scope | all three | 4x, always. Time to aim +20%, aimed spread -20%. Not with the rail cover | 580 g | PSO-1-1 |
+| Stock | Shaft stock | Shaft | Folds to the left | 400 g (estimate) | |
+| | Birch stock | Threadcutter | | 580 g (estimate) | |
+| | Alloy stock | Threadcutter | aimed spread -12%, kick -6%, time to aim +5% | 620 g (estimate) | VSSM |
+| Front | Sleeve grip | Thunderstorm | | 190 g | OTs-14-4A-01 |
+| | Thunderstorm can | Thunderstorm | noise -65%, no flash, kick -10%, time to aim +14% | 480 g | OTs-14-4A-03 |
+| Magazine | Shaft magazine | Shaft, Threadcutter | 20 rounds | 190 g empty (estimate) | |
+| | Threadcutter magazine | the same | 10 rounds | 120 g empty (estimate) | |
+| | Shaft 30-round magazine | the same | 30 rounds | 250 g empty (estimate) | SR-3M |
+| | Thunderstorm magazine | Thunderstorm | 20 rounds | 230 g empty (estimate) | |
+
+- **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
+- **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+
 ## The DTTs
 
 Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the

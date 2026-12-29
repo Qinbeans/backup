@@ -8,9 +8,9 @@ import numpy as np
 
 import attachments
 import muzzles
-from guns import GUNS, pieces
+from guns import GUNS, OTHER_SIZES, UP, pieces
 from moves import CLIPS, FOLDS
-from shared import write_part, write_rig
+from shared import MAGAZINE, write_part, write_rig
 
 
 def main(pack):
@@ -21,6 +21,8 @@ def main(pack):
         parts["stock"] = (solid, tuple(np.array(joint) + (away, 0, 0)), points)
         on = {piece: "body" for piece in parts if piece != "body"} | {"round": "magazine"}
         write_rig(Path(pack) / "weapons" / gun, gun, title, parts, on, CLIPS | {"fold": fold})
+    for name, (make, rounds) in OTHER_SIZES.items():
+        write_part(Path(pack) / "magazines" / name, name, make(rounds, UP), dict(magazine=np.add(MAGAZINE, (0, 0, UP))))
     for make in muzzles.OWN:
         write_part(Path(pack) / "items" / make.__name__, make.__name__, *muzzles.made(make))
     for make in attachments.ALL:

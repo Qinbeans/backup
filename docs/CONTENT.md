@@ -125,7 +125,7 @@ A gun that takes `magazines` has a place for one by itself, called `magazine`: i
 `places`, and no part can have that name. A magazine is `part_of` a gun: seen closely, it looks like the piece of that name in the gun. On its
 tiles it has a still picture, `tile/tile.vox`, with a voxel for each pixel, and so do rounds. When
 one inspects them, rounds are shown as one of them, `round/round.vox`.
-`art/models/rounds/make.py` makes both.
+`art/models/magazines/tiles.py` makes those of magazines, and `art/models/rounds/make.py` those of rounds. For larger and smaller ones see [Magazines of more sizes](#magazines-of-more-sizes).
 
 An npc's `attack` has a `penetration` too: what its blows or shots get through armour with.
 
@@ -380,6 +380,10 @@ the `speed`, in metres a second, at which that leaves its barrel. A barrel part 
 as the usual one does, and its `penetration` goes up and down with it. Slower than sound, 340
 metres a second, it is much quieter.
 
+### Silencers that stay
+
+**`built_in`** on a gun are changes that nothing takes off, such as `{"loud": 0.3, "flash": 0.0}`.
+
 ### Another calibre
 
 A part can make its gun fire something else, with a `muzzle` like the gun's own:
@@ -402,6 +406,55 @@ A part can make its gun fire something else, with a `muzzle` like the gun's own:
   the magazine in the gun has rounds in it, the barrel cannot be changed to another calibre, and the
   game says to take it out first. An empty one can stay. A round that was ready to fire comes out
   when the barrel is changed in a raid.
+
+### Magazines of more sizes
+
+A gun can take magazines of several sizes, which all hold a different number. Its `magazines` lists them, and the first is what
+it comes with:
+
+```json
+"magazines": ["core:g9_magazine", "core:g9_17_round_magazine", "core:g9_33_round_magazine", "core:g9_drum_magazine"]
+```
+
+```json
+{
+  "id": "g9_drum_magazine",
+  "name": "G9 drum magazine",
+  "description": "Fifty rounds in a drum under a pistol. It weighs more than the pistol does.",
+  "tags": ["magazine"],
+  "price": 390,
+  "calibres": ["core:9mm"],
+  "holds": 50,
+  "part_of": "core:g9",
+  "changes": {"magazine_ms": 1.7, "raise_ms": 1.4}
+}
+```
+
+- **`changes`** is what handling a gun with it takes, as a part of what the gun says: `magazine_ms` for taking it out and for
+  putting it in, `raise_ms` for raising the gun to the eye. Both are 1 without it, and from 0.5 to 2.5.
+- **`part_of`** tells what it fits: whatever takes the first magazine of that gun. All that a gun lists have to be of one such
+  family. Of two guns that share their magazines, but come with another one each, both list the same ones, each with its own
+  first, and all of them are `part_of` the same gun.
+- **Its model** is `ID.vox` with `ID.points.json` beside its magazine.json. The point `magazine` goes on the gun's point of that
+  name. Without a model it is the piece `magazine` of the gun that it is `part_of`. The upper end of all has to be alike, as the round
+  on top, the clips and the hand are those of the first. `art/models/magazines/make.py` makes them from that one: a line
+  there says how many layers more or fewer, and how large the drum is. Those of the K guns and of the
+  Shaft come from their own scripts, `art/models/k_rifles/make.py` and `art/models/quiet/make.py`.
+- **Its tiles** are `tile/tile.vox`, from `art/models/magazines/tiles.py`: the whole magazine from the side as it is in the gun, or
+  a drum from the front. A line in `ALL` names its family, on how many tiles it is, and how many rows are free at the foot. A line
+  in `FAMILIES` gives a family its colour, how wide it is, how it leans or bends, and what is on it, as on the real one. Only the number
+  of rounds is written on a tile, so that has to be enough to tell the gun: draw it large, and look at it beside the others.
+- **The rounds on its tiles** are level between its lips at the point `round`, with one of a second kind at `second`: `models::still`
+  takes both. Each kind of round has a `tile_round` as long as there is room in the magazines that it is for (4 pixels for 9 mm, 6 for
+  those of a STANAG, 7 for larger ones and shells), and a `tile_end` as it is seen from the front, in drums.
+
+To add one: a line in both scripts beside each other, its folder, its id in the `magazines` of its guns, a line in
+`src/content/placeholders/magazines.rs` with the id of the usual one, its weight without rounds and its tiles, and a trader. That line
+makes a thing for each round that the usual one is there with, called as that one but with the other name:
+`g9_drum_magazine_hollow_point`. Who has an enemy carry it can use those names too.
+
+How they compare: a short one has some two thirds of the rounds, takes one tile and is quicker (`magazine_ms` 0.85, `raise_ms` 0.95).
+A long one is a tile longer and slower (1.2 and 1.1). A drum takes four tiles or six, and is slow (from 1.7, and from 1.35).
 
 ### Prices and traders
 

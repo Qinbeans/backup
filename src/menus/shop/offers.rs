@@ -105,8 +105,11 @@ pub fn short(name: &str) -> String {
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
-        let is_long = magazine.len() > 5;
+        let magazine = magazine.replace("-round", "");
+        let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
+        // One of another size than usual: "Shaft 30, ball".
+        let magazine = magazine.replace("-round", "");
         return format!("{magazine}{mag}, {round}");
     }
     let name = name.replace("armour piercing", "AP");
@@ -301,8 +304,23 @@ mod tests {
     #[test]
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
-            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
-            "k47", "k74", "k74u", "k9",
+            "g9",
+            "smg9",
+            "mk4",
+            "mk16",
+            "novacain",
+            "giselle",
+            "hyna",
+            "canis",
+            "mk7",
+            "huntx",
+            "k47",
+            "k74",
+            "k74u",
+            "k9",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();
