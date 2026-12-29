@@ -103,7 +103,7 @@ fn fold(land: &mut Land, spot: Spot) {
     // A roof over one corner, that has mostly held.
     level.fill([x, y + 3, z + 10], [x + 9, y + 4, to_z], Block::Planks);
     level.fill([x + 1, y + 4, z + 10], [x + 7, y + 5, to_z], Block::Roof);
-    level.fill([x + 8, y, z + 10], [x + 9, y + 3, z + 11], Block::Bark);
+    level.fill([x + 8, y, z + 10], [x + 9, y + 3, z + 11], Block::Planks);
     level.fill([x, y, z + 5], [x + 1, y + 2, z + 8], Block::Air);
     land.take([x - 1, z - 1], [size + 2; 2]);
 }

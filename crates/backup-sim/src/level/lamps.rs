@@ -101,4 +101,46 @@ mod tests {
         assert_eq!(found, [(one, 2), (two, 1)]);
         assert_eq!(level.lamps(|block| block == Block::DyingLamp), []);
     }
+
+    /// Blocks of trees are drawn with the tree only, so that they hold nothing up for the eye.
+    #[test]
+    fn no_lamp_hangs_in_the_air() {
+        use crate::level::rooms;
+        let maps: [(&str, fn(u64) -> Level); 5] = [
+            ("factory", rooms::factory),
+            ("forest", rooms::forest),
+            ("dam", rooms::dam),
+            ("moor", rooms::moor),
+            ("carpathia", rooms::carpathia),
+        ];
+        let is_lamp = |block| {
+            use Block::{DeadLamp, DyingLamp, GreenLamp, SodiumLamp};
+            matches!(block, DeadLamp | DyingLamp | GreenLamp | SodiumLamp)
+        };
+        let mut found = Vec::new();
+        for (map, build) in maps {
+            let level = build(1);
+            for group in groups(&level, is_lamp) {
+                let is_held = group.iter().any(|[x, y, z]| {
+                    let around = [
+                        [1, 0, 0],
+                        [-1, 0, 0],
+                        [0, 1, 0],
+                        [0, -1, 0],
+                        [0, 0, 1],
+                        [0, 0, -1],
+                    ];
+                    around.into_iter().any(|[dx, dy, dz]| {
+                        let block = level.block([x + dx, y + dy, z + dz]);
+                        !is_lamp(block)
+                            && !matches!(block, Block::Air | Block::Bark | Block::Needles)
+                    })
+                });
+                if !is_held {
+                    found.push((map, group[0]));
+                }
+            }
+        }
+        assert_eq!(found, []);
+    }
 }

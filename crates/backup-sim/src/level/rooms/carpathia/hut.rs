@@ -63,6 +63,8 @@ fn hut(land: &mut Land) {
     }
     site.search("shelf", [9, 0, 1], [3, 4, 1], Block::Planks);
     site.search("locker", [wide - 2, 0, 3], [1, 4, 2], Block::Machine);
+    // On a beam, as the roof is far above it.
+    site.fill([1, high, 5], [wide - 2, 1, 1], Block::Planks);
     site.fill([7, high - 1, 5], [2, 1, 1], Block::SodiumLamp);
     site.fill([7, 4, deep], [1, 1, 1], Block::SodiumLamp);
     land.take([x - 2, z - 2], [wide + 4, deep + 4]);

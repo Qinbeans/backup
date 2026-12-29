@@ -59,7 +59,7 @@ pub fn build(land: &mut Land) {
         ([WALL, 0, GATE], [WALL + 1, 5, GATE]),
         ([GATE, 0, -WALL], [GATE, 5, -WALL - 1]),
     ] {
-        site.fill(from, [1, 6, 1], Block::Bark);
+        site.fill(from, [1, 6, 1], Block::Planks);
         site.fill(lamp, [1, 1, 1], Block::SodiumLamp);
     }
     let wide = WALL * 2 + 3;

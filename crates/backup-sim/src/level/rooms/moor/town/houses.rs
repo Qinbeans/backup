@@ -177,7 +177,7 @@ impl House {
             site.fill([from, high, 0], size, Block::Air);
         }
         for (x, z, long) in [(3, 5, 6), (6, 10, 4)] {
-            site.fill([x, 0, z], [long, 1, 1], Block::Bark);
+            site.fill([x, 0, z], [long, 1, 1], Block::Planks);
         }
     }
 
