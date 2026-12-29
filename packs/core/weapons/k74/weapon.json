@@ -7,7 +7,7 @@
   "tags": ["rifle", "gun"],
   "model": "k74.rig.json",
   "calibre": "core:5_45x39",
-  "magazines": ["core:k74_magazine"],
+  "magazines": ["core:k74_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine"],
   "muzzle": {"round": "core:5_45x39", "speed": 880},
   "selector": ["safe", "auto", "semi"],
   "fire": {"rounds_per_minute": 650},

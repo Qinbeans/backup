@@ -193,8 +193,10 @@ def curved(radius, wide, angle, half, z=72, y=73):
     return (abs(X) < half) & (abs(rr - radius) < wide) & (turn > 0) & (turn < angle), rr - radius, turn
 
 
-def magazine(radius, wide, angle, main, light, dark, ribs, half=4.6):
-    where, off, turn = curved(radius, wide, angle, half)
+def magazine(radius, wide, angle, main, light, dark, ribs, half=4.6, up=0):
+    """`up` is how much higher it is drawn, where there is room for a long one."""
+    curve = lambda wide, half: curved(radius, wide, angle, half, 72 + up)
+    where, off, turn = curve(wide, half)
     s = Solid().put(where, main)
     long = np.radians(angle) * radius
     if ribs == "across":
@@ -206,10 +208,10 @@ def magazine(radius, wide, angle, main, light, dark, ribs, half=4.6):
         for at in (-wide * 0.45, 0, wide * 0.45):
             s.paint((abs(X) > 3) & (abs(off - at) < 1) & (turn > angle * 0.15) & (turn < angle * 0.92), light)
     s.paint((abs(X) > 3) & (abs(off) > wide - 1.4), dark)
-    foot, _, _ = curved(radius, wide + 0.8, angle, half + 0.8)
+    foot, _, _ = curve(wide + 0.8, half + 0.8)
     s.put(foot & (turn > angle - np.degrees(3 / radius)), dark)
-    s.put(box(4.2, (73 - wide + 1, 73 + wide - 1), (71, 80)), main).put(box(3, (74 - wide, 72 + wide), (77, 81)), 0)
-    return s.put(box(2.6, (75 - wide, 70 + wide), (75, 77)), light)
+    s.put(box(4.2, (73 - wide + 1, 73 + wide - 1), (71 + up, 80 + up)), main).put(box(3, (74 - wide, 72 + wide), (77 + up, 81 + up)), 0)
+    return s.put(box(2.6, (75 - wide, 70 + wide), (75 + up, 77 + up)), light)
 
 
 def cartridge(case, neck, bullet, tip, metal=BRASS):

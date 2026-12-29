@@ -273,11 +273,12 @@ def main(pack):
     save(pack / "magazines" / "saba_magazine" / "tile", wide_magazine(), steel, {"round": [1, 4.5, 20]})
     # The sizes beside those.
     for name, high, bend in (("g9_17_round", 9, 0), ("g9_33_round", 22, 0), ("smg9_15_round", 9, 0), ("stanag_20_round", 9, 0),
-                             ("stanag_40_round", 35, 16), ("mk7_25_round", 22, 8)):
-        save(pack / "magazines" / f"{name}_magazine" / "tile", magazine(high, bend), steel, {"round": [1, 5.5 if bend else 4.5, high - 2]})
+                             ("stanag_40_round", 35, 16), ("mk7_25_round", 22, 8),
+                             ("k47_20_round", 9, 0), ("k47_40_round", 35, 24), ("k74_20_round", 9, 0), ("k74_45_round", 35, 18)):
+        save(pack / "magazines" / f"{name}_magazine" / "tile", magazine(high, bend), rust if name.startswith("k74") else steel, {"round": [1, 5.5 if bend else 4.5, high - 2]})
     for name, high in (("saba_5_round", 9), ("saba_10_round", 35)):
         save(pack / "magazines" / f"{name}_magazine" / "tile", wide_magazine(high), steel, {"round": [1, 4.5, high - 2]})
-    for name, high in (("g9", 22), ("smg9", 22), ("stanag", 35), ("mk7", 35), ("saba", 35)):
+    for name, high in (("g9", 22), ("smg9", 22), ("stanag", 35), ("mk7", 35), ("saba", 35), ("k47", 35)):
         save(pack / "magazines" / f"{name}_drum_magazine" / "tile", drum(high), steel, {"round": [1, 11, high - 2]})
     for name, tip in (ROUNDS | RIFLE | SHORT_RIFLE | LONG_RIFLE | NEW_RIFLE).items():
         colors = {"t": tip, "T": bright(tip, 1.3), "b": BRASS, "B": SHINE, "c": CARD, "C": CARD_EDGE}

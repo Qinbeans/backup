@@ -1,7 +1,7 @@
 {
   "id": "midwife_mount",
   "name": "Midwife mount",
-  "description": "Clamps to the side of a K47 or K74 and reaches over the top. The gun's own sights work above it.",
+  "description": "Clamps to the side of a K47 or K74 and reaches over the top. Their own sights still work.",
   "price": 150,
   "tags": ["attachment"],
   "model": "midwife_mount.vox",

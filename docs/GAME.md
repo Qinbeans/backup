@@ -793,9 +793,9 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
 | Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 NATO | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
 | HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 NATO or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
-| K47 (rifle) | AK-47, 415 mm | 30, 7.62x39 | Hits harder than a Mk4 and climbs more. From safe its lever goes past automatic to semi. The bolt closes on an empty gun, so the handle is always pulled |
-| K74 (rifle) | AK-74, 415 mm | 30, 5.45x39 | The calmest of them, as long as its loud brake is on |
-| K74U (rifle) | AKS-74U, 206.5 mm | 30, those of the K74 | Short and quick to raise. Its rounds are slow, it spreads and it flashes. Its stock folds |
+| K47 (rifle) | AK-47, 415 mm | 20, 30, 40 or a drum of 75, 7.62x39 | Hits harder than a Mk4 and climbs more. From safe its lever goes past automatic to semi. The bolt closes on an empty gun, so the handle is always pulled |
+| K74 (rifle) | AK-74, 415 mm | 20, 30 or 45, 5.45x39 | The calmest of them, as long as its loud brake is on |
+| K74U (rifle) | AKS-74U, 206.5 mm | 20, 30 or 45, those of the K74 | Short and quick to raise. Its rounds are slow, it spreads and it flashes. Its stock folds |
 | K9 (rifle) | AK-9, 200 mm | 20, 9x39 | Slower than sound with every round. Silencer is extra. Its stock folds |
 | Shaft (rifle) | AS Val, 200 mm | 20, or 10 and 30, 9x39 | Fifteen shots a second that hardly anybody hears. Its silencer does not come off. The rounds fall fast. Its stock folds |
 | Threadcutter (rifle) | VSS, 200 mm | 10, or 20 and 30, 9x39 | The same gun in wood, with a scope and a finer barrel, for one shot at a time |

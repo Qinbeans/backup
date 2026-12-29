@@ -18,6 +18,7 @@
     {"item": "core:5_45x39", "loot": 60, "count": [15, 40]},
     {"item": "core:k74_magazine", "loot": 100},
     {"item": "core:k74_magazine", "loot": 60},
+    {"item": "core:k74_45_round_magazine", "loot": 12},
     {"item": "core:k74_magazine_armour_piercing", "loot": 30},
     {"item": "core:medkit", "loot": 50},
     {"item": "core:welding_rods", "loot": 40}

@@ -17,7 +17,8 @@
   "inventory": [
     {"item": "core:7_62x39", "loot": 70, "count": [8, 24]},
     {"item": "core:k47_magazine", "loot": 85},
-    {"item": "core:k47_magazine", "loot": 30},
+    {"item": "core:k47_20_round_magazine", "loot": 30},
+    {"item": "core:k47_40_round_magazine", "loot": 10},
     {"item": "core:k47_magazine_armour_piercing", "loot": 8},
     {"item": "core:bandage", "loot": 50},
     {"item": "core:medkit", "loot": 25},
