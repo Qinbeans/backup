@@ -245,7 +245,7 @@ impl Context {
                     let each: Vec<_> = mix.iter().map(|(_, many)| many.to_string()).collect();
                     *words = match each.is_empty() {
                         true => "Click how many of each".into(),
-                        false => format!("Load {}, over and over", each.join(" and ")),
+                        false => format!("Load {} in turn", each.join(" + ")),
                     };
                 }
                 _ => {}

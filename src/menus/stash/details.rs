@@ -425,7 +425,9 @@ fn in_magazine(
         if layers.len() > 1 {
             numbers.extend(contents::rows(layers).into_iter().map(|(what, value)| number(what, value)));
         }
-        numbers.extend(of_round(&ammo));
+        // Of the next one only what it does, or there would be no room for all.
+        let told = if layers.len() > 1 { 3 } else { usize::MAX };
+        numbers.extend(of_round(&ammo).into_iter().take(told));
     }
     let name = if is_loaded {
         match layers.len() > 1 {

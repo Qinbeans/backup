@@ -354,22 +354,31 @@ impl Locker {
             .map(|(id, _)| id)
     }
 
+    /// What it is called. Of a magazine that says what is in it.
+    pub fn called(item: &Item) -> String {
+        let name = placeholders::looks(&item.kind).name;
+        let Some(Loads::Magazine(..)) = placeholders::loads(&item.kind) else {
+            return name.into();
+        };
+        let magazine = name.split(", ").next().unwrap_or(name);
+        match (item.count, item.layers.is_empty()) {
+            (0, _) => format!("{magazine}, empty"),
+            (_, false) => format!("{magazine}, mixed"),
+            _ => name.into(),
+        }
+    }
+
     /// What it is called, with how many rounds there are.
     pub fn named(&self, item: &Item) -> String {
         let name = placeholders::looks(&item.kind).name;
         if self.catalogue.has_tube(item) {
-            return format!("{name}: {}", item.count);
+            return format!("{name} ({})", item.count);
         }
         match (self.catalogue.most(item), placeholders::loads(&item.kind)) {
-            (Some(_), Some(Loads::Magazine(..))) if item.count == 0 => {
-                let magazine = name.split(", ").next().unwrap_or(name);
-                format!("{magazine}, empty")
+            (Some(_), Some(Loads::Magazine(..))) if item.count == 0 => Self::called(item),
+            (Some(most), Some(Loads::Magazine(..))) => {
+                format!("{}: {} of {most}", Self::called(item), item.count)
             }
-            (Some(most), Some(Loads::Magazine(..))) if !item.layers.is_empty() => {
-                let magazine = name.split(", ").next().unwrap_or(name);
-                format!("{magazine}, mixed: {} of {most}", item.count)
-            }
-            (Some(most), Some(Loads::Magazine(..))) => format!("{name}: {} of {most}", item.count),
             (Some(_), _) => format!("{name}: {}", item.count),
             (None, _) => name.into(),
         }

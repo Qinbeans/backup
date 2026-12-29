@@ -327,10 +327,11 @@ fn nothing_is_there_twice_whatever_is_asked() {
             .collect();
         let mut id = || ids[rng.below(ids.len() as u32) as usize];
         let (mut one, other) = (id(), id());
-        // Every third time it is a gun that they carry or see, or there would seldom be one.
+        // Every third time it is a gun or a magazine that they carry or see, or there would seldom be one.
         if turn % 3 == 0 {
-            let near = world.find(who, guns[turn % 4], false);
-            one = near.or(world.find(who, guns[turn % 4], true)).unwrap_or(one);
+            let name = ["bernard", "g9_magazine", "g9", "smg9"][rng.below(4) as usize];
+            let near = world.find(who, name, false);
+            one = near.or(world.find(who, name, true)).unwrap_or(one);
         }
         let mut any = |most: u32| rng.below(most) as u8;
         let place = match any(4) {

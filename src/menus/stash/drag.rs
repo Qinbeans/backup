@@ -1318,7 +1318,7 @@ mod tests {
             for kind in ["9 mm ball", "9 mm ball", "9 mm hollow point"] {
                 assert!(!click_on(&mut drag, &mut locker, kind));
             }
-            let begun = click_on(&mut drag, &mut locker, "Load 2 and 1");
+            let begun = click_on(&mut drag, &mut locker, "Load 2 + 1 in turn");
             assert_eq!(begun, !in_raid, "it takes time in a raid");
             for _ in 0..200 {
                 drag.update(&Input::default(), &mut locker.stash, &all, 0.05);
