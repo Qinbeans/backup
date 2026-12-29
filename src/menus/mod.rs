@@ -7,6 +7,7 @@ pub mod input;
 mod letters;
 mod messages;
 pub mod pages;
+mod party;
 mod portrait;
 mod radar;
 mod region;
