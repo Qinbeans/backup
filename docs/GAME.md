@@ -822,7 +822,7 @@ corner says so.
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
 | Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
 | Nightfarce attacker, a scope | 0.4 MOA in a ring of 5, on a cross | 4x, 8x, 12x |
-| Tripecon reaper, a thermal scope | 1 MOA in a ring, on a cross | 1.75x, 3.5x, 7x |
+| Tripecon reaper, a thermal scope | 1 MOA in a ring, on a cross | 2x, 4x, 8x |
 
 - **The Tripecon reaper** goes right on the rail of a rifle and shows warmth: see [In the dark](#in-the-dark).
 - **A scope needs a mount,** a part of its own. There is a quick one, a steady one, a high one, and a heavy one for far shots.

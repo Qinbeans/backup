@@ -1,7 +1,7 @@
 {
   "id": "peck_15",
   "name": "Peck 15",
-  "description": "A laser that only night vision shows. C switches it on, and nobody without goggles is the wiser.",
+  "description": "A laser that only night vision shows. C switches it on, and nobody else is the wiser.",
   "price": 1500,
   "tags": ["attachment"],
   "model": "peck_15.vox",

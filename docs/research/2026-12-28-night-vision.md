@@ -47,7 +47,7 @@ Model for it: Trijicon REAP-IR, the one with 35 mm [t1, maker].
 | Zoom | 1.75x through its glass, up to 8 times that by enlarging the picture |
 | Picture | 640 x 480, of what radiates at 8 to 12 µm |
 | Mount | A quick one for the standard rail |
-| In the game | **Tripecon reaper**, 799 g, at 1.75x, 3.5x and 7x |
+| In the game | **Tripecon reaper**, 799 g, at 2x, 4x and 8x: whole numbers are a choice |
 
 - **What it fits:** tested on three rifles of the AR pattern [t2, review] and on another rifle of that kind [t3, review]. The other
   rifles of the game that take it have the same rail on top, and that is all that speaks for them: a choice. For shotguns, SMGs and

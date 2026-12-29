@@ -556,7 +556,7 @@ fn plain(item: Item) -> Result<Details> {
         let colour = if r < 128 { "green" } else { "white" };
         numbers.extend([
             number("Worn on", "combat helmet"),
-            number("Sees in the dark", colour),
+            number("Picture", colour),
         ]);
     }
     if let Some(dot) = &item.dot {
