@@ -176,7 +176,7 @@ mod tests {
         let facing = Turn::from_degrees(90.0);
         let giver = Giver { feet: HERE, facing };
         let gun = placeholders::new_gun("weapons/g9").unwrap();
-        let things = vec![(Id::default(), Look::Thing(gun, true))];
+        let things = vec![(Id::default(), Look::Thing(gun, None))];
         floors.lay((0, HERE), &level, giver, things).unwrap();
         let spot = floors.changed().unwrap()[0].at;
         let eye = HERE + UP * 1.6;

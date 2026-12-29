@@ -1,0 +1,11 @@
+{
+  "id": "saba_5_round_magazine",
+  "name": "Saba 5-round magazine",
+  "description": "Five shells, and hardly longer than the gun is deep. Quick, and soon empty.",
+  "tags": ["magazine"],
+  "price": 90,
+  "calibres": ["core:12g"],
+  "holds": 5,
+  "part_of": "core:saba",
+  "changes": {"magazine_ms": 0.85, "raise_ms": 0.95}
+}

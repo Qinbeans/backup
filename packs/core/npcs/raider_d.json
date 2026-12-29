@@ -24,6 +24,7 @@
     {"item": "core:8_6_blk_copper", "loot": 15, "count": [3, 10]},
     {"item": "core:bandage", "loot": 90},
     {"item": "core:medkit", "loot": 40},
+    {"item": "core:mk7_25_round_magazine_8_6_blk_subsonic", "loot": 12},
     {"item": "core:jukebox_long_barrel", "loot": 4}
   ],
   "health": {

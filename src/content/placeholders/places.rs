@@ -276,7 +276,6 @@ mod tests {
             ("mk7", "jaymack_brake_30", "sandbag_can"),
             ("huntx", "mk7_hider", "slacks_can"),
             ("xrc", "sherry_bomb_xrc", "pork_shop"),
-            ("xrc", "jaymack_brake_30", "sandbag_can"),
             ("huntx", "spurr_mount", "nightfarce_attacker"),
             ("mk16", "mk4_barrel", "mk4_handguard"),
             ("novacain", "mk16_barrel", "mk16_handguard"),

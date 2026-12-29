@@ -162,7 +162,7 @@ which takes the place of the end that its own and the Trombone stock go on, and 
 | Slide stop | Factory / extended | reload + from empty |
 | Magazine release | Factory / extended | reload + |
 | Magazine well | Factory / flared | reload + |
-| Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
+| Magazine | 15 / 17 / 33 / drum of 50; 24 is not made | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
 
 Made: the slide it comes with, which has no place for a sight, and the Zebra slide (290 g), which has one. Its triggers are its
@@ -279,7 +279,7 @@ submachine gun, on one of two rails.
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
 | Stock | Side-folding polymer / Tapioca stock (480 g) / Strikefarce stock (650 g) | The first slides and is quick, the second takes the most kick and is slow |
 | Grip | Factory / Hoagie grip Saba (110 g) / Skinny grip Saba (85 g) | As on the submachine gun, made for this one |
-| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+| Magazine | 8 shells | 5, 10 and a drum of 20 |
 
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.
@@ -462,7 +462,7 @@ from the magazine of the Mk7, and barrels with violet rings are for that. The fi
 | Barrel | Jukebox barrel | Jukebox | 8.6 BLK, 320 m/s with the slow round and 600 with the fast one | 700 g | Boombox, 12 in |
 | | Jukebox long barrel | Jukebox | speed +2%, kick -6%, aimed spread -12%, time to aim +12%, time to draw +8% | 860 g | Boombox, 16 in |
 | | XRC barrel | XRC | 8.6 BLK, speed +2% | 1300 g | XCR-M, 16 in |
-| | XRC stub | XRC | speed -3%, kick +8%, aimed spread +12%, time to aim -16%, time to draw -14%, noise +8%, flash +25% | 900 g | XCR-M, 9.5 in |
+| | XRC stub | XRC | speed -3%, kick +8%, aimed spread +12%, time to aim -16%, time to draw -14%, flash +25% | 900 g | XCR-M, 9.5 in |
 | | XRC 7.62 NATO barrel | XRC | **7.62 NATO**, 812 m/s, kick +30% | 1320 g | XCR-M in .308, 16 in |
 | | XRC 7.62 NATO long barrel | XRC | **7.62 NATO**, 828 m/s, kick +23%, aimed spread -14%, time to aim +12%, time to draw +8% | 1500 g | the same, 18.6 in |
 | Muzzle | Sherry bomb | Jukebox | kick -14%, noise +12%, flash -20% | 90 g | Q Cherry Bomb for 8.6, M18x1.5 |
@@ -474,6 +474,8 @@ from the magazine of the Mk7, and barrels with violet rings are for that. The fi
 | | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
 | | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
 | Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
+| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
 | Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
 | | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
 

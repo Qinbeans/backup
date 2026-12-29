@@ -107,7 +107,8 @@ pub fn short(name: &str) -> String {
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
-        let is_long = magazine.len() > 5;
+        let magazine = magazine.replace("-round", "");
+        let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
         return format!("{magazine}{mag}, {round}");
     }
@@ -116,8 +117,9 @@ pub fn short(name: &str) -> String {
     let name = name.replace("choke barrel", "choke brl");
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
-    let name = name.replace("long barrel", "long brl");
+    let name = name.replace("7.62 NATO long", "7.62 long");
     let name = name.replace("NATO barrel", "NATO brl");
+    let name = name.replace("long barrel", "long brl");
     let name = name.replace("backward handle", "back handle");
     let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")

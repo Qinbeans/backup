@@ -392,6 +392,8 @@ mod tests {
                 holds: 15,
                 rounds,
                 round: 0,
+                change: 100,
+                raise: 100,
             });
             let fills = (1..=FILLS).filter(|&n| Belongs::Fill(n).is_seen(magazine));
             (Belongs::Round.is_seen(magazine), fills.collect::<Vec<_>>())

@@ -20,6 +20,8 @@ pub use clip::{Clip, Placed};
 
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
+/// The piece of a gun that is its magazine, and the point where any goes in.
+const MAGAZINE: &str = "magazine";
 const STOCK: &str = "stock";
 const SIGHT: &str = "sight";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
@@ -64,8 +66,14 @@ impl Shape {
         let magazine = folder.strip_prefix("magazines/");
         if let Some(name) = magazine.filter(|name| !name.contains('/')) {
             let magazine = pack::Magazine::load(&format!("core:{name}"))?;
-            let weapon = pack::name(&magazine.part_of)?;
-            return Self::load(&format!("weapons/{weapon}"))?.only("magazine");
+            let weapon = format!("weapons/{}", pack::name(&magazine.part_of)?);
+            let gun = Self::load(&weapon)?;
+            if !path(folder, "vox")?.is_file() {
+                return gun.only(MAGAZINE);
+            }
+            // With the rounds of the one in that gun, whose upper end it has.
+            let (model, foot) = Self::own_magazine(folder)?;
+            return gun.with_piece(model, foot)?.only(MAGAZINE);
         }
         let rig = path(folder, "rig.json")?;
         if rig.is_file() {
@@ -79,6 +87,12 @@ impl Shape {
             let gun = pack::name(&part.gun)?;
             return Self::load(&format!("weapons/{gun}"))?.alone(&part.piece);
         }
+        Self::load_whole(folder)
+    }
+
+    /// One that has no rig, but only a model and its points.
+    fn load_whole(folder: &str) -> Result<Self> {
+        let path = path(folder, "vox")?;
         let shown = path.display();
         let mut models = Model::read(&file::bytes(&path)?);
         if let Ok(models) = &models {
@@ -110,6 +124,65 @@ impl Shape {
                 joint: Vec3::ZERO,
             }],
         })
+    }
+
+    /// The model of a magazine that has one of its own, and where on it the gun's point is.
+    fn own_magazine(folder: &str) -> Result<(Model, [f32; 3])> {
+        let own = Self::load_whole(folder)?;
+        let foot = own.point(MAGAZINE);
+        let foot = foot.with_context(|| format!("{folder} has no point {MAGAZINE}"))?;
+        Ok((own.whole(), foot))
+    }
+
+    /// Another magazine instead of the one in it. Rounds that showed through that below where this
+    /// one ends are gone.
+    fn with_piece(mut self, model: Model, foot: [f32; 3]) -> Result<Self> {
+        let (at, _) = self.magazine_at(foot)?;
+        let is_it = |piece: &Piece| piece.name == MAGAZINE;
+        let it = self.pieces.iter().position(is_it);
+        let it = it.context("there is no magazine in it")?;
+        for piece in &mut self.pieces {
+            if piece.parent == Some(it) && piece.at[1] < at[1] {
+                piece.model = Model::empty([0; 3]);
+            }
+        }
+        (self.pieces[it].model, self.pieces[it].at) = (model, at);
+        Ok(self)
+    }
+
+    /// Where the first voxel of a magazine is in this gun, and the number of the piece that it takes
+    /// the place of. `foot` is where on it the gun's point is.
+    fn magazine_at(&self, foot: [f32; 3]) -> Result<(Cell, usize)> {
+        let spot = self
+            .point(MAGAZINE)
+            .context("the gun has no point magazine")?;
+        let piece = self.pieces.iter().position(|piece| piece.name == MAGAZINE);
+        let at = std::array::from_fn(|i| (spot[i] - foot[i]).round() as i32);
+        Ok((at, piece.context("there is no magazine in it")?))
+    }
+
+    /// The magazine of this folder as it is in this gun: its model, where that is, and the piece
+    /// that it takes the place of. None if it is the one that is in the gun's own model.
+    pub fn magazine(&self, gun: &str, folder: &str) -> Result<Option<(Model, Cell, usize)>> {
+        let first = pack::Weapon::load(gun)?.magazines.into_iter().next();
+        let first = first.and_then(|id| Some(format!("magazines/{}", pack::name(&id).ok()?)));
+        if first.as_deref() == Some(folder) {
+            return Ok(None);
+        }
+        let (model, foot) = match path(folder, "vox")?.is_file() {
+            true => Self::own_magazine(folder)?,
+            false => {
+                let own = Self::load(folder)?;
+                let foot = own.point(MAGAZINE).context("it has no such point")?;
+                let mut pieces = own.pieces.into_iter();
+                let own = pieces.find(|piece| piece.name == MAGAZINE);
+                let own = own.context("there is no magazine in it")?;
+                let foot = std::array::from_fn(|i| foot[i] - own.at[i] as f32);
+                (own.model, foot)
+            }
+        };
+        let (at, piece) = self.magazine_at(foot)?;
+        Ok(Some((model, at, piece)))
     }
 
     /// Only this piece and what is on it, with the point that it is at.
@@ -448,14 +521,18 @@ pub fn points(folder: &str) -> Result<Vec<String>> {
     Ok(Shape::load(folder)?.points.into_keys().collect())
 }
 
-/// A gun for looking at, with what is on it, and with or without its magazine.
-pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
-    let shape = Shape::of_gun(gun)?;
-    Ok(if magazine {
-        shape.whole()
-    } else {
-        shape.without("magazine")
-    })
+/// A gun for looking at, with what is on it, and with the magazine of this folder in it, or without
+/// any.
+pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
+    let mut shape = Shape::of_gun(gun)?;
+    let Some(folder) = magazine else {
+        return Ok(shape.without(MAGAZINE));
+    };
+    if let Some((model, at, piece)) = shape.magazine(gun.folder, folder)? {
+        (shape.pieces[piece].model, shape.pieces[piece].at) = (model, at);
+        shape.enclose();
+    }
+    Ok(shape.whole())
 }
 
 /// A magazine, or one round of a kind, to be seen from all around.
@@ -605,17 +682,17 @@ mod tests {
     #[test]
     fn a_sight_is_seen_on_top_of_its_gun() {
         // The slide it comes with has no place for one.
-        assert!(with_fitted(&Gun::new("weapons/g9").with("sight", "items/red_dot"), true).is_err());
+        assert!(with_fitted(&Gun::new("weapons/g9").with("sight", "items/red_dot"), None).is_err());
         let plain = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
         let with = plain.clone().with("sight", "items/red_dot");
-        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
+        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, None).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();
         assert!(
             with[1] > plain[1] && with[1] <= plain[1] + dot[1],
             "{with:?}"
         );
         assert_eq!(with[2], plain[2], "but not longer");
-        assert!(with_fitted(&Gun::new("weapons/g9").with("side", "items/red_dot"), true).is_err());
+        assert!(with_fitted(&Gun::new("weapons/g9").with("side", "items/red_dot"), None).is_err());
     }
 
     /// What it comes with is cut from the gun, so put back it is the same again.

@@ -725,6 +725,19 @@ impl Store {
         Ok(std::mem::take(&mut self.answers))
     }
 
+    /// What a player would have at home if they were out of the raid now.
+    #[cfg(test)]
+    pub fn take_home(&mut self, who: u8, raid: &Raid) -> Locker {
+        let player = &raid.state().players[who];
+        let carrier = self.carriers[usize::from(who)].take().unwrap();
+        carrier.home(
+            &self.kinds,
+            &player.hands,
+            &player.health,
+            &mut self.insides,
+        )
+    }
+
     /// What a player has with what is in front of them, and what they have not found of that.
     #[cfg(test)]
     pub fn sees(&mut self, who: u8) -> Option<(Stash, BTreeSet<Id>)> {
