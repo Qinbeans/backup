@@ -195,16 +195,21 @@ impl Sheet {
             let character = character.context("nobody can have these stats")?;
             Ok(Some((character, looks)))
         };
+        let mut is_shut = false;
         let read = read().unwrap_or_else(|error| {
             file::failed(&error);
-            file::put_aside(&path);
+            is_shut = file::is_shut(&error);
+            if !is_shut {
+                file::put_aside(&path);
+            }
             None
         });
         let (character, looks) = read.unwrap_or_default();
         Self {
             character,
             looks,
-            path: Some(path),
+            // What nobody could read is not written over.
+            path: (!is_shut).then_some(path),
         }
     }
 

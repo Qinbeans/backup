@@ -32,12 +32,18 @@ impl Store {
     }
 
     fn at(path: PathBuf) -> Self {
+        let mut is_shut = false;
         let settings: Option<Settings> = file::read(&path).unwrap_or_else(|error| {
             file::failed(&error);
-            file::put_aside(&path);
+            is_shut = file::is_shut(&error);
+            if !is_shut {
+                file::put_aside(&path);
+            }
             None
         });
-        Self::with(settings.unwrap_or_default().sound(), Some(path))
+        // What nobody could read is not written over.
+        let path = (!is_shut).then_some(path);
+        Self::with(settings.unwrap_or_default().sound(), path)
     }
 
     /// The usual settings, which are kept nowhere. For tests.

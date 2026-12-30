@@ -8,6 +8,7 @@ mod floor;
 mod friends;
 mod hurt;
 mod input;
+mod killer;
 mod loading;
 mod pain;
 mod recoil;

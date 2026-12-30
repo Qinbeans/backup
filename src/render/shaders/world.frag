@@ -48,7 +48,9 @@ vec3 torches() {
 }
 
 void main() {
-    vec4 painted = texture(texture0, mix(uv, flatUv, swim));
+    // Right before the eye the lines of a large tile would bend far too much.
+    float swims = swim * smoothstep(0.4, 1.5, depth);
+    vec4 painted = texture(texture0, mix(uv, flatUv, swims));
     if (painted.a < 0.5) discard; // a hole, as in a grating
     vec3 texel = painted.rgb;
     // Half is neutral, so that light can also brighten.
