@@ -281,6 +281,8 @@ part of the game. The sizes and the rest are a proposal.
 - **The chamber has its own entries in that list**: "Clear the chamber" gives its round back, and "Chamber" puts one
   round in, so a full magazine and one more are possible. A gun that was cleared stays so until its owner works it or
   reloads. In a raid either takes about a second, and any click ends it.
+- **"Unload" on a gun** takes its magazine out, with the rounds still in it, and then the round out of its chamber. In a
+  raid that takes as long as both by themselves. Without room for all of it, the gun stays as it was.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
   in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.
@@ -1104,9 +1106,16 @@ flowchart LR
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
   it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
-  light up. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  light up: green where it goes on at once, yellow where something else has to come off or go on first. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
-  guns is dim. What is refused says why, such as another calibre.
+  guns is dim. What is refused names the gun and says why, such as another calibre, or
+  all that has to come off and go on first, in that order.
+- **The window of a gun names its places.** A part that is pointed at lights up, and its name is below the gun. Only
+  empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
+  has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
+  that. What only traders have is behind one line, and says who sells it.
+- **Magazines that come with other rounds** are in a trader's list for a gun too, if it takes them with its own: "Unload it,
+  load 8.6 BLK". They do not count as fitting before that.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
@@ -1128,8 +1137,13 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-right-click a thing and choose "Details"; for a gun it is on F in its window. Decided: nothing opens by itself
+F shows them beside the stash, or a right click on a thing and "Details"; a gun has its window for that. Decided: nothing opens by itself
 while the pointer lies somewhere, as that is in the way while thinking.
+
+- **The details are a panel in a fixed place,** and the stash can be used beside it. It is about whatever was pointed at or
+  chosen last, until F hides it. First come at most six numbers, green if they are better than with what is worn or
+  fitted now and red if they are worse, then what the thing goes on and what has to be done first, and then the
+  rest. A click on it shows the thing large. It has small letters of its own, six pixels high.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -1137,9 +1151,14 @@ while the pointer lies somewhere, as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
-- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F: a window that can be moved, with
-  the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
-  shows what gets better or worse before it is fitted.
+- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F, which closes it again: a window that can be moved, with
+  the gun and its places in the middle, and its numbers and diagram on the right, which stay as they are. On the left is what
+  is pointed at or chosen: what it changes, and what has to be done first. That column is only there while there is
+  something to tell of, and the window grows to the left for it. In a narrow picture it takes the place of the numbers. While
+  something is dragged, whatever is not needed for that goes out of the way. "Look closely" shows the gun large.
+  The places of the gun are marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
+  shows what gets better or worse before it is fitted. A part that has to come off first is lit up in yellow, and a gun
+  that refuses a part for that opens its own window.
 - **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.
 - **Not for what has not been found yet**, on a body that is still being searched.
 

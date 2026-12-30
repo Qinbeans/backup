@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "backup"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "anyhow",
  "backup-recording",
@@ -292,14 +292,14 @@ dependencies = [
 
 [[package]]
 name = "backup-recording"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "backup-sim",
 ]
 
 [[package]]
 name = "backup-sim"
-version = "0.7.1"
+version = "0.7.2"
 
 [[package]]
 name = "base16ct"

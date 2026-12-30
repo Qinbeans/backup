@@ -60,6 +60,7 @@ unless you put things on other keys:
 | Control and F | fold the stock of the gun in your hands, or open it. Folded, it kicks much more and is quicker to raise. In the stash and the backpack, right click the gun |
 | C | switch the torch or the laser on the gun on and off, if it has one. Their beams are seen in dust and fog. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
+| F, on a thing | in the stash and what you carry: show its details at the side, and hide them again. They change with what you point at, and a click on them shows it large. On a gun: open its window, and close it again |
 | 1, 2 | take out the weapons you wear |
 | Tab | open what you carry, and close it |
 | Shift and click | on a thing: moves it to the other side, also in the stash |
@@ -71,6 +72,7 @@ unless you put things on other keys:
 | A and D, F, G | about your character, on the computer: the next part, your figure large, and its gear off and on |
 | F, or a right click | on what a trader offers: its details, beside what you wear in its place or have on your gun |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
+| Click | twice on a gun: its window. There, on a part or on a +: what goes to that place. "Take it off" below the list does that, and so does dragging the part out |
 | Drag, right drag, wheel | while looking at something closely, or on your own figure: turn it, move it, and get closer |
 | Escape | menu |
 

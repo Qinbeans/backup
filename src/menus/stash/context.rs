@@ -55,6 +55,10 @@ pub enum Choice {
     LoadMix(Layers),
     /// Take the rounds out of it.
     Unload,
+    /// Take the magazine out of a gun, with its rounds, and the round out of its chamber.
+    UnloadGun,
+    /// See the gun in the window by itself, large.
+    Closely,
     /// One round of this kind into its chamber.
     Chamber(String),
     /// Take the round out of its chamber.
@@ -106,13 +110,20 @@ impl Context {
             add(Choice::Open, &words);
         }
         let has_window = has_parts(id, stash, catalogue);
-        if !has_window {
+        // Those of a gun are in its window.
+        if !placeholders::is_gun(&packed.item.kind) {
             add(Choice::Details, "Details");
         }
         if has_window || Shown::is_there(&packed.item.kind) {
             add(Choice::Inspect, "Inspect");
         }
-        if work::can_be_filled(id, stash, catalogue) {
+        let has_magazine = stash.magazine_in(id, catalogue).is_some();
+        let has_tube = work::can_be_filled(id, stash, catalogue);
+        let is_loaded = has_magazine || packed.item.chamber.is_some();
+        if !has_tube && is_loaded && !fixed.contains(&id) {
+            add(Choice::UnloadGun, "Unload");
+        }
+        if has_tube {
             let rounds = stash.rounds_for(id, fixed, catalogue);
             let load = |(kind, count): (String, _)| {
                 let words = format!("Load {} ({count})", placeholders::looks(&kind).name);
@@ -137,7 +148,8 @@ impl Context {
         if let Some((choice, words)) = one_of(chambers.collect(), "Chamber a round  >") {
             add(choice, &words);
         }
-        if packed.item.chamber.is_some() {
+        // Alone in a gun, that is what unloading it does.
+        if packed.item.chamber.is_some() && (has_magazine || has_tube) {
             add(Choice::Clear, "Clear the chamber");
         }
         let packs = stash.clone().stow(id, catalogue).is_ok();
@@ -198,8 +210,13 @@ impl Context {
             };
             add(Choice::Fit(gun), &words);
         }
-        if stash.can_flip(id, catalogue) {
-            let is_open = stash.is_open(id, catalogue);
+        // A stock is asked about itself as well as its gun.
+        let gun = match packed.place {
+            Place::Fitted { to, .. } if kind.folds => to,
+            _ => id,
+        };
+        if stash.can_flip(gun, catalogue) {
+            let is_open = stash.is_open(gun, catalogue);
             let words = if is_open {
                 "Fold the stock"
             } else {
@@ -251,10 +268,21 @@ impl Context {
     pub fn in_window(mut self, gun: Id) -> Self {
         let is_gun = self.id == gun;
         self.choices.retain(|(choice, _)| match choice {
-            Choice::Fit(_) => false,
+            Choice::Fit(_) | Choice::Details => false,
             Choice::Inspect => !is_gun,
             _ => true,
         });
+        if is_gun {
+            let closely = (Choice::Closely, "Look closely".into());
+            self.choices.insert(0, closely);
+        }
+        self
+    }
+
+    /// Without what the window of a gun that is open tells already.
+    pub fn beside_window(mut self) -> Self {
+        self.choices
+            .retain(|(choice, _)| *choice != Choice::Details);
         self
     }
 
@@ -383,9 +411,11 @@ impl Choice {
         Some(match self {
             Self::Use
             | Self::Look
+            | Self::UnloadGun
             | Self::Details
             | Self::Others
             | Self::Inspect
+            | Self::Closely
             | Self::Open
             | Self::Mix
             | Self::More(_)

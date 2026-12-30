@@ -119,7 +119,6 @@ impl Model {
     }
 
     /// Put a voxel somewhere.
-    #[cfg(test)]
     pub fn paint(&mut self, cell: Cell, shade: Shade) {
         let index = self.index(cell).unwrap();
         self.voxels[index] = Some(shade);

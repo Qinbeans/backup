@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 
 use beam::Color;
 
-use super::boxes::{Area, Boxes};
+use super::boxes::{Area, Fill};
 
 /// Where it is, in pixels of the small picture.
 #[derive(Clone, Copy, Debug)]
@@ -48,7 +48,7 @@ impl Radar {
     }
 
     /// `shares` are from 0, in the middle, to 1.
-    pub fn draw(self, boxes: &mut Boxes, shares: &[f32], colors: Colors) {
+    pub fn draw(self, boxes: &mut impl Fill, shares: &[f32], colors: Colors) {
         let of = shares.len();
         for share in [0.5, 1.0] {
             for (a, b) in sides(&self.shape(&vec![share; of])) {
@@ -75,7 +75,7 @@ impl Radar {
     }
 
     /// Only the edge of another shape, to compare it with the one that is drawn.
-    pub fn outline(self, boxes: &mut Boxes, shares: &[f32], color: Color) {
+    pub fn outline(self, boxes: &mut impl Fill, shares: &[f32], color: Color) {
         for (a, b) in sides(&self.shape(shares)) {
             for run in line(a, b) {
                 boxes.fill(run, color);

@@ -166,14 +166,14 @@ impl Counter {
         };
         self.guns.clear();
         if matches!(screen, Screen::Buy(_)) {
-            let takes = |gun| self.all.iter().any(|offer| offer.takers.contains(&gun));
+            let takes = |gun| self.all.iter().any(|offer| offer.is_for(gun));
             self.guns = worn(locker);
             self.guns.retain(|(gun, _)| takes(*gun));
         }
         let gun = self.gun();
         let has = |type_, for_gun: bool| {
             let mut all = self.all.iter().filter(|offer| offer.type_ == type_);
-            all.any(|offer| !for_gun || gun.is_none_or(|gun| offer.takers.contains(&gun.0)))
+            all.any(|offer| !for_gun || gun.is_none_or(|gun| offer.is_for(gun.0)))
         };
         // Sold out it stays, but whoever looks for things for a gun gets those that there are.
         self.type_ = self
@@ -185,7 +185,7 @@ impl Counter {
     /// Those of the chosen type that go on the chosen gun.
     fn sift(&mut self) {
         let gun = self.gun().map(|(id, _)| id);
-        let goes = |offer: &&Offer| gun.is_none_or(|gun| offer.takers.contains(&gun));
+        let goes = |offer: &&Offer| gun.is_none_or(|gun| offer.is_for(gun));
         let for_gun = self.all.iter().filter(goes);
         let types = for_gun.clone().map(|offer| offer.type_).chain(self.type_);
         self.types = types.collect();
