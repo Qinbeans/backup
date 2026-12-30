@@ -3,10 +3,10 @@
   "call_sign": "MAGPIE",
   "deals_in": "anything found",
   "place": 3,
-  "charisma": 3,
+  "charisma": 0,
   "says": ["Shiny, rusty, I take it all.", "Do not say where it was."],
   "sells": {
-    "3": [
+    "0": [
       "core:hard_hat", "core:helmet", "core:padded_jacket", "core:soft_vest", "core:vest", "core:slick_carrier",
       "core:level_ii_insert", "core:level_iiia_insert", "core:small_vest", "core:chest_rig", "core:sling_bag",
       "core:day_pack", "core:backpack", "core:tin", "core:work_gloves", "core:dark_gloves"

@@ -3,10 +3,10 @@
   "call_sign": "FOREMAN",
   "deals_in": "guns and sights",
   "place": 1,
-  "charisma": 3,
+  "charisma": 0,
   "says": ["I built half of that place.", "Take a gun. Take two."],
   "sells": {
-    "3": [
+    "0": [
       "core:g9", "core:smg9", "core:bernard", "core:saba", "core:g9_magazine", "core:g9_17_round_magazine",
       "core:smg9_magazine", "core:smg9_15_round_magazine", "core:saba_magazine", "core:saba_5_round_magazine",
       "core:9mm", "core:9mm_hollow_point", "core:00_buck", "core:no_4_buck", "core:slug", "core:smg9_irons",

@@ -460,7 +460,7 @@ fn fit(
 /// ones come last.
 fn read_stats<'de, D: Deserializer<'de>>(from: D) -> Result<[u8; Stat::ALL.len()], D::Error> {
     let read = Vec::<u8>::deserialize(from)?;
-    let mut stats = [Stats::FIRST; Stat::ALL.len()];
+    let mut stats = Stats::default().all();
     if !(BEFORE_CHARISMA..=stats.len()).contains(&read.len()) {
         return Err(D::Error::invalid_length(
             read.len(),
@@ -738,11 +738,11 @@ mod tests {
 
         // From before there was charisma: nobody loses a point.
         let new = serde_json::to_string(&person).unwrap();
-        let old = new.replace("[3,3,4,3,3,3]", "[3,3,4,3,3]");
+        let old = new.replace("[3,3,4,3,3,0]", "[3,3,4,3,3]");
         assert_ne!(old, new);
         assert_eq!(serde_json::from_str::<Person>(&old).unwrap(), person);
-        for wrong in ["[3,3,4,3]", "[3,3,4,3,3,3,3]"] {
-            let wrong = new.replace("[3,3,4,3,3,3]", wrong);
+        for wrong in ["[3,3,4,3]", "[3,3,4,3,3,0,0]"] {
+            let wrong = new.replace("[3,3,4,3,3,0]", wrong);
             assert!(serde_json::from_str::<Person>(&wrong).is_err());
         }
     }

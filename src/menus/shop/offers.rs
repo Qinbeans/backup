@@ -453,7 +453,7 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::character::Stats;
+    use backup_sim::character::{Stat, Stats};
 
     use super::*;
     use crate::menus::terminal::desk;
@@ -499,7 +499,7 @@ mod tests {
         let locker = Locker::with_everything().unwrap();
         // Also beside what it takes while it is closed.
         let mut beginner = locker.clone();
-        beginner.charisma = Stats::FIRST;
+        beginner.charisma = Stat::Charisma.first();
         let mut cut = Vec::new();
         for trader in crate::content::traders::all() {
             let closed = buying(trader, &beginner);

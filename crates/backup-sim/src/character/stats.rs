@@ -27,9 +27,17 @@ impl Stat {
         Self::Intelligence,
         Self::Charisma,
     ];
+
+    /// How much of it somebody has at the start. Nobody knows them yet.
+    pub const fn first(self) -> u8 {
+        match self {
+            Self::Charisma => 0,
+            _ => Stats::FIRST,
+        }
+    }
 }
 
-/// How good somebody is at each, from [`Self::FIRST`] to [`Self::MOST`].
+/// How good somebody is at each, from [`Stat::first`] to [`Self::MOST`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stats([u8; Stat::ALL.len()]);
 
@@ -52,20 +60,28 @@ const HANDIER: u32 = 4;
 
 impl Default for Stats {
     fn default() -> Self {
-        Self([Self::FIRST; Stat::ALL.len()])
+        Self(Stat::ALL.map(Stat::first))
     }
 }
 
 impl Stats {
-    /// Of each stat at the start. The numbers of guns and enemies are made for that.
+    /// Of each stat but charisma at the start. The numbers of guns and enemies are made for that.
     pub const FIRST: u8 = 3;
     pub const MOST: u8 = 10;
+    /// How many points there are to spend in all, until each is as high as it gets.
+    pub const POINTS: u32 = {
+        let (mut points, mut at) = (0, 0);
+        while at < Stat::ALL.len() {
+            points += (Self::MOST - Stat::ALL[at].first()) as u32;
+            at += 1;
+        }
+        points
+    };
 
     /// In the order of [`Stat::ALL`]. None if one of them is not possible.
     pub fn new(all: [u8; Stat::ALL.len()]) -> Option<Self> {
-        let possible = Self::FIRST..=Self::MOST;
-        all.iter()
-            .all(|n| possible.contains(n))
+        let mut each = Stat::ALL.iter().zip(all);
+        each.all(|(stat, n)| (stat.first()..=Self::MOST).contains(&n))
             .then_some(Self(all))
     }
 
@@ -90,11 +106,12 @@ impl Stats {
     }
 
     pub(super) fn spent(self) -> u32 {
-        self.0.iter().map(|n| u32::from(n - Self::FIRST)).sum()
+        let each = Stat::ALL.iter().zip(self.0);
+        each.map(|(stat, n)| u32::from(n - stat.first())).sum()
     }
 
     fn above_first(self, stat: Stat) -> u32 {
-        u32::from(self.get(stat).saturating_sub(Self::FIRST))
+        u32::from(self.get(stat).saturating_sub(stat.first()))
     }
 
     /// How many grams do not slow them down.
@@ -167,12 +184,12 @@ mod tests {
         assert_eq!(with(Stat::Dexterity, Stats::MOST).handling(), 72);
         assert_eq!((weak.sprints(), with(Stat::Stamina, 10).sprints()), (9, 16));
         assert_eq!(with(Stat::Intelligence, 7).crafts(), 7);
-        assert_eq!((weak.charms(), with(Stat::Charisma, 9).charms()), (3, 9));
+        assert_eq!((weak.charms(), with(Stat::Charisma, 9).charms()), (0, 9));
     }
 
     #[test]
     fn what_is_not_possible_is_refused() {
-        assert_eq!(Stats::new([Stats::FIRST - 1, 3, 3, 3, 3, 3]), None);
+        assert_eq!(Stats::new([Stats::FIRST - 1, 3, 3, 3, 3, 0]), None);
         assert_eq!(Stats::new([3, 3, 3, 3, 3, Stats::MOST + 1]), None);
         let most = with(Stat::Agility, Stats::MOST);
         assert_eq!(most.with_more(Stat::Agility), None);

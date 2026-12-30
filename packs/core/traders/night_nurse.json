@@ -4,10 +4,10 @@
   "call_sign": "NIGHT NURSE",
   "deals_in": "medicine",
   "place": 0,
-  "charisma": 3,
+  "charisma": 0,
   "says": ["Still bleeding? Good.", "It means you are alive."],
   "sells": {
-    "3": ["core:bandage", "core:medkit"]
+    "0": ["core:bandage", "core:medkit"]
   },
   "buys": ["medicine"],
   "asks": 100,

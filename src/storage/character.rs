@@ -24,11 +24,12 @@ struct SavedStats {
     strength: u8,
     dexterity: u8,
     agility: u8,
-    /// Those from before there was any of this or of charisma begin with it like everybody.
+    /// Those from before there was any of this begin with it like everybody.
     #[serde(default = "first")]
     stamina: u8,
     intelligence: u8,
-    #[serde(default = "first")]
+    /// The same, and that is with nothing.
+    #[serde(default)]
     charisma: u8,
 }
 
@@ -250,7 +251,7 @@ mod tests {
         // From before there was stamina or charisma.
         let old = fs::read_to_string(&path).unwrap();
         let old = old.replace("    \"stamina\": 3,\n", "");
-        let old = old.replace(",\n    \"charisma\": 3", "");
+        let old = old.replace(",\n    \"charisma\": 0", "");
         assert!(!old.contains("stamina") && !old.contains("charisma"));
         fs::write(&path, old).unwrap();
         assert_eq!(Sheet::at(path.clone()).unwrap().character, sheet.character);

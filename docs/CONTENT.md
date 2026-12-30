@@ -650,10 +650,10 @@ A file in `traders` for each trader, with as many as a pack likes:
   "call_sign": "NIGHT NURSE",
   "deals_in": "medicine",
   "place": 0,
-  "charisma": 3,
+  "charisma": 0,
   "says": ["Still bleeding? Good.", "It means you are alive."],
   "sells": {
-    "3": ["core:bandage"],
+    "0": ["core:bandage"],
     "5": ["core:medkit"]
   },
   "buys": ["medicine"],
@@ -664,7 +664,7 @@ A file in `traders` for each trader, with as many as a pack likes:
 
 `buys` are `tags`: of what has one of them, or `"*"` for everything. `asks` and `pays` are percent of
 what a thing is worth, from 100 up and below 100, so that nothing is gained by buying and selling
-back. `place` is where on the list. `charisma` is what somebody needs before they deal with them at all, from 3,
+back. `place` is where on the list. `charisma` is what somebody needs before they deal with them at all, from 0,
 which everybody has at the start, to 10. `sells` is what is for sale by the charisma that it takes, which cannot be
 less than the trader's own. What is closed stays on their list and says what it takes, and the gunbench does not show it.
 The usual magazine and rounds of a gun that somebody has already are never closed. Give the parts and the rounds that

@@ -1,4 +1,4 @@
-use backup_sim::character::{Character, Record, Stats};
+use backup_sim::character::{Character, Record, Stat, Stats};
 use backup_sim::stash::Item;
 
 use super::*;
@@ -300,7 +300,7 @@ fn what_is_closed_is_not_there() {
     let after = things(&locker, |_| true);
 
     let mut locker = before;
-    locker.charisma = Stats::FIRST;
+    locker.charisma = Stat::Charisma.first();
     for kind in sold(&locker) {
         assert!(crate::trade::cheapest(&kind, &locker).is_some(), "{kind}");
         assert_ne!(kind, CLOSED);

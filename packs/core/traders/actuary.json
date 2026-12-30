@@ -4,7 +4,7 @@
   "call_sign": "ACTUARY",
   "deals_in": "insurance",
   "place": 4,
-  "charisma": 3,
+  "charisma": 0,
   "says": ["I have seen your numbers.", "I would insure the gun."],
   "sells": {},
   "buys": [],

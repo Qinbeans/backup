@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::character::Stats;
+use backup_sim::character::{Stat, Stats};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -52,7 +52,7 @@ fn last() -> u8 {
 }
 
 fn first() -> u8 {
-    Stats::FIRST
+    Stat::Charisma.first()
 }
 
 /// The tags of what is taken, or `"*"` for everything.
@@ -149,11 +149,11 @@ fn check(
         "asks has to be from 100 to 1000"
     );
     ensure!(file.pays < 100, "pays has to be below 100");
-    let possible = Stats::FIRST..=Stats::MOST;
+    let possible = Stat::Charisma.first()..=Stats::MOST;
     ensure!(
         possible.contains(&file.charisma),
         "charisma has to be from {} to {}",
-        Stats::FIRST,
+        Stat::Charisma.first(),
         Stats::MOST
     );
     let possible = file.charisma..=Stats::MOST;
@@ -339,7 +339,7 @@ mod tests {
             ("\"asks\"", "\"ask\"", "ask"),
             ("ONE", "A VERY LONG NAME", "call_sign"),
             ("\"charisma\": 4", "\"charisma\": 5", "sells"),
-            ("\"charisma\": 4", "\"charisma\": 2", "charisma"),
+            ("\"charisma\": 4", "\"charisma\": 11", "charisma"),
             ("{\"4\"", "{\"11\"", "sells"),
             ("]}", "], \"5\": [\"core:g9\"]}", "twice"),
         ] {

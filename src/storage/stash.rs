@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, ensure};
-use backup_sim::character::Stats;
+use backup_sim::character::{Stat, Stats};
 use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Health, Region};
 use backup_sim::player::{KINDS, Loaded, Loading, Magazine, Weapon};
@@ -329,7 +329,7 @@ impl Locker {
             made: BTreeSet::new(),
             was_helped: false,
             presets: Vec::new(),
-            charisma: Stats::FIRST,
+            charisma: Stat::Charisma.first(),
             unknown: BTreeSet::new(),
             path: None,
             home: None,
@@ -694,7 +694,7 @@ impl Locker {
             made: BTreeSet::new(),
             was_helped: false,
             presets: Vec::new(),
-            charisma: Stats::FIRST,
+            charisma: Stat::Charisma.first(),
             unknown: BTreeSet::new(),
             path: None,
             home: self.path.clone(),

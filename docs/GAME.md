@@ -1592,7 +1592,7 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 
   | Charisma | FOREMAN | MAGPIE | BABUSHKA |
   | --- | --- | --- | --- |
-  | 3, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
+  | 0, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
   | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the grenades G5, GN and GO |
   | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
   | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
@@ -1619,7 +1619,7 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of six stats.
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
 | **Charisma** | Opens traders, and more of what each of them sells: see below |
 
-- **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
+- **Every stat starts at 3 and ends at 10,** but for charisma: nobody knows you yet, so that starts at 0 (asked for). Each level gives one point to spend, and nothing takes
   it back, so Enter, or the button below the figure, asks once more. A click on a stat only chooses it.
   Beside each is a box for every point that it can have, and below what it does now and with one more. The first level needs 100 experience, and each one after it
   100 more than the last.
