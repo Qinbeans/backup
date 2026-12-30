@@ -11,6 +11,8 @@
     {"item": "core:nuts_and_bolts", "loot": 65},
     {"item": "core:welding_rods", "loot": 14},
     {"item": "core:cordless_drill", "loot": 10},
+    {"item": "core:car_battery", "loot": 18},
+    {"item": "core:antenna", "loot": 7},
     {"item": "core:wrench", "loot": 45},
     {"item": "core:hard_hat", "loot": 25},
     {"item": "core:work_gloves", "loot": 35},

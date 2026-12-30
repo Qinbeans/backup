@@ -246,6 +246,26 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:car_battery",
+        name: "Car battery",
+        short: "Batt",
+        grams: 5_000,
+        color: [104, 88, 40],
+        model: Some("items/car_battery"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:antenna",
+        name: "Antenna",
+        short: "Ant",
+        grams: 700,
+        color: [112, 104, 92],
+        model: Some("items/antenna"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:venison",
         name: "Venison",
         short: "Ven",

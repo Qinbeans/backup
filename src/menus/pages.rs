@@ -743,7 +743,7 @@ mod tests {
         assert_eq!(labels(Screen::Wip("Insurance")), ["Back"]);
         let recipes = labels(Screen::Workbench);
         assert_eq!((recipes[0], recipes[4]), ("Extra shelf", "Range"));
-        assert_eq!(recipes[5..], ["Gunbench", "Back"]);
+        assert_eq!(recipes[5..], ["Gunbench", "Radio", "Back"]);
     }
 
     #[test]

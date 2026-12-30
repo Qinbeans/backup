@@ -96,6 +96,14 @@ impl Bench {
         })
     }
 
+    /// What a radio takes, as long as there is none.
+    pub fn for_a_radio(&self, locker: &Locker, level: u8) -> Option<Vec<Need>> {
+        let is_it = |entry: &Entry| entry.recipe.gives == Gives::Radio;
+        let row = recipes::all().iter().position(is_it)?;
+        let sheet = self.sheet(row, locker, level)?;
+        (sheet.state != State::Made).then_some(sheet.needs)
+    }
+
     /// What is said about the recipe on a row to somebody with this crafting level.
     pub fn sheet(&self, row: usize, locker: &Locker, level: u8) -> Option<Sheet> {
         let Entry { recipe, name, says } = recipes::all().get(row)?;
@@ -186,10 +194,11 @@ fn gives(gives: Gives, before: Option<Gives>) -> String {
         Gives::Rows(rows) => rows,
         Gives::Range => return "Opens the range".into(),
         Gives::Gunbench => return "Opens the gunbench".into(),
+        Gives::Radio => return "Opens the market".into(),
     };
     let before = match before {
         Some(Gives::Rows(rows)) => rows,
-        Some(Gives::Range | Gives::Gunbench) | None => STASH_SIZE.high,
+        Some(Gives::Range | Gives::Gunbench | Gives::Radio) | None => STASH_SIZE.high,
     };
     let more = tiles(rows.saturating_sub(before));
     format!("Stash: {} tiles, {more} more", tiles(rows))

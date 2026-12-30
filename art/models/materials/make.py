@@ -1,5 +1,5 @@
 """make.py PACK: what is used up at the workbench, as it lies on its tiles: scrap, wiring, nuts and bolts,
-welding rods, a cordless drill, a piece of venison and a jar of pickles."""
+welding rods, a cordless drill, a piece of venison, a jar of pickles, a car battery and an antenna."""
 import json
 import struct
 import sys
@@ -218,6 +218,57 @@ def pickles():
     return cells
 
 
+def car_battery():
+    """With its strap up and its two poles, one red and one blue. The label has been scratched."""
+    case, lid, label = shades(44, 46, 52, 6), shades(92, 96, 102, 8), shades(196, 160, 52)
+    plus, minus, lead = shades(170, 44, 34), shades(52, 84, 146), shades(150, 152, 156, 8)
+    cells = np.zeros((20, 38, 32), int)
+    for x, y, z in np.ndindex(*cells.shape):
+        is_corner = x in (0, 19) and y in (0, 37)
+        if z < 18 and 1 <= x < 19 and 1 <= y < 37:
+            is_groove = y % 6 == 3 and x in (1, 18) or x % 6 == 3 and y in (1, 36)
+            cells[x, y, z] = 0 if is_groove and 2 <= z < 16 else pick(case)
+            # On its front.
+            if x == 18 and 8 <= y < 30 and 5 <= z < 14:
+                is_scratched = abs((y - 8) * 0.45 + 4 - z) < 0.8
+                cells[x, y, z] = pick(case if is_scratched else label)
+        elif 18 <= z < 22 and not is_corner:
+            cells[x, y, z] = pick(lid if z != 19 else case)
+        for left, cover in ((4, plus), (28, minus)):
+            out = np.hypot(x + 0.5 - 13, y + 0.5 - left - 3)
+            if 22 <= z < 27 and out < (3.4 if z < 24 else 2.2):
+                cells[x, y, z] = pick(cover if z < 24 else lead)
+        # The strap goes from one end to the other.
+        bow = 22 + 8 * np.sin(np.pi * np.clip((y - 3) / 31, 0, 1)) ** 0.5
+        if 3 <= x < 7 and 3 <= y < 35 and bow - 1.6 <= z < bow + 0.4:
+            cells[x, y, z] = pick(case)
+    return cells
+
+
+def antenna():
+    """Off a roof or a mast: a rod with bars across it, shorter towards its tip. One of them is bent."""
+    metal, joint, loop = shades(168, 172, 176), shades(66, 68, 72, 6), shades(186, 106, 40)
+    cells = np.zeros((7, 46, 38), int)
+    for x, y, z in np.ndindex(3, 44, 4):
+        cells[2 + x, 1 + y, 17 + z] = pick(metal)
+    for number, y in enumerate((2, 25, 33, 41)):
+        half = 18 - number * 3
+        for up in range(-half, half):
+            is_bent = number == 1 and up > 7
+            across = y + ((up - 7) // 2 if is_bent else 0)
+            for x, wide in np.ndindex(3, 3):
+                cells[2 + x, min(across + wide, 45), 19 + up] = pick(metal)
+        cells[1:6, y : y + 3, 16:22] = pick(joint)
+    # The one that hears is a loop, and its cable hangs from it.
+    for x, y, z in np.ndindex(3, 12, 30):
+        if y < 3 or y >= 9 or z < 3 or z >= 27:
+            cells[2 + x, 9 + y, 4 + z] = pick(loop)
+    for down in range(15):
+        y = 14 + int(3 * np.sin(down * 0.4))
+        cells[4:7, y : y + 3, 17 - down] = pick(BLACK)
+    return cells
+
+
 def save(folder, name, cells):
     chunk = lambda name, body: name + struct.pack("<II", len(body), 0) + body
     at = np.argwhere(cells)
@@ -232,5 +283,5 @@ def save(folder, name, cells):
 
 if __name__ == "__main__":
     items = Path(sys.argv[1]) / "items"
-    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill, venison, pickles):
+    for make in (scrap, wiring, nuts_and_bolts, welding_rods, cordless_drill, venison, pickles, car_battery, antenna):
         save(items / make.__name__, make.__name__, make())

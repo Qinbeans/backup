@@ -1,11 +1,13 @@
 //! The market: players sell to each other. What is offered has left the stash, and lies with
 //! whoever keeps everybody's things until somebody buys it or its owner takes it back.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::Why;
-use crate::content::placeholders;
+use crate::content::{placeholders, recipes};
 use crate::online::things::{At, Thing};
 
 /// So long an offer can be bought. After that it waits for its owner.
@@ -66,6 +68,16 @@ pub struct Market {
     pub own: Vec<Listed>,
 }
 
+/// Whether somebody who has made these at the workbench may do that. Buying and selling take a radio.
+/// Without one they still see what is theirs, are paid for what was sold, and can have it back.
+pub fn may(wish: &Wish, made: &BTreeSet<String>) -> Result<(), Why> {
+    let takes_a_radio = matches!(wish, Wish::Offer { .. } | Wish::Buy { .. });
+    match takes_a_radio && !recipes::has_radio(made) {
+        true => Err(Why::Unmade),
+        false => Ok(()),
+    }
+}
+
 /// What the seller gets of a price.
 pub fn gets(price: u32) -> u32 {
     price - (u64::from(price) * u64::from(KEEPS)).div_ceil(100) as u32
@@ -88,10 +100,33 @@ pub fn may_offer(thing: &Thing, price: u32) -> Result<(), Why> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::online::things::things;
+    use crate::storage::stash::Locker;
 
     #[test]
     fn a_part_of_each_sale_is_kept() {
         assert_eq!([0, 1, 100, 110].map(gets), [0, 0, 95, 104]);
         assert!(gets(MOST_PRICE) < MOST_PRICE);
+    }
+
+    #[test]
+    fn without_a_radio_nobody_deals_and_nothing_is_lost() {
+        let locker = Locker::with_everything().unwrap();
+        let thing = things(&locker, |_| true).remove(0);
+        let offer = Uuid::new_v4();
+        let deals = [
+            Wish::Offer { thing, price: 10 },
+            Wish::Buy { offer, price: 10 },
+        ];
+        let others = [Wish::Look, Wish::TakeBack { offer }];
+        let without = BTreeSet::from(["core:range".into(), "core:gunbench".into()]);
+        let with = BTreeSet::from(["core:radio".into()]);
+        for deal in &deals {
+            assert_eq!(may(deal, &without), Err(Why::Unmade));
+            assert_eq!(may(deal, &with), Ok(()));
+        }
+        for wish in &others {
+            assert_eq!(may(wish, &without), Ok(()));
+        }
     }
 }

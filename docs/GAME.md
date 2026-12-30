@@ -584,7 +584,7 @@ For these, and any later song:
 | Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. **Dean**: a sniper whom one hardly sees, only on the Moor. **The Engineer**: makes floors live, only in the Dam. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
-| Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+| Loot | Scrap, wiring, nuts and bolts, welding rods, car batteries, antennas, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
 | Papers | One drawn map of each map, and a few pages of the Moor, only to be read: see Papers below |
 
 ### Papers
@@ -1307,13 +1307,17 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
 | Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
 | Gunbench | 4 | 6 scrap, 4 nuts and bolts, 1 wrench | the gunbench opens |
+| Radio | 6 | 4 scrap, 3 wiring, 1 car battery, 1 antenna | the market opens |
 
-- **One after another.** Each part of the stash needs the one before. The range and the gunbench need none, and nothing needs them.
+- **One after another.** Each part of the stash needs the one before. The range, the gunbench and the radio need none, and nothing needs them.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
 - **Materials come from bodies.** Bandits have scrap, wiring, wrenches, and nuts and bolts. Only raiders
   have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
+- **The radio takes two things of its own.** A car battery is in about one of thirty cars, one of nine vans and one of five
+  lorries, and one in five machines has one. An antenna is rare: one in five of the machines with a mast has it, one of thirteen
+  lorries and one of twenty vans.
 - **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
   leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
   third raid makes it half as many again. The range takes about as many as the first shelf, and both together
@@ -1510,8 +1514,10 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
 
-- **Market** is players selling to each other. It is WIP until phase 6. Until
-  then the tab says NO CARRIER, which is the WIP screen in the terminal's own words.
+- **Market** is players selling to each other. Without a connection the tab says NO CARRIER.
+- **It takes a radio** (decided), which is made at the workbench with 6 points in Intelligence. Until then the tab says NO RADIO YET and
+  what one takes, and nothing can be bought or offered. Whoever has something on sale already still sees it under MY OFFERS, is paid
+  for it, and can have it back. Once it is made it stands on the desk beside the monitor, with its battery and antenna.
 - **Whether it fits into your stash** is not seen beside the list yet. Still to come.
 
 On screen in a raid: almost nothing. Stamina and injury icons fade in when they change;

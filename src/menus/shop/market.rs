@@ -7,19 +7,23 @@ use super::offers::{self, Offer};
 use super::{Asked, Counter, Heard};
 use crate::menus::input::Typed;
 use crate::menus::screens::{Screen, Trade};
+use crate::menus::workbench::Need;
 use crate::online::desk::News;
 use crate::online::things::things;
 use crate::storage::stash::Locker;
 use crate::trade::Why;
-use crate::trade::market::{Market, Stands, Wish, gets, may_offer};
+use crate::trade::market::{Market, Stands, Wish, gets, may, may_offer};
 
 const WAITS: &str = "ONE MOMENT";
 pub const NOBODY: &str = "NO CARRIER";
+pub const NO_RADIO: &str = "NO RADIO YET";
 
 /// What is known of the market.
 #[derive(Debug, Default)]
 pub struct Stall {
     is_on_the_line: bool,
+    /// What a radio takes, as long as the player has none.
+    lacks: Option<Vec<Need>>,
     /// None until the server has said what there is.
     pub market: Option<Market>,
     /// What the player wants there, until somebody asks.
@@ -45,6 +49,7 @@ impl Stall {
             return Vec::new();
         };
         match trade {
+            Trade::Buy | Trade::Sell if self.lacks.is_some() => Vec::new(),
             Trade::Buy => offers::on_sale(&market.offers, false, locker),
             Trade::Own => offers::on_sale(&market.own, true, locker),
             Trade::Sell => offers::to_offer(locker),
@@ -54,6 +59,7 @@ impl Stall {
     /// Why nothing is listed.
     pub(super) fn nothing(&self, trade: Trade) -> &'static str {
         match (self.is_on_the_line, &self.market, trade) {
+            (.., Trade::Buy | Trade::Sell) if self.lacks.is_some() => NO_RADIO,
             (false, ..) => NOBODY,
             (true, None, _) => WAITS,
             (_, _, Trade::Buy) => "NOTHING FOR SALE NOW",
@@ -72,6 +78,12 @@ impl Stall {
     pub fn is_on_the_line(&self) -> bool {
         self.is_on_the_line
     }
+
+    /// What the radio takes that has to be made before anything is bought or sold there. None once it
+    /// is.
+    pub fn lacks(&self) -> Option<&[Need]> {
+        self.lacks.as_deref()
+    }
 }
 
 /// The thing of this id, as it is sent.
@@ -89,9 +101,11 @@ impl Counter {
         &self.stall
     }
 
-    /// Whether there is anybody to deal with now.
-    pub fn connect(&mut self, is_on_the_line: bool, locker: &Locker) {
-        if self.stall.is_on_the_line != is_on_the_line {
+    /// Whether there is anybody to deal with now, and what the radio for that takes if there is none.
+    pub fn connect(&mut self, is_on_the_line: bool, lacks: Option<Vec<Need>>, locker: &Locker) {
+        let before = (self.stall.is_on_the_line, self.stall.lacks.is_some());
+        self.stall.lacks = lacks;
+        if before != (is_on_the_line, self.stall.lacks.is_some()) {
             self.stall.is_on_the_line = is_on_the_line;
             if matches!(self.screen, Some(Screen::Market(_))) {
                 self.list_anew(locker);
@@ -204,7 +218,8 @@ impl Counter {
             (Trade::Own, _, Some((offer, _))) => Ok(Wish::TakeBack { offer }),
             _ => Err(Why::NotForSale),
         };
-        match wish {
+        let may = |wish: Wish| may(&wish, &locker.made).map(|()| wish);
+        match wish.and_then(may) {
             Ok(wish) => {
                 self.stall.waits = Some(match trade {
                     Trade::Buy => format!("BOUGHT: {name}"),
@@ -237,7 +252,7 @@ mod tests {
         let locker = Locker::with_everything().unwrap();
         let mut counter = Counter::default();
         counter.look(Screen::Market(Trade::Sell), &locker);
-        counter.connect(true, &locker);
+        counter.connect(true, None, &locker);
         let market = Market::default();
         counter.hear(News { came: None, market }, &locker);
         counter.offers[0].set_price(19);
@@ -258,12 +273,45 @@ mod tests {
     }
 
     #[test]
+    fn without_a_radio_there_is_only_what_is_ones_own() {
+        let mut locker = Locker::with_everything().unwrap();
+        let mut counter = Counter::default();
+        let radio = || Some(Vec::new());
+        counter.connect(true, radio(), &locker);
+        let listed = Listed {
+            id: Uuid::new_v4(),
+            thing: things(&locker, |_| true).remove(0),
+            price: 5,
+            stands: Stands::Open,
+        };
+        let market = Market {
+            offers: vec![listed.clone()],
+            own: vec![listed.clone()],
+        };
+        counter.hear(News { came: None, market }, &locker);
+        for trade in [Trade::Buy, Trade::Sell] {
+            counter.look(Screen::Market(trade), &locker);
+            assert_eq!(counter.nothing(), Some(NO_RADIO));
+        }
+        counter.look(Screen::Market(Trade::Own), &locker);
+        assert_eq!(counter.choose(0, false, &mut locker), None);
+        let offer = listed.id;
+        assert_eq!(counter.wished(), Some(Wish::TakeBack { offer }));
+
+        // Once it is made all of it is there.
+        counter.look(Screen::Market(Trade::Buy), &locker);
+        counter.connect(true, None, &locker);
+        assert_eq!(counter.offers().len(), 1);
+    }
+
+    #[test]
     fn a_thing_is_offered_for_the_price_that_is_typed() {
-        let locker = Locker::with_everything().unwrap();
+        let mut locker = Locker::with_everything().unwrap();
+        locker.made.insert("core:radio".into());
         let mut counter = Counter::default();
         counter.look(Screen::Market(Trade::Sell), &locker);
         assert_eq!(counter.nothing(), Some(NOBODY));
-        counter.connect(true, &locker);
+        counter.connect(true, None, &locker);
         assert_eq!(counter.nothing(), Some(WAITS));
         let news = |came, market| News { came, market };
         counter.hear(news(None, Market::default()), &locker);
@@ -278,7 +326,6 @@ mod tests {
             erase: true,
             ..Typed::default()
         });
-        let mut locker = locker;
         assert_eq!(counter.choose(row, false, &mut locker), None);
         let Some(Wish::Offer { thing, price }) = counter.wished() else {
             panic!("nothing is offered: {}", counter.said());
@@ -324,7 +371,7 @@ mod tests {
             Some(Heard::Refusal),
             "without money"
         );
-        counter.connect(false, &locker);
+        counter.connect(false, None, &locker);
         assert_eq!(counter.nothing(), Some(NOBODY));
     }
 }
