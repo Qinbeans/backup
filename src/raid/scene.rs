@@ -1522,7 +1522,8 @@ impl Playing {
         if let Some(acting) = &mut self.acting {
             acting.command(&self.raid, self.me, &mut commands);
         }
-        let told = self.raid.step_all(&commands);
+        let mut told = self.raid.step_all(&commands);
+        self.stay_well(&mut told);
         self.note(&told);
         let (_, volume) = self.stage.settings().volumes();
         let (before, now) = (&self.before, self.raid.snapshot());

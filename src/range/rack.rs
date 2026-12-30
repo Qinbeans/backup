@@ -5,11 +5,12 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use backup_sim::character::Stats;
+use backup_sim::explosives::{GRENADES, Grenades};
 use backup_sim::player::{
     Begins, Hands, KINDS, Loaded, Loading, Loadout, Magazine, Magazines, Weapon,
 };
 use backup_sim::protocol::Change;
-use backup_sim::stash::Id;
+use backup_sim::stash::{Catalogue, Id, Stash};
 use beam::{Manager, Scene};
 
 use crate::content::kit::{Gun, Kit};
@@ -24,6 +25,15 @@ use crate::storage::stash::Locker;
 /// So many full magazines lie ready for each gun, and so many loose rounds.
 const SPARES: u32 = 3;
 const LOOSE: u16 = 60;
+/// And so many grenades of every kind.
+const THROWN: u8 = 9;
+/// These are there to be tried by whoever owns none of them.
+const LENT: [&str; 4] = [
+    "placeholder:mkgl",
+    "placeholder:mn40gl",
+    "placeholder:mn40gl_rail",
+    "placeholder:c11",
+];
 const TITLE_AT: (f32, f32) = (14.0, 34.0);
 const NAME_AT: (f32, f32) = (160.0, 34.0);
 
@@ -53,9 +63,11 @@ pub struct Rack {
 impl Rack {
     /// `copy` has to be one that is [kept nowhere](Locker::to_try).
     pub fn new(copy: Locker, stats: Stats) -> Result<Self> {
+        // Whatever comes in here is not written, even if somebody forgets that.
+        let mut copy = copy.to_try();
+        lend(&mut copy.stash, &copy.catalogue)?;
         let mut rack = Self {
-            // Whatever comes in here is not written, even if somebody forgets that.
-            copy: copy.to_try(),
+            copy,
             stats,
             drag: Drag::to_try(0),
             view: None,
@@ -97,7 +109,12 @@ impl Rack {
             ..magazine
         };
         let dials = self.copy.stash.get(id).map(|packed| packed.item.dials);
-        let loaded = Loaded::with(magazine).dialled(dials.unwrap_or_default(), &weapon);
+        // A drum or a single barrel is full to the last round.
+        let loaded = match weapon.has_drum() {
+            true => Loaded::left(&weapon, Some(magazine), Some(magazine.round)),
+            false => Loaded::with(magazine),
+        };
+        let loaded = loaded.dialled(dials.unwrap_or_default(), &weapon);
         Ok(Some(Armed {
             under: gun.under()?,
             gun,
@@ -121,14 +138,20 @@ impl Rack {
         Ok(Loadout {
             weapons: each.map(|armed| Some(armed.as_ref()?.weapon)),
             begins: each.map(|armed| {
-                let loaded = armed.as_ref().map(|armed| armed.loaded);
-                Begins::With(loaded.and_then(|loaded| loaded.magazine))
+                let Some(Armed { weapon, loaded, .. }) = armed else {
+                    return Begins::With(None);
+                };
+                match loaded.ready().filter(|_| weapon.has_drum()) {
+                    Some(round) => Begins::Ready(loaded.magazine, round),
+                    None => Begins::With(loaded.magazine),
+                }
             }),
             dials: each.map(|armed| armed.as_ref().map_or([0; 3], |armed| armed.loaded.dials())),
             magazines: Magazines::new(magazines),
             shells,
             stats: self.stats,
             grams: self.copy.grams(),
+            grenades: placeholders::grenades_of([THROWN; GRENADES])?,
             ..self.kit().rules()?
         })
     }
@@ -155,6 +178,13 @@ impl Rack {
                 }
             }
         }
+        // Whatever goes into a launcher under a gun lies there too.
+        for under in self.armed.iter().flatten().filter_map(|armed| armed.under) {
+            let fired = (0u8..)
+                .zip(&mut shells)
+                .filter(|(kind, _)| under.fires(*kind));
+            fired.for_each(|(_, count)| *count = LOOSE);
+        }
         (magazines, shells)
     }
 
@@ -175,6 +205,12 @@ impl Rack {
             inside: [0, 1].map(|place| hands.loaded(place)?.magazine),
             chambers: [0, 1].map(|place| hands.loaded(place)?.ready()),
         })
+    }
+
+    /// Lay new grenades there if any was thrown, and none is in the hand.
+    pub fn more_grenades(&self, grenades: &Grenades) -> Option<Change> {
+        let is_full = grenades.all() == [THROWN; GRENADES];
+        (!is_full && grenades.throwing().is_none()).then_some(Change::Grenades([THROWN; GRENADES]))
     }
 
     /// What is in the hands from now on, where that is something else than before.
@@ -291,8 +327,28 @@ impl Rack {
     }
 }
 
+/// Put what is lent below everything else in the stash.
+fn lend(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
+    for kind in LENT {
+        if stash.things().any(|(_, packed)| packed.item.kind == kind) {
+            continue;
+        }
+        let Some(id) = stash.add_below(&catalogue.new_item(kind), catalogue) else {
+            continue;
+        };
+        if placeholders::is_gun(kind) {
+            placeholders::fit_usual(stash, id, catalogue)?;
+        }
+    }
+    Ok(())
+}
+
 fn full(magazine: Magazine, round: u8) -> Magazine {
-    magazine.filled(std::iter::repeat_n(round, usize::from(magazine.holds)))
+    Magazine {
+        // Even if there is only room before the barrel.
+        round,
+        ..magazine.filled(std::iter::repeat_n(round, usize::from(magazine.holds)))
+    }
 }
 
 /// What a kind of round is called.
@@ -340,7 +396,6 @@ mod tests {
         let range = pack::Range::load().unwrap();
         let level = lane::level(&range.boards, &range.rails());
         let eye = level.spawn + Vec3::new(0.0, 1.62, 0.0);
-        let far = 300.0;
         let mut worst = (0.0, None);
         for kind in guns() {
             let mut rack = Rack::new(with_gun(kind), Stats::default()).unwrap();
@@ -351,9 +406,11 @@ mod tests {
                     speed: shot.speed,
                     slows: shot.slows,
                 };
+                // What bursts flies slowly, and is for the nearer ones.
+                let far: f32 = if shot.speed <= 250 { 100.0 } else { 300.0 };
                 // At the chest of somebody down there.
                 let up = (lane::GROUND + 1.3 - eye.y - flight.above_line(ZERO, far)) / far;
-                for away in 1..300u16 {
+                for away in 1..far as u16 {
                     let away = f32::from(away);
                     // One that strays goes further up.
                     let strays = away * 0.003;
@@ -361,7 +418,7 @@ mod tests {
                     let at = eye + Vec3::new(away, high, 0.0);
                     assert!(!level.block_at(at).is_solid(), "{kind}, {name}: {away}");
                 }
-                if up > worst.0 {
+                if far > 200.0 && up > worst.0 {
                     worst = (up, Some(rack.loadout().unwrap()));
                 }
             }
@@ -406,8 +463,9 @@ mod tests {
         let mut fired = 0;
         for step in 0..steps {
             let command = Command {
-                fire: step % 12 == 0,
-                reload: step % 240 > 230,
+                // Some take seconds for each round.
+                fire: step % 12 == 0 && step % 480 < 200,
+                reload: step % 480 > 230 && step % 480 < 240,
                 ..Command::default()
             };
             let told = raid.step_all(&commands(command));
@@ -436,7 +494,7 @@ mod tests {
                 let loadout = rack.loadout().unwrap();
                 let mut raid = Raid::new(test_room(1), 1, &loadout);
                 let armed = rack.armed[0].as_ref().unwrap();
-                let fired = shoot(&mut raid, &rack, 1500);
+                let fired = shoot(&mut raid, &rack, 1900);
                 let holds = u32::from(armed.weapon.magazine.holds);
                 if armed.weapon.is_whole {
                     assert!(fired > holds.min(20), "{kind} fires {name}: {fired}");
@@ -446,6 +504,48 @@ mod tests {
                 assert!(inside.is_none_or(|inside| inside.round == round), "{kind}");
             }
         }
+    }
+
+    /// They lie there for whoever owns none, and there are always as many as before.
+    #[test]
+    fn all_grenades_and_launchers_can_be_tried_without_end() {
+        let mut rack = Rack::new(with_gun("placeholder:mk4"), Stats::default()).unwrap();
+        for kind in LENT {
+            let own = rack
+                .copy
+                .stash
+                .things()
+                .map(|(_, packed)| &packed.item.kind);
+            assert_eq!(own.filter(|own| *own == kind).count(), 1, "{kind}");
+        }
+        let mut raid = Raid::new(test_room(1), 1, &rack.loadout().unwrap());
+        let well = raid.state().players[0u8];
+        let (mut thrown, mut kinds) = (0, std::collections::BTreeSet::new());
+        for step in 0..4000 {
+            let command = Command {
+                // The one before has gone off by then.
+                throw: step % 400 < 80,
+                choose: step % 400 == 140,
+                ..Command::default()
+            };
+            for told in raid.step_all(&commands(command)) {
+                if let Event::Thrown { kind, .. } = told.event {
+                    thrown += 1;
+                    kinds.insert(kind);
+                }
+            }
+            // As on the range, where they hurt nobody who tries them.
+            let mut now = raid.snapshot();
+            now.players[0u8].health = well.health;
+            now.players[0u8].injuries = well.injuries;
+            raid.show(&now);
+            if let Some(change) = rack.more_grenades(&raid.state().players[0u8].grenades) {
+                raid.change(0, &change);
+            }
+        }
+        assert_eq!(thrown, 10);
+        assert_eq!(kinds.len(), placeholders::grenades().count());
+        assert!(rack.close().unwrap().is_empty());
     }
 
     #[test]
