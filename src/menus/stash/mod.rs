@@ -20,6 +20,7 @@ mod swap;
 mod view;
 mod work;
 
+pub use blasts::SPLINTERS;
 pub use card::lines;
 pub use details::{Details, Number, Tone};
 pub use drag::Drag;

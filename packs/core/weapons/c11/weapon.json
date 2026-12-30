@@ -1,7 +1,7 @@
 {
   "id": "c11",
   "name": "C11",
-  "description": "It throws rounds as thick as a wrist, flat and far, three to a drum. Whoever carries it carries little else.",
+  "description": "Rounds as thick as a wrist, flat and far, three to a drum. Leaves little room for anything else.",
   "price": 9800,
   "tags": ["launcher", "gun"],
   "model": "c11.rig.json",

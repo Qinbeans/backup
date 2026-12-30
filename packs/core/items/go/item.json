@@ -1,7 +1,7 @@
 {
   "id": "go",
   "name": "GO",
-  "description": "Like the GN, it goes off where it hits something. Twice as heavy, and its splinters get a long way. Have a wall before you throw it.",
+  "description": "Like the GN, but twice as heavy, and its splinters get far. Have a wall before you throw.",
   "price": 390,
   "tags": [
     "grenade"

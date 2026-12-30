@@ -7,7 +7,7 @@ use crate::menus::pages::Pages;
 use crate::menus::radar::{Colors, Radar};
 use crate::menus::screens::{Screen, terminal};
 use crate::menus::shop::Counter;
-use crate::menus::stash::Details;
+use crate::menus::stash::{Details, SPLINTERS};
 use crate::menus::terminal::known::Known;
 use crate::menus::terminal::layout::{
     Area, FIRST, HEADER, HEADER_END, HEADER_LEFT as LEFT, SECOND,
@@ -25,15 +25,35 @@ const LINE: f32 = 12.0;
 const RIGHT: f32 = 298.0;
 /// The numbers, and where they are if there is a diagram beside them.
 const NUMBERS: Column = Column {
-    top: 104.0,
+    top: 101.0,
+    names: LEFT,
     values: 94.0,
     end: RIGHT,
 };
 const NARROW: Column = Column {
     top: 74.0,
+    names: LEFT,
     values: 82.0,
     end: 204.0,
 };
+/// Side by side, for more than so many of something that is compared with nothing.
+const HALVES: [Column; 2] = [
+    Column {
+        top: 104.0,
+        names: LEFT,
+        values: 96.0,
+        end: 172.0,
+    },
+    Column {
+        top: 104.0,
+        names: 176.0,
+        values: 249.0,
+        end: RIGHT,
+    },
+];
+const FEW: usize = 5;
+/// Between a name and its number, at least.
+const CLEAR: f32 = 3.0;
 /// How far they are apart, if there is room, and if there is not.
 const PITCH: (f32, f32) = (12.0, 7.5);
 const RADAR: Radar = Radar {
@@ -51,13 +71,16 @@ const HOSTS: f32 = 7.0;
 #[derive(Clone, Copy)]
 struct Column {
     top: f32,
+    names: f32,
     values: f32,
     end: f32,
 }
 
 /// Where everything is, for so much of it.
 struct Places {
-    column: Column,
+    columns: Vec<Column>,
+    /// So many rows are in the first of those.
+    first: usize,
     pitch: f32,
     /// The names of what it goes on, each with its place.
     hosts: Vec<(&'static str, Host, (f32, f32))>,
@@ -70,7 +93,16 @@ struct Places {
 impl Places {
     fn new(details: &Details, compared: &Compared) -> Self {
         let has_diagram = details.shape.is_some();
-        let column = if has_diagram { NARROW } else { NUMBERS };
+        let columns = match has_diagram {
+            true => vec![NARROW],
+            false if in_halves(&compared.rows) => HALVES.to_vec(),
+            false => vec![NUMBERS],
+        };
+        let top = columns[0].top;
+        let first = match columns.len() {
+            1 => compared.rows.len(),
+            _ => in_first(&compared.rows),
+        };
         let about = lines(&details.about, RIGHT - LEFT);
         let mut hosts = Vec::new();
         let start = LEFT + width(FITS) + HOSTS;
@@ -84,17 +116,18 @@ impl Places {
         }
         let high = if hosts.is_empty() { 0.0 } else { y + LINE };
         let high = high + about.len() as f32 * ABOUT;
-        let rows = compared.rows.len().max(1) as f32;
-        let room = FOOT - high - APART - column.top;
+        let rows = first.max(compared.rows.len() - first).max(1) as f32;
+        let room = FOOT - high - APART - top;
         let pitch = (room / rows).floor().clamp(PITCH.1, PITCH.0);
         // Below the numbers and below the diagram.
-        let mut below = column.top + rows * pitch + APART;
+        let mut below = top + rows * pitch + APART;
         if has_diagram {
             below = below.max(RADAR.middle.1 + RADAR.radius + 17.0);
         }
         let about_top = below + high - about.len() as f32 * ABOUT;
         Self {
-            column,
+            columns,
+            first,
             pitch,
             hosts,
             about,
@@ -103,10 +136,37 @@ impl Places {
         }
     }
 
+    /// The column of a row, and how far down that is.
+    fn row(&self, i: usize) -> (Column, f32) {
+        let (column, down) = match i < self.first {
+            true => (self.columns[0], i),
+            false => (self.columns[self.columns.len() - 1], i - self.first),
+        };
+        (column, column.top + down as f32 * self.pitch)
+    }
+
     #[cfg(test)]
     fn end(&self) -> f32 {
         self.about_top + self.about.len() as f32 * ABOUT
     }
+}
+
+/// How many go into the first half: all before the splinters, which stay together, or one half.
+fn in_first(rows: &[Row]) -> usize {
+    let splinters = rows.iter().position(|row| row.what == SPLINTERS);
+    splinters.unwrap_or(rows.len().div_ceil(HALVES.len()))
+}
+
+/// Whether there are many, and there is room for each in half of the glass.
+fn in_halves(rows: &[Row]) -> bool {
+    let first = in_first(rows);
+    let fits = |(i, row): (usize, &Row)| {
+        let half = HALVES[usize::from(i >= first)];
+        row.other.is_none()
+            && half.names + width(row.what) + CLEAR <= half.values
+            && half.values + width(&row.value) <= half.end
+    };
+    rows.len() > FEW && rows.iter().enumerate().all(fits)
 }
 
 const FITS: &str = "Fits";
@@ -245,10 +305,12 @@ fn beside(pen: &mut Pen, beside: &Beside) {
 }
 
 fn numbers(pen: &mut Pen, places: &Places, rows: &[Row]) {
-    let Column { top, values, end } = places.column;
     for (i, row) in rows.iter().enumerate() {
-        let y = top + i as f32 * places.pitch;
-        pen.write(row.what, LEFT, y, FAINT);
+        let (column, y) = places.row(i);
+        let Column {
+            names, values, end, ..
+        } = column;
+        pen.write(row.what, names, y, FAINT);
         pen.write(&row.value, values, y, of_number(row.tone));
         let Some(other) = &row.other else { continue };
         let other = other_beside(&row.value, other, end - values);
@@ -342,12 +404,18 @@ mod tests {
         let compared = Compared::new(offer, details, None, locker).unwrap();
         let places = Places::new(details, &compared);
         assert!(places.end() <= FOOT, "{kind}: {}", places.end());
-        let Column { values, end, .. } = places.column;
-        for row in &compared.rows {
-            assert!(LEFT + width(row.what) < values, "{kind}: {row:?}");
+        assert!(places.pitch >= ABOUT, "{kind}: {}", places.pitch);
+        for (i, row) in compared.rows.iter().enumerate() {
+            let (column, y) = places.row(i);
+            let Column {
+                names, values, end, ..
+            } = column;
+            assert!(y < places.below, "{kind}: {row:?}");
+            assert!(names + width(row.what) + CLEAR <= values, "{kind}: {row:?}");
             let other = row.other.as_deref().unwrap_or_default();
             let other = other_beside(&row.value, other, end - values);
-            let both = width(&row.value) + width(other) + 4.0;
+            let apart = if other.is_empty() { 0.0 } else { CLEAR };
+            let both = width(&row.value) + apart + width(other);
             assert!(both <= end - values, "{kind}: {row:?}");
         }
         if let Beside::Words(words, _) = &compared.beside {

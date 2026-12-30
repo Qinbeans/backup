@@ -2,7 +2,7 @@
   "_": "A drum: tube.holds is what is in there beside the round before the barrel, so that these are six. A pump of 0 ms says that nothing has to be worked by hand.",
   "id": "mkgl",
   "name": "MkGL",
-  "description": "Six rounds in a drum as wide as a plate. It thumps, and somewhere else it bangs. Each one is put in by hand.",
+  "description": "Six rounds in a drum as wide as a plate. Each is put in by hand, and each is worth it.",
   "price": 5200,
   "tags": ["launcher", "gun"],
   "model": "mkgl.rig.json",
