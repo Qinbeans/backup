@@ -316,6 +316,34 @@ mod tests {
         assert_eq!(modes, [Mode::Semi, Mode::Auto, Mode::Semi, Mode::Auto]);
     }
 
+    /// It has no room for more than the one in its barrel. Rounds went into it one after the other, and
+    /// were gone.
+    #[test]
+    fn a_launcher_without_a_tube_takes_one_round_and_keeps_it() {
+        let pack = crate::loot::tests::pack("mn40gl", &["40mm_he", "40mm_he"]);
+        let loose = |pack: &Locker| -> u16 {
+            let things = pack.stash.things().map(|(_, packed)| &packed.item);
+            let things = things.filter(|item| item.kind == "placeholder:40mm_he");
+            things.map(|item| item.count.max(1)).sum()
+        };
+        let before = loose(&pack);
+        let mut raid = raid(&pack);
+        assert!(!raid.state().players[0].hands.loaded(0).unwrap().chambered);
+        let reload = Command {
+            reload: true,
+            ..Command::default()
+        };
+        for _ in 0..3 {
+            press(&mut raid, reload);
+            assert!(raid.state().players[0].hands.loaded(0).unwrap().chambered);
+        }
+        let pack = home(Carrier::new(pack, Looks::default()), &raid);
+        let gun = pack.stash.get(pack.worn(Slot::FirstWeapon).unwrap());
+        let ready = gun.unwrap().item.chamber.as_deref();
+        assert_eq!(ready, Some("placeholder:40mm_he"));
+        assert_eq!(loose(&pack), before - 1);
+    }
+
     #[test]
     fn a_stock_stays_as_it_was_folded_in_the_hands_or_in_the_inventory() {
         let pack = with_an_smg();

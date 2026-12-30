@@ -405,6 +405,13 @@ The real standard has no level I and no III+: the first is ours, the second what
 | Soft vest | body | IIA | 8 | | Bandits, raiders |
 | Vest | body | II | 12 | | Bandits |
 | Heavy suit | body | III | 45 | | The heavy raider |
+| Breaker plate | body | III+ | 40 | | The Breaker, and nobody sells it |
+| Gunner coat | body, and by its plates | IIIA | 26 | | The Gunner, with plates of level IV and III+ |
+| Gunner helmet | head | III+ | 16 | | The Gunner |
+| Steel apron | body | IV | 34 | | Rick. It weighs 12 kg |
+| Fur hat | nothing | | | | Rick |
+| Leather apron | body, and by its plates | II | 22 | | The Engineer, with two of level IV |
+| Welding mask | head | III | 10 | | The Engineer |
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
 | Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | The elite raider, with two of level IV |
@@ -747,7 +754,9 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   that goes through armour, Rick the launcher and its rounds,
   and Raw Tank his guards' guns, plates and helmets.
 
-- **What they fight with is what one finds on them** (asked for): the gun in a boss's hands is one from the pack, with everything that is on it.
+- **What they fight with and what they wear is what one finds on them** (asked for): the gun in a boss's hands is one from the pack, with
+  everything that is on it, and so is the vest, the coat, the apron, the helmet, the mask or the hat, cut to the size of a player. Their plates
+  are in it and do not lie there loose.
 
 **Friendly fire** (decided): shots and flames hurt whoever is in the way.
 

@@ -1228,6 +1228,83 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:breaker_plate",
+        name: "Breaker plate",
+        short: "BrPl",
+        grams: 9_500,
+        color: [108, 110, 108],
+        model: Some("items/breaker_plate"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:gunner_coat",
+        name: "Gunner coat",
+        short: "Coat",
+        grams: 7_500,
+        color: [82, 88, 64],
+        model: Some("items/gunner_coat"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:gunner_helmet",
+        name: "Gunner helmet",
+        short: "Pot",
+        grams: 3_900,
+        color: [92, 98, 84],
+        model: Some("items/gunner_helmet"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:steel_apron",
+        name: "Steel apron",
+        short: "Aprn",
+        grams: 12_000,
+        color: [88, 96, 100],
+        model: Some("items/steel_apron"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:fur_hat",
+        name: "Fur hat",
+        short: "Fur",
+        grams: 450,
+        color: [62, 50, 40],
+        model: Some("items/fur_hat"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:leather_apron",
+        name: "Leather apron",
+        short: "Lthr",
+        grams: 5_200,
+        color: [112, 76, 48],
+        model: Some("items/leather_apron"),
+        size: Size::new(3, 3),
+        worn: Some(Worn::Vest),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:welding_mask",
+        name: "Welding mask",
+        short: "Mask",
+        grams: 1_600,
+        color: [92, 96, 98],
+        model: Some("items/welding_mask"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Helmet),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:g9_magazine_hollow_point",
         name: "G9 magazine, hollow point",
         short: "HP",

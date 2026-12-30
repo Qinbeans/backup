@@ -19,8 +19,8 @@
     "loot": 100
   },
   "inventory": [
-    {"item": "core:level_iv_plate", "loot": 100},
-    {"item": "core:level_iii_plus_plate", "loot": 100},
+    {"item": "core:gunner_coat", "part": "coat", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iii_plus_plate"}, "loot": 100},
+    {"item": "core:gunner_helmet", "part": "helmet", "loot": 100},
     {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
     {"item": "core:medkit", "loot": 100},

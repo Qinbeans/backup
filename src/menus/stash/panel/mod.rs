@@ -353,6 +353,22 @@ enum Kind {
     Gun,
 }
 
+/// Where the names of the axes begin: beside the diagram, but never out of the column.
+fn names(radar: Radar, axes: &[&str], area: Area) -> Vec<(f32, f32)> {
+    let places = axes.iter().zip(radar.names(axes.len(), 5.0));
+    let places = places.map(|(name, (at, middle))| {
+        let wide = small::width(name);
+        let x = match at - radar.middle.0 {
+            ..-5.0 => at - wide,
+            5.0.. => at,
+            _ => at - wide / 2.0,
+        };
+        let (first, last) = (area.x + INSET, area.x + area.wide - INSET - wide);
+        (x.min(last).max(first), middle - 3.0)
+    });
+    places.collect()
+}
+
 fn write(on: &mut Sketch, sheet: &Sheet, area: Area, kind: Kind) {
     let (x, room) = (area.x + INSET, area.wide - 2.0 * INSET);
     let name = small::lines(&sheet.name, room).into_iter();
@@ -423,14 +439,8 @@ fn write(on: &mut Sketch, sheet: &Sheet, area: Area, kind: Kind) {
             // Only where they differ both are seen.
             radar.outline(on, &shape.shares, COLORS.edge);
         }
-        for (name, (at, middle)) in shape.axes.iter().zip(radar.names(shape.axes.len(), 5.0)) {
-            let wide = small::width(name);
-            let x = match at - radar.middle.0 {
-                ..-5.0 => at - wide,
-                5.0.. => at,
-                _ => at - wide / 2.0,
-            };
-            small::write(on, (x, middle - 3.0), name, FAINT);
+        for (name, at) in shape.axes.iter().zip(names(radar, shape.axes, area)) {
+            small::write(on, at, name, FAINT);
         }
         y += DIAGRAM + GAP;
     }

@@ -1,0 +1,9 @@
+{
+  "id": "gunner_helmet",
+  "name": "Gunner helmet",
+  "description": "Old steel that took more hits than anybody counted.",
+  "price": 2400,
+  "tags": ["armour"],
+  "model": "gunner_helmet.vox",
+  "armour": {"limb": "head", "level": "III+", "lasts": 16}
+}

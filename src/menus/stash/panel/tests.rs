@@ -179,3 +179,40 @@ fn what_it_says_is_worked_out_beside_the_game() {
     asking.ask(&locker, key(), false).unwrap();
     assert!(asking.now.is_none(), "it is known");
 }
+
+/// Those of a vest and of a gun, in every column that there is.
+#[test]
+fn the_names_around_a_diagram_stay_in_their_column() {
+    let locker = one_of_each();
+    let gun = locker.worn(backup_sim::stash::Slot::FirstWeapon).unwrap();
+    let mut seen = 0;
+    for width in [320.0, 427.0] {
+        let parts = Parts::new(gun, width);
+        for area in [parts.right(), super::area(width)] {
+            let inside = area.wide - 2.0 * INSET;
+            for (id, _) in locker.stash.things() {
+                let sheet = Sheet::of(&locker, Subject::Thing(id), None, false, inside);
+                let Some(shape) = sheet.unwrap().unwrap().shape else {
+                    continue;
+                };
+                let radius = if area.wide < NARROW {
+                    SMALL_RADIUS
+                } else {
+                    RADIUS
+                };
+                let middle = ((area.x + area.wide / 2.0).round(), 60.0);
+                let all = names(Radar { middle, radius }, shape.axes, area);
+                for (name, (x, _)) in shape.axes.iter().zip(all) {
+                    let end = x + small::width(name);
+                    assert!(x >= area.x + INSET, "{name} begins at {x} of {area:?}");
+                    assert!(
+                        end <= area.x + area.wide,
+                        "{name} ends at {end} of {area:?}"
+                    );
+                    seen += 1;
+                }
+            }
+        }
+    }
+    assert!(seen > 100, "{seen}");
+}

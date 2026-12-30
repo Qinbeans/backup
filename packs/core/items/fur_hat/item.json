@@ -1,0 +1,8 @@
+{
+  "id": "fur_hat",
+  "name": "Fur hat",
+  "description": "Warm, with flaps for the ears. It stops snow.",
+  "price": 900,
+  "tags": ["armour"],
+  "model": "fur_hat.vox"
+}

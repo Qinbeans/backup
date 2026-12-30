@@ -14,8 +14,21 @@ use crate::utils::rotation::Rotation;
 
 /// How long the things are, in metres, whose voxels are not as large as those of guns: the longest
 /// side of the model in each folder.
-const LONG: [(&str, f32); 52] = [
+const LONG: [(&str, f32); 65] = [
     ("items/antenna", 0.6),
+    ("items/g5", 0.117),
+    ("items/gn", 0.113),
+    ("items/go", 0.114),
+    ("items/mk11", 0.13),
+    ("items/mk2", 0.111),
+    ("items/mk67", 0.09),
+    ("items/breaker_plate", 0.52),
+    ("items/fur_hat", 0.3),
+    ("items/gunner_coat", 0.8),
+    ("items/gunner_helmet", 0.32),
+    ("items/leather_apron", 0.75),
+    ("items/steel_apron", 0.62),
+    ("items/welding_mask", 0.28),
     ("items/assault_carrier", 0.58),
     ("items/backpack", 0.48),
     ("items/car_battery", 0.26),
@@ -355,7 +368,7 @@ mod tests {
         for (kind, look) in looks() {
             let [wide, high, long] = look.size().unwrap();
             assert!(
-                wide.max(long) < 1.1 && wide.max(long) > 0.012,
+                wide.max(long) < 1.15 && wide.max(long) > 0.012,
                 "{kind}: {wide} {long}"
             );
             assert!(

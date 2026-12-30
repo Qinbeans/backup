@@ -1,0 +1,9 @@
+{
+  "id": "breaker_plate",
+  "name": "Breaker plate",
+  "description": "Three pieces of steel, bent by hand and full of dents. None of them went through.",
+  "price": 3200,
+  "tags": ["armour"],
+  "model": "breaker_plate.vox",
+  "armour": {"limb": "torso", "level": "III+", "lasts": 40}
+}

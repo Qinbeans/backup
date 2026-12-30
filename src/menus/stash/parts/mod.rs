@@ -20,6 +20,7 @@ use super::inspect::voxel;
 use super::layout::{self, Area};
 use super::pictures::Shown;
 use crate::content::models::Whose;
+use crate::content::placeholders;
 use crate::logging::events;
 use crate::loot::Deed;
 use crate::menus::input::Input;
@@ -28,6 +29,9 @@ use crate::storage::stash::Locker;
 
 /// From the right, straight, so that the places are where one looks for them.
 const FIRST: (f32, f32) = (-90.0, -6.0);
+/// What is worn is seen at an angle: straight from the front, a vest looks flat, and what goes into
+/// its front and its back is at the same point.
+const WORN: (f32, f32) = (-124.0, -14.0);
 /// Of the title, with the cross at its end.
 const TITLE: f32 = 12.0;
 const HIGH: f32 = 181.0;
@@ -122,6 +126,8 @@ pub struct Parts {
     beside: Option<(Subject, f32)>,
     width: f32,
     turning: Turning,
+    /// From where it is seen first.
+    first: (f32, f32),
     /// The places that are there now, from the back of the gun to its front.
     places: Vec<list::Spot>,
     /// What each voxel of the gun belongs to.
@@ -238,6 +244,7 @@ impl Parts {
             beside: None,
             width,
             turning: Turning::from_afar(FIRST, closeness(shape, width)),
+            first: FIRST,
             places: Vec::new(),
             whose: None,
             hidden: BTreeSet::new(),
@@ -262,6 +269,11 @@ impl Parts {
         };
         if self.known.as_ref().is_some_and(is_known) {
             return;
+        }
+        let kind = locker.stash.get(self.gun).map(|packed| &packed.item.kind);
+        if self.known.is_none() && kind.is_some_and(|kind| !placeholders::is_gun(kind)) {
+            self.first = WORN;
+            self.turning = Turning::from_afar(WORN, closeness(self.shape, self.width));
         }
         // It stays the same as long as only something else is chosen.
         let is_same = self
@@ -493,7 +505,7 @@ impl Parts {
         self.hidden.clear();
         let there = self.places.iter().filter(|spot| spot.part.is_some());
         let there: Vec<u8> = there.map(|spot| spot.at).collect();
-        let side = Turning::from_afar(FIRST, closeness(self.shape, self.width));
+        let side = Turning::from_afar(self.first, closeness(self.shape, self.width));
         let room = self.room();
         let all = points(room, STEP);
         let all = all.filter_map(|point| Some((point, self.seen(room, &side, point).flatten()?)));
@@ -524,7 +536,7 @@ impl Parts {
     }
 
     fn marks_in(&self, room: Area, turning: &Turning) -> Vec<(u8, (f32, f32))> {
-        let side = turning.seen_from(FIRST);
+        let side = turning.seen_from(self.first);
         let mut before: Vec<(f32, f32)> = Vec::new();
         let is_marked = |spot: &&list::Spot| spot.part.is_none() || self.hidden.contains(&spot.at);
         let marks = self.places.iter().filter(is_marked).map(|spot| {
