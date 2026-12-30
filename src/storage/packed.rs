@@ -189,7 +189,7 @@ fn an_older_game_never_gets_at_what_is_in_bags() {
     // The same from here on: nothing is read, moved or written that a later game has saved.
     let path = folder.join(crate::storage::stash::FILE);
     let later = fs::read_to_string(&path).unwrap();
-    let later = later.replacen("\"version\": 4", "\"version\": 5", 1);
+    let later = later.replacen("\"version\": 5", "\"version\": 6", 1);
     fs::write(&path, &later).unwrap();
     assert!(Locker::of(&folder).is_err() && Locker::kept(&folder).is_none());
     assert_eq!(fs::read_to_string(&path).unwrap(), later);

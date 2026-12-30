@@ -85,7 +85,9 @@ impl View {
     const MOST: usize = {
         let (stash, pack) = (placeholders::STASH_SIZE, layout::LARGEST_PACK);
         let places = Slot::ALL.len();
-        let carried = Self::boxes(pack) + Self::boxes(layout::LARGEST_POCKETS);
+        let carried = Self::boxes(pack)
+            + Self::boxes(layout::LARGEST_POCKETS)
+            + Self::boxes(layout::LARGEST_BOX);
         Self::boxes(stash) + carried + 2 * places * 2 + 3
     };
     /// Two digits on every tile that there is with what is around them, and two for how much of it is gone.
@@ -93,9 +95,11 @@ impl View {
         const fn tiles(size: Size) -> usize {
             size.wide as usize * size.high as usize
         }
-        let carried = tiles(layout::LARGEST_PACK) + tiles(layout::LARGEST_POCKETS);
+        let carried = tiles(layout::LARGEST_PACK)
+            + tiles(layout::LARGEST_POCKETS)
+            + tiles(layout::LARGEST_BOX);
         let places = Slot::ALL.len();
-        let names = "pockets".len() * letters::MOST;
+        let names = ("pockets".len() + "box".len()) * letters::MOST;
         (4 * digits::MOST + 2) * (tiles(placeholders::STASH_SIZE) + carried + places) + names
     };
     /// The same for the window of a bag.
@@ -287,9 +291,11 @@ impl View {
             self.draw(area, EMPTY, name, WORDS);
         }
         let mut words = Vec::new();
-        let pockets = locker.stash.room(Grid::Vest, &locker.catalogue);
-        if pockets.high > 0 {
-            let (x, y) = layout::grid(Grid::Vest);
+        for (grid, name) in [(Grid::Vest, "Pockets"), (Grid::Container, "Box")] {
+            if locker.stash.room(grid, &locker.catalogue).high == 0 {
+                continue;
+            }
+            let (x, y) = layout::grid(grid);
             let area = Area {
                 x,
                 y,
@@ -297,7 +303,7 @@ impl View {
                 high: 0.0,
             };
             let at = layout::name_over(area);
-            letters::write(&mut self.tiles.numbers, at, "Pockets", SELECTED);
+            letters::write(&mut self.tiles.numbers, at, name, SELECTED);
         }
         let said = said(locker, drag, pointer);
         words.extend(said.map(|(words, color)| Words {
@@ -513,6 +519,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             Refusal::Outside => "It would stick out".into(),
             Refusal::WrongSlot => "It is not worn there".into(),
             Refusal::NotEmpty => "Only an empty bag goes into another".into(),
+            Refusal::NotSecured => "Only small things go into a box".into(),
             Refusal::Closed => "It has not been searched yet".into(),
             Refusal::NoRoom if target == Target::Across => "There is no room for it".into(),
             Refusal::NoRoom => "No room for what comes off".into(),

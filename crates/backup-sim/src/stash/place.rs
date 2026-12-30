@@ -9,13 +9,17 @@ pub enum Grid {
     Backpack,
     /// In the pockets of the vest that is worn, if it has any.
     Vest,
+    /// In the secured container that is worn, where nothing is ever lost.
+    Container,
     /// In the bag or vest with this number, while it lies in front of one and is not worn.
     Inside(Id),
 }
 
 impl Grid {
-    /// What goes along with its owner.
+    /// Where things are at hand in a raid. What is in a secured container is not.
     pub const CARRIED: [Self; 2] = [Self::Backpack, Self::Vest];
+    /// Those that have their room from something worn.
+    pub const WORN: [Self; 3] = [Self::Backpack, Self::Vest, Self::Container];
 
     /// The place of what gives it its room, if it is worn.
     pub fn given_by(self) -> Option<Slot> {
@@ -23,6 +27,7 @@ impl Grid {
             Self::Stash | Self::Inside(_) => None,
             Self::Backpack => Some(Slot::Backpack),
             Self::Vest => Some(Slot::Vest),
+            Self::Container => Some(Slot::Container),
         }
     }
 }

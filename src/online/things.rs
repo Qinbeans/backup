@@ -99,6 +99,11 @@ pub enum At {
         y: u8,
         turned: bool,
     },
+    Container {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
     /// By its number in `Slot::ALL`.
     Worn {
         slot: u8,
@@ -119,6 +124,7 @@ impl At {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Container => Self::Container { x, y, turned },
                 Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
@@ -139,9 +145,15 @@ impl At {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Container { x, y, turned } => tiles(Grid::Container, x, y, turned),
             Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(usize::from(slot)).copied().map(Place::Worn),
         }
+    }
+
+    /// Whether it is never lost, whatever happens to its owner in a raid.
+    pub fn is_kept(self) -> bool {
+        self.place().is_some_and(Place::is_kept)
     }
 
     /// Whether it goes into a raid with its owner.

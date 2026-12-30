@@ -52,6 +52,7 @@ impl Stash {
             Grid::Stash => vec![Grid::Stash, Grid::Backpack, Grid::Vest],
             Grid::Backpack => vec![Grid::Backpack, Grid::Vest, Grid::Stash],
             Grid::Vest => vec![Grid::Vest, Grid::Backpack, Grid::Stash],
+            Grid::Container => vec![first, Grid::Backpack, Grid::Vest, Grid::Stash],
             Grid::Inside(_) => vec![first, Grid::Stash, Grid::Backpack, Grid::Vest],
         };
         let near = Some(near).filter(|near| matches!(near, Place::Tiles { .. }));

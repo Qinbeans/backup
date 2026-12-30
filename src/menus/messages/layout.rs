@@ -219,6 +219,7 @@ mod tests {
             for (grid, size) in [
                 (Grid::Backpack, stash::LARGEST_PACK),
                 (Grid::Vest, stash::LARGEST_POCKETS),
+                (Grid::Container, stash::LARGEST_BOX),
             ] {
                 let (x, y) = stash::grid(grid);
                 let area = Area {

@@ -24,6 +24,8 @@
     {"item": "core:5_45x39", "loot": 20, "count": [10, 30]},
     {"item": "core:bandage", "loot": 35},
     {"item": "core:medkit", "loot": 12},
+    {"item": "core:lockbox", "loot": 3},
+    {"item": "core:strongbox", "loot": 1},
     {"item": "core:moor_range_card", "loot": 5, "on": "core:moor"}
   ]
 }

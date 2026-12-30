@@ -20,6 +20,8 @@ pub enum Refusal {
     NotEmpty,
     /// Nobody has looked through that bag yet.
     Closed,
+    /// Only small things go into a secured container.
+    NotSecured,
     /// It is not made for that.
     DoesNotFit,
     /// There is no room for what it takes the place of.
@@ -373,6 +375,12 @@ impl Stash {
             }
             self.suits_with(item, itself, place, &[], catalogue)?;
         }
+        if let Place::Tiles { grid, .. } = place
+            && self.is_secured(grid, catalogue)
+            && !catalogue.can_be_secured(item)
+        {
+            return Err(Refusal::NotSecured);
+        }
         let size = self.size_as(item, itself, catalogue);
         let area = Area::of(size.ok_or(Refusal::Unknown)?, place);
         if let (Some(area), Place::Tiles { grid, .. }) = (area, place) {
@@ -532,6 +540,15 @@ pub(super) mod tests {
                     price: 160,
                     ..loose("tracer").1
                 },
+            ),
+            (
+                "box".into(),
+                kind(
+                    Size::new(2, 2),
+                    Some(Worn::Container),
+                    Some(Size::new(2, 2)),
+                    None,
+                ),
             ),
             (
                 "bag".into(),

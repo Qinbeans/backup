@@ -157,7 +157,29 @@ def bag(color, size, pocket, roll=None, sides=False, sling=False, lid=False):
     return cells
 
 
+def box(color, size, deep, lock, bands=False):
+    """A secured container: its lid is above the seam, with a lock in the middle, and hinges or bands of steel."""
+    wide, high = size
+    cells = np.zeros((deep + 1, wide, high), int)
+    shades, seam = cloth(*color), ink(*(max(c - 40, 6) for c in color))
+    lid = high * 2 // 3
+    for x, y, z in np.ndindex(*cells.shape):
+        side, corner = abs(y + 0.5 - wide / 2), min(y, wide - 1 - y) + min(z, high - 1 - z) + min(x, deep - 1 - x)
+        band = bands and (abs(side - wide / 3) < 1.6 or z in (1, high - 2))
+        front = x == deep
+        if not front and corner >= 1:
+            cells[x, y, z] = seam if z == lid else pick(STEEL) if band else pick(shades)
+        elif front and side < lock and abs(z - lid) < lock + 1:
+            cells[x, y, z] = DARK if side < 1 and lid - 2 < z <= lid else pick(STEEL)
+        elif front and band and bands and side < wide / 2 - 1:
+            cells[x, y, z] = pick(STEEL)
+    return cells
+
+
 THINGS = {
+    "tin": box((150, 52, 44), (12, 20), 6, 1),
+    "lockbox": box((70, 92, 120), (26, 24), 12, 3),
+    "strongbox": box((92, 98, 92), (38, 26), 18, 4, bands=True),
     "level_ii_insert": plate((92, 104, 128), 1, 2),
     "level_iiia_insert": plate((66, 74, 96), 2, 3),
     "level_iii_plate": plate((104, 100, 82), 3, 4),

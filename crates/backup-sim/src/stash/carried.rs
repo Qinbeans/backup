@@ -6,9 +6,14 @@ impl Place {
     pub fn goes_along(self) -> bool {
         match self {
             Self::Worn(_) => true,
-            Self::Tiles { grid, .. } => matches!(grid, Grid::Backpack | Grid::Vest),
+            Self::Tiles { grid, .. } => Grid::WORN.contains(&grid),
             Self::Fitted { .. } => false,
         }
+    }
+
+    /// Whether what lies there can be loaded and used up in a raid: in the backpack or a pocket.
+    pub fn is_at_hand(self) -> bool {
+        matches!(self, Self::Tiles { grid, .. } if Grid::CARRIED.contains(&grid))
     }
 }
 

@@ -366,15 +366,16 @@ impl Store {
         Ok(all)
     }
 
-    /// They are out of the raid. Returns what they have to take home, once, and nothing for whoever
-    /// did not get out.
+    /// They are out of the raid. Returns what they have to take home, once. For whoever did not get
+    /// out that is what is secured.
     pub fn leave(&mut self, who: u8, rules: &mut impl Rules) -> Result<Option<Locker>> {
         self.look_after(rules)?;
         self.close(who, rules)?;
         let answers = self.tell(rules)?;
         self.answers.extend(answers);
         if self.carrier(who).is_some_and(|one| one.is_dead) {
-            return Ok(None);
+            let carrier = self.carriers[usize::from(who)].as_mut();
+            return Ok(carrier.map(|carrier| carrier.pack.clone()));
         }
         let member = rules.raid().state().players.get(who);
         let member = member.filter(|member| member.out == Some(Out::Escaped));
@@ -389,7 +390,7 @@ impl Store {
     }
 
     /// Those who are dead leave what they had, those who are gone have nothing open, and those who
-    /// gave up have nothing.
+    /// gave up have only what is secured.
     fn look_after(&mut self, rules: &mut impl Rules) -> Result<()> {
         for who in self.all() {
             let is_dead = self.carrier(who).is_none_or(|one| one.is_dead);
@@ -402,7 +403,11 @@ impl Store {
             };
             match member.out {
                 Some(Out::Escaped) => {}
-                Some(Out::GaveUp) => self.carriers[usize::from(who)] = None,
+                Some(Out::GaveUp) => {
+                    if let Some(carrier) = self.carriers[usize::from(who)].as_mut() {
+                        carrier.lose();
+                    }
+                }
                 None => self.dies(who, member)?,
             }
         }

@@ -50,8 +50,10 @@ const FIRST_MONEY: u32 = 500;
 /// Raised when old files need more than their fields to be understood. Since [`in_parts_since`], what
 /// a gun comes with can be taken off, so that it is only missing if it is not in the file. Since
 /// [`scopes::IN_TWO_PARTS`], a scope needs a mount, and since [`fitting::LIKE_REAL_ONES`] parts only
-/// go where the real ones do.
-const VERSION: u32 = fitting::LIKE_REAL_ONES;
+/// go where the real ones do. Since [`SECURED`], things can be in a secured container: an older game
+/// has to refuse such a file, or it would take it for a broken one.
+const VERSION: u32 = SECURED;
+const SECURED: u32 = fitting::LIKE_REAL_ONES + 1;
 
 pub const FILE: &str = "stash2.json";
 /// What it was called up to 0.6.2.
@@ -172,6 +174,11 @@ enum SavedPlace {
         y: u8,
         turned: bool,
     },
+    Container {
+        x: u8,
+        y: u8,
+        turned: bool,
+    },
     Worn {
         slot: usize,
     },
@@ -191,6 +198,7 @@ impl SavedPlace {
                 Grid::Stash => Self::Stash { x, y, turned },
                 Grid::Backpack => Self::Backpack { x, y, turned },
                 Grid::Vest => Self::Vest { x, y, turned },
+                Grid::Container => Self::Container { x, y, turned },
                 Grid::Inside(_) => Self::Bag { x, y, turned },
             },
             Place::Worn(slot) => Self::Worn {
@@ -207,6 +215,7 @@ impl SavedPlace {
             Self::Stash { x, y, turned } => tiles(Grid::Stash, x, y, turned),
             Self::Backpack { x, y, turned } => tiles(Grid::Backpack, x, y, turned),
             Self::Vest { x, y, turned } => tiles(Grid::Vest, x, y, turned),
+            Self::Container { x, y, turned } => tiles(Grid::Container, x, y, turned),
             Self::Bag { x, y, turned } => tiles(Grid::Inside(bag?), x, y, turned),
             Self::Worn { slot } => Slot::ALL.get(slot).copied().map(Place::Worn),
         }
@@ -314,7 +323,11 @@ impl Locker {
     pub fn with_a_pistol() -> Result<Self> {
         let mut locker = Self::unsaved()?;
         // What is in the pockets before what they are on.
-        for wanted in ["placeholder:g9_magazine", "placeholder:small_vest"] {
+        for wanted in [
+            "placeholder:g9_magazine",
+            "placeholder:small_vest",
+            "placeholder:tin",
+        ] {
             let is_it =
                 |p: &Packed| p.item.kind == wanted && !matches!(p.place, Place::Fitted { .. });
             let id = locker
@@ -559,7 +572,7 @@ impl Locker {
     pub fn stock(&self) -> Result<Stock> {
         let mut stock = Stock::default();
         for (id, Packed { item, place }) in self.stash.things() {
-            if !matches!(place, Place::Tiles { .. }) || !place.goes_along() {
+            if !place.is_at_hand() {
                 continue;
             }
             match placeholders::loads(&item.kind) {
@@ -663,10 +676,13 @@ impl Locker {
         }
     }
 
-    /// What is left of what was taken along by whoever does not come back: nothing.
+    /// What is left of what was taken along by whoever does not come back: the secured container
+    /// and what is in it.
     pub fn lost(&self) -> Self {
+        let kept = self.stash.clone().take_kept();
+        let room = self.stash.room(Grid::Stash, &self.catalogue);
         Self {
-            stash: Stash::new(self.stash.room(Grid::Stash, &self.catalogue)),
+            stash: Stash::restored(room, kept, self.stash.next()),
             unknown: BTreeSet::new(),
             ..self.clone()
         }
@@ -1241,6 +1257,10 @@ pub(super) mod tests {
         pack.stash.add(bag, place, &pack.catalogue).unwrap();
         let id = pack.stash.add(found, tiles_at(0, 0), &pack.catalogue);
         pack.stash.stow(id.unwrap(), &pack.catalogue).unwrap();
+        // But not what is secured.
+        let secured = pack.catalogue.new_item("placeholder:wiring");
+        let added = (pack.stash).add_anywhere(&secured, Grid::Container, &pack.catalogue);
+        added.unwrap();
 
         pack.lost().send_home().unwrap();
         locker.bring_home(&pack.lost()).unwrap();
@@ -1250,7 +1270,12 @@ pub(super) mod tests {
                 .things()
                 .map(|(_, p)| p.item.kind.clone())
                 .collect();
-            assert_eq!(kinds, ["placeholder:bandage"]);
+            let kept = [
+                "placeholder:bandage",
+                "placeholder:tin",
+                "placeholder:wiring",
+            ];
+            assert_eq!(kinds, kept);
             assert_eq!(home.money, money);
         }
         fs::remove_dir_all(folder).unwrap();

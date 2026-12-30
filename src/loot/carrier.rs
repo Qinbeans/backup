@@ -177,14 +177,23 @@ impl Carrier {
         Change::Burden(self.pack.grams())
     }
 
-    /// Everything that somebody dead had. Nothing is left with them.
+    /// They are out of the raid without their things: only what is secured is left with them.
+    pub fn lose(&mut self) {
+        self.is_dead = true;
+        self.pack.stash = self.pack.lost().stash;
+        self.weapons = [None, None];
+        self.guards.clear();
+    }
+
+    /// Everything that somebody dead had. Only what is secured is left with them.
     pub fn fall(&mut self, kinds: &Kinds, hands: &Hands, health: &Health) -> Result<Fallen> {
         self.pack.wear_down(&self.pack.guards(), health);
         let guns = (&mut self.weapons, &mut self.flips);
         keeping::count(&mut self.pack, kinds, guns, hands);
         self.is_dead = true;
         let next = self.pack.stash.next();
-        let had = std::mem::replace(&mut self.pack.stash, Stash::numbered(ROOM, next));
+        let mut had = std::mem::replace(&mut self.pack.stash, Stash::numbered(ROOM, next));
+        let kept = had.take_kept();
         let packed = had
             .things()
             .filter(|(_, packed)| matches!(packed.place, Place::Tiles { .. }));
@@ -197,7 +206,7 @@ impl Carrier {
         for item in magazines {
             all.add_below(&item, catalogue);
         }
-        self.pack.stash = Stash::numbered(ROOM, all.next());
+        self.pack.stash = Stash::restored(ROOM, kept, all.next());
         self.weapons = [None, None];
         self.guards.clear();
         Ok(Fallen {

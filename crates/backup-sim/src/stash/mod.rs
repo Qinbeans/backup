@@ -17,6 +17,7 @@ mod place;
 mod quick;
 mod room;
 mod rounds;
+mod secured;
 mod steps;
 mod terms;
 mod trade;

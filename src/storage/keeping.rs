@@ -129,8 +129,8 @@ pub fn count(
     let stash = &mut pack.stash;
     let known: BTreeMap<u32, Magazine> =
         (hands.magazines().iter().filter_map(|m| Some((m.id?, m)))).collect();
-    // Not what is in a bag that lies there: nobody has that with them.
-    let in_pack = |place: Place| matches!(place, Place::Tiles { .. }) && place.goes_along();
+    // Not what is in a bag that lies there: nobody has that with them. Nor what is secured.
+    let in_pack = Place::is_at_hand;
     let there: Vec<(Id, Option<Loads>)> = stash
         .things()
         .filter(|(_, packed)| in_pack(packed.place))

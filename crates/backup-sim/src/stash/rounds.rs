@@ -23,6 +23,11 @@ impl Stash {
                 if into.item.count > 0 && !catalogue.are_alike(with, &into.item.kind) {
                     return Err(Refusal::OtherRounds);
                 }
+                if let Place::Tiles { grid, .. } = into.place
+                    && self.is_secured(grid, catalogue)
+                {
+                    return Err(Refusal::NotSecured);
+                }
                 if let at @ Place::Fitted { .. } = into.place {
                     self.suits_with(&catalogue.new_item(with), Some(to), at, &[], catalogue)?;
                 }

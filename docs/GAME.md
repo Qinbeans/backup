@@ -108,9 +108,11 @@ to 10.
 
 - **Dying takes everything carried**, except what is in the secured container. So do giving up, which asks first, and
   closing the window. For whoever has signed in so does a crash, as nobody can tell that from closing the game by
-  force: the raid is lost the next time that the game is opened. Secured containers and insurance are not built yet.
+  force: the raid is lost the next time that the game is opened. Insurance is not built yet.
 - **Secured containers** are worn items that are never lost, and neither is what is inside.
-  Everyone starts with the smallest; bigger ones are rare finds or expensive.
+  Everyone starts with the smallest; bigger ones are rare finds or expensive. MAGPIE sells the Tin and the
+  Lockbox, and the Strongbox is only found, in the lockers of the police station. Whoever closes the game by
+  force in a raid alone keeps what was in it when the raid began.
 
   | Container | Slots |
   | --- | --- |
@@ -120,7 +122,8 @@ to 10.
 
 - **They hold small things only:** medicine, rounds, loot, a sight. No guns, armour, loaded
   magazines or other containers, so they soften a death without making it free.
-- **They can be filled during a raid**, but that takes a few seconds with both hands busy.
+- **They can be filled during a raid.** That it takes a few seconds with both hands busy is not built yet.
+  Rounds in it are not loaded from, as they are not at hand.
   Teammates cannot open yours.
 - **Insurance** is bought per item before a raid, for a share of its price. If you die,
   insured items may come back to the stash after the next raid or two.

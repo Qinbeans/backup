@@ -1076,6 +1076,42 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
+        id: "placeholder:tin",
+        name: "Tin",
+        short: "Tin",
+        grams: 200,
+        color: [150, 52, 44],
+        model: Some("items/tin"),
+        size: Size::new(1, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(1, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:lockbox",
+        name: "Lockbox",
+        short: "Lock",
+        grams: 1_400,
+        color: [70, 92, 120],
+        model: Some("items/lockbox"),
+        size: Size::new(2, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(2, 2)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:strongbox",
+        name: "Strongbox",
+        short: "Strg",
+        grams: 3_200,
+        color: [92, 98, 92],
+        model: Some("items/strongbox"),
+        size: Size::new(3, 2),
+        worn: Some(Worn::Container),
+        holds: Some(Size::new(3, 2)),
+        ..PLAIN
+    },
+    Thing {
         id: "placeholder:combat_helmet",
         name: "Combat helmet",
         short: "Helm",
@@ -1693,11 +1729,12 @@ pub fn usual_shell(gun: &str) -> Option<&'static str> {
 }
 
 /// What everybody starts with, and gets again when there is nothing left: a pistol, loaded, a
-/// second magazine, and a vest to carry it in.
-const FREE_KIT: [&str; 3] = [
+/// second magazine, a vest to carry it in, and a tin for what is not to be lost.
+const FREE_KIT: [&str; 4] = [
     "placeholder:small_vest",
     "placeholder:g9",
     "placeholder:g9_magazine",
+    "placeholder:tin",
 ];
 
 /// Whether everybody gets one of these for nothing.
@@ -1716,8 +1753,11 @@ pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
 pub fn hand_out(stash: &mut Stash, catalogue: &Catalogue) -> Result<()> {
     for kind in FREE_KIT {
         // One is enough, and one that is worn may be better.
-        let is_vest = thing(kind).is_some_and(|thing| thing.worn == Some(Worn::Vest));
-        if is_vest && stash.worn(Slot::Vest).is_some() {
+        let is_worn = [Slot::Vest, Slot::Container].into_iter().any(|slot| {
+            let goes = thing(kind).is_some_and(|thing| thing.worn == Some(slot.takes()));
+            goes && stash.worn(slot).is_some()
+        });
+        if is_worn {
             continue;
         }
         let with = comes_with(kind)?;

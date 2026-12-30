@@ -1104,7 +1104,7 @@ impl Playing {
         self.stage.save_character();
     }
 
-    /// Whoever dies, gives up or closes the window loses what they had with them, and at once, so
+    /// Whoever dies, gives up or closes the window loses what they had with them but for what is secured, and at once, so
     /// that closing the game does not help. Only a crash costs nothing.
     fn lose(&mut self) {
         let is_over = self.gone.is_some() || std::mem::replace(&mut self.has_lost, true);
@@ -1112,20 +1112,22 @@ impl Playing {
             return;
         }
         let Some(search) = &self.search else { return };
-        let nothing = search.lost();
-        if let Err(error) = nothing.send_home() {
+        let kept = search.lost();
+        if let Err(error) = kept.send_home() {
             file::failed(&error);
         }
-        self.stage.bring_home(nothing);
+        self.stage.bring_home(kept);
     }
 
-    /// Tell of the raid, now that it is over. `pack` is what comes out of it.
+    /// Tell of the raid, now that it is over. `pack` is what comes out of it: without one that is what
+    /// is secured.
     fn report(&mut self, pack: Option<&Locker>) {
         if pack.is_none() {
             self.lose();
         }
         if let (Some(report), Some(end)) = (&self.report, self.raid.finish()) {
-            report.over(end, pack);
+            let kept = self.search.as_ref().map(Search::lost);
+            report.over(end, pack.or(kept.as_ref()));
         }
     }
 

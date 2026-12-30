@@ -16,7 +16,7 @@ enum At {
     Inside(Id, u8, u8, bool),
 }
 
-const GRIDS: [Grid; 3] = [Grid::Stash, Grid::Backpack, Grid::Vest];
+const GRIDS: [Grid; 4] = [Grid::Stash, Grid::Backpack, Grid::Vest, Grid::Container];
 
 impl From<Place> for At {
     fn from(place: Place) -> Self {
