@@ -2,12 +2,13 @@
 //! that place, so that whoever has heard it can be gone. It never does with its own people near there, nor
 //! at anybody who is too near for a round to go off.
 
-use super::behaviour::Around;
+use super::behaviour::{Around, Blow, LUNGES};
 use super::grenades::comes_down;
 use super::{Enemy, Mood, Whom};
 use crate::explosives::{Live, lifted};
 use crate::player::Round;
-use crate::protocol::{Did, Events};
+use crate::protocol::{Did, Events, Harm};
+use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
 use crate::wire::wire;
 
@@ -45,6 +46,8 @@ const NEAR: f32 = 3.0;
 const STEEP: [f32; 4] = [0.7, 1.0, 0.45, 1.5];
 /// How far somebody looks for a place further off, in metres.
 const BACK: [f32; 2] = [7.0, 3.5];
+/// For how long whoever has something to hide behind stays behind it after a shot.
+const LOWERS: u16 = 45;
 
 impl Levels {
     pub fn numbers(&self) -> impl Iterator<Item = u32> + use<> {
@@ -84,8 +87,16 @@ impl Enemy {
         self.levels.waits = self.levels.waits.saturating_sub(1);
         if self.mood == Mood::Levelling {
             self.turn_to(self.position + self.levels.way);
-            if self.since >= launches.wind_up {
+            let is_covered = self.has_cover();
+            let is_free = !launches.is_flat || !self.has_friend_before(around, whom);
+            if self.since >= launches.wind_up && self.fired == 0 && is_free {
                 self.launch(&launches, around, events);
+                match is_covered {
+                    true => self.fired = 1,
+                    false => self.become_(Mood::Recovering),
+                }
+            } else if self.since >= launches.wind_up + LOWERS {
+                self.become_(Mood::Hunting);
             }
             return true;
         }
@@ -113,7 +124,9 @@ impl Enemy {
         let wide = launches.round.bursts.map_or(0.0, |own| own.burst.fears());
         let own = around.friends.all.iter().flatten();
         let mut own = own.filter(|one| !one.is_dead() && !one.is_against(self));
-        if own.any(|one| (one.position - there).length() < wide * 0.7) {
+        if own.any(|one| (one.position - there).length() < wide * 0.7)
+            || launches.is_flat && self.has_friend_before(around, whom)
+        {
             return false;
         }
         let Some(way) = self.aims_launcher(&launches, around, there) else {
@@ -134,7 +147,42 @@ impl Enemy {
             around.friends.thrown.push(one);
         }
         events.push(self.did(Did::Launched));
-        self.become_(Mood::Recovering);
+    }
+
+    /// Whoever hunts and has a launcher but no gun strikes whoever gets next to it. Returns whether it is busy
+    /// with that, and the blow.
+    pub(super) fn fends_off(
+        &mut self,
+        around: &Around,
+        whom: &Whom,
+        rng: &mut Rng,
+        events: &mut Events,
+    ) -> (bool, Option<Blow>) {
+        let attack = self.kind.attack;
+        if self.kind.wits.launches.is_none() || attack.hits.is_some() {
+            return (false, None);
+        }
+        let away = (whom.position - self.position).length();
+        match self.mood {
+            Mood::WindingUp if self.since < attack.wind_up => {
+                self.turn_to(whom.position);
+                (true, None)
+            }
+            Mood::WindingUp => {
+                events.push(self.did(Did::Swung));
+                self.become_(Mood::Recovering);
+                let lands = away <= attack.reach + LUNGES && self.sees(around, whom);
+                (true, lands.then(|| self.blow(Harm::Blow, rng)))
+            }
+            Mood::Hunting | Mood::Searching | Mood::Stalking
+                if away <= attack.reach && !whom.is_dead && self.sees(around, whom) =>
+            {
+                events.push(self.did(Did::WoundUp));
+                self.become_(Mood::WindingUp);
+                (true, None)
+            }
+            _ => (false, None),
+        }
     }
 
     fn shoulder(&self) -> Vec3 {

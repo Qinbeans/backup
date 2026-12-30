@@ -1837,14 +1837,14 @@ impl Playing {
     fn splash(&mut self, (who, at): (Option<u8>, Vec3), wound: &Wound, weak: bool, how: Harm) {
         let is_machine = who.is_some_and(|who| self.is_machine(who));
         let enemy = who.and_then(|who| self.raid.state().enemies[usize::from(who)].as_ref());
-        let has_air = enemy.is_some_and(|enemy| enemy.kind().air > 0);
+        let has_coils = enemy.is_some_and(|enemy| enemy.kind().air > 0);
         let eye = self.player().eye();
         // Only a bullet strikes sparks from armour.
         let is_blunt = matches!(how, Harm::Blow | Harm::Quake);
         let stopped = if is_blunt { 0 } else { wound.stopped };
         let seen = Wound { stopped, ..*wound };
         self.splashes.add(at, eye, &seen, &self.lights, is_machine);
-        if weak && has_air {
+        if weak && has_coils {
             self.flames.puffs(at, 10);
         } else if weak {
             self.flames.burst(at, if wound.killed { 60 } else { 14 });
@@ -1994,13 +1994,9 @@ impl Playing {
                 continue;
             };
             let attack = enemy.kind().attack;
-            match (creature.leaks(enemy), attack.current) {
-                (Some(at), None) => self.flames.vent(at, enemy.middle(), delta),
-                // What is left in his coils.
-                (Some(at), Some(_)) => {
-                    (0..self.flames.clouds(delta * 0.1)).for_each(|_| self.flames.spark(at))
-                }
-                _ => {}
+            // What is left in his coils.
+            if let Some(at) = creature.leaks(enemy) {
+                (0..self.flames.clouds(delta * 0.1)).for_each(|_| self.flames.spark(at));
             }
             if let Some(current) = attack.current {
                 // As a warning there are few of them, and then all that is live around the one who plays spits.

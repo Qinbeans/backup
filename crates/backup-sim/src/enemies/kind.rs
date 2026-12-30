@@ -15,7 +15,7 @@ pub struct Kind {
     pub boxes: HitBoxes,
     /// With what it wears.
     pub health: Health,
-    /// How much damage the tank takes that its drill runs on. 0 if it has none.
+    /// How much damage the coils take that its current comes out of. 0 if it has none.
     pub air: u16,
     /// Metres a second, while it knows of nobody and while it is after somebody.
     pub roams: f32,

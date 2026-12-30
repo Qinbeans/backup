@@ -299,6 +299,9 @@ impl Enemy {
         if whom.is_dead && !matches!(self.mood, Mood::Standing | Mood::Roaming) {
             self.become_(Mood::Standing);
         }
+        if let (true, blow) = self.fends_off(around, whom, &mut rng, events) {
+            return blow;
+        }
         match stalks.role {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
             Role::Stalker { flees } => {

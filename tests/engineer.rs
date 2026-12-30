@@ -94,7 +94,7 @@ fn he_comes_with_four_who_stay_with_him_and_keeps_to_the_hall() {
 fn shocks(at: Vec3, seconds: u32, breaks: bool) -> (u32, u32) {
     let mut raid = alone();
     if breaks {
-        raid = raid.with_broken_tanks();
+        raid = raid.with_broken_coils();
     }
     let (mut hurt, mut sent) = (0, 0);
     for _ in 0..STEP_RATE * seconds {

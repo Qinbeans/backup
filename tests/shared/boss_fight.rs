@@ -11,7 +11,7 @@ use backup::content::maps;
 use backup::content::pack::Protection;
 use backup::content::placeholders;
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Enemy, Kind, Mood};
+use backup_sim::enemies::{Enemy, Kind, Mood, Serves};
 use backup_sim::health::{Armour, Limb, Medicine};
 use backup_sim::level::{Level, Paths};
 use backup_sim::player::BODY;
@@ -27,6 +27,8 @@ const MEDKIT: Medicine = Medicine {
     takes: 300,
 };
 const UP: Vec3 = Vec3::new(0.0, 1.6, 0.0);
+/// From when a launcher is raised until its round has come down, in steps.
+const LANDS: u32 = STEP_RATE * 4;
 
 /// A boss, by the id in the pack, those who guard them, and the map that is theirs.
 #[derive(Clone, Copy, Debug)]
@@ -58,9 +60,16 @@ pub fn mk4() -> Kit {
     kit("weapons/mk4", "core:stanag_magazine", "core:5_56_green_tip")
 }
 
-/// The middle of what is on his back.
-pub fn tank(one: &Enemy) -> Vec3 {
+/// The middle of his back, and of what is on it.
+pub fn back(one: &Enemy) -> Vec3 {
     one.position - one.ahead() * 0.45 + Vec3::new(0.0, 1.55, 0.0)
+}
+
+/// Whether shots at the front of it are lost.
+fn hides(one: &Enemy) -> bool {
+    let kind = one.kind();
+    let mut parts = kind.boxes.iter();
+    kind.air > 0 || parts.any(|part| part.serves == Serves::Cover)
 }
 
 /// What somebody alone does about him.
@@ -195,6 +204,8 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
     };
     let (mut side, mut stood, mut waits, mut medkits) = (1i8, 0, 0, 3u8);
     let mut goal = from;
+    // Where something may come down, and until when.
+    let mut lobbed: Option<(Vec3, u32)> = None;
     for step in 0..STEP_RATE * 240 {
         let now = raid.snapshot();
         let (boss, player) = (now.enemies[0].unwrap(), now.players[0]);
@@ -219,10 +230,10 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
         }
         let loaded = player.hands.loaded(0).and_then(|loaded| loaded.magazine);
         let is_empty = loaded.is_none_or(|magazine| magazine.rounds == 0);
-        // The tank if that is seen, or else his chest.
-        let back =
-            is_boss && one.kind().air > 0 && one.ahead().dot(player.position - one.position) < 0.0;
-        let to = if back { tank(&one) } else { one.middle() } - player.eye();
+        // His back if that is seen, or else his chest.
+        let is_behind =
+            is_boss && hides(&one) && one.ahead().dot(player.position - one.position) < 0.0;
+        let to = if is_behind { back(&one) } else { one.middle() } - player.eye();
         let flat = Vec3::new(to.x, 0.0, to.z).length();
         let is_seen = raid.level().is_seen(player.eye(), one.middle());
         stood = if player.velocity.length() < 0.5 {
@@ -238,12 +249,24 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
             let level = raid.level();
             let all = || now.enemies.iter().flatten().filter(|one| !one.is_dead());
             let off = |at: Vec3| (at - boss.position).length();
-            let aims = |one: &Enemy| one.mood == Mood::WindingUp && one.since > 25 && sees(one);
+            let aims = |one: &Enemy| {
+                let raises = matches!(one.mood, Mood::WindingUp | Mood::Levelling);
+                raises && one.since > 25 && sees(one)
+            };
+            let lobs = |one: &Enemy| {
+                let launches = one.kind().wits.launches;
+                one.mood == Mood::Levelling && launches.is_some_and(|own| !own.is_flat)
+            };
+            lobbed = lobbed.filter(|(_, until)| step < *until);
+            if lobbed.is_none() && all().any(lobs) {
+                lobbed = Some((player.position, step + LANDS));
+            }
+            let is_safe = |at: Vec3| lobbed.is_none_or(|(there, _)| (at - there).length() > 7.0);
             let is_weak =
                 is_empty || player.treating.is_some() || player.health.left(Limb::Torso) < 60;
             let is_near = !boss.is_dead() && off(player.position) < 9.0;
             let hidden = |at: Vec3| all().all(|one| !level.is_seen(one.position + UP, at + UP));
-            if is_weak || is_near || all().any(aims) {
+            if is_weak || is_near || !is_safe(player.position) || all().any(aims) {
                 let far = |at: &Vec3| (*at - player.position).length();
                 let good = |at: &&Vec3| far(at) < 14.0 && (boss.is_dead() || off(**at) > 11.0);
                 let mut near: Vec<&Vec3> = places.iter().filter(good).collect();
@@ -251,7 +274,7 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
                 // The nearest where none of them sees somebody.
                 goal = near
                     .into_iter()
-                    .find(|at| hidden(**at))
+                    .find(|at| hidden(**at) && is_safe(**at))
                     .copied()
                     .unwrap_or(player.position * 2.0 - boss.position);
             } else if sees(&one) {
@@ -261,7 +284,7 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
             }
         }
         let far = match plan {
-            // He cannot drill any more, and is easier to get round from near.
+            // No current comes any more, and he is easier to get round from near.
             Plan::Circles(_) if one.leaks() => 2.0,
             Plan::Circles(far) => far,
             Plan::Stands | Plan::Peeks => flat,
@@ -276,7 +299,7 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
             // Not at the bucket.
             fire: is_seen
                 && !is_empty
-                && (back || !is_boss || one.kind().air == 0 || !one.is_covered() || !moves)
+                && (is_behind || !is_boss || !hides(&one) || !one.is_covered() || !moves)
                 && step % 14 == 0,
             reload: is_empty && step % 20 == 10,
             right: if moves { side } else { 0 },

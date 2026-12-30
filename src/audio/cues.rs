@@ -46,7 +46,7 @@ const HANDS: f32 = 0.35;
 const SPINS_UP: u16 = STEP_RATE as u16;
 /// Steps from one roar of a flame to the next. They overlap as the hums do.
 const ROARS: u16 = 36;
-/// The same for a tank that leaks.
+/// The same for broken coils.
 const LEAKS: u64 = 60;
 /// How loud the grunts of somebody with broken legs are, from one foot to the other, and what is
 /// left of that for whoever sneaks.

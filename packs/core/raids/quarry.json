@@ -4,7 +4,7 @@
   "quiet_s": 30,
   "boss": {
     "who": "core:raw_tank",
-    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_giselle", "core:raw_tank_guard_saba", "core:raw_tank_guard_mk7"], "count": 4},
+    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_c11", "core:raw_tank_guard_saba", "core:raw_tank_guard_mk7"], "count": 4},
     "comes": [5, 10]
   },
   "waves": [

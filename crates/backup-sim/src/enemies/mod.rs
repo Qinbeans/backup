@@ -94,9 +94,9 @@ pub struct Enemy {
     pub since_shot: u16,
     /// The rounds in its gun. Whoever hunts counts them there.
     left: u8,
-    /// Steps until it can charge, call or drill again.
+    /// Steps until it can charge, call or shake the ground again.
     rests: u16,
-    /// How much its tank still takes.
+    /// How much its coils still take.
     air: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,
@@ -277,7 +277,7 @@ impl Enemy {
         if self.is_dead() {
             return None;
         }
-        let covered = self.is_covered();
+        let covered = self.covered();
         (self.kind.boxes).first_of(feet, facing, from, direction, covered)
     }
 

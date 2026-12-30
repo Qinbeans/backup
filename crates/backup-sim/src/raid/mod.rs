@@ -247,9 +247,9 @@ impl Raid {
     }
 
     /// What the moves of the enemies who are there already run on is broken. To try things out with.
-    pub fn with_broken_tanks(mut self) -> Self {
+    pub fn with_broken_coils(mut self) -> Self {
         for one in self.state.enemies.iter_mut().flatten() {
-            one.break_tank();
+            one.break_coils();
         }
         self
     }

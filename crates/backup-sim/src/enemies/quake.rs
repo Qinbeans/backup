@@ -1,11 +1,11 @@
-//! Ramming a drill into the ground, and what it runs on: air from a tank that can break. Whoever does it puts
-//! aside what it hides behind, for as long as the warning, the shock and getting the drill out again take.
+//! Slamming what it hides behind into the ground, so that a shock runs along that, or stamping with a foot. Until it
+//! has it before itself again, one sees more of it.
 
 use super::behaviour::{Around, Blow};
 use super::hit_boxes::Serves;
-use super::{Enemy, HitBox, Mood, Whom};
+use super::{Enemy, Mood, Whom};
 use crate::STEP;
-use crate::health::{Region, Side, Wound};
+use crate::health::Region;
 use crate::level::collision::Body;
 use crate::level::{BLOCK_SIZE, Level};
 use crate::protocol::{Did, Events, Harm};
@@ -30,6 +30,8 @@ pub struct Quake {
     pub damage: u16,
 }
 
+/// So much of what it hides behind is still over the ground then, in percent.
+const STICKS_OUT: u8 = 55;
 /// It turns after somebody for this part of the warning, in percent. Then one can get out of the way.
 const FOLLOWS: u16 = 45;
 /// Whoever is further round than this, as a cosine, is beside it.
@@ -44,9 +46,6 @@ const FRONT: Body = Body {
 const PART: f32 = 0.25;
 /// Whoever has their feet further over the ground than this does not feel it, in metres.
 const OFF: f32 = 0.2;
-/// Without air it takes so much longer to strike and to turn, in percent.
-const TIRED: u32 = 140;
-
 /// Whether what runs along the ground gets from one place to another: over earth and rock as steep as one can walk
 /// on, but neither up on anything that stands there nor down from a ledge.
 fn runs_along(level: &Level, from: Vec3, to: Vec3) -> bool {
@@ -71,18 +70,19 @@ fn runs_along(level: &Level, from: Vec3, to: Vec3) -> bool {
 }
 
 impl Enemy {
-    /// Whether it still has the air that its drill needs, if it ever had any.
-    pub fn has_air(&self) -> bool {
-        self.air > 0
+    /// Whether it has anything to hide behind.
+    pub(super) fn has_cover(&self) -> bool {
+        let mut parts = self.kind.boxes.iter();
+        parts.any(|part| part.serves == Serves::Cover)
     }
 
-    /// Whether its tank is broken.
-    pub fn leaks(&self) -> bool {
-        self.kind.air > 0 && self.air == 0
-    }
-
-    pub(crate) fn break_tank(&mut self) {
-        self.air = 0;
+    /// How much of that is before it, from the bottom up, in percent. While it sticks in the ground one sees over it.
+    pub(super) fn covered(&self) -> u8 {
+        match self.mood {
+            Mood::Quaking => STICKS_OUT,
+            _ if self.is_covered() => 100,
+            _ => 0,
+        }
     }
 
     /// Whether it holds before it what it hides behind.
@@ -98,57 +98,17 @@ impl Enemy {
         )
     }
 
-    /// How long something about its blows takes it now.
-    pub(super) fn tired(&self, steps: u16) -> u16 {
-        match self.leaks() {
-            true => (u32::from(steps) * TIRED / 100) as u16,
-            false => steps,
-        }
-    }
-
-    /// How far it can turn in one step now.
-    pub(super) fn turns(&self) -> u16 {
-        match self.leaks() {
-            true => (u32::from(self.kind.turns) * 100 / TIRED) as u16,
-            false => self.kind.turns,
-        }
-    }
-
-    /// A part of it is hit, by a shot or by something blunt that pierces nothing.
-    pub(crate) fn is_hurt(
-        &mut self,
-        part: &HitBox,
-        side: Side,
-        damage: u16,
-        penetration: Option<u8>,
-        events: &mut Events,
-    ) -> Wound {
-        let wound = match penetration {
-            Some(penetration) => part.hurt(&mut self.health, side, damage, penetration),
-            None => part.club(&mut self.health, side, damage),
-        };
-        if part.serves == Serves::Tank && self.has_air() && !self.is_dead() {
-            self.air = self.air.saturating_sub(wound.damage);
-            if self.leaks() && !self.health.is_dead() {
-                events.push(self.did(Did::Leaked));
-                self.become_(Mood::Recovering);
-            }
-        }
-        wound
-    }
-
     /// Whether to begin with it now.
     pub(super) fn quakes(&self, around: &Around, whom: &Whom) -> bool {
         self.kind.attack.quake.is_some_and(|quake| {
             self.rests == 0
-                && self.has_air()
                 && (whom.position - self.position).length() <= quake.within
                 && self.is_facing(whom.position)
                 && runs_along(around.level, self.position, whom.position)
         })
     }
 
-    /// Whether to stamp now. It feels somebody beside or behind it, and does not need air for that.
+    /// Whether to stamp now. It feels somebody beside or behind it.
     pub(super) fn stamps(&self, around: &Around, whom: &Whom) -> bool {
         self.kind.attack.stamp.is_some_and(|stamp| {
             let away = whom.position - self.position;

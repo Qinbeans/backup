@@ -25,8 +25,8 @@ pub enum Serves {
     Nothing,
     /// It is held in front of the others, and at times put aside.
     Cover,
-    /// It holds the air that a drill needs, until it breaks.
-    Tank,
+    /// Its current comes out of it, until it breaks.
+    Coils,
 }
 
 /// Plate that takes a share of each hit, and does not wear.
@@ -93,17 +93,17 @@ impl HitBoxes {
         from: Vec3,
         direction: Vec3,
     ) -> Option<(f32, &HitBox)> {
-        self.first_of(at, facing, from, direction, true)
+        self.first_of(at, facing, from, direction, 100)
     }
 
-    /// The same, but what covers the others may have been put aside.
+    /// The same, but only so many percent of what covers the others are there, from the bottom up.
     pub(super) fn first_of(
         &self,
         at: Vec3,
         facing: Turn,
         from: Vec3,
         direction: Vec3,
-        is_covered: bool,
+        covered: u8,
     ) -> Option<(f32, &HitBox)> {
         // As the body sees it.
         let (sin, cos) = facing.sin_cos();
@@ -112,8 +112,8 @@ impl HitBoxes {
         let (from, direction) = (own(from - at), own(direction));
         let hits = self
             .iter()
-            .filter(|hit_box| is_covered || hit_box.serves != Serves::Cover)
-            .filter_map(|hit_box| Some((hit_box.reached(from, direction)?, hit_box)));
+            .filter(|hit_box| covered > 0 || hit_box.serves != Serves::Cover)
+            .filter_map(|hit_box| Some((hit_box.left(covered).reached(from, direction)?, hit_box)));
         hits.min_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
@@ -132,6 +132,14 @@ impl HitBox {
 
     pub fn is_weak(&self) -> bool {
         self.times > 1
+    }
+
+    /// What is there of it if only so many percent of what covers the others are.
+    fn left(mut self, covered: u8) -> Self {
+        if self.serves == Serves::Cover {
+            self.high.y = self.low.y + (self.high.y - self.low.y) * f32::from(covered) / 100.0;
+        }
+        self
     }
 
     /// What a hit there does to somebody with this health.
@@ -192,7 +200,7 @@ wire!(
     enum Serves {
         Nothing,
         Cover,
-        Tank,
+        Coils,
     }
 );
 wire!(struct Guard { stops, rating });

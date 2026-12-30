@@ -84,7 +84,7 @@ pub struct Npc {
     weak: BTreeMap<String, u8>,
     /// The one that it holds before the others, and at times puts aside.
     cover: Option<String>,
-    /// The one that holds what its drill runs on.
+    /// The one that its current comes out of.
     air: Option<Air>,
     /// As much damage in one step stops it for a moment.
     #[serde(default)]
@@ -195,7 +195,7 @@ struct Plate {
     level: Level,
 }
 
-/// A tank that breaks.
+/// Coils that break.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Air {
@@ -372,7 +372,7 @@ struct Charges {
     every_ms: u32,
 }
 
-/// Ramming a drill into the ground, or a foot.
+/// Slamming what it hides behind into the ground, or a foot.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Quakes {
@@ -643,7 +643,11 @@ impl Npc {
                     "hunts.flees: for stalkers"
                 );
                 let leads = matches!(role, Hunting::Leader);
-                ensure!(leads || npc.attack.hits.is_some(), "hunts: it has to shoot");
+                let guards = matches!(role, Hunting::Guard);
+                ensure!(
+                    leads || npc.attack.hits.is_some() || guards && npc.launches.is_some(),
+                    "hunts: it has to shoot"
+                );
                 ensure!(
                     leads == npc.attack.lobs.is_some(),
                     "attack.lobs: for leaders"
@@ -671,9 +675,9 @@ impl Npc {
                 (0.0..=80.0).contains(&weaves),
                 "moves.weaves is {weaves}, and has to be up to 80"
             );
-            let tank = npc.air.as_ref().map(|air| &air.part);
+            let coils = npc.air.as_ref().map(|air| &air.part);
             let named = npc.guards.keys().chain(npc.weak.keys());
-            for part in named.chain(&npc.cover).chain(tank) {
+            for part in named.chain(&npc.cover).chain(coils) {
                 let is_limb = npc.limbs.0.iter().flatten().any(|limb| limb == part);
                 ensure!(is_limb, "guards, weak, cover, air: {part} is in no limb");
             }
@@ -731,8 +735,8 @@ impl Npc {
             let stamps = npc.attack.stamps.map(|stamps| ("stamps", stamps, 180.0));
             for (name, quakes, widest) in quakes.into_iter().chain(stamps) {
                 ensure!(
-                    npc.air.is_some() && npc.attack.charges.is_none() && npc.hunts.is_none(),
-                    "attack.{name}: for one with air, that neither charges nor hunts"
+                    npc.attack.charges.is_none() && npc.hunts.is_none(),
+                    "attack.{name}: for one that neither charges nor hunts"
                 );
                 for (field, value, most) in [
                     ("within", quakes.within, quakes.reach),
@@ -913,8 +917,8 @@ impl Npc {
         self.attack.reload_ms > 0
     }
 
-    /// The part that is its tank, and the one that is there once that is broken.
-    pub fn tank(&self) -> Option<[&str; 2]> {
+    /// The part that is its coils, and the one that is there once those are broken.
+    pub fn coils(&self) -> Option<[&str; 2]> {
         let air = self.air.as_ref()?;
         Some([&air.part, &air.torn])
     }
@@ -1109,9 +1113,9 @@ impl Npc {
                         rating: plate.level.rating(),
                     }),
                     times: self.weak.get(part).copied().unwrap_or(1),
-                    serves: match self.tank() {
+                    serves: match self.coils() {
                         _ if self.cover.as_ref() == Some(part) => Serves::Cover,
-                        Some([tank, _]) if tank == part => Serves::Tank,
+                        Some([coils, _]) if coils == part => Serves::Coils,
                         _ => Serves::Nothing,
                     },
                     ..HitBox::new(limb, corner(piece.at), corner(high))

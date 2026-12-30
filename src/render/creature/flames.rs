@@ -52,7 +52,6 @@ const FLASHES: f32 = 0.18;
 /// Seconds for which dust is there, and how many clouds of it and puffs of air there are in one.
 const SETTLES: f32 = 0.7;
 const CLOUDS: f32 = 170.0;
-const VENTS: f32 = 45.0;
 /// Pictures of it in a second, as in games of that time.
 const POSES: f32 = 30.0;
 /// How large it is at first and at last, in metres.
@@ -276,15 +275,7 @@ impl Flames {
         });
     }
 
-    /// `delta` seconds of air that gets out there, away from `from`.
-    pub fn vent(&mut self, at: Vec3, from: Vec3, delta: f32) {
-        if self.rng.below(1000) as f32 >= VENTS * delta * 1000.0 {
-            return;
-        }
-        self.air(at, (at - from).normalized());
-    }
-
-    /// So many puffs of it out of a hole that a hit has just made.
+    /// So many puffs of smoke out of a hole that a hit has just made.
     pub fn puffs(&mut self, at: Vec3, count: usize) {
         for _ in 0..count {
             self.air(at, Vec3::new(0.0, 0.3, 0.0));
