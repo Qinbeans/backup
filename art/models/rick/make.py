@@ -213,7 +213,8 @@ def posed(seconds, keys, loop=False, poses=None):
     return held(made, "tube", [(i / poses, posing.between(keys["tube_move"], i / poses)) for i in range(poses + 1)])
 
 
-LOW, LOW_MOVE = (-12, 0, 12), (0, 0, 0)
+# Before his belly and across it, so that both arms get around it.
+LOW, LOW_MOVE = (2, 0, 46), (-3, 9, 6)
 
 
 def carried(lean):
@@ -236,15 +237,15 @@ WIDE = {"foot_left": still((-11, 9, 0)), "foot_right": still((11, -8, 0))}
 stand = posed(3.2, {
     "torso": [(0, (-2, 0, 0)), (0.5, (1, 0, 0)), (1, (-2, 0, 0))], "move": [(0, OFF), (0.5, (0, 0, -1)), (1, OFF)],
     "head": [(0, (0, 0, 0)), (0.3, (0, 0, 26)), (0.5, (0, 0, 26)), (0.75, (3, 0, -28)), (0.9, (3, 0, -28)), (1, (0, 0, 0))],
-    "tube": [(0, LOW), (0.5, (-9, 0, 12)), (1, LOW)], "tube_move": still(LOW_MOVE), **FEET,
+    "tube": [(0, LOW), (0.5, (5, 0, 46)), (1, LOW)], "tube_move": still(LOW_MOVE), **FEET,
 }, True, 39)
 startled = posed(0.7, {
     "torso": [(0, (-2, 0, 0)), (0.5, (5, 0, -8)), (1, (-3, 0, 0))], "move": [(0, OFF), (1, OFF)],
     "head": [(0, (0, 0, 0)), (0.5, (10, 0, 8)), (1, (0, 0, 0))],
-    "tube": [(0, LOW), (0.5, (16, 0, 14)), (1, (0, 0, 8))], "tube_move": [(0, LOW_MOVE), (1, (0, 1, 2))], **FEET,
+    "tube": [(0, LOW), (0.5, (16, 0, 48)), (1, (6, 0, 42))], "tube_move": [(0, LOW_MOVE), (1, LOW_MOVE)], **FEET,
 })
 # The tube goes up, a shell from behind goes in, and the left hand is back on it: long enough to see and hear it.
-UP, UP_MOVE = (62, 0, 6), (-4, 4, -2)
+UP, UP_MOVE = (62, 0, 6), (-8, 7, 0)
 MOUTH = tuple(turned(*UP) @ np.array((0, LONG + 3, 0.0)) + np.array(TUBE) + UP_MOVE)
 BEHIND = (-17, -8, 74)
 brace = posed(1.6, {
@@ -260,23 +261,26 @@ brace = posed(1.6, {
 lob = posed(0.85, {
     "torso": [(0, (-9, 0, -5)), (0.25, (6, 0, 0)), (1, (-2, 0, 0))], "move": [(0, (0, -2, -8)), (0.3, (0, 0, -5)), (1, OFF)],
     "head": [(0, (-14, 0, 0)), (0.3, (16, 0, 0)), (0.7, (14, 0, 0)), (1, (0, 0, 0))],
-    "tube": [(0, (72, 0, 8)), (0.25, UP), (0.55, UP), (1, LOW)], "tube_move": [(0, (-4, 0, -7)), (0.25, UP_MOVE), (0.55, UP_MOVE), (1, LOW_MOVE)], **WIDE,
+    "tube": [(0, (72, 0, 8)), (0.25, UP), (0.55, UP), (1, LOW)], "tube_move": [(0, (-8, 6, -4)), (0.25, UP_MOVE), (0.55, UP_MOVE), (1, LOW_MOVE)], **WIDE,
 })
 # With both hands over the head, and down.
-HIGH, HIGH_MOVE = (112, 0, 26), (-10, 2, 34)
+# Beside his head, with the left hand at the stock.
+HIGH, HIGH_MOVE, BUTT = (108, 0, -4), (1, 7, 32), (11, 16, 64)
 DOWN, DOWN_MOVE = (-34, 0, 30), (-9, 12, 3)
 wind_up = posed(0.95, {
     "torso": [(0, (-2, 0, 0)), (0.6, (14, 0, -16)), (1, (16, 0, -18))], "move": [(0, OFF), (0.6, (0, -2, -2)), (1, (0, -2, -2))],
     "head": [(0, (0, 0, 0)), (0.6, (-10, 0, 14)), (1, (-12, 0, 14))],
-    "tube": [(0, LOW), (0.65, HIGH), (1, HIGH)], "tube_move": [(0, LOW_MOVE), (0.65, HIGH_MOVE), (1, HIGH_MOVE)], **WIDE,
+    "tube": [(0, LOW), (0.35, (66, 0, 6)), (0.65, HIGH), (1, HIGH)], "tube_move": [(0, LOW_MOVE), (0.35, (-1, 12, 18)), (0.65, HIGH_MOVE), (1, HIGH_MOVE)],
+    "free": [(0, (0,)), (0.35, (1,)), (1, (1,))], "left": [(0, (6, 20, 50)), (0.35, (9, 19, 54)), (0.65, BUTT), (1, BUTT)], **WIDE,
 })
 swing = posed(1.0, {
     "torso": [(0, (6, 0, -10)), (0.12, (-30, 0, 10)), (0.35, (-30, 0, 10)), (1, (-2, 0, 0))], "move": [(0, (0, 0, -2)), (0.12, (0, 3, -7)), (0.35, (0, 3, -7)), (1, OFF)],
     "head": [(0, (0, 0, 8)), (0.12, (18, 0, -6)), (0.35, (18, 0, -6)), (1, (0, 0, 0))],
-    "tube": [(0, (70, 0, 28)), (0.12, DOWN), (0.35, DOWN), (1, LOW)], "tube_move": [(0, (-10, 8, 26)), (0.12, DOWN_MOVE), (0.35, DOWN_MOVE), (1, LOW_MOVE)], **WIDE,
+    "free": [(0, (1,)), (0.12, (0,)), (1, (0,))], "left": still((9, 20, 58)),
+    "tube": [(0, (70, 0, 4)), (0.12, DOWN), (0.35, DOWN), (1, LOW)], "tube_move": [(0, (-1, 14, 24)), (0.12, DOWN_MOVE), (0.35, DOWN_MOVE), (1, LOW_MOVE)], **WIDE,
 })
 # The ram. He gets the launcher out of the way, lowers his left shoulder and scrapes the floor, and then he comes.
-TUCKED, TUCKED_MOVE = (-58, 0, 20), (5, -10, -2)
+TUCKED, TUCKED_MOVE = (-50, 0, -12), (11, -8, 0)
 SHOULDER = (-15, 14, 52)
 lower = posed(0.85, {
     "torso": [(0, (-2, 0, 0)), (0.3, (10, 0, 10)), (0.65, (-24, 0, -10)), (1, (-30, 0, -14))], "move": [(0, OFF), (0.3, (0, -2, -2)), (0.65, (0, -3, -7)), (1, (0, -4, -8))],
@@ -300,12 +304,12 @@ dazed = posed(1.8, {
     "torso": [(0, (-30, 0, -10)), (0.08, (14, 0, 6)), (0.3, (-18, 5, 0)), (0.6, (-22, -5, 0)), (1, (-4, 0, 0))],
     "move": [(0, (0, 0, -7)), (0.08, (0, -7, -4)), (0.3, (0, -6, -9)), (0.7, (0, -5, -9)), (1, OFF)],
     "head": [(0, (20, 0, 0)), (0.08, (-22, 8, 0)), (0.3, (-18, 0, 22)), (0.45, (-18, 0, -22)), (0.6, (-18, 0, 20)), (0.75, (-14, 0, -12)), (1, (0, 0, 0))],
-    "tube": [(0, TUCKED), (0.3, (-34, 0, 14)), (1, LOW)], "tube_move": [(0, TUCKED_MOVE), (0.3, (3, 2, -6)), (1, LOW_MOVE)],
+    "tube": [(0, TUCKED), (0.3, (-40, 0, -8)), (0.7, (-34, 0, -4)), (1, LOW)], "tube_move": [(0, TUCKED_MOVE), (0.3, (11, 0, -2)), (0.7, (10, 2, -2)), (1, LOW_MOVE)],
     "free": [(0, (1,)), (0.75, (1,)), (1, (0,))], "left": [(0, SHOULDER), (0.3, (-6, 14, 66)), (0.7, (-6, 14, 66)), (1, (-12, 14, 46))], **WIDE,
 })
 hurt = posed(0.14, {
     "torso": [(0, (8, -4, -12)), (1, (-2, 0, 0))], "move": [(0, (0, -2, -3)), (1, OFF)], "head": [(0, (-12, -8, 0)), (1, (0, 0, 0))],
-    "tube": [(0, (10, 0, -8)), (1, LOW)], "tube_move": still(LOW_MOVE), **FEET,
+    "tube": [(0, (12, 0, 40)), (1, LOW)], "tube_move": still(LOW_MOVE), **FEET,
 })
 
 
@@ -326,9 +330,9 @@ def dying():
     moves["torso"] = posing.on_floor(parts[:-2], b.clip(seconds, keys, moves), "torso")
     line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
     # The tube slips out of the hands, and rolls aside.
-    falls = [(0, (*LOW, *TUBE)), (0.25, (-30, 0, 16, 20, 14, 26)), (0.45, (-4, 0, 30, 28, 12, 8)), (1, (0, 0, 40, 33, 10, 6))]
+    falls = [(0, (*LOW, *(np.array(TUBE) + LOW_MOVE))), (0.25, (-24, 30, 30, 22, 16, 26)), (0.45, (0, 84, 32, 31, 12, 6)), (1, (0, 88, 38, 35, 10, 3))]
     turns, ways = [], []
-    corners = [np.array((x, y, z), float) for x in (-5, 5) for y in (-4, LONG) for z in (-5, 5)]
+    corners = [np.array((x, y, z), float) for x in (-2, 2) for y in (-9, 25) for z in (-4.4, 14)]
     for i in range(n + 1):
         at = i / n
         body = posing.Body((0, 0, HIP), line(keys["torso"], at), line(moves["torso"], at))

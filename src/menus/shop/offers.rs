@@ -453,7 +453,7 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
 
 #[cfg(test)]
 mod tests {
-    use backup_sim::character::{Stat, Stats};
+    use backup_sim::character::Stat;
 
     use super::*;
     use crate::menus::terminal::desk;

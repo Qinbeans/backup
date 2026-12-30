@@ -196,14 +196,15 @@ def unarmed(b, die):
 
 
 def ducked(he):
-    """Down on his heels in a moment, his head between his shoulders and his eyes ahead."""
+    """Down on his right knee in a moment, his head between his shoulders and his eyes ahead."""
     side, far = he.how.wide
     return {
         "torso": [(0, (he.how.lean[0], 0, 0)), (0.4, (-30, 0, -6)), (1, (-26, 0, -6))],
-        "move": [(0, (0, 0, -0.8)), (0.4, (0, -2.5, -13.8)), (1, (0, -2.5, -13))],
+        "move": [(0, (0, 0, -0.8)), (0.4, (0, -2.5, -12.4)), (1, (0, -2.5, -12))],
         "head": [(0, (0, 0, 0)), (0.4, (6, 0, 6)), (1, (14, 0, 6))],
         "foot_left": [(0, (-side, far, 0)), (0.4, (-side, far + 4, 0)), (1, (-side, far + 4, 0))],
-        "foot_right": [(0, (side, -far, 0)), (0.4, (side + 0.5, -far - 2, -12)), (1, (side + 0.5, -far - 2, -12))],
+        # Its toes stay on the floor, behind the knee.
+        "foot_right": [(0, (side, -far, 0, 0)), (0.4, (side + 0.5, -12.2, 0, -70)), (1, (side + 0.5, -12.2, 0, -70))],
     }
 
 

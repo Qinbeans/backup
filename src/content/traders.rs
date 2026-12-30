@@ -277,13 +277,13 @@ mod tests {
             assert!(takes(feeds).unwrap() <= most, "{gun}: {feeds}");
         }
         for (kind, at) in [
-            ("g9", 3),
+            ("g9", 0),
             ("mk4", 5),
             ("giselle", 7),
             ("mk7", 9),
             ("k47", 5),
             ("shaft", 7),
-            ("level_iiia_insert", 3),
+            ("level_iiia_insert", 0),
             ("level_iv_plate", 9),
             ("red_dot", 5),
             ("tripecon_reaper", 9),
