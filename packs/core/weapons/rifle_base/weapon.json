@@ -3,7 +3,7 @@
   "abstract": true,
   "tags": ["rifle", "gun"],
   "calibre": "core:5_56",
-  "magazines": ["core:stanag_magazine"],
+  "magazines": ["core:stanag_magazine", "core:stanag_20_round_magazine", "core:stanag_40_round_magazine", "core:stanag_drum_magazine"],
   "muzzle": {"round": "core:5_56", "speed": 910},
   "recoil": {"up": 1.25, "side": 0.4, "recover_ms": 130, "jump": 5.0, "push": 0.022},
   "spread": {"hip": 2.7, "aimed": 0.17},
@@ -17,7 +17,7 @@
   "places": {
     "sight": [
       "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons", "core:red_dot",
-      "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:dna_irons"
+      "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount", "core:spurr_mount", "core:dna_irons", "core:tripecon_reaper"
     ],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": [
@@ -25,11 +25,12 @@
     ],
     "muzzle": [
       "core:gate_birdcage", "core:novacain_pig", "core:shurfire_prong", "core:titanic_brake",
-      "core:shurfire_hush", "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can"
+      "core:silentco_hider", "core:jaymack_brake"
     ],
+    "silencer": ["core:shurfire_hush", "core:sandbag_can"],
     "handguard": ["core:mk4_handguard", "core:mk16_handguard", "core:novacain_handguard", "core:giselle_handguard"],
     "stock": [
-      "core:mk4_stock", "core:mk16_stock", "core:novacain_stock", "core:giselle_stock",
+      "core:mk4_stock", "core:novacain_stock", "core:giselle_stock",
       "core:mission_thirst_stock"
     ],
     "grip": [
@@ -37,13 +38,15 @@
       "core:kung_foo_grip"
     ],
     "trigger": [
-      "core:mk4_trigger", "core:mk16_trigger", "core:novacain_trigger", "core:giselle_trigger",
-      "core:timmy_trigger", "core:dtt"
+      "core:mk4_trigger", "core:novacain_trigger", "core:giselle_trigger",
+      "core:timmy_trigger", "core:dtt_ar15"
     ],
     "bolt": ["core:gate_bolt", "core:novacain_bolt", "core:giselle_bolt", "core:feather_bolt"],
     "charging_handle": ["core:gate_handle", "core:novacain_handle", "core:giselle_handle", "core:rapture_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "needs": ["barrel", "handguard", "grip", "trigger", "bolt", "charging_handle"],
   "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}

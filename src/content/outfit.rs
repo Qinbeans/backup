@@ -4,17 +4,22 @@ use anyhow::Result;
 
 use super::kit::Gun;
 use super::looks::{Kind, Looks};
-use super::models::Shape;
+use super::models::{Placed, Shape};
+use crate::utils::rotation::Rotation;
 
 /// The poses of the player's model: with a gun in the hands, and without.
 pub const HOLD: &str = "hold";
 pub const STAND: &str = "stand";
+/// How far goggles are turned up that nobody looks through, in degrees.
+const GOGGLES_UP: f32 = 105.0;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outfit {
     pub looks: Looks,
     /// The folder in the core pack of what is on the head.
     pub helmet: Option<&'static str>,
+    /// That of what is on its place before the eyes.
+    pub goggles: Option<&'static str>,
     /// Those of what else is worn over the clothes.
     pub gear: Vec<&'static str>,
     /// That of what is worn on the hands.
@@ -35,6 +40,7 @@ impl Outfit {
     pub fn bare_headed(self) -> Self {
         Self {
             helmet: None,
+            goggles: None,
             ..self
         }
     }
@@ -48,8 +54,10 @@ impl Outfit {
             if Kind::is_hair(piece) {
                 return hair.is_some_and(|look| look.shows.contains(piece));
             }
-            let mut gear = self.gear.iter().chain(&self.helmet);
-            is_body(piece) || gear.any(|gear| name(gear) == piece)
+            let mut gear = self.gear.iter().chain(&self.helmet).chain(&self.goggles);
+            // The straps of a bag that can lean are a piece of their own.
+            let whole = piece.strip_suffix("_straps").unwrap_or(piece);
+            is_body(piece) || gear.any(|gear| name(gear) == whole)
         });
         for piece in &mut shape.pieces {
             let colours = self.looks.colours_of(&piece.name);
@@ -68,6 +76,18 @@ impl Outfit {
         Ok(shape)
     }
 
+    /// Turn what is before the eyes up or down, however the body is moved. In the model it is down.
+    pub fn turn_goggles(&self, shape: &Shape, moved: &mut [Placed], is_down: bool) {
+        let Some(goggles) = self.goggles.filter(|_| !is_down) else {
+            return;
+        };
+        for (piece, moved) in shape.pieces.iter().zip(moved) {
+            if piece.name == name(goggles) {
+                moved.turn = Rotation::about(0, GOGGLES_UP);
+            }
+        }
+    }
+
     /// How it stands.
     pub fn clip(&self) -> &'static str {
         if self.gun.is_some() { HOLD } else { STAND }
@@ -77,6 +97,11 @@ impl Outfit {
 /// The piece of the model that stands for something worn, by its folder.
 fn name(folder: &str) -> &str {
     folder.rsplit('/').next().unwrap_or(folder)
+}
+
+/// Whether a piece glows a little, as the eyepieces of goggles do. That gives away who has them.
+pub fn glows(piece: &str) -> bool {
+    piece.starts_with("hoot_")
 }
 
 /// Whether a piece is always there.
@@ -89,7 +114,7 @@ fn is_body(piece: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::content::looks;
+    use crate::content::{looks, placeholders};
     use crate::render::voxel::Shade;
 
     fn seen(outfit: &Outfit) -> Vec<String> {
@@ -179,6 +204,53 @@ mod tests {
                 assert_eq!(shades(&pants, piece), shades(&first, piece));
             }
         }
+    }
+
+    #[test]
+    fn every_bag_is_seen_on_the_back_and_no_other_with_it() {
+        let bags = [
+            "sling_bag",
+            "day_pack",
+            "backpack",
+            "hiking_pack",
+            "rucksack",
+            "expedition_pack",
+        ];
+        let all = placeholders::bags();
+        assert_eq!(all.len(), bags.len());
+        for bag in all {
+            let outfit = Outfit {
+                gear: vec![bag],
+                ..Outfit::default()
+            };
+            let there = seen(&outfit);
+            let of = |other: &str| there.iter().any(|piece| piece == name(other));
+            assert!(of(bag), "{bag}");
+            for other in bags {
+                assert_eq!(of(other), other == name(bag), "{other} with {bag}");
+            }
+        }
+    }
+
+    #[test]
+    fn goggles_are_only_on_whoever_has_them_and_turn_by_themselves() {
+        let outfit = Outfit {
+            helmet: Some("items/combat_helmet"),
+            goggles: Some("items/hoot_31"),
+            ..Outfit::default()
+        };
+        let there = seen(&outfit);
+        assert!(there.iter().any(|piece| piece == "hoot_31"));
+        assert!(there.iter().all(|piece| piece != "hoot_15"));
+        assert!(!seen(&outfit.clone().bare_headed()).contains(&"hoot_31".into()));
+        let shape = outfit.shape().unwrap();
+        let turned = |is_down| {
+            let mut moved = vec![Placed::AT_REST; shape.pieces.len()];
+            outfit.turn_goggles(&shape, &mut moved, is_down);
+            let turned = moved.iter().filter(|one| **one != Placed::AT_REST);
+            turned.count()
+        };
+        assert_eq!((turned(true), turned(false)), (0, 1));
     }
 
     #[test]

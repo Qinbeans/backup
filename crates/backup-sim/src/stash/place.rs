@@ -9,6 +9,8 @@ pub enum Grid {
     Backpack,
     /// In the pockets of the vest that is worn, if it has any.
     Vest,
+    /// In the bag or vest with this number, while it lies in front of one and is not worn.
+    Inside(Id),
 }
 
 impl Grid {
@@ -18,7 +20,7 @@ impl Grid {
     /// The place of what gives it its room, if it is worn.
     pub fn given_by(self) -> Option<Slot> {
         match self {
-            Self::Stash => None,
+            Self::Stash | Self::Inside(_) => None,
             Self::Backpack => Some(Slot::Backpack),
             Self::Vest => Some(Slot::Vest),
         }

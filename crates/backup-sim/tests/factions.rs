@@ -39,6 +39,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 20.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 20,
@@ -56,6 +57,8 @@ fn fighter(faction: Option<Faction>) -> Kind {
             between: 8,
             noise: 36,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -89,6 +92,17 @@ fn hunter() -> Kind {
             ..gunner.attack
         },
         ..gunner
+    }
+}
+
+/// One of those who hold a place.
+fn guard() -> Kind {
+    let hunter = hunter();
+    let role = Role::Guard { keeps: 40 };
+    Kind {
+        faction: Some(Faction::Solenya),
+        stalks: hunter.stalks.map(|stalks| Stalks { role, ..stalks }),
+        ..hunter
     }
 }
 
@@ -177,6 +191,19 @@ fn a_hunter_goes_for_a_raider_far_away() {
     }
     let first = first.expect("he hits him within a minute");
     assert!(first > 60, "he has to be sure first, and aim: {first}");
+}
+
+#[test]
+fn guards_fight_every_other_faction_and_not_their_own() {
+    for other in [bandit(), raider(), hunter()] {
+        let mut raid = face_to_face(guard(), other, 20.0);
+        let events = watch(&mut raid, 60 * 60);
+        assert!(hits(&events) > 0, "{:?}", other.faction);
+        assert_eq!(dead(&raid), 1, "{:?}", other.faction);
+    }
+    let mut raid = face_to_face(guard(), guard(), 10.0);
+    let events = watch(&mut raid, 60 * 20);
+    assert_eq!((hits(&events), dead(&raid)), (0, 0));
 }
 
 /// Two who fight for long, with the player so far beside them.

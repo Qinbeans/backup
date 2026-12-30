@@ -134,6 +134,12 @@ Each fits together by the rules above.
 | **Whisper** | Hushed barrel, folding stock, crisp trigger, rubber grip, rubber bumper | Long and calm, a cough and a click |
 | **Anvil** | Standard barrel and handguard, metal lower, adjustable stock, stubby grip, window sight, funnel, clamped 30s | Heavy and flat, hardly moves |
 
+### Made of these
+
+The gun in the game has 14 of the places. Where the proposal above and the research on what fits differ, the game goes by the
+second: the Giselle trigger SMG9 is made for this gun and the rifles' triggers do not fit, the Cheeky stock needs the Rear rail,
+which takes the place of the end that its own and the Trombone stock go on, and the Long shroud does not go with the Stub pipe.
+
 ## G9 (pistol, roughly a Glock 19)
 
 | Place | Parts | What the second one does |
@@ -156,8 +162,11 @@ Each fits together by the rules above.
 | Slide stop | Factory / extended | reload + from empty |
 | Magazine release | Factory / extended | reload + |
 | Magazine well | Factory / flared | reload + |
-| Magazine | 15 / 17 / 24 / 33 / drum of 50 | capacity up, handling down |
+| Magazine | 15 / 17 / 33 / drum of 50; 24 is not made | capacity up, handling down |
 | Magazine base | Flat / finger rest | handling + |
+
+Made: the slide it comes with, which has no place for a sight, and the Zebra slide (290 g), which has one. Its triggers are its
+own and the DTT G9.
 
 ## Bernard (shotgun, roughly a Benelli M3)
 
@@ -179,12 +188,15 @@ after it is still a proposal. The first part in a place is what the gun comes wi
 | | Tony tube | 3 more shells. Slower still | 170 g |
 | Pump | Bernard pump | Needed | 220 g |
 | | Tony slots | Brings the places Left (torch), Right (laser) and Under (foregrip, finger stop) | 240 g |
-| Grip | Bernard grip, or the rubber or slim grip of the submachine gun | Needed | 130 g |
+| Grip | Bernard grip | Needed | 130 g |
+| | Bernard rubber grip | Kicks a little less. The maker's own, as nobody else makes any | 150 g |
 | Trigger | Bernard trigger | Needed | 60 g |
 | Stock | Bernard stock | Without one: raised faster, kicks much more | 480 g |
 | | Slide whistle stock | Raised faster, kicks a little more | 430 g |
 | | Hula hoop stock | Folds over the top, and is a tile shorter then. One aims through it, and it kicks | 560 g |
-| Sight | Bernard sight, red dot or tube dot | As on the submachine gun | 30 g |
+| Rail | Eww rail | Takes the red dot and the tube dots | 90 g |
+| | Aimless rail | The same. Raised a little faster, a little less steady | 110 g |
+| Sight | Bernard sight, which stays where it is with a rail too, and on a rail the red dot or a tube dot | As on the submachine gun | 30 g |
 | Side | Shell holder | Quicker reloads | 120 g |
 
 The gun without them weighs 1,480 g. The holo sight and the cheek rest do not fit it yet: its sights are so
@@ -222,7 +234,7 @@ after it is still a proposal. The first part in a place is what the gun comes wi
 | Place | Part | Effect | Weight |
 | --- | --- | --- | --- |
 | Barrel | ADD barrel | Needed. The shield has to come off first | 950 g |
-| Muzzle | ADD choke adapter | Brings the place Choke, for the same things as on the Bernard | 110 g |
+| Muzzle | ADD choke adapter | Brings the place Choke: a Choke artist ADD, a Loose cannon ADD, which have its threads, or the Silentco salvage | 110 g |
 | | ADD duck bill | Shot spreads wide and flat: 2.6 times as wide, two thirds as high | 190 g |
 | Tube | Carbon copy tube | 1 more shell, for next to no weight | 80 g |
 | | ADD long tube | 2 more shells, the factory's most. Kicks a little less, slower to raise | 240 g |
@@ -255,25 +267,26 @@ stocks that do not fold make it a tile longer. On semi the pump is locked a litt
 
 ## Saba (shotgun, roughly a Saiga-12)
 
-The first part in each place is what it comes with. The sights and the grips and stocks that are
-not its own are those of the submachine gun.
+The first part in each place is what it comes with. Its grips and stocks go on no other gun, and the sights are those of the
+submachine gun, on one of two rails.
 
 | Place | Parts | What the others do |
 | --- | --- | --- |
-| Sight | Irons on a raised rib / red dot / holo / tube dot | The dots as on the submachine gun |
+| Rail | None / Hind leg rail (180 g) / Side saddle mount (200 g) | Either takes a sight, and without one the gun's own sights can be used. The second is quicker off and slower to raise |
+| Sight | Irons on a raised rib / red dot / holo / tube dot | With one of the rails. The dots as on the submachine gun |
 | Barrel | Factory / long | Steadier aim, slower to raise |
 | Muzzle | Bare / brake | Less recoil; louder, brighter, slower to raise |
 | Handguard | Ribbed polymer / rail guard | Less recoil, slower to raise. Its rails take nothing yet |
-| Stock | Side-folding polymer / cheek rest / sliding | As on the submachine gun |
-| Grip | Factory / rubber / slim | As on the submachine gun |
-| Magazine | 8 shells | 5, 10 and a drum of 20 are real, and not made |
+| Stock | Side-folding polymer / Tapioca stock (480 g) / Strikefarce stock (650 g) | The first slides and is quick, the second takes the most kick and is slow |
+| Grip | Factory / Hoagie grip Saba (110 g) / Skinny grip Saba (85 g) | As on the submachine gun, made for this one |
+| Magazine | 8 shells | 5, 10 and a drum of 20 |
 
 Trigger, bolt and magazine move as the submachine gun's do. The bolt stays back after the last
 shot, which most of the real ones do not, so that an empty gun can be seen.
 
 ## NovaCain, Giselle, Mk4 and Mk16 (rifles, roughly four AR-15s)
 
-Made. The four are receivers with the same places, and any part goes on any of them. The research is in
+Made. The four are receivers with the same places, and nearly every part goes on any of them. The research is in
 [research/2026-12-27-ar15.md](research/2026-12-27-ar15.md). The Mk4 and Mk16 are by Gate.
 What the rifles come with is first in each place, and effects are compared with the Mk4's own part.
 
@@ -292,13 +305,14 @@ What the rifles come with is first in each place, and effects are compared with 
 | | NovaCain pig | flash -30%, kick -5%, time to aim +2% | 150 g | Noveske KX3, the "flaming pig" |
 | | Shurfire prong | flash -90% | 110 g | SureFire three-prong |
 | | Titanic brake | kick -28%, noise +25%, flash +30%, time to aim +3% | 130 g | SJC Titan compensator |
-| | Shurfire hush | noise -58%, flash -100%, kick -12%, time to aim +12%, time to draw +10% | 480 g | SureFire RC2 silencer |
+| Silencer | Shurfire hush | on the Shurfire prong: noise -58%, flash -100%, kick -12%, time to aim +12%, time to draw +10% | 480 g | SureFire RC2 silencer |
 | Sight | Mk4 irons | | 100 g | Fixed front, rear one on the rail |
 | | Mk16 handle | aimed spread -6%, time to aim +5% | 210 g | Carrying handle with its sight |
 | | NovaCain irons | time to aim -2% | 110 g | Folding steel sights |
 | | Giselle irons | time to aim -2% | 100 g | Geissele folding sights |
 | Stock | Mk4 stock | | 210 g | Sliding M4 stock |
 | | Mk16 stock | kick -8%, time to aim +6%, time to draw +5% | 400 g | Fixed A2 stock |
+| | Luther stock | on the Mk16 only: kick -8%, aimed spread -8%, time to aim +6%, time to draw +6% | 570 g | Luth-AR MBA-1 |
 | | NovaCain stock | kick -4%, time to aim +2% | 250 g | B5 Bravo |
 | | Giselle stock | aimed spread -5%, time to aim +2% | 235 g | B5 SOPMOD |
 | | Mission thirst stock | time to aim -8%, time to draw -5%, kick +6% | 165 g | Mission First Tactical Minimalist |
@@ -309,7 +323,7 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Mk16 trigger | aimed spread +12% | 80 g | Burst trigger, with its uneven pull (disputed) |
 | | NovaCain trigger | aimed spread -5% | 60 g | Single-stage, 5 lb |
 | | Giselle trigger | aimed spread -18% | 60 g | Geissele SSA-E X, two-stage, 3.5 lb |
-| | DTT | held on semi it goes on firing, at 80% of the rate, with kick +30%, aimed spread +80%, hip spread +30% | 80 g | Forced reset triggers. Also on the G9, the SMG9 and the HYNA |
+| | DTT AR15 | held on semi it goes on firing, at 80% of the rate, with kick +30%, aimed spread +80%, hip spread +30% | 80 g | Forced reset triggers |
 | Bolt | Gate bolt | | 330 g | Standard carrier |
 | | NovaCain bolt | time to close the bolt -7% | 330 g | Noveske. Its effect is a guess |
 | | Giselle bolt | kick -3% | 330 g | Geissele. Its effect is a guess |
@@ -320,10 +334,14 @@ What the rifles come with is first in each place, and effects are compared with 
 | | Rapture handle | time to close the bolt -25% | 40 g | Radian Raptor |
 
 Also as on the submachine gun: red dot, holo and tube dot; the rubber and the slim grip; the crisp trigger;
-the torch on the left; the slanted foregrip and the finger stop below.
+the torch on the left; the slanted foregrip and the finger stop below. The second sights and leaning grips have a chapter of their own.
 
 - **A receiver** decides how it fires, how fast, and how it is loaded: the NovaCain's wide well takes a magazine
   quicker, and the Giselle's large bolt catch closes it quicker.
+- **What goes where:** the Mk16 has a rifle tube, so it takes its own stock and the Luther stock, and the others take all but
+  those. The Mk16's trigger goes in the Mk4 only.
+- **What needs what:** the Mk4 handguard needs the Mk4 barrel or the Faxxon stub, and the Mk16 handguard the Mk16
+  barrel. The two long handguards do not go over the Faxxon stub. The DTT AR15 does not go with the Feather bolt.
 - **Only the DTT changes how a rifle fires.** The Mk16's trigger on a Mk4 is only a worse trigger.
 - **Changed on purpose:** every receiver has the same buffer tube, handguards are a little shorter than the real ones so that
   none hides a muzzle, and the front sight tower is cut down to the rail, with the rest of it a part of the sights.
@@ -345,9 +363,11 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
 | | DNA long barrel | both | speed +2%, kick -8%, aimed spread -14%, time to aim +12%, time to draw +8% | 930 g | JAKL, 16 in |
 | | DNA .300 barrel | both | **.300 Blackout**, flash -20% | 860 g | JAKL in .300, 14.5 in |
 | | DNA .300 stub | HYNA | **.300 Blackout**, 8% slower than the long one, kick +5%, aimed spread +10%, time to aim -18%, time to draw -14%, flash +10% | 560 g | JAKL in .300, 8.5 in |
-| Muzzle | Silentco hider | all rifles | flash -80%, kick -2% | 100 g | SilencerCo ASR |
-| | Jaymack brake | all rifles | kick -22%, noise +20%, flash +20%, time to aim +2% | 125 g | JMAC Customs RRD-2C |
-| | Sandbag can | all rifles | noise -55%, no flash, kick -12%, time to aim +15%, time to draw +10% | 510 g | Dead Air Sandman |
+| Muzzle | Silentco hider | all rifles, 5.56 | flash -80%, kick -2% | 100 g | SilencerCo ASR |
+| | Silentco hider 30 | both in .300, Mk7, HUNTX | the same | 95 g | The same for .30 |
+| | Jaymack brake | all rifles, 5.56 | kick -22%, noise +20%, flash +20%, time to aim +2% | 125 g | JMAC Customs RRD-2C |
+| | Jaymack brake 30 | both in .300, Mk7, HUNTX | the same | 120 g | The same for .30 |
+| Silencer | Sandbag can | all rifles | on a Jaymack brake: noise -62%, no flash, kick -2%, time to aim +15%, time to draw +10%, all besides the brake's own | 510 g | Dead Air Sandman |
 | Sight | DNA irons | all rifles | | 120 g | *Invented*: neither real one comes with sights |
 | Stock | HYNA stock | HYNA | | 420 g | F5 MSS, which comes on the JAKL |
 | | Midwife stock | HYNA | kick -8%, aimed spread -7%, time to aim +4% | 380 g | Midwest Industries AK Alpha |
@@ -356,6 +376,7 @@ the HYNA's, then the Canis's. Effects are compared with the HYNA's own part, or 
 | Grip | Kung foo grip | all rifles | time to aim -3%, kick -3% | 85 g | Die Free Co. Kung Fu |
 | Trigger | HYNA trigger | HYNA | | 70 g | Standard AR trigger |
 | | Canis trigger | Canis | | 130 g | Olcan, with its long bar |
+| | DTT HYNA | HYNA, with the Second cut bolt | held on semi it goes on firing, at 75% of the rate, with kick +35%, aimed spread +90% | 60 g | AS Designs' kit, with a selector |
 | | Tight link | Canis | aimed spread -16% | 120 g | *Invented* |
 | Bolt | HYNA bolt, Canis bolt | their own | Canis: time to close the bolt -4% | 520 g | Long-stroke piston carriers |
 | | Second cut bolt | both | kick -8%, time to close the bolt -7% | 440 g | JAKL 2.0, which is lighter. Its effect is a guess |
@@ -385,8 +406,8 @@ The first part in each place is what the gun comes with.
 | --- | --- | --- | --- | --- | --- |
 | Barrel | Mk7 barrel | Mk7 | 6.8 Spicy, 812 m/s | 900 g | M7, 13.5 in |
 | | Mk7 long barrel | Mk7 | speed +3%, kick -7%, aimed spread -14%, time to aim +12%, time to draw +8% | 1080 g | MCX Spear, 16 in |
-| | Mk7 7.62 barrel | Mk7 | **7.62**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
-| | Mk7 7.62 long barrel | Mk7 | **7.62**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
+| | Mk7 7.62 NATO barrel | Mk7 | **7.62 NATO**, 790 m/s | 880 g | MCX Spear in .308, 13.5 in |
+| | Mk7 7.62 NATO long barrel | Mk7 | **7.62 NATO**, 812 m/s, and else like the other long one | 1050 g | the same, 16 in |
 | | HUNTX barrel | HUNTX | 7.62, 838 m/s | 1750 g | MRAD, 20 in |
 | | HUNTX long barrel | HUNTX | speed +3%, kick -8%, aimed spread -20%, time to aim +14%, time to draw +10% | 2300 g | MRAD, 24 in |
 | | HUNTX 6.8 pipe | HUNTX | **6.8 Spicy**, 876 m/s, kick +5% | 1770 g | MRAD in 6.8, announced |
@@ -399,7 +420,7 @@ The first part in each place is what the gun comes with.
 | | HUNTX fixed stock | HUNTX | time to aim -8%, time to draw -4%, kick +6% | 520 g | MRAD SMR |
 | Grip | Mk7 grip | Mk7 | | 85 g | MCX Spear |
 | Trigger | Mk7 trigger | Mk7 | aimed spread -5% | 70 g | MCX Spear, two stages |
-| | Mk7 DTT | Mk7 | held on semi it goes on firing, as the DTT does | 75 g | Forced reset triggers with a kit for the large MCX |
+| | DTT Mk7 | Mk7 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers with a kit for the large MCX |
 | | HUNTX trigger | HUNTX | | 120 g | MRAD |
 | | Tuba stage trigger | HUNTX | aimed spread -20% | 125 g | MRAD, two stages |
 | Bolt | HUNTX bolt | HUNTX | | 480 g | MRAD |
@@ -407,18 +428,55 @@ The first part in each place is what the gun comes with.
 | Charging handle | Mk7 charging handle | Mk7 | | 45 g | MCX Spear |
 | | Mk7 backward handle | Mk7 | time to close the bolt -22%, time to draw +2% | 55 g | Forward Controls ACF-MCX |
 | Muzzle | Mk7 hider | both calibres | flash -65% | 105 g | MCX Spear |
-| | Slacks can | both calibres | noise -58%, no flash, kick -14%, time to aim +16%, time to draw +12% | 660 g | the M7's own, SLX |
-| | HUNTX brake | both calibres | kick -34%, noise +25%, flash +40% | 190 g | MRAD |
-| | HUNTX can | both calibres | noise -66%, no flash, kick -22%, time to aim +18%, time to draw +16% | 790 g | Barrett AM30 |
+| Silencer | Slacks can | the Mk7 hider | noise -58%, no flash, kick -14%, time to aim +16%, time to draw +12% | 660 g | the M7's own, SLX |
+| Muzzle | HUNTX brake | both calibres, HUNTX only | kick -34%, noise +25%, flash +40% | 190 g | MRAD |
+| Silencer | HUNTX can | the HUNTX brake | together with the brake: noise -66%, no flash, kick -22%, time to aim +18%, time to draw +16% | 790 g | Barrett AM30 |
 
-- **From the AR-15s:** sights, grips, lights and foregrips go on both. So do the hiders, brakes and cans for .30, which are wide
-  enough for the 6.8. Barrels, handguards, bolts, handles and magazines do not: these rounds are longer.
+- **From the AR-15s:** sights, grips, lights and foregrips go on both. So do the Silentco hider 30, the Jaymack brake 30
+  and the Sandbag can on that, which are wide enough for the 6.8. Barrels, handguards, bolts, handles and magazines do not: these rounds are longer.
 - **Only what a source says fits, fits:** the Midwife stock clamps to the Mk7's rail. The HYNA's own stock does not, nor do the DTT, triggers,
   handles, barrels and handguards of other guns. The Mk7 has a DTT of its own instead. The research has a table with links.
 - **The HUNTX has no handguard to change,** as on the real one: it is a piece of the body.
 - **The bolt** is worked by the right hand after each shot, while the eye stays at the scope.
 - **Changed on purpose:** the HUNTX's stock folds to the left. The real one folds to the right, over the handle of the bolt.
 - **Guesses:** how fast the Mk7 fires, how long the bolt takes, and the speeds of 6.8 from the HUNTX.
+
+## K47, K74, K74U and K9 (rifles, roughly the AK-47, AK-74, AKS-74U and AK-9)
+
+Links are in [research/2026-12-28-new-guns.md](research/2026-12-28-new-guns.md). All four are made by `art/models/k_rifles/make.py` around one receiver.
+The K47 takes 20, 30, 40 and a drum of 75, the K74 and K74U 20, 30 and 45, and the K9 only its own 20. The K74 and K74U take the same magazines, and the K47, K74 and K74U have the same trigger.
+
+| Place | Part | Fits | What it does | Weight | After |
+| --- | --- | --- | --- | --- | --- |
+| Cover | K47 cover, K74 cover | K47, K74, K9 | Smooth, and with ribs. Each fits all three guns, and a mount at the side goes with it | 110 g, 100 g | AKM, AK-74 |
+| | K74U cover, K9 cover | their guns | The first turns up on a hinge and has the rear sight on it | 130 g, 100 g | AKS-74U, AK-9 |
+| | Fib cover | K47, K74, K9 | A rail for sights and mounts, held as a plain cover is. The gun's own sights work above it. Aimed spread +4%, time to aim +1% | 195 g | FAB Defense PDC |
+| | Hind Leg cover | K47, K74, K9 | A rail on a hinge in the place of the rear sight, with a small notch of its own. Time to aim +2% | 255 g | Texas Weapon Systems Dog Leg |
+| | Hind Leg U cover | K74U | The same on its own hinge, for dots and holos. Time to aim +3% | 225 g | The same for Krinkovs |
+| Rail | Midwife mount | K47, K74 | A rail for sights and mounts. The gun's own sights work above it. Time to aim +3% | 170 g | Midwest Industries |
+| | Kobold dot | K47, K74 | A dot on an arm of its own. Time to aim +4% | 410 g | Kobra |
+| | Peso scope | K47, K74, K9 | 4 times. Time to aim +20% | 580 g | PSO-1 |
+| Muzzle | K47 slant | K47 | kick -8% | 40 g | AKM |
+| | K74 brake | K74 | kick -26%, noise +15%, flash -20% | 110 g | AK-74 |
+| | K74U booster | K74U | flash -30%, kick -6% | 230 g | AKS-74U |
+| | K9 hider | K9 | flash -65%. The K9 can goes over it | 90 g | AK-9 |
+| | Jaymack brake K47 | K47 | kick -22%, noise +20%, flash +20%. A Sandbag can goes over it | 110 g | JMAC RRD-4C, 14x1 left |
+| | Jaymack brake K74 | K74, K74U | kick -28%, noise +20%, flash +20%. No can goes over it | 120 g | JMAC RRD-4C, 24x1.5 |
+| | Woolverine can | K47, K74, K74U | noise -62%, no flash, kick -10%, time to aim +18%, time to draw +12% | 690 g | Dead Air Wolverine |
+| Silencer | K9 can | the K9 hider | noise -70%, no flash, kick -8%, time to aim +14%, time to draw +10% | 480 g | AK-9 |
+| Handguard | Midwife guard | K47, K74 | Places on both sides and below, hip spread -3% | 213 g | Midwest Industries Gen 2 |
+| | Jaymack guard | K74U | the same | 190 g | JMAC |
+| Stock | K74U stock, K9 stock | their guns | Fold to the left | 330 g, 400 g | AKS-74, AK-9 |
+| | Marshall stock | K47, K74 | kick -4%, time to aim -6%. Folds to the right | 425 g | Magpul Zhukov-S |
+| Trigger | Algae trigger | K47, K74 | aimed spread -14% | 60 g | ALG AKT |
+| | DTT K47 | K47 | held on semi it goes on firing, as the other DTTs do | 75 g | Forced reset triggers for a stamped AK |
+
+- **A cover with a rail and anything on the side rail exclude each other,** in both directions: `not_with` in the files of these covers. The arm of a
+  mount reaches over the gun to where their rail is. Plain covers go with both.
+- **The K9 takes the covers of the K47** and what goes on their rails. That was decided for the game: no source confirms that they fit an AK-9.
+- The Hoagie grip Saba and the Skinny grip Saba go on the K47 and K74 too, as those are the versions for an AK.
+- **The K74U and the K9 take less** of the other parts, as no source says that more fits them. The K9 has a rail below its handguard for a grip.
+- **Guesses:** the weights of single parts of the guns, of the K9 can and of both Jaymack parts, and how fast a K9's bullet is.
 - **Not in the game:** the M7's two gas settings, and a bipod.
 
 How they compare, each as it is sold:
@@ -431,11 +489,117 @@ How they compare, each as it is sold:
 | Raised in | 300 ms | 330 ms | 390 ms | 520 ms |
 | Drawn in | 680 ms | 690 ms | 790 ms | 980 ms |
 | Rounds | 30 | 30 | 20 | 10 |
+## Shaft, Threadcutter and Thunderstorm (roughly an AS Val, a VSS and an OTs-14-4A)
+
+Made, in 9x39. The first two are one gun with two backs, and the silencer that is half of it does not come off. The research is in
+[research/2026-12-28-quiet-guns.md](research/2026-12-28-quiet-guns.md). What the guns come with is first in each place.
+
+| Place | Part | Goes on | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Handguard | Quiet handguard | Shaft, Threadcutter | | 90 g | |
+| | Quiet rail guard | the same | kick -4%, time to aim +4%, and places for a torch, a laser and a grip | 210 g (estimate) | ASM, VSSM |
+| Rail | Quiet rail cover | the same | A place for any dot | 160 g (estimate) | ASM, VSSM |
+| Scope | Psst scope | all three | 4x, always. Time to aim +20%, aimed spread -20%. Not with the rail cover | 580 g | PSO-1-1 |
+| Stock | Shaft stock | Shaft | Folds to the left | 400 g (estimate) | |
+| | Birch stock | Threadcutter | | 580 g (estimate) | |
+| | Alloy stock | Threadcutter | aimed spread -12%, kick -6%, time to aim +5% | 620 g (estimate) | VSSM |
+| Front | Sleeve grip | Thunderstorm | | 190 g | OTs-14-4A-01 |
+| | Thunderstorm can | Thunderstorm | noise -65%, no flash, kick -10%, time to aim +14% | 480 g | OTs-14-4A-03 |
+| Magazine | Shaft magazine | Shaft, Threadcutter | 20 rounds | 190 g empty (estimate) | |
+| | Threadcutter magazine | the same | 10 rounds | 120 g empty (estimate) | |
+| | Shaft 30-round magazine | the same | 30 rounds | 250 g empty (estimate) | SR-3M |
+| | Thunderstorm magazine | Thunderstorm | 20 rounds | 230 g empty (estimate) | |
+
+- **The bolt closes after the last round,** as that of an AK, so an empty gun does not show it.
+- **What is in the gun is seen in it:** a longer or a shorter magazine looks like one, and the hand goes to its end.
+- **Changed on purpose:** the front grip takes the place of the grenade launcher, as the game has none.
+
+## Jukebox and XRC (rifles, roughly a Q Boombox and a Robinson XCR-M)
+
+Made. The research is in [research/2026-12-28-jukebox-and-xrc.md](research/2026-12-28-jukebox-and-xrc.md). Both fire 8.6 BLK, one shot at a time,
+from the magazine of the Mk7, and barrels with violet rings are for that. The first part in each place is what the gun comes with.
+
+| Place | Part | On | Effect | Weight | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Barrel | Jukebox barrel | Jukebox | 8.6 BLK, 320 m/s with the slow round and 600 with the fast one | 700 g | Boombox, 12 in |
+| | Jukebox long barrel | Jukebox | speed +2%, kick -6%, aimed spread -12%, time to aim +12%, time to draw +8% | 860 g | Boombox, 16 in |
+| | XRC barrel | XRC | 8.6 BLK, speed +2% | 1300 g | XCR-M, 16 in |
+| | XRC stub | XRC | speed -3%, kick +8%, aimed spread +12%, time to aim -16%, time to draw -14%, flash +25% | 900 g | XCR-M, 9.5 in |
+| | XRC 7.62 NATO barrel | XRC | **7.62 NATO**, 812 m/s, kick +30% | 1320 g | XCR-M in .308, 16 in |
+| | XRC 7.62 NATO long barrel | XRC | **7.62 NATO**, 828 m/s, kick +23%, aimed spread -14%, time to aim +12%, time to draw +8% | 1500 g | the same, 18.6 in |
+| Muzzle | Sherry bomb | Jukebox | kick -14%, noise +12%, flash -20% | 90 g | Q Cherry Bomb for 8.6, M18x1.5 |
+| | Sherry bomb XRC | XRC, 8.6 | the same | 90 g | the same with 5/8-24 |
+| | Silentco hider 30, Jaymack brake 30 | XRC, 7.62 | as on the Mk7 | | |
+| Silencer | Pork shop | either Sherry bomb | noise -68%, no flash, kick -5%, time to aim +10%, time to draw +10% | 340 g | Q Porq Chop |
+| | Sandbag can | XRC, 7.62 | on the Jaymack brake 30 | | |
+| Stock | Jukebox stock | Jukebox | **Slides in**, a tile shorter then | 260 g | Boombox |
+| | XRC stock | XRC | Folds to the left | 480 g | Robinson FAST |
+| | Midwife stock | XRC | as on the HYNA. Does not fold | 380 g | with the maker's rail adapter |
+| Grip | Reptile grip | Jukebox, XRC | time to aim -3%, hip spread -3% | 90 g | Reptilia CQG |
+| Magazine | Mk7 magazine | both, and the Mk7 | 20 rounds | 190 g | SR-25 pattern |
+| | Mk7 10-round, 25-round and drum magazine | the same | 10, 25 and 50 rounds | 110, 185, 680 g | Magpul's, and a drum |
+| Trigger | XRC trigger | XRC | | 90 g | XCR, two stages |
+| | Straight answer | XRC | aimed spread -8% | 90 g | XCR, the straight one |
+
+- **From the AR-15s:** sights, scopes, grips, torch, laser and foregrips go on both. The XRC comes with a Gate grip. Triggers, DTTs, stocks and
+  barrels of others do not, as with the real ones.
+- **The Jukebox's trigger, charging handle and handguard** cannot be changed: all are its own, and nobody makes others.
+- **Changed on purpose:** the XRC is 4 cm shorter behind than the real one, so that no stock reaches the eye. Neither real one comes with sights.
+- **Not in the game:** the gas settings of both, a Jukebox with 8 in, and the XRC in 6.5 Creedmoor.
+
+## Second sights and leaning grips
+
+All guns with a rail all along the top take a second sight at an angle: the Mk4, Mk16, NovaCain, Giselle, HYNA, Canis, Mk7, HUNTX and SMG9. The
+grips go wherever the slanted foregrip does. Sources are in [research/2026-12-29-canted.md](research/2026-12-29-canted.md).
+
+| Place | Part | What it changes | Weight | After |
+|---|---|---|---|---|
+| Canted sight | Side eye | second sight with a dot of 5 MOA: time to aim -12%, aimed spread +35%, both against the gun without a sight. Time to aim with the first one +2% | 85 g | Small dots on a 45 degree mount |
+| | Plan B irons | second sight: time to aim -3%, aimed spread +60%. With the first one, time to aim +1% | 80 g | Offset folding irons |
+| Lower rail | Leaning tower | kick -20%, time to aim +7% | 75 g | A3 vertical grip, canted forward |
+| | Slanted foregrip | kick -15% | 80 g | (to compare) |
+| | Crooked stub | kick -8%, time to aim -3%, hip spread -7% | 55 g | BCM KAG |
+| | Finger stop | kick -5%, time to aim -8% | 30 g | (to compare) |
+
+- **It needs a first sight or a scope,** whichever, irons too. Taking that off takes it off as well; another one in its place keeps it. A bare mount is
+  nothing to aim with, so the scope has to be on it first.
+- **It is always beside a first sight, never instead of it.** What a scope costs in time does not count for it, and that is what it is for.
+- **It is behind the first sight** on the rifles, and ahead of it on the SMG9 and HUNTX. On the HUNTX that keeps it away from the bolt.
+- **Not on** the Saba, Bernard and ADD, whose rails are short, nor on the G9.
+
+## Magnifiers
+
+They stand on the rail behind a sight and swing aside with H. The same nine guns take them as take a second sight. Sources are in
+[research/2026-12-29-magnifiers.md](research/2026-12-29-magnifiers.md).
+
+| Part | Zoom | View | While it is up | Always | Weight | Price | After |
+|---|---|---|---|---|---|---|---|
+| Eyeotek G30 | 3.25x | as wide as a scope | time to aim +18%, aimed spread -28% | time to aim +5% | 320 g | 690 | EOTECH G33 |
+| Apollo Micro-D3X | 3x | 78% of that | time to aim +9%, aimed spread -18% | time to aim +2% | 240 g | 340 | Holosun HM3X-MICRO |
+
+- **Behind** the Eyeotek holo, the Maelstrom hughie and the Maelstrom sparq. The Red dot and the Maelstrom venim are too low, and a scope needs none.
+- **With a second sight** there is room for both: that goes to the front of the rail. Not with the Plan B irons, which need the front for themselves.
+- **Not on** the Saba, Bernard, ADD and G9: no room behind the sight.
+
+## The DTTs
+
+Each goes on its own guns only. How they differ follows from what is told of the real ones, and the numbers are chosen for the
+game. The DTT Mk7 is in the table of the Mk7. Links are in [research/2026-12-28-what-fits-what.md](research/2026-12-28-what-fits-what.md).
+
+| | DTT AR15 | DTT G9 | DTT SMG9 | DTT HYNA |
+| --- | --- | --- | --- | --- |
+| Goes on | Mk4, Mk16, NovaCain, Giselle | G9 | SMG9 | HYNA |
+| Needs, or not with | not with the Feather bolt | nothing | nothing | needs the Second cut bolt |
+| Price | 450 | 180 | 520 | 300 |
+| Weight | 80 g | 25 g | 90 g | 60 g |
+| Held on semi, of the gun's rate | 80% | 65% | 85% | 75% |
+| Kick and hip spread, held | +30% | +40% | +20% | +35% |
+| Aimed spread, held | +80% | +110% | +60% | +90% |
 
 ## Scopes
 
 A scope is two parts: a mount goes to the place Sight and brings the place Scope. They fit the submachine gun, the
-rifles, the Saba, and the ADD on a rail.
+rifles, and the Saba and the ADD on a rail.
 
 | Place | Part | Effect | Weight |
 | --- | --- | --- | --- |
@@ -446,6 +610,7 @@ rifles, the Saba, and the ADD on a rail.
 | Scope | Maelstrom hit eagle | 1x, 3x, 6x | 370 g |
 | | Maelstrom rasor | 1x, 2x, 4x, 6x. Steadier, heavier and slower | 610 g |
 | | Nightfarce attacker | 4x, 8x, 12x: rifles only. Aimed spread -30%, time to aim +38%, and never less than 4x | 1010 g |
+| Sight | Tripecon reaper | A thermal scope with a mount of its own: 2x, 4x, 8x. Rifles only. Slow to raise | 799 g |
 
 ## The satisfying ones
 

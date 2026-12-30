@@ -1,0 +1,19 @@
+{
+  "_": "After the M856, 63.7 grains and without steel in it. tracer: from where to where one sees it fly, in metres, and its colour. See docs/research/2026-12-28-tracers.md.",
+  "id": "5_56_tracer",
+  "name": "5.56 tracer",
+  "description": "Burns red as it flies. You see where it goes, and they see where it came from.",
+  "tags": ["ammo"],
+  "price": 170,
+  "calibre": "core:5_56",
+  "pellets": 1,
+  "damage": 46,
+  "penetration": 27,
+  "speed": 860,
+  "slows": 12.0,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.3,
+  "stack": 40,
+  "tracer": {"lights": 5, "burns_out": 800, "color": [255, 92, 48]}
+}

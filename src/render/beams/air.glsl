@@ -1,6 +1,8 @@
 // The air that beams are seen in: how thick it is, and the dust that drifts in it.
 uniform vec3 eye;    // where it is seen from, in metres
 uniform vec3 color;  // of the light
+uniform vec3 beside; // the same where it is seen beside a tube of goggles, by the eye alone
+uniform float bare;  // 1 if there is such a place
 uniform float time;  // in seconds
 uniform vec2 fogRange;
 uniform float thick; // from 0, clear, to 1
@@ -18,6 +20,11 @@ const float DITHER[16] = float[16](
      3.0, 11.0,  1.0,  9.0,
     15.0,  7.0, 13.0,  5.0
 );
+
+// Its colour here, which is black if it is not seen at all.
+vec3 seenHere() {
+    return bare > 0.0 && !inTubes() ? beside : color;
+}
 
 // Between 0 and 1, in a pattern over the small picture.
 float dither() {

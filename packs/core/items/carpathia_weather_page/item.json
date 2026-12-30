@@ -1,0 +1,7 @@
+{
+  "id": "carpathia_weather_page",
+  "name": "Carpathia weather page",
+  "description": "One week from a weather log, with a drawing. It was mostly cloud.",
+  "price": 10,
+  "model": "carpathia_weather_page.vox"
+}

@@ -10,7 +10,8 @@ use backup_recording::{Begin, Book, hash};
 use backup_sim::character::Stats;
 use backup_sim::player::{Begins, Loadout, Magazines, Weapon};
 use backup_sim::raid::Raid;
-use backup_sim::stash::{Id, Slot};
+use backup_sim::stash::Slot;
+use backup_sim::time::Time;
 
 use crate::config::paths;
 use crate::content::cast::Cast;
@@ -58,10 +59,15 @@ pub fn loadout(taken: &Locker, stats: Stats) -> Result<Loadout> {
     let mut begins = [Begins::Full; 2];
     for (begins, slot) in begins.iter_mut().zip(slots) {
         let gun = taken.worn(slot);
-        let takes = |id: &Id| taken.stash.magazine_place(*id, &taken.catalogue).is_some();
-        if let Some(id) = gun.filter(takes) {
-            *begins = Begins::With(taken.magazine_in(id)?);
-        }
+        let Some((id, gun)) = gun.and_then(|id| Some((id, taken.gun(id)?))) else {
+            continue;
+        };
+        let inside = taken.tube_in(id, &gun.rules()?)?;
+        let inside = inside.or(taken.magazine_in(id)?);
+        *begins = match taken.chamber_of(id)? {
+            Some(round) => Begins::Ready(inside, round),
+            None => Begins::With(inside),
+        };
     }
     Ok(Loadout {
         begins,
@@ -79,13 +85,19 @@ pub fn loadout(taken: &Locker, stats: Stats) -> Result<Loadout> {
 
 /// How a raid begins for somebody who takes this along. The first wave comes first.
 pub fn begin(pack: u64, raid: Place, taken: &Locker, stats: Stats) -> Result<Begin> {
-    let Place { map, seed, chance } = raid;
+    let Place {
+        map,
+        seed,
+        chance,
+        time,
+    } = raid;
     let guns = taken.kit().weapons;
     Ok(Begin {
         pack,
         map: map.into(),
         seed,
         chance,
+        time,
         skipped: 0,
         guns: guns.each_ref().map(|gun| gun.as_ref().map(named)),
         loadout: loadout(taken, stats)?,
@@ -98,6 +110,8 @@ pub struct Place<'a> {
     pub map: &'a str,
     pub seed: u64,
     pub chance: u64,
+    /// The time of the day at which it begins.
+    pub time: Time,
 }
 
 /// With everybody who comes.
@@ -115,6 +129,7 @@ pub fn together(place: Place, secret: u64, loadouts: &[Loadout]) -> Result<(Raid
     let (first, others) = loadouts.split_first().context("nobody goes")?;
     let raid = Raid::new(map.build(place.seed)?, secret, first);
     let raid = others.iter().fold(raid, Raid::with_player);
+    let raid = raid.with_time(place.time);
     let cast = Cast::of_raid(&map.raid()?, 0, place.chance)?;
     Ok((filled(raid, &cast)?, cast))
 }
@@ -152,7 +167,7 @@ impl Core {
         let map = maps::open()?.iter().find(|map| map.id == begin.map);
         let map = map.context("there is no such map")?;
         let raid = Raid::new(map.build(begin.seed)?, begin.chance, &begin.loadout);
-        filled(raid, &self.cast(begin)?)
+        filled(raid.with_time(begin.time), &self.cast(begin)?)
     }
 }
 

@@ -13,6 +13,7 @@ use backup_sim::player::{BODY, Loadout};
 use backup_sim::protocol::Command;
 use backup_sim::raid::Raid;
 use backup_sim::stash::{Grid, Item, Place as At, Slot, Stash};
+use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
@@ -43,9 +44,7 @@ pub fn armed() -> Locker {
         let kind = format!("placeholder:{kind}");
         let item = catalogue.new_item(&kind);
         let id = stash.add(item, At::Worn(slot), &catalogue).unwrap();
-        for (place, on) in placeholders::comes_with(&kind).unwrap() {
-            placeholders::fit(stash, id, &place, on, &catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, id, &catalogue).unwrap();
         // Set in another way than a new one.
         if slot == Slot::FirstWeapon {
             stash.set_dials(id, [1, 0, 1]);
@@ -67,6 +66,8 @@ impl Player {
             map: "factory",
             seed,
             chance,
+            // It goes on into the night.
+            time: Time::of_clock(20, 15),
         };
         let begin = book::begin(core.pack(), raid, &pack, Stats::default()).unwrap();
         let weapons =
@@ -195,9 +196,7 @@ impl Player {
             };
             let item = Item { count, ..new };
             if let Ok(id) = stash.add_anywhere(&item, Grid::Backpack, catalogue) {
-                for (place, on) in placeholders::comes_with(kind).unwrap() {
-                    placeholders::fit(stash, id, &place, on, catalogue).unwrap();
-                }
+                placeholders::fit_usual(stash, id, catalogue).unwrap();
                 taken.push(kind.to_owned());
             }
         }
@@ -213,7 +212,9 @@ impl Player {
         let used = |id| hands.magazines().iter().find(|m| m.id == id);
         let magazines = magazines.into_iter().map(|m| used(m.id).unwrap_or(m));
         let inside = [0, 1].map(|weapon| hands.loaded(weapon)?.magazine);
-        self.raid.restock(magazines.collect(), shells, inside);
+        let chambers = [0, 1].map(|weapon| hands.loaded(weapon)?.ready());
+        self.raid
+            .restock(magazines.collect(), shells, inside, chambers);
         self.raid.burden(self.pack.grams());
     }
 }

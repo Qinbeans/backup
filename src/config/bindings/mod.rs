@@ -32,10 +32,13 @@ pub enum Action {
     Chamber,
     FireMode,
     Sight,
+    Canted,
+    Magnifier,
     Further,
     Nearer,
     Fold,
     Light,
+    Goggles,
     FirstGun,
     SecondGun,
     Inventory,
@@ -88,7 +91,7 @@ impl Bind {
 }
 
 impl Action {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::Forward,
         Self::Back,
         Self::Left,
@@ -108,10 +111,13 @@ impl Action {
         Self::Chamber,
         Self::FireMode,
         Self::Sight,
+        Self::Canted,
+        Self::Magnifier,
         Self::Further,
         Self::Nearer,
         Self::Fold,
         Self::Light,
+        Self::Goggles,
         Self::FirstGun,
         Self::SecondGun,
         Self::Inventory,
@@ -140,10 +146,13 @@ impl Action {
             Self::Chamber => "Open chamber",
             Self::FireMode => "Fire mode",
             Self::Sight => "Set sight",
+            Self::Canted => "Canted sight",
+            Self::Magnifier => "Magnifier",
             Self::Further => "Range up",
             Self::Nearer => "Range down",
             Self::Fold => "Fold stock",
             Self::Light => "Light or laser",
+            Self::Goggles => "Goggles",
             Self::FirstGun => "First gun",
             Self::SecondGun => "Second gun",
             Self::Inventory => "Inventory",
@@ -170,12 +179,15 @@ impl Action {
             Self::Count => Bind::with_control(82),
             Self::LookOver => Bind::key(84), // T
             Self::Chamber => Bind::with_control(84),
-            Self::FireMode => Bind::key(66), // B
-            Self::Sight => Bind::key(88),    // X
-            Self::Further => Bind::key(266), // Page Up
-            Self::Nearer => Bind::key(267),  // Page Down
+            Self::FireMode => Bind::key(66),  // B
+            Self::Sight => Bind::key(88),     // X
+            Self::Canted => Bind::key(71),    // G
+            Self::Magnifier => Bind::key(72), // H
+            Self::Further => Bind::key(266),  // Page Up
+            Self::Nearer => Bind::key(267),   // Page Down
             Self::Fold => Bind::with_control(70),
             Self::Light => Bind::key(67),      // C
+            Self::Goggles => Bind::key(78),    // N
             Self::FirstGun => Bind::key(49),   // 1
             Self::SecondGun => Bind::key(50),  // 2
             Self::Inventory => Bind::key(258), // Tab
@@ -220,9 +232,9 @@ const NONE: &str = "none";
 
 /// Where the sight was set before there was melee.
 const SIGHT_BEFORE: &str = "V";
-/// For what came later than somebody's settings, if its usual key is taken in those: G, H, N, J,
-/// K, L, M, Y, U, I, O and P. Nothing is usually on one of them.
-const SPARE: [i32; 12] = [71, 72, 78, 74, 75, 76, 77, 89, 85, 73, 79, 80];
+/// For what came later than somebody's settings, if its usual key is taken in those: J, K, L,
+/// M, Y, U, I, O and P. Nothing is usually on one of them.
+const SPARE: [i32; 9] = [74, 75, 76, 77, 89, 85, 73, 79, 80];
 
 impl From<Bindings> for BTreeMap<String, String> {
     fn from(bindings: Bindings) -> Self {
@@ -257,7 +269,11 @@ impl From<BTreeMap<String, String>> for Bindings {
         for action in left {
             let is_later = match action {
                 Action::Melee | Action::Sight => is_old,
-                Action::Further | Action::Nearer => is_there && !names.contains_key(action.label()),
+                Action::Canted
+                | Action::Magnifier
+                | Action::Further
+                | Action::Nearer
+                | Action::Goggles => is_there && !names.contains_key(action.label()),
                 _ => false,
             };
             let spare = SPARE.iter().filter(|_| is_later).map(|key| Bind::key(*key));
@@ -397,8 +413,8 @@ mod tests {
         assert_eq!(keys.name(Action::Count), "Ctrl+R");
         // On its own already, and on one that is free.
         assert_eq!(keys.set(Action::Reload, T), None);
-        assert_eq!(keys.set(Action::Reload, Bind::key(71)), None);
-        assert_eq!(keys.name(Action::Reload), "G");
+        assert_eq!(keys.set(Action::Reload, Bind::key(74)), None);
+        assert_eq!(keys.name(Action::Reload), "J");
         // Walking cannot need Control, so it is left without a key here.
         let w = Bind::key(87);
         assert_eq!(keys.set(Action::Count, w), Some(Action::Forward));
@@ -467,14 +483,14 @@ mod tests {
             [Action::Melee, Action::Sight].map(|action| keys.name(action))
         };
         assert_eq!(read(&[]), ["V", "X"]);
-        assert_eq!(read(&[("Light or laser", "X")]), ["V", "G"]);
-        assert_eq!(read(&[("Reload", "X"), ("Jump", "G")]), ["V", "H"]);
+        assert_eq!(read(&[("Light or laser", "X")]), ["V", "J"]);
+        assert_eq!(read(&[("Reload", "X"), ("Jump", "J")]), ["V", "K"]);
         // The sight, and what is on V, as somebody wanted them.
-        assert_eq!(read(&[("Set sight", "N")]), ["V", "N"]);
-        assert_eq!(read(&[("Set sight", "N"), ("Reload", "V")]), ["G", "N"]);
+        assert_eq!(read(&[("Set sight", "Y")]), ["V", "Y"]);
+        assert_eq!(read(&[("Set sight", "Y"), ("Reload", "V")]), ["J", "Y"]);
         // Whoever has melee and still wants the sight on V has it there.
         let mut own = old.clone();
-        own.insert("Melee".into(), "G".into());
+        own.insert("Melee".into(), "J".into());
         assert_eq!(Bindings::from(own).name(Action::Sight), "V");
     }
 
@@ -488,7 +504,23 @@ mod tests {
         };
         assert_eq!(keys(&old), ["R", "Page Up", "Page Down"]);
         old.insert("Reload".into(), "Page Up".into());
-        assert_eq!(keys(&old), ["Page Up", "G", "Page Down"]);
+        assert_eq!(keys(&old), ["Page Up", "J", "Page Down"]);
+    }
+
+    #[test]
+    fn settings_from_before_second_sights_and_magnifiers_get_keys_for_them() {
+        for (what, action, usual) in [
+            ("Canted sight", Action::Canted, "G"),
+            ("Magnifier", Action::Magnifier, "H"),
+        ] {
+            let mut old: BTreeMap<String, String> = Bindings::default().into();
+            old.remove(what);
+            let key = |old: &BTreeMap<_, _>| Bindings::from(old.clone()).name(action);
+            assert_eq!(key(&old), usual);
+            old.insert("Set sight".into(), usual.into());
+            assert_eq!(key(&old), "J");
+            assert_eq!(Bindings::from(old).name(Action::Sight), usual);
+        }
     }
 
     #[test]

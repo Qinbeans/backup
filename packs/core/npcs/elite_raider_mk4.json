@@ -1,0 +1,41 @@
+{
+  "extends": "core:elite_raider",
+  "_": "In between: four fast rounds that go through armour. See damage in docs/CONTENT.md: what it does is less with these rounds.",
+  "id": "elite_raider_mk4",
+  "equipped": {
+    "item": "core:mk4",
+    "fitted": {
+      "sight": "core:spurr_mount",
+      "scope": "core:maelstrom_hit_eagle",
+      "canted": "core:plan_b_irons",
+      "barrel": "core:mk4_barrel",
+      "handguard": "core:mk4_handguard",
+      "muzzle": "core:jaymack_brake",
+      "silencer": "core:sandbag_can",
+      "stock": "core:mk4_stock",
+      "grip": "core:kung_foo_grip",
+      "trigger": "core:dtt_ar15",
+      "bolt": "core:gate_bolt",
+      "charging_handle": "core:rapture_handle",
+      "under": "core:slanted_foregrip"
+    }
+  },
+  "shown": ["scarf_blue"],
+  "inventory": [
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 100},
+    {"item": "core:stanag_magazine_armour_piercing", "pattern": ["core:5_56_armour_piercing"], "loot": 25},
+    {"item": "core:5_56_armour_piercing", "loot": 30, "count": [8, 20]},
+    {"item": "core:medkit", "loot": 40},
+    {"item": "core:bandage", "loot": 60}
+  ],
+  "attack": {
+    "reach": 45,
+    "wind_up_ms": 2000,
+    "recover_ms": 1400,
+    "damage": 21,
+    "hits": 56,
+    "shots": 4,
+    "between_ms": 80
+  },
+  "hunts": {"leaves_after": 8}
+}

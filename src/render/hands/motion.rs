@@ -232,7 +232,13 @@ fn handling(stage: Stage, part: f32, open: bool, mode: Option<Mode>) -> Option<M
         Stage::Pump if mode == Some(Mode::Semi) => ("close", None, None),
         Stage::Pump => (PUMP, None, None),
         // The whole gun moves.
-        Stage::Shell | Stage::LookOver | Stage::Adjust | Stage::Fold | Stage::Strike => {
+        Stage::Shell
+        | Stage::LookOver
+        | Stage::Adjust
+        | Stage::Cant
+        | Stage::Swing
+        | Stage::Fold
+        | Stage::Strike => {
             return None;
         }
     };
@@ -381,17 +387,22 @@ impl Belongs {
 
 #[cfg(test)]
 mod tests {
+    use backup_sim::player::Mixed;
+
     use super::*;
 
     #[test]
     fn a_magazine_shows_roughly_what_is_in_it() {
         let shown = |rounds| {
             let magazine = Some(Magazine {
+                mixed: Mixed::NONE,
                 id: None,
                 kind: 0,
                 holds: 15,
                 rounds,
                 round: 0,
+                change: 100,
+                raise: 100,
             });
             let fills = (1..=FILLS).filter(|&n| Belongs::Fill(n).is_seen(magazine));
             (Belongs::Round.is_seen(magazine), fills.collect::<Vec<_>>())

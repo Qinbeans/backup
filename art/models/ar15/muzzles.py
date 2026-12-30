@@ -46,4 +46,9 @@ MUZZLES = [gate_birdcage, novacain_pig, shurfire_prong, titanic_brake, shurfire_
 def made(make):
     s, exit = make()
     s.put(tube(1.5, (exit - 5, exit + 1)), 0).paint(tube(2, (exit - 6, exit - 5)), GROOVE)
-    return s, dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    points = dict(muzzle=(0, END, BORE), exit=(0, exit, BORE))
+    if make is shurfire_hush:                                                       # it goes over the prong
+        points["silencer"] = points.pop("muzzle")
+    elif make is shurfire_prong:
+        points["silencer"] = points["muzzle"]
+    return s, points

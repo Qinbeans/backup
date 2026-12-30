@@ -5,10 +5,13 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 use backup_sim::health::Limb;
+use backup_sim::time::Time;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::things::{Person, Thing};
+use crate::trade::market::Market;
+use crate::trade::{Ask, Why};
 
 /// Raised when a message means something else. It is a part of every address.
 pub const VERSION: &str = "v1";
@@ -71,6 +74,59 @@ pub struct Data {
     pub person: Person,
 }
 
+impl Data {
+    /// Stands for all of this, whatever order the things are in. Whoever has something else has
+    /// another one. What somebody has done so far is not in it: that is only counted by the server.
+    pub fn mark(&self) -> u64 {
+        let mut things: Vec<&Thing> = self.things.iter().collect();
+        things.sort();
+        let person = (self.person.experience, self.person.stats);
+        let all = (self.money, things, &self.made, person);
+        backup_recording::hash(serde_json::to_vec(&all).unwrap_or_default())
+    }
+}
+
+/// Everything about a player, wherever they are.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Home {
+    pub data: Data,
+    /// Whether the free kit was given since the last raid.
+    pub helped: bool,
+    /// The raid alone that they are in, as far as is known.
+    pub raid: Option<Uuid>,
+    /// Whether they may bring once what they have on their computer.
+    pub brings: bool,
+    /// What they got just now for what others bought from them. It is in their money already.
+    #[serde(default)]
+    pub earned: u32,
+}
+
+/// The most that can be asked for at once.
+pub const MOST_ASKED: usize = 32;
+
+/// What is done at home, one after the other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asks {
+    pub asks: Vec<Ask>,
+}
+
+/// None if all of it is done now, or was before. Else what was refused, with everything after it,
+/// and what there really is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Answered {
+    pub refused: Option<(Why, Home)>,
+}
+
+/// What came of a bid, and how everything is then.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Traded {
+    /// None if it is done now, or was before.
+    pub refused: Option<Why>,
+    pub home: Home,
+    pub market: Market,
+}
+
 /// The next raid that the player can begin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ticket {
@@ -86,8 +142,16 @@ pub struct Start {
     pub map: String,
     pub seed: u64,
     pub chance: u64,
+    /// The time of the day at which it begins, as `backup_sim::time::Time::steps` counts it.
+    #[serde(default = "noon")]
+    pub time: u32,
     /// Everything as it is before. What is worn and packed goes along.
     pub data: Data,
+}
+
+/// Who does not say it knows of no nights.
+pub(super) fn noon() -> u32 {
+    Time::NOON.steps()
 }
 
 /// How a raid went.

@@ -16,6 +16,10 @@ const FALLS: u32 = 550;
 const PUSHED: u32 = 35;
 /// Steps from one breath of an enemy to the next, at rest and while it is after somebody.
 const BREATHES: [u64; 2] = [210, 150];
+/// Steps from one tune to the next of whoever is guarded, and how far off it becomes quieter as
+/// usual, in metres.
+const TUNES: u64 = 60 * 9;
+const TUNE_FAR: f32 = 16.0;
 /// Steps from one hum of the portal to the next. Each fades out while the next fades in.
 const HUMS: u32 = STEP_RATE * 6 / 5;
 /// How loud steps are for whoever sneaks.
@@ -25,6 +29,9 @@ const SNEAKS: f32 = 0.3;
 const GUN_FAR: f32 = 18.0;
 const PORTAL_FAR: f32 = 26.0;
 const BEYOND: f32 = 0.09;
+/// Up to how far off a shot through a silencer is heard as well as an open one is, and from where
+/// on not at all, in metres.
+const SLAPS: [f32; 2] = [60.0, 130.0];
 /// How high the middle of the portal is.
 const PORTAL: Vec3 = Vec3::new(0.0, 0.96, 0.0);
 /// How far below their eyes somebody's hands are, in metres.
@@ -161,6 +168,9 @@ fn during(
         ],
         Stage::LookOver => &[("look_over", AfterStart(50))],
         Stage::Adjust => &[("optic", AfterStart(210))],
+        Stage::Cant => &[("look_over", AfterStart(20))],
+        // Its hinge gives way, and holds again.
+        Stage::Swing => &[("optic", AfterStart(20)), ("selector", BeforeEnd(60))],
         // The latch gives way, and holds again.
         Stage::Fold => &[("look_over", AfterStart(50)), ("selector", BeforeEnd(250))],
         // The rules say when it is swung.
@@ -217,6 +227,14 @@ fn carried(ears: Vec3, at: Vec3, most: f32) -> Vec3 {
         return at;
     }
     ears + away * ((most + (far - most) * BEYOND) / far)
+}
+
+/// How much of a shot through a silencer is left, which seems to be this far off as [`carried`] has
+/// it: it is still a slap across a yard, but not across the whole land.
+pub fn slaps(seems: f32) -> f32 {
+    let far = GUN_FAR + (seems - GUN_FAR).max(0.0) / BEYOND;
+    let [from, none] = SLAPS;
+    ((none - far) / (none - from)).clamp(0.0, 1.0)
 }
 
 /// What enemies and the portal sound like.
@@ -278,6 +296,19 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     Did::Died => (Source::Enemy(who), "die"),
                 };
                 add(source, name, Some(at));
+            }
+            Event::Lobbed { who, from, to, .. } => {
+                let tube = carried(ears, from, GUN_FAR);
+                add(Source::EnemyGun(who), "lob", Some(tube));
+                // As long as it flies, and it comes from where it will be.
+                add(Source::EnemyGun(who), "whistle", Some(to));
+            }
+            Event::Burst { who, at } => {
+                add(
+                    Source::EnemyGun(who),
+                    "burst",
+                    Some(carried(ears, at, GUN_FAR)),
+                );
             }
             // It grunts already.
             Event::Wounded {
@@ -350,6 +381,14 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
             continue;
         }
         let after = !matches!(enemy.mood, Mood::Standing | Mood::Roaming);
+        // Whoever is guarded has no need to be quiet, and is heard from afar.
+        if enemy.leads() && !after {
+            if (now.step + u64::from(who) * 47) % TUNES == 60 {
+                let tune = mouth(who).map(|at| carried(ears, at, TUNE_FAR));
+                add(Source::Enemy(who), "tune", tune);
+            }
+            continue;
+        }
         // Not all of them at once.
         if (now.step + u64::from(who) * 47) % BREATHES[usize::from(after)] == 60 {
             add(Source::Enemy(who), "breathe", mouth(who));
@@ -425,6 +464,14 @@ impl Cues {
 }
 
 /// Where the hands of somebody are, about.
+/// A shot through a silencer. It is soft, and not the open shot made quieter.
+pub const MUFFLED: &str = "fire_muffled";
+
+/// Whether this is the sound of a gun that is fired.
+pub fn is_shot(name: &str) -> bool {
+    matches!(name, "fire" | "fire_last" | MUFFLED)
+}
+
 fn hands_of(player: &Player) -> Vec3 {
     player.eye() - Vec3::new(0.0, HANDS, 0.0)
 }
@@ -433,9 +480,7 @@ fn hands_of(player: &Player) -> Vec3 {
 fn from_there(who: u8, ears: Vec3, player: &Player, cue: Cue) -> Cue {
     let at = match cue.source {
         Source::Steps | Source::Cases => player.position,
-        Source::Gun(_) if matches!(cue.name, "fire" | "fire_last") => {
-            carried(ears, hands_of(player), GUN_FAR)
-        }
+        Source::Gun(_) if is_shot(cue.name) => carried(ears, hands_of(player), GUN_FAR),
         Source::Own => player.eye(),
         _ => hands_of(player),
     };
@@ -476,6 +521,7 @@ fn struck(by: By, how: Harm) -> (Source, &'static str) {
         Harm::Blow => "hit",
         Harm::Shot | Harm::Walking => "flesh",
         Harm::Fire => "burn",
+        Harm::Blast => "blast",
     };
     (source, name)
 }
@@ -525,6 +571,7 @@ impl Heard {
                     weapon,
                     last,
                     noise,
+                    muffled,
                     ..
                 } => {
                     // A trigger that is pushed forward again clicks by itself, with each shot.
@@ -536,7 +583,11 @@ impl Heard {
                     // The slide stays back only where there is a magazine.
                     let by_hand = guns.get(usize::from(weapon)).is_some_and(|gun| gun.by_hand);
                     let stays = by_hand || hands.has_bolt();
-                    let name = if last && !stays { "fire_last" } else { "fire" };
+                    let name = match (muffled, last && !stays) {
+                        (true, _) => MUFFLED,
+                        (false, true) => "fire_last",
+                        (false, false) => "fire",
+                    };
                     let loud = f32::from(noise) / f32::from(HEARD);
                     let shot = Cue::here(Source::Gun(weapon), name);
                     cues.push(Cue { loud, ..shot });
@@ -557,8 +608,11 @@ impl Heard {
                 Event::Enemy { .. }
                 | Event::Wounded { .. }
                 | Event::Crossfire { .. }
+                | Event::Lobbed { .. }
+                | Event::Burst { .. }
                 | Event::Hurt { .. }
                 | Event::Hobbled { .. }
+                | Event::Fell { .. }
                 | Event::Swung
                 | Event::Knocked { .. }
                 | Event::PortalOpened
@@ -567,6 +621,7 @@ impl Heard {
                 | Event::PortalCloses
                 | Event::PortalClosed
                 | Event::Treated
+                | Event::Traced { .. }
                 | Event::Escaped => {}
                 Event::Jumped
                 | Event::Bumped { .. }
@@ -646,6 +701,7 @@ mod tests {
     fn hear_with(guns: [Gun; 2], held: &[(Command, u64)]) -> Vec<(u64, Cue)> {
         let folders = guns.each_ref().map(|gun| gun.folder);
         let kit = Kit {
+            goggles: None,
             gloves: None,
             looks: Default::default(),
             weapons: guns.map(Some),
@@ -682,6 +738,7 @@ mod tests {
     }
 
     const NOTHING: Command = Command {
+        goggles: false,
         forward: 0,
         right: 0,
         yaw: backup_sim::utils::angle::Turn(0),
@@ -699,6 +756,8 @@ mod tests {
         count: false,
         chamber: false,
         adjust: false,
+        canted: false,
+        magnifier: false,
         fold: false,
         strike: false,
         turn: 0,
@@ -715,6 +774,20 @@ mod tests {
     };
 
     #[test]
+    fn a_silencer_is_heard_across_a_yard_and_not_across_the_land() {
+        use crate::audio::bank::loudness;
+
+        let heard = |far: f32| {
+            let seems = carried(Vec3::ZERO, Vec3::new(far, 0.0, 0.0), GUN_FAR).length();
+            slaps(seems) * loudness(seems)
+        };
+        assert!(heard(10.0) > heard(25.0) && heard(25.0) > heard(50.0));
+        assert!(heard(50.0) > 0.06, "{}", heard(50.0));
+        assert!(heard(100.0) < heard(50.0) / 2.0);
+        assert_eq!(heard(140.0), 0.0);
+    }
+
+    #[test]
     fn a_shot_the_trigger_and_then_the_case() {
         // It has to be out first.
         let held = [(NOTHING, 60), (FIRE, 10), (NOTHING, 90)];
@@ -728,7 +801,7 @@ mod tests {
     #[test]
     fn a_dtt_clicks_with_every_shot() {
         let held = [(NOTHING, 60), (FIRE, 11), (NOTHING, 3)];
-        let gun = Gun::new("weapons/smg9").with("trigger", "items/dtt");
+        let gun = Gun::new("weapons/smg9").with("trigger", "items/dtt_smg9");
         let heard = hear_with([gun, Gun::new("weapons/g9")], &held);
         let one = ["fire", "trigger"];
         assert_eq!(names(&heard), [one, one, one].concat());
@@ -868,8 +941,28 @@ mod tests {
             ),
         ];
         let guns = [
-            "g9", "smg9", "bernard", "add", "saba", "novacain", "giselle", "mk4", "mk16", "hyna",
-            "canis", "mk7", "huntx",
+            "g9",
+            "smg9",
+            "bernard",
+            "add",
+            "saba",
+            "novacain",
+            "giselle",
+            "mk4",
+            "mk16",
+            "hyna",
+            "canis",
+            "mk7",
+            "huntx",
+            "k47",
+            "k74",
+            "k74u",
+            "k9",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
+            "jukebox",
+            "xrc",
         ];
         for (i, gun) in guns.iter().enumerate() {
             let other = guns[(i + 1) % guns.len()];
@@ -886,6 +979,15 @@ mod tests {
                 "canis" => "weapons/canis",
                 "mk7" => "weapons/mk7",
                 "huntx" => "weapons/huntx",
+                "shaft" => "weapons/shaft",
+                "threadcutter" => "weapons/threadcutter",
+                "thunderstorm" => "weapons/thunderstorm",
+                "k47" => "weapons/k47",
+                "k74" => "weapons/k74",
+                "k74u" => "weapons/k74u",
+                "k9" => "weapons/k9",
+                "jukebox" => "weapons/jukebox",
+                "xrc" => "weapons/xrc",
                 _ => "weapons/saba",
             };
             let heard = hear([folder(gun), folder(other)], &all);

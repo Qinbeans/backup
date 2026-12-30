@@ -1,0 +1,57 @@
+{
+  "_": "Twelve inches of barrel on a rifle that weighs less than an AR-15. Sold only as semi-automatic. That its bolt stays open after the last round is a guess. See docs/research/2026-12-28-jukebox-and-xrc.md.",
+  "id": "jukebox",
+  "name": "Jukebox",
+  "description": "A short barrel for fat rounds, and nothing else. The stock slides in. Plays one note at a time, very low.",
+  "price": 3200,
+  "tags": ["rifle", "gun"],
+  "model": "jukebox.rig.json",
+  "calibre": "core:8_6_blk",
+  "magazines": [
+    "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine"
+  ],
+  "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 320},
+  "selector": ["safe", "semi"],
+  "fire": {"rounds_per_minute": 600},
+  "recoil": {"up": 2.2, "side": 0.6, "recover_ms": 170, "jump": 7.5, "push": 0.034},
+  "spread": {"hip": 2.7, "aimed": 0.17},
+  "reload": [
+    {"stage": "magazine_out", "ms": 640},
+    {"stage": "magazine_in", "ms": 900},
+    {"stage": "slide_forward", "ms": 660}
+  ],
+  "check_ms": 1450,
+  "handling": {"held": [0.121, -0.176, -0.328], "eye": 0.17, "raise_ms": 270, "draw_ms": 600, "stow_ms": 430},
+  "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
+    "sight": [
+      "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim",
+      "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount",
+      "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons", "core:tripecon_reaper"
+    ],
+    "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
+    "barrel": ["core:jukebox_barrel", "core:jukebox_long_barrel"],
+    "muzzle": ["core:sherry_bomb"],
+    "silencer": ["core:pork_shop"],
+    "stock": ["core:jukebox_stock"],
+    "grip": [
+      "core:reptile_grip", "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip", "core:hoagie_grip",
+      "core:skinny_grip"
+    ],
+    "left": ["core:shurfire_torch"],
+    "right": ["core:lazer_box", "core:peck_15"],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
+  },
+  "comes_with": {
+    "sight": "core:dna_irons",
+    "barrel": "core:jukebox_barrel",
+    "muzzle": "core:sherry_bomb",
+    "stock": "core:jukebox_stock",
+    "grip": "core:reptile_grip"
+  },
+  "needs": ["barrel", "grip"],
+  "without": {
+    "stock": {"recoil": 1.9, "aimed": 2.4, "raise_ms": 0.88, "draw_ms": 0.88}
+  }
+}

@@ -3,7 +3,8 @@ use backup_sim::utils::vec3::Vec3;
 use beam::Shader;
 
 use super::Picture;
-use crate::content::pack::Air;
+use crate::content::pack::{Air, Shines};
+use crate::render::vision::{TUBES, ToldTubes};
 
 /// The two programs that draw light in the air. What they share is in `air.glsl`.
 const VERSION: &str = "#version 330\n";
@@ -14,6 +15,9 @@ pub struct AirShader {
     pub shader: Shader,
     eye: i32,
     color: i32,
+    beside: i32,
+    bare: i32,
+    tubes: ToldTubes,
     time: i32,
     fog_range: i32,
 }
@@ -23,7 +27,7 @@ impl AirShader {
     pub fn new(vertex: &str, fragment: &str, air: &Air) -> Result<Self> {
         let [vertex, fragment] = [
             [VERSION, vertex].concat(),
-            [VERSION, AIR, fragment].concat(),
+            [VERSION, TUBES, AIR, fragment].concat(),
         ];
         let shader = beam::load_shader_from_memory(Some(&vertex), Some(&fragment))
             .context("a shader for beams did not compile")?;
@@ -39,6 +43,9 @@ impl AirShader {
         Ok(Self {
             eye: shader.get_location("eye"),
             color: shader.get_location("color"),
+            beside: shader.get_location("beside"),
+            bare: shader.get_location("bare"),
+            tubes: ToldTubes::of(&shader),
             time: shader.get_location("time"),
             fog_range: shader.get_location("fogRange"),
             shader,
@@ -50,10 +57,24 @@ impl AirShader {
     }
 
     /// Set it up for the coming frame.
-    pub fn apply(&self, light: [u8; 3], picture: &Picture) {
+    pub fn apply(&self, shines: &Shines, picture: &Picture) {
         self.set(self.eye, picture.head.eye);
-        let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
-        self.shader.set_vec3(self.color, r, g, b);
+        let vision = picture.vision;
+        let beside = if shines.infrared {
+            [0; 3]
+        } else {
+            shines.light
+        };
+        for (place, light) in [
+            (self.color, vision.light(shines.light)),
+            (self.beside, beside),
+        ] {
+            let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
+            self.shader.set_vec3(place, r, g, b);
+        }
+        self.shader
+            .set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
+        self.tubes.tell(&self.shader, &vision.round);
         self.shader.set_float(self.time, picture.time);
         let [from, to] = picture.look.fog_range;
         self.shader.set_vec2(self.fog_range, from, to);

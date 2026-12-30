@@ -1,0 +1,9 @@
+{
+  "id": "strikefarce_stock",
+  "name": "Strikefarce stock",
+  "description": "A rest for the cheek and a thick red pad. The Saba kicks into that first.",
+  "price": 240,
+  "tags": ["attachment"],
+  "model": "strikefarce_stock.vox",
+  "changes": {"recoil": 0.82, "raise_ms": 1.05}
+}

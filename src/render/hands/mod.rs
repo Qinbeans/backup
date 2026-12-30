@@ -5,12 +5,14 @@ pub mod arms;
 mod blend;
 mod carry;
 mod casings;
+mod clear;
 mod dot;
 pub mod flash;
 mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+pub mod smoke;
 #[cfg(test)]
 mod smooth;
 
@@ -25,7 +27,9 @@ use super::shaders::{Look, Reticle, WorldShader};
 use crate::content::kit;
 use crate::content::looks::Looks;
 use crate::content::pack::{Dot, Shines};
-pub use plan::VOXEL;
+use crate::render::vision::Vision;
+pub use carry::swung;
+pub use plan::{CANTED_BY, VOXEL};
 
 use arms::Arms;
 use carry::Moment;
@@ -67,7 +71,11 @@ pub struct Holding {
     /// How far it has been taken out, and how far it is up to the eye, from 0 to 1.
     pub raised: f32,
     pub aimed: f32,
-    /// How the sight is set, and how it is looked through.
+    /// How far it is rolled over to its second sight, from 0 to 1.
+    pub canted: f32,
+    /// How far its magnifier is swung aside, from 0 to 1.
+    pub aside: f32,
+    /// How the first sight is set, and how it is looked through.
     pub setting: u8,
     pub through: Through,
     /// The field of view of the world, in degrees.
@@ -98,6 +106,10 @@ pub struct Holding {
     pub flash: Option<u32>,
     /// The number of the shot whose casing flies out now.
     pub ejects: Option<u32>,
+    /// How many shots were fired in all.
+    pub shots: u32,
+    /// Where the eye looks, to the right and up, in degrees.
+    pub looks: [f32; 2],
 }
 
 pub struct Hands {
@@ -110,12 +122,20 @@ pub struct Hands {
     lit: f32,
     /// Of a scope, as it is shown.
     zoom: f32,
+    /// How many shots there were, and where the eye looked, when they were shown last.
+    last: Option<(u32, [f32; 2])>,
 }
 
 impl Hands {
     /// Which arms can be seen to be broken from now on, the left and the right one.
     pub fn hurt(&mut self, arms: [bool; 2]) {
         self.arms.hurt = arms;
+    }
+
+    /// The left hand turns goggles up or down from now on: how much it is there instead of at the gun, from 0 to
+    /// 1, and how far above the middle of the view they are, in halves of its height.
+    pub fn lift(&mut self, there: f32, raised: f32) {
+        self.arms.lifts = (there, raised);
     }
 
     /// All of the guns is made here, so that changing weapons is not held up later.
@@ -146,6 +166,7 @@ impl Hands {
             shader,
             lit: 0.0,
             zoom: 1.0,
+            last: None,
         })
     }
 
@@ -172,9 +193,17 @@ impl Hands {
 
     /// How far the player looks through the sight of the gun that is out, `delta` seconds after
     /// the last time. The zoom of a scope is turned, and does not jump.
-    pub fn look_through(&mut self, out: usize, setting: u8, aimed: f32, delta: f32) -> Through {
+    pub fn look_through(
+        &mut self,
+        out: usize,
+        setting: u8,
+        [aimed, canted, aside]: [f32; 3],
+        delta: f32,
+    ) -> Through {
+        // The eye leaves the first one before the gun is rolled over.
+        let aimed = aimed * (1.0 - canted);
         let gun = self.guns.get(out).and_then(Option::as_ref);
-        let wanted = gun.map_or_else(Through::default, |gun| gun.through(setting, aimed));
+        let wanted = gun.map_or_else(Through::default, |gun| gun.through(setting, aimed, aside));
         if wanted.scoped <= 0.0 {
             self.zoom = wanted.zoom;
         }
@@ -189,6 +218,11 @@ impl Hands {
     pub fn says(&self, out: usize, setting: u8) -> String {
         let gun = self.guns.get(out).and_then(Option::as_ref);
         gun.map_or_else(String::new, |gun| gun.says(setting))
+    }
+
+    /// Whether the sight of a gun is a scope, which the eye has to be close to.
+    pub fn has_scope(&self, out: usize) -> bool {
+        self.dot(out).is_some_and(Dot::is_scope)
     }
 
     /// What can be set about the sight of a gun, if there is anything.
@@ -208,6 +242,16 @@ impl Hands {
     /// What was seen last in the sight of the gun that is out.
     pub fn reticle(&self) -> Option<&Reticle> {
         self.guns.iter().flatten().find_map(Gun::reticle)
+    }
+
+    /// The glass that enlarges, on the gun that is out.
+    pub fn lens(&self) -> Option<scope::Lens> {
+        self.guns.iter().flatten().find_map(Gun::looked_through)
+    }
+
+    /// Draw them as they are seen through this. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.shader.see(vision, time);
     }
 
     /// Show a moment that comes `delta` seconds after the last one. `light` is the light
@@ -233,6 +277,8 @@ impl Hands {
         self.camera.set_fovy(field);
         let eye = Eye {
             aimed,
+            canted: holding.canted,
+            magnified: 0.0,
             setting: holding.setting,
             through: holding.through,
             field: holding.field,
@@ -243,17 +289,31 @@ impl Hands {
         self.lit += (lit - self.lit) * (1.0 - (-delta / LIT_IN).exp());
         let light = light.map(|channel| channel * (1.0 + LIT * self.lit));
         let (moment, tint) = (moment(&holding), tint(light));
+        if holding.doing.is_some() {
+            // It has something else to do.
+            self.arms.lifts.0 = 0.0;
+        }
         let mut beams = Vec::new();
         if self.guns.get(holding.out).is_none_or(Option::is_none) {
             self.arms.hide();
         }
+        let (shots, looked) = self.last.unwrap_or((holding.shots, holding.looks));
+        self.last = Some((holding.shots, holding.looks));
+        let right = (holding.looks[0] - looked[0] + 180.0).rem_euclid(360.0) - 180.0;
+        let turned = smoke::left_behind(right, holding.looks[1] - looked[1]);
+        let fired = holding.shots.saturating_sub(shots);
         for (i, gun) in self.guns.iter_mut().enumerate() {
             match gun {
                 Some(gun) if i == holding.out => {
+                    gun.heat(fired);
                     let shown = (holding.flash, holding.ejects);
                     beams = gun.show(&moment, delta, shown, (tint, &eye), &mut self.arms);
+                    gun.smoke(turned, aimed, delta, tint);
                 }
-                Some(gun) => gun.hide(),
+                Some(gun) => {
+                    gun.hide();
+                    gun.cool(delta);
+                }
                 None => {}
             }
         }
@@ -272,6 +332,8 @@ fn moment(holding: &Holding) -> Moment {
     let Sway { up, right } = holding.trembles;
     Moment {
         aimed,
+        canted: holding.canted,
+        aside: holding.aside,
         aiming: holding.aiming,
         moved: swing + Vec3::new(0.0, HEAVES * heaved, 0.0),
         off: [up + HEAVES_UP * heaved, right],

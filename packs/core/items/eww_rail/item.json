@@ -1,0 +1,8 @@
+{
+  "id": "eww_rail",
+  "name": "Eww rail",
+  "description": "Steel, low, and no beauty. Holds a sight over the receiver.",
+  "price": 150,
+  "tags": ["attachment"],
+  "model": "eww_rail.vox"
+}

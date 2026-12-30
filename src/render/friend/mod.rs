@@ -7,19 +7,23 @@ use std::cell::Cell;
 use anyhow::Result;
 use backup_sim::STEP;
 use backup_sim::party::Member;
+use backup_sim::player::{Player, Stage};
 use backup_sim::protocol::Event;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
 use super::body::{Body, Dress, Front};
-use super::creature::{FIRE, FLASHES};
+use super::creature::{FIRE, FLASHES, GLOW};
+use super::hands::CANTED_BY;
 use super::hands::flash::Flash;
+use super::hands::smoke::Heat;
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
+use super::vision::{Sees, warmth};
 use super::voxel::{self, MeshArrays};
 use crate::content::appearance::Appearance;
 use crate::content::models::Placed;
-use crate::content::outfit::Outfit;
+use crate::content::outfit::{Outfit, glows};
 use crate::content::pack::Shines;
 use crate::logging::events;
 use crate::utils::rotation::Rotation;
@@ -27,6 +31,9 @@ use pose::Seen;
 
 /// Where a gun is held of whom nothing is drawn, ahead of the eyes and below them, in metres.
 const HELD: [f32; 2] = [0.5, 0.2];
+
+/// How many seconds a hand takes to the gun and away from it.
+const LETS_GO: f32 = 0.15;
 
 /// Something that shines on somebody's gun, and where that is and points.
 #[derive(Clone, Copy, Debug)]
@@ -63,10 +70,13 @@ pub struct Friend {
     flash: Flash,
     /// How many shots they have fired, so that no two look the same, and the step of the last one.
     shots: (u32, Option<u64>),
+    heat: Heat,
     /// The steps at which they were hit last, and died.
     hurt: Option<u64>,
     died: Option<u64>,
     pointed: Cell<Option<Pointed>>,
+    /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
+    holds: Cell<(f32, f32)>,
 }
 
 /// Where somebody is between two steps.
@@ -148,9 +158,11 @@ impl Friend {
             armed: [of(0)?, of(1)?],
             flash: Flash::new(&format!("friend {who}"), FIRE, camera, shader, manager)?,
             shots: (0, None),
+            heat: Heat::default(),
             hurt: None,
             died: None,
             pointed: Cell::new(None),
+            holds: Cell::new((1.0, 0.0)),
         })
     }
 
@@ -209,8 +221,13 @@ impl Friend {
     /// Take in what they did, or what happened to them, at a step.
     pub fn follow(&mut self, event: &Event, step: u64) {
         match event {
-            Event::Fired { .. } => self.shots = (self.shots.0.wrapping_add(1), Some(step)),
-            Event::Hurt { wound, .. } | Event::Hobbled { wound } => {
+            Event::Fired { weapon, .. } => {
+                self.shots = (self.shots.0.wrapping_add(1), Some(step));
+                let armed = self.armed.get(usize::from(*weapon));
+                let front = armed.and_then(|armed| armed.front.as_ref());
+                self.heat.fire(1, front.is_some_and(|front| front.shells));
+            }
+            Event::Hurt { wound, .. } | Event::Hobbled { wound } | Event::Fell { wound } => {
                 self.hurt = Some(step);
                 if wound.killed {
                     self.died = Some(step);
@@ -228,7 +245,7 @@ impl Friend {
     }
 
     /// `time` is in seconds.
-    pub fn show(&self, moment: &Moment, time: f32, eye: Vec3, lights: &Lights) {
+    pub fn show(&self, moment: &Moment, time: f32, eye: Vec3, (lights, sees): (&Lights, Sees)) {
         let Moment {
             before, now, step, ..
         } = *moment;
@@ -250,13 +267,30 @@ impl Friend {
             since_hurt: self.hurt.map_or(f32::MAX, since),
             time,
         };
-        let moved = pose::of(&armed.body.shape, seen);
+        let dead = seen.dead;
+        let mut moved = pose::of(&armed.body.shape, seen);
+        // They look through the sight at its side.
+        let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
+        if let Some(front) = &armed.front {
+            let much = self.holds_on(player, dead.is_some(), time);
+            let body = &armed.body;
+            body.take_with_both(&mut moved, front.support, rolled, much);
+        }
+        armed
+            .outfit
+            .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
         let stance = armed.body.stance(&moved, feet, turned);
-        let lit = |at: Vec3| {
+        let stance = stance.with_gun_rolled(rolled);
+        let stance = stance.with_magnifier_aside(player.hands.aside());
+        let lit = |at: Vec3, piece: &str| {
             let light = lights.at(at, (eye - at).normalized());
+            let light = light.map(|much| if glows(piece) { much.max(GLOW) } else { much });
             let [r, g, b] = light.map(to_color);
-            Color::rgb(r, g, b)
+            match sees {
+                Sees::Heat => warmth(piece, dead, Color::rgb(r, g, b)),
+                Sees::Eye | Sees::Night { .. } => Color::rgb(r, g, b),
+            }
         };
         armed.body.show(&stance, &lit, &|_| true);
         let grip = armed.body.gun(&stance);
@@ -276,6 +310,29 @@ impl Friend {
             .show(fires.then_some(number), pointed.muzzle, pointed.grip.turn);
     }
 
+    /// How much their left hand is on the gun now. It goes there and away in a moment.
+    fn holds_on(&self, player: &Player, is_dead: bool, time: f32) -> f32 {
+        let is_busy = player
+            .hands
+            .doing()
+            .is_some_and(|doing| !matches!(doing.stage, Stage::Pump | Stage::Strike | Stage::Cant));
+        let wanted = if is_busy || is_dead { 0.0 } else { 1.0 };
+        let (before, then) = self.holds.get();
+        let most = (time - then).max(0.0) / LETS_GO;
+        let much = before + (wanted - before).clamp(-most, most);
+        self.holds.set((much, time));
+        let mends = player.treating.map_or(0.0, |one| one.lowered());
+        let much = much * (1.0 - mends);
+        much * much * (3.0 - 2.0 * much)
+    }
+
+    /// Where their gun smokes and how much, if it was fired too quickly and is shown. To be asked once
+    /// for each picture, `delta` seconds after the last.
+    pub fn smokes(&mut self, delta: f32) -> Option<(Vec3, f32)> {
+        self.heat.cool(delta);
+        Some((self.pointed.get()?.muzzle, self.heat.smokes()?))
+    }
+
     /// Where their shots come out, also while nothing is drawn of them.
     pub fn muzzle(&self, now: &Member) -> Vec3 {
         let pointed = self.pointed.get().map(|pointed| pointed.muzzle);
@@ -290,8 +347,9 @@ impl Friend {
         let front = armed.front.as_ref().filter(|_| is_on);
         let pointed = self.pointed.get();
         let (who, away) = (self.who, below(moment));
-        // Where they look, as hands that only hold a gun do not hold it straight.
-        let ahead = moment.ahead();
+        // Along the gun and not where they look: whoever runs has it lowered, and it swings.
+        let along = |one: Pointed| one.grip.turn.turn(Vec3::new(0.0, 0.0, -1.0));
+        let ahead = pointed.map_or_else(|| moment.ahead(), along);
         let shines = front.into_iter().flat_map(|front| &front.shines);
         shines.map(move |(shines, at)| Shining {
             who,

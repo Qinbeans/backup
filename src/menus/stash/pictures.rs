@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use backup_sim::stash::{Id, Size};
+use backup_sim::stash::{Id, Place, Size};
 use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 
 use super::layout::{Area, TILE};
@@ -21,6 +21,8 @@ const AWAY: f32 = 1.0;
 const FINE: i32 = 64;
 /// Between a picture and the edge of its tiles, in pixels.
 const EDGE: f32 = 2.0;
+/// The same of a magazine, as every pixel helps to tell its outline.
+const NARROW: f32 = 1.0;
 const LOOK: PictureLook = PictureLook {
     noise: 0.0,
     green: 0.12,
@@ -39,8 +41,8 @@ struct Picture {
 /// What a picture of a thing is made from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    /// With what is on it, and whether there is a magazine in it if it takes any.
-    Model(Gun, bool),
+    /// With what is on it, and the folder of the magazine in it, if there is any.
+    Model(Gun, Option<&'static str>),
     /// Of a magazine or of loose rounds, by their folder, and the round that is seen in it.
     Still(String, Option<String>),
 }
@@ -49,18 +51,20 @@ impl Shown {
     /// Of a thing in the stash, if it has been modelled.
     pub fn of(id: Id, locker: &Locker) -> Option<Self> {
         let item = &locker.stash.get(id)?.item;
-        Self::stills(&item.kind, item.count).or_else(|| {
+        // Of the rounds in it one sees the one that comes next.
+        let top = item.layers.last().map(|(kind, _)| kind.as_str());
+        Self::stills(&item.kind, top, item.count).or_else(|| {
             let (stash, catalogue) = (&locker.stash, &locker.catalogue);
-            let is_empty = stash.magazine_place(id, catalogue).is_some()
-                && stash.magazine_in(id, catalogue).is_none();
-            Some(Self::Model(locker.gun(id)?, !is_empty))
+            let inside = stash.magazine_in(id, catalogue);
+            let inside = inside.and_then(|(_, item)| placeholders::looks(&item.kind).model);
+            Some(Self::Model(locker.gun(id)?, inside))
         })
     }
 
     /// Of one as it is bought.
     pub fn new_of(kind: &str) -> Option<Self> {
         // All that matters of the rounds in a new one is that there are some.
-        Self::stills(kind, 1).or_else(|| {
+        Self::stills(kind, None, 1).or_else(|| {
             let folder = placeholders::looks(kind).model?;
             let with = placeholders::comes_with(kind).unwrap_or_default();
             let is_gun = placeholders::is_gun(kind);
@@ -73,7 +77,9 @@ impl Shown {
                 fitted: fitted.collect(),
                 flipped: false,
             };
-            Some(Self::Model(gun, true))
+            let magazine = placeholders::usual_magazine(kind);
+            let magazine = magazine.and_then(|kind| placeholders::looks(kind).model);
+            Some(Self::Model(gun, magazine))
         })
     }
 
@@ -83,10 +89,14 @@ impl Shown {
     }
 
     /// Of magazines and loose rounds, which have still pictures.
-    fn stills(kind: &str, count: u16) -> Option<Self> {
+    fn stills(kind: &str, top: Option<&str>, count: u16) -> Option<Self> {
         let folder = |kind: &str, id: &str| Some(format!("{kind}/{}", id.strip_prefix("core:")?));
         match placeholders::loads(kind)? {
             Loads::Magazine(magazine, round) => {
+                let round = match top.and_then(placeholders::loads) {
+                    Some(Loads::Rounds(top)) => top,
+                    _ => round,
+                };
                 let round = folder("ammo", round).filter(|_| count > 0);
                 Some(Self::Still(folder("magazines", magazine)?, round))
             }
@@ -94,10 +104,18 @@ impl Shown {
         }
     }
 
+    /// Between it and the edge of its tiles, in pixels.
+    fn edge(&self) -> f32 {
+        match self {
+            Self::Still(folder, _) if folder.starts_with("magazines/") => NARROW,
+            _ => EDGE,
+        }
+    }
+
     pub fn model(&self) -> Result<Model> {
         match self {
-            Self::Model(gun, with_magazine) => models::with_fitted(gun, *with_magazine),
-            Self::Still(folder, round) => models::still(folder, round.as_deref()),
+            Self::Model(gun, magazine) => models::with_fitted(gun, *magazine),
+            Self::Still(folder, round) => models::still(folder, [round.as_deref(), None]),
         }
     }
 
@@ -117,6 +135,8 @@ pub struct Pictures {
     /// Each with what it shows.
     shown: HashMap<Id, (Picture, Shown, Size)>,
     spare: Vec<Picture>,
+    /// Whether it shows things that are at such a place.
+    of: fn(Place) -> bool,
     /// The size of a pixel where they hang, in metres.
     pixel: f32,
 }
@@ -130,6 +150,7 @@ impl Pictures {
         stage: &Stage,
         locker: &Locker,
         more: usize,
+        of: fn(Place) -> bool,
     ) -> Result<Self> {
         let ahead = Vector3::new(0.0, 0.0, -1.0);
         let camera = Camera3D::new(name, Vector3::default(), ahead);
@@ -144,7 +165,7 @@ impl Pictures {
         let things = locker
             .stash
             .things()
-            .filter(|(id, _)| Shown::of(*id, locker).is_some());
+            .filter(|(id, packed)| of(packed.place) && Shown::of(*id, locker).is_some());
         let mut spare = Vec::new();
         for i in 0..things.count() + more {
             let key = format!("{name} {i}, from the side");
@@ -161,6 +182,7 @@ impl Pictures {
             shader,
             shown: HashMap::new(),
             spare,
+            of,
             pixel,
         };
         pictures.refresh(locker, &stage.manager)?;
@@ -178,7 +200,11 @@ impl Pictures {
         let gone: Vec<Id> = self
             .shown
             .iter()
-            .filter(|(id, (_, shown, _))| Shown::of(**id, locker).as_ref() != Some(shown))
+            .filter(|(id, (_, shown, _))| {
+                let packed = locker.stash.get(**id);
+                let is_shown = packed.is_some_and(|packed| (self.of)(packed.place));
+                !is_shown || Shown::of(**id, locker).as_ref() != Some(shown)
+            })
             .map(|(id, _)| *id)
             .collect();
         for (picture, ..) in gone.iter().filter_map(|id| self.shown.remove(id)) {
@@ -188,7 +214,7 @@ impl Pictures {
         // Things that look the same are worked out once.
         let mut made: Vec<(Shown, &str, MeshArrays)> = Vec::new();
         for (id, packed) in locker.stash.things() {
-            if self.shown.contains_key(&id) {
+            if self.shown.contains_key(&id) || !(self.of)(packed.place) {
                 continue;
             }
             let Some(thing) = Shown::of(id, locker) else {
@@ -227,15 +253,16 @@ impl Pictures {
     /// Show a thing in the middle of an area, `scale` times as large as on its tiles, in a
     /// picture this wide, or as large as fits there. Returns whether there is a picture of it.
     pub fn show(&self, id: Id, area: Area, turned: bool, scale: f32, width: f32) -> bool {
-        let Some((Picture { node, .. }, _, size)) = self.shown.get(&id) else {
+        let Some((Picture { node, .. }, thing, size)) = self.shown.get(&id) else {
             return false;
         };
         let on = size.turned(turned);
-        let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * EDGE);
+        let edge = thing.edge();
+        let fits = |room: f32, tiles: u8| room / (f32::from(tiles) * TILE - 2.0 * edge);
         // One that is made smaller keeps off the sides too, or it would seem cut off there.
         let mut wide = fits(area.wide, on.wide);
         if wide < 1.0 {
-            wide = fits(area.wide - 2.0 * EDGE, on.wide);
+            wide = fits(area.wide - 2.0 * edge, on.wide);
         }
         let scale = scale.min(wide).min(fits(area.high, on.high));
         let x = area.x + area.wide / 2.0 - width / 2.0;
@@ -251,7 +278,8 @@ impl Pictures {
 
 /// A thing with what is on it, as large as fits on its tiles.
 fn side(thing: &Shown, size: Size, pixel: f32) -> Result<MeshArrays> {
-    let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - EDGE) * pixel;
+    let edge = thing.edge();
+    let half = |tiles: u8| (f32::from(tiles) * TILE / 2.0 - edge) * pixel;
     let room = [half(size.wide), half(size.high)];
     let side = thing.model()?.arrays(room, Fit::Sideways, FINE);
     Ok(side.facing_sideways())
@@ -273,8 +301,9 @@ mod tests {
             }
             let shown = |locker: &Locker| Shown::of(id, locker).unwrap().model().unwrap();
             let full = shown(&locker);
+            let edge = Shown::of(id, &locker).unwrap().edge();
             let size = placeholders::size(&item.kind);
-            let pixels = |tiles: u8| (f32::from(tiles) * TILE - 2.0 * EDGE) as i32;
+            let pixels = |tiles: u8| (f32::from(tiles) * TILE - 2.0 * edge) as i32;
             let [_, high, wide] = full.size();
             assert_eq!(
                 [wide, high],

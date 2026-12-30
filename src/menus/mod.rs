@@ -2,10 +2,12 @@
 
 mod booth;
 mod boxes;
+mod clock;
 mod fits;
 pub mod input;
 mod letters;
 mod messages;
+mod needs;
 pub mod pages;
 mod party;
 mod portrait;

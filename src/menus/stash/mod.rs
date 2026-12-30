@@ -1,14 +1,19 @@
 //! The stash screen: packing by dragging things between tiles and worn places,
 //! and onto guns.
 
+mod bag;
 mod card;
+mod contents;
 mod context;
 mod details;
 pub mod digits;
 mod drag;
 mod inspect;
+mod layer;
 pub mod layout;
 pub mod letters;
+mod paper;
+mod parts;
 mod pictures;
 mod swap;
 mod view;

@@ -28,10 +28,10 @@ pub use sky::Sky;
 pub(super) fn add(meshes: &mut Meshes, level: &Level, lights: &Lights, [x, z]: [i32; 2]) {
     let mut faces = Faces { lights, meshes };
     let [wide, high, long] = level.size();
-    let [along_x, _, along_z] = chunk_of(level.size());
+    let [along_x, _, along_z] = chunk_of(level);
     for z in z..(z + along_z).min(long) {
         for x in x..(x + along_x).min(wide) {
-            if is_large(level.size()) {
+            if is_large(level) {
                 continue;
             }
             for y in 0..high {

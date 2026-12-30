@@ -1,0 +1,8 @@
+{
+  "id": "k9_cover",
+  "name": "K9 cover",
+  "description": "Black, smooth, and quiet if one closes it gently.",
+  "price": 60,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k9", "piece": "cover"}
+}

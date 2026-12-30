@@ -78,8 +78,10 @@ to 10.
 - **A double tap trigger, the DTT, turns semi into something in between.** Each shot kicks the trigger forward
   again, so whoever keeps pulling fires on, a fifth slower than the gun can, with 30% more kick and shots that
   stray 80% further at the eye. The first shot of a pull is as good as ever, and letting go stops it at once. Turning
-  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. It goes on the G9, the
-  SMG9, the HYNA and the four rifles that share their parts. Raiders carry one now and then. Which real guns take one is in
+  the selector, reloading, looking at the gun or changing it ends it too, until the next pull. There is one for each gun
+  that takes one, since the real ones do not fit each other's: the DTT AR15 for the four rifles that share their
+  parts, the DTT G9 (cheap and rough), the DTT SMG9 (dear and smooth), the DTT Mk7 and the DTT HYNA, which needs the Second cut bolt.
+  The numbers above are the DTT AR15's. Raiders carry one now and then. Which real guns take one is in
   [research/2026-12-28-double-tap-triggers.md](research/2026-12-28-double-tap-triggers.md).
 - **V strikes with the gun in hand**, whichever it is, also an empty one or one with its stock folded. It is
   for whoever is too close to shoot: it reaches 1.3 metres from the eye and lands after half its time, 0.45
@@ -105,7 +107,8 @@ to 10.
 ### Death and insurance
 
 - **Dying takes everything carried**, except what is in the secured container. So do giving up, which asks first, and
-  closing the window. Only a crash costs nothing. Secured containers and insurance are not built yet.
+  closing the window. For whoever has signed in so does a crash, as nobody can tell that from closing the game by
+  force: the raid is lost the next time that the game is opened. Secured containers and insurance are not built yet.
 - **Secured containers** are worn items that are never lost, and neither is what is inside.
   Everyone starts with the smallest; bigger ones are rare finds or expensive.
 
@@ -147,7 +150,15 @@ Both have the same raid: waves, a lull, the lift, and losing what you carry.
 
 The two modes and Orgs are decided. The rest, here and in the details above, is a proposal.
 
-- **The game is online by default** (decided), and there is no separate offline stash.
+- **Two stashes** (0.6.1): whoever has signed in has theirs at the server, and begins there like everybody. Whoever plays without
+  signing in has one of their own on the computer, and neither ever touches the other. In files these are `online/stash2.json`,
+  which is only what was seen last, and `stash2.json`. Up to 0.6.2 both were called `stash.json`. That is read once if there is
+  no newer one, and stays as it is, as those games would throw away what is in bags. Whoever opens an older game finds
+  there what they had before. A game does not begin with a file from a later version, and does not touch it.
+- **At home the server decides** what is bought, sold, made, moved and thrown away, and what a raid is begun with. The game does it
+  at once and asks for it (`src/online/post.rs`), and both do it with the same functions (`src/trade`). If the server says
+  otherwise, what one has is put right, and that is said. Each question has an id and is done once, however often it is asked.
+- **Without a connection** nothing can be bought, sold or made there, and no raid begins. A raid that has begun goes on.
 - **No player ever hosts a raid with others** (decided). A raid alone in The Tunnels runs on your
   own machine.
 - **The Tunnels takes up to 4 players, The Arena up to 8.**
@@ -264,7 +275,12 @@ part of the game. The sizes and the rest are a proposal.
   one from the backpack. **By hand it takes as long as in a reload**, decided, unless one is at
   home, and any click ends it. A raid begins with what is in the gun, and without a magazine or with an
   empty one the lounge says that it is not loaded. On the way out, the round that was ready to fire
-  goes back into the magazine. Shotguns with a tube have no such place, and for now begin full.
+  goes back on top of the magazine, or stays in the chamber if that is full.
+- **A tube is filled and emptied like a magazine**, by the right click on its gun, and keeps what is in it. A new
+  shotgun comes full.
+- **The chamber has its own entries in that list**: "Clear the chamber" gives its round back, and "Chamber" puts one
+  round in, so a full magazine and one more are possible. A gun that was cleared stays so until its owner works it or
+  reloads. In a raid either takes about a second, and any click ends it.
 - **Parts change a gun's size**, and so does folding the stock, decided. Folding is free and can be
   done anywhere, also in a raid: with Control and F for the gun in the hands, and with a right click
   in the stash and the backpack. It only unfolds where there is room for it. A gun stays as it was left.
@@ -317,10 +333,18 @@ numbers are a proposal. Armour decides which one wants.
 | .300 Blackout subsonic | 50 | 18 | 308 | Quiet, and still hits |
 | 6.8 Spicy ball | 72 | 34 | 838 | Less pressure. Through a level III plate, and heavy |
 | 6.8 Spicy hybrid | 78 | 44 | 945 | All of the pressure: flat, far, and through most armour. Kicks |
-| 7.62 ball | 74 | 28 | 838 | The usual one for long rifles. A level III plate stops it |
-| 7.62 match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
-| 7.62 armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
-| 7.62 subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
+| 7.62 NATO ball | 74 | 28 | 838 | The usual one for long rifles. A level III plate stops it |
+| 7.62 NATO match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
+| 7.62 NATO armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
+| 7.62 NATO subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
+| 9x39 ball | 58 | 23 | 290 | Quiet from every gun. Falls fast |
+| 9x39 armour piercing | 50 | 38 | 290 | Quiet, and through a level III plate |
+| 7.62x39 ball | 64 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
+| 7.62x39 armour piercing | 56 | 43 | 718 | Through all but level IV |
+| 5.45x39 ball | 47 | 29 | 880 | Hardly kicks. A level III plate stops it |
+| 5.45x39 armour piercing | 40 | 42 | 890 | Through all but level IV |
+| 8.6 BLK subsonic | 72 | 20 | 320 | Quiet, and hits hardest of all that are |
+| 8.6 BLK copper | 80 | 33 | 600 | Through a level III plate, loud, and it kicks |
 
 - **Armour goes by the levels of real plates**, decided. It stops everything up to its level. What
   penetrates more goes through and loses a fifth on the way.
@@ -341,8 +365,13 @@ numbers are a proposal. Armour decides which one wants.
   with a silencer 13, and both together 5. A shotgun with its own silencer is heard 18 m off. A silencer also makes it hard to
   say where a shot came from: hunters and snipers guess the place three times less exactly, whoever fired it. Whoever is
   hit knows of it all the same, and raiders know where you are anyway.
-- **A magazine holds one kind** at a time. To change it, take the others out first. A shotgun's tube takes them
-  shell by shell, and fires the last one in first.
+- **Tracers** (5.56 and 7.62 NATO) are the only shots that one sees on their way: a line that everybody sees, lights 5 m from
+  the muzzle, falls as the bullet does and burns out after 800 or 900 m. They do a little less than ball.
+  Whoever a tracer flies past within 12 m, in sight of it, knows exactly where it came from, however quiet the shot was.
+  Hunters have them too, on top of every two of ball, and what they did not fire is in their gun.
+- **Rounds can be mixed**, decided, in magazines and in tubes, as long as they are of one calibre. The last one in is the
+  first one out, and every shot is what really was in the chamber. "Load a mix" in the list of a right click puts so
+  many of each in, over and over: two of ball and a tracer, for example.
 - **A reload goes on with the kind that was in last**, and else the fullest magazine, or the shell
   that most is left of. A gun comes from home loaded with the kind that you carry most of for it.
 
@@ -362,21 +391,23 @@ The real standard has no level I and no III+: the first is ours, the second what
 | --- | --- | --- | --- | --- | --- |
 | Hard hat | head | I | 3 | | Bandits |
 | Helmet | head | IIA | 5 | | Bandits |
-| Combat helmet | head | IIIA | 8 | | Raiders |
-| Heavy helmet, with a face shield | head | III | 14 | | The heavy raider |
+| Combat helmet, which takes goggles | head | IIIA | 8 | | Raiders |
+| Heavy helmet, with a face shield | head | III | 14 | | The heavy raider, the elite raider |
 | Padded jacket | body | I | 3 | | Bandits |
 | Soft vest | body | IIA | 8 | | Bandits, raiders |
 | Vest | body | II | 12 | | Bandits |
 | Heavy suit | body | III | 45 | | The heavy raider |
 | Slick carrier | by its plates, none at first | | | 2 x 1 | |
 | Plate carrier | by its plates, two of level III at first | | | 2 x 2 | Raiders |
-| Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | |
+| Assault carrier | body, and by its plates, none at first | IIIA | 16 | 3 x 2 | The elite raider, with two of level IV |
 | Small vest | nothing | | | 2 x 1 | Everybody starts with one |
 | Chest rig | nothing | | | 3 x 2 | |
 | Level II, IIIA inserts | one side | II, IIIA | 12, 16 | | |
 | Level III, III+, IV plates | one side | III, III+, IV | 20, 26, 30 | | |
 
 Enemies wear used armour, so what is taken from them has fewer points.
+
+Every bag is seen on the back of whoever wears it, on friends and on the dead too.
 
 | Bag | Room | Weight |
 | --- | --- | --- |
@@ -385,6 +416,28 @@ Enemies wear used armour, so what is taken from them has fewer points.
 | Backpack | 4 x 5 | 1.2 kg |
 | Hiking pack | 5 x 5 | 2.1 kg |
 | Rucksack | 5 x 6 | 3 kg |
+| Expedition pack | 5 x 10 | 3.75 kg |
+
+The expedition pack is for whoever takes several guns along: four rifles of 5 x 2 and five magazines fill it. It takes
+4 x 5 tiles itself, costs twice what a rucksack does, and is seen from afar, as it goes up to the ears. The breaker rarely has one. Full of rifles it
+weighs some 22 kg, and whoever is not strong goes at three quarters of their speed.
+
+**Bags keep what is in them**, decided. Taken off, put down, thrown on the floor or changed for another, everything stays on
+its tiles, and whoever picks the bag up has all of it, a friend too. So do the bags of the dead.
+
+- **Look inside** with a click on a bag that is not worn, or a right click: at home, on the floor and on a body. A
+  small window opens beside it that is moved by its title. Things are dragged in and out, and at home a click with
+  shift takes them in and out too. In a raid what is in there has to be found first, one by one, and then
+  the bag itself counts as searched, which takes as long as one thing more. It can be taken unsearched, and whoever wears it knows it.
+- **A number and a line** on its tile say that something is in it, and how many things. In a raid there is a **?** until the bag was searched,
+  also on an empty one, and its weight is not told. What somebody put down is known to all, and what one has searched too.
+- **All of it weighs something**, and it needs only the tiles of the bag.
+- **Only an empty bag goes into another**, so that nobody packs ten into one. At home it lies on the tiles or is worn.
+- **Another bag put on** changes places with the worn one, if there is room for that one where the other lay.
+- **Nobody buys a bag with things in it.** Throwing one away asks first and says how many things are in it.
+- **Vests with pockets** do the same, as pockets are small bags. Plates are parts of the vest as before.
+- **An enemy's bag** has in it whatever they carried loosely, if it can be seen on their back.
+- **Whoever dies** loses only what they had with them. Bags at home keep everything.
 
 Pockets hold magazines and rounds first when things are picked up, and guns are loaded from there as from the bag.
 
@@ -401,6 +454,14 @@ somebody to your left hits your left arm, and somebody in front or behind either
 In a raid an outline of your body at the top left shows it, seen from behind, with the left arm on the left: every limb goes from green over yellow to
 orange with what it has left, is red with a quarter or less, black with a grey edge when nothing is
 left, and lights up when it is hit. The inventory shows the same outline with a small number beside every limb.
+
+**A compass** at the top in the middle tells which way you look: a strip with N, E, S and W, a mark every 15
+degrees and a number every 30, and under it the heading from 000 to 359. North is 0 and east is 90, on every map and for
+everybody in a raid, so "contact at 240" means the same to all of you. North is also at the top of the map of the
+region. It shows nothing else: no friends, enemies, shots, loot or ways out. It is away in the inventory, in menus
+and once you are dead, and **Compass**, under Settings and Interface, turns it off.
+**Compass panel**, below that, says how solid the dark panel behind it is, from none to all of it. With less than
+usual the strip gets shadows instead, so that it can still be read before a bright sky.
 
 | Hurt | Effect | Fixed with |
 | --- | --- | --- |
@@ -470,6 +531,10 @@ tell which. What one does oneself is in the middle.
 gravel and water. The road and the stream are loud, the forest floor is not. A car sounds of metal, and sand
 like soil. **Wind** blows quietly in the Forest, and more on the Dam.
 
+**Shots echo inside**, for whoever fires: a house, a tunnel, a wide vault such as the range, and a hall each sound like
+themselves. Outside there is no echo. After a silencer it is short and quiet, or it sounds like a ball in a gym. In
+a burst it does not pile up, and that of others comes from where they are.
+
 **Guns and steps are generated, not recorded**, decided: made in code, with the low sample
 rate and 4-bit compression of the PS1.
 
@@ -500,16 +565,50 @@ For these, and any later song:
 
 | Kind | List |
 | --- | --- |
-| Forest | A valley at night: see The Forest below |
+| Forest | A valley full of trees: see The Forest below |
 | Dam | A road full of cars, and what is below it: see The Dam below |
 | Moor | A kilometre of hills with snipers and hunters: see The Moor below |
+| Carpathia | A mountain with clouds around it: see Carpathia below |
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
-| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **Crawler** and **Welder**: see The enemies below |
+| Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
 | Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
+| Papers | One drawn map of each map, only to be read: see Papers below |
+
+### Papers
+
+Of each map there is a drawn one, which somebody has made for themselves: a printed plan, a sheet for walkers, a
+blueprint, a card, a page of a book. Each has its own material and its own hand.
+
+- **The land is the real one**, drawn from the level itself, though people get things a little wrong.
+- **They are of no use.** They do not show where one is, ways in or out, who is there or what can be found. Nobody needs
+  them for anything.
+- **Each is found now and then on its own map only:** on the floor, or in what suits it. It takes one tile, is lost and
+  kept like everything else, and sells for next to nothing.
+- **What lies there from the beginning stays** until somebody has touched it. From then on it is gone when all have been away
+  for long enough, like what players put down.
+
+### Night and day
+
+Outdoors it is day, dusk, night and dawn, and it goes on during a raid. A day takes three and a half hours, and goes by the
+time of the world, so it is the same for everybody. Whoever does not like the night waits a while, or goes to the factory,
+which has no sky.
+
+| Time | What it is like |
+| --- | --- |
+| 6:00 | The sun rises. It has become light since 5:00, and by 6:30 enemies see as far as ever |
+| 20:00 | It sets, and the moon rises. It gets dark from 19:30 until 21:00 |
+| Night | The moon throws shadows and shows the way. Nobody needs night vision |
+
+- **In the dark enemies see less than half as far**, 0.4 of it, whoever they are: a sniper on the moor 144 metres instead of 360, a
+  hunter 52 instead of 130. They hear as well as ever.
+- **A light gives one away**: with a torch or a laser on, or within 5 metres of a lamp with nothing in between, one is seen from as far
+  as by day. So lamps are good to find the way by, and bad to stand under.
+- The same goes for what enemies see of each other.
+- A recording has the time at which the raid began, and in a raid with others the server says it.
 
 ### The factory
 
@@ -544,20 +643,20 @@ that one can learn it. `python3 tools/levels/plan.py` draws it from above.
 Asked for on 2026-12-27, to show a whole raid, and made longer the same day: **ten waves**, and
 then the flood. You begin with only a G9 and the 15 rounds in it.
 
-Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time.
+Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new kind at a time. Most UGVs are saws; a mast comes from the first of them on, and a ram later.
 
 | Wave | Factory | At once, and one more every | Forest | At once, and one more every | Dam | At once, and one more every |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 5 bandits | 2, 12 s | 4 bandits, 1 raider | 3, 10 s | 5 bandits, 1 raider | 3, 10 s |
 | 2 | 2 raiders | 2, 12 s | 3 raiders | 2, 10 s | 2 bandits, 3 raiders | 3, 10 s |
 | 3, hard | 5 bandits, 2 raiders | 4, 12 s | 5 bandits, 3 raiders | 5, 10 s | 5 bandits, 4 raiders | 5, 10 s |
-| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 crawlers**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
-| 5 | **4 crawlers**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 crawlers**, 2 bandits, 3 raiders | 4, 9 s |
-| 6, hard | **the breaker**, 8 workers, 3 crawlers, 3 raiders | 6, 8 s | **the gunner**, 7 crawlers, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 crawlers, 3 raiders | 6, 8 s |
-| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 crawlers, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
-| 8 | 5 crawlers, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 crawlers, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
-| 9, hard | 2 welders, 9 workers, 3 raiders, 3 crawlers | 7, 6 s | 2 welders, 6 crawlers, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 crawlers | 7, 6 s |
-| 10 | **the gunner**, 2 welders, 9 workers, 4 crawlers, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 crawlers, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 crawlers, 5 raiders | 8, 6 s |
+| 4 | **8 workers**, 2 bandits | 4, 9 s | **4 UGVs**, 4 bandits | 3, 10 s | **8 workers**, 1 raider | 4, 9 s |
+| 5 | **4 UGVs**, 5 bandits | 3, 9 s | **9 workers**, 1 raider | 4, 9 s | **4 UGVs**, 2 bandits, 3 raiders | 4, 9 s |
+| 6, hard | **the breaker**, 8 workers, 3 UGVs, 3 raiders | 6, 8 s | **the gunner**, 7 UGVs, 4 bandits, 3 raiders | 6, 8 s | **the breaker**, 5 bandits, 3 UGVs, 3 raiders | 6, 8 s |
+| 7 | **1 welder**, 6 workers, 2 bandits | 4, 7 s | **1 welder**, 4 UGVs, 2 raiders | 3, 7 s | **1 welder**, 7 workers, 3 raiders | 5, 7 s |
+| 8 | 5 UGVs, 5 bandits, 3 raiders | 6, 6 s | 9 workers, 3 raiders | 5, 6 s | 6 UGVs, 4 bandits, 1 welder, 2 raiders | 5, 6 s |
+| 9, hard | 2 welders, 9 workers, 3 raiders, 3 UGVs | 7, 6 s | 2 welders, 6 UGVs, 5 bandits, 4 raiders | 7, 6 s | 2 welders, 7 workers, 4 raiders, 3 UGVs | 7, 6 s |
+| 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
 
 - **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
@@ -569,7 +668,13 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
   backpack and a soft vest. **Raiders** have armour and an SMG9: a long one with a silencer, a very
   short one with the best parts, or, on the slow one, heavy armour and a face shield. Now and
   then the first kind has a Saba or its magazine on them, the second an Mk4 or a Canis, and the slow one an
-  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The NovaCain and the Giselle are only sold.
+  Mk16 or a HYNA. The gunner very rarely has a Mk7. About three in ten snipers on the Moor have a HUNTX. The Giselle is only on elite raiders, and the NovaCain is only sold.
+  Some bandits have a K47 or a K74U, and some raiders a K74 or a silenced K9. On Carpathia one bandit in seven has a worn K47.
+  Some raiders have a Shaft or a Thunderstorm, and some hunters on the Moor a Threadcutter.
+- **Elite raiders** come more often the longer a raid takes: none in the first three waves, seldom in the fourth, and nearly always
+  in the tenth. On the Factory they begin with the fifth. On the Moor it is the time that counts, and they begin after ten
+  minutes. Late in a raid a second one may come, but not before the first is dead. All look the same but for the scarf and the gun,
+  which can always be taken: an Mk4, a Giselle, a Saba, a HYNA, or very seldom an Mk7. Numbers are under `elite` in `packs/core/raids`.
 - **Everything they have can be found on them,** each thing by its own chance.
 - Who comes and when is data: `packs/core/raids/factory.json` and `forest.json`. In the Forest more of
   them shoot: a raider is in the first wave, and there are three in the second and in the third. On the Dam, in `dam.json`,
@@ -581,14 +686,17 @@ stay as something rarer.
 
 ### The enemies
 
-All of them are people, or were. Each is told apart by its outline and by what one hears.
+All of them are people, but for the UGVs, which somebody built in the works. Each is told apart by its outline and by what one hears.
 
 | Who | What they do | How to beat them |
 | --- | --- | --- |
 | **Bandit** | A wrench, or a G9 | Any gun |
 | **Raider** | Armour and an SMG9 | Cover, and rounds that get through armour |
-| **Worker** | A grey-blue overall, bent and slow. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
-| **Crawler** | Somebody who goes on all fours, quicker than one walks, from side to side. Bites, mostly the legs | It dies of little, but it is hard to hit. Let it come near |
+| **Elite raider** | Black, with a scarf that says which gun it is, and white bands with a red stripe around the arms, and a rucksack with a tall antenna. The eyes glow red, and are seen through fog that hides the rest, but only from the front and never through a wall, land or a tree. They go out with death. The best armour there is, and one of five guns with the best parts and rounds for it. **Mk7** (white, with red stripes): silenced, with a scope, from up to 60 m, three hybrid rounds at a time. **Mk4** (blue): silenced, with a smaller scope, from 45 m, four fast ones. **HYNA** (green): silenced, from 36 m, two heavy ones. **Giselle** (yellow): silenced, runs, and shoots from 28 m. **Saba** (orange): loud, runs, two slugs from 18 m. All come from the side, are behind something after a few shots, load, and come from elsewhere | Hit them before they fire: from further than 14 metres they run for cover. Few rounds get through the plates, so aim for the legs and arms, or go round the corner while they load |
+| **Worker** | A grey-blue overall, unshaven and worn out, with heavy steps. Comes in numbers, with bare hands or a wrench | Weak alone. Do not be surrounded |
+| **UGV Saw** | A machine, knee-high, on two tracks: a bare frame with yellow and black stripes, a lamp, and a disc on an arm. One hears its motor and sees its light first. Quicker than one walks, from side to side, and mostly after the legs | The arm goes up and the disc howls before it strikes. It breaks of little, but it is hard to hit. Let it come near |
+| **UGV Ram** | The same as a closed box, with a steel head in front. Slow, but it runs one down from 3.5 to 9 metres away | Plate in front. It stands still and howls for a second before it runs: step aside, and into a wall it stands dazed for 2.4 seconds. The vents behind take three times as much |
+| **UGV Mast** | A flat one with its lamp and camera at the height of one's hips, and a fork that shocks a little | It lights one up for the others. Its camera is high up and breaks of one hit |
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
 | **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
@@ -608,7 +716,7 @@ All of them are people, or were. Each is told apart by its outline and by what o
 - **It is nobody's kill:** no experience, but what they had can be taken.
 - **Among players it is the same**, once raids are played together. Blows and charges only hurt whom they are for.
 
-**Factions** (decided on 2026-12-28): bandits, raiders and hunters fight each other on sight. Snipers belong to the
+**Factions** (decided on 2026-12-28): bandits, raiders, hunters and Solenya fight each other on sight. Snipers belong to the
 hunters. To be swarmed gets monotonous, and to come upon somebody who is busy does not.
 
 - **There are not more of them for it.** The same waves are split into sides that come from different directions. In the Factory,
@@ -618,8 +726,19 @@ hunters. To be swarmed gets monotonous, and to come upon somebody who is busy do
 - **They go for whoever is in sight, or shoots at them**, and stay with them for a while. Whoever finds no way to somebody gives up
   after 25 seconds. Hunters stalk a raider as they stalk you, but not while they are on your trail.
 - **It is nobody's kill** either: no experience, and it does not count for a wave on the Moor. But the bodies can be searched.
-- **Workers, crawlers, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
+- **Workers, UGVs, welders and bosses** belong to nobody and are only after you. They hit back at whoever hits them.
 - **The flood** after the last wave is all for you.
+
+**Solenya** (asked for on 2026-12-28) is a side of its own, invented, without a country or a flag. They hold ground instead of
+looking for you: grey mottled smocks, and a green scarf whose end hangs down the back, to be known by from afar.
+
+- **They stay where they are,** two to four together, and walk a few steps now and then. A shot far away wakes them, and they spread
+  out behind cover around their place. None of them goes further than 30 metres from it, so they can be left alone.
+- **They shoot from behind something,** a short burst, and get out of sight again. Whoever is hit does so at once. If nobody shows
+  up for a while, one goes and looks, if that is not too far, and the others take another place.
+- **Four of them:** a K74 and a small vest, a K47 with plates and a fur hat, a K74U with a backpack, and the best of them in darker
+  things with a helmet and a Shaft, whom one hears late.
+- What they wear and carry can be taken from them.
 
 **Deer** (decided on 2026-12-28) graze in small groups, two on the Moor and one in the Forest. They are there for what they
 tell: if a group bolts on the next hill, somebody is there. It is the same the other way round.
@@ -635,7 +754,7 @@ tell: if a group bolts on the next hill, somebody is there. It is the same the o
 
 ### The Forest
 
-A valley of 92 by 92 metres on a clear, moonlit night, with rocks and trees around it instead of walls. One can
+A valley of 92 by 92 metres with a clear sky, and rocks and trees around it instead of walls. One can
 get anywhere in it on foot.
 
 | Landmark | Where | What it is good for |
@@ -657,11 +776,11 @@ get anywhere in it on foot.
   rock to hide behind.
 - **Enemies come from 20 to 45 metres away**, out of sight, and look around near the player. It takes
   them ten to thirty-five seconds to find somebody who waits. The way out opens at most 40 metres of walking away.
-- Below the trees it is dark. A torch helps, and gives one away.
+- Below the trees it is dark even by day. A torch helps, and gives one away.
 
 ### The Dam
 
-A dam at dusk, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
+A dam, 128 by 52 metres and 32 high. To the north is the reservoir with its water high up, to the south a
 cliff, and a river far below. A road goes over it, 76 metres long and full of cars, which were left as if everybody
 had run.
 
@@ -730,7 +849,7 @@ looked at from another.
   one crouches, lies or keeps still, and less if one runs. Beyond a certain distance they do not see at all who lies. Then their
   glass glints, for as long as they aim. The first shot from a place mostly misses, whoever
   has not been hurt yet is never hit in the head, so that nobody dies of the first hit, and one hears
-  where it came from. Shots are not seen on their way, decided: only tracers will be. A bullet takes a while: whoever changes direction is not where it goes. After
+  where it came from. Shots are not seen on their way, decided: only tracers are. A bullet takes a while: whoever changes direction is not where it goes. After
   about three shots, or as soon as they are hit, they go to another height.
 - **Hunters** (6 in pairs and 2 alone) walk the moor in bright orange vests, so that they are seen from afar. They hear shots from much further
   than others do, find footprints and follow them, tell each other, and come from the side. Whoever goes slowly
@@ -746,18 +865,74 @@ looked at from another.
 | 2 | 8 | 5 bandits, 5 raiders | 4, 7 | 13 s |
 | 3 | 10 | 7 bandits, 5 raiders | 4, 8 | 12 s |
 | 4 | 12 | 10 workers, 4 raiders | 5, 9 | 11 s |
-| 5 | 14 | 7 crawlers, 5 raiders, 4 bandits | 5, 9 | 10 s |
-| 6 | 16 | The breaker, 7 bandits, 4 crawlers, 6 raiders | 6, 10 | 9 s |
+| 5 | 14 | 7 UGVs, 5 raiders, 4 bandits | 5, 9 | 10 s |
+| 6 | 16 | The breaker, 7 bandits, 4 UGVs, 6 raiders | 6, 10 | 9 s |
 | 7 | 18 | 1 welder, 10 workers, 7 raiders, 2 hunters | 7, 11 | 8 s |
-| 8 | 20 | 9 crawlers, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
-| 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 crawlers, 2 hunters | 9, 13 | 5 s |
-| 10 | 25 | The gunner and the breaker, 10 raiders, 7 crawlers, 7 workers, 1 welder | 10, 14 | 4 s |
+| 8 | 20 | 9 UGVs, 6 bandits, 1 welder, 6 raiders | 8, 12 | 7 s |
+| 9 | 22 | 2 welders, 7 raiders, 9 workers, 4 UGVs, 2 hunters | 9, 13 | 5 s |
+| 10 | 25 | The gunner and the breaker, 10 raiders, 7 UGVs, 7 workers, 1 welder | 10, 14 | 4 s |
 
 If all of them have come and there are still kills to make, they come once more.
 
 All of this is data, in `packs/core/raids/moor.json`: with other numbers there it is all hunt, or all waves.
 
 Still to come: more towns, each with something else in it, snipers who lie down, and footprints that one can see.
+
+### Carpathia
+
+Asked for on 2026-12-28: **a mountain with thick clouds.** 400 by 400 metres, and 70 metres from its foot to its top. What the
+Moor has in width, it has in height. The places are proposals.
+
+- **The clouds lie around it as a layer,** about 14 metres thick. Below them and above them one sees far. Within them one sees
+  what is 5 metres away well, and nothing that is further than 12.
+- **They rise and sink** by up to 7 metres in a few minutes, and their waves drift along. The foot and the two tops are always
+  free. The hut and the station in the middle are in them for more than half of the time, and then all at once they are not.
+- **By night they are as dark as the land,** and above them the moon and the stars are clear. Enemies then see less for both
+  reasons: the dark, and the clouds.
+- **They are the same for everybody in a raid,** as they come from its seed and its step. Everybody can reckon where they are.
+- **Enemies see less in them than people do:** nobody who is more than 9 metres of cloud away. They come to where they have heard
+  something, and so should you: the wind drops in the clouds, and steps are plain to hear. A scope that glints is not seen
+  through them either.
+
+| Place | Where | What it is good for |
+| --- | --- | --- |
+| The valley station | At the foot in the south, 13 m | A hall with the wheel of the cable car, lockers, and cars in front of it |
+| The station in the middle | Straight above it, 30 m | A platform under a roof, open to all sides. Lamps beside its doors, to find it by |
+| The hut | West of there | Two rooms of wood. A lamp at the door |
+| The gorge and the bridge | East of the station | The short way to the horn, over a drop of 11 metres. Below it one walks unseen |
+| The tunnel | Right through, at 17 m | Always below the clouds. Two halves that are not in line, and a hall between them |
+| The shoulder, the saddle and the horn | Along the ridge, 50 to 69 m | Heights that see each other, for long guns |
+| The top | 81 m | The weather station with a roof to shoot from, and a mast whose lamp is seen over the clouds |
+| The camp | On the slope behind the mountain, 42 m | Level ground with a broken wall, a house, a stand and crates. Ways in from the west, the east and the north. It is for Rick and his people of Solenya, and no way out opens within 45 m |
+| The yard | Behind the mountain | Two sheds, a lorry and planks |
+
+- **Between the ways there are ledges and rock faces** of up to 7 metres. The ways are of gravel, and lead everywhere without a climb.
+- **Falling hurts,** everywhere in the game: up to 2.8 metres nothing happens, 5 metres take half of both legs, 9 metres break
+  them, and nobody lives through 12. Enemies stop at an edge, also when they are pushed,
+  unless no way at all leads to where they stand and it is no deeper than 3.5 metres.
+- **Only two snipers,** both along the ridge: whoever comes out of the clouds at the top looks around first. When the
+  clouds reach them they see nothing. Three hunters look for you, a pair and one alone.
+- **Solenya** hold the camp, four of them, and two pairs more stand elsewhere on the mountain.
+- **Rick** is in the camp in 40 of 100 raids. In the others they are there alone.
+- **Waves by kills** as on the Moor, from 5 to 22, after a minute of quiet, and three to five ways out for a minute, at least 90
+  metres from each other. Everything else is as there, in `packs/core/raids/carpathia.json`.
+- **Always the same:** the land and all that was built. The seed chooses at which of four places one begins, what grows, how the
+  clouds drift, and which 16 of 24 chests and 5 of 9 cases are there.
+
+**Rick** (asked for on 2026-12-28) leads Solenya: a person of 3.3 metres in a sheepskin coat, with an apron of steel in front, a
+rack of shells on the back, and a mortar carried by hand. Three things to know, and all of them can be found out by looking:
+
+- **One hears Rick first:** a slow tune, hummed, far through the clouds. As long as it goes on, nobody there knows of you.
+- **The shells come down behind whatever you hide behind.** The tube goes up with a clank, there is a hollow thump, and 2.6
+  seconds of whistling until one lands where you were last seen or heard, 9 to 75 metres away. Whoever keeps moving is
+  somewhere else by then, and a roof or a rock above keeps them off. They hurt everybody near, Solenya too, so none is sent where its people are.
+- **Within 9 metres there are no shells,** only the tube itself, which hits hard and slowly. The apron stops nearly everything from the front. The rack
+  behind does not, and what hits it hurts twice as much.
+- **So a plan is:** wait for the clouds, come up through them, thin out the guards or get past them, and be behind Rick.
+- Rick stays within 18 metres of the camp, and the guards stay with Rick. Nobody comes for either when they are dead.
+
+**A jar of pickles** is found on Rick in one of three raids. It is only good for selling, for about as much as other rare finds. No
+trader has one. Somebody has stuck four toothpicks into one of the pickles, as arms and legs.
 
 ### Weapons
 
@@ -776,8 +951,15 @@ Decided: guns are roughly based on real ones, and there is a variety of shotguns
 | Mk16 (rifle) | Colt M16A4, 20 in | 30, 5.56 | The softest and fastest, in bursts of three. Slow to raise, with a bad trigger |
 | HYNA (rifle) | PSA JAKL, 13.7 in | 30, 5.56 or .300 | The cheapest rifle. Kicks harder than the AR-15s, and slow to close. Another barrel makes it a .300. Single shots |
 | Canis (rifle) | PSA Olcan, 14.5 in | 30, 5.56 or .300 | A bullpup: a tile shorter, and quick to raise. The slowest rifle to reload, with a poor trigger. Single shots |
-| Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
-| HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
+| Mk7 (rifle) | SIG MCX Spear, the army's M7, 13.5 in | 20, 6.8 Spicy or 7.62 NATO | Heavy, dear and automatic. Gets through what stops a Mk4, kicks twice as much, and is slower to raise. Its stock folds |
+| HUNTX (rifle) | Barrett MRAD, 20 in | 10, 7.62 NATO or 6.8 Spicy | For the far end of a large map. The bolt is worked by hand after each shot, which takes a second. The heaviest and slowest to raise. Its stock folds |
+| K47 (rifle) | AK-47, 415 mm | 20, 30, 40 or a drum of 75, 7.62x39 | Hits harder than a Mk4 and climbs more. From safe its lever goes past automatic to semi. The bolt closes on an empty gun, so the handle is always pulled |
+| K74 (rifle) | AK-74, 415 mm | 20, 30 or 45, 5.45x39 | The calmest of them, as long as its loud brake is on |
+| K74U (rifle) | AKS-74U, 206.5 mm | 20, 30 or 45, those of the K74 | Short and quick to raise. Its rounds are slow, it spreads and it flashes. Its stock folds |
+| K9 (rifle) | AK-9, 200 mm | 20, 9x39 | Slower than sound with every round. Silencer is extra. Its stock folds |
+| Shaft (rifle) | AS Val, 200 mm | 20, or 10 and 30, 9x39 | Fifteen shots a second that hardly anybody hears. Its silencer does not come off. The rounds fall fast. Its stock folds |
+| Threadcutter (rifle) | VSS, 200 mm | 10, or 20 and 30, 9x39 | The same gun in wood, with a scope and a finer barrel, for one shot at a time |
+| Thunderstorm (rifle) | OTs-14-4A, 240 mm | 20, 9x39 | A bullpup, a tile shorter than others. Quick to raise, slow to reload, and loud until its silencer takes the place of the front grip |
 
 #### Optics
 
@@ -798,10 +980,19 @@ corner says so.
 | Maelstrom hit eagle, a scope | 1 MOA in a ring of 18, on a cross | 1x, 3x, 6x |
 | Maelstrom rasor, a scope | 0.5 MOA in a ring of 9, with lines | 1x, 2x, 4x, 6x |
 | Nightfarce attacker, a scope | 0.4 MOA in a ring of 5, on a cross | 4x, 8x, 12x |
+| Tripecon reaper, a thermal scope | 1 MOA in a ring, on a cross | 2x, 4x, 8x |
 
+- **The Tripecon reaper** goes right on the rail of a rifle and shows warmth: see [In the dark](#in-the-dark).
 - **A scope needs a mount,** a part of its own. There is a quick one, a steady one, a high one, and a heavy one for far shots.
 - **A scope is slow to look through and hides what is beside it.** At 1x one still sees a little around
   it, zoomed in nothing. The mouse turns more slowly the closer the zoom is.
+- **A second sight sits at an angle** beside the first one, a small dot or small irons. G while aiming rolls the gun over to it in a quarter of a second,
+  and back again. It does not zoom, cannot be set, is always for 50 metres and less exact, but the eye is at it much sooner than at a scope. The gun stays with
+  it until another one is out or it is taken off. A shot waits until the gun has been rolled over, and that waits for the bolt. Friends see it rolled over.
+  It needs a first sight, or a scope, and comes off with that. A new one in its place keeps it.
+- **A magnifier stands behind a holo** and brings the target and the ring nearer, about three times. H swings it aside in 0.3 seconds, and back, also
+  from the hip. Aside, it only weighs. It needs one of the two holos or the Maelstrom sparq, and comes off with it. It makes aiming slower and shots more exact. A shot
+  waits for the swing, and that waits for reloading and the bolt.
 - **A scope can be set for a distance,** decided: Page Up for 50 metres more, Page Down for 50 less, while
   one looks through it. The distance stands in the glass, and a shot goes where the cross is there. It begins
   at 50 m in every raid and goes to 600 m on the attacker, 400 m on the rasor, to 300 m on the hit eagle. Nearer than that distance
@@ -812,7 +1003,7 @@ corner says so.
 
 These are the only names, so nobody has to translate between two.
 Folders and ids use them too, in small letters: `g9`, `bernard`, `add`, `saba`, `smg9`,
-`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`. The real makers' names never appear in the game: where one
+`novacain`, `giselle`, `mk4`, `mk16`, `hyna`, `canis`, `mk7`, `huntx`, `jukebox`, `xrc`, `shaft`, `threadcutter`, `thunderstorm`. The real makers' names never appear in the game: where one
 has to be named, Colt is Gate and PSA is DNA.
 
 - **Take from the real gun:** outline, proportions, how it is loaded and cycled, how many
@@ -840,6 +1031,36 @@ has to be named, Colt is Gate and PSA is DNA.
   the first pistol was too coarse to look like a Glock. All guns
   use it, so they look right next to each other.
 - **Worn, not shiny:** bare edges, tape, rust, a mismatched part or two.
+
+#### In the dark
+
+What it is made after is in [research/2026-12-28-night-vision.md](research/2026-12-28-night-vision.md).
+
+- **Goggles** go on the front of a combat helmet, the only one with a plate for them, in the stash as parts go on guns. N flips
+  them down and up. There are four:
+
+  | | Tubes | Picture | Weight | From |
+  | --- | --- | --- | --- | --- |
+  | Hoot 14 | 1 | green, smaller, more noise | 350 g | Magpie, raiders |
+  | Hoot 15 | 2 | green | 726 g | Magpie |
+  | Hoot 31 | 2 | white | 450 g | Magpie, raiders |
+  | Hoot 18 | 4 | white, nearly as wide as the screen | 765 g | very rarely a raider |
+- **One tube leaves an eye free:** beside its picture one sees as without it, a light in the eyes blinds only the picture, and a scope is for
+  the free eye, which sees as little as ever.
+- **They make much of little light:** a round picture of one colour, with noise where there is hardly any light. Folded
+  up they do nothing.
+- **Light dazzles them:** a torch that shines into them, a lamp nearby, and the flash of one's own gun. One's own torch
+  makes whoever stands in its light harder to see, not easier.
+- **Daylight blinds them,** the brighter it is, the more: at dusk the picture is pale, in the sun there is none. In the shade, in dark rooms and
+  at night they are of use. It does no lasting harm.
+- **A red dot works with them, a scope does not:** through one that zooms everything is blurred.
+- **The Tripecon reaper** shows how warm things are, in coarse grey: people bright, heads and hands the brightest, what they wear less so. It
+  shows them in the dark and through most of the fog, but not behind walls or glass. Goggles do not help and do not hurt. The dead cool down: half
+  of their warmth is gone after 90 seconds. It is heavy, and only for rifles.
+- **The Peck 15** is a laser that only goggles show. Without them one sees nothing of it, and neither do enemies.
+- **Some raiders in the Forest wear goggles** from the third wave on. Their lenses glow a little. The laser on their
+  gun can be taken, but is not drawn while it is theirs, like all lights of enemies. The dark does not hide anybody from them.
+- **Friends** are seen with the goggles that they wear, down or up.
 
 ### Changing guns
 
@@ -871,7 +1092,14 @@ flowchart LR
 - **Guns come with stock parts**, which can be taken off, sold and replaced, and others only add something,
   such as a sight or a grip under the handguard. Decided: without a part that it needs, a gun lies on
   red, says what is missing and cannot be fired.
-- **Some parts limit others:** a long handguard does not go on a short barrel. The workshop says why.
+- **Parts fit where the real ones do.** What is made for one gun goes on that one only, and says so in its name, such as
+  the Hoagie grip Saba. What goes on a rail goes wherever there is one. What was found on each is in
+  [research/2026-12-28-what-fits-what.md](research/2026-12-28-what-fits-what.md).
+- **Some parts need another one first, and some cannot be together.** A silencer locks onto its own muzzle device, a sight on
+  the Bernard needs a rail, a DTT does not work with a light bolt. The details of a part name what it needs, in the order in
+  which to buy and fit it, and what has to come off. Whoever tries it anyway is told the same.
+- **What others need takes those along.** Before a part comes off, the game says what comes off with it, and all of it
+  is laid down beside each other. Without room for everything, nothing comes off, so that nothing is ever lost.
 - **Small parts do small things.** A bigger charging handle clears an empty gun a little faster. A
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
@@ -880,6 +1108,9 @@ flowchart LR
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
   guns is dim. What is refused says why, such as another calibre.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
+- **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
+  it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,
+  its price was paid back.
 - **How it works:** a longer barrel reaches further and is slower to raise, a stock tames recoil, a
   shell holder makes reloading quicker. Every part gives something and costs something.
 - **How it looks:** paint, tape, wear and engraving change nothing else, so they are safe to be generous with.
@@ -897,8 +1128,8 @@ So from now on guns are modelled in separate parts, which animation needs anyway
 ### Showing stats
 
 Decided: a gun's stats are shown as a **radar diagram**. In the stash, in a raid and on bodies,
-right-click a thing and choose "Details". Decided: nothing opens by itself while the pointer lies somewhere,
-as that is in the way while thinking.
+right-click a thing and choose "Details"; for a gun it is on F in its window. Decided: nothing opens by itself
+while the pointer lies somewhere, as that is in the way while thinking.
 
 - **Everything says what it is.** Guns, rounds and armour have a diagram and numbers, parts say what
   they change and whether that is good, and the rest has a description.
@@ -906,6 +1137,10 @@ as that is in the way while thinking.
   with the plates in it, and says for front and back what is there. Points left are on its tile.
 - **Inspect.** Right-click a thing and choose "Inspect" to see its model large, with everything that is
   fitted to it: drag to turn it, drag with the right button to move it, and use the wheel to get closer.
+- **A gun has one window for all of it**, "Inspect", also by clicking twice or with F: a window that can be moved, with
+  the places of the gun marked. Parts are dragged into it and out of it, or a place is clicked and a part chosen, which
+  shows what gets better or worse before it is fitted.
+- **Papers are held up to be read** instead, pixel for pixel. In a raid it goes on meanwhile.
 - **Not for what has not been found yet**, on a body that is still being searched.
 
 How the diagram of a gun works:
@@ -971,8 +1206,9 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Second locker | 5 | 8 scrap, 6 nuts and bolts, 2 welding rods | 200 |
 | Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
+| Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
 
-- **One after another.** Each needs the one before.
+- **One after another.** Each part of the stash needs the one before. The range needs none, and nothing needs the range.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
@@ -980,13 +1216,33 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
   have welding rods and drills, so the later upgrades need the later waves. No trader sells them.
 - **How many raids that is,** if every body is searched: in the factory about 4, 5, 7 and 9 for the four when one
   leaves after the second wave, and about 2, 3, 4 and 4 when one stays for the third. Dying on every
-  third raid makes it half as many again.
+  third raid makes it half as many again. The range takes about as many as the first shelf, and both together
+  take 6 and about 3.
 - **What counts** is what lies in the stash, the backpack and the pockets, and it is taken in that
   order. What is worn or fitted to something is never used up.
 - **The page says why not:** the level needed and one's own, how many of each there are, and what
   has to be made before. Making uses things up, so it is chosen twice.
 - **It is saved at once**, what was used up and what was made together, so that a crash cannot
   take one without the other.
+
+## The range
+
+Decided: a place to try out the guns one owns, in the bunker that the menus show, reached from the Workshop and closed until it is built at the workbench. What is
+not owned cannot be tried, and nothing is for sale there.
+
+- **It works on a copy** of the stash. Nothing done there is saved: no rounds, wear, parts, experience or
+  statistics. It is no raid, so closing the game there costs nothing. That it was built is all that is kept.
+- **Rounds are free**, and every kind that fits the gun can be chosen.
+- **It is a tunnel** more than 300 metres long and 13 wide, with the walls, pipes and lamps of the control booth. One shoots
+  from behind a bench of boards, or lying beside it, and a bank of sand at the far end is brightly lit. Every round of every gun
+  passes below the ceiling as far as that.
+- **The lane** has boards at 10, 25, 50, 100, 200 and 300 metres. At 15 metres stand six targets shaped like people: one
+  without armour, and one for each level. More stand up to 300 metres away, and three ride from side to side on rails.
+- **They are hit by the rules of a raid**, with the health of a player, armour that wears, and weak parts. They never shoot back.
+- **What a hit did** is told in the corner, for the last four: the target, the distance, the part of the body, the
+  damage, what the armour stopped and what it has left. Once one is down it says after how many shots and how long.
+- **Compare guns** has a line for each of the last eight pairs of gun and round.
+- **One is alone there**, also with a party. The others see one in the lounge, and when their raid is called the range closes and one goes along.
 
 ## Menus
 
@@ -1004,6 +1260,7 @@ list is a proposal.
 
 Anything that does not exist yet can still be chosen. It opens a screen with its name, "WIP" (work
 in progress), and a **Back** button. Nothing is hidden, greyed out or silently does nothing.
+The one exception is **Range**, decided later: it is grey until it is built, and says so.
 
 | Screen | In the booth | What it does |
 | --- | --- | --- |
@@ -1013,12 +1270,13 @@ in progress), and a **Back** button. Nothing is hidden, greyed out or silently d
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench, Back |
+| Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
+| Range | A tunnel behind the booth | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |
 | Stash | A locker, opened from the lounge and the workshop | Tile grid of what you own beside what you are wearing (see Inventory). Fit a sight |
 | Org | A noticeboard in the lounge | Create, join, leave; who is online |
-| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
+| Settings | A fuse box | Video, interface (window, FPS limit, FPS counter, compass), sound (sliders for Master, Music and SFX), keys (all that a raid needs, in three groups; a key that is taken changes places), comfort |
 | In a raid | Your own hands | Tab opens the backpack **without pausing** |
 | Escape in a raid | Text over the picture | Resume, settings, give up (counts as dying) |
 | Report | A clipboard | Waves, kills, kept, lost |
@@ -1032,14 +1290,17 @@ and then opens the lounge.
   not exist.
 - Up and down go through all of them, left and right to the nearest on that side, and the mouse works.
 - **The last one is chosen already** the next time.
+- **A clock** at the top right says what time it is out there, and in how many minutes it gets dark or light. A raid begins at that
+  time: see Night and day.
 - The picture is made by `art/maps/make.py`; the maps on it are data.
 
 | Map | What it is |
 | --- | --- |
 | Factory | Indoors, tight and dark |
-| Forest | Outdoors, by moonlight |
-| Dam | Outdoors at dusk, dark and narrow below |
-| Moor | Outdoors by day, a kilometre long. One is hunted |
+| Forest | Outdoors, among trees |
+| Dam | Outdoors, dark and narrow below |
+| Moor | Outdoors, a kilometre long. One is hunted |
+| Carpathia | A mountain, with thick clouds that rise and sink |
 | Quarry | Locked: only a name so far, a proposal |
 
 The **lounge** is like Tarkov's screens before a raid. What is
@@ -1192,6 +1453,7 @@ crates/backup-sim/src/   the rules; no window, no sound, no beam
 src/                     the game: shows the rules and feeds them input
   main.rs      cli/       arguments, including --frames and --shot for tests
   config/      settings, key bindings, constants
+  trade/       what may be bought, sold and moved at home, for the game and for a server
   loot/        every thing in a raid, once: who has it, what was asked for and what is told
   raid/        playing one here: input, the fixed step, what is shown
   net/         playing online

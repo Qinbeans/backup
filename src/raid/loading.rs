@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use beam::{Camera3D, Scene, Vector3};
 
-use super::scene::{self, Added, NAME, Prepared, Setup};
-use super::search::Search;
+use super::scene::{self, Added, NAME, Prepared, Seen, Setup};
 use crate::audio::{self, Present};
 use crate::content::cast::Cast;
 use crate::logging::events;
+use crate::range::Signs;
 use crate::render::beams::Beams;
 use crate::render::creature::{Creature, Distant, Flames, Splashes};
 use crate::render::floor::Floor;
@@ -19,6 +19,7 @@ use crate::render::friend::Friend;
 use crate::render::hands::Hands;
 use crate::render::level::{Marks, Shown, Sky};
 use crate::render::portal::Gates;
+use crate::render::tracers::Tracers;
 use crate::stage::Stage;
 
 /// How long to go on in one frame. There is time left to draw it at 60 in a second.
@@ -34,7 +35,7 @@ const HANDS: usize = 30;
 pub struct Loading {
     since: Instant,
     /// What the player carries, as they see it.
-    search: Option<Search>,
+    seen: Seen,
     state: State,
 }
 
@@ -53,21 +54,32 @@ struct Adding {
     friends: Vec<(u8, Friend)>,
     hands: Option<(Hands, Beams)>,
     sounds: Option<audio::Loading>,
+    /// How far away things are, on the range.
+    signs: Option<Signs>,
     /// How much there was to do.
     all: usize,
 }
 
 /// What is there beside the level.
-type Around = (Option<Sky>, Marks, Splashes, Flames, Distant, Gates, Floor);
+type Around = (
+    Option<Sky>,
+    Marks,
+    Splashes,
+    Flames,
+    Distant,
+    Tracers,
+    Gates,
+    Floor,
+);
 
 impl Loading {
     pub fn new(stage: &Stage, mut setup: Setup) -> Result<Self> {
-        let (packed, search) = scene::pack(&mut setup, stage.character().stats())?;
+        let (packed, seen) = scene::pack(&mut setup, stage.character().stats())?;
         let work = thread::Builder::new().name("raid".into());
         let work = work.spawn(move || scene::prepare(setup, packed));
         Ok(Self {
             since: Instant::now(),
-            search,
+            seen,
             state: State::Preparing(Some(work.context("no thread for the raid")?)),
         })
     }
@@ -110,7 +122,7 @@ impl Loading {
         };
         let ms = self.since.elapsed().as_millis() as u64;
         tracing::info!(event = events::RAID_LOADED, ms);
-        adding.done(stage, self.search.take())
+        adding.done(stage, std::mem::take(&mut self.seen))
     }
 
     /// Whom it waits for, once everything is loaded here.
@@ -151,13 +163,13 @@ impl Loading {
 
     /// All at once, for whoever has nothing to draw meanwhile.
     pub fn at_once(stage: &Stage, mut setup: Setup) -> Result<Scene> {
-        let (packed, search) = scene::pack(&mut setup, stage.character().stats())?;
+        let (packed, seen) = scene::pack(&mut setup, stage.character().stats())?;
         let prepared = scene::prepare(setup, packed)?;
         let mut adding = Adding::new(stage, prepared)?;
         while adding.left() > 0 {
             adding.step(stage)?;
         }
-        adding.done(stage, search)
+        adding.done(stage, seen)
     }
 }
 
@@ -167,7 +179,8 @@ fn present(prepared: &Prepared) -> Present<'_> {
         weapons: &prepared.kit.weapons,
         me: prepared.me,
         friends: &prepared.friends,
-        cast: prepared.cast.as_ref(),
+        // Targets are made of wood.
+        cast: prepared.cast.as_ref().filter(|_| prepared.range.is_none()),
         wind: prepared.air.wind,
     }
 }
@@ -187,6 +200,7 @@ impl Adding {
             friends: Vec::new(),
             hands: None,
             sounds: sounds.transpose()?,
+            signs: None,
             all: 0,
             prepared,
         };
@@ -222,6 +236,7 @@ impl Adding {
             lights,
             me,
             friends,
+            range,
             ..
         } = &mut self.prepared;
         if building.left() > 0 {
@@ -237,9 +252,13 @@ impl Adding {
                 Splashes::new(camera, shader, manager)?,
                 Flames::new(camera, shader, manager)?,
                 Distant::new(camera, shader, manager)?,
+                Tracers::new(camera, shader, manager)?,
                 Gates::new(ways_out, camera, shader, manager)?,
                 Floor::new(camera, shader, manager)?,
             ));
+            if let Some((range, _)) = range {
+                self.signs = Some(Signs::new(&range.boards, camera, shader, manager)?);
+            }
             return Ok(());
         }
         let who = self.creatures.len();
@@ -267,12 +286,12 @@ impl Adding {
         }
     }
 
-    fn done(self, stage: &Stage, search: Option<Search>) -> Result<Scene> {
+    fn done(self, stage: &Stage, seen: Seen) -> Result<Scene> {
         let sounds = self.sounds;
         let sounds = sounds.map(|sounds| sounds.done(present(&self.prepared)));
         let sounds = sounds.transpose()?.unwrap_or_default();
         let around = self.around.context("nothing is around it")?;
-        let (sky, marks, splashes, flames, distant, gates, floor) = around;
+        let (sky, marks, splashes, flames, distant, tracers, gates, floor) = around;
         let (hands, beams) = self.hands.context("nobody has hands")?;
         let added = Added {
             camera: self.camera,
@@ -282,6 +301,7 @@ impl Adding {
             splashes,
             flames,
             distant,
+            tracers,
             gates,
             floor,
             creatures: self.creatures,
@@ -289,7 +309,8 @@ impl Adding {
             hands,
             beams,
             sounds,
-            search,
+            signs: self.signs,
+            seen,
         };
         Ok(scene::begin(stage, self.prepared, added))
     }

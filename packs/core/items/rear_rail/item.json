@@ -1,0 +1,10 @@
+{
+  "_": "stock: where that is then, a little further back.",
+  "id": "rear_rail",
+  "name": "Rear rail",
+  "description": "A new end for the receiver, with a rail to clamp a stock on. The old end has to come off.",
+  "price": 100,
+  "tags": ["attachment"],
+  "model": "rear_rail.vox",
+  "changes": {"raise_ms": 1.01}
+}

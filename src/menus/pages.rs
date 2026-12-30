@@ -39,6 +39,12 @@ pub enum Outcome {
     Deal(usize, bool),
     /// Look like this one of a kind from now on, by its number.
     Wear(Kind, usize),
+    /// Go to the range, have its targets stand again, and fire this kind of round there.
+    Range,
+    SetUp,
+    Round(usize),
+    /// A row was chosen that is closed.
+    Refused,
     Resume,
     Abandon,
     Exit,
@@ -65,6 +71,8 @@ pub struct Pages {
     waiting: Option<(Action, Option<Button>)>,
     /// What had to change places because of the last key.
     moved: Option<Action>,
+    /// What cannot be chosen yet, and why.
+    shut: Option<(Act, &'static str)>,
     /// What the wheel was turned that is not a whole row yet.
     turned: f32,
     /// How wide the small picture is.
@@ -89,6 +97,7 @@ impl Pages {
             pulls_bar: false,
             waiting: None,
             moved: None,
+            shut: None,
             turned: 0.0,
             width: layout::NARROWEST,
         }
@@ -154,6 +163,24 @@ impl Pages {
         self.page.lines = lines;
     }
 
+    /// Rows that do this are closed for this reason, or none are.
+    pub fn shut(&mut self, shut: Option<(Act, &'static str)>) {
+        self.shut = shut;
+    }
+
+    /// Why a row is closed, if it is.
+    pub fn why_shut(&self, row: usize) -> Option<&'static str> {
+        let (shut, why) = self.shut?;
+        let is_it = matches!(self.page.rows.get(row), Some(Row::Choice(_, act)) if *act == shut);
+        is_it.then_some(why)
+    }
+
+    /// Offer these instead of the rows that it came with. The chosen one stays, or else the last.
+    pub fn offer(&mut self, rows: Vec<Row>) {
+        self.select(self.selected().min(rows.len().saturating_sub(1)));
+        self.page.rows = rows;
+    }
+
     /// Call its first row something else.
     pub fn call(&mut self, name: &'static str) {
         if let Some(Row::Choice(called, _)) = self.page.rows.first_mut() {
@@ -215,7 +242,7 @@ impl Pages {
 
     /// The bar beside a long list, and the part of it that tells which rows are seen.
     pub fn bar(&self) -> Option<[Area; 2]> {
-        if !matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_)) {
+        if !self.screen().is_list() {
             return None;
         }
         let (count, window) = (self.page.rows.len(), self.page.window);
@@ -399,8 +426,8 @@ impl Pages {
 
     /// Remember where the trader's list is left, if one is open.
     fn leave(&mut self) {
-        let Some((list @ (Screen::Buy(_) | Screen::Sell(_)), row)) = self.open.last().copied()
-        else {
+        let last = self.open.last().copied();
+        let Some((list, row)) = last.filter(|(screen, _)| screen.is_list()) else {
             return;
         };
         self.left.retain(|(left, ..)| *left != list);
@@ -420,7 +447,9 @@ impl Pages {
         if let Some(section) = self.section_wanted(input) {
             return self.turn_to(section.screen());
         }
-        if let Some(list) = self.screen().across().filter(|_| input.across) {
+        let next = self.screen().across().filter(|_| input.across);
+        let before = || self.screen().before().filter(|_| input.before);
+        if let Some(list) = next.or_else(before) {
             // Each takes the place of the other, so that going back leaves both.
             self.leave();
             self.open.pop();
@@ -485,6 +514,11 @@ impl Pages {
             return Some(self.open(Screen::Stash));
         }
         match *self.page.rows.get(self.selected())? {
+            Row::Choice(..)
+                if (input.choose || clicked) && self.why_shut(self.selected()).is_some() =>
+            {
+                Some(Outcome::Refused)
+            }
             Row::Choice(_, act) if input.choose || clicked => self.act(act),
             Row::Deal(row) if input.choose || clicked => Some(Outcome::Deal(row, input.quick)),
             Row::Bind(action) if input.choose || clicked => {
@@ -539,7 +573,7 @@ impl Pages {
         let at = (x - layout::shift(self.width), y);
         let under = |tab: &Tab| input.click && layout::tab(*tab).holds(at);
         // On a list the arrows go along the types of things, and about the player along the pages.
-        let has_rail = matches!(self.screen(), Screen::Buy(_) | Screen::Sell(_));
+        let has_rail = self.screen().is_list();
         let arrows = !has_rail && self.screen().section().is_none();
         if input.tab_left || (arrows && input.left) {
             now.beside(false)
@@ -583,6 +617,9 @@ impl Pages {
             Act::Spend(stat) => Outcome::Spend(stat),
             Act::Make(recipe) => Outcome::Make(recipe),
             Act::UsualKeys => Outcome::UsualKeys,
+            Act::Range => Outcome::Range,
+            Act::SetUp => Outcome::SetUp,
+            Act::Round(round) => Outcome::Round(round),
             Act::Resume => Outcome::Resume,
             Act::Abandon => Outcome::Abandon,
             Act::Exit => Outcome::Exit,
@@ -603,7 +640,7 @@ impl Pages {
     }
 
     pub fn back(&mut self) -> Option<Outcome> {
-        if self.screen() == Screen::Paused {
+        if matches!(self.screen(), Screen::Paused | Screen::RangePaused) {
             return Some(Outcome::Resume);
         }
         if self.open.len() == 1 {
@@ -627,7 +664,7 @@ fn percent((x, _): (f32, f32)) -> u8 {
 mod tests {
     use super::*;
     use crate::content::maps;
-    use crate::menus::screens::Group;
+    use crate::menus::screens::{Group, Trade};
 
     const FACTORY: maps::Id = maps::Id::FIRST;
 
@@ -694,13 +731,47 @@ mod tests {
             labels(Screen::Main),
             ["Play", "Workshop", "Terminal", "Settings", "Exit"]
         );
-        assert_eq!(labels(Screen::Workshop), ["Stash", "Workbench", "Back"]);
+        assert_eq!(
+            labels(Screen::Workshop),
+            ["Stash", "Workbench", "Range", "Back"]
+        );
         assert_eq!(labels(Screen::Play), ["The Tunnels", "The Arena", "Back"]);
         let wip = Screen::Wip("Insurance").page();
         assert_eq!((wip.title, wip.lines[0].as_str()), ("Insurance", "WIP"));
         assert_eq!(labels(Screen::Wip("Insurance")), ["Back"]);
         let recipes = labels(Screen::Workbench);
-        assert_eq!((recipes[0], recipes[4]), ("Extra shelf", "Back"));
+        assert_eq!((recipes[0], recipes[4]), ("Extra shelf", "Range"));
+        assert_eq!(recipes[5], "Back");
+    }
+
+    #[test]
+    fn a_shut_row_says_why_and_opens_nothing() {
+        let mut pages = Pages::new(&[Screen::Main, Screen::Workshop]);
+        pages.shut(Some((Act::Range, "Build it")));
+        let row = labels(Screen::Workshop)
+            .iter()
+            .position(|row| *row == "Range");
+        assert_eq!(pages.why_shut(row.unwrap()), Some("Build it"));
+        assert_eq!(pages.why_shut(0), None);
+        assert_eq!(choose(&mut pages, "Range"), Some(Outcome::Refused));
+        assert_eq!(pages.screen(), Screen::Workshop);
+        pages.shut(None);
+        assert_eq!(choose(&mut pages, "Range"), Some(Outcome::Range));
+    }
+
+    #[test]
+    fn the_menu_of_the_range_goes_back_to_the_lane() {
+        let mut pages = Pages::new(&[Screen::RangePaused]);
+        let back = Input {
+            back: true,
+            ..Default::default()
+        };
+        assert_eq!(pages.update(&back), Some(Outcome::Resume));
+        assert_eq!(
+            choose(&mut pages, "Set up the targets"),
+            Some(Outcome::SetUp)
+        );
+        assert_eq!(choose(&mut pages, "Leave"), Some(Outcome::Abandon));
     }
 
     /// Opens everything there is, and comes back from it both ways.
@@ -898,12 +969,14 @@ mod tests {
             ..Input::default()
         };
         assert_eq!(pages.update(&key(true)), None);
-        assert_eq!(pages.selected(), row("forest"));
-        pages.update(&key(true));
-        assert_eq!(pages.selected(), row("moor"));
+        assert_eq!(pages.selected(), row("carpathia"));
+        for id in ["forest", "moor"] {
+            pages.update(&key(true));
+            assert_eq!(pages.selected(), row(id));
+        }
         pages.update(&key(true));
         assert_eq!(pages.selected(), row("moor"), "nothing is further west");
-        for id in ["forest", "factory"] {
+        for id in ["forest", "carpathia", "dam"] {
             pages.update(&key(false));
             assert_eq!(pages.selected(), row(id));
         }
@@ -1147,7 +1220,7 @@ mod tests {
 
     #[test]
     fn a_page_with_nothing_to_choose_minds_no_key() {
-        let market = Pages::new(&[Screen::Main, Screen::Terminal(Tab::Market)]);
+        let market = Pages::new(&[Screen::Main, Screen::Market(Trade::Buy)]);
         for mut pages in [deals(0), market] {
             for key in [
                 press(|i| i.up = true),

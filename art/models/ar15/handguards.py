@@ -28,7 +28,8 @@ def mk4():
     for y in range(90, end - 6, 9):                                                 # holes for the heat, between the rails
         s.put((abs(X) > 4) & (((Y - y - 2.5) ** 2 + (abs(Z - BORE) - 6) ** 2) < 5) & (abs(X) < 8), 0)
     return hollow(s, end).wear([STEEL], STEEL_EDGE, 0.12, 41), dict(
-        left=(-12, 120, 80), under=(0, 122, 68), support=(0, 122, 68), front_on_handguard=(0, 141, RAIL))
+        left=(-12, 120, 80), under=(0, 122, 68), support=(0, 122, 68), front_on_handguard=(0, 141, RAIL),
+        canted_front=(0, 128, RAIL))
 
 
 def mk16():
@@ -43,7 +44,8 @@ def mk16():
         s.put(box(4.5, (y, y + 5), (60, 100)) & (abs(X) > 1.5) & (abs(Z - BORE) > 6), 0)
     s.put(box(3, (168, 194), (86, 90)), STEEL_DARK).rail((168, 194), STEEL_DARK)
     side_rail(s, -1, (120, 148), STEEL_DARK), rail_below(s, (112, 150), 67, STEEL_DARK)
-    return hollow(s, end), dict(left=(-12, 134, 80), under=(0, 131, 67), support=(0, 131, 67), front_on_handguard=(0, 184, RAIL))
+    return hollow(s, end), dict(left=(-12, 134, 80), under=(0, 131, 67), support=(0, 131, 67), front_on_handguard=(0, 184, RAIL),
+                               canted_front=(0, 172, RAIL))
 
 
 def slotted(end, main, edge, dark, is_round):
@@ -62,7 +64,8 @@ def slotted(end, main, edge, dark, is_round):
     s.paint(box(9, (79, 81), (60, 90)), dark).paint(box(9, (end - 1, end), (60, 90)), edge)
     for y in (84, 90):                                                              # the screws of its clamp
         s.paint(cross(1.2, (-9, 9), y, 74), STEEL_EDGE)
-    return s, dict(left=(-8, 142, 80), support=(0, 140, 72), under=(0, 140, 72), front_on_handguard=(0, end - 10, RAIL))
+    return s, dict(left=(-8, 142, 80), support=(0, 140, 72), under=(0, 140, 72), front_on_handguard=(0, end - 10, RAIL),
+                   canted_front=(0, end - 23, RAIL))
 
 
 def novacain():

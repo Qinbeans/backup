@@ -1,0 +1,7 @@
+{
+  "id": "pickles",
+  "name": "Jar of pickles",
+  "description": "Pickles in brine, for a long watch. One of them has been given something to stand on.",
+  "price": 1400,
+  "model": "pickles.vox"
+}

@@ -1,0 +1,66 @@
+{
+  "_": "See bandit_a.json for what everything means.",
+  "id": "raider_d",
+  "name": "Raider",
+  "experience": 90,
+  "faction": "raiders",
+  "model": "raider/raider.rig.json",
+  "sounds": "raider/sounds",
+  "voxel": 0.03,
+  "tint": [0.9, 1.0, 0.8],
+  "wears": [
+    {"item": "core:combat_helmet", "part": "combat_helmet", "left": 90, "loot": 70},
+    {"item": "core:plate_carrier", "part": "plate_carrier", "left": 55, "loot": 65},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 40}
+  ],
+  "equipped": {"item": "core:k74", "loot": 60},
+  "inventory": [
+    {"item": "core:5_45x39", "loot": 60, "count": [15, 40]},
+    {"item": "core:k74_magazine", "loot": 100},
+    {"item": "core:k74_magazine", "loot": 60},
+    {"item": "core:k74_45_round_magazine", "loot": 12},
+    {"item": "core:k74_magazine_armour_piercing", "loot": 30},
+    {"item": "core:medkit", "loot": 50},
+    {"item": "core:welding_rods", "loot": 40}
+  ],
+  "health": {
+    "head": 35,
+    "torso": 90,
+    "left_arm": 35,
+    "right_arm": 35,
+    "left_leg": 35,
+    "right_leg": 35
+  },
+  "limbs": {
+    "head": ["head"],
+    "torso": ["torso"],
+    "left_arm": ["arm_left", "forearm_left", "hand_left"],
+    "right_arm": ["arm_right", "forearm_right", "hand_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
+  },
+  "moves": {
+    "half_width": 0.3,
+    "height": 1.85,
+    "roams": 1.2,
+    "hunts": 2.1,
+    "turns_per_second": 260
+  },
+  "senses": {
+    "eyes": 1.65,
+    "sees": 20,
+    "hears": 10,
+    "startled_ms": 350,
+    "tracks": true
+  },
+  "attack": {
+    "reach": 14,
+    "wind_up_ms": 700,
+    "recover_ms": 1200,
+    "damage": 13,
+    "penetration": 29,
+    "hits": 40,
+    "shots": 4,
+    "between_ms": 92
+  }
+}

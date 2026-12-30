@@ -4,13 +4,14 @@
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::messages::{End, MOST_BYTES, Start};
+use crate::storage::file;
 
 const KIND: &str = "raid";
 /// Beyond so many, the oldest is let go of.
@@ -24,6 +25,19 @@ pub struct Raid {
     pub start: Start,
     pub end: End,
 }
+
+/// A raid that has begun and has no end yet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Open {
+    pub raid: Uuid,
+    pub start: Start,
+}
+
+/// What it is called in the folder, for as long as it goes on.
+const OPEN: &str = "open.json";
+/// How often the game shows that it still runs, and after how long without that it does not.
+pub const BEATS: Duration = Duration::from_secs(2);
+const SILENT: Duration = Duration::from_secs(10);
 
 /// The folder that they are in.
 #[derive(Clone, Debug)]
@@ -54,6 +68,38 @@ impl Waiting {
         Ok(())
     }
 
+    /// It begins, which is known here before anywhere else: if the game is gone before its end, it
+    /// is lost.
+    pub fn begin(&self, open: &Open) -> Result<()> {
+        file::write(&self.0.join(OPEN), open)
+    }
+
+    /// It still goes on. Whatever is wrong with that shows elsewhere.
+    pub fn beat(&self) {
+        let file = fs::File::options().write(true).open(self.0.join(OPEN));
+        let _ = file.and_then(|file| file.set_modified(SystemTime::now()));
+    }
+
+    /// It has ended, or was given up.
+    pub fn shut(&self) -> Result<()> {
+        match fs::remove_file(self.0.join(OPEN)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                Err(error).with_context(|| self.shown())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The one that has no end, and whether a game is still in it.
+    pub fn open(&self) -> Result<Option<(Open, bool)>> {
+        let path = self.0.join(OPEN);
+        let Some(open) = file::look(&path, Ok)? else {
+            return Ok(None);
+        };
+        let since = fs::metadata(&path)?.modified()?.elapsed();
+        Ok(Some((open, since.is_ok_and(|since| since < SILENT))))
+    }
+
     fn shown(&self) -> String {
         format!("in {}", self.0.display())
     }
@@ -74,6 +120,12 @@ impl Waiting {
         };
         let raid = serde_json::from_slice(&bytes[..line]).ok();
         Ok(raid.map(|raid| (raid, bytes.split_off(line + 1))))
+    }
+
+    /// Which raid a file is about, by its name.
+    pub fn id(path: &Path) -> Option<Uuid> {
+        let name = path.file_stem()?.to_str()?;
+        name.split_once('-')?.1.parse().ok()
     }
 
     /// It has been dealt with.
@@ -133,6 +185,7 @@ pub mod tests {
                 map: "factory".into(),
                 seed: 1,
                 chance: 2,
+                time: 3,
                 data: Data {
                     money: 500,
                     things: Vec::new(),

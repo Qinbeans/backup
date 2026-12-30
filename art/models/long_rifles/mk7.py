@@ -7,7 +7,8 @@ HANDGUARD, STOCK = START, (0, -20, BORE)
 HANDLE, SELECTOR, BOLT, MAGAZINE, ROUND = (0, -6, 88), (0, 18, 67), (4, 56, 81), (0, 64, 50), (0, 50, 71)
 POINTS = dict(
     grip=GRIP, trigger=TRIGGER, sight=(0, 40, TOP), aim=(0, 40, SEEN), magazine=MAGAZINE, barrel=START, handguard=HANDGUARD,
-    charging_handle=HANDLE, port=(9, 56, 81), stock=(0, -20, 74))
+    charging_handle=HANDLE, port=(9, 56, 81), stock=(0, -20, 74), canted=(0, 8, TOP),
+    magnifier=(0, 12, TOP))
 
 
 def body():
@@ -73,7 +74,7 @@ def mk7_trigger():
     return trigger(BLACK, BLACK_EDGE, False)
 
 
-def mk7_dtt():
+def dtt_mk7():
     """Two pads of brass with a gap between them, like the DTT of other guns, on a flat trigger and a bridge of its own."""
     s = trigger(NICKEL_DARK, NICKEL, True).put(box(2.6, (32, 40), (59, 62)), STEEL_DARK)
     return s.paint((Y > 36.5) & (Z < 60), BRASS).paint((Z > 54) & (Z < 56), BLACK)
@@ -124,7 +125,8 @@ def handguard(end, main, edge, dark):
     for y in (92, 99):                                                              # the screws of its clamp
         s.paint(cross(1.4, (-9, 9), y, 75), STEEL_EDGE)
     return s.wear([main], edge, 0.14, 73), dict(
-        left=(-8, 146, 80), right=(8, 146, 80), under=(0, 142, 71), support=(0, 142, 71), front_on_handguard=(0, end - 9, TOP))
+        left=(-8, 146, 80), right=(8, 146, 80), under=(0, 142, 71), support=(0, 142, 71), front_on_handguard=(0, end - 9, TOP),
+        canted_front=(0, end - 22, TOP))
 
 
 def mk7_handguard():

@@ -1,8 +1,11 @@
 //! What an enemy sees and hears.
 
-use super::{Enemy, Foe, Whom};
+use super::behaviour::{Around, REMEMBERS};
+use super::foes::KEEPS;
+use super::{Enemy, Foe, Mood, Whom};
 use crate::level::Level;
-use crate::protocol::{Event, Events, Harm, Pace};
+use crate::player::EYE_HEIGHT;
+use crate::protocol::{Did, Event, Events, Harm, Pace};
 use crate::utils::vec3::Vec3;
 
 /// The cosine of how far to the side it sees: 70 degrees.
@@ -34,12 +37,17 @@ impl Enemy {
         away.normalized().dot(self.ahead()) > WIDE
     }
 
-    pub(super) fn sees(&self, level: &Level, whom: &Whom) -> bool {
+    pub(super) fn sees(&self, around: &Around, whom: &Whom) -> bool {
         let away = (whom.position - self.position).length();
+        let bright = self.kind.sees * whom.shows * whom.seen;
         !whom.is_dead
-            && away <= self.kind.sees * whom.shows * whom.seen
+            && away <= bright
             && (away < FELT || self.is_facing(whom.position))
-            && level.is_seen(self.eye(), whom.eye)
+            // Looking for a lamp takes longer than all of that.
+            && (self.kind.sees_in_dark
+                || away <= bright * around.night.sees()
+                || around.night.shows(around.level, whom))
+            && around.level.is_seen_by_enemies(self.eye(), whom.eye)
     }
 
     /// How far off somebody is whose shot in this step it hears, and whether it is hard to say from
@@ -60,6 +68,41 @@ impl Enemy {
         fired
             .filter(|(noise, _)| is_heard(*noise))
             .map(|(_, is_muffled)| (away, is_muffled))
+    }
+
+    /// Whether something that glows on this line is as near as this to it, in metres, and in sight. It is
+    /// so bright that it need not look that way.
+    pub(crate) fn is_near_line(&self, level: &Level, [from, to]: [Vec3; 2], near: f32) -> bool {
+        let (eye, way) = (self.eye(), to - from);
+        let long = way.dot(way).max(f32::EPSILON);
+        let part = ((eye - from).dot(way) / long).clamp(0.0, 1.0);
+        let at = from + way * part;
+        !self.is_dead() && (at - eye).length() <= near && level.is_seen(eye, at)
+    }
+
+    /// It has seen a tracer of this player's, and that it came from there. Whoever is busy with somebody
+    /// else keeps to them.
+    pub(crate) fn learns_from_line(&mut self, by: u8, from: Vec3, events: &mut Events) {
+        let feet = from - Vec3::new(0.0, EYE_HEIGHT, 0.0);
+        let is_idle = matches!(self.mood, Mood::Standing | Mood::Roaming);
+        if self.foe != Foe::Player(by) {
+            if !is_idle || self.knows > 0 || self.stalk.is_fresh(KEEPS) {
+                return;
+            }
+            self.foe = Foe::Player(by);
+            self.stalk.forget();
+        }
+        if self.kind.stalks.is_some() {
+            self.stalk.sees_line(feet);
+        } else if self.kind.flees.is_none() {
+            self.knows = REMEMBERS;
+            if is_idle {
+                self.goal = feet;
+                let (who, at, did) = (self.number, self.position, Did::Noticed);
+                events.push(Event::Enemy { who, at, did });
+                self.become_(Mood::Startled);
+            }
+        }
     }
 
     /// Whether it hears any of what somebody did in this step.

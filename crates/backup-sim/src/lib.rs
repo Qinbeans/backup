@@ -17,6 +17,7 @@ pub mod player;
 pub mod protocol;
 pub mod raid;
 pub mod stash;
+pub mod time;
 pub mod utils;
 pub mod wire;
 

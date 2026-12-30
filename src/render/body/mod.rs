@@ -3,6 +3,7 @@
 
 mod gun;
 mod hands;
+mod reach;
 
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
@@ -16,9 +17,11 @@ use crate::content::models::{Placed, Shape};
 use crate::content::outfit::Outfit;
 use crate::content::pack::HELD;
 use crate::render::hands::arms::look;
+use crate::render::hands::swung;
 use crate::utils::rotation::Rotation;
 pub use gun::Front;
 use hands::Hand;
+use reach::in_hand;
 
 /// Poses in a second, as in games of that time.
 pub const POSES: f32 = 12.0;
@@ -74,6 +77,9 @@ struct Part {
 pub struct Held {
     gun: Gun,
     meshes: Vec<Mesh3D>,
+    /// What of it swings aside with a magnifier, and the hinge, in metres from the grip.
+    swings: Vec<Mesh3D>,
+    hinge: Vec3,
     /// The piece of the model that has the hand, and where that is, in voxels of the whole.
     piece: usize,
     hand: Vec3,
@@ -95,6 +101,27 @@ pub struct Stance {
     /// Where it stands, and which way it is turned.
     at: Vec3,
     facing: Rotation,
+    /// How far the gun is rolled over to the left in its hand, in degrees.
+    rolled: f32,
+    /// How far a magnifier on it is swung aside, from 0 to 1.
+    aside: f32,
+    /// How far its muzzle is up out of the way, in degrees, and how far the hand holds it back.
+    up: f32,
+    back: Vec3,
+}
+
+impl Stance {
+    pub fn with_gun_kept(self, up: f32, back: Vec3) -> Self {
+        Self { up, back, ..self }
+    }
+
+    pub fn with_gun_rolled(self, rolled: f32) -> Self {
+        Self { rolled, ..self }
+    }
+
+    pub fn with_magnifier_aside(self, aside: f32) -> Self {
+        Self { aside, ..self }
+    }
 }
 
 impl Body {
@@ -131,16 +158,28 @@ impl Body {
             }
             let shape = Shape::of_gun(gun)?;
             let grip = shape.point("grip").context("there is no point grip")?;
-            let model = shape.whole();
-            let meshes = model.whole(GUN * dress.scale, grip);
-            let meshes = meshes.iter().enumerate();
-            let meshes = meshes.map(|(i, arrays)| add(format!("{name_of_gun} {i}"), arrays));
+            let joint = shape.hinge();
+            let mesh = |swings: bool| {
+                let mut shape = shape.clone();
+                shape.keep(|name| Shape::swings(name) == swings);
+                let model = shape.whole();
+                let meshes = model.whole(GUN * dress.scale, grip);
+                let meshes = meshes.iter().enumerate();
+                let what = if swings { "magnifier " } else { "" };
+                let meshes =
+                    meshes.map(|(i, arrays)| add(format!("{name_of_gun} {what}{i}"), arrays));
+                meshes.collect::<Result<Vec<_>>>()
+            };
+            let swings = joint.map(|_| mesh(true)).transpose()?.unwrap_or_default();
+            let hinge = joint.unwrap_or_default() - Vec3::new(grip[0], grip[1], grip[2]);
             let hand = dress.shape.point("hand");
             let [x, y, z] = hand.context("there is no point hand")?;
             let piece = dress.shape.piece_with("hand");
             Ok(Held {
                 gun: gun.clone(),
-                meshes: meshes.collect::<Result<_>>()?,
+                meshes: mesh(false)?,
+                swings,
+                hinge: hinge * (GUN * dress.scale),
                 piece: piece.context("nothing has the hand")?,
                 hand: Vec3::new(x, y, z),
             })
@@ -177,6 +216,10 @@ impl Body {
             placed: self.shape.placed(moved),
             at,
             facing,
+            rolled: 0.0,
+            aside: 0.0,
+            up: 0.0,
+            back: Vec3::ZERO,
         }
     }
 
@@ -194,8 +237,10 @@ impl Body {
     pub fn gun(&self, stance: &Stance) -> Option<Placed> {
         let held = self.held.as_ref()?;
         let Placed { turn, by } = self.put(stance, held.piece, held.hand);
-        // At rest the arm hangs, and what is in the hand points down.
-        let turn = Rotation::about(0, -90.0).then(turn);
+        let turn = Rotation::about(0, stance.up)
+            .then(in_hand(stance.rolled))
+            .then(turn);
+        let by = by + stance.back;
         Some(Placed { turn, by })
     }
 
@@ -204,30 +249,40 @@ impl Body {
         v * GUN
     }
 
-    /// `lit` says how light it is at a place, and `is_there` whether it still has something, by
+    /// `lit` says how light it is at a place for a piece, or how warm that is, and `is_there` whether it still has something, by
     /// the name of the piece, of the gloves, or [`HELD`].
     pub fn show(
         &self,
         stance: &Stance,
-        lit: &impl Fn(Vec3) -> Color,
+        lit: &impl Fn(Vec3, &str) -> Color,
         is_there: &impl Fn(&str) -> bool,
     ) {
         for part in &self.parts {
             // Its mesh is around the feet.
             let world = self.put(stance, part.piece, self.feet);
-            place(&part.mesh, &world, lit(world.put(part.middle)));
             let name = &self.shape.pieces[part.piece].name;
+            place(&part.mesh, &world, lit(world.put(part.middle), name));
             part.mesh.set_active(is_there(name));
         }
         for hand in &self.hands {
             let Placed { turn, by } = self.put(stance, hand.piece, hand.at);
             let turn = hand.rest.then(turn);
-            hand.show(&Placed { turn, by }, lit(by), is_there);
+            hand.show(&Placed { turn, by }, lit(by, "hand"), is_there);
         }
         if let (Some(held), Some(at)) = (&self.held, self.gun(stance)) {
-            let light = lit(at.by);
+            let light = lit(at.by, HELD);
             for mesh in &held.meshes {
                 place(mesh, &at, light);
+                mesh.set_active(is_there(HELD));
+            }
+            // What is on the hinge turns around that, and not around the grip.
+            let own = swung(stance.aside).turn;
+            let aside = Placed {
+                turn: own.then(at.turn),
+                by: at.put(held.hinge - own.turn(held.hinge)),
+            };
+            for mesh in &held.swings {
+                place(mesh, &aside, light);
                 mesh.set_active(is_there(HELD));
             }
         }
@@ -240,7 +295,8 @@ impl Body {
     }
 
     pub fn meshes(&self) -> impl Iterator<Item = &Mesh3D> {
-        let guns = self.held.iter().flat_map(|held| &held.meshes);
+        let guns = self.held.iter();
+        let guns = guns.flat_map(|held| held.meshes.iter().chain(&held.swings));
         let hands = self.hands.iter().flat_map(Hand::meshes);
         let parts = self.parts.iter().map(|part| &part.mesh);
         parts.chain(guns).chain(hands)

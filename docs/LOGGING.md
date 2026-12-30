@@ -57,11 +57,15 @@ info!(event = "raid_ended", raid_id = %id, mode = "tunnels", wave = 7, outcome =
 - **A strike** is `strike_swung` when the gun goes ahead, and then `enemy_wounded`, or `strike_knocked` with the
   `block` if a wall was in the way, or nothing if there was only air. Both are `debug`.
 - **What is made at the workbench** is `recipe_made`, with the `recipe` and the `rows` of the stash.
+- **The range** is `range_opened` and `range_closed`, with how many `shots` were fired and with how many `guns`.
+  `targets_set_up` and `round_chosen` are what is done there. None of the events of a raid's beginning or end come from it, except `raid_loaded`.
 - **The free kit** is `kit_given`, when the lounge opens for somebody without a gun who cannot pay for one.
 - **A large level** is drawn in parts that are made on the way. If one cannot be, that is `ground_missing`, a `warn` with the
   `error`, and the simple one that is seen from afar stays.
 - **The lasting connection** to the server is `connection_up` and `connection_lost`, with `why`. That it cannot be opened again
   is only `debug`. `people_unanswered` is something about friends or the party that was asked in vain.
+- **What is done at home** is asked for at the server. `deal_refused` says that it was not done, with `why`, and `data_differs` that
+  what one has was put right after that, or because something else was there.
 - **A raid with others** has the `mode` `together` and the `raid_id` that everybody in it has, also at the server. `raid_not_joined`
   says that somebody could not go with their party, and `came_home` that the game has taken over what they have after it.
 - **On every line:** `ts` (UTC), `level`, `service`, `version` and `session_id`. During a

@@ -14,6 +14,12 @@ impl Area {
     pub fn holds(&self, (x, y): (f32, f32)) -> bool {
         (self.x..self.x + self.wide).contains(&x) && (self.y..self.y + self.high).contains(&y)
     }
+
+    /// Whether they have anything in common.
+    pub fn meets(&self, other: Self) -> bool {
+        let across = self.x < other.x + other.wide && other.x < self.x + self.wide;
+        across && self.y < other.y + other.high && other.y < self.y + self.high
+    }
 }
 
 /// Rectangles, made once and moved to wherever they are needed. They are buttons, but only

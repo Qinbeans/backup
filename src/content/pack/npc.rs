@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Role, Spray, Stalks,
+    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Role, Spray,
+    Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
-use backup_sim::player::Loading;
+use backup_sim::player::{self, Loading, Round, Weapon};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
@@ -15,11 +16,27 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::item::{ByLimb, LIMBS, Level, Region};
-use super::{Item, Protection, file};
+use super::{Item, Magazine, Protection, extends, file};
 use crate::config::paths;
 use crate::content::kit::Gun;
 use crate::content::models::Shape;
-use crate::content::placeholders;
+use crate::content::placeholders::{self, Loads};
+
+/// How many rounds there are in a gun, and which, if that is said.
+#[derive(Default)]
+struct Loaded {
+    holds: u8,
+    pattern: [Option<Load>; PATTERN],
+}
+
+/// What this thing is to the rules, if it is a magazine.
+fn magazine(item: &str) -> Result<Option<player::Magazine>> {
+    let loads = placeholders::loads(placeholders::kind(item)?);
+    let Some(Loads::Magazine(magazine, round)) = loads else {
+        return Ok(None);
+    };
+    Magazine::load(magazine)?.rules(round).map(Some)
+}
 
 /// The part that stands for what is in its hand, where that is a model of its own.
 pub const HELD: &str = "held";
@@ -75,6 +92,9 @@ pub struct Npc {
     /// Whoever only runs away has none.
     #[serde(default)]
     attack: Attack,
+    /// Whether it is one, with sparks and smoke instead of blood and breath.
+    #[serde(default)]
+    machine: bool,
     /// If it hunts the player over a large level.
     hunts: Option<Hunts>,
     /// If it is an animal, that grazes and runs away.
@@ -87,6 +107,7 @@ enum Side {
     Bandits,
     Raiders,
     Hunters,
+    Solenya,
 }
 
 /// Something that it has with it.
@@ -103,9 +124,15 @@ pub struct Carried {
     pub fitted: BTreeMap<String, String>,
     /// The chance that it can be taken from the body, in percent.
     pub(super) loot: u8,
+    /// If it is in a container: the full id of the only map where it can be.
+    pub on: Option<String>,
     /// If it is rounds or a magazine: the least and the most there are of them. All that there
     /// can be, if it does not say.
     count: Option<[u16; 2]>,
+    /// If it is a magazine or a gun with a tube: the loose rounds in it by their full ids, from the bottom
+    /// up and over again. An enemy fires them in that order, the last one first.
+    #[serde(default)]
+    pub pattern: Vec<String>,
     /// If it is armour: how much of it is still good, in percent, with the plates in it.
     #[serde(default = "all")]
     left: u8,
@@ -190,6 +217,8 @@ struct Attack {
     sprays: Option<Sprays>,
     /// If it runs people down as well.
     charges: Option<Charges>,
+    /// If it lets shells fly over what somebody hides behind, as only a leader does.
+    lobs: Option<Lobbed>,
 }
 
 impl Default for Attack {
@@ -206,6 +235,7 @@ impl Default for Attack {
             between_ms: 0,
             sprays: None,
             charges: None,
+            lobs: None,
         }
     }
 }
@@ -235,7 +265,10 @@ struct Hunts {
     #[serde(default = "as_others")]
     hears_shots: f32,
     /// It goes somewhere else after so many shots.
+    #[serde(default = "one")]
     leaves_after: u8,
+    /// Whoever guards a place or somebody, or is guarded, goes no further from there, in metres.
+    keeps: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -243,6 +276,9 @@ struct Hunts {
 enum Hunting {
     Sniper,
     Hunter,
+    Elite,
+    Guard,
+    Leader,
 }
 
 fn as_others() -> f32 {
@@ -272,6 +308,24 @@ struct Charges {
     /// How long it is dazed if it runs into a wall, and how long until it does this again.
     dazed_ms: u32,
     every_ms: u32,
+}
+
+/// Shells that go up in a high arc and burst where they come down.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Lobbed {
+    /// How near and how far away somebody is whom it does this to.
+    from: f32,
+    to: f32,
+    /// The warning before that, how long one flies, and how long until the next.
+    wind_up_ms: u32,
+    flies_ms: u32,
+    every_ms: u32,
+    /// How far around it hurts, and how much right in the middle.
+    wide: f32,
+    damage: u16,
+    /// How far aside one comes down at most.
+    aside: f32,
 }
 
 /// Fire that it sprays. The damage of the attack is that of each time it burns somebody, and the
@@ -334,7 +388,9 @@ impl Npc {
     /// From `npcs/<id>.json` in the core pack.
     pub fn load(id: &str) -> Result<Self> {
         let path = paths::core_pack()?.join(format!("npcs/{id}.json"));
-        let mut npc: Self = file::json(&path)?;
+        let read = Value::Object(extends::read("npc", id)?);
+        let npc = serde_json::from_value::<Self>(read);
+        let mut npc = npc.with_context(|| format!("{} is broken", path.display()))?;
         if let Some(held) = &mut npc.equipped {
             held.part.get_or_insert_with(|| HELD.into());
         }
@@ -348,6 +404,11 @@ impl Npc {
             );
             for thing in npc.things() {
                 thing.check()?;
+                ensure!(
+                    thing.on.is_none(),
+                    "on: {} is not in a container",
+                    thing.item
+                );
             }
             for ((name, _), health) in LIMBS.iter().zip(npc.health.0) {
                 ensure!(health > 0, "health: {name} has none");
@@ -401,9 +462,21 @@ impl Npc {
                     notices_ms,
                     hears_shots,
                     leaves_after,
-                    ..
+                    role,
+                    keeps,
                 } = hunts;
-                ensure!(npc.attack.hits.is_some(), "hunts: it has to shoot");
+                let leads = matches!(role, Hunting::Leader);
+                ensure!(leads || npc.attack.hits.is_some(), "hunts: it has to shoot");
+                ensure!(
+                    leads == npc.attack.lobs.is_some(),
+                    "attack.lobs: for leaders"
+                );
+                let stays = leads || matches!(role, Hunting::Guard);
+                ensure!(
+                    stays == keeps.is_some(),
+                    "hunts.keeps: for guards and leaders"
+                );
+                ensure!(keeps.is_none_or(|keeps| keeps >= 10), "hunts.keeps");
                 ensure!((1..=60_000).contains(&notices_ms), "hunts.notices_ms");
                 ensure!((0.1..=20.0).contains(&hears_shots), "hunts.hears_shots");
                 ensure!((1..=30).contains(&leaves_after), "hunts.leaves_after");
@@ -439,6 +512,24 @@ impl Npc {
                 ] {
                     let fits = value > 0.0 && value <= most;
                     ensure!(fits, "attack.sprays.{field} is {value}, up to {most}");
+                }
+            }
+            ensure!(
+                npc.attack.lobs.is_none() || npc.hunts.is_some(),
+                "attack.lobs: for leaders"
+            );
+            if let Some(lobs) = npc.attack.lobs {
+                for (field, value, most) in [
+                    ("from", lobs.from, lobs.to),
+                    ("to", lobs.to, 150.0),
+                    ("wide", lobs.wide, 20.0),
+                    ("aside", lobs.aside, 20.0),
+                    ("wind_up_ms", lobs.wind_up_ms as f32, 60_000.0),
+                    ("flies_ms", lobs.flies_ms as f32, 60_000.0),
+                    ("every_ms", lobs.every_ms as f32, 60_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "attack.lobs.{field} is {value}, up to {most}");
                 }
             }
             if let Some(charges) = npc.attack.charges {
@@ -503,9 +594,18 @@ impl Npc {
         self.attack.charges.is_some()
     }
 
+    /// Whether it lets shells fly.
+    pub fn lobs(&self) -> bool {
+        self.attack.lobs.is_some()
+    }
+
     /// Whether it is an animal, that only runs away.
     pub fn is_game(&self) -> bool {
         self.flees.is_some()
+    }
+
+    pub fn is_machine(&self) -> bool {
+        self.machine
     }
 
     /// The gun in its hand, if that is one, with what is on it.
@@ -516,8 +616,18 @@ impl Npc {
         placeholders::gun(item, fitted)
     }
 
-    /// Whether a part of the model is there: those of its limbs, and what it has.
+    /// Whether a part of the model is there: those of its limbs, with the feet on its shins and every
+    /// picture of its tracks, and what it has.
     pub fn shows(&self, part: &str) -> bool {
+        let shin = part
+            .strip_prefix("foot_")
+            .map(|side| format!("shin_{side}"));
+        let track = part
+            .strip_prefix("track_")
+            .and_then(|one| one.rsplit_once('_'));
+        let track = track.map(|(side, _)| format!("track_{side}_0"));
+        let whole = shin.or(track);
+        let part = whole.as_deref().unwrap_or(part);
         let mut limbs = self.limbs.0.iter().flatten().chain(&self.shown);
         limbs.any(|limb| limb == part) || self.things().any(|t| t.part.as_deref() == Some(part))
     }
@@ -556,6 +666,46 @@ impl Npc {
             }
         }
         Ok(None)
+    }
+
+    /// What it fires: `damage` is what the usual round of its gun does in its hands, and others do more
+    /// or less in the same proportion.
+    fn loaded(&self, gun: &Weapon, damage: u16) -> Result<Loaded> {
+        let usual = gun.round(gun.magazine.round);
+        let own = self.things().find_map(|thing| {
+            let magazine = magazine(&thing.item).ok()??;
+            gun.takes(magazine).then_some((thing, magazine.holds))
+        });
+        let own = own.filter(|_| matches!(gun.loading, Loading::Magazines { .. }));
+        let holds = own.map_or(gun.magazine.holds, |(_, holds)| holds);
+        let from = own.map(|(thing, _)| thing).or(self.equipped.as_ref());
+        let rounds = from.map_or(&[][..], |thing| &thing.pattern);
+        ensure!(
+            rounds.len() <= PATTERN,
+            "pattern: more than {PATTERN} rounds"
+        );
+        let mut pattern = [None; PATTERN];
+        let does = |round: &Round| f32::from(round.damage) * f32::from(round.pellets);
+        for (load, id) in pattern.iter_mut().zip(rounds) {
+            let kind = placeholders::round(placeholders::kind(id)?)?;
+            ensure!(gun.fires(kind), "pattern: its gun does not fire {id}");
+            let round = gun.round(kind);
+            let part = does(&round) / does(&usual).max(1.0);
+            *load = Some(Load {
+                round: kind,
+                damage: (f32::from(damage) * part).round() as u16,
+                penetration: self.attack.penetration.unwrap_or(round.penetration),
+                speed: round.speed,
+                glows: round.traces != [0; 2],
+            });
+        }
+        Ok(Loaded { holds, pattern })
+    }
+
+    /// Whether it is this very thing that it has in its hand.
+    pub fn holds(&self, thing: &Carried) -> bool {
+        let own = self.equipped.as_ref();
+        own.is_some_and(|own| std::ptr::eq(own, thing))
     }
 
     /// Whether it is this very thing that it wears.
@@ -635,28 +785,59 @@ impl Npc {
         let damage = damage.or(none);
         let penetration = (self.attack.penetration).or(round.map(|round| round.penetration));
         let penetration = penetration.or(none.map(|_| 0));
+        let loaded = match (gun, damage) {
+            (Some(gun), Some(damage)) => self.loaded(&gun, damage)?,
+            _ => Loaded::default(),
+        };
         let (mut reach, mut recover) = (self.attack.reach, steps(self.attack.recover_ms));
         let mut stalks = None;
         if let Some(hunts) = self.hunts {
-            let gun = gun.context("hunts: it needs a gun in its hand")?;
-            let speed = gun.round(gun.magazine.round).speed;
-            let holds = gun.magazine.holds;
-            let (between, reloads) = match gun.loading {
-                Loading::Magazines {
+            let keeps = hunts.keeps.unwrap_or(u8::MAX);
+            let role = match hunts.role {
+                Hunting::Sniper => Role::Sniper,
+                Hunting::Hunter => Role::Hunter,
+                Hunting::Elite => Role::Elite,
+                Hunting::Guard => Role::Guard { keeps },
+                Hunting::Leader => {
+                    let lobs = self.attack.lobs.context("attack.lobs: for leaders")?;
+                    let lobs = Lobs {
+                        from: lobs.from,
+                        to: lobs.to,
+                        wind_up: steps(lobs.wind_up_ms),
+                        flies: steps(lobs.flies_ms),
+                        every: steps(lobs.every_ms),
+                        wide: lobs.wide,
+                        damage: lobs.damage,
+                        aside: lobs.aside,
+                    };
+                    Role::Leader { keeps, lobs }
+                }
+            };
+            // Whoever lets shells fly needs no gun beside that.
+            ensure!(
+                gun.is_some() || self.lobs(),
+                "hunts: it needs a gun in its hand"
+            );
+            let speed = gun.map_or(0, |gun| gun.round(gun.magazine.round).speed);
+            let holds = loaded.holds;
+            let (between, reloads) = match gun.map(|gun| gun.loading) {
+                None => (0, 0),
+                Some(Loading::Magazines {
                     out,
                     back_in,
                     slide_forward,
-                } => (0, out + back_in + slide_forward),
+                }) => (0, out + back_in + slide_forward),
                 // One by one, and each shot takes a hand.
-                Loading::Shells { each, pump } => (pump, each * u16::from(holds) + pump),
+                Some(Loading::Shells { each, pump }) => (pump, each * u16::from(holds) + pump),
             };
-            reach = reach.min(f32::from(speed) * FLIES);
-            recover = recover.max(gun.between_shots).max(between);
+            if let Some(gun) = gun {
+                let loads = loaded.pattern.iter().flatten();
+                let slowest = loads.map(|load| load.speed).fold(speed, u16::min);
+                reach = reach.min(f32::from(slowest) * FLIES);
+                recover = recover.max(gun.between_shots).max(between);
+            }
             stalks = Some(Stalks {
-                role: match hunts.role {
-                    Hunting::Sniper => Role::Sniper,
-                    Hunting::Hunter => Role::Hunter,
-                },
+                role,
                 notices: steps(hunts.notices_ms),
                 hears_shots: (hunts.hears_shots * 100.0).round() as u16,
                 leaves_after: hunts.leaves_after,
@@ -671,6 +852,7 @@ impl Npc {
                 Side::Bandits => Faction::Bandits,
                 Side::Raiders => Faction::Raiders,
                 Side::Hunters => Faction::Hunters,
+                Side::Solenya => Faction::Solenya,
             }),
             stalks,
             flees: self.flees.map(|flees| Flees {
@@ -693,6 +875,7 @@ impl Npc {
             flinches: self.flinches,
             staggers: self.staggers,
             sees: self.senses.sees,
+            sees_in_dark: self.worn()?.iter().any(|item| item.night.is_some()),
             hears: self.senses.hears,
             tracks: self.senses.tracks,
             startled: steps(self.senses.startled_ms),
@@ -708,6 +891,8 @@ impl Npc {
                 between: steps(self.attack.between_ms),
                 noise,
                 is_muffled: round.is_some_and(|round| round.muffled),
+                holds: loaded.holds,
+                pattern: loaded.pattern,
                 spray: self.attack.sprays.map(|sprays| Spray {
                     reach: sprays.reach,
                     lasts: steps(sprays.lasts_ms),
@@ -834,6 +1019,34 @@ mod tests {
                 let is_there = |part| shape.pieces.iter().any(|piece| piece.name == part);
                 assert!(part.is_none_or(is_there), "{part:?}");
             }
+        }
+    }
+
+    /// A hunter has one tracer on two others. Whoever has no pattern fires what its gun usually does.
+    #[test]
+    fn what_an_enemy_fires_is_what_is_in_its_magazine() {
+        let attack = |id: &str| {
+            let npc = Npc::load(id).unwrap();
+            npc.rules(&npc.shape().unwrap()).unwrap().attack
+        };
+        let hunter = attack("hunter");
+        let loads: Vec<_> = hunter.pattern.iter().flatten().collect();
+        assert_eq!(
+            loads.iter().map(|one| one.glows).collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        assert_eq!(
+            (loads[0].damage, loads[0].penetration),
+            (hunter.damage, hunter.penetration)
+        );
+        assert_ne!(loads[2].round, loads[0].round);
+        assert_eq!(hunter.holds, 30);
+        for id in ["raider_a", "raider_b", "raider_c", "sniper", "bandit_b"] {
+            let attack = attack(id);
+            assert!(
+                attack.holds > 0 && attack.pattern == [None; PATTERN],
+                "{id}"
+            );
         }
     }
 

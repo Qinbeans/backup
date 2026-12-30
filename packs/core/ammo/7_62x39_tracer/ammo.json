@@ -1,0 +1,19 @@
+{
+  "_": "After the T-45, 7.6 grams. See 5_56_tracer for what tracer means. The Russian ones burn green.",
+  "id": "7_62x39_tracer",
+  "name": "7.62x39 tracer",
+  "description": "Green, slow enough to follow with your eyes, and so can they.",
+  "tags": ["ammo"],
+  "price": 160,
+  "calibre": "core:7_62x39",
+  "pellets": 1,
+  "damage": 61,
+  "penetration": 24,
+  "speed": 718,
+  "slows": 11.8,
+  "pattern": 1.0,
+  "recoil": 1.0,
+  "loud": 1.35,
+  "stack": 40,
+  "tracer": {"lights": 10, "burns_out": 800, "color": [96, 255, 92]}
+}

@@ -40,8 +40,14 @@ pub struct Item {
     pub more_shells: u8,
     /// If it is a sight whose glass shows a light where the gun points.
     pub dot: Option<Dot>,
+    /// If it is a second sight, which sits at an angle beside the first one.
+    pub canted: Option<Canted>,
+    /// If it stands behind a sight and enlarges what is seen through that.
+    pub magnifier: Option<Magnifier>,
     /// If it can be switched on.
     pub shines: Option<Shines>,
+    /// If it is worn before the eyes, on a helmet, and shows what little light there is.
+    pub night: Option<Night>,
     /// If it is a trigger that each shot pushes forward again.
     pub again: Option<Again>,
     #[serde(default)]
@@ -51,6 +57,12 @@ pub struct Item {
     /// The only calibres that it goes with, if not all of them.
     #[serde(default)]
     pub calibres: Vec<String>,
+    /// What has to be on its gun first: one part of each list, by its id or by a tag.
+    #[serde(default)]
+    pub needs: Vec<Vec<String>>,
+    /// What cannot be on its gun together with it, by ids or tags.
+    #[serde(default)]
+    pub not_with: Vec<String>,
     /// If it protects whoever wears it.
     pub armour: Option<Armour>,
     /// The places on it for other things, such as plates, and the ids of what goes there.
@@ -360,6 +372,32 @@ pub struct Dot {
     pub zoom: Vec<f32>,
     /// How far off a scope can be set for, in metres. Without it, it stays as it is.
     pub ranges_to_m: Option<u16>,
+    /// It shows how warm everything is, and no light.
+    #[serde(default)]
+    pub thermal: bool,
+}
+
+/// What is seen through a sight with this behind it, until it is swung aside.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Magnifier {
+    pub zoom: f32,
+    /// How wide the view in it is, as a part of that in a scope.
+    pub view: f32,
+    /// How long it takes to raise the gun to the eye, and how far off shots are there, as parts of how
+    /// it is while it is aside.
+    pub raise_ms: f32,
+    pub aimed: f32,
+}
+
+/// How a gun is aimed with its second sight, as parts of how it is without any sight on its rail.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Canted {
+    /// How long it takes to raise it to the eye.
+    pub raise_ms: f32,
+    /// How far off shots are there.
+    pub aimed: f32,
 }
 
 /// One of the things that a sight can show.
@@ -468,6 +506,10 @@ impl Dot {
     pub fn check(&self) -> Result<()> {
         ensure!(!self.sets.is_empty(), "dot: there is nothing in sets");
         ensure!(
+            self.is_scope() || !self.thermal,
+            "dot: only a scope is thermal"
+        );
+        ensure!(
             self.sets.len() == 1 || self.zoom.is_empty(),
             "dot: only one of sets and zoom can have several"
         );
@@ -527,6 +569,19 @@ pub struct Shines {
     pub light: [u8; 3],
     /// How much further off enemies see whoever has it on.
     pub seen: f32,
+    /// Only night vision shows it.
+    #[serde(default)]
+    pub infrared: bool,
+}
+
+/// Night vision goggles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Night {
+    /// The colour of its picture: red, green and blue, of which the brightest is 255.
+    pub phosphor: [u8; 3],
+    /// How many tubes it has: 1 before one eye, 2, or 4 for a wide picture.
+    pub tubes: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -663,8 +718,50 @@ impl Item {
             (1.0..=5.0).contains(&seen),
             "{shown}: shines.seen is {seen}, and has to be from 1 to 5"
         );
+        if let Some(night) = item.night {
+            let brightest = night.phosphor.into_iter().max();
+            ensure!(
+                brightest == Some(255),
+                "{shown}: night.phosphor has no channel that is 255"
+            );
+            ensure!(
+                [1, 2, 4].contains(&night.tubes),
+                "{shown}: night.tubes has to be 1, 2 or 4"
+            );
+        }
         if let Some(dot) = &item.dot {
             dot.check().with_context(|| shown.to_string())?;
+        }
+        if let Some(Magnifier {
+            zoom,
+            view,
+            raise_ms,
+            aimed,
+        }) = item.magnifier
+        {
+            ensure!(
+                (1.0..=12.0).contains(&zoom) && (0.3..=1.0).contains(&view),
+                "{shown}: a magnifier has a zoom from 1 to 12, and a view from 0.3 to 1"
+            );
+            ensure!(
+                [raise_ms, aimed].iter().all(|by| (0.1..=10.0).contains(by)),
+                "{shown}: what a magnifier changes has to be from 0.1 to 10"
+            );
+        }
+        if let Some(canted) = &item.canted {
+            let all = [canted.raise_ms, canted.aimed];
+            ensure!(
+                all.iter().all(|by| (0.1..=10.0).contains(by)),
+                "{shown}: canted is {all:?}, and has to be from 0.1 to 10"
+            );
+            let is_plain = item
+                .dot
+                .as_ref()
+                .is_none_or(|dot| !dot.is_scope() && dot.settings() == 1);
+            ensure!(
+                is_plain,
+                "{shown}: a second sight cannot be set, and does not zoom"
+            );
         }
         let lasts = item.armour.map_or(1, |armour| armour.lasts);
         ensure!(

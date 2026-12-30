@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use anyhow::{Result, ensure};
+use anyhow::{Error, Result, ensure};
+use backup_sim::time::Time;
+use beam::App;
 use clap::{Parser, ValueEnum};
 use uuid::Uuid;
 
@@ -11,17 +13,21 @@ use crate::config::{paths, release};
 use crate::content::kit::Kit;
 use crate::content::maps;
 use crate::content::pack::Air;
+use crate::content::recipes;
 use crate::menus::screens::{Mode, Screen, Tab};
-use crate::online::Keeper;
 use crate::online::launcher::Launcher;
+use crate::online::{Keeper, Online};
 use crate::raid::{self, Acting, Appears, Hurt, Loading, Script, Setup, Start};
+use crate::render::shaders::ScreenShader;
 use crate::splash;
 use crate::stage::Stage;
 use crate::storage::character::Sheet;
+use crate::storage::file::{Advice, Unreadable};
 use crate::storage::moving;
 use crate::storage::settings::Store;
 use crate::storage::stash::Locker;
 use crate::utils::frames::Frames;
+use crate::utils::now::Now;
 use crate::{logging, menus, render};
 
 /// Backup: a small first-person extraction shooter.
@@ -35,7 +41,7 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
-    /// Where to go: factory, forest, dam, moor or another of packs/core/maps. Without this it is the factory
+    /// Where to go: factory, forest, dam, moor, carpathia or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
     map: Option<maps::Id>,
@@ -43,6 +49,10 @@ pub struct Cli {
     /// trees. Without it each raid from the menus has its own, and the others have 1
     #[arg(long, value_name = "N")]
     seed: Option<u64>,
+    /// What time it is in the game, such as 21:30. Without it, raids from the menus go by the clock
+    /// that all players have, and the others begin at noon
+    #[arg(long, value_name = "HH:MM", value_parser = time)]
+    time: Option<Time>,
     /// Open this screen at once
     #[arg(long, value_enum, default_value_t = Opening::Splash)]
     screen: Opening,
@@ -114,6 +124,10 @@ pub struct Cli {
     /// answers on the standard input
     #[arg(long, hide = true)]
     from_launcher: bool,
+    /// Be somebody at a server on this computer, for trying things, with what they have there. Without
+    /// the launcher or this, one plays alone
+    #[arg(long, hide = true)]
+    here: bool,
     /// Open an ordinary window and not one that covers the screen, this time
     #[arg(long)]
     windowed: bool,
@@ -143,6 +157,8 @@ enum Opening {
     Workshop,
     /// What can be made there
     Workbench,
+    /// The range there, if it has been built
+    Range,
     Stash,
     Terminal,
     /// What one of the traders in it sells
@@ -186,7 +202,7 @@ impl Opening {
             Self::Tunnels => path.extend(lounge(Mode::Tunnels)),
             Self::Arena => path.extend(lounge(Mode::Arena)),
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
-            Self::Workshop => path.push(Screen::Workshop),
+            Self::Workshop | Self::Range => path.push(Screen::Workshop),
             Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Buy => path.extend([Screen::Terminal(Tab::Traders), Screen::Buy(1)]),
@@ -201,6 +217,19 @@ impl Opening {
         }
         path
     }
+}
+
+/// What the menus need all comes out of the pack.
+const BROKEN: &str = "Files of the game may be missing or broken. Install it again";
+
+/// What a player is told when it has failed: what is wrong and what to do, below it the cause, and
+/// where the log is.
+pub fn explain(error: &Error) -> String {
+    let mut lines: Vec<String> = error.chain().map(ToString::to_string).collect();
+    if let Ok(state) = paths::state() {
+        lines.push(format!("The log is in {}", state.join("logs").display()));
+    }
+    lines.join("\n\n")
 }
 
 fn png(text: &str) -> Result<PathBuf, String> {
@@ -221,6 +250,14 @@ fn map(text: &str) -> Result<maps::Id, String> {
             open().collect::<Vec<_>>().join(", ")
         )
     })
+}
+
+fn time(text: &str) -> Result<Time, String> {
+    let parts = text.split_once(':');
+    let parts = parts.and_then(|(h, m)| Some((h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)));
+    let time = parts.filter(|(hours, minutes)| *hours < 24 && *minutes < 60);
+    let time = time.map(|(hours, minutes)| Time::of_clock(hours, minutes));
+    time.ok_or_else(|| "it has to be hours and minutes, from 00:00 to 23:59".into())
 }
 
 fn start(text: &str) -> Result<Start, String> {
@@ -257,6 +294,17 @@ impl Cli {
         }
     }
 
+    /// Whoever takes pictures of it is not sitting there playing, and nothing may wait for a click.
+    pub fn is_played(&self) -> bool {
+        self.frames.is_none() && self.shot.is_none()
+    }
+
+    /// Whether it begins in a raid. Only the command line can say so, and it may ask for what there
+    /// is not.
+    fn is_raid(&self) -> bool {
+        matches!(self.screen, Opening::Room | Opening::Paused) || self.start.is_some()
+    }
+
     fn settings(&self) -> Store {
         let mut store = Store::open();
         store.override_with(|settings| {
@@ -265,8 +313,7 @@ impl Cli {
             settings.wobble = self.wobble.unwrap_or(settings.wobble);
             settings.swim = self.swim.unwrap_or(settings.swim);
             settings.map = self.map.unwrap_or(settings.map);
-            // Whoever takes pictures of it is not sitting there playing.
-            if self.frames.is_some() || self.shot.is_some() {
+            if !self.is_played() {
                 settings.master = 0.0;
             }
         });
@@ -313,25 +360,62 @@ impl Cli {
             opengl = manager.get_opengl_version(),
         );
         logging::context::set_graphics(card);
-        let sheet = match (self.experience, self.stash) {
-            (None, Owned::Saved) => Sheet::open(),
-            (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
-        };
         // Only what is kept here is worth telling anybody. Dropped last, when all is said.
         let is_kept = self.stash == Owned::Saved && self.experience.is_none();
         let folder = is_kept.then(paths::share).transpose().unwrap_or_default();
         let launcher = self.from_launcher.then(Launcher::open).transpose()?;
-        let keeper = folder.map_or_else(Keeper::default, |folder| Keeper::open(&folder, launcher));
-        let stage = Stage::new(
-            (&app, screen),
-            store,
-            sheet,
-            Frames::new(self.frames, self.shot.clone()),
-        )?
-        .with_online(keeper.online());
+        let keeper = folder.map_or_else(Keeper::default, |folder| {
+            Keeper::open(&folder, launcher, self.here)
+        });
+        // Whoever has signed in has other things than whoever has not.
+        let is_online = keeper.online().is_there();
+        let sheet = match (self.experience, self.stash) {
+            (None, Owned::Saved) => Sheet::open(is_online)?,
+            (experience, _) => Sheet::unsaved(experience.unwrap_or(0)),
+        };
+        let stage = self.begin((&app, screen), store, sheet, keeper.online());
+        let stage = stage.map_err(|error| self.advised(error))?;
+        stage.run(&app)?;
+        // beam only prints it when a picture cannot be saved.
+        match &self.shot {
+            Some(path) => {
+                ensure!(
+                    is_newer(path, started),
+                    "no picture was saved to {}",
+                    path.display()
+                );
+                tracing::info!(event = logging::events::SHOT_SAVED, path = %path.display());
+                Ok(())
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// The same error with what to do about it, if it does not say so itself and it is not about what
+    /// the command line has asked for.
+    fn advised(&self, error: Error) -> Error {
+        let is_asked_for = self.is_raid() || self.screen == Opening::Range;
+        if is_asked_for || error.is::<Advice>() || error.is::<Unreadable>() {
+            return error;
+        }
+        error.context(BROKEN)
+    }
+
+    /// Everything up to the first frame.
+    fn begin(
+        &self,
+        (app, screen): (&App, ScreenShader),
+        store: Store,
+        sheet: Sheet,
+        online: Online,
+    ) -> Result<Stage> {
+        let map = store.get().map;
+        let frames = Frames::new(self.frames, self.shot.clone());
+        let is_online = online.is_there();
+        let stage = Stage::new((app, screen), store, sheet, frames)?.with_online(online);
         // The menu is there from the start, for the raid to go back to.
         let locker = match self.stash {
-            Owned::Saved => Locker::open()?,
+            Owned::Saved => Locker::open(is_online)?,
             Owned::New => Locker::unsaved()?,
             Owned::Everything => Locker::with_everything()?,
         };
@@ -344,10 +428,28 @@ impl Cli {
         let going = going.filter(|_| self.friends == 0);
         let pack = locker.taken_along(raid::ROOM)?;
         let opening = self.opening();
-        let path = opening.path(settings.map.number());
-        let menu = menus::scene::new(&stage, &path, self.seed, locker, self.messages)?;
-        let paused = opening == Opening::Paused;
-        if paused || opening == Opening::Room || self.start.is_some() {
+        let path = opening.path(map.number());
+        // To try it without having built it, but not in a game that is given to anybody.
+        let is_open = cfg!(debug_assertions) || recipes::has_range(&locker.made);
+        let range = (opening == Opening::Range && is_open).then(|| locker.to_try());
+        let menu = menus::scene::new(
+            &stage,
+            &path,
+            self.seed,
+            Now::said(self.time),
+            locker,
+            self.messages,
+        )?;
+        if let Some(copy) = range {
+            stage.add(&menu);
+            let setup = Setup {
+                aiming: self.aim,
+                start: self.start,
+                script: self.act.clone(),
+                ..Setup::on_the_range(copy, stage.looks())
+            };
+            stage.show_new(&Loading::at_once(&stage, setup)?);
+        } else if self.is_raid() {
             stage.add(&menu);
             let (friends, acting) = match usize::from(self.friends) {
                 0 => (Vec::new(), None),
@@ -365,13 +467,14 @@ impl Cli {
                 pack: Some(pack),
                 going,
                 chance: self.chance,
+                time: self.time.unwrap_or_default(),
                 enemies: self.enemy.clone(),
                 who: self.who.clone(),
                 waves: self.wave.map(|wave| usize::from(wave) - 1),
                 start: self.start,
                 hurt: self.hurt.unwrap_or_default(),
                 hurt_enemies: self.hurt_enemy.unwrap_or_default(),
-                paused,
+                paused: opening == Opening::Paused,
                 me: 0,
                 // Nobody is told of a raid that somebody made up is in.
                 friends,
@@ -379,6 +482,7 @@ impl Cli {
                 aiming: self.aim,
                 script: self.act.clone(),
                 together: None,
+                range: None,
             };
             stage.show_new(&Loading::at_once(&stage, setup)?);
         } else if opening == Opening::Splash {
@@ -387,21 +491,9 @@ impl Cli {
         } else {
             stage.show_new(&menu);
         }
-        drop(menu);
-        stage.run(&app)?;
-        // beam only prints it when a picture cannot be saved.
-        match &self.shot {
-            Some(path) => {
-                ensure!(
-                    is_newer(path, started),
-                    "no picture was saved to {}",
-                    path.display()
-                );
-                tracing::info!(event = logging::events::SHOT_SAVED, path = %path.display());
-                Ok(())
-            }
-            None => Ok(()),
-        }
+        // Scenes that were added have nobody else to tell.
+        stage.failed()?;
+        Ok(stage)
     }
 }
 
@@ -453,6 +545,67 @@ mod tests {
         for id in ["quarry", "nowhere"] {
             assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
         }
+    }
+
+    #[test]
+    fn a_player_is_told_what_to_do_before_the_cause() {
+        let error = Error::msg("it is in use").context("moving a stash");
+        let told = explain(&error.context("Close it and start again"));
+        let (told, log) = told.rsplit_once("\n\n").unwrap();
+        let before = "Close it and start again\n\nmoving a stash\n\nit is in use";
+        assert_eq!(told, before);
+        let logs = paths::state().unwrap().join("logs");
+        assert_eq!(log, format!("The log is in {}", logs.display()));
+    }
+
+    #[test]
+    fn nobody_is_told_to_install_it_again_for_something_else() {
+        let told = |args: &[&str], error: Error| {
+            let cli = Cli::parse_from([&["backup"], args].concat());
+            cli.advised(error).to_string()
+        };
+        let broken = || Error::msg("npc.json is not there").context("reading the pack");
+        assert_eq!(told(&[], broken()), BROKEN);
+        for asked in [["--screen", "room"], ["--screen", "range"]] {
+            assert_eq!(told(&asked, broken()), "reading the pack");
+        }
+        // Whatever is said around it.
+        let own = Error::msg("in use").context(Advice("Close it"));
+        assert_eq!(
+            told(&[], own.context("opening the stash")),
+            "opening the stash"
+        );
+        // What the stash says of a save that cannot be used.
+        let folder = std::env::temp_dir().join(format!("backup-cli-{}", uuid::Uuid::new_v4()));
+        let path = folder.join("stash2.json");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(&path, r#"{"version": 99, "money": 1, "things": []}"#).unwrap();
+        let newer = Locker::at(path.clone()).unwrap_err();
+        assert!(told(&[], newer).starts_with("What you own was saved by a newer"));
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        let shut = Locker::at(path).unwrap_err();
+        assert!(told(&[], shut).starts_with("Your stash cannot be read"));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn only_the_command_line_begins_in_a_raid() {
+        let is_raid = |args: &[&str]| Cli::parse_from([&["backup"], args].concat()).is_raid();
+        assert!(!is_raid(&[]));
+        assert!(!is_raid(&["--from-launcher", "--messages"]));
+        assert!(is_raid(&["--start", "2,6,0,0"]));
+        assert!(is_raid(&["--screen", "room"]));
+        assert!(is_raid(&["--screen", "paused"]));
+    }
+
+    #[test]
+    fn nothing_waits_for_somebody_who_only_takes_pictures() {
+        let is_played = |args: &[&str]| Cli::parse_from([&["backup"], args].concat()).is_played();
+        assert!(is_played(&[]));
+        assert!(is_played(&["--from-launcher", "--messages"]));
+        assert!(!is_played(&["--frames", "60"]));
+        assert!(!is_played(&["--shot", "x.png"]));
     }
 
     #[test]

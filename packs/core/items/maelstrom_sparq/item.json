@@ -3,7 +3,7 @@
   "name": "Maelstrom sparq",
   "description": "Tiny, bright and quick to look through.",
   "price": 520,
-  "tags": ["attachment"],
+  "tags": ["attachment", "tall_dot", "main_sight"],
   "model": "maelstrom_sparq.vox",
   "dot": {"glass": [14, 14], "light": [255, 36, 20], "sets": [{"moa": 2}, {"moa": 2, "bright": 0.45}]},
   "changes": {"raise_ms": 0.88}

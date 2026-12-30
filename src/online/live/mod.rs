@@ -65,6 +65,9 @@ pub struct Begins {
     pub seed: u64,
     /// Who comes goes by this. What else happens by chance is only known to the server.
     pub chance: u64,
+    /// The time of the day at which it begins, as `backup_sim::time::Time::steps` counts it.
+    #[serde(default = "crate::online::messages::noon")]
+    pub time: u32,
     /// The number of this player in the raid.
     pub me: u8,
     /// By their numbers.

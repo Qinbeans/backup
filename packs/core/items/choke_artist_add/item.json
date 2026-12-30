@@ -1,0 +1,9 @@
+{
+  "id": "choke_artist_add",
+  "name": "Choke artist ADD",
+  "description": "The tight one, with the threads that the ADD's adapter has.",
+  "price": 110,
+  "tags": ["attachment"],
+  "model": "choke_artist_add.vox",
+  "changes": {"pattern": 0.65}
+}

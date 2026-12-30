@@ -20,11 +20,18 @@ pub use clip::{Clip, Placed};
 
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";
+/// The piece of a gun that is its magazine, and the point where any goes in.
+const MAGAZINE: &str = "magazine";
 const STOCK: &str = "stock";
+const SIGHT: &str = "sight";
 /// The piece of a sight that does not stay with the rest of it, which is `rear`, and how the
 /// points begin that it can go on.
 const FRONT: &str = "front";
 const FRONT_ON: &str = "front_on_";
+/// Where that of a second sight goes.
+const CANTED_FRONT: &str = "canted_front";
+/// What swings aside with a magnifier, and the point that it turns around.
+const HINGE: &str = "hinge";
 
 /// Named places on a model, in the editor's own cells: x to the right, y ahead, z up.
 #[derive(Debug, Deserialize)]
@@ -63,8 +70,14 @@ impl Shape {
         let magazine = folder.strip_prefix("magazines/");
         if let Some(name) = magazine.filter(|name| !name.contains('/')) {
             let magazine = pack::Magazine::load(&format!("core:{name}"))?;
-            let weapon = pack::name(&magazine.part_of)?;
-            return Self::load(&format!("weapons/{weapon}"))?.only("magazine");
+            let weapon = format!("weapons/{}", pack::name(&magazine.part_of)?);
+            let gun = Self::load(&weapon)?;
+            if !path(folder, "vox")?.is_file() {
+                return gun.only(MAGAZINE);
+            }
+            // With the rounds of the one in that gun, whose upper end it has.
+            let (model, foot) = Self::own_magazine(folder)?;
+            return gun.with_piece(model, foot)?.only(MAGAZINE);
         }
         let rig = path(folder, "rig.json")?;
         if rig.is_file() {
@@ -78,6 +91,12 @@ impl Shape {
             let gun = pack::name(&part.gun)?;
             return Self::load(&format!("weapons/{gun}"))?.alone(&part.piece);
         }
+        Self::load_whole(folder)
+    }
+
+    /// One that has no rig, but only a model and its points.
+    fn load_whole(folder: &str) -> Result<Self> {
+        let path = path(folder, "vox")?;
         let shown = path.display();
         let mut models = Model::read(&file::bytes(&path)?);
         if let Ok(models) = &models {
@@ -109,6 +128,65 @@ impl Shape {
                 joint: Vec3::ZERO,
             }],
         })
+    }
+
+    /// The model of a magazine that has one of its own, and where on it the gun's point is.
+    fn own_magazine(folder: &str) -> Result<(Model, [f32; 3])> {
+        let own = Self::load_whole(folder)?;
+        let foot = own.point(MAGAZINE);
+        let foot = foot.with_context(|| format!("{folder} has no point {MAGAZINE}"))?;
+        Ok((own.whole(), foot))
+    }
+
+    /// Another magazine instead of the one in it. Rounds that showed through that below where this
+    /// one ends are gone.
+    fn with_piece(mut self, model: Model, foot: [f32; 3]) -> Result<Self> {
+        let (at, _) = self.magazine_at(foot)?;
+        let is_it = |piece: &Piece| piece.name == MAGAZINE;
+        let it = self.pieces.iter().position(is_it);
+        let it = it.context("there is no magazine in it")?;
+        for piece in &mut self.pieces {
+            if piece.parent == Some(it) && piece.at[1] < at[1] {
+                piece.model = Model::empty([0; 3]);
+            }
+        }
+        (self.pieces[it].model, self.pieces[it].at) = (model, at);
+        Ok(self)
+    }
+
+    /// Where the first voxel of a magazine is in this gun, and the number of the piece that it takes
+    /// the place of. `foot` is where on it the gun's point is.
+    fn magazine_at(&self, foot: [f32; 3]) -> Result<(Cell, usize)> {
+        let spot = self
+            .point(MAGAZINE)
+            .context("the gun has no point magazine")?;
+        let piece = self.pieces.iter().position(|piece| piece.name == MAGAZINE);
+        let at = std::array::from_fn(|i| (spot[i] - foot[i]).round() as i32);
+        Ok((at, piece.context("there is no magazine in it")?))
+    }
+
+    /// The magazine of this folder as it is in this gun: its model, where that is, and the piece
+    /// that it takes the place of. None if it is the one that is in the gun's own model.
+    pub fn magazine(&self, gun: &str, folder: &str) -> Result<Option<(Model, Cell, usize)>> {
+        let first = pack::Weapon::load(gun)?.magazines.into_iter().next();
+        let first = first.and_then(|id| Some(format!("magazines/{}", pack::name(&id).ok()?)));
+        if first.as_deref() == Some(folder) {
+            return Ok(None);
+        }
+        let (model, foot) = match path(folder, "vox")?.is_file() {
+            true => Self::own_magazine(folder)?,
+            false => {
+                let own = Self::load(folder)?;
+                let foot = own.point(MAGAZINE).context("it has no such point")?;
+                let mut pieces = own.pieces.into_iter();
+                let own = pieces.find(|piece| piece.name == MAGAZINE);
+                let own = own.context("there is no magazine in it")?;
+                let foot = std::array::from_fn(|i| foot[i] - own.at[i] as f32);
+                (own.model, foot)
+            }
+        };
+        let (at, piece) = self.magazine_at(foot)?;
+        Ok(Some((model, at, piece)))
     }
 
     /// Only this piece and what is on it, with the point that it is at.
@@ -173,6 +251,11 @@ impl Shape {
             .with_context(|| format!("there is no clip {name}"))
     }
 
+    /// What a piece turns around, in voxels of the whole.
+    pub fn joint(&self, piece: usize) -> Vec3 {
+        self.pieces[piece].joint
+    }
+
     /// Where every piece is, in voxels of the whole. `moved` tells how each is turned around
     /// its joint and moved, before what it is on moves it too.
     pub fn placed(&self, moved: &[Placed]) -> Vec<Placed> {
@@ -206,23 +289,42 @@ impl Shape {
             }
         }
         let mut fronts = Vec::new();
+        let mut hinged = Vec::new();
         let load = |(place, folder): (&String, &&'static str)| {
             let mut own = Self::load(folder)?;
             if own.pieces.iter().any(|piece| piece.name == FRONT) {
-                fronts.push((format!("{folder}/{FRONT}"), own.clone().only(FRONT)?));
+                let front = own.clone().only(FRONT)?;
+                fronts.push((place.clone(), format!("{folder}/{FRONT}"), front));
                 own = own.only("rear")?;
+            }
+            if own.pieces.iter().any(|piece| piece.name == HINGE) {
+                hinged.push((format!("{folder}/{HINGE}"), own.clone().only(HINGE)?));
+                own.keep(|name| name != HINGE);
+                own.enclose();
             }
             Ok((place.clone(), *folder, own))
         };
         let mut left = gun.fitted.iter().map(load).collect::<Result<Vec<_>>>()?;
+        let on_the_gun = shape.points.get(SIGHT).copied();
         // What others go on comes before them.
         while !left.is_empty() {
             let waits = |place: &str| {
                 let mut others = left.iter().filter(|(own, ..)| own != place);
-                others.any(|(.., other)| other.point(place).is_some())
+                let is_crowded = place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER);
+                others.any(|(.., other)| {
+                    let leads = is_crowded && other.point(CANTED_FRONT).is_some();
+                    leads || other.point(place).is_some()
+                })
             };
             let next = left.iter().position(|(place, ..)| !waits(place));
             let (place, folder, own) = left.remove(next.unwrap_or(0));
+            if place == SIGHT && pack::Item::load(folder)?.part_of.is_some() {
+                // The gun's own stays where it is, and a rail does not lift it.
+                shape.points.extend(on_the_gun.map(|at| (SIGHT.into(), at)));
+            }
+            if place == pack::CANTED && gun.fitted.contains_key(pack::MAGNIFIER) {
+                shape.make_way();
+            }
             shape
                 .fit(&place, folder, own)
                 .with_context(|| format!("{folder} cannot be at {place} of {}", gun.folder))?;
@@ -230,17 +332,47 @@ impl Shape {
                 shape.leave_out_what_folds(&places_of);
             }
         }
-        for (name, front) in fronts {
-            if let Some(foremost) = shape.foremost() {
-                shape.points.insert(FRONT.into(), foremost);
+        for (place, name, front) in fronts {
+            let spot = match place == pack::CANTED {
+                true => shape.point_there(CANTED_FRONT),
+                false => shape.foremost(),
+            };
+            if let Some(spot) = spot {
+                shape.points.insert(FRONT.into(), spot);
                 shape.fit(FRONT, &name, front)?;
             }
+        }
+        for (name, own) in hinged {
+            shape.fit(HINGE, &name, own)?;
         }
         if gun.flipped && shape.clip(FOLD).is_ok() {
             shape = shape.folded()?;
         }
         shape.enclose();
         Ok(shape)
+    }
+
+    /// Behind the first sight there is a magnifier. If the second sight would be there too, it goes
+    /// ahead of both.
+    fn make_way(&mut self) {
+        let behind = |name: &str| self.point(name).map(|at| at[2]);
+        let is_behind = behind(pack::CANTED) > behind(SIGHT);
+        if let Some(ahead) = self.point_there(CANTED_FRONT).filter(|_| is_behind) {
+            self.points.insert(pack::CANTED.into(), ahead);
+        }
+    }
+
+    /// Whether a piece is what swings aside with a magnifier, by its name.
+    pub fn swings(piece: &str) -> bool {
+        piece
+            .strip_suffix(HINGE)
+            .is_some_and(|item| item.ends_with('/'))
+    }
+
+    /// What that turns around, if there is a magnifier.
+    pub fn hinge(&self) -> Option<Vec3> {
+        let mut pieces = self.pieces.iter();
+        Some(pieces.find(|piece| Self::swings(&piece.name))?.joint)
     }
 
     /// Its own stock is gone, and with it the pieces on that which only move when it folds.
@@ -282,6 +414,12 @@ impl Shape {
         }
         self.clips.clear();
         Ok(self)
+    }
+
+    /// A point and its piece, if that is not gone.
+    fn point_there(&self, name: &str) -> Option<(usize, [f32; 3])> {
+        let point = self.points.get(name).copied();
+        point.filter(|(on, _)| self.pieces[*on].model.size() != [0; 3])
     }
 
     /// Where a front sight goes: on the rail or gas block that is furthest ahead.
@@ -442,14 +580,31 @@ pub fn points(folder: &str) -> Result<Vec<String>> {
     Ok(Shape::load(folder)?.points.into_keys().collect())
 }
 
-/// A gun for looking at, with what is on it, and with or without its magazine.
-pub fn with_fitted(gun: &Gun, magazine: bool) -> Result<Model> {
+/// A gun for looking at, with what is on it, and with the magazine of this folder in it, or without
+/// any.
+pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
+    let mut shape = Shape::of_gun(gun)?;
+    let Some(folder) = magazine else {
+        return Ok(shape.without(MAGAZINE));
+    };
+    if let Some((model, at, piece)) = shape.magazine(gun.folder, folder)? {
+        (shape.pieces[piece].model, shape.pieces[piece].at) = (model, at);
+        shape.enclose();
+    }
+    Ok(shape.whole())
+}
+
+/// How large a gun is, and where on it its places are, by their names.
+pub type Marks = ([i32; 3], BTreeMap<String, [f32; 3]>);
+
+/// How large a gun is, and where its places are on it, in voxels from its middle.
+pub fn marks(gun: &Gun) -> Result<Marks> {
     let shape = Shape::of_gun(gun)?;
-    Ok(if magazine {
-        shape.whole()
-    } else {
-        shape.without("magazine")
-    })
+    let middle = shape.size.map(|n| n as f32 / 2.0);
+    let points = shape.points.into_iter();
+    let beside = |at: [f32; 3]| std::array::from_fn(|i| at[i] - middle[i]);
+    let points = points.map(|(name, (_, at))| (name, beside(at)));
+    Ok((shape.size, points.collect()))
 }
 
 /// A magazine, or one round of a kind, to be seen from all around.
@@ -461,12 +616,23 @@ pub fn solid(folder: &str) -> Result<Model> {
 }
 
 /// What is on the tiles of a magazine or of loose rounds: a still picture, as the models of
-/// those are too dark and fine for that. On a magazine that is not empty lies one of its rounds.
-pub fn still(folder: &str, round: Option<&str>) -> Result<Model> {
+/// those are too dark and fine for that. In the mouth of a magazine that is not empty lies one of its
+/// rounds, and there is a place for one of another kind under it. Drums and their rounds are seen
+/// from the front.
+pub fn still(folder: &str, rounds: [Option<&str>; 2]) -> Result<Model> {
     let mut shape = Shape::load(&format!("{folder}/tile"))?;
-    if let Some(round) = round {
-        let round = format!("{round}/tile_round");
-        shape.fit("round", &round, Shape::load(&round)?)?;
+    let name = match shape.point("front") {
+        Some(_) => "tile_end",
+        None => "tile_round",
+    };
+    for (place, round) in ["round", "second"].into_iter().zip(rounds) {
+        let Some(round) = round else { continue };
+        let round = format!("{round}/{name}");
+        let mut own = Shape::load(&round)?;
+        let foot = own.points.remove("round");
+        let foot = foot.context("it has no such point")?;
+        own.points.insert(place.into(), foot);
+        shape.fit(place, &format!("{round}, {place}"), own)?;
     }
     Ok(shape.whole())
 }
@@ -498,6 +664,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn there_is_a_place_for_two_kinds_of_rounds_on_every_magazine() {
+        let folder = paths::core_pack().unwrap().join("magazines");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            let still = |second| {
+                let folder = format!("magazines/{name}");
+                super::still(&folder, [Some("ammo/9mm"), second]).unwrap()
+            };
+            let (one, two) = (still(None), still(Some("ammo/9mm_subsonic")));
+            assert_eq!(one.size(), two.size(), "{name}");
+            assert_ne!(one, two, "{name}");
+        }
+    }
+
     /// The G9 was approved in one piece, with these measures.
     #[test]
     fn the_parts_of_the_g9_make_the_whole_one() {
@@ -508,13 +689,16 @@ mod tests {
             ("support", [7, 24, 18]),
             ("muzzle", [7, 79, 46]),
             ("aim", [7, 12, 52]),
-            ("sight", [7, 16, 50]),
         ] {
             let expected = [x, z, 79 - y].map(|n| n as f32);
             assert_eq!(g9.point(name), Some(expected), "{name}");
         }
-        let slide = g9.piece_with("sight").unwrap();
-        assert_eq!(g9.pieces[slide].name, "slide");
+        assert_eq!(g9.point("sight"), None, "that takes another slide");
+        let other = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
+        let other = Shape::of_gun(&other).unwrap();
+        assert_eq!(other.size, g9.size);
+        let slide = other.piece_with("sight").unwrap();
+        assert_eq!(other.pieces[slide].name, "slide");
     }
 
     #[test]
@@ -551,12 +735,21 @@ mod tests {
     /// What takes the place of the trigger moves as that one does with each shot.
     #[test]
     fn a_dtt_goes_back_and_forth_on_every_gun_that_takes_one() {
-        for name in ["g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna"] {
+        let guns = [
+            ("g9", "items/dtt_g9"),
+            ("smg9", "items/dtt_smg9"),
+            ("mk4", "items/dtt_ar15"),
+            ("mk16", "items/dtt_ar15"),
+            ("novacain", "items/dtt_ar15"),
+            ("giselle", "items/dtt_ar15"),
+            ("hyna", "items/dtt_hyna"),
+        ];
+        for (name, dtt) in guns {
             let folder: &str = &format!("weapons/{name}");
-            let gun = Gun::new(folder.to_owned().leak()).with("trigger", "items/dtt");
+            let gun = Gun::new(folder.to_owned().leak()).with("trigger", dtt);
             let shape = Shape::of_gun(&gun).unwrap();
             let trigger = shape.pieces.iter().find(|piece| piece.name == "trigger");
-            let own = Shape::load("items/dtt").unwrap();
+            let own = Shape::load(dtt).unwrap();
             assert_eq!(trigger.unwrap().model.size(), own.whole().size(), "{name}");
             let clip = shape.clip("fire").unwrap();
             let end = |seconds: f32| {
@@ -586,16 +779,18 @@ mod tests {
 
     #[test]
     fn a_sight_is_seen_on_top_of_its_gun() {
-        let plain = Gun::new("weapons/g9");
+        // The slide it comes with has no place for one.
+        assert!(with_fitted(&Gun::new("weapons/g9").with("sight", "items/red_dot"), None).is_err());
+        let plain = Gun::new("weapons/g9").with("slide", "items/zebra_slide");
         let with = plain.clone().with("sight", "items/red_dot");
-        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, true).unwrap().size());
+        let [plain, with] = [plain, with].map(|gun| with_fitted(&gun, None).unwrap().size());
         let dot = load("items/red_dot").unwrap().size();
         assert!(
             with[1] > plain[1] && with[1] <= plain[1] + dot[1],
             "{with:?}"
         );
         assert_eq!(with[2], plain[2], "but not longer");
-        assert!(with_fitted(&Gun::new("weapons/g9").with("side", "items/red_dot"), true).is_err());
+        assert!(with_fitted(&Gun::new("weapons/g9").with("side", "items/red_dot"), None).is_err());
     }
 
     /// What it comes with is cut from the gun, so put back it is the same again.
@@ -615,6 +810,11 @@ mod tests {
             ("weapons/canis", 5),
             ("weapons/mk7", 6),
             ("weapons/huntx", 4),
+            ("weapons/shaft", 2),
+            ("weapons/threadcutter", 2),
+            ("weapons/thunderstorm", 1),
+            ("weapons/jukebox", 3),
+            ("weapons/xrc", 3),
         ] {
             let one = Shape::load(folder).unwrap();
             let mut gun = Gun::new(folder);
@@ -659,6 +859,22 @@ mod tests {
         let mut bare = Gun::bare("weapons/mk4");
         bare.fitted.insert("sight".into(), "items/mk4_irons");
         assert!(stands_on(bare).is_none(), "there is nothing to stand on");
+    }
+
+    #[test]
+    fn a_rail_does_not_lift_the_gun_s_own_sight() {
+        let bernard = Gun::new("weapons/bernard");
+        let railed = bernard.clone().with("rail", "items/aimless_rail");
+        let at = |gun: &Gun| {
+            let shape = Shape::of_gun(gun).unwrap();
+            let [body, sight] = ["body", "sight"].map(|name| {
+                let piece = shape.pieces.iter().find(|piece| piece.name == name);
+                piece.unwrap().at
+            });
+            [0, 1, 2].map(|i| sight[i] - body[i])
+        };
+        assert_eq!(at(&bernard), at(&railed));
+        assert_ne!(at(&bernard), at(&railed.with("sight", "items/red_dot")));
     }
 
     #[test]

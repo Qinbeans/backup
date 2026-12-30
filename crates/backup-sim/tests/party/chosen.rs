@@ -255,12 +255,14 @@ fn footprints_of_any_player_are_followed() {
             reloads: 150,
         }),
         sees: 8.0,
+        sees_in_dark: false,
         hears: 1.0,
         ..gunner()
     };
     let who = vec![Roamer {
         kind: hunter,
         party: 0,
+        holds: false,
     }];
     // In a hall there is no place as far away as those want to have, so only the first one is there.
     let mut raid = party(2)

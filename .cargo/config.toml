@@ -13,3 +13,5 @@ CL = "/O2"
 # Without NASM, which few computers have, one library takes what comes with it instead. Only looked
 # at on Windows.
 AWS_LC_SYS_PREBUILT_NASM = "1"
+# Tests run in threads with 2 MB of stack, and a raid in a debug build needs more. The game itself has 8 MB.
+RUST_MIN_STACK = "8388608"

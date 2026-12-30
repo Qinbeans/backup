@@ -32,6 +32,14 @@ pub const GROUND_MISSING: &str = "ground_missing";
 pub const RAID_LOADED: &str = "raid_loaded";
 pub const RAID_STARTED: &str = "raid_started";
 pub const RAID_ENDED: &str = "raid_ended";
+/// The player goes to the range in the Workshop, and leaves it after so many `shots` with so many
+/// `guns`. It is no raid, and nothing of it is kept.
+pub const RANGE_OPENED: &str = "range_opened";
+pub const RANGE_CLOSED: &str = "range_closed";
+/// Its targets stand again.
+pub const TARGETS_SET_UP: &str = "targets_set_up";
+/// Another kind of `round` is fired there.
+pub const ROUND_CHOSEN: &str = "round_chosen";
 pub const PLAYER_BUMPED: &str = "player_bumped";
 /// Any sound of a raid. There are many.
 pub const SOUND_PLAYED: &str = "sound_played";
@@ -49,6 +57,7 @@ pub const STRIKE_KNOCKED: &str = "strike_knocked";
 pub const GUN_HANDLED: &str = "gun_handled";
 /// A torch or a laser goes on or off.
 pub const LIGHT_SWITCHED: &str = "light_switched";
+pub const GOGGLES_TURNED: &str = "goggles_turned";
 pub const SWAP_BEGAN: &str = "magazine_swap_began";
 pub const SWAP_DONE: &str = "magazine_swap_done";
 pub const MAGAZINE_CHECKED: &str = "magazine_checked";
@@ -127,5 +136,7 @@ pub const RAID_KEPT: &str = "raid_kept";
 pub const RAID_ANSWERED: &str = "raid_answered";
 /// It cannot be sent, and `why`. Its file is still there.
 pub const RAID_SET_ASIDE: &str = "raid_set_aside";
-/// The server knows of other things than there are here: `more` and `less`. Nothing is changed.
+/// The server did not do what was done here.
+pub const DEAL_REFUSED: &str = "deal_refused";
+/// What is seen here is not what the server knows, and is put right.
 pub const DATA_DIFFERS: &str = "data_differs";

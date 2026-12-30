@@ -1,0 +1,15 @@
+{
+  "model": "bernard_rubber_grip.vox",
+  "size": [
+    12,
+    30,
+    48
+  ],
+  "points": {
+    "grip": [
+      6.0,
+      17.0,
+      26.0
+    ]
+  }
+}

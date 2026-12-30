@@ -25,13 +25,13 @@
     "side": ["core:shell_holder"],
     "tube": ["core:carbon_copy_tube", "core:add_long_tube"],
     "muzzle": ["core:add_choke_adapter", "core:add_duck_bill"],
-    "choke": ["core:choke_artist", "core:loose_cannon", "core:silentco_salvage"],
+    "choke": ["core:choke_artist_add", "core:loose_cannon_add", "core:silentco_salvage"],
     "rail": ["core:bee_square_rail", "core:tall_order_rail"],
     "sight": ["core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim", "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount"],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "right": ["core:lazer_box", "core:peck_15"],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "barrel": "core:add_barrel", "shield": "core:add_shield", "pump": "core:add_pump",

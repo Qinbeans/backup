@@ -2,6 +2,7 @@
   "id": "long_shroud",
   "name": "Long shroud",
   "description": "More to hold on to, further out. Steadier, and slower to bring up.",
+  "not_with": ["core:stub_pipe"],
   "price": 260,
   "tags": ["attachment"],
   "model": "long_shroud.vox",

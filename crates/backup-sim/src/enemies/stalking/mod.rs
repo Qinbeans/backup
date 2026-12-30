@@ -1,17 +1,23 @@
 //! Whoever hunts the players over a large level: they are never sure at once that somebody is there,
 //! remember where they last were, and shoot from so far off that their bullets take a while.
 
+mod elite;
+mod guard;
 mod hunter;
+mod leader;
 mod placing;
 mod sniper;
 mod trail;
 
+pub use leader::Lobs;
 pub use trail::Trail;
+
+use leader::Shell;
 
 use super::behaviour::{Around, Blow, Stray};
 use super::{Enemy, Mood, Whom};
 use crate::health::Region;
-use crate::level::BLOCK_SIZE;
+use crate::level::{BLOCK_SIZE, Level};
 use crate::player::EYE_HEIGHT;
 use crate::protocol::{Did, Event, Events};
 use crate::utils::rng::Rng;
@@ -20,12 +26,20 @@ use crate::wire::wire;
 use crate::{STEP, STEP_RATE};
 
 /// How somebody hunts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Role {
     /// Watches from a height, shoots seldom and well, and then goes to another one.
     Sniper,
     /// Roams, follows tracks and sounds, and comes from the side.
     Hunter,
+    /// Comes from the side as well, and after a few shots gets behind something. Nobody takes
+    /// their place.
+    Elite,
+    /// Holds a place together with others, from behind cover, or stays with whoever leads them. They
+    /// go no further than so many metres from there.
+    Guard { keeps: u8 },
+    /// Whom guards stay with. Lets shells fly over whatever somebody hides behind.
+    Leader { keeps: u8, lobs: Lobs },
 }
 
 /// What the rules have to know about whoever hunts. Times are in steps.
@@ -49,6 +63,8 @@ pub struct Stalks {
 const SURE: u16 = 1000;
 /// How sure a shot makes them that they hear.
 const HEARD: u16 = 450;
+/// And a tracer that flies past them: that shows exactly where it came from.
+const SEEN_LINE: u16 = 750;
 /// They look for the player every so many steps, and need so many to forget somebody whom they do
 /// not see any more.
 const LOOKS: u64 = 6;
@@ -73,6 +89,8 @@ const QUICKLY: f32 = 0.35;
 const STARTLES: f32 = 110.0;
 /// The furthest that a shot goes past whoever it misses, in metres and about.
 const PAST: f32 = 20.0;
+/// How far beside them the tracer of such a shot is seen, in metres and about.
+const PASSES: f32 = 0.6;
 
 /// What is on the mind of whoever hunts.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -88,6 +106,8 @@ pub(super) struct Stalk {
     left: u8,
     /// Places they have looked into since they lost them.
     tried: u8,
+    /// They are behind something, or on their way there.
+    hides: bool,
     /// They were hit in this step.
     is_hit: bool,
     /// The footprint they have found last, by when it was made.
@@ -95,6 +115,9 @@ pub(super) struct Stalk {
     /// Those with the same number belong together, if it is not 0.
     party: u8,
     bullet: Option<Bullet>,
+    /// Where guards and those they guard belong.
+    post: Option<Vec3>,
+    shell: Option<Shell>,
 }
 
 /// One that has not arrived yet.
@@ -111,6 +134,10 @@ impl Stalk {
     /// Told where somebody was, and not that they are still there.
     pub(super) fn sent_to(self, last: Vec3) -> Self {
         Self { last, ..self }
+    }
+
+    pub(super) fn left(&self) -> u8 {
+        self.left
     }
 
     pub fn new(party: u8, holds: u8) -> Self {
@@ -132,10 +159,13 @@ impl Stalk {
             shots,
             left,
             tried,
+            hides,
             is_hit,
             followed,
             party,
             bullet,
+            post,
+            shell,
         } = self;
         let small = [
             (*sure).into(),
@@ -160,13 +190,20 @@ impl Stalk {
             floats.into_iter().chain(small)
         });
         let last = [last.x, last.y, last.z].map(f32::to_bits);
-        last.into_iter().chain(small).chain(bullet)
+        let post = post
+            .iter()
+            .flat_map(|post| [post.x, post.y, post.z].map(f32::to_bits));
+        let shell = shell.iter().flat_map(Shell::numbers);
+        // Only the elite does that, only guards have a post, and the others count as they always did.
+        let hides = hides.then_some(1);
+        let all = last.into_iter().chain(small).chain(bullet);
+        all.chain(post).chain(shell).chain(hides)
     }
 
     /// Somebody else is on their mind now, who was there when they learned of them.
     pub(super) fn turn_to(&mut self, at: Vec3) {
         (self.sure, self.sees) = (HEARD, false);
-        (self.shots, self.tried) = (0, 0);
+        (self.shots, self.tried, self.hides) = (0, 0, false);
         self.learn(at);
     }
 
@@ -179,6 +216,12 @@ impl Stalk {
     pub(super) fn wonder(&mut self, at: Vec3) {
         self.sure = self.sure.max(HEARD);
         self.learn(at);
+    }
+
+    /// A tracer came from there.
+    pub(super) fn sees_line(&mut self, from: Vec3) {
+        self.sure = self.sure.max(SEEN_LINE);
+        self.learn(from);
     }
 
     /// Nobody is any more.
@@ -216,6 +259,14 @@ impl Enemy {
         self
     }
 
+    /// The same, as somebody who belongs where they are.
+    pub(crate) fn at_post(mut self) -> Self {
+        let role = self.kind.stalks.map(|stalks| stalks.role);
+        let stays = matches!(role, Some(Role::Guard { .. } | Role::Leader { .. }));
+        self.stalk.post = stays.then_some(self.position);
+        self
+    }
+
     /// Let one step pass for somebody who hunts.
     pub(super) fn stalk_on(
         &mut self,
@@ -233,7 +284,12 @@ impl Enemy {
         }
         match stalks.role {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
-            Role::Hunter => self.hunt_down(stalks, around, whom, &mut rng, events),
+            Role::Elite if self.keeps_hidden(stalks, around, whom, &mut rng, events) => {}
+            Role::Hunter | Role::Elite => self.hunt_down(stalks, around, whom, &mut rng, events),
+            Role::Guard { .. } => self.stand_guard(stalks, around, whom, &mut rng, events),
+            Role::Leader { lobs, .. } => {
+                return self.lead(&lobs, around, whom, &mut rng, events);
+            }
         }
         blow
     }
@@ -275,7 +331,7 @@ impl Enemy {
         if (around.step + u64::from(self.number)) % LOOKS != 0 {
             return;
         }
-        self.stalk.sees = self.sees(around.level, whom);
+        self.stalk.sees = self.sees(around, whom);
         if !self.stalk.sees {
             let less = SURE * LOOKS as u16 / FORGETS;
             self.stalk.sure = self.stalk.sure.saturating_sub(less.max(1));
@@ -322,24 +378,44 @@ impl Enemy {
     }
 
     /// Fire at where somebody will be when it gets there.
-    fn fire(&mut self, stalks: &Stalks, whom: &Whom, rng: &mut Rng, events: &mut Events) {
+    fn fire(
+        &mut self,
+        stalks: &Stalks,
+        level: &Level,
+        whom: &Whom,
+        rng: &mut Rng,
+        events: &mut Events,
+    ) {
+        self.stalk.left = self.stalk.left.saturating_sub(1);
+        let load = self.load();
         let from = self.muzzle();
         let to = whom.chest;
         let far = (to - from).length();
-        let flies = far / f32::from(stalks.speed.max(1));
+        let flies = far / f32::from(load.map_or(stalks.speed, |load| load.speed).max(1));
         let first = FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0;
         let chance = self.good(far, whom) * first;
+        let to = to + flat(whom.velocity) * flies;
+        let is_good = (rng.below(100) as f32) < chance;
         self.stalk.bullet = Some(Bullet {
             from,
-            to: to + flat(whom.velocity) * flies,
+            to,
             arrives: (flies / STEP).ceil().max(1.0) as u16,
-            is_good: (rng.below(100) as f32) < chance,
+            is_good,
         });
         self.stalk.shots = self.stalk.shots.saturating_add(1);
-        self.stalk.left = self.stalk.left.saturating_sub(1);
         self.since_shot = 0;
         let (who, at, did) = (self.number, self.position, Did::Fired);
         events.push(Event::Enemy { who, at, did });
+        if let Some(round) = load.filter(|load| load.glows).map(|load| load.round) {
+            // One that misses goes over the shoulder, and on to whatever is behind.
+            let beside = Vec3::new(self.ahead().z, 0.6, -self.ahead().x) * PASSES;
+            let ahead = (to + beside - from).normalized();
+            let to = match is_good {
+                true => to,
+                false => level.first_hit(from, ahead).at,
+            };
+            events.push(Event::Traced { round, from, to });
+        }
     }
 
     /// What they have fired gets to where it was meant to.
@@ -415,6 +491,9 @@ wire!(
     enum Role {
         Sniper,
         Hunter,
+        Elite,
+        Guard { keeps },
+        Leader { keeps, lobs },
     }
 );
 wire!(struct Stalks { role, notices, hears_shots, leaves_after, speed, holds, reloads });

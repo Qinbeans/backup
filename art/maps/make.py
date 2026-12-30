@@ -52,8 +52,12 @@ def main(out):
     moor = near(112, 194, 104, 45, 0.3, 40)
     ridges = np.sin((Y - 150 + 14 * noise(34, 41) + 5 * np.sin(X / 21)) / 29 * 2 * np.pi) * 0.5 + 0.5
     land += np.clip(moor * 2.4, 0, 1) * (ridges * 0.42 + 0.5 * noise(10, 42) + 0.22 * noise(5, 43))
+    # The mountain: two tops with a saddle between them, ridges that run down from there, and a foot in the woods.
+    peak = np.maximum(near(194, 36, 50, 36, 0.12, 50), 0.82 * near(222, 27, 34, 27, 0.12, 51))
+    ribs = np.abs(np.sin(np.arctan2((Y - 36) * 1.3, X - 194) * 3.0 + noise(12, 52) * 3.4))
+    land += peak**1.2 * 2.1 + np.clip(peak * 3, 0, 1) * (ribs * 0.22 + 0.24 * noise(8, 53) + 0.14 * noise(4, 61)) * np.clip(1.3 - peak, 0.3, 1)
     down, along = np.gradient(gaussian_filter(land, 0.7))
-    shade = np.clip(0.55 - (along + down) * 5.0, 0.12, 1.25)
+    shade = np.clip(0.55 - (along + down) * 5.0, np.where(peak > 0, 0.26, 0.12), 1.25)
 
     color = np.zeros((HIGH, WIDE, 3))
     grass, dry = np.array([54, 60, 40.0]), np.array([78, 72, 48.0])
@@ -89,6 +93,11 @@ def main(out):
     color[is_wood] = green[is_wood]
     edge = is_wood & ~np.roll(is_wood, (-1, -1), (0, 1))
     color[edge] *= 0.6
+
+    # Nothing grows on the upper half of the mountain, and there is snow in its hollows.
+    bare = peak + 0.10 * noise(7, 54) > 0.34
+    color[bare] = (np.array([104, 104, 100.0]) * (0.9 + 0.25 * noise(3, 55))[..., None])[bare]
+    color[peak + 0.08 * noise(5, 56) > 0.70] = (150, 154, 156)
 
     # Bare stone in the pit.
     stone = np.array([112, 106, 92.0]) * (0.85 + 0.2 * noise(3, 18))[..., None]
@@ -154,6 +163,12 @@ def main(out):
     for x, y in [(118, 196), (122, 199), (126, 195), (129, 200), (70, 206), (171, 191)]:   # houses on the moor
         house(x, y, 3, 2, (108, 98, 84), 1)
     color[164:174, 141] = (128, 122, 112)                                     # and the mast above them
+
+    # Clouds around the mountain, thickest where its trees end, and darker on their lower side.
+    band = np.exp(-(((peak - 0.27 + 0.16 * noise(16, 57)) / 0.12) ** 2)) * np.clip(0.42 + 1.3 * noise(18, 58) + 0.4 * noise(6, 59), 0, 1)
+    band = np.clip(band * 1.2, 0, 0.85)[..., None]
+    color = color * (1 - band) + (np.array([98, 106, 106.0]) * (1 + 0.16 * noise(5, 60))[..., None]) * band
+    color[29:33, 194] = (176, 172, 160)                                       # the mast on the top
 
     # Little light is left, and it is greenish. A few lamps still burn.
     color *= np.array([0.88, 0.96, 0.84]) * 1.2

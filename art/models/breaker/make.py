@@ -1,5 +1,5 @@
 """make.py PACK [PICTURE]: the breaker, a boss. Bare arms and a bare back, a plate of steel strapped to
-his chest, a muzzle of iron over his mouth, and a sledgehammer that nobody else could lift.
+his chest, a beard down to it, and a sledgehammer that nobody else could lift. He knows that, and takes his time.
 
 His body comes from ../giant.py."""
 import sys
@@ -12,7 +12,7 @@ import posing
 from giant import ELBOW, GRIP, HIP, KNEE, SHOULDER, SIDE, Giant, by, held, in_torso
 from posing import turned
 
-him = Giant(53)
+him = Giant(53, ankles=True)
 b = him.b
 ink, pick, worn, Part = b.ink, b.pick, b.worn, b.Part
 
@@ -29,8 +29,8 @@ EDGE = ink(58, 58, 58)
 RIVET = ink(168, 166, 156)
 BOOT = [ink(38, 32, 28), ink(48, 40, 34)]
 SOLE = ink(22, 20, 18)
-SOCKET = ink(38, 24, 22)
-EYE = ink(222, 214, 190)
+BROW, EYE, WHITE = ink(66, 42, 32), ink(38, 28, 24), ink(182, 160, 140)
+BEARD = [ink(98, 60, 40), ink(84, 50, 34), ink(110, 70, 46)]
 STUBBLE = [ink(132, 98, 84), ink(120, 90, 78)]
 WRAP = [ink(150, 140, 118), ink(134, 124, 104)]
 WOOD = [ink(112, 80, 48), ink(98, 70, 42)]
@@ -76,36 +76,25 @@ def plate(x, y, z):
 
 
 def head(side, y, z, x):
-    if z < 74:
-        return skin(side < 5 and z == 72)
-    if z in (76, 77) and y >= 5:
+    if z < 73:
+        return pick(BEARD) if y > 1 else skin(side < 5 and z == 72)
+    if y >= 5 and z in (77, 78):
         return skin()                                                 # the nose
     if y >= 3 and z == 79 and 1 < side < 3:
-        return EYE if 1 < side < 2 else SOCKET
-    if y >= 3 and z == 80 and side < 3.8:
-        return SOCKET if side > 0.9 else pick(DEEP)                   # one brow, and always angry
+        return EYE if side < 2 else WHITE
+    if y >= 3 and z == 80 and 0.9 < side < 3.8:
+        return BROW
     if y >= 3 and z == 78 and 1 < side < 3:
         return pick(DEEP)
-    if x == 2 and y > 0 and z >= 80:
+    if y >= 3 and z == 75 and side < 1:
+        return pick(DEEP)                                             # his mouth
+    if y > 0 and z < 77 and (z < 76 or side < 2.4 or side > 3.6):
+        return pick(BEARD)
+    if x == 2 and y > 0 and z >= 81:
         return SCAR
-    if z >= 80 and y < 3 or y < 0:
+    if z >= 81 and y < 3 or y < 0 and z >= 76:
         return pick(STUBBLE)                                          # shorn
     return skin()
-
-
-def muzzle(x, y, z):
-    """Bars over his mouth, and a band around the head that holds them."""
-    y -= 2
-    side = abs(x + 0.5)
-    ring = b.rounded(x, y, 0, 0, 5.4, 6.0, 2.6) and not b.rounded(x, y, 0, 0, 4.6, 5.2, 2.6)
-    if z == 77 and ring and y < 4:
-        return pick(STRAP)
-    bulge = b.rounded(x, y, 0, 0, 5.6, 7.4, 2.4) and not b.rounded(x, y, 0, 0, 4.8, 6.2, 2.4)
-    if not 72 <= z < 78 or y < 1 or not bulge:
-        return 0
-    if z in (72, 77):
-        return EDGE
-    return pick(IRON) if x % 2 == 0 else 0
 
 
 def arm(z, out, dx, dy):
@@ -153,7 +142,6 @@ parts = [
     him.torso(torso),
     Part("plate", (-14, 2, 47), (14, 12, 68), (0, 0, 66), "torso").fill(plate),
     him.head(head),
-    Part("muzzle", (-6, -5, 72), (6, 10, 78), (0, 1, 75), "head").fill(muzzle),
     *him.limbs(arm, leg),
     Part("hammer", (11, -9, GRIP - 9), (23, 50, GRIP + 9), HAFT, "torso").fill(hammer),
 ]
@@ -225,17 +213,20 @@ def fixed(clip, grip):
 WALK, RUN, CHARGE = 26, 33, 44                                        # voxels from one step to the next
 walk = fixed(him.gait(1.0, WALK * 2, 0.62, 1, 4, 1.5, 37.6, -4, 3, 5, 0.8, carried(-4, 6)), CARRY)
 run = fixed(him.gait(1.0, RUN * 2, 0.54, 1, 5, 4, 36.6, -9, 4, 8, 1.2, carried(-9, 10)), CARRY)
-charge = fixed(him.gait(1.0, CHARGE * 2, 0.38, 2, 8, 12, 34.5, -30, 4, 10, 1.6, charging), (20, -10, 42))
+charge = fixed(him.gait(1.0, CHARGE * 2, 0.38, 2, 8, 12, 34.5, -30, 4, 10, 1.6, charging, (8, 16)), (20, -10, 42))
 FEET = {"foot_left": still((-10, 4, 0)), "foot_right": still((10, -4, 0))}
 WIDE = {"foot_left": still((-10, 10, 0)), "foot_right": still((11, -9, 0))}
-OFF = (0, 0, -2)
+OFF = (0, 0, -0.7)
 HELD = {"hammer": still(CARRIED), "grip": still(CARRY)}
 
-stand = posed(3.2, {
-    "torso": [(0, (-3, 0, 0)), (0.5, (0, 0, 0)), (1, (-3, 0, 0))], "move": [(0, OFF), (0.5, (0, 0, -1.3)), (1, OFF)],
-    "head": [(0, (-2, 0, 0)), (0.3, (-4, 0, 26)), (0.5, (-4, 0, 26)), (0.75, (-2, 0, -22)), (1, (-2, 0, 0))],
-    **HELD, "left": [(0, HANGS), (0.5, (-20, 4, 36)), (1, HANGS)], **FEET,
-}, True, 39)
+# Heavy on one leg, then on the other. He lets the hammer drop on his shoulder, and looks down at whoever is there.
+stand = posed(10.0, {
+    "torso": [(0, (-1, -2, 0)), (0.1, (1, -2, 5)), (0.25, (-1, -2, 5)), (0.38, (1, 2, 0)), (0.5, (-1, 2, 0)), (0.62, (2, 2, -6)), (0.8, (-1, 2, -6)), (0.92, (1, -2, 0)), (1, (-1, -2, 0))],
+    "move": [(0, (2.2, 0, -0.8)), (0.12, (2.2, 0, -0.5)), (0.25, (2.2, 0, -0.8)), (0.38, (-2.2, 0, -0.6)), (0.62, (-2.2, 0, -0.5)), (0.8, (-2.2, 0, -0.8)), (0.92, (2.2, 0, -0.6)), (1, (2.2, 0, -0.8))],
+    "head": [(0, (-5, 0, 0)), (0.1, (-5, 0, 24)), (0.26, (-5, 0, 24)), (0.36, (-3, 12, 4)), (0.42, (-3, -12, -4)), (0.5, (-6, 0, 0)), (0.62, (-5, 0, -26)), (0.8, (-5, 0, -26)), (0.92, (-5, 0, 0)), (1, (-5, 0, 0))],
+    "hammer": [(0, CARRIED), (0.52, CARRIED), (0.56, (126, 0, 8)), (0.59, CARRIED), (0.61, (143, 0, 8)), (0.63, CARRIED), (1, CARRIED)],
+    "grip": still(CARRY), "left": [(0, HANGS), (0.5, (-20, 4, 36)), (1, HANGS)], **FEET,
+}, True, 60)
 startled = posed(0.6, {
     "torso": [(0, (-3, 0, 0)), (0.5, (5, 0, 10)), (1, (-4, 0, 0))], "move": [(0, OFF), (1, OFF)], "head": [(0, (0, 0, 0)), (0.5, (10, 0, -8)), (1, (-4, 0, 0))],
     **HELD, "left": [(0, HANGS), (0.6, (-20, 14, 48)), (1, (-18, 10, 40))], **FEET,

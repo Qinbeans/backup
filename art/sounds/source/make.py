@@ -1,25 +1,50 @@
 """make.py PACK: every gun, case, footstep and enemy, as small PS1-like WAV files, where the game looks for them."""
 import sys
+from inspect import signature
 from pathlib import Path
 from zlib import crc32
 
 import soundfile as sf
 
+import dna
+import eight_six
+import guns
+import k_rifles
+import long_rifles
+import quiet
+import rifles
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
+from echo import PLACES, echo
+from eight_six import SOUNDS as EIGHT_SIX
 from guns import SOUNDS, case
 from injuries import MASKED
 from injuries import SOUNDS as INJURIES
+from k_rifles import SOUNDS as K_RIFLES
 from long_rifles import SOUNDS as LONG
-from npcs import BANDIT, CRAWLER, DEER, STEPS, WELDER, WORKER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from machines import MACHINES
+from muffled import muffled
+from npcs import STEPS as NPC_STEPS
+from npcs import DEER, WELDER, portal_hum, portal_open, portal_through, round_click, rustle, swarm
+from people import BANDIT, HUNTER, RAIDER, WORKER
+from people import STEPS as PEOPLE_STEPS
+from pressed import pressed
+from quiet import SOUNDS as QUIET
 from rifles import SOUNDS as RIFLES
 from shop import deal, refusal
+from slapped import slapped
 from steps import FLOOR, land, step
 from strike import SOUNDS as STRIKE
 from synth import ps1, trim
 from wind import gust
 
+# Every gun that can take a silencer or has one, and how its open shot sounds.
+SHOTS = guns.SHOT | rifles.SHOT | dna.SHOT | long_rifles.SHOT | k_rifles.SHOT | quiet.SHOT | eight_six.SHOT
+# The files of silenced shots were as loud as steps when heard, however high their peak is.
+PRESSED = 8
+# A slap is shorter and has less below it, so that it takes more to be as loud as the others.
+SLAP_PRESSED = 17
 LOUD = {"fire": 0.97, "fire_last": 0.97, "fire_far": 0.80, "pump": 0.62, "slide_forward": 0.55, "slide_back": 0.50, "magazine_in": 0.50, "shell_in": 0.46, "magazine_out": 0.40, "stock": 0.45, "dry_fire": 0.38, "selector": 0.30, "optic": 0.24, "trigger": 0.20, "draw": 0.30, "look_over": 0.26}
 
 
@@ -35,21 +60,26 @@ def names(name, count):
 
 def main(out):
     seed = lambda *what: crc32("/".join(map(str, what)).encode())
-    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG).items():
+    for gun, sounds in (SOUNDS | RIFLES | DNA | LONG | K_RIFLES | QUIET | EIGHT_SIX).items():
         for name, (make, count) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / "weapons" / gun / "sounds", n, make(gun, seed(gun, name, k)), LOUD[name])
+    for gun, shot in SHOTS.items():
+        for k in range(4):
+            quieter = slapped(shot, k) if gun in EIGHT_SIX else muffled(shot, seed(gun, "fire_muffled", k))
+            save(out / "weapons" / gun / "sounds", f"fire_muffled_{k + 1}", pressed(quieter, SLAP_PRESSED if gun in EIGHT_SIX else PRESSED), 0.97)
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("worker", WORKER), ("crawler", CRAWLER), ("welder", WELDER), ("deer", DEER), *BOSSES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
-                save(out / f"npcs/{npc}/sounds", n, make(seed(npc, name, k)), loud)
-    for npc, (make, count, loud) in (STEPS | BOSS_STEPS).items():
+                told = (seed(npc, name, k), k)[: len(signature(make).parameters)]
+                save(out / f"npcs/{npc}/sounds", n, make(*told), loud)
+    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS).items():
         for k, n in enumerate(names("step", count)):
             save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
-    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/bandit/sounds", MASKED, True), ("npcs/welder/sounds", MASKED, True)):
+    for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter"))):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 save(out / folder, n, make(seed("injuries", masked, name, k), masked), loud)
@@ -67,6 +97,11 @@ def main(out):
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
     for k in range(4):
         save(out / "sounds/wind", f"gust_{k + 1}", gust(seed("wind", k)), 0.50, 11025)
+    for place in PLACES:
+        for soft in (False, True):
+            for k in range(4):
+                name = f"{place}_soft" if soft else place
+                save(out / "sounds/echo", f"{name}_{k + 1}", echo(place, seed("echo", name, k), soft), 0.95)
     for floor in FLOOR:
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)
@@ -75,4 +110,5 @@ def main(out):
             save(out / "sounds/steps", f"{floor}_land_{k + 1}", land(floor, seed(floor, "land", k)), 0.75, 11025)
 
 
-main(Path(sys.argv[1]))
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

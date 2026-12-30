@@ -7,7 +7,9 @@ use backup_sim::health::{Armour, Health, Limb, Medicine};
 use backup_sim::injuries::{Injuries, Sway};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
-use backup_sim::player::{Loading, Loadout, Magazine, Mode, Posture, Recoil, Round, Stage, Weapon};
+use backup_sim::player::{
+    Loading, Loadout, Magazine, Mixed, Mode, Posture, Recoil, Round, Stage, Weapon,
+};
 use backup_sim::protocol::{Command, Did, Event, Harm, Pace};
 use backup_sim::raid::{Raid, ahead};
 use backup_sim::utils::angle::Turn;
@@ -44,6 +46,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         flinches: 0,
         staggers: Kind::STAGGERS,
         sees: 40.0,
+        sees_in_dark: false,
         hears: 6.0,
         tracks: false,
         startled: 30,
@@ -60,6 +63,8 @@ fn enemy(hits: Option<u8>) -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             limbs: Attack::LIMBS,
             spray: None,
             charge: None,
@@ -73,6 +78,9 @@ fn magazine(rounds: u8) -> Magazine {
         holds: 200,
         rounds,
         round: 0,
+        mixed: Mixed::NONE,
+        change: 100,
+        raise: 100,
         id: None,
     }
 }
@@ -90,6 +98,7 @@ fn loadout() -> Loadout {
         noise: 0,
         muffled: false,
         slows: 0,
+        traces: [0; 2],
     };
     let magazine = magazine(200);
     let gun = Weapon {
@@ -110,13 +119,15 @@ fn loadout() -> Loadout {
             recover: 1,
         },
         spread: [0, 0],
-        rounds: [Some(round), None, None, None],
+        rounds: [Some(round), None, None, None, None],
         seen: 100,
         grip: 0,
         barrel: 0,
         is_whole: true,
         fold: None,
         again: None,
+        canted: None,
+        magnifier: None,
         grams: 900,
         check: 60,
         settings: 1,
@@ -165,11 +176,14 @@ const STILL: Command = Command {
     count: false,
     chamber: false,
     adjust: false,
+    canted: false,
+    magnifier: false,
     turn: 0,
     elevate: 0,
     fold: false,
     strike: false,
     light: false,
+    goggles: false,
     weapon: 0,
 };
 const AIM: Command = Command {
@@ -326,7 +340,12 @@ fn handling(hurt: &[(Limb, u16)]) -> [usize; 2] {
     let aims = steps(&mut raid, AIM, |raid, _| {
         raid.snapshot().players[0].hands.aimed() == 1.0
     });
-    raid.restock([magazine(150)], [0; backup_sim::player::KINDS], [None; 2]);
+    raid.restock(
+        [magazine(150)],
+        [0; backup_sim::player::KINDS],
+        [None; 2],
+        [None; 2],
+    );
     let reload = Command {
         reload: true,
         ..STILL

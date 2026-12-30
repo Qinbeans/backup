@@ -1,5 +1,5 @@
 //! The raid that is played: one alone, which goes on here and is written down, or one with others,
-//! which goes on at the server.
+//! which goes on at the server. The range is neither: nothing of it is written down or told.
 
 use std::ops::Deref;
 
@@ -16,6 +16,7 @@ use crate::online::live::Live;
 pub enum Underway {
     Alone(Box<Recorded>),
     Together(Box<Live>),
+    Range(Box<Raid>),
 }
 
 impl Deref for Underway {
@@ -25,6 +26,7 @@ impl Deref for Underway {
         match self {
             Self::Alone(raid) => raid,
             Self::Together(raid) => raid,
+            Self::Range(raid) => raid,
         }
     }
 }
@@ -39,6 +41,7 @@ impl Rules for Underway {
         match self {
             Self::Alone(raid) => raid.as_mut().change(who, change, gun),
             Self::Together(_) => false,
+            Self::Range(raid) => Raid::change(raid, who, &change),
         }
     }
 }
@@ -46,8 +49,16 @@ impl Rules for Underway {
 impl Underway {
     pub fn live(&mut self) -> Option<&mut Live> {
         match self {
-            Self::Alone(_) => None,
+            Self::Alone(_) | Self::Range(_) => None,
             Self::Together(live) => Some(live),
+        }
+    }
+
+    /// The rules of the range, if that is what it is.
+    pub fn range(&mut self) -> Option<&mut Raid> {
+        match self {
+            Self::Range(raid) => Some(raid),
+            Self::Alone(_) | Self::Together(_) => None,
         }
     }
 
@@ -59,14 +70,14 @@ impl Underway {
     /// How fast time goes in it.
     pub fn rate(&self) -> f32 {
         match self {
-            Self::Alone(_) => 1.0,
+            Self::Alone(_) | Self::Range(_) => 1.0,
             Self::Together(live) => live.rate(),
         }
     }
 
     pub fn is_cut(&self) -> bool {
         match self {
-            Self::Alone(_) => false,
+            Self::Alone(_) | Self::Range(_) => false,
             Self::Together(live) => live.is_cut(),
         }
     }
@@ -75,6 +86,7 @@ impl Underway {
     pub fn step_all(&mut self, commands: &Commands) -> Vec<Told> {
         match self {
             Self::Alone(raid) => raid.step_all(commands),
+            Self::Range(raid) => raid.step_all(commands),
             Self::Together(live) => {
                 let own = commands[usize::from(live.me())];
                 live.step(&own.unwrap_or_default())
@@ -86,7 +98,7 @@ impl Underway {
     pub fn finish(&mut self) -> Option<(Vec<u8>, Ending)> {
         match self {
             Self::Alone(raid) => raid.finish(),
-            Self::Together(_) => None,
+            Self::Together(_) | Self::Range(_) => None,
         }
     }
 
@@ -102,8 +114,9 @@ impl Underway {
         magazines: Vec<Magazine>,
         shells: [u16; KINDS],
         inside: [Option<Magazine>; 2],
+        chambers: [Option<u8>; 2],
     ) {
-        self.alone(|raid| raid.restock(magazines, shells, inside));
+        self.alone(|raid| raid.restock(magazines, shells, inside, chambers));
     }
 
     pub fn wear(&mut self, armour: [Armour; 4], plates: [Armour; 2]) {

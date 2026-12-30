@@ -1,7 +1,7 @@
 {
   "id": "shurfire_prong",
   "name": "Shurfire prong",
-  "description": "Three prongs and no flash. Rings like a bell when you knock it.",
+  "description": "Three prongs and no flash. A Shurfire hush locks onto it.",
   "price": 150,
   "tags": ["attachment"],
   "model": "shurfire_prong.vox",

@@ -3,20 +3,30 @@
 //! those of the backpack and what it holds.
 
 mod dna;
+mod eight_six;
+mod k_rifles;
 mod long_rifles;
+mod magazines;
+mod night;
+mod papers;
+mod places;
+mod quiet;
 mod rifles;
+mod rounds;
 mod scopes;
 mod shotguns;
+mod tracers;
+mod versions;
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use backup_sim::stash::{
     Catalogue, Denied, Grid, Id, Item, Kind, Mount, Place, Rounds, Size, Slot, Stash, Worn,
 };
 
 use super::kit::Gun;
-use super::models::{self, Shape};
+use super::models::Shape;
 use super::pack;
 use crate::logging::events;
 
@@ -241,6 +251,16 @@ const THINGS: &[Thing] = &[
         grams: 4_000,
         color: [128, 40, 36],
         model: Some("items/venison"),
+        size: Size::new(2, 2),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:pickles",
+        name: "Jar of pickles",
+        short: "Jar",
+        grams: 2_300,
+        color: [88, 122, 40],
+        model: Some("items/pickles"),
         size: Size::new(2, 2),
         ..PLAIN
     },
@@ -719,15 +739,6 @@ const THINGS: &[Thing] = &[
         ..PLAIN
     },
     Thing {
-        id: "placeholder:dtt",
-        name: "DTT",
-        short: "DTT",
-        grams: 80,
-        color: [180, 140, 55],
-        model: Some("items/dtt"),
-        ..PLAIN
-    },
-    Thing {
         id: "placeholder:big_mouth_funnel",
         name: "Big mouth funnel",
         short: "Funl",
@@ -752,6 +763,60 @@ const THINGS: &[Thing] = &[
         grams: 30,
         color: [60, 62, 60],
         model: Some("items/finger_stop"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:leaning_tower",
+        name: "Leaning tower",
+        short: "Lean",
+        grams: 170,
+        color: [42, 43, 45],
+        model: Some("items/leaning_tower"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:crooked_stub",
+        name: "Crooked stub",
+        short: "Stub",
+        grams: 110,
+        color: [106, 90, 74],
+        model: Some("items/crooked_stub"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:side_eye",
+        name: "Side eye",
+        short: "Side",
+        grams: 85,
+        color: [42, 43, 45],
+        model: Some("items/side_eye"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:eyeotek_g30",
+        name: "Eyeotek G30",
+        short: "G30",
+        grams: 320,
+        color: [48, 50, 52],
+        model: Some("items/eyeotek_g30"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:apollo_micro_d3x",
+        name: "Apollo Micro-D3X",
+        short: "D3X",
+        grams: 240,
+        color: [42, 43, 45],
+        model: Some("items/apollo_micro_d3x"),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:plan_b_irons",
+        name: "Plan B irons",
+        short: "PlnB",
+        grams: 80,
+        color: [42, 43, 45],
+        model: Some("items/plan_b_irons"),
         ..PLAIN
     },
     Thing {
@@ -996,6 +1061,18 @@ const THINGS: &[Thing] = &[
         size: Size::new(3, 4),
         worn: Some(Worn::Backpack),
         holds: Some(Size::new(5, 6)),
+        ..PLAIN
+    },
+    Thing {
+        id: "placeholder:expedition_pack",
+        name: "Expedition pack",
+        short: "Expd",
+        grams: 3_750,
+        color: [112, 86, 40],
+        model: Some("items/expedition_pack"),
+        size: Size::new(4, 5),
+        worn: Some(Worn::Backpack),
+        holds: Some(Size::new(5, 10)),
         ..PLAIN
     },
     Thing {
@@ -1333,15 +1410,35 @@ const THINGS: &[Thing] = &[
 ];
 
 fn things() -> impl Iterator<Item = &'static Thing> {
+    base().chain(magazines::things())
+}
+
+/// All that are written down one by one.
+fn base() -> impl Iterator<Item = &'static Thing> {
     let packs = [
         THINGS,
         rifles::THINGS,
         dna::THINGS,
+        eight_six::THINGS,
         long_rifles::THINGS,
+        night::THINGS,
+        k_rifles::THINGS,
+        rounds::THINGS,
+        quiet::THINGS,
         shotguns::THINGS,
+        tracers::THINGS,
         scopes::THINGS,
+        versions::THINGS,
+        papers::THINGS,
     ];
     packs.into_iter().flatten()
+}
+
+/// What feeds a gun: first what it names, and then the same rounds in larger and smaller magazines.
+fn feeds(gun: &Thing) -> Vec<&'static str> {
+    let named = gun.fed_by.iter().copied();
+    let others = named.clone().flat_map(magazines::sizes_of);
+    named.chain(others).collect()
 }
 
 /// What a gun without anything on it weighs, or something that goes on one, by its folder in the
@@ -1396,6 +1493,13 @@ pub fn gun(id: &str, fitted: &BTreeMap<String, String>) -> Result<Option<Gun>> {
         gun = gun.with(place, model.context("it has no model")?);
     }
     Ok(Some(gun))
+}
+
+/// The folder of everything that is worn on the back.
+#[cfg(test)]
+pub fn bags() -> std::collections::BTreeSet<&'static str> {
+    let worn = things().filter(|thing| thing.worn == Some(Worn::Backpack));
+    worn.filter_map(|thing| thing.model).collect()
 }
 
 /// What the core pack calls by this folder, if somebody can own it.
@@ -1511,7 +1615,7 @@ pub fn tagged() -> Result<Vec<(&'static str, Vec<String>)>> {
 
 /// The places on guns, and what goes there, come from the core pack.
 pub fn catalogue() -> Result<Catalogue> {
-    let mut points = Points::new();
+    let mut sheets = places::Sheets::default();
     let kinds = things().map(|thing| {
         let weapon = weapon(thing)?;
         let shape = weapon.as_ref().and(thing.model).map(Shape::load);
@@ -1527,46 +1631,21 @@ pub fn catalogue() -> Result<Catalogue> {
         let lasts = sheet_of
             .as_ref()
             .and_then(|part| Some(part.armour?.holds()));
-        let (places, needs) = match weapon {
-            Some(weapon) => (weapon.places, weapon.needs),
-            None => (
-                sheet_of.map(|part| part.places).unwrap_or_default(),
-                Vec::new(),
-            ),
+        let (places, needs, parts) = match weapon {
+            Some(weapon) => (weapon.places, weapon.needs, weapon.parts),
+            None => {
+                let places = sheet_of.map(|part| part.places).unwrap_or_default();
+                (places, Vec::new(), BTreeMap::new())
+            }
         };
-        let is_place = |piece: &&str| places.contains_key(*piece);
-        let mounts = places.iter().map(|(name, ids)| {
-            let takes = ids.iter().map(|id| fitted_kind(id).map(Into::into));
-            let on = shape.as_ref().and_then(|shape| shape.on(name));
-            let (on, only_on) = match (&shape, on) {
-                (Some(_), None) => {
-                    let brought = brought_by(name, &places, &mut points)?;
-                    let brought = brought
-                        .with_context(|| format!("{}: nothing has a place {name}", thing.id))?;
-                    (Some(brought.0), brought.1)
-                }
-                _ => (on.filter(is_place).map(Into::into), Vec::new()),
-            };
-            Ok(Mount {
-                name: name.clone(),
-                takes: takes.collect::<Result<_>>()?,
-                is_needed: needs.contains(name),
-                on,
-                only_on,
-            })
-        });
+        let mounts = sheets.mounts(&places, shape.as_ref(), &needs, &parts);
+        let mounts = mounts.with_context(|| format!("{} is broken", thing.id))?;
         // First, so that it is there on the narrowest screen too.
         let magazine = usual_magazine(thing.id).map(|_| {
-            Ok(Mount {
-                name: MAGAZINE.into(),
-                takes: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
-                is_needed: false,
-                on: None,
-                only_on: Vec::new(),
-            })
+            let takes = feeds(thing).into_iter().map(Into::into);
+            Mount::new(MAGAZINE, takes.collect())
         });
-        let mounts = magazine.into_iter().chain(mounts);
-        let mounts = mounts.collect::<Result<Vec<Mount>>>()?;
+        let mounts: Vec<_> = magazine.into_iter().chain(mounts).collect();
         let kind = Kind {
             size: thing.size,
             flipped: flipped(thing, &mounts)?,
@@ -1578,7 +1657,8 @@ pub fn catalogue() -> Result<Catalogue> {
             lasts,
             worn: thing.worn,
             holds: thing.holds,
-            fed_by: thing.fed_by.iter().map(|&kind| kind.into()).collect(),
+            fed_by: feeds(thing).into_iter().map(Into::into).collect(),
+            shells: tube(thing)?,
             calibre,
             suits: suits(thing)?,
             mounts,
@@ -1586,33 +1666,6 @@ pub fn catalogue() -> Result<Catalogue> {
         Ok((thing.id.into(), kind))
     });
     Ok(Catalogue::new(kinds.collect::<Result<Vec<_>>>()?))
-}
-
-/// The names of the points of things that were looked at, by their ids.
-type Points = BTreeMap<String, Vec<String>>;
-
-/// The place of a gun where something brings this one, which the gun itself does not have, and
-/// the kinds that do: those with a model of their own that has a point of that name.
-fn brought_by(
-    name: &str,
-    places: &BTreeMap<String, Vec<String>>,
-    points: &mut Points,
-) -> Result<Option<(String, Vec<String>)>> {
-    for (place, ids) in places.iter().filter(|(place, _)| *place != name) {
-        let mut kinds = Vec::new();
-        for id in ids {
-            if !points.contains_key(id) {
-                points.insert(id.clone(), models::points(&pack::Item::folder(id)?)?);
-            }
-            if points[id].iter().any(|point| point == name) {
-                kinds.push(fitted_kind(id)?.into());
-            }
-        }
-        if !kinds.is_empty() {
-            return Ok(Some((place.clone(), kinds)));
-        }
-    }
-    Ok(None)
 }
 
 /// How big a gun is with a stock on it that is set the other way, if one of them folds.
@@ -1633,6 +1686,12 @@ pub fn usual_magazine(gun: &str) -> Option<&'static str> {
     matches!(loads(first), Some(Loads::Magazine(..))).then_some(first)
 }
 
+/// The shells that a gun with a tube comes with.
+pub fn usual_shell(gun: &str) -> Option<&'static str> {
+    let first = thing(gun)?.fed_by.first()?;
+    matches!(loads(first), Some(Loads::Rounds(_))).then_some(first)
+}
+
 /// What everybody starts with, and gets again when there is nothing left: a pistol, loaded, a
 /// second magazine, and a vest to carry it in.
 const FREE_KIT: [&str; 3] = [
@@ -1640,6 +1699,11 @@ const FREE_KIT: [&str; 3] = [
     "placeholder:g9",
     "placeholder:g9_magazine",
 ];
+
+/// Whether everybody gets one of these for nothing.
+pub fn is_given_away(kind: &str) -> bool {
+    FREE_KIT.contains(&kind)
+}
 
 pub fn first_stash(catalogue: &Catalogue) -> Result<Stash> {
     let mut stash = Stash::new(STASH_SIZE);
@@ -1706,27 +1770,38 @@ pub fn is_own_part(kind: &str) -> bool {
 
 /// Put something new on a thing, at the place of that name.
 pub fn fit(stash: &mut Stash, to: Id, name: &str, kind: &str, catalogue: &Catalogue) -> Result<()> {
-    fit_item(stash, to, name, catalogue.new_item(kind), catalogue)
+    let new = [(name, catalogue.new_item(kind))];
+    fit_all(stash, to, new, catalogue)
 }
 
-/// The same for something that may not be new: a magazine with fewer rounds in it.
-pub fn fit_item(
+/// Put things on another, at the places of these names, in whatever order they have what they need.
+pub fn fit_all<'a>(
     stash: &mut Stash,
     to: Id,
-    name: &str,
-    item: Item,
+    parts: impl IntoIterator<Item = (&'a str, Item)>,
     catalogue: &Catalogue,
 ) -> Result<()> {
-    let kind = item.kind.clone();
     let host = stash.get(to).and_then(|p| catalogue.kind(&p.item));
-    let mut mounts = (0..).zip(host.map_or(&[][..], |kind| &kind.mounts));
-    let (at, _) = mounts
-        .find(|(_, mount)| mount.name == name)
-        .with_context(|| format!("there is no place {name} for {kind}"))?;
-    stash
-        .add(item, Place::Fitted { to, at }, catalogue)
-        .map_err(|why| anyhow::anyhow!("{kind} cannot be at {name}: {why:?}"))?;
-    Ok(())
+    let mounts = host.map_or(&[][..], |kind| &kind.mounts);
+    let parts = parts.into_iter().map(|(name, item)| {
+        let at = mounts.iter().position(|mount| mount.name == name);
+        let at = at.with_context(|| format!("there is no place {name} for {}", item.kind))?;
+        Ok((at as u8, item))
+    });
+    let parts = parts.collect::<Result<Vec<_>>>()?;
+    stash.fit_all(to, parts, catalogue).map_err(|(item, why)| {
+        let on = stash.get(to).map_or("nothing", |host| &host.item.kind);
+        anyhow::anyhow!("{} cannot be on {on}: {why:?}", item.kind)
+    })
+}
+
+/// Put on a thing what it comes with.
+pub fn fit_usual(stash: &mut Stash, to: Id, catalogue: &Catalogue) -> Result<()> {
+    let kind = stash.get(to).context("there is no such thing")?;
+    let usual = comes_with(&kind.item.kind)?;
+    let usual = usual.iter();
+    let usual = usual.map(|(name, kind)| (name.as_str(), catalogue.new_item(kind)));
+    fit_all(stash, to, usual, catalogue)
 }
 
 /// Something of everything, for trying things out.
@@ -1751,9 +1826,7 @@ pub fn everything(catalogue: &Catalogue) -> Result<Stash> {
                 tracing::warn!(event = events::NO_ROOM, kind = thing.id);
                 continue;
             };
-            for (name, kind) in comes_with(thing.id)? {
-                fit(&mut stash, id, &name, kind, catalogue)?;
-            }
+            fit_usual(&mut stash, id, catalogue)?;
         }
     }
     Ok(stash)
@@ -1779,9 +1852,34 @@ pub fn armour(kind: &str) -> Option<pack::Armour> {
     pack::Item::load(folder).ok()?.armour
 }
 
+/// What somebody sees in the dark with this before their eyes, by its folder, if it is for that.
+pub fn night(folder: &str) -> Option<pack::Night> {
+    pack::Item::load(folder).ok()?.night
+}
+
 /// What guns are loaded with, if that is what it is.
 pub fn loads(kind: &str) -> Option<Loads> {
     thing(kind)?.loads
+}
+
+/// The number that the rules know loose rounds of this kind by.
+pub fn round(kind: &str) -> Result<u8> {
+    let Some(Loads::Rounds(round)) = loads(kind) else {
+        bail!("{kind} is no loose round");
+    };
+    pack::number("ammo", round)
+}
+
+/// How many shells go into the tube of a gun as it comes, or how many more with this part on it.
+pub fn shells(kind: &str) -> Result<u16> {
+    thing(kind).map_or(Ok(0), tube)
+}
+
+fn tube(thing: &Thing) -> Result<u16> {
+    Ok(match weapon(thing)? {
+        Some(weapon) => weapon.tube.map_or(0, |tube| tube.holds.into()),
+        None => part(thing)?.map_or(0, |part| part.more_shells.into()),
+    })
 }
 
 /// The kinds that guns are loaded with, and what each is.
@@ -1842,7 +1940,10 @@ mod tests {
                 let id = stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap();
                 if fit(&mut stash, id, "stock", stock, &catalogue).is_ok() {
                     let shape = Shape::load(thing(kind).unwrap().model.unwrap()).unwrap();
-                    assert!(shape.clip(models::FOLD).is_ok(), "{stock} on {kind}");
+                    assert!(
+                        shape.clip(crate::content::models::FOLD).is_ok(),
+                        "{stock} on {kind}"
+                    );
                     seen.push(*stock);
                 }
             }
@@ -1860,7 +1961,37 @@ mod tests {
             let empty = catalogue.grams(&item);
             assert_eq!(full, thing(kind).unwrap().grams, "{kind}");
             let is_magazine = kind.contains("magazine");
-            assert_eq!(is_magazine, (60..=250).contains(&empty), "{kind}: {empty}");
+            assert_eq!(is_magazine, (60..=1100).contains(&empty), "{kind}: {empty}");
+        }
+    }
+
+    /// Every gun takes all that its file names, with every round, and those hold more or fewer.
+    #[test]
+    fn every_size_of_a_magazine_feeds_its_guns() {
+        for gun in weapons() {
+            let weapon = weapon(thing(gun).unwrap()).unwrap().unwrap();
+            let Some(own) = weapon.magazines.first() else {
+                continue;
+            };
+            let family = Magazine::load(own).unwrap().family().unwrap();
+            let mut holds = Vec::new();
+            for id in &weapon.magazines {
+                let magazine = Magazine::load(id).unwrap();
+                assert_eq!(magazine.family().unwrap(), family, "{id} in {gun}");
+                assert!(!holds.contains(&magazine.holds), "{id} in {gun}");
+                holds.push(magazine.holds);
+            }
+            let mut fed_by = BTreeMap::<_, Vec<_>>::new();
+            for kind in feeds(thing(gun).unwrap()) {
+                let Some(Loads::Magazine(id, round)) = loads(kind) else {
+                    panic!("{kind} feeds {gun}");
+                };
+                fed_by.entry(id.to_owned()).or_default().push(round);
+            }
+            let own = &fed_by[own];
+            assert!(fed_by.values().all(|rounds| rounds == own), "{gun}");
+            assert!(fed_by.keys().all(|id| weapon.magazines.contains(id)));
+            assert_eq!(fed_by.len(), weapon.magazines.len(), "{gun}: {fed_by:?}");
         }
     }
 
@@ -1900,34 +2031,44 @@ mod tests {
     #[test]
     fn some_places_are_only_there_with_the_right_part() {
         let catalogue = catalogue().unwrap();
-        let brought = |gun: &str, place: &str| {
+        let mounts = |gun: &str| {
             let gun = catalogue.new_item(&format!("placeholder:{gun}"));
-            let mounts = &catalogue.kind(&gun).unwrap().mounts;
-            let mount = mounts.iter().find(|mount| mount.name == place).unwrap();
-            let name = |kind: &String| kind.replace("placeholder:", "");
-            let by: Vec<_> = mount.only_on.iter().map(name).collect();
-            (mount.on.clone().unwrap_or_default(), by.join(" "))
+            catalogue.kind(&gun).unwrap().mounts.clone()
         };
-        let is = |on: &str, by: &str| (on.to_owned(), by.to_owned());
-        assert_eq!(
-            brought("bernard", "choke"),
-            is("barrel", "bernard_choke_barrel")
-        );
-        assert_eq!(brought("bernard", "left"), is("pump", "tony_slots"));
-        assert_eq!(brought("bernard", "tube"), is("", ""));
-        assert_eq!(brought("add", "choke"), is("muzzle", "add_choke_adapter"));
-        assert_eq!(brought("add", "under"), is("pump", "swiss_pump"));
-        let rails = is("rail", "bee_square_rail tall_order_rail");
-        assert_eq!(brought("add", "sight"), rails);
+        let place = |gun: &str, place: &str| {
+            let mut mounts = mounts(gun).into_iter();
+            mounts.find(|mount| mount.name == place).unwrap()
+        };
+        let brought = |gun: &str, name: &str| {
+            let needs = place(gun, name).terms.needs;
+            let name = |kind: &String| kind.replace("placeholder:", "");
+            let by: Vec<_> = needs.iter().flatten().map(name).collect();
+            by.join(" ")
+        };
+        assert_eq!(brought("bernard", "choke"), "bernard_choke_barrel");
+        assert_eq!(brought("bernard", "left"), "tony_slots");
+        assert_eq!(brought("bernard", "tube"), "");
+        assert_eq!(brought("add", "choke"), "add_choke_adapter");
+        assert_eq!(brought("add", "under"), "swiss_pump");
+        assert_eq!(brought("add", "sight"), "bee_square_rail tall_order_rail");
+        assert_eq!(brought("saba", "sight"), "hind_leg_rail side_saddle_mount");
+        assert_eq!(brought("g9", "sight"), "zebra_slide");
+        // Its own sight is on the barrel, and only others need a rail.
+        assert_eq!(brought("bernard", "sight"), "");
+        assert_eq!(brought("mk4", "silencer"), "shurfire_prong jaymack_brake");
         let mounts = "scalawag_leap bodger_mount nosebleed_mount";
         for gun in ["add", "smg9", "saba"] {
-            assert_eq!(brought(gun, "scope"), is("sight", mounts), "{gun}");
+            assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
         let mounts = format!("{mounts} spurr_mount");
-        for gun in ["mk4", "novacain", "hyna", "canis", "mk7", "huntx"] {
-            assert_eq!(brought(gun, "scope"), is("sight", &mounts), "{gun}");
+        for gun in [
+            "mk4", "novacain", "hyna", "canis", "mk7", "huntx", "jukebox", "xrc",
+        ] {
+            assert_eq!(brought(gun, "scope"), mounts, "{gun}");
         }
-        assert_eq!(brought("smg9", "muzzle"), is("barrel", ""), "on any");
+        // On any barrel.
+        let muzzle = place("smg9", "muzzle").terms.needs;
+        assert_eq!(muzzle, [place("smg9", "barrel").takes]);
     }
 
     #[test]
@@ -1937,21 +2078,28 @@ mod tests {
             let mut stash = Stash::new(STASH_SIZE);
             let item = catalogue.new_item(kind);
             let id = stash.add_anywhere(&item, Grid::Stash, &catalogue).unwrap();
-            for (name, on) in comes_with(kind).unwrap() {
-                fit(&mut stash, id, &name, on, &catalogue).unwrap();
-            }
+            fit_usual(&mut stash, id, &catalogue).unwrap();
+            assert_eq!(stash.is_sound(id, &catalogue), Ok(()));
             let fitted = stash.fitted(id).map(|(_, _, p)| p.item.kind.as_str());
             let expected = comes_with(kind).unwrap();
             assert!(fitted.eq(expected.values().copied()), "{kind}");
             let mounts = &catalogue.kind(&stash.get(id).unwrap().item).unwrap().mounts;
             let places = match kind {
-                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 13,
-                "placeholder:mk4" | "placeholder:mk16" => 13,
-                "placeholder:hyna" | "placeholder:canis" => 13,
-                "placeholder:mk7" => 13,
-                "placeholder:huntx" => 12,
-                "placeholder:saba" => 9,
-                "placeholder:bernard" => 12,
+                "placeholder:smg9" | "placeholder:novacain" | "placeholder:giselle" => 16,
+                "placeholder:mk4" | "placeholder:mk16" => 16,
+                "placeholder:hyna" | "placeholder:canis" => 16,
+                "placeholder:mk7" => 16,
+                "placeholder:huntx" => 15,
+                "placeholder:k47" => 16,
+                "placeholder:k74" => 15,
+                "placeholder:k74u" => 13,
+                "placeholder:k9" => 14,
+                "placeholder:shaft" | "placeholder:threadcutter" => 11,
+                "placeholder:thunderstorm" => 3,
+                "placeholder:jukebox" => 13,
+                "placeholder:xrc" => 14,
+                "placeholder:saba" => 10,
+                "placeholder:bernard" => 13,
                 "placeholder:add" => 16,
                 "placeholder:g9" => 5,
                 _ => 0,

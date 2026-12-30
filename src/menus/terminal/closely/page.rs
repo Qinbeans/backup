@@ -1,7 +1,7 @@
 //! The details of a thing on the glass, beside those of the other one.
 
 use super::compared::{Beside, Compared, Host, Rival, Row};
-use crate::content::traders::{self, MONEY};
+use crate::content::traders::{self, MONEY, Trader};
 use crate::menus::letters::{cut, end, lines, width};
 use crate::menus::pages::Pages;
 use crate::menus::radar::{Colors, Radar};
@@ -35,7 +35,7 @@ const NARROW: Column = Column {
     end: 204.0,
 };
 /// How far they are apart, if there is room, and if there is not.
-const PITCH: (f32, f32) = (12.0, 8.0);
+const PITCH: (f32, f32) = (12.0, 7.5);
 const RADAR: Radar = Radar {
     middle: (254.0, 137.0),
     radius: 23.0,
@@ -77,7 +77,7 @@ impl Places {
         let (mut x, mut y) = (start, 0.0);
         for (name, host) in &compared.hosts {
             if x + width(name) > RIGHT {
-                (x, y) = (start, y + LINE);
+                (x, y) = (start, y + ABOUT);
             }
             hosts.push((*name, *host, (x, y)));
             x += width(name) + HOSTS;
@@ -113,12 +113,17 @@ const FITS: &str = "Fits";
 
 /// Which list this is of, and where in it, or what was said last.
 pub fn header(pen: &mut Pen, pages: &Pages, counter: &Counter) {
-    let (index, does) = match pages.screen() {
-        Screen::Buy(index) => (index, "BUY"),
-        Screen::Sell(index) => (index, "SELL"),
+    let named = |index| {
+        traders::all()
+            .get(index)
+            .map_or("", |one: &Trader| one.call_sign)
+    };
+    let (who, does) = match pages.screen() {
+        Screen::Buy(index) => (named(index), "BUY"),
+        Screen::Sell(index) => (named(index), "SELL"),
+        Screen::Market(trade) => ("MARKET", trade.name()),
         _ => return,
     };
-    let who = traders::all().get(index).map_or("", |one| one.call_sign);
     let (names, chosen) = counter.types();
     let type_ = names.get(chosen).copied().unwrap_or_default();
     let words = format!("{who}  {does}  {type_}");
@@ -246,12 +251,19 @@ fn numbers(pen: &mut Pen, places: &Places, rows: &[Row]) {
         pen.write(row.what, LEFT, y, FAINT);
         pen.write(&row.value, values, y, of_number(row.tone));
         let Some(other) = &row.other else { continue };
-        // Where there is no room for the same twice.
-        let other = match end - values - width(&row.value) - width(other) {
-            ..4.0 if *other == row.value => "same",
-            _ => other,
-        };
+        let other = other_beside(&row.value, other, end - values);
         pen.write_to(other, end, y, AMBER);
+    }
+}
+
+/// What the other one has, or less of it where there is no room for both: how much it holds is said without the calibre.
+fn other_beside<'a>(value: &str, other: &'a str, room: f32) -> &'a str {
+    if width(value) + width(other) + 4.0 <= room {
+        other
+    } else if other == value {
+        "same"
+    } else {
+        other.split_once(", ").map_or(other, |(number, _)| number)
     }
 }
 
@@ -301,9 +313,7 @@ mod tests {
         let new = stash
             .add_anywhere(&all.new_item(gun), Grid::Stash, &all)
             .unwrap();
-        for (name, on) in placeholders::comes_with(gun).unwrap() {
-            placeholders::fit(stash, new, &name, on, &all).unwrap();
-        }
+        placeholders::fit_usual(stash, new, &all).unwrap();
         stash.put(new, worn, &all).unwrap();
         locker
     }
@@ -336,9 +346,9 @@ mod tests {
         for row in &compared.rows {
             assert!(LEFT + width(row.what) < values, "{kind}: {row:?}");
             let other = row.other.as_deref().unwrap_or_default();
+            let other = other_beside(&row.value, other, end - values);
             let both = width(&row.value) + width(other) + 4.0;
-            let is_same = other == row.value;
-            assert!(both <= end - values || is_same, "{kind}: {row:?}");
+            assert!(both <= end - values, "{kind}: {row:?}");
         }
         if let Beside::Words(words, _) = &compared.beside {
             let is_there = match details.shape {

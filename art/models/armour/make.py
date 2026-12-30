@@ -1,4 +1,4 @@
-"""make.py PACK: plates, what carries them, a chest rig and bags, as they lie on their tiles.
+"""make.py PACK [NAME...]: plates, what carries them, a chest rig and bags, as they lie on their tiles.
 
 x is towards whoever looks at the tiles, y across and z up. Plates are the same shape at every
 level and tell them apart by colour and by the bars at the top."""
@@ -104,6 +104,31 @@ def small_vest(color):
     return cells
 
 
+def expedition_pack(color, lids, roll):
+    """Larger than any bag() makes: a lid of another colour, two pockets one over the other, one on each side, straps, and
+    a roll."""
+    wide, high = 44, 60
+    cells = np.zeros((24, wide + 18, high + 10), int)
+    shades, seam = cloth(*color), ink(*(max(c - 40, 6) for c in color))
+    middle = (wide + 18) / 2
+    for x, y, z in np.ndindex(*cells.shape):
+        side = abs(y + 0.5 - middle)
+        body = (side / (wide / 2)) ** 5 + (abs(z + 0.5 - high / 2) / (high / 2)) ** 6 <= 1
+        if body and 1 <= x < 17:
+            top = z > 46
+            strap = x == 16 and abs(side - 13) < 1.6 or z in (15, 16, 34, 35) and side > 16
+            cells[x, y, z] = seam if z in (46, 47) or top and side > wide / 2 - 2 else pick(cloth(*lids)) if top else DARK if strap else pick(shades)
+            if x == 16 and z in (43, 44) and abs(side - 13) < 1.6:
+                cells[x, y, z] = BUCKLE
+        elif 17 <= x < 22 and 2 <= z < 38 and side < 16 and not (x == 21 and (side > 14.5 or z in (2, 37))):
+            cells[x, y, z] = seam if z in (20, 21, 37) or side > 14.5 or side < 1 and z > 21 else pick(shades)
+        elif 4 <= x < 14 and 3 <= z < 40 and side < wide / 2 + 8 and not (side > wide / 2 + 6.5 and (x in (4, 13) or z in (3, 39))):
+            cells[x, y, z] = seam if z in (37, 38) or side > wide / 2 + 6.5 and x in (5, 12) else DARK if z == 32 else pick(shades)
+        elif high <= z < high + 9 and side < wide / 2 + 5 and np.hypot(x - 8.5, z + 0.5 - high - 4) < 4.7:
+            cells[x, y, z] = DARK if abs(side - 13) < 1.6 else pick(cloth(*roll))
+    return cells
+
+
 def bag(color, size, pocket, roll=None, sides=False, sling=False, lid=False):
     """Round at the corners, with a pocket before it."""
     wide, high = size
@@ -146,6 +171,7 @@ THINGS = {
     "hiking_pack": bag((52, 92, 96), (26, 42), 19, roll=(140, 128, 84), sides=True),
     "rucksack": bag((84, 92, 60), (34, 42), 20, roll=(66, 70, 52), sides=True, lid=True),
     "small_vest": small_vest((104, 98, 78)),
+    "expedition_pack": expedition_pack((112, 86, 40), (66, 62, 48), (74, 80, 68)),
 }
 
 
@@ -165,4 +191,6 @@ def save(folder, name, cells):
 
 if __name__ == "__main__":
     for name, cells in THINGS.items():
+        if sys.argv[2:] and name not in sys.argv[2:]:
+            continue
         save(Path(sys.argv[1]) / "items" / name, name, cells)

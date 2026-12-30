@@ -1,30 +1,30 @@
 {
-  "_": "waves: one after another. Of each group, `count` come, as evenly from `of` as it goes and by chance beyond that. `together` are there at once, and then one more every `every_s` seconds. A wave is over when all are dead, or after `lasts_s` seconds. Then a way out opens for `way_out_s` seconds. After the last wave there is only the flood, which does not end.",
+  "_": "waves: one after another. Of each group, `count` come, as evenly from `of` as it goes and by chance beyond that. `together` are there at once, and then one more every `every_s` seconds. A wave is over when all are dead, or after `lasts_s` seconds. Then a way out opens for `way_out_s` seconds. elite: in `percent` of a hundred raids, a number for each wave, one of `of` comes in it, by their `share`, in the place of the first of `instead_of` that it has, and in `second` of them there are two. No more than `at_once` are there at the same time, and the others wait. In moor.json they come by the time: a number for every `every_s` seconds. After the last wave there is only the flood, which does not end.",
   "id": "factory",
   "waves": [
-    {"groups": [{"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 5}], "together": 2, "every_s": 12, "lasts_s": 300},
-    {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2}], "together": 2, "every_s": 12, "lasts_s": 300},
+    {"groups": [{"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 5}], "together": 2, "every_s": 12, "lasts_s": 300},
+    {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2}], "together": 2, "every_s": 12, "lasts_s": 300},
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 2},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3}
       ],
       "together": 4, "every_s": 12, "lasts_s": 300
     },
     {
       "groups": [
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 2}
       ],
       "together": 4, "every_s": 9, "lasts_s": 300
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 4},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast"], "count": 4},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
       "together": 3, "every_s": 9, "lasts_s": 300
     },
@@ -32,8 +32,8 @@
       "groups": [
         {"of": ["core:breaker_a"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 5},
-        {"of": ["core:crawler"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 3},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3}
       ],
       "together": 6, "every_s": 8, "lasts_s": 300
@@ -42,16 +42,16 @@
       "groups": [
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
       "together": 4, "every_s": 7, "lasts_s": 300
     },
     {
       "groups": [
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 3},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 5},
-        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c"], "count": 2}
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 5},
+        {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
       "together": 6, "every_s": 6, "lasts_s": 300
     },
@@ -59,8 +59,8 @@
       "groups": [
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 3},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3},
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3}
       ],
@@ -71,8 +71,8 @@
         {"of": ["core:welder"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 3},
         {"of": ["core:gunner_a"], "count": 1},
-        {"of": ["core:raider_a", "core:raider_b", "core:raider_c"], "count": 3},
-        {"of": ["core:crawler"], "count": 4},
+        {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 3},
+        {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
         {"of": ["core:welder"], "count": 1}
       ],
@@ -80,5 +80,18 @@
     }
   ],
   "way_out_s": 60,
-  "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:raider_a", "core:raider_b", "core:raider_c"], "every_s": 5}
+  "elite": {
+    "of": [
+      {"is": "core:elite_raider_mk4", "share": 32},
+      {"is": "core:elite_raider_giselle", "share": 27},
+      {"is": "core:elite_raider_saba", "share": 19},
+      {"is": "core:elite_raider_hyna", "share": 17},
+      {"is": "core:elite_raider_mk7", "share": 5}
+    ],
+    "instead_of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f", "core:raider_close", "core:raider_quiet", "core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_owl", "core:raider_owl_b"],
+    "percent": [0, 0, 0, 0, 10, 20, 30, 45, 60, 80],
+    "second": [0, 0, 0, 0, 0, 0, 0, 0, 10, 20],
+    "at_once": 1
+  },
+  "flood": {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e", "core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e"], "every_s": 5}
 }

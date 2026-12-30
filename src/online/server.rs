@@ -15,10 +15,12 @@ use super::connection::WebSocket;
 use super::launcher::Launcher;
 use super::live::Join;
 use super::messages::{
-    self, Account, Data, End, MOST_BYTES, Session, Stands, Start, State, Ticket,
+    self, Account, Answered, Asks, Data, End, Home, MOST_BYTES, Session, Stands, Start, State,
+    Ticket, Traded,
 };
 use super::people::{Answer as Told, Found, Wish, goes_in_a_name};
 use super::version::Version;
+use crate::trade::market::Bid;
 
 /// How long anything may take.
 const CONNECTS: Duration = Duration::from_secs(5);
@@ -65,9 +67,8 @@ pub enum Who {
 }
 
 impl Who {
-    pub fn here(path: PathBuf, address: &str) -> Self {
-        let known = Known::read(&path, address);
-        Self::Here { path, known }
+    pub fn here(path: PathBuf) -> Self {
+        Self::Here { path, known: None }
     }
 
     pub fn signed_in(launcher: Launcher) -> Self {
@@ -200,7 +201,12 @@ impl Server {
     pub fn sign_in(&mut self) -> Answer<()> {
         match &mut self.who {
             Who::Here { known: Some(_), .. } => Ok(()),
-            Who::Here { .. } => {
+            Who::Here { path, known } => {
+                // Only whoever has none gets a new one, and not whoever's cannot be read now.
+                *known = Known::read(path, &self.address).map_err(here)?;
+                if known.is_some() {
+                    return Ok(());
+                }
                 let Account { account, token } = self.post("accounts", Vec::new())?;
                 let new = Known { account, token };
                 if let Who::Here { path, known } = &mut self.who {
@@ -223,6 +229,35 @@ impl Server {
 
     pub fn data(&self) -> Answer<Data> {
         self.get("me")
+    }
+
+    /// The same, with whatever else is to be known at home.
+    pub fn home(&self) -> Answer<Home> {
+        self.get("home")
+    }
+
+    /// Have these done. May be said again.
+    pub fn settle(&self, asks: &Asks) -> Answer<Answered> {
+        let body = serde_json::to_vec(asks).map_err(|error| here(error.into()))?;
+        self.post("home", body)
+    }
+
+    /// Buy from others and sell to them. May be said again.
+    pub fn trade(&self, bid: &Bid) -> Answer<Traded> {
+        let body = serde_json::to_vec(bid).map_err(|error| here(error.into()))?;
+        self.post("market", body)
+    }
+
+    /// Have this from now on, which only some may, and once.
+    pub fn bring(&self, data: &Data) -> Answer<Home> {
+        let body = serde_json::to_vec(data).map_err(|error| here(error.into()))?;
+        self.post("home/bring", body)
+    }
+
+    /// Nobody is in this raid any more, and nothing is known of its end. May be said again.
+    pub fn abandon(&self, raid: Uuid) -> Answer<State> {
+        let stands: Stands = self.post(&format!("raids/{raid}/abandon"), Vec::new())?;
+        Ok(stands.state)
     }
 
     /// The next raid. It stays the same until it is begun.
@@ -342,5 +377,25 @@ mod tests {
         assert!(server.get::<Vec<u8>>("me").is_ok());
         launcher.join().unwrap();
         assert_eq!(there.join().unwrap(), ["one", "two", "three"]);
+    }
+
+    /// Nobody answers here, so whoever asks for a new account fails in another way.
+    #[test]
+    fn nobody_gets_a_new_account_while_the_old_one_cannot_be_read() {
+        use crate::storage::file::tests::Kept;
+
+        let address = "http://127.0.0.1:1";
+        let known = r#"{"account": "67e55044-10b1-426f-9247-bb680e5fe0c8", "token": "one"}"#;
+        let kept = Kept::new("account.json", &format!(r#"{{"{address}": {known}}}"#));
+        let held = kept.make_unreadable();
+        let mut server = Server::new(address, Who::here(kept.path()));
+        let failed = server.sign_in();
+        assert!(
+            matches!(&failed, Err(Failed::Later(why)) if why.starts_with("reading ")),
+            "{failed:?}"
+        );
+        drop(held);
+        server.sign_in().unwrap();
+        assert_eq!(server.who.token().as_deref(), Some("one"));
     }
 }

@@ -1,0 +1,10 @@
+{
+  "_": "See dtt_ar15.",
+  "id": "dtt_smg9",
+  "name": "DTT SMG9",
+  "description": "Double tap trigger for the SMG9. The dearest: smooth, quick, and it goes on nothing else.",
+  "price": 520,
+  "tags": ["attachment"],
+  "model": "dtt_smg9.vox",
+  "again": {"rate": 0.85, "recoil": 1.2, "hip": 1.2, "aimed": 1.6}
+}

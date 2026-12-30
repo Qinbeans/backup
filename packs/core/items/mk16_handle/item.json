@@ -3,7 +3,7 @@
   "name": "Mk16 handle",
   "description": "A sight that you can carry the rifle by. Finer to aim, slower to find.",
   "price": 170,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "mk16_handle.rig.json",
   "changes": {"aimed": 0.94, "raise_ms": 1.05}
 }

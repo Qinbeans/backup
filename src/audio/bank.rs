@@ -7,8 +7,18 @@ use anyhow::{Context, Result, ensure};
 use backup_sim::utils::vec3::Vec3;
 use beam::{AudioSource, Manager};
 
+use super::echo;
+
 /// How many times the same recording can be heard at once.
 const VOICES: i32 = 4;
+/// How many times one of these can be. Of an echo there are as many recordings as may ring at once.
+fn voices(file: &Path) -> i32 {
+    let is_echo = file
+        .parent()
+        .is_some_and(|folder| folder.ends_with(echo::FOLDER));
+    if is_echo { 1 } else { VOICES }
+}
+
 /// Packs may come from anybody.
 const LARGEST: u64 = 4 << 20;
 /// Up to where something is as loud as it gets, and from where nothing is heard, in metres.
@@ -43,7 +53,7 @@ impl Bank {
     pub fn add(&mut self, name: &str, file: &Path, manager: &Manager) -> Result<()> {
         let path = file.to_str().context("a sound's path is not UTF-8")?;
         let source = AudioSource::new(manager, name, path)?;
-        source.set_voices(manager, VOICES)?;
+        source.set_voices(manager, voices(file))?;
         // How loud it is from how far is worked out here, so beam is to leave that be.
         source.set_reference_distance(FAR);
         let takes = self.sounds.entry(name.to_owned()).or_default();
@@ -99,7 +109,7 @@ pub fn rolls(distance: f32) -> f32 {
 }
 
 /// How loud something is from that far.
-fn loudness(distance: f32) -> f32 {
+pub fn loudness(distance: f32) -> f32 {
     (NEAR / distance.max(NEAR)) * (1.0 - distance / FAR).clamp(0.0, 1.0)
 }
 

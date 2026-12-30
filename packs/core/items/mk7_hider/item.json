@@ -1,7 +1,7 @@
 {
   "id": "mk7_hider",
   "name": "Mk7 hider",
-  "description": "Three prongs, and a cone for a silencer to sit on. Hides the flash, and nothing else.",
+  "description": "Three prongs that hide the flash. A Slacks can locks onto them.",
   "price": 120,
   "tags": ["attachment"],
   "model": "mk7_hider.vox",

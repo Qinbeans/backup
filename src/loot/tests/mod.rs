@@ -2,6 +2,7 @@
 
 mod alone;
 mod doubling;
+mod lying;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,9 +76,7 @@ pub fn pack(gun: &str, more: &[&str]) -> Locker {
     ] {
         let item = catalogue.new_item(&kind(thing));
         let id = stash.add(item, Place::Worn(slot), catalogue).unwrap();
-        for (place, part) in placeholders::comes_with(&kind(thing)).unwrap() {
-            placeholders::fit(stash, id, &place, part, catalogue).unwrap();
-        }
+        placeholders::fit_usual(stash, id, catalogue).unwrap();
     }
     for thing in more {
         let item = catalogue.new_item(&kind(thing));
@@ -193,6 +192,7 @@ impl World {
             match (ask, seen) {
                 (Ask::Do(deed), Some((_, stash, unknown))) => {
                     let _ = deed.carry_out(unknown, stash, &self.catalogue);
+                    stash.keep_unknown(unknown);
                 }
                 (Ask::Close, seen) => *seen = None,
                 _ => {}
@@ -245,21 +245,41 @@ impl World {
         }
     }
 
+    /// Whoever carries a gun or has one in front of them, everything on it can be there.
+    fn has_only_real_guns(&mut self) {
+        for who in 0u8..4 {
+            let pack = self.store.pack(who).map(|pack| pack.stash.clone());
+            let seen = self.store.sees(who).map(|(stash, _)| stash);
+            for stash in pack.into_iter().chain(seen) {
+                for (id, packed) in stash.things() {
+                    let sound = stash.is_sound(id, &self.catalogue);
+                    assert_eq!(sound, Ok(()), "{}", packed.item.kind);
+                }
+            }
+        }
+    }
+
     /// How much there is of everything, wherever it is.
     fn whole(&self) -> Contents {
         let mut all = Contents::default();
-        for (_, Item { kind, count, .. }) in self.store.everything() {
-            all.add(&kind, count);
+        for (_, item) in self.store.everything() {
+            all.add_item(&item);
         }
         all
     }
 
-    /// How many rounds there are, loose, in magazines and in guns.
+    /// How many rounds there are, loose, in magazines, in tubes and in chambers.
     fn rounds(&self) -> i64 {
-        let all = self.store.everything().into_iter();
-        let all = all.filter(|(_, item)| placeholders::loads(&item.kind).is_some());
-        let all: i64 = all.map(|(_, item)| i64::from(item.count)).sum();
-        all + self.store.rounds_in_guns(&self.raid) as i64
+        let all = self.store.everything().into_iter().map(|(_, item)| {
+            let is_loaded = placeholders::loads(&item.kind).is_some();
+            let count = if is_loaded || self.catalogue.has_tube(&item) {
+                item.count
+            } else {
+                0
+            };
+            i64::from(count) + i64::from(item.chamber.is_some())
+        });
+        all.sum()
     }
 
     /// What this player has of a kind, or sees in front of them.
@@ -270,7 +290,7 @@ impl World {
         };
         let mut things = stash.things();
         let found = things.find(|(id, packed)| {
-            let (_, under) = stash.under(*id).unwrap();
+            let (_, under) = stash.outermost(*id).unwrap();
             packed.item.kind == kind(name) && backup_sim::stash::lies_there(under) == there
         });
         found.map(|(id, _)| id)

@@ -3,7 +3,7 @@ use backup_sim::raid::MOST_PORTALS;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::file;
+use super::{Elite, file};
 use crate::config::paths;
 
 /// No level is so large that ways out could be further apart, in metres.
@@ -25,6 +25,8 @@ pub struct Raid {
     /// How far each is from the others at least, in metres, if there is room for that.
     #[serde(default)]
     pub ways_apart_m: f32,
+    /// Somebody better than the others, who comes more often the longer a raid takes.
+    pub elite: Option<Elite>,
     pub flood: Flood,
     /// Before the first wave nobody comes for so long, in seconds.
     #[serde(default)]
@@ -51,6 +53,19 @@ pub struct Party {
     pub count: usize,
     #[serde(default = "one")]
     pub together: usize,
+    /// Then they hold the guarded place of the map together, however many they are, and nobody comes
+    /// for them when they are dead.
+    pub guards: Option<Guarded>,
+}
+
+/// Somebody whom others guard.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Guarded {
+    /// The full id of the npc.
+    pub who: String,
+    /// In so many of a hundred raids. In the others their guards are there alone.
+    pub chance: u32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -107,6 +122,11 @@ impl Raid {
                 parties().all(|party| party.count > 0 && party.together > 0),
                 "roamers: count or together is 0"
             );
+            ensure!(
+                (parties().flat_map(|party| &party.guards))
+                    .all(|one| (1..=100).contains(&one.chance)),
+                "roamers.guards: chance has to be from 1 to 100 percent"
+            );
             let again = raid.roamers.iter().map(|roamers| roamers.again_s);
             ensure!(
                 again.chain([raid.quiet_s]).all(|seconds| seconds <= 1000),
@@ -123,6 +143,9 @@ impl Raid {
                 raid.waves.iter().all(ends),
                 "a wave has either lasts_s, or kills and most, which is not less than together"
             );
+            if let Some(elite) = &raid.elite {
+                elite.check(&raid.waves).context("elite")?;
+            }
             let times = waves.flat_map(|wave| [Some(wave.every_s), wave.lasts_s]);
             let times = times.flatten();
             let mut times = times.chain([raid.way_out_s, raid.flood.every_s]);

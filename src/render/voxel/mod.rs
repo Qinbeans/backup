@@ -8,7 +8,7 @@ mod model;
 mod node;
 mod shaded;
 
-pub use arrays::MeshArrays;
+pub use arrays::{Corner, MeshArrays, NO_SKY};
 pub use mesher::{Tile, mesh};
 pub use model::{Fit, Model};
 #[cfg(feature = "window")]

@@ -2,10 +2,12 @@
 //!
 //!     cargo test --test window -- --ignored
 //!
-//! There can be one window in a process, so this is a single test.
+//! There can be one window in a process, so only one test opens any here.
 
 use std::cell::RefCell;
+use std::process::Command;
 use std::rc::Rc;
+use std::{env, fs};
 
 use anyhow::Result;
 use backup::config::settings::Settings;
@@ -22,6 +24,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{
     App, Camera3D, Color, Manager, Mesh3D, Node, NodeBehavior, Scene, SceneBehavior, Vector3,
 };
+use uuid::Uuid;
 
 /// Nothing in the game has this colour, so where it shows, one looks through a crack.
 const BEHIND: Color = Color::rgb(255, 0, 255);
@@ -89,6 +92,9 @@ fn cracks(
     };
     let (app, _screen) =
         window::open(&Settings::default().look(&Air::default()), &windowed).unwrap();
+    // There is only ever one, and whoever gets none is told what it takes.
+    let none = window::open(&Settings::default().look(&Air::default()), &windowed).err();
+    assert!(none.unwrap().to_string().contains("OpenGL 3.3"));
     app.get_manager().set_background_color(BEHIND);
     let shader = WorldShader::new().unwrap();
     let camera = Camera3D::new("camera", Vector3::default(), Vector3::default());
@@ -201,4 +207,33 @@ fn wobble_opens_no_cracks() {
     let wobbling: usize = cracks(shots(1.0), merged_wall).iter().sum();
     println!("the merged wall shows {still} pixels when still, {wobbling} when wobbling");
     assert!(wobbling > 50, "the test does not notice cracks: {wobbling}");
+}
+
+#[test]
+#[ignore = "opens windows"]
+fn whoever_has_a_broken_pack_is_told_what_to_do() {
+    let at = env::temp_dir().join(format!("backup-start-{}", Uuid::new_v4()));
+    // Nothing is in its pack.
+    fs::create_dir_all(at.join("packs/core")).unwrap();
+    let game = at.join(format!("backup{}", env::consts::EXE_SUFFIX));
+    fs::copy(env!("CARGO_BIN_EXE_backup"), &game).unwrap();
+    let says = |args: &[&str]| {
+        let mut command = Command::new(&game);
+        command.args(["--windowed", "--frames", "1"]).args(args);
+        for folder in ["DATA_HOME", "CONFIG_HOME", "STATE_HOME"] {
+            command.env(format!("XDG_{folder}"), at.join("files"));
+        }
+        for folder in ["LOCALAPPDATA", "APPDATA"] {
+            command.env(folder, at.join("files"));
+        }
+        let output = command.output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+    let said = says(&[]);
+    assert!(said.contains("Install it again"), "{said}");
+    // Whoever types that may have asked for what there is not.
+    let said = says(&["--start", "2,6,0,0"]);
+    assert!(!said.contains("Install it again"), "{said}");
+    fs::remove_dir_all(at).unwrap();
 }

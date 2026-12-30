@@ -79,6 +79,8 @@ impl Player {
                 count: false,
                 chamber: false,
                 adjust: false,
+                canted: false,
+                magnifier: false,
                 turn: 0,
                 fold: false,
                 strike: false,
@@ -92,6 +94,7 @@ impl Player {
             }
         }
         let command = &command;
+        self.goggles = command.goggles;
         self.suffer();
         self.take_posture(level, command.posture);
         let jumps = self.run(command);

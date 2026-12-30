@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Catalogue, Grid, Item, Place, Size, Slot};
 
@@ -18,17 +18,25 @@ pub enum Refusal {
     WrongSlot,
     /// There are still things in it.
     NotEmpty,
+    /// Nobody has looked through that bag yet.
+    Closed,
     /// It is not made for that.
     DoesNotFit,
     /// There is no room for what it takes the place of.
     NoRoom,
     /// No more rounds go into it.
     Full,
-    /// There are rounds of another kind in it.
+    /// There are rounds of another calibre in it.
     OtherRounds,
-    /// What it would be on is missing.
+    /// There is nothing in it.
+    Empty,
+    /// There is a round ready to fire already.
+    Chambered,
+    /// What it needs is missing, such as what it would be on.
     NothingToBeOn,
-    /// Something else is on it, which has to come off first.
+    /// Something on it cannot be together with it, and has to come off first.
+    NotTogether,
+    /// Something on it is for another calibre than it would have, and has to come off first.
     HoldsOther,
     /// It is not for the calibre that the weapon has now.
     OtherCalibre,
@@ -52,6 +60,8 @@ pub struct Stash {
     pub(super) size: Size,
     pub(super) things: BTreeMap<Id, Packed>,
     pub(super) next: Id,
+    /// The bags in front of one that nobody has looked through yet.
+    pub(super) closed: BTreeSet<Id>,
 }
 
 impl Stash {
@@ -61,6 +71,7 @@ impl Stash {
             size,
             things: BTreeMap::new(),
             next: 0,
+            closed: BTreeSet::new(),
         }
     }
 
@@ -79,6 +90,9 @@ impl Stash {
 
     /// The tiles there are in a grid.
     pub fn room(&self, grid: Grid, catalogue: &Catalogue) -> Size {
+        if let Grid::Inside(bag) = grid {
+            return self.room_inside(bag, catalogue);
+        }
         let Some(slot) = grid.given_by() else {
             return self.size;
         };
@@ -92,15 +106,12 @@ impl Stash {
         self.size.high = self.size.high.max(rows);
     }
 
-    /// The grid that has its room from what is there.
-    fn gives(place: Place) -> Option<Grid> {
-        let mut grids = Grid::CARRIED.into_iter();
-        grids.find(|grid| grid.given_by().map(Place::Worn) == Some(place))
-    }
-
     /// Put something new somewhere.
     pub fn add(&mut self, item: Item, place: Place, catalogue: &Catalogue) -> Result<Id, Refusal> {
         self.fits(&item, None, place, catalogue)?;
+        if let Place::Fitted { to, at } = place {
+            self.comes_off_for(to, at, &item, None, catalogue)?;
+        }
         let id = self.insert(item, place);
         if let Place::Fitted { to, .. } = place
             && let Err(why) = self.settle(to, catalogue)
@@ -121,7 +132,7 @@ impl Stash {
     }
 
     /// Add those of another's things that lie or are worn where `there` says, at the same
-    /// places and with everything that is on them. Returns the new number of each.
+    /// places and with everything that is on them and in them. Returns the new number of each.
     pub fn add_from(
         &mut self,
         other: &Self,
@@ -129,19 +140,37 @@ impl Stash {
         catalogue: &Catalogue,
     ) -> Result<BTreeMap<Id, Id>, Refusal> {
         let mut moved = BTreeMap::new();
-        // Worn things first: without the backpack there is no room in it. And what is on
-        // another thing last.
+        // Worn things first: without the backpack there is no room in it. The same goes for bags
+        // that lie there. And what is on another thing last.
         let order = |place| match place {
             Place::Worn(_) => 0,
+            Place::Tiles {
+                grid: Grid::Inside(_),
+                ..
+            } => 2,
             Place::Tiles { .. } => 1,
-            Place::Fitted { .. } => 2,
+            Place::Fitted { .. } => 3,
         };
-        for now in 0..3 {
+        for now in 0..4 {
             for (id, Packed { item, place }) in other.things() {
                 let place = match *place {
                     place if order(place) != now => continue,
                     Place::Fitted { to, at } => match moved.get(&to) {
                         Some(&to) => Place::Fitted { to, at },
+                        None => continue,
+                    },
+                    Place::Tiles {
+                        grid: Grid::Inside(bag),
+                        x,
+                        y,
+                        turned,
+                    } => match moved.get(&bag) {
+                        Some(&bag) => Place::Tiles {
+                            grid: Grid::Inside(bag),
+                            x,
+                            y,
+                            turned,
+                        },
                         None => continue,
                     },
                     place if there(place) => place,
@@ -166,22 +195,36 @@ impl Stash {
         Ok(moved)
     }
 
-    /// Whether something could go there, or why not.
+    /// Whether something could go there, or why not. What needs it where it is now comes off too,
+    /// and has to have room somewhere.
     pub fn check(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let own = Self::gives(packed.place).filter(|_| place != packed.place);
-        if let Some(own) = own {
-            // Taken off, a backpack would leave what is in it nowhere.
-            if self.in_grid(own).next().is_some() {
-                return Err(Refusal::NotEmpty);
-            }
-            // Its own room goes with it, so it cannot go in there.
-            if matches!(place, Place::Tiles { grid, .. } if grid == own) {
-                return Err(Refusal::Outside);
-            }
+        if self.changes_with(id, place, catalogue).is_some() {
+            return self.clone().put(id, place, catalogue);
         }
-        if place != packed.place {
-            self.fits_together(id, place, catalogue)?;
+        if place == packed.place || self.comes_off(id, place, catalogue)?.is_empty() {
+            return self.check_alone(id, place, catalogue);
+        }
+        self.clone().put(id, place, catalogue)
+    }
+
+    /// The same if nothing comes off with it.
+    fn check_alone(&self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        let packed = self.get(id).ok_or(Refusal::Unknown)?;
+        self.may_hold(id, place, catalogue)?;
+        if place != packed.place
+            && let Place::Tiles {
+                grid: Grid::Inside(bag),
+                ..
+            } = place
+            && self.is_closed(bag)
+        {
+            return Err(Refusal::Closed);
+        }
+        if let Place::Fitted { to, .. } = packed.place
+            && place != packed.place
+        {
+            self.suits_without(id, to, catalogue)?;
         }
         self.fits(&packed.item, Some(id), place, catalogue)?;
         let makes_longer = catalogue.kind(&packed.item).is_some_and(|k| k.longer > 0);
@@ -196,9 +239,32 @@ impl Stash {
         Ok(())
     }
 
-    /// Move something there. If it is refused, it stays where it was.
+    /// Move something there, and what needs it to wherever there is room. What is in a bag stays in
+    /// it, and one that is put on changes with the one that is worn. If it is refused, everything
+    /// stays where it was.
     pub fn put(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
-        self.check(id, place, catalogue)?;
+        let before = self.get(id).ok_or(Refusal::Unknown)?.place;
+        if let Some(other) = self.changes_with(id, place, catalogue) {
+            return self.change_bags(id, other, catalogue);
+        }
+        let off = match place == before {
+            true => Vec::new(),
+            false => self.comes_off(id, place, catalogue)?,
+        };
+        if off.is_empty() && !self.lets_out(id, before, place, catalogue) {
+            return self.put_alone(id, place, catalogue);
+        }
+        let mut after = self.clone();
+        let off = after.lift(&off, catalogue)?;
+        after.put_alone(id, place, catalogue)?;
+        after.set_down(off, place, catalogue)?;
+        after.let_out(catalogue)?;
+        *self = after;
+        Ok(())
+    }
+
+    fn put_alone(&mut self, id: Id, place: Place, catalogue: &Catalogue) -> Result<(), Refusal> {
+        self.check_alone(id, place, catalogue)?;
         let packed = self.things.get_mut(&id).ok_or(Refusal::Unknown)?;
         let before = std::mem::replace(&mut packed.place, place);
         if before != place
@@ -209,6 +275,7 @@ impl Stash {
             }
             return Err(why);
         }
+        self.keep_in(id, before);
         if let Place::Fitted { to, .. } = place {
             // There is room for it, as was asked before.
             self.settle(to, catalogue)?;
@@ -227,26 +294,32 @@ impl Stash {
         Ok(())
     }
 
-    /// Get rid of it for good, with everything that is on it. What gives room has to be empty.
+    /// Get rid of it for good, with everything that is on it and in it. What needs it on a gun
+    /// is not lost, but comes off.
     pub fn throw_away(&mut self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
         let packed = self.get(id).ok_or(Refusal::Unknown)?;
-        let own = Self::gives(packed.place);
-        if own.is_some_and(|own| self.in_grid(own).next().is_some()) {
-            return Err(Refusal::NotEmpty);
-        }
-        self.keeps_together(id, catalogue)?;
         let place = packed.place;
-        self.without_stock(id, place, catalogue)?;
-        self.remove(id);
+        let mut after = self.clone();
+        let off = after.lift(&self.comes_off_with(id, catalogue), catalogue)?;
+        if let Place::Fitted { to, .. } = place {
+            after.suits_without(id, to, catalogue)?;
+        }
+        after.without_stock(id, place, catalogue)?;
+        after.remove(id);
+        after.set_down(off, place, catalogue)?;
+        after.let_out(catalogue)?;
+        *self = after;
         Ok(())
     }
 
-    /// Take it out with everything that is on it.
+    /// Take it out with everything that is on it and in it.
     fn remove(&mut self, id: Id) {
-        let on: Vec<Id> = self.fitted(id).map(|(_, on, _)| on).collect();
+        let on = self.fitted(id).map(|(_, on, _)| on);
+        let on: Vec<Id> = on.chain(self.held_in(id).map(|(held, _)| held)).collect();
         for on in on {
             self.remove(on);
         }
+        self.closed.remove(&id);
         self.things.remove(&id);
     }
 
@@ -295,10 +368,10 @@ impl Stash {
             let host = self.get(to).filter(|_| Some(to) != itself);
             let host = catalogue.kind(&host.ok_or(Refusal::Unknown)?.item);
             let mount = host.and_then(|kind| kind.mounts.get(usize::from(at)));
-            if !mount.is_some_and(|mount| mount.takes.contains(&item.kind)) {
+            if !mount.is_some_and(|mount| mount.takes(&item.kind)) {
                 return Err(Refusal::DoesNotFit);
             }
-            self.suits_with(item, itself, place, catalogue)?;
+            self.suits_with(item, itself, place, &[], catalogue)?;
         }
         let size = self.size_as(item, itself, catalogue);
         let area = Area::of(size.ok_or(Refusal::Unknown)?, place);
@@ -382,21 +455,19 @@ pub(super) mod tests {
             worn,
             holds,
             fed_by: fed_by.into_iter().map(Into::into).collect(),
+            shells: 0,
             calibre: None,
             suits: Vec::new(),
             mounts: Vec::new(),
         };
         let taking = |sights: &[&str]| Kind {
-            mounts: vec![Mount {
-                name: "sight".into(),
-                takes: sights.iter().map(|&kind| kind.into()).collect(),
-                is_needed: false,
-                on: None,
-                only_on: Vec::new(),
-            }],
+            mounts: vec![Mount::new(
+                "sight",
+                sights.iter().map(|&kind| kind.into()).collect(),
+            )],
             ..kind(Size::new(4, 2), Some(Worn::Weapon), None, Some("magazine"))
         };
-        let magazine = |id: &str, of: &str| {
+        let magazine = |id: &str, of: &str| -> (String, Kind) {
             let rounds = Rounds::Magazine {
                 holds: 5,
                 of: of.into(),
@@ -410,7 +481,7 @@ pub(super) mod tests {
             };
             (id.into(), kind)
         };
-        let loose = |id: &str| {
+        let loose = |id: &str| -> (String, Kind) {
             let kind = Kind {
                 rounds: Some(Rounds::Loose { most: 8 }),
                 price: 80,
@@ -424,13 +495,10 @@ pub(super) mod tests {
             (
                 "fed gun".into(),
                 Kind {
-                    mounts: vec![Mount {
-                        name: "magazine".into(),
-                        takes: vec!["magazine".into(), "magazine of slugs".into()],
-                        is_needed: false,
-                        on: None,
-                        only_on: Vec::new(),
-                    }],
+                    mounts: vec![Mount::new(
+                        "magazine",
+                        vec!["magazine".into(), "magazine of slugs".into()],
+                    )],
                     ..taking(&[])
                 },
             ),
@@ -438,8 +506,33 @@ pub(super) mod tests {
             ("irons".into(), kind(Size::new(2, 1), None, None, None)),
             magazine("magazine", "ball"),
             magazine("magazine of slugs", "slug"),
+            magazine("magazine of tracers", "tracer"),
+            // It holds four, and two more with a longer tube.
+            (
+                "shotgun".into(),
+                Kind {
+                    mounts: vec![Mount::new("tube", vec!["long tube".into()])],
+                    shells: 4,
+                    fed_by: vec!["ball".into(), "slug".into()],
+                    ..taking(&[])
+                },
+            ),
+            (
+                "long tube".into(),
+                Kind {
+                    shells: 2,
+                    ..kind(Size::new(1, 1), None, None, None)
+                },
+            ),
             loose("ball"),
             loose("slug"),
+            (
+                "tracer".into(),
+                Kind {
+                    price: 160,
+                    ..loose("tracer").1
+                },
+            ),
             (
                 "bag".into(),
                 kind(
@@ -466,6 +559,7 @@ pub(super) mod tests {
             worn: None,
             holds: None,
             fed_by: Vec::new(),
+            shells: 0,
             calibre: None,
             suits: Vec::new(),
             mounts,
@@ -486,13 +580,7 @@ pub(super) mod tests {
 
     /// The catalogue with a vest that has two pockets and a place for a plate, and the plate.
     fn with_vest() -> Catalogue {
-        let takes = |kind: &str| Mount {
-            name: "front".into(),
-            takes: vec![kind.into()],
-            is_needed: false,
-            on: None,
-            only_on: Vec::new(),
-        };
+        let takes = |kind: &str| Mount::new("front", vec![kind.into()]);
         let vest = Kind {
             worn: Some(Worn::Vest),
             holds: Some(Size::new(2, 1)),
@@ -522,9 +610,13 @@ pub(super) mod tests {
         let pocket = tiles(Grid::Vest, 0, 0, false);
         assert_eq!(stash.get(ball).unwrap().place, pocket);
         assert_eq!(stash.carried().count(), 2);
-        // It stays on, as long as there is something in it.
-        assert_eq!(stash.put(vest, at(2, 0), &all), Err(Refusal::NotEmpty));
-        assert_eq!(stash.throw_away(vest, &all), Err(Refusal::NotEmpty));
+        // Taken off, it keeps what is in it.
+        stash.put(vest, at(2, 0), &all).unwrap();
+        let inside = tiles(Grid::Inside(vest), 0, 0, false);
+        assert_eq!(stash.get(ball).unwrap().place, inside);
+        assert_eq!(stash.carried().count(), 0);
+        stash.put(vest, Place::Worn(Slot::Vest), &all).unwrap();
+        assert_eq!(stash.get(ball).unwrap().place, pocket);
         stash.quick_move(ball, &all).unwrap();
         assert_eq!(stash.put(vest, pocket, &all), Err(Refusal::Outside));
         stash.put(vest, at(2, 0), &all).unwrap();
@@ -609,8 +701,7 @@ pub(super) mod tests {
         let worn = Place::Worn(Slot::Backpack);
         stash.put(bag, worn, &all).unwrap();
         assert_eq!(stash.put(magazine, inside, &all), Ok(()));
-        assert_eq!(stash.put(bag, at(0, 0), &all), Err(Refusal::NotEmpty));
-        // Nor can it go into itself.
+        // It cannot go into itself.
         let itself = tiles(Grid::Backpack, 0, 0, false);
         assert_eq!(stash.put(bag, itself, &all), Err(Refusal::NotEmpty));
         assert_eq!(stash.put(bag, worn, &all), Ok(()));
@@ -663,7 +754,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn what_is_thrown_away_is_gone_and_a_full_backpack_stays() {
+    fn what_is_thrown_away_is_gone_with_all_that_is_in_it() {
         let all = catalogue();
         let mut stash = Stash::new(Size::new(8, 8));
         let bag = stash.add(item("bag"), at(0, 0), &all).unwrap();
@@ -671,10 +762,12 @@ pub(super) mod tests {
         stash.put(bag, Place::Worn(Slot::Backpack), &all).unwrap();
         let inside = tiles(Grid::Backpack, 0, 0, false);
         stash.put(magazine, inside, &all).unwrap();
-        assert_eq!(stash.throw_away(bag, &all), Err(Refusal::NotEmpty));
         assert_eq!(stash.throw_away(magazine, &all), Ok(()));
         assert_eq!(stash.throw_away(magazine, &all), Err(Refusal::Unknown));
+        let magazine = stash.add(item("magazine"), inside, &all).unwrap();
+        stash.put(bag, at(0, 0), &all).unwrap();
         assert_eq!(stash.throw_away(bag, &all), Ok(()));
+        assert_eq!(stash.get(magazine), None);
         assert_eq!(stash.things().count(), 0);
     }
 }

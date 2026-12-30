@@ -10,6 +10,8 @@ use crate::config::settings::Settings;
 const PLAIN: Color = Color::rgb(208, 214, 188);
 const CHOSEN: Color = Color::rgb(255, 176, 72);
 const DIM: Color = Color::rgb(168, 184, 152);
+/// Of a setting that changes nothing now.
+const IDLE: Color = Color::rgb(100, 108, 92);
 const SHADOW: Color = Color::rgb(4, 6, 5);
 /// The part of a slider that is not filled.
 const GROOVE: Color = Color::rgb(52, 60, 48);
@@ -187,13 +189,23 @@ impl Writing {
         for (i, row) in page.rows.iter().enumerate() {
             let y = pages.row_top(i) + (LINE - SMALL) / 2.0;
             let chosen = i == pages.selected();
-            let color = if chosen { CHOSEN } else { PLAIN };
+            let shut = pages.why_shut(i);
+            let color = match row {
+                _ if shut.is_some() => DIM,
+                _ if chosen => CHOSEN,
+                Row::Adjust(setting) if setting.is_idle(settings) => IDLE,
+                _ => PLAIN,
+            };
             // Those in the region have a frame.
             let left = pages.row_left(i);
             if chosen && pages.dot(i).is_none() {
                 self.write(">", left - 10.0, y, SMALL, color);
             }
             self.write(row.label(), left, y, SMALL, color);
+            if let Some(why) = shut {
+                let x = left + row.label().len() as f32 * 6.5 + 12.0;
+                self.write(why, x, y, SMALL, DIM);
+            }
             if let Row::Slide(setting) = row {
                 let share = setting.share(settings).unwrap_or_default();
                 self.slider(y, share, color);

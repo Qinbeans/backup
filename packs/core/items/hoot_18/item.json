@@ -1,0 +1,9 @@
+{
+  "id": "hoot_18",
+  "name": "Hoot 18 goggles",
+  "description": "Four tubes beside each other. One sees who comes from the side.",
+  "price": 11500,
+  "tags": ["clothes"],
+  "model": "hoot_18.vox",
+  "night": {"phosphor": [186, 236, 255], "tubes": 4}
+}

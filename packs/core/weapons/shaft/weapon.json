@@ -1,0 +1,19 @@
+{
+  "_": "It begins on automatic, as its lever goes past that first.",
+  "extends": "core:quiet_base",
+  "id": "shaft",
+  "name": "Shaft",
+  "description": "Half of it is silencer, and that stays on. Empty in a second and a half.",
+  "price": 2400,
+  "model": "shaft.rig.json",
+  "magazines": ["core:shaft_magazine", "core:threadcutter_magazine", "core:shaft_30_round_magazine"],
+  "selector": ["safe", "auto", "semi"],
+  "recoil": {"up": 1.3, "side": 0.45, "recover_ms": 130, "jump": 5.0, "push": 0.022},
+  "spread": {"hip": 2.4, "aimed": 0.2},
+  "handling": {"held": [0.121, -0.176, -0.36], "eye": 0.33, "raise_ms": 275, "draw_ms": 630, "stow_ms": 450},
+  "places": {
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],"stock": ["core:shaft_stock"]},
+  "comes_with": {"handguard": "core:quiet_handguard", "stock": "core:shaft_stock"},
+  "without": {"stock": {"recoil": 1.8, "aimed": 2.0, "raise_ms": 0.85, "draw_ms": 0.85}}
+}

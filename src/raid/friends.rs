@@ -27,6 +27,7 @@ struct Made {
     /// With what is on it beside what it comes with.
     guns: [(&'static str, &'static [(&'static str, &'static str)]); 2],
     helmet: &'static str,
+    goggles: Option<&'static str>,
     vest: &'static str,
     /// What is in the backpack.
     magazines: [&'static str; 2],
@@ -38,23 +39,30 @@ const MADE: [Made; MOST_PLAYERS - 1] = [
         guns: [
             (
                 "smg9",
-                &[("left", "shurfire_torch"), ("right", "lazer_box")],
+                &[
+                    ("left", "shurfire_torch"),
+                    ("right", "lazer_box"),
+                    ("canted", "side_eye"),
+                ],
             ),
             PISTOL,
         ],
         helmet: "combat_helmet",
+        goggles: Some("hoot_31"),
         vest: "plate_carrier",
         magazines: ["smg9_magazine", "g9_magazine"],
     },
     Made {
         guns: [("bernard", &[]), PISTOL],
         helmet: "hard_hat",
+        goggles: None,
         vest: "small_vest",
         magazines: ["g9_magazine", "00_buck"],
     },
     Made {
         guns: [("mk16", &[]), PISTOL],
         helmet: "helmet",
+        goggles: None,
         vest: "soft_vest",
         magazines: ["stanag_magazine", "g9_magazine"],
     },
@@ -112,9 +120,7 @@ impl Made {
             let item = catalogue.new_item(&gun);
             let id = stash.add(item, Place::Worn(slot), catalogue);
             let id = id.map_err(|why| anyhow!("nobody can wear {gun}: {why:?}"))?;
-            for (place, part) in placeholders::comes_with(&gun)? {
-                placeholders::fit(stash, id, &place, part, catalogue)?;
-            }
+            placeholders::fit_usual(stash, id, catalogue)?;
             for (place, part) in more {
                 placeholders::fit(stash, id, place, &kind(part), catalogue)?;
             }
@@ -126,7 +132,10 @@ impl Made {
         ] {
             let item = catalogue.new_item(&kind(thing));
             let id = stash.add(item, Place::Worn(slot), catalogue);
-            id.map_err(|why| anyhow!("nobody can wear {thing}: {why:?}"))?;
+            let id = id.map_err(|why| anyhow!("nobody can wear {thing}: {why:?}"))?;
+            if let Some(goggles) = self.goggles.filter(|_| slot == Slot::Helmet) {
+                placeholders::fit(stash, id, "goggles", &kind(goggles), catalogue)?;
+            }
         }
         let magazines = std::iter::repeat_n(self.magazines, MAGAZINES).flatten();
         for thing in std::iter::repeat_n("bandage", BANDAGES).chain(magazines) {

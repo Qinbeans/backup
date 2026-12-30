@@ -1,0 +1,9 @@
+{
+  "id": "aimless_rail",
+  "name": "Aimless rail",
+  "description": "Light and tall. You can still look under it.",
+  "price": 90,
+  "tags": ["attachment"],
+  "model": "aimless_rail.vox",
+  "changes": {"raise_ms": 0.99, "aimed": 1.03}
+}

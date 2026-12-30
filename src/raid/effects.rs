@@ -86,6 +86,8 @@ impl Effects {
                 | Stage::Count
                 | Stage::Chamber
                 | Stage::Adjust
+                | Stage::Cant
+                | Stage::Swing
                 | Stage::Fold
                 | Stage::Strike => {}
             },
@@ -175,12 +177,16 @@ impl Effects {
             | Event::Crossfire { .. }
             | Event::Hurt { .. }
             | Event::Hobbled { .. }
+            | Event::Fell { .. }
             | Event::Escaped
             | Event::Swung
             | Event::Footstep { .. }
             | Event::Jumped
             | Event::Bumped { .. }
+            | Event::Lobbed { .. }
+            | Event::Burst { .. }
             | Event::Struck { .. }
+            | Event::Traced { .. }
             | Event::Ejected => {}
         }
     }

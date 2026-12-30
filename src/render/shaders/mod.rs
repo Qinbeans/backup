@@ -1,6 +1,7 @@
 //! The PS1 look: wobble, swim, fog, and 15-bit colour.
 
 mod close;
+mod clouds;
 mod picture;
 mod screen;
 
@@ -9,8 +10,12 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Manager, Shader};
 
 pub use close::CloseShader;
+pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
+
+use super::vision::{Told, Vision, whole};
+use crate::storage::file::Advice;
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,6 +30,12 @@ pub struct Look {
     /// Mist that lies low: up to which height, over how many metres it fades there, and how much
     /// of what is far away it hides, from 0, none.
     pub mist: [f32; 3],
+    /// What comes from everywhere on a level: outdoors, and where no daylight gets to.
+    pub light: [f32; 3],
+    pub inside: [f32; 3],
+    /// What comes from the sun or the moon, and how much of its way over the sky is done, from 0 to 1.
+    pub shines: [f32; 3],
+    pub way: f32,
 }
 
 /// Draws everything 3D. One program for all of it, so its uniforms are set once a frame.
@@ -36,6 +47,10 @@ pub struct WorldShader {
     fog_color: i32,
     fog_range: i32,
     mist: i32,
+    around: i32,
+    inside: i32,
+    shines: i32,
+    way: i32,
     time: i32,
     flash: i32,
     glow_at: i32,
@@ -49,16 +64,20 @@ pub struct WorldShader {
     other_ahead: i32,
     other_color: i32,
     other_reach: i32,
+    told: Told,
+    clouds: Clouds,
 }
 
 impl WorldShader {
     /// Needs a window, as everything on the graphics card does.
     pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(
-            Some(include_str!("world.vert")),
-            Some(include_str!("world.frag")),
-        )
-        .context("the world shader did not compile")?;
+        let fragment = with_clouds(&whole(include_str!("world.frag")));
+        let shader =
+            beam::load_shader_from_memory(Some(include_str!("world.vert")), Some(&fragment))
+                .context("the world shader did not compile")
+                .context(Advice(
+                    "The graphics driver cannot draw the game. A newer one may help",
+                ))?;
         Ok(Self {
             screen: shader.get_location("screen"),
             wobble: shader.get_location("wobble"),
@@ -66,6 +85,10 @@ impl WorldShader {
             fog_color: shader.get_location("fogColor"),
             fog_range: shader.get_location("fogRange"),
             mist: shader.get_location("mist"),
+            around: shader.get_location("around"),
+            inside: shader.get_location("inside"),
+            shines: shader.get_location("shines"),
+            way: shader.get_location("way"),
             time: shader.get_location("time"),
             flash: shader.get_location("flash"),
             glow_at: shader.get_location("glowAt"),
@@ -79,13 +102,25 @@ impl WorldShader {
             other_ahead: shader.get_location("otherAhead"),
             other_color: shader.get_location("otherColor"),
             other_reach: shader.get_location("otherReach"),
+            told: Told::of(&shader),
+            clouds: Clouds::of(&shader),
             shader,
         })
+    }
+
+    /// Have clouds lie there, as they are seen from a place. They stay so, and none is none.
+    pub fn clouds(&self, clouds: Option<CloudsAt>, from: Vec3) {
+        self.clouds.set(&self.shader, clouds, from);
     }
 
     /// Light everything up from the muzzle, from 0, not at all, to 1. It stays so.
     pub fn flash(&self, strength: f32) {
         self.shader.set_float(self.flash, strength);
+    }
+
+    /// Draw everything as it is seen through this from now on. `time` is in seconds.
+    pub fn see(&self, vision: &Vision, time: f32) {
+        self.told.tell(&self.shader, vision, time);
     }
 
     /// Let water flow on until so many seconds have passed.
@@ -126,6 +161,11 @@ impl WorldShader {
         self.shader.set_float(self.other_reach, reach);
     }
 
+    /// How large the picture is that comes next. Corners snap to its pixels.
+    pub fn picture(&self, wide: f32, high: f32) {
+        self.shader.set_vec2(self.screen, wide, high);
+    }
+
     /// Set it up for the coming frame. The window may have changed shape since the last.
     pub fn apply(&self, look: &Look, manager: &Manager) {
         let (width, height) = (manager.get_screen_width(), manager.get_screen_height());
@@ -138,5 +178,13 @@ impl WorldShader {
         shader.set_vec2(self.fog_range, look.fog_range[0], look.fog_range[1]);
         let [up_to, fades, hides] = look.mist;
         shader.set_vec3(self.mist, up_to, fades, hides);
+        for (place, [r, g, b]) in [
+            (self.around, look.light),
+            (self.inside, look.inside),
+            (self.shines, look.shines),
+        ] {
+            shader.set_vec3(place, r, g, b);
+        }
+        shader.set_float(self.way, look.way);
     }
 }

@@ -1,5 +1,5 @@
 {
-  "_": "A boss. See bandit_a.json, crawler.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
+  "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
   "id": "gunner_b",
   "name": "Gunner",
   "experience": 400,
@@ -16,6 +16,8 @@
     {"item": "core:300_blk_copper", "loot": 70, "count": [15, 30]},
     {"item": "core:6_8_spicy_hybrid", "loot": 35, "count": [6, 14]},
     {"item": "core:mk7", "loot": 5},
+    {"item": "core:saba_drum_magazine_slug", "loot": 8},
+    {"item": "core:mk7_drum_magazine", "loot": 8},
     {"item": "core:9mm_armour_piercing", "loot": 80, "count": [20, 40]},
     {"item": "core:eyeotek_holo", "loot": 25},
     {"item": "core:silentco_hider", "loot": 20}

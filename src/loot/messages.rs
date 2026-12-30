@@ -4,6 +4,8 @@
 //! Whoever plays sees at once what they do: it is done to what they see, and asked for. What there
 //! really is comes back whenever it is not the same.
 
+use std::collections::BTreeSet;
+
 use backup_sim::stash::{Id, Size, Stash};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
@@ -80,27 +82,45 @@ pub struct Laid {
     things: Vec<There>,
     /// The number of the next thing that is new.
     next: Id,
-    /// What has not been found yet.
+    /// What has not been found yet. Nothing is said of what that is in a bag that nobody has looked
+    /// through, nor that there is anything.
     pub unknown: Vec<Id>,
+    /// Those bags, whether anything is in them or not.
+    closed: Vec<Id>,
 }
 
 impl Laid {
-    pub(super) fn new(done: u32, (at, title): (Where, &str), all: &Stash, room: Size) -> Self {
+    pub(super) fn new(
+        done: u32,
+        (at, title): (Where, &str),
+        all: &Stash,
+        room: Size,
+        (unknown, coming): (&BTreeSet<Id>, Option<Id>),
+    ) -> Self {
+        // One that is just being found is told, as it is found right after.
+        let is_told = |id: Id| {
+            let under = all.under(id).map_or(id, |(under, _)| under);
+            !unknown.contains(&under) || coming == Some(under) || all.closed_around(id).is_none()
+        };
+        let things = all.things().filter(|(id, _)| is_told(*id));
         Self {
             done,
             at,
             title: title.into(),
             size: (room.wide, room.high),
-            things: all.things().map(|(id, p)| There::new(id, p)).collect(),
+            things: things.map(|(id, p)| There::new(id, p)).collect(),
             next: all.next(),
-            unknown: Vec::new(),
+            unknown: unknown.iter().copied().filter(|id| is_told(*id)).collect(),
+            closed: all.closed().collect(),
         }
     }
 
     pub fn stash(&self) -> Stash {
         let (wide, high) = self.size;
         let things = self.things.iter().map(There::packed);
-        Stash::restored(Size::new(wide, high), things, self.next)
+        let mut stash = Stash::restored(Size::new(wide, high), things, self.next);
+        self.closed.iter().for_each(|bag| stash.close(*bag));
+        stash
     }
 }
 

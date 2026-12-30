@@ -2,6 +2,7 @@
   "id": "giselle_handguard",
   "name": "Giselle handguard",
   "description": "Long and stiff, and it does not touch the barrel. Pins keep it from turning.",
+  "not_with": ["core:faxxon_stub"],
   "price": 360,
   "tags": ["attachment"],
   "part_of": {"gun": "core:giselle", "piece": "handguard"},

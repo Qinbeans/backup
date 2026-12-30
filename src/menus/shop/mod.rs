@@ -1,8 +1,9 @@
 //! Dealing with a trader: what is on the list to buy or to sell, what happens when one of it
 //! is chosen, and what is said then. Nothing here draws or plays anything.
 
-use backup_sim::stash::{Denied, Id, Place, Slot};
+use backup_sim::stash::{Id, Place, Slot};
 
+mod market;
 mod offers;
 mod types;
 
@@ -10,9 +11,13 @@ use super::fits;
 use super::input::Input;
 use super::screens::Screen;
 use crate::content::placeholders::looks;
-use crate::content::traders::{self, MONEY, Trader};
+use crate::content::traders::{self, Trader};
 use crate::logging::events;
+use crate::online::things::At;
 use crate::storage::stash::Locker;
+use crate::trade::{self, Deal};
+pub use market::NOBODY;
+use market::Stall;
 pub use offers::{Offer, short};
 use types::Type;
 
@@ -67,8 +72,12 @@ pub struct Counter {
     /// The row onto which something else came because all of what was sold there is gone. It is not
     /// sold by whoever goes on choosing.
     slid: Option<usize>,
+    /// What was done last, until somebody asks.
+    dealt: Option<Deal>,
     /// What each trader has for the player's guns, once that has been counted.
     help: Vec<(usize, Vec<String>)>,
+    /// The market of the players.
+    stall: Stall,
 }
 
 /// The trader of a list, and whether it is what is bought from them.
@@ -103,7 +112,7 @@ impl Counter {
         if self.screen == Some(screen) {
             return false;
         }
-        if let Some(before) = self.screen.filter(|&before| dealing(before).is_some()) {
+        if let Some(before) = self.screen.filter(|before| before.is_list()) {
             self.left.retain(|(list, _)| *list != before);
             self.left.push((before, self.type_));
         }
@@ -123,12 +132,37 @@ impl Counter {
         (self.asked, self.slid) = (None, None);
     }
 
+    /// What was bought or sold since the last time.
+    pub fn dealt(&mut self) -> Option<Deal> {
+        self.dealt.take()
+    }
+
+    /// Nothing can be dealt with now, and this is why.
+    pub fn refuse(&mut self, why: &str) -> Heard {
+        self.quiet();
+        self.said = why.to_uppercase();
+        Heard::Refusal
+    }
+
+    /// What is owned is not what it was: everything is listed anew.
+    pub fn list_anew(&mut self, locker: &Locker) {
+        self.help.clear();
+        self.quiet();
+        if let Some(screen) = self.screen {
+            self.list(screen, locker);
+        }
+    }
+
     /// Everything that is on this list now.
     fn list(&mut self, screen: Screen, locker: &Locker) {
+        self.stall.typed_enough();
         self.all = match dealing(screen) {
             Some((trader, true)) => offers::buying(trader, locker),
             Some((trader, false)) => offers::selling(trader, locker),
-            None => Vec::new(),
+            None => match screen {
+                Screen::Market(trade) => self.stall.offers(trade, locker),
+                _ => Vec::new(),
+            },
         };
         self.guns.clear();
         if matches!(screen, Screen::Buy(_)) {
@@ -183,7 +217,7 @@ impl Counter {
     /// Go to the type that a key asks for or that was clicked, or to what goes on a gun. Returns
     /// the row to choose if the list is another now.
     pub fn turn(&mut self, input: &Input, clicked: Option<usize>) -> Option<usize> {
-        self.screen.filter(|&screen| dealing(screen).is_some())?;
+        self.screen.filter(|screen| screen.is_list())?;
         if input.own && self.has_guns() {
             return Some(self.turn_to_gun());
         }
@@ -234,6 +268,7 @@ impl Counter {
         let screen = self.screen.filter(|_| self.offers.is_empty())?;
         Some(match screen {
             Screen::Buy(_) => "WIP: NOTHING FOR SALE YET",
+            Screen::Market(trade) if self.type_.is_none() => self.stall.nothing(trade),
             _ if self.type_.is_some() => "NOTHING LEFT OF THAT",
             _ => "NOTHING HERE THAT I TAKE",
         })
@@ -243,6 +278,7 @@ impl Counter {
     pub fn at(&mut self, row: usize) {
         if self.at != row {
             self.at = row;
+            self.stall.typed_enough();
             self.quiet();
         }
     }
@@ -266,6 +302,9 @@ impl Counter {
     /// Buy or sell what is on a row, or sell all that is the same.
     pub fn choose(&mut self, row: usize, all: bool, locker: &mut Locker) -> Option<Heard> {
         let screen = self.screen?;
+        if let Screen::Market(trade) = screen {
+            return self.bid(trade, row, locker);
+        }
         let (trader, buys) = dealing(screen)?;
         let offer = self.offers.get(row)?.clone();
         let all = all && !buys && offer.many > 1;
@@ -284,18 +323,36 @@ impl Counter {
         self.asked = None;
         let mut sold = 0;
         let done = match offer.id {
-            None => locker.buy(&offer.kind, trader.asks),
+            None => {
+                let deal = Deal::Buy {
+                    trader: trader.id.into(),
+                    kind: offer.kind.clone(),
+                    price: offer.price,
+                };
+                let done = trade::buy(locker, trader.id, &offer.kind, offer.price);
+                done.map(|()| (offer.price, deal))
+            }
             Some(id) => {
                 let ids = match all {
                     true => offers::alike(id, locker),
                     false => vec![id],
                 };
                 sold = ids.len();
-                locker.sell(&ids, trader.pays)
+                let places = ids
+                    .iter()
+                    .filter_map(|id| At::of(locker.stash.get(*id)?.place));
+                let price = offer.price.saturating_mul(sold as u32);
+                let deal = Deal::Sell {
+                    trader: trader.id.into(),
+                    at: places.collect(),
+                    price,
+                };
+                trade::sell(locker, trader.id, &ids, price).map(|()| (price, deal))
             }
         };
         let heard = match done {
-            Ok(price) => {
+            Ok((price, deal)) => {
+                self.dealt = Some(deal);
                 let kind = offer.kind.as_str();
                 let money = locker.money;
                 if buys {
@@ -311,11 +368,7 @@ impl Counter {
                 Heard::Deal
             }
             Err(why) => {
-                self.said = match why {
-                    Denied::NotEnough => format!("NOT ENOUGH {MONEY}"),
-                    Denied::NoRoom => "NO ROOM IN THE STASH".into(),
-                    Denied::Unknown => "NOT FOR SALE".into(),
-                };
+                self.said = why.says();
                 Heard::Refusal
             }
         };

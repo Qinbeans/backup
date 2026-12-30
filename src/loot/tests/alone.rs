@@ -97,9 +97,12 @@ fn a_new_barrel_gives_back_the_round_that_does_not_fit_it() {
     // The magazine has to go first, as it would not fit either.
     let stash = &world.store.pack(0).unwrap().stash;
     let (magazine, _) = stash.magazine_in(gun, &world.catalogue).unwrap();
+    // So does what is on the muzzle, which is too narrow.
+    let hider = world.has(0, "silentco_hider");
     let asks = [
         Ask::Open(None),
         done(Deed::Across(magazine)),
+        done(Deed::Across(hider)),
         done(new),
         Ask::Close,
     ];
@@ -115,6 +118,9 @@ fn with_a_long_tube() -> World {
     let gun = pack.worn(WEAPONS[0]).unwrap();
     let (stash, tube) = (&mut pack.stash, kind("tony_tube"));
     placeholders::fit(stash, gun, "tube", &tube, &pack.catalogue).unwrap();
+    let item = &stash.get(gun).unwrap().item;
+    let full = pack.catalogue.filled(item, vec![(kind("00_buck"), 8)]);
+    stash.set_loaded(gun, full.unwrap());
     World::new(vec![pack, super::pack("g9", &[])])
 }
 
@@ -252,4 +258,210 @@ fn what_is_done_by_hand_with_the_magazine_in_a_gun_counts_at_once() {
     world.ask(0, [Ask::Open(None), done(back)]);
     assert_eq!(world.weapon(0, 0), Some(full));
     assert_eq!(world.rounds(), rounds);
+}
+
+/// A larger one that comes out needs other tiles than the one that went in had. It is never two, and
+/// comes home even if there is no room for it.
+#[test]
+fn a_drum_that_comes_out_for_a_small_magazine_is_not_lost() {
+    for is_full in [false, true] {
+        let mut mine = pack("g9", &["g9_magazine"]);
+        let gun = mine.worn(WEAPONS[0]).unwrap();
+        let Locker {
+            stash, catalogue, ..
+        } = &mut mine;
+        let drum = Item {
+            count: 9,
+            ..catalogue.new_item(&kind("g9_drum_magazine"))
+        };
+        stash.set_magazine(gun, Some(drum), catalogue);
+        while is_full
+            && let one = catalogue.new_item(&kind("bandage"))
+            && stash.add_along(&one, catalogue).is_ok()
+        {}
+        let mut world = World::new(vec![mine, pack("g9", &[])]);
+        world.wait(120);
+        let (rounds, before) = (world.rounds(), world.whole());
+        let reload = Command {
+            reload: true,
+            ..ahead()
+        };
+        world.does(reload, 3);
+        world.wait(400);
+        world.ask(0, [Ask::Open(None), Ask::Close]);
+        assert_eq!(loaded(&world, 0).magazine.unwrap().holds, 15);
+        let missing = world.whole().beyond(&before);
+        let drum = missing.get("core:g9_drum_magazine").copied();
+        assert_eq!(drum, is_full.then_some(-1), "{missing:?}");
+        if !is_full {
+            assert_eq!(world.rounds(), rounds);
+        }
+        world.raid.put_player(0, stands(0));
+        let carrier = world.store.take_home(0, &world.raid);
+        let home = carrier.stash.things();
+        let home: Vec<_> = home.map(|(_, p)| p.item.kind.clone()).collect();
+        for name in ["g9_drum_magazine", "g9_magazine"] {
+            let many = home.iter().filter(|own| **own == kind(name)).count();
+            assert_eq!(many, 1, "{is_full}: {name} in {home:?}");
+        }
+    }
+}
+
+/// With the gun in the hands, which has to know at once what is in it.
+#[test]
+fn a_tube_and_a_chamber_are_emptied_and_filled_by_hand() {
+    let mut world = World::new(vec![pack("bernard", &["slug"]), pack("g9", &[])]);
+    world.wait(60);
+    let gun = world.has(0, "bernard");
+    let before = world.whole();
+    let inside = |world: &World| {
+        let loaded = loaded(world, 0);
+        (loaded.magazine.unwrap().rounds, loaded.ready())
+    };
+    let (full, ready) = inside(&world);
+    assert!(full > 2 && ready.is_some());
+    let shells = loose(&world, "00_buck");
+
+    world.ask(0, [Ask::Open(None), done(Deed::Clear(gun))]);
+    assert_eq!(inside(&world), (full, None));
+    assert_eq!(loose(&world, "00_buck"), shells + 1);
+    // It is empty because somebody wanted that, and the tube does not fill it again.
+    world.ask(0, [Ask::Close]);
+    world.wait(120);
+    assert_eq!(inside(&world), (full, None));
+    assert_eq!(world.whole(), before);
+
+    let most = u16::MAX;
+    let slug = |gun| Deed::Chamber {
+        kind: kind("slug"),
+        gun,
+    };
+    let asks = [
+        Ask::Open(None),
+        done(Deed::Unload { id: gun, most }),
+        done(slug(gun)),
+        // There is one in it already.
+        done(slug(gun)),
+        Ask::Close,
+    ];
+    let slugs = loose(&world, "slug");
+    world.ask(0, asks);
+    let (none, ready) = inside(&world);
+    assert_eq!(none, 0);
+    assert_eq!(ready, Some(placeholders::round(&kind("slug")).unwrap()));
+    assert_eq!(loose(&world, "slug"), slugs - 1);
+    assert_eq!(world.whole(), before);
+
+    let load = |name: &str, most| {
+        done(Deed::Load {
+            kind: kind(name),
+            to: gun,
+            most,
+        })
+    };
+    world.ask(
+        0,
+        [
+            Ask::Open(None),
+            load("00_buck", 2),
+            load("slug", 1),
+            Ask::Close,
+        ],
+    );
+    let magazine = loaded(&world, 0).magazine.unwrap();
+    assert_eq!(magazine.rounds, 3);
+    assert_eq!(magazine.top(), ready, "the last in is the first out");
+    assert_eq!(world.whole(), before);
+}
+
+/// A full magazine and one more.
+#[test]
+fn one_more_goes_into_the_chamber_of_a_full_gun() {
+    let mut world = World::new(vec![pack("g9", &["9mm_hollow_point"]), pack("g9", &[])]);
+    world.wait(60);
+    let gun = world.has(0, "g9");
+    let magazine = world.has(0, "g9_magazine");
+    let before = world.whole();
+    let rounds = |world: &World| world.weapon(0, 0).unwrap();
+    let first = rounds(&world);
+    let load = |kind: &str| Deed::Load {
+        kind: super::kind(kind),
+        to: magazine,
+        most: u16::MAX,
+    };
+    world.ask(
+        0,
+        [Ask::Open(None), done(load("9mm_hollow_point")), Ask::Close],
+    );
+    let holds = u16::from(loaded(&world, 0).magazine.unwrap().holds);
+    assert_eq!(rounds(&world), holds + 1);
+    assert!(rounds(&world) > first);
+    let other = Deed::Chamber {
+        kind: kind("9mm_hollow_point"),
+        gun,
+    };
+    world.ask(
+        0,
+        [
+            Ask::Open(None),
+            done(Deed::Clear(gun)),
+            done(other),
+            Ask::Close,
+        ],
+    );
+    assert_eq!(rounds(&world), holds + 1);
+    assert_eq!(world.whole(), before);
+}
+
+/// Shells that go in by hand one after another, and an inventory that is opened meanwhile.
+#[test]
+fn a_reload_that_is_broken_off_by_unloading_loses_no_shell() {
+    for steps in (0..160).step_by(13) {
+        let mut world = World::new(vec![pack("bernard", &["00_buck", "slug"]), pack("g9", &[])]);
+        world.wait(60);
+        let gun = world.has(0, "bernard");
+        let before = world.whole();
+        let take = |most| done(Deed::Unload { id: gun, most });
+        world.ask(0, [Ask::Open(None), take(3), Ask::Close]);
+        let reload = Command {
+            reload: true,
+            ..ahead()
+        };
+        world.does(reload, 3);
+        world.wait(steps);
+        world.ask(0, [Ask::Open(None), take(2), done(Deed::Clear(gun))]);
+        world.wait(9);
+        world.ask(0, [Ask::Close]);
+        world.wait(200);
+        world.ask(0, [Ask::Open(None), Ask::Close]);
+        assert_eq!(world.whole(), before, "{steps}");
+    }
+}
+
+#[test]
+fn without_room_a_round_stays_where_it_is() {
+    let mut mine = pack("bernard", &[]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut mine;
+    let one = catalogue.new_item(&kind("bandage"));
+    while stash.add_along(&one, catalogue).is_ok() {}
+    // In front of one there is room as well, unless that is full.
+    while stash.add_anywhere(&one, Grid::Stash, catalogue).is_ok() {}
+    let gun = mine.worn(WEAPONS[0]).unwrap();
+    let before = mine.clone();
+    let Locker {
+        stash, catalogue, ..
+    } = &mut mine;
+    let unload = Deed::Unload { id: gun, most: 9 };
+    let refused = unload.carry_out(&BTreeSet::new(), stash, catalogue);
+    assert_eq!(refused, Err(backup_sim::stash::Refusal::NoRoom));
+    stash.make_ready(gun, catalogue);
+    let ready = stash.get(gun).unwrap().item.clone();
+    assert!(ready.chamber.is_some());
+    let clear = Deed::Clear(gun).carry_out(&BTreeSet::new(), stash, catalogue);
+    assert_eq!(clear, Err(backup_sim::stash::Refusal::NoRoom));
+    assert_eq!(stash.get(gun).unwrap().item, ready);
+    let shells = |item: &Item| item.count + u16::from(item.chamber.is_some());
+    assert_eq!(shells(&ready), shells(&before.stash.get(gun).unwrap().item));
 }

@@ -37,6 +37,7 @@ fn deer() -> Kind {
         flinches: 0,
         staggers: 200,
         sees: 60.0,
+        sees_in_dark: false,
         hears: 0.0,
         tracks: false,
         startled: 1,
@@ -58,6 +59,8 @@ fn deer() -> Kind {
             between: 0,
             noise: 0,
             is_muffled: false,
+            holds: 0,
+            pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
         },
@@ -72,6 +75,7 @@ fn hunter() -> Kind {
         roams: 1.5,
         turns: 730,
         sees: 130.0,
+        sees_in_dark: false,
         hears: 9.0,
         flees: None,
         startled: 30,
@@ -185,7 +189,8 @@ fn the_whole_group_runs_together() {
     let who = vec![
         Roamer {
             kind: deer(),
-            party: 1
+            party: 1,
+            holds: false,
         };
         4
     ];

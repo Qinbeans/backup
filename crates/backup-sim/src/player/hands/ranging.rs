@@ -34,7 +34,7 @@ impl Hands {
     /// and nothing at all beyond the last one or without a scope.
     pub(super) fn elevate(&mut self, command: &Command, weapon: &Weapon, events: &mut Vec<Event>) {
         let looks = command.aiming && self.aimed > 0 && !self.is_aside() && !self.is_striking();
-        if command.elevate == 0 || !looks {
+        if command.elevate == 0 || !looks || weapon.ranges < 2 {
             return;
         }
         let last = weapon.ranges.saturating_sub(1);

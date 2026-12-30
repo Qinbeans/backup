@@ -16,10 +16,13 @@ pub mod menus;
 pub mod online;
 #[cfg(feature = "window")]
 pub mod raid;
+#[cfg(feature = "window")]
+pub mod range;
 pub mod render;
 #[cfg(feature = "window")]
 pub mod splash;
 #[cfg(feature = "window")]
 pub mod stage;
 pub mod storage;
+pub mod trade;
 pub mod utils;

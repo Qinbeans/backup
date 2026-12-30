@@ -1070,7 +1070,6 @@
     {
       "name": "slide",
       "on": { "part": "frame", "point": "slide" },
-      "points": [{ "name": "sight", "position": [6.0, 8.0, 52.0] }],
       "shapes": [
         {
           "id": "slide",

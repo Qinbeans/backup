@@ -1,0 +1,8 @@
+{
+  "id": "k74u_handguard",
+  "name": "K74U handguard",
+  "description": "Hardly room for a hand, and the muzzle is right behind it. Mind the fingers.",
+  "price": 80,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:k74u", "piece": "handguard"}
+}

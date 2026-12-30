@@ -222,7 +222,7 @@ trigger.put(side(1.5, (40, 58), (45, 58), (43, 52), (45, 46), (42, 46), (40, 52)
 # name: what it is, what it turns around, and its points.
 PIECES = {
     "body": (body, (0, 15, 39), dict(
-        grip=(0, 14, 39), aim=(0, 99, 89), sight=(0, 46, 86), magazine=(0, 76, 58), stock=(0, 0, 66),
+        grip=(0, 14, 39), aim=(0, 99, 89), rail=(0, 46, 86), magazine=(0, 76, 58), stock=(0, 0, 66),
         handguard=(0, 126, 68), barrel=(0, 126, 71), bolt=(5, 80, 76), trigger=(0, 43, 58), port=(7, 78, 76))),
     "barrel": (barrel, (0, 126, 71), dict(muzzle=(0, 266, 71))),
     "handguard": (guard, (0, 126, 68), dict(support=(0, 154, 55))),

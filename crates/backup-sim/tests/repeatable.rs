@@ -3,7 +3,7 @@
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Level};
 use backup_sim::player::{
-    Loading, Loadout, Magazine, Magazines, Mode, Posture, Recoil, Round, Stage, Weapon,
+    Loading, Loadout, Magazine, Magazines, Mixed, Mode, Posture, Recoil, Round, Stage, Weapon,
 };
 use backup_sim::protocol::{Command, Event, Pace};
 use backup_sim::raid::Raid;
@@ -19,6 +19,9 @@ const MAGAZINE: Magazine = Magazine {
     holds: 15,
     rounds: 15,
     round: 0,
+    mixed: Mixed::NONE,
+    change: 100,
+    raise: 100,
     id: None,
 };
 
@@ -33,6 +36,7 @@ const BALL: Round = Round {
     noise: 36,
     muffled: false,
     slows: 1_300,
+    traces: [0; 2],
 };
 
 /// One that takes magazines, and one that takes shells.
@@ -55,7 +59,7 @@ fn loadout() -> Loadout {
             recover: 11,
         },
         spread: [400, 30],
-        rounds: [Some(BALL), None, None, None],
+        rounds: [Some(BALL), None, None, None, None],
         check: 60,
         settings: 2,
         ranges: 1,
@@ -75,6 +79,14 @@ fn loadout() -> Loadout {
             recoil: 130,
             spread: [130, 180],
         }),
+        canted: Some(backup_sim::player::Canted {
+            aim_steps: 9,
+            spread: 60,
+        }),
+        magnifier: Some(backup_sim::player::Magnifier {
+            aim: 120,
+            spread: 80,
+        }),
         grams: 2_400,
     };
     let pump = Weapon {
@@ -86,6 +98,9 @@ fn loadout() -> Loadout {
             holds: 5,
             rounds: 5,
             round: 0,
+            mixed: Mixed::NONE,
+            change: 100,
+            raise: 100,
             id: None,
         },
         loading: Loading::Shells { each: 36, pump: 33 },
@@ -96,6 +111,7 @@ fn loadout() -> Loadout {
                 pattern: [300; 2],
                 ..BALL
             }),
+            None,
             None,
             None,
             None,
@@ -115,6 +131,7 @@ fn commands(seed: u64) -> Vec<Command> {
     let mut rng = Rng::new(seed);
     // Its own, so that a new key leaves the rest of what they do as it was.
     let mut sight = Rng::new(seed + 1000);
+    let mut second = Rng::new(seed + 6000);
     let mut blows = Rng::new(seed + 4000);
     let mut command = Command::default();
     let mut turning = 0;
@@ -131,6 +148,8 @@ fn commands(seed: u64) -> Vec<Command> {
                 command.count = rng.below(3) == 0;
                 command.chamber = rng.below(8) == 0;
                 command.adjust = sight.below(8) == 0;
+                command.canted = second.below(3) == 0;
+                command.magnifier = second.below(5) == 0;
                 command.fold = sight.below(12) == 0;
                 command.strike = blows.below(20) == 0 && !command.chamber;
                 command.turn = match blows.below(30) {
@@ -213,6 +232,7 @@ fn same_seed_and_commands_give_the_same_raid() {
             Stage::Check,
             Stage::Chamber,
             Stage::Adjust,
+            Stage::Cant,
         ] {
             let done = |e: &&Event| matches!(e, Event::Handled { stage } if *stage == wanted);
             assert!(events.iter().any(|e| done(&e)), "seed {seed}: {wanted:?}");
@@ -276,7 +296,10 @@ fn is_the_same_in_every_build() {
     });
     assert_eq!(
         (sums.last(), hits),
-        (Some(&16_201_070_307_865_727_022), 8_093_819_098_082_000_428)
+        (
+            Some(&14_977_190_094_598_608_978),
+            17_569_272_974_034_644_721
+        )
     );
 }
 

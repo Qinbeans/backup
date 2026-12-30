@@ -1,0 +1,9 @@
+{
+  "id": "jukebox_barrel",
+  "name": "Jukebox barrel",
+  "description": "Twelve inches of bare steel. It turns the bullet three times as often as others do.",
+  "price": 480,
+  "tags": ["attachment"],
+  "part_of": {"gun": "core:jukebox", "piece": "barrel"},
+  "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 320}
+}

@@ -2,9 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use backup_sim::stash::{Catalogue, Grid, Id, Place, Slot, Stash};
+use backup_sim::stash::{Catalogue, Grid, Id, Layers, Place, Slot, Stash};
 
-use super::drag::has_places;
+use super::bag;
+use super::drag::{has_parts, has_places};
 use super::layout::{self, Area};
 use super::pictures::Shown;
 use super::work;
@@ -19,6 +20,8 @@ const NARROWEST: f32 = 320.0;
 const HIGH: f32 = 240.0;
 /// More guns than this are not offered.
 const GUNS: usize = 3;
+/// No more of one kind in a row in a mix.
+const IN_A_ROW: u16 = 9;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Choice {
@@ -38,12 +41,26 @@ pub enum Choice {
     Details,
     /// Show what else goes where this is.
     Others,
+    /// See what is in it, where it lies.
+    Open,
     /// Look at its model closely.
     Inspect,
     /// Put loose rounds of this kind into it.
     Load(String),
+    /// Ask how many of each kind to put into it in turn.
+    Mix,
+    /// One more of this kind each time.
+    More(String),
+    /// Put so many of each into it, over and over.
+    LoadMix(Layers),
     /// Take the rounds out of it.
     Unload,
+    /// One round of this kind into its chamber.
+    Chamber(String),
+    /// Take the round out of its chamber.
+    Clear,
+    /// Show these instead, as there are several kinds.
+    Which(Vec<(Choice, String)>),
     /// Ask whether to get rid of it, as it does not come back.
     Discard,
     /// Get rid of it.
@@ -54,7 +71,11 @@ pub enum Choice {
 pub struct Context {
     pub id: Id,
     at: (f32, f32),
+    /// How many things are in it.
+    holds: usize,
     pub choices: Vec<(Choice, String)>,
+    /// So many of each kind go into a magazine in turn, while that is asked.
+    mix: Layers,
 }
 
 impl Context {
@@ -75,19 +96,49 @@ impl Context {
         if in_raid && placeholders::medicine(&packed.item.kind).is_some() {
             add(Choice::Use, "Use");
         }
-        add(Choice::Details, "Details");
-        if Shown::is_there(&packed.item.kind) {
+        let holds = stash.held_in(id).count();
+        if bag::can_open(id, stash, catalogue) {
+            let words = match holds {
+                _ if stash.is_closed(id) => "Look inside (?)".into(),
+                0 => "Look inside: empty".into(),
+                many => format!("Look inside ({many})"),
+            };
+            add(Choice::Open, &words);
+        }
+        let has_window = has_parts(id, stash, catalogue);
+        if !has_window {
+            add(Choice::Details, "Details");
+        }
+        if has_window || Shown::is_there(&packed.item.kind) {
             add(Choice::Inspect, "Inspect");
         }
-        for (kind, count) in stash.rounds_for(id, fixed, catalogue) {
-            // It is loaded from their side, and not they from it.
-            if work::is_magazine(id, stash, catalogue) {
-                let name = placeholders::looks(&kind).name;
-                add(Choice::Load(kind), &format!("Load {name} ({count})"));
+        if work::can_be_filled(id, stash, catalogue) {
+            let rounds = stash.rounds_for(id, fixed, catalogue);
+            let load = |(kind, count): (String, _)| {
+                let words = format!("Load {} ({count})", placeholders::looks(&kind).name);
+                (Choice::Load(kind), words)
+            };
+            let mut loads: Vec<_> = rounds.into_iter().map(load).collect();
+            if loads.len() > 1 {
+                loads.push((Choice::Mix, "Load a mix".into()));
+            }
+            if let Some((choice, words)) = one_of(loads, "Load  >") {
+                add(choice, &words);
+            }
+            if packed.item.count > 0 {
+                add(Choice::Unload, "Unload");
             }
         }
-        if work::is_magazine(id, stash, catalogue) && packed.item.count > 0 {
-            add(Choice::Unload, "Unload");
+        let rounds = stash.rounds_to_chamber(id, fixed, catalogue).into_iter();
+        let chambers = rounds.map(|(kind, _)| {
+            let words = format!("Chamber {}", placeholders::looks(&kind).name);
+            (Choice::Chamber(kind), words)
+        });
+        if let Some((choice, words)) = one_of(chambers.collect(), "Chamber a round  >") {
+            add(choice, &words);
+        }
+        if packed.item.chamber.is_some() {
+            add(Choice::Clear, "Clear the chamber");
         }
         let packs = stash.clone().stow(id, catalogue).is_ok();
         match packed.place {
@@ -118,16 +169,31 @@ impl Context {
                     },
                 );
             }
-            Place::Worn(_) | Place::Fitted { .. } => add(Choice::Across, "Take off"),
+            Place::Worn(_) | Place::Fitted { .. } => {
+                // Which ones those are is said below the stash.
+                let words = match stash.comes_off_with(id, catalogue).len() {
+                    0 => "Take off".into(),
+                    1 => "Take off with 1 more".into(),
+                    more => format!("Take off with {more} more"),
+                };
+                add(Choice::Across, &words);
+            }
         }
         let guns = stash.things().filter(|(gun, _)| !fixed.contains(gun));
         let takes = |gun| has_place(stash.takes(gun, &packed.item, Some(id), catalogue));
         let guns = guns.filter(|(gun, _)| takes(*gun));
         let on = |gun| matches!(packed.place, Place::Fitted { to, .. } if to == gun);
-        for (gun, host) in guns.filter(|(gun, _)| !on(*gun)).take(GUNS) {
+        let guns: Vec<_> = guns.filter(|(gun, _)| !on(*gun)).take(GUNS).collect();
+        for (gun, host) in guns.iter().copied() {
             let name = placeholders::looks(&host.item.kind).name;
+            let alike = guns.iter().filter(|(_, it)| it.item.kind == host.item.kind);
+            let is_one_of_many = alike.count() > 1;
             let words = match host.place {
                 Place::Worn(_) => format!("Fit to {name}, worn"),
+                Place::Tiles { grid, y, .. } if is_one_of_many => match grid {
+                    Grid::Stash => format!("Fit to {name}, row {}", y + 1),
+                    _ => format!("Fit to {name}, packed"),
+                },
                 _ => format!("Fit to the {name}"),
             };
             add(Choice::Fit(gun), &words);
@@ -141,10 +207,11 @@ impl Context {
             };
             add(Choice::Flip, words);
         }
-        if matches!(packed.place, Place::Fitted { .. }) {
+        // On a gun that is seen in its window.
+        if matches!(packed.place, Place::Fitted { to, .. } if !has_parts(to, stash, catalogue)) {
             add(Choice::Others, "What else fits here");
         }
-        if has_places(id, stash, catalogue) {
+        if has_places(id, stash, catalogue) && !has_window {
             add(Choice::Look, "See what is on it");
         }
         if !in_raid {
@@ -155,19 +222,100 @@ impl Context {
             choices.retain(|(choice, _)| {
                 matches!(
                     choice,
-                    Choice::Details | Choice::Others | Choice::Inspect | Choice::Look
+                    Choice::Details
+                        | Choice::Others
+                        | Choice::Inspect
+                        | Choice::Look
+                        | Choice::Open
                 )
             });
         }
         let at = beside(point, width.max(NARROWEST), choices.len() as f32 * ROW);
-        Some(Self { id, at, choices })
+        Some(Self {
+            id,
+            at,
+            choices,
+            holds,
+            mix: Layers::new(),
+        })
+    }
+
+    /// Without what would only frighten somebody who has a copy of their things in front of them.
+    pub fn harmless(mut self) -> Self {
+        self.choices
+            .retain(|(choice, _)| *choice != Choice::Discard);
+        self
+    }
+
+    /// Without what the window of `gun` does itself, for something in there.
+    pub fn in_window(mut self, gun: Id) -> Self {
+        let is_gun = self.id == gun;
+        self.choices.retain(|(choice, _)| match choice {
+            Choice::Fit(_) => false,
+            Choice::Inspect => !is_gun,
+            _ => true,
+        });
+        self
+    }
+
+    /// Show these instead, where the list is.
+    pub fn show(&mut self, choices: Vec<(Choice, String)>) {
+        self.choices = choices;
     }
 
     /// Ask once more before something is thrown away.
     pub fn ask_again(&mut self) {
+        let sure = match self.holds {
+            0 => "Sure? Gone for good".into(),
+            1 => "Sure? With 1 thing in it".into(),
+            many => format!("Sure? With {many} things in it"),
+        };
         for (choice, words) in &mut self.choices {
             if *choice == Choice::Discard {
-                (*choice, *words) = (Choice::DiscardForGood, "Sure? Gone for good".into());
+                (*choice, *words) = (Choice::DiscardForGood, sure.clone());
+            }
+        }
+    }
+
+    /// Ask for the kinds of a mix instead. What was clicked on stays under the pointer's list.
+    pub fn ask_for_mix(&mut self) {
+        let kinds = self.choices.iter().filter_map(|(choice, _)| match choice {
+            Choice::Load(kind) => Some((Choice::More(kind.clone()), String::new())),
+            _ => None,
+        });
+        let mut choices: Vec<_> = kinds.collect();
+        choices.push((Choice::LoadMix(Layers::new()), String::new()));
+        self.choices = choices;
+        self.write_mix();
+    }
+
+    /// One more of a kind each time. After the most in a row there are none of it again.
+    pub fn add_to_mix(&mut self, kind: &str) {
+        match self.mix.iter().position(|(known, _)| known == kind) {
+            Some(at) if self.mix[at].1 >= IN_A_ROW => drop(self.mix.remove(at)),
+            Some(at) => self.mix[at].1 += 1,
+            None => self.mix.push((kind.into(), 1)),
+        }
+        self.write_mix();
+    }
+
+    fn write_mix(&mut self) {
+        for (choice, words) in &mut self.choices {
+            match choice {
+                Choice::More(kind) => {
+                    let many = self.mix.iter().find(|(known, _)| known == kind);
+                    let many = many.map_or(0, |(_, many)| *many);
+                    *words = format!("{many} x {}", placeholders::looks(kind).name);
+                }
+                Choice::LoadMix(mix) => {
+                    mix.clone_from(&self.mix);
+                    let each: Vec<_> = mix.iter().map(|(_, many)| many.to_string()).collect();
+                    *words = match each.is_empty() {
+                        true => "Click how many of each".into(),
+                        false => format!("Load {} in turn", each.join(" + ")),
+                    };
+                }
+                _ => {}
             }
         }
     }
@@ -206,6 +354,14 @@ impl Context {
     }
 }
 
+/// The only choice, or one that shows all of them.
+fn one_of(mut choices: Vec<(Choice, String)>, words: &str) -> Option<(Choice, String)> {
+    match choices.len() {
+        0 | 1 => choices.pop(),
+        _ => Some((Choice::Which(choices), words.into())),
+    }
+}
+
 /// Where a list this high goes that is opened at `point`, in a picture this wide. If there is no
 /// room below, it goes beside it, so that a second click does not choose whatever comes to lie
 /// there.
@@ -230,6 +386,11 @@ impl Choice {
             | Self::Details
             | Self::Others
             | Self::Inspect
+            | Self::Open
+            | Self::Mix
+            | Self::More(_)
+            | Self::LoadMix(_)
+            | Self::Which(_)
             | Self::Discard => return None,
             Self::Load(kind) => Deed::Load {
                 kind: kind.clone(),
@@ -237,6 +398,11 @@ impl Choice {
                 most,
             },
             Self::Unload => Deed::Unload { id, most },
+            Self::Chamber(kind) => Deed::Chamber {
+                kind: kind.clone(),
+                gun: id,
+            },
+            Self::Clear => Deed::Clear(id),
             Self::DiscardForGood => Deed::ThrowAway(id),
             Self::Across => Deed::Across(id),
             Self::Pack => Deed::Pack(id),

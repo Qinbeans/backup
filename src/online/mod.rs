@@ -6,6 +6,8 @@ pub mod address;
 pub mod book;
 #[cfg(feature = "online")]
 pub mod connection;
+#[cfg(feature = "online")]
+pub mod desk;
 pub mod launcher;
 pub mod live;
 pub mod messages;
@@ -22,4 +24,8 @@ pub mod version;
 mod waiting;
 
 #[cfg(feature = "online")]
+pub use desk::Right;
+#[cfg(feature = "online")]
 pub use post::{Going, Keeper, Online, Report, pack};
+#[cfg(feature = "online")]
+pub use sender::AWAY;

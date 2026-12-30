@@ -5,6 +5,12 @@ use anyhow::{Context, Result};
 use beam::Shader;
 
 use crate::content::pack::{Mark, Set};
+use crate::render::vision::{Sees, TUBES, ToldTubes, Vision};
+
+/// How many lines the picture of a thermal scope has.
+const COARSE: f32 = 120.0;
+/// How much shines around lights in night vision.
+const BLOOM: f32 = 1.0;
 
 /// What is seen in a sight. Places and sizes are in halves of the picture's height, from its
 /// middle to the right and up.
@@ -20,6 +26,9 @@ pub struct Reticle {
     pub set: Set,
     /// How large a minute of angle is.
     pub minute: f32,
+    /// How many times a magnifier enlarges all of it. A light is never finer than the eye sees it, and that
+    /// is enlarged too.
+    pub enlarged: f32,
 }
 
 pub struct ScreenShader {
@@ -30,16 +39,25 @@ pub struct ScreenShader {
     light: i32,
     strength: i32,
     minute: i32,
+    enlarged: i32,
     dot: i32,
     ring: i32,
     lines: i32,
     triangle: i32,
     cross: i32,
+    phosphor: i32,
+    bloom: i32,
+    veil: i32,
+    blur: i32,
+    coarse: i32,
+    bare: i32,
+    tubes: ToldTubes,
 }
 
 impl ScreenShader {
     pub fn new() -> Result<Self> {
-        let shader = beam::load_shader_from_memory(None, Some(include_str!("screen.frag")))
+        let fragment = ["#version 330\n", TUBES, include_str!("screen.frag")].concat();
+        let shader = beam::load_shader_from_memory(None, Some(&fragment))
             .context("the screen shader did not compile")?;
         Ok(Self {
             at: shader.get_location("at"),
@@ -48,13 +66,39 @@ impl ScreenShader {
             light: shader.get_location("light"),
             strength: shader.get_location("strength"),
             minute: shader.get_location("minute"),
+            enlarged: shader.get_location("enlarged"),
             dot: shader.get_location("dotWide"),
             ring: shader.get_location("ringWide"),
             lines: shader.get_location("lines"),
             triangle: shader.get_location("triangle"),
             cross: shader.get_location("etched"),
+            phosphor: shader.get_location("phosphor"),
+            bloom: shader.get_location("bloom"),
+            veil: shader.get_location("veil"),
+            blur: shader.get_location("blur"),
+            coarse: shader.get_location("coarse"),
+            bare: shader.get_location("bare"),
+            tubes: ToldTubes::of(&shader),
             shader,
         })
+    }
+
+    /// Show the world as it is seen through this from now on.
+    pub fn see(&self, vision: &Vision) {
+        let (phosphor, bloom, coarse) = match vision.sees {
+            Sees::Eye => ([0.0; 3], 0.0, 0.0),
+            Sees::Night { phosphor, .. } => (phosphor, BLOOM, 0.0),
+            Sees::Heat => ([1.0; 3], 0.0, COARSE),
+        };
+        let [r, g, b] = phosphor;
+        let shader = &self.shader;
+        shader.set_vec3(self.phosphor, r, g, b);
+        shader.set_float(self.bloom, bloom);
+        shader.set_float(self.veil, vision.veil);
+        shader.set_float(self.blur, vision.blur);
+        shader.set_float(self.coarse, coarse);
+        shader.set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
+        self.tubes.tell(shader, &vision.round);
     }
 
     /// Show this from now on, or nothing.
@@ -71,6 +115,7 @@ impl ScreenShader {
             light,
             set,
             minute,
+            enlarged,
         } = *reticle;
         shader.set_float(self.strength, strength * set.bright);
         shader.set_vec2(self.at, at[0], at[1]);
@@ -79,6 +124,7 @@ impl ScreenShader {
         let [r, g, b] = light.map(|channel| f32::from(channel) / 255.0);
         shader.set_vec3(self.light, r, g, b);
         shader.set_float(self.minute, minute);
+        shader.set_float(self.enlarged, enlarged);
         shader.set_float(self.dot, set.moa);
         shader.set_float(self.ring, set.ring.unwrap_or(0.0));
         let has = |mark| if set.mark == Some(mark) { 1.0 } else { 0.0 };

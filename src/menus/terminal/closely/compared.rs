@@ -83,6 +83,13 @@ impl Compared {
             (_, Some(There::Same(_)), _) => {
                 words(format!("It is {within} your {on} already"), Tone::Worse)
             }
+            (_, Some(There::Rival(id)), _) => {
+                let rival = named(id).unwrap_or_default();
+                words(
+                    format!("On your {on} it cannot be with: {rival}"),
+                    Tone::Worse,
+                )
+            }
             (_, Some(There::Needs(first, others)), _) => {
                 let more = match others {
                     0 => String::new(),

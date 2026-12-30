@@ -1,9 +1,9 @@
 //! What an enemy does with what it knows.
 
-use super::{Attack, Enemy, Foe, Friends, Whom};
+use super::{Attack, Enemy, Foe, Friends, Load, Night, Whom};
 use crate::STEP;
 use crate::health::{Limb, Region};
-use crate::level::{BLOCK_SIZE, Level, Paths, collision::eased};
+use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
 use crate::party::MOST_PLAYERS;
 use crate::protocol::{Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
@@ -44,13 +44,15 @@ pub(super) const SHAKEN: u16 = 100;
 const DAZES: f32 = 0.5;
 /// How many of a hundred blows miss, by how many arms are broken, and how much is left of those
 /// that land, in percent.
-const FUMBLES: [u32; 3] = [0, 15, 40];
+pub(super) const FUMBLES: [u32; 3] = [0, 15, 40];
 const WEAKENS: [u16; 3] = [100, 75, 50];
 /// How much further a blow lands than where it begins, in metres: stepping back in time
 /// helps, and one step does not.
-const LUNGES: f32 = 0.35;
+pub(super) const LUNGES: f32 = 0.35;
 /// It goes to the nearest to its player of so many places to look for them.
 const LOOKS_IN: u32 = 5;
+/// After so many footsteps whoever came with a wave has looked for long enough, and goes to the player.
+const ENOUGH: f32 = 110.0;
 /// What tells its choices from its other chances.
 const CHOICES: u64 = 0x0046_4f45;
 /// Another enemy has to have moved by this part of the way there for a new way to be looked for.
@@ -81,11 +83,14 @@ pub enum Mood {
     /// Looks for somebody from where it stands, and comes nearer quietly.
     Searching,
     Stalking,
+    /// Has just let a shell fly.
+    Lobbing,
 }
 
 /// Where it is and what time it is.
 pub(crate) struct Around<'a> {
     pub level: &'a Level,
+    pub night: Night<'a>,
     pub paths: &'a mut Paths,
     pub friends: Friends<'a>,
     /// The players as they are now, by their numbers. All about them is in `friends.party`.
@@ -117,6 +122,14 @@ pub(crate) struct Blow {
     pub how: Harm,
 }
 
+/// So many blocks one gets down from a rock at once, if there is no other way.
+const DROPS: i32 = 7;
+
+/// Whether somebody who goes from one place to another would fall there, and stands before that.
+pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
+    body.ground(level, to).is_none() && body.ground(level, from).is_some()
+}
+
 impl Enemy {
     pub(super) fn become_(&mut self, mood: Mood) {
         self.mood = mood;
@@ -134,6 +147,8 @@ impl Enemy {
         let trembles = TREMBLES[self.broken_arms()];
         self.injuries
             .step(if self.heaves() { 100 } else { 0 }, trembles);
+        // It comes down whatever has become of whoever let it fly.
+        self.shell_flies(around, events);
         if self.is_dead() {
             return None;
         }
@@ -162,7 +177,7 @@ impl Enemy {
         let who = self.number;
         let did = |did| Event::Enemy { who, at, did };
         let (sees, hears) = (
-            self.sees(around.level, whom),
+            self.sees(around, whom),
             !whom.is_dead
                 // Whoever is hit knows of it, however quiet the shot was.
                 && (whom.is_player() && (self.is_flood || self.kind.tracks)
@@ -243,19 +258,26 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
+                        // It takes no longer for that, and never runs out.
+                        if self.left == 0 {
+                            self.left = self.kind.attack.holds;
+                        }
+                        self.left = self.left.saturating_sub(1);
+                        let tracer = self.load().filter(|load| load.glows);
+                        let tracer = tracer.map(|load| load.round);
                         self.fired += 1;
                         self.since_shot = 0;
                         if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
-                        return self.shoot(around, whom, &mut rng, events);
+                        return self.shoot(around, whom, tracer, &mut rng, events);
                     }
                 } else if self.since >= self.kind.attack.wind_up {
                     events.push(did(Did::Swung));
                     self.become_(Mood::Recovering);
                     let away = (whom.position - self.position).length();
                     let lands = away <= self.kind.attack.reach + LUNGES
-                        && self.sees(around.level, whom)
+                        && self.sees(around, whom)
                         && !(self.shakes() && rng.below(100) < FUMBLES[self.broken_arms()]);
                     return lands.then(|| self.blow(Harm::Blow, &mut rng));
                 }
@@ -317,7 +339,7 @@ impl Enemy {
                 }
             }
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Dead => {}
+            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
         }
         None
     }
@@ -357,9 +379,15 @@ impl Enemy {
         &self,
         around: &mut Around,
         whom: &Whom,
+        tracer: Option<u8>,
         rng: &mut Rng,
         events: &mut Events,
     ) -> Option<Blow> {
+        let trace = |events: &mut Events, from, to| {
+            if let Some(round) = tracer {
+                events.push(Event::Traced { round, from, to });
+            }
+        };
         let from = self.muzzle();
         let to = whom.chest - from;
         let mut chance = self.good(to.length(), whom);
@@ -369,6 +397,7 @@ impl Enemy {
         if (rng.below(100) as f32) < chance {
             // Somebody may have walked into it since.
             let is_caught = (around.friends).is_in_the_way(self, whom, from, to);
+            trace(events, from, whom.chest);
             if is_caught {
                 return None;
             }
@@ -380,7 +409,8 @@ impl Enemy {
             ahead,
             near: 1.0,
         };
-        self.miss(around, whom, stray, rng, events);
+        let to = self.miss(around, whom, stray, rng, events);
+        trace(events, from, to);
         None
     }
 
@@ -400,6 +430,32 @@ impl Enemy {
         chance
     }
 
+    /// How many rounds there are in its gun.
+    pub fn left(&self) -> u8 {
+        match self.kind.stalks {
+            Some(_) => self.stalk.left(),
+            None => self.left,
+        }
+    }
+
+    /// The round that it fired last, if it is said which that was.
+    pub(super) fn load(&self) -> Option<Load> {
+        self.kind.attack.load(self.left())
+    }
+
+    /// The damage that its last shot does, and what armour that gets through.
+    pub(super) fn harm(&self) -> (u16, u8) {
+        let Attack {
+            damage,
+            penetration,
+            ..
+        } = self.kind.attack;
+        let load = self.load();
+        load.map_or((damage, penetration), |load| {
+            (load.damage, load.penetration)
+        })
+    }
+
     /// What a shot does that hits.
     pub(super) fn wound(&self, rng: &mut Rng) -> Blow {
         Blow {
@@ -410,13 +466,13 @@ impl Enemy {
                 _ => Region::Legs,
             },
             chance: rng.below(100),
-            damage: self.kind.attack.damage,
-            penetration: self.kind.attack.penetration,
+            damage: self.harm().0,
+            penetration: self.harm().1,
             how: Harm::Shot,
         }
     }
 
-    /// A shot goes past the shoulder, or over the head.
+    /// A shot goes past the shoulder, or over the head. Returns where to.
     pub(super) fn miss(
         &self,
         around: &mut Around,
@@ -424,7 +480,7 @@ impl Enemy {
         stray: Stray,
         rng: &mut Rng,
         events: &mut Events,
-    ) {
+    ) -> Vec3 {
         let Stray { from, ahead, near } = stray;
         let side = Vec3::new(-ahead.z, 0.0, ahead.x);
         let aside = 0.05 + rng.below(100) as f32 * 0.0012;
@@ -442,17 +498,18 @@ impl Enemy {
         if !is_caught && hit.block.is_solid() {
             events.push(Event::Struck { hit });
         }
+        hit.at
     }
 
     /// Of a dead one it does not matter.
-    fn broken_arms(&self) -> usize {
+    pub(super) fn broken_arms(&self) -> usize {
         match self.is_dead() {
             true => 0,
             false => self.health.broken(Limb::ARMS),
         }
     }
 
-    fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
+    pub(super) fn blow(&self, how: Harm, rng: &mut Rng) -> Blow {
         // A flame is as hot from a broken arm.
         let left = match how {
             Harm::Blow => WEAKENS[self.broken_arms()],
@@ -493,6 +550,9 @@ impl Enemy {
     /// Where to look next: anywhere, but it comes closer to the player with time.
     fn searches(&self, around: &Around, whom: &Whom, rng: &mut Rng) -> Vec3 {
         let paths = &*around.paths;
+        if around.level.arrivals.around.is_none() && self.steps > ENOUGH {
+            return whom.position;
+        }
         let places = (0..LOOKS_IN).filter_map(|_| match around.level.arrivals.around {
             Some(far) => paths.anywhere_near(whom.position, far, rng),
             None => paths.anywhere(rng),
@@ -560,9 +620,20 @@ impl Enemy {
     pub(super) fn walk(&mut self, around: &Around, step: Vec3, stride: f32, events: &mut Events) {
         let before = self.position;
         let body = self.kind.body;
-        for axis in [0, 2] {
-            (self.position, _) = body.stride(around.level, self.position, axis, step[axis]);
-        }
+        let along = |axes: &[usize]| {
+            let stride = |at, &axis: &usize| body.stride(around.level, at, axis, step[axis]).0;
+            axes.iter().fold(before, stride)
+        };
+        // Down a slope the way can lead past a corner that is too deep. Along an edge it goes on.
+        let mut ways = [&[0, 2][..], &[0], &[2]].into_iter().map(along);
+        // Whoever has come to a rock that no way leads to has to get down from it.
+        let drops = |to: Vec3| {
+            let mut down = (1..=DROPS).map(|n| to - Vec3::new(0.0, n as f32 * BLOCK_SIZE, 0.0));
+            down.any(|at| body.is_held(around.level, at))
+                && around.paths.stands(before, BLOCK_SIZE * 2.0).is_none()
+        };
+        let there = ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || drops(*to));
+        self.position = there.unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;
@@ -630,5 +701,6 @@ wire!(
         Dazed,
         Searching,
         Stalking,
+        Lobbing,
     }
 );

@@ -76,14 +76,14 @@ impl Type {
     /// Of what goes to this place on a gun.
     fn at(place: &str) -> Self {
         match place {
-            "sight" | "scope" => Self::Sights,
-            "muzzle" | "choke" => Self::Muzzles,
+            "sight" | "scope" | "canted" | "magnifier" => Self::Sights,
+            "muzzle" | "silencer" | "choke" => Self::Muzzles,
             "tube" => Self::Magazines,
             "barrel" => Self::Barrels,
             "handguard" | "pump" | "shield" => Self::Handguards,
-            "stock" | "cheek" => Self::Stocks,
+            "stock" | "adapter" | "cheek" => Self::Stocks,
             "grip" => Self::Grips,
-            "left" | "right" | "under" | "side" | "rail" => Self::Rails,
+            "left" | "right" | "under" | "side" | "rail" | "cover" => Self::Rails,
             "trigger" => Self::Triggers,
             "bolt" => Self::Bolts,
             "charging_handle" => Self::Handles,

@@ -1,0 +1,9 @@
+{
+  "id": "tapioca_stock",
+  "name": "Tapioca stock",
+  "description": "Slides in and out in six steps. Quick to shoulder, and it rattles.",
+  "price": 160,
+  "tags": ["attachment"],
+  "model": "tapioca_stock.vox",
+  "changes": {"recoil": 0.94, "raise_ms": 0.9, "draw_ms": 0.92}
+}

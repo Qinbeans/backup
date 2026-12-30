@@ -7,7 +7,7 @@ use beam::{Camera3D, Manager, Mesh3D};
 
 use super::Picture;
 use super::shader::AirShader;
-use crate::content::pack::Air;
+use crate::content::pack::{Air, Shines};
 use crate::render::view::vector;
 use crate::render::voxel::MeshArrays;
 
@@ -48,9 +48,9 @@ impl Funnel {
     }
 
     /// From `start` in a direction, which is one long, up to `reach` at most, in metres.
-    pub fn show(&self, [start, shines]: [Vec3; 2], reach: f32, light: [u8; 3], picture: &Picture) {
+    pub fn show(&self, [start, shines]: [Vec3; 2], reach: f32, torch: &Shines, picture: &Picture) {
         self.slices.set_active(true);
-        self.shader.apply(light, picture);
+        self.shader.apply(torch, picture);
         self.shader.set(self.start, start);
         self.shader.set(self.shines, shines);
         self.shader.shader.set_float(self.ends, reach.min(TO));

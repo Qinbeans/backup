@@ -1,6 +1,6 @@
 //! Putting things on others, such as a sight on a gun, and taking them off.
 
-use super::{Catalogue, Grid, Id, Mount, Packed, Place, Refusal, Size, Stash};
+use super::{Catalogue, Id, Mount, Packed, Place, Refusal, Stash};
 
 impl Stash {
     /// What is fitted to a thing, each with the number of its mount.
@@ -22,80 +22,9 @@ impl Stash {
         empty.map(|(_, mount)| mount.name.as_str())
     }
 
-    /// Whether everything on a thing would still be on something, if this one went there.
-    pub(super) fn fits_together(
-        &self,
-        id: Id,
-        place: Place,
-        catalogue: &Catalogue,
-    ) -> Result<(), Refusal> {
-        if let Place::Fitted { to, at } = place
-            && let mounts = self.mounts(to, catalogue)
-            && let Some(mount) = mounts.get(usize::from(at))
-            && !self.holds_up(to, mount, Some(id), catalogue)
-        {
-            return Err(Refusal::NothingToBeOn);
-        }
-        self.keeps_together(id, catalogue)
-    }
-
-    /// Whether nothing would be left on nothing, if this were gone from where it is.
-    pub(super) fn keeps_together(&self, id: Id, catalogue: &Catalogue) -> Result<(), Refusal> {
-        let Some(Place::Fitted { to, at }) = self.get(id).map(|packed| packed.place) else {
-            return Ok(());
-        };
-        let mounts = self.mounts(to, catalogue);
-        let Some(own) = mounts.get(usize::from(at)) else {
-            return Ok(());
-        };
-        let mut on_it = mounts.iter().filter(|m| m.on.as_ref() == Some(&own.name));
-        let is_lost = |mount: &Mount| {
-            let is_used = self.at(to, &mount.name, Some(id), catalogue).is_some();
-            is_used && !self.holds_up(to, mount, Some(id), catalogue)
-        };
-        if on_it.any(is_lost) {
-            return Err(Refusal::HoldsOther);
-        }
-        self.suits_without(id, to, catalogue)
-    }
-
     fn mounts<'a>(&self, id: Id, catalogue: &'a Catalogue) -> &'a [Mount] {
         let kind = self.get(id).and_then(|packed| catalogue.kind(&packed.item));
         kind.map_or(&[], |kind| &kind.mounts)
-    }
-
-    /// What is at the place of that name, but for `beside`.
-    fn at(&self, to: Id, name: &str, beside: Option<Id>, catalogue: &Catalogue) -> Option<&Packed> {
-        let mounts = self.mounts(to, catalogue);
-        let mut others = self
-            .fitted(to)
-            .filter(|&(_, other, _)| Some(other) != beside);
-        let other = others.find(|(at, ..)| {
-            let mount = mounts.get(usize::from(*at));
-            mount.is_some_and(|mount| mount.name == name)
-        });
-        other.map(|(_, _, packed)| packed)
-    }
-
-    /// Whether a place on a thing is there: what it is on has to be there, and to have it.
-    pub(super) fn holds_up(
-        &self,
-        to: Id,
-        mount: &Mount,
-        beside: Option<Id>,
-        catalogue: &Catalogue,
-    ) -> bool {
-        let Some(on) = &mount.on else { return true };
-        let below = self.at(to, on, beside, catalogue);
-        below.is_some_and(|packed| {
-            mount.only_on.is_empty() || mount.only_on.contains(&packed.item.kind)
-        })
-    }
-
-    /// The same for the place with this number.
-    pub fn has_place(&self, on: Id, at: u8, catalogue: &Catalogue) -> bool {
-        let mount = self.mounts(on, catalogue).get(usize::from(at));
-        mount.is_some_and(|mount| self.holds_up(on, mount, None, catalogue))
     }
 
     /// The mount of a thing that another goes on: a free one, if there is any.
@@ -106,7 +35,7 @@ impl Stash {
         let mounts = &host.ok_or(Refusal::Unknown)?.mounts;
         let takes = (0..)
             .zip(mounts)
-            .filter(|(_, mount)| mount.takes.contains(&item.kind));
+            .filter(|(_, mount)| mount.takes(&item.kind));
         let mut takes = takes.map(|(at, _)| Place::Fitted { to, at });
         let is_free = |place: &Place| self.check(id, *place, catalogue).is_ok();
         let first = takes.clone().next().ok_or(Refusal::DoesNotFit)?;
@@ -129,44 +58,57 @@ impl Stash {
         let mut others = self.things().filter(|(_, packed)| packed.place == place);
         let (old, _) = others.next().ok_or(Refusal::Unknown)?;
         drop(others);
+        if let Some(after) = self.exchanged(id, old, catalogue) {
+            *self = after;
+            return Ok(());
+        }
         let from = self.get(id).ok_or(Refusal::Unknown)?.place;
         let mut after = self.clone();
+        let off = after.lift(&self.comes_off(id, place, catalogue)?, catalogue)?;
         // For a moment both are there.
         after.things.get_mut(&id).ok_or(Refusal::Unknown)?.place = place;
-        after.keeps_together(old, catalogue)?;
+        after.without_stock(id, from, catalogue)?;
         after.without_stock(old, place, catalogue)?;
-        let room = after.room_for(old, from, catalogue);
-        after.put(old, room.ok_or(Refusal::NoRoom)?, catalogue)?;
-        if let Place::Fitted { to, .. } = place {
-            after.settle(to, catalogue)?;
-        }
+        let old = after.things.remove(&old).map(|packed| (old, packed));
+        let Place::Fitted { to, .. } = place else {
+            return Err(Refusal::DoesNotFit);
+        };
+        after.is_sound(to, catalogue).map_err(|(_, why)| why)?;
+        // The one that it takes the place of goes first, right where this one was.
+        after.set_down(old.into_iter().collect(), from, catalogue)?;
+        after.settle(to, catalogue)?;
+        after.set_down(off, from, catalogue)?;
+        after.let_out(catalogue)?;
         *self = after;
         Ok(())
     }
 
-    /// Somewhere that a thing fits: right there, or else in the same grid, or at home.
-    fn room_for(&self, id: Id, near: Place, catalogue: &Catalogue) -> Option<Place> {
-        let (first, turned) = match near {
-            Place::Tiles { grid, turned, .. } => (grid, turned),
-            Place::Worn(_) | Place::Fitted { .. } => (Grid::Stash, false),
+    /// Both where the other was, on two guns, if each suits the other gun as well.
+    fn exchanged(&self, id: Id, old: Id, catalogue: &Catalogue) -> Option<Self> {
+        let [from, place] = [id, old].map(|id| self.get(id).map(|packed| packed.place));
+        let (Some(from @ Place::Fitted { to: a, .. }), Some(place @ Place::Fitted { to: b, .. })) =
+            (from, place)
+        else {
+            return None;
         };
-        let anywhere = [first, Grid::Stash].into_iter().flat_map(|grid| {
-            let Size { wide, high } = self.room(grid, catalogue);
-            let tiles = (0..high).flat_map(move |y| (0..wide).map(move |x| (x, y)));
-            tiles.flat_map(move |(x, y)| {
-                [turned, !turned].map(|turned| Place::Tiles { grid, x, y, turned })
-            })
-        });
-        std::iter::once(near)
-            .chain(anywhere)
-            .find(|place| self.check(id, *place, catalogue).is_ok())
+        let mut after = self.clone();
+        after.things.get_mut(&id)?.place = place;
+        after.things.get_mut(&old)?.place = from;
+        after.without_stock(id, from, catalogue).ok()?;
+        after.without_stock(old, place, catalogue).ok()?;
+        for gun in [a, b] {
+            after.is_sound(gun, catalogue).ok()?;
+            after.settle(gun, catalogue).ok()?;
+        }
+        after.let_out(catalogue).ok()?;
+        Some(after)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::Slot;
     use super::super::packing::tests::{at, catalogue, item, tiles};
+    use super::super::{Grid, Size, Slot};
     use super::*;
 
     #[test]
@@ -208,20 +150,14 @@ mod tests {
 
     /// A gun with a barrel that it needs, and a can on that.
     #[test]
-    fn what_is_on_a_part_keeps_it_there() {
+    fn what_is_on_a_part_comes_off_with_it() {
         use super::super::packing::tests::of;
-        let place = |name: &str, takes: &[&str], is_needed, on: Option<&str>| Mount {
-            name: name.into(),
-            takes: takes.iter().map(|&kind| kind.into()).collect(),
-            is_needed,
-            on: on.map(Into::into),
-            only_on: Vec::new(),
-        };
         let small = || of(Size::new(1, 1), Vec::new());
-        let places = vec![
-            place("barrel", &["short", "long"], true, None),
-            place("muzzle", &["can"], false, Some("barrel")),
-        ];
+        let mut barrel = Mount::new("barrel", vec!["short".into(), "long".into()]);
+        barrel.is_needed = true;
+        let mut muzzle = Mount::new("muzzle", vec!["can".into()]);
+        muzzle.terms.needs = vec![barrel.takes.clone()];
+        let places = vec![barrel, muzzle];
         let all = Catalogue::new([
             ("gun".into(), of(Size::new(4, 2), places)),
             ("short".into(), small()),
@@ -235,15 +171,14 @@ mod tests {
         let [long, can] = [("long", 0), ("can", 1)].map(|(kind, x)| add(kind, at(x, 2)));
         assert_eq!(stash.lacks(gun, &all).count(), 0);
         stash.fit(can, gun, &all).unwrap();
-        assert_eq!(stash.put(short, at(3, 3), &all), Err(Refusal::HoldsOther));
         // Another barrel can take its place, and then holds the can.
         assert_eq!(stash.fit(long, gun, &all), Ok(()));
         assert_eq!(stash.get(short).unwrap().place, at(0, 2));
-        assert_eq!(stash.put(long, at(3, 3), &all), Err(Refusal::HoldsOther));
-        assert_eq!(stash.throw_away(long, &all), Err(Refusal::HoldsOther));
-        // In the right order it all comes off.
-        stash.put(can, at(1, 2), &all).unwrap();
-        stash.put(long, at(3, 3), &all).unwrap();
+        assert_eq!(stash.fitted(gun).count(), 2);
+        // Without any, the can comes off as well.
+        assert_eq!(stash.put(long, at(3, 3), &all), Ok(()));
+        assert!(stash.fitted(gun).next().is_none());
+        assert!(matches!(stash.get(can).unwrap().place, Place::Tiles { .. }));
         assert!(stash.lacks(gun, &all).eq(["barrel"]));
         assert_eq!(stash.fit(can, gun, &all), Err(Refusal::NothingToBeOn));
     }
@@ -252,18 +187,12 @@ mod tests {
     #[test]
     fn a_place_can_come_with_one_part_and_not_with_another() {
         use super::super::packing::tests::of;
-        let place = |name: &str, takes: &[&str], on: Option<&str>, only_on: &[&str]| Mount {
-            name: name.into(),
-            takes: takes.iter().map(|&kind| kind.into()).collect(),
-            is_needed: false,
-            on: on.map(Into::into),
-            only_on: only_on.iter().map(|&kind| kind.into()).collect(),
-        };
         let small = || of(Size::new(1, 1), Vec::new());
-        let places = vec![
-            place("barrel", &["plain", "threaded", "other"], None, &[]),
-            place("muzzle", &["can"], Some("barrel"), &["threaded", "other"]),
-        ];
+        let barrels = ["plain", "threaded", "other"].map(Into::into);
+        let barrel = Mount::new("barrel", barrels.into());
+        let mut muzzle = Mount::new("muzzle", vec!["can".into()]);
+        muzzle.terms.needs = vec![vec!["threaded".into(), "other".into()]];
+        let places = vec![barrel, muzzle];
         let all = Catalogue::new([
             ("gun".into(), of(Size::new(4, 1), places)),
             ("plain".into(), small()),
@@ -284,18 +213,14 @@ mod tests {
         stash.fit(threaded, gun, &all).unwrap();
         assert_eq!(has(&stash), [true, true]);
         stash.fit(can, gun, &all).unwrap();
-        // One that holds it as well can take its place, and one that does not cannot.
-        let before = stash.clone();
-        assert_eq!(stash.fit(plain, gun, &all), Err(Refusal::HoldsOther));
-        assert_eq!(
-            stash.put(threaded, at(3, 3), &all),
-            Err(Refusal::HoldsOther)
-        );
-        assert_eq!(stash, before);
+        // One that holds it as well can take its place, and with one that does not it comes off.
         assert_eq!(stash.fit(other, gun, &all), Ok(()));
-        stash.put(can, at(2, 2), &all).unwrap();
+        assert_eq!(has(&stash), [true, true]);
+        assert_eq!(stash.fitted(gun).count(), 2);
         assert_eq!(stash.fit(plain, gun, &all), Ok(()));
         assert_eq!(has(&stash), [true, false]);
+        assert!(stash.fitted(gun).map(|(_, id, _)| id).eq([plain]));
+        assert_eq!(stash.things().count(), 5);
     }
 
     #[test]

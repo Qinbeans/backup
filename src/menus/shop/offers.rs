@@ -2,14 +2,18 @@
 
 use anyhow::Result;
 use backup_sim::stash::{Grid, Id, Item, Place, Rounds, paid};
+use uuid::Uuid;
 
+use super::market::you_get;
 use super::types::{self, Type};
 use crate::content::placeholders::{self, looks};
-use crate::content::traders::Trader;
+use crate::content::traders::{self, Trader};
 use crate::menus::fits::{self, Fits};
 use crate::menus::letters::{cut, width};
 use crate::menus::stash::{Details, Shown};
+use crate::online::things::Thing;
 use crate::storage::stash::Locker;
+use crate::trade::market::{Listed, MOST_PRICE, Stands};
 
 /// One row of the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +40,10 @@ pub struct Offer {
     pub picture: Option<Shown>,
     /// Guns, and what has something on it, are not sold by mistake.
     pub(super) asks_twice: bool,
+    /// Which offer of the market it is.
+    pub(super) on_market: Option<(Uuid, Stands)>,
+    /// What else is to be known about its price.
+    pub notes: Vec<(&'static str, String)>,
 }
 
 impl Offer {
@@ -66,6 +74,18 @@ impl Offer {
         format!("{}{end}", cut(name, room - width(&end) - 1.0))
     }
 
+    /// Whether somebody has bought it from the player.
+    pub fn is_sold(&self) -> bool {
+        matches!(self.on_market, Some((_, Stands::Sold)))
+    }
+
+    /// The player wants so much for it.
+    pub(super) fn set_price(&mut self, price: u32) {
+        self.price = price;
+        self.notes.pop();
+        self.notes.push(you_get(price));
+    }
+
     /// Whether it goes on nothing that the player has, though it belongs on something.
     pub fn is_useless(&self) -> bool {
         self.fits.is_some() && self.takers.is_empty()
@@ -87,6 +107,8 @@ pub fn short(name: &str) -> String {
             "armour piercing" => "AP",
             "hollow point" => "HP",
             "subsonic" => "sub",
+            "8.6 BLK subsonic" => "8.6 sub",
+            "8.6 BLK copper" => "8.6 cppr",
             "00 buck" => "00",
             "No. 4 buck" => "#4",
             "flechette" => "flch",
@@ -98,15 +120,20 @@ pub fn short(name: &str) -> String {
             "300 BLK subsonic" => "sub",
             "hybrid" | "6.8 Spicy hybrid" => "hyb",
             "6.8 Spicy ball" => "6.8",
-            "match" | "7.62 match" => "mtch",
-            "7.62 ball" => "7.62",
-            "7.62 armour piercing" => "AP",
-            "7.62 subsonic" => "sub",
+            "match" | "7.62 NATO match" => "mtch",
+            "7.62 NATO ball" => "7.62",
+            "7.62 NATO armour piercing" => "AP",
+            "7.62 NATO subsonic" => "sub",
+            "ball and tracer" | "7.62 NATO ball and tracer" => "ball+trcr",
+            "tracer" | "7.62 NATO tracer" => "trcr",
             round => round,
         };
         // How full it is comes after that, and tells what it is too.
-        let is_long = magazine.len() > 5;
+        let magazine = magazine.replace("-round", "");
+        let is_long = magazine.len() > 5 || magazine.contains(' ');
         let mag = if is_long { "" } else { " mag" };
+        // One of another size than usual: "Shaft 30, ball".
+        let magazine = magazine.replace("-round", "");
         return format!("{magazine}{mag}, {round}");
     }
     let name = name.replace("armour piercing", "AP");
@@ -114,8 +141,12 @@ pub fn short(name: &str) -> String {
     let name = name.replace("choke barrel", "choke brl");
     let name = name.replace("hybrid", "hyb");
     let name = name.replace("attacker", "atkr");
+    let name = name.replace("7.62 NATO long", "7.62 long");
+    let name = name.replace("NATO barrel", "NATO brl");
     let name = name.replace("long barrel", "long brl");
+    let name = name.replace("Mk7 7.62 NATO", "Mk7 NATO");
     let name = name.replace("backward handle", "back handle");
+    let name = name.replace("trigger SMG9", "trig SMG9");
     name.replace("subsonic", "sub")
 }
 
@@ -199,6 +230,8 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
             .count(),
         picture: None,
         asks_twice: is_gun || parts > 0,
+        on_market: None,
+        notes: Vec::new(),
     }
 }
 
@@ -224,19 +257,94 @@ pub(super) fn buying(trader: &Trader, locker: &Locker) -> Vec<Offer> {
     offers
 }
 
+/// What is on the market. A kind that this game does not know is left out. `tells` if it matters what
+/// has become of each.
+pub(super) fn on_sale(listed: &[Listed], tells: bool, locker: &Locker) -> Vec<Offer> {
+    let catalogue = &locker.catalogue;
+    let known = listed.iter().filter_map(|one| {
+        let Thing {
+            kind,
+            count,
+            dials,
+            on,
+            ..
+        } = &one.thing;
+        let item = Item {
+            count: *count,
+            dials: *dials,
+            ..catalogue.new_item(kind)
+        };
+        catalogue.kind(&item)?;
+        let parts = more(kind, on.values().map(|part| part.kind.as_str()));
+        let mut new = offer(&item, parts, one.price, locker);
+        if let Some(magazine) = on.get(placeholders::MAGAZINE) {
+            new.holds = loaded(magazine.count, parts);
+        }
+        if parts > 0 {
+            new.name = format!("{} +{parts}", new.name);
+        }
+        new.picture = Shown::new_of(kind);
+        new.on_market = Some((one.id, one.stands));
+        let says = match one.stands {
+            Stands::Open => "on sale",
+            Stands::Over => "too old",
+            Stands::Sold => "SOLD",
+        };
+        if tells {
+            new.notes = vec![("It is", says.into())];
+        }
+        Some(new)
+    });
+    known.collect()
+}
+
+/// What the player can offer there, each for itself, for what it is worth until they say
+/// something else.
+pub(super) fn to_offer(locker: &Locker) -> Vec<Offer> {
+    let worth = |id, item: &Item| {
+        let is_own = !placeholders::is_given_away(&item.kind);
+        is_own.then(|| {
+            locker
+                .stash
+                .value(id, &locker.catalogue)
+                .clamp(1, MOST_PRICE)
+        })
+    };
+    let mut offers = lying(locker, worth);
+    for offer in &mut offers {
+        offer.many = 1;
+        let pays = |trader: &&Trader| trader.takes.contains(offer.kind.as_str());
+        let pays = traders::all().iter().filter(pays).map(|one| one.pays).max();
+        if let Some(pays) = pays {
+            let pays = paid(offer.price, pays).to_string();
+            offer.notes = vec![("Traders", pays)];
+        }
+        offer.notes.push(you_get(offer.price));
+    }
+    offers
+}
+
 /// What a trader takes of what lies in the stash. Things that are the same are one row.
 pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
+    lying(locker, |id, item| {
+        let price = paid(locker.stash.value(id, &locker.catalogue), trader.pays);
+        // Nothing is given away.
+        let takes = price > 0 && trader.takes.contains(item.kind.as_str());
+        takes.then_some(price)
+    })
+}
+
+/// What lies in the stash and has a price.
+fn lying(locker: &Locker, price: impl Fn(Id, &Item) -> Option<u32>) -> Vec<Offer> {
     let (stash, catalogue) = (&locker.stash, &locker.catalogue);
     let mut offers = Vec::new();
     for (id, many) in stash.alike(catalogue) {
         let Some(packed) = stash.get(id) else {
             continue;
         };
-        let price = paid(stash.value(id, catalogue), trader.pays);
-        // Nothing is given away.
-        if price == 0 || !trader.takes.contains(packed.item.kind.as_str()) {
+        let Some(price) = price(id, &packed.item) else {
             continue;
-        }
+        };
         let parts = stash.fitted(id);
         let parts = more(
             &packed.item.kind,
@@ -267,7 +375,13 @@ pub(super) fn selling(trader: &Trader, locker: &Locker) -> Vec<Offer> {
 pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
     let (stash, catalogue) = (&locker.stash, &locker.catalogue);
     let looks = |id: Id| {
-        let Item { kind, count, .. } = &stash.get(id)?.item;
+        let Item {
+            kind,
+            count,
+            layers,
+            chamber,
+            ..
+        } = &stash.get(id)?.item;
         let rounds = catalogue.kind(&stash.get(id)?.item)?.rounds.as_ref();
         let kind = match rounds {
             // Empty, it is the same magazine whatever was in it.
@@ -276,10 +390,20 @@ pub(super) fn alike(id: Id, locker: &Locker) -> Vec<Id> {
         };
         let on = stash.fitted(id);
         let mut on: Vec<_> = on
-            .map(|(at, _, on)| (at, on.item.kind.as_str(), on.item.count))
+            .map(|(at, _, on)| {
+                let Item {
+                    kind,
+                    count,
+                    layers,
+                    ..
+                } = &on.item;
+                (at, kind.as_str(), *count, layers)
+            })
             .collect();
         on.sort_unstable();
-        Some((kind.as_str(), *count, on))
+        // One with things in it is like no other.
+        let full = stash.holds_any(id).then_some(id);
+        Some((kind.as_str(), *count, layers, chamber, on, full))
     };
     let lies = |place| matches!(place, Place::Tiles { grid, .. } if grid == Grid::Stash);
     let this = looks(id);
@@ -299,7 +423,25 @@ mod tests {
     #[test]
     fn only_parts_that_a_gun_does_not_come_with_are_told() {
         for gun in [
-            "g9", "smg9", "mk4", "mk16", "novacain", "giselle", "hyna", "canis", "mk7", "huntx",
+            "g9",
+            "smg9",
+            "mk4",
+            "mk16",
+            "novacain",
+            "giselle",
+            "hyna",
+            "canis",
+            "mk7",
+            "huntx",
+            "k47",
+            "k74",
+            "k74u",
+            "k9",
+            "shaft",
+            "threadcutter",
+            "thunderstorm",
+            "jukebox",
+            "xrc",
         ] {
             let gun = format!("placeholder:{gun}");
             let with = placeholders::comes_with(&gun).unwrap();

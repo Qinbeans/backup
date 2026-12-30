@@ -4,7 +4,7 @@
   "name": "Maelstrom hit eagle",
   "description": "A scope from 1 to 6 times. Slow to look through, and worth it across a valley.",
   "price": 1200,
-  "tags": ["attachment"],
+  "tags": ["attachment", "main_sight"],
   "model": "maelstrom_hit_eagle.vox",
   "dot": {
     "glass": [16, 16], "light": [255, 40, 26],

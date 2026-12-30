@@ -1,0 +1,9 @@
+{
+  "id": "crooked_stub",
+  "name": "Crooked stub",
+  "description": "Half a grip, over to the side. A little of everything.",
+  "price": 140,
+  "tags": ["attachment"],
+  "model": "crooked_stub.vox",
+  "changes": {"recoil": 0.92, "raise_ms": 0.97, "hip": 0.93}
+}

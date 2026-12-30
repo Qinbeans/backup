@@ -1,4 +1,5 @@
-"""What enemies sound like: somebody behind a gas mask. And the way out. Each is named after what it does in the game."""
+"""What the welder and the deer sound like, what everybody is hit with, and the way out. The voices of the others are in people.py.
+Each is named after what it does in the game."""
 import numpy as np
 from scipy.signal import butter, sosfilt
 
@@ -39,44 +40,11 @@ def voice(b, seconds, start, end, formants=((420, 1.0), (980, 0.5), (2300, 0.16)
     return x / (np.abs(x).max() + 1e-9) * shape
 
 
-def breathe(seed):
-    """In through the filter, a small valve, and out into the rubber."""
-    b = Bench(2.6, seed)
-    into = b.vary(0.85, 0.08)
-    b.add(0, breath(b, into, 900, 3200, 0.6, 0.35), 0.55)
-    b.add(into + 0.03, b.clack(1700, 0.004, 0.1), 0.06)
-    return b.add(into + 0.12, breath(b, b.vary(1.15, 0.08), 260, 1100, 0.22, 0.7), 1.0).y
-
-
-def notice(seed):
-    b = Bench(1.1, seed)
-    b.add(0, breath(b, 0.22, 900, 3600, 0.8), 0.7)
-    return b.add(0.20, voice(b, b.vary(0.5), 96, 128, rough=0.8), 1.0).hall(0.35, 0.16).y
-
-
-def wind_up(seed):
-    b = Bench(0.8, seed)
-    b.add(0, breath(b, 0.62, 800, 3800, 0.88), 0.9)
-    return b.add(0.04, voice(b, 0.55, 78, 118, rough=0.9, attack=0.25), 0.8).y
-
-
-def swing(seed):
-    b = Bench(0.45, seed)
-    for low, high, g in ((300, 900, 1.0), (900, 2600, 0.55)):
-        b.add(0, breath(b, b.vary(0.30), low, high, 0.45), g)
-    return b.add(0.02, voice(b, 0.24, 150, 98, rough=0.8), 0.7).y
-
-
 def hit(seed):
     """The wrench, on the one who plays."""
     b = Bench(0.5, seed)
     b.add(0, b.thump(170, 52, 0.055), 1.0).add(0, b.burst(180, 1100, 0.022), 0.9)
     return b.add(0.002, b.metal(900, 4200, 0.028), 0.18).drive(1.8).y
-
-
-def hurt(seed):
-    b = Bench(0.5, seed)
-    return b.add(0, voice(b, b.vary(0.30), b.vary(175), 104, rough=0.75, attack=0.012), 1.0).add(0.2, breath(b, 0.22, 600, 2400, 0.2), 0.25).y
 
 
 def clank(seed):
@@ -89,14 +57,6 @@ def flesh(seed):
     b = Bench(0.35, seed)
     b.add(0, b.thump(210, 82, 0.022), 0.9).add(0, b.burst(260, 1300, 0.014), 1.0)
     return b.add(0.012, b.crunch(0.09, 500, 2600, 60, 0.004, 0.03, 0.005), 0.4).y
-
-
-def die(seed):
-    b = Bench(2.0, seed)
-    b.add(0, voice(b, 0.75, 150, 62, rough=1.0, attack=0.02), 1.0)
-    b.add(0.55, breath(b, 0.9, 380, 1500, 0.12, 0.4), 0.5)
-    b.add(0.62, b.thump(120, 46, 0.075), 0.9).add(0.62, b.burst(150, 900, 0.035), 0.5)
-    return b.add(0.86, b.clack(1050, 0.03, 0.6), 0.4).add(0.95, b.rattle(0.12, 900, 5200, 5), 0.14).hall(0.3, 0.16).y
 
 
 def round_click(seed):
@@ -160,146 +120,6 @@ def swarm(seed):
     for k in range(9):
         b.add(b.rng.uniform(0.3, 2.2), voice(b, b.rng.uniform(0.5, 0.9), b.rng.uniform(80, 130), b.rng.uniform(110, 190), rough=0.9), b.rng.uniform(0.25, 0.7))
     return b.hall(0.9, 0.35, 1600).y
-
-
-def buzz(b, seconds, low=100, bright=0.5, flicker=9):
-    """A loose contact: the hum of the mains, cut to pieces."""
-    t = np.arange(int(seconds * R)) / R
-    x = np.sign(np.sin(2 * np.pi * low * t)) + bright * np.sin(2 * np.pi * low * 7 * t) + 0.5 * bright * b.noise(seconds)[: len(t)]
-    x = band(x, 90, 2600)
-    grid = np.arange(0, seconds + 1 / flicker, 1 / flicker)
-    cut = np.interp(t, grid, (b.rng.random(len(grid)) > 0.35) * b.rng.uniform(0.4, 1, len(grid)))
-    return x / (np.abs(x).max() + 1e-9) * cut
-
-
-THROAT = ((310, 1.0), (640, 0.7), (1500, 0.2))                        # deeper in the hood than the bandit's in his mask
-
-
-def worker_breathe(seed):
-    """Air drawn through something that is no throat, and a contact that hums in it."""
-    b = Bench(2.6, seed)
-    b.add(0, breath(b, b.vary(1.2), 300, 1300, 0.75, 0.2), 0.8)
-    b.add(0.2, buzz(b, 1.6, 50, 0.3) * np.hanning(int(1.6 * R)), 0.35)
-    return b.add(1.35, breath(b, b.vary(1.0), 180, 800, 0.2, 0.3), 1.0).y
-
-
-def worker_notice(seed):
-    b = Bench(1.3, seed)
-    b.add(0, buzz(b, 0.35, 100, 0.8, 26), 0.5).add(0, b.clack(1900, 0.006, 0.2), 0.3)
-    return b.add(0.22, voice(b, b.vary(0.85), 62, 88, THROAT, 1.0, 0.2), 1.0).hall(0.35, 0.18).y
-
-
-def worker_wind_up(seed):
-    b = Bench(1.0, seed)
-    b.add(0, breath(b, 0.8, 260, 1500, 0.9), 0.6).add(0.1, buzz(b, 0.7, 100, 0.6, 18) * np.linspace(0, 1, int(0.7 * R)), 0.35)
-    return b.add(0, voice(b, 0.85, 58, 104, THROAT, 1.0, 0.45), 1.0).y
-
-
-def worker_swing(seed):
-    b = Bench(0.5, seed)
-    b.add(0, breath(b, b.vary(0.34), 180, 700, 0.5), 1.0).add(0.03, breath(b, 0.26, 700, 2000, 0.5), 0.4)
-    return b.add(0, voice(b, 0.3, 110, 66, THROAT, 1.0), 0.6).y
-
-
-def worker_hit(seed):
-    """Both arms, from above."""
-    b = Bench(0.55, seed)
-    b.add(0, b.thump(130, 44, 0.075), 1.0).add(0, b.burst(120, 800, 0.03), 0.9)
-    return b.add(0.018, b.thump(160, 60, 0.04), 0.5).drive(1.7).y
-
-
-def worker_hurt(seed):
-    b = Bench(0.6, seed)
-    b.add(0, voice(b, b.vary(0.38), b.vary(112), 60, THROAT, 1.0, 0.012), 1.0)
-    return b.add(0.02, buzz(b, 0.3, 100, 1.0, 34), 0.4).y
-
-
-def worker_die(seed):
-    """It runs down, and falls."""
-    b = Bench(2.2, seed)
-    b.add(0, voice(b, 1.1, 96, 34, THROAT, 1.0, 0.02), 1.0)
-    t = np.arange(int(1.4 * R)) / R
-    fall = np.sign(np.sin(2 * np.pi * np.cumsum(100 * np.exp(-t / 0.9)) / R))
-    b.add(0, band(fall, 60, 1200) * np.exp(-t / 0.6), 0.35)
-    b.add(0.88, b.thump(105, 42, 0.085), 1.0).add(0.88, b.burst(140, 800, 0.04), 0.5)
-    return b.add(1.3, buzz(b, 0.25, 100, 1.0, 40), 0.2).hall(0.3, 0.16).y
-
-
-def worker_step(seed, k):
-    """One foot is put down, and the other drags after it."""
-    b = Bench(0.6, seed)
-    if k % 2 == 0:
-        b.add(0, b.thump(120, 58, 0.03), 0.8)
-        return b.add(0, b.crunch(0.12, 300, 2600, 90, 0.004, 0.04), 0.6).y
-    b.add(0, b.scrape(b.vary(0.38, 0.1), 260, 2400, 60, 0.3), 1.0)
-    return b.add(0.05, b.crunch(0.3, 800, 5200, 120, 0.05, 0.2), 0.35).y
-
-
-def teeth(b, count, seconds, low=1500):
-    """Steel on steel, quick and small."""
-    x = np.zeros(int((seconds + 0.1) * R))
-    for at in np.linspace(0, seconds, count, endpoint=False):
-        part = b.clack(b.vary(low, 0.2), 0.005, 0.15) * b.rng.uniform(0.4, 1)
-        i = int((at + b.rng.uniform(0, 0.012)) * R)
-        x[i : i + len(part)] += part[: len(x) - i]
-    return x
-
-
-HISS = ((1150, 1.0), (2300, 0.8), (3600, 0.4))                        # a small throat, high up
-
-
-def crawler_breathe(seed):
-    """It clicks with its teeth, waits, and clicks again."""
-    b = Bench(1.5, seed)
-    b.add(0, breath(b, 0.35, 1400, 4200, 0.7), 0.35)
-    b.add(0.3, teeth(b, int(b.rng.integers(3, 6)), 0.28), 1.0)
-    return b.add(0.85, teeth(b, 2, 0.1, 1900), 0.6).y
-
-
-def crawler_notice(seed):
-    """A shriek through the ducts."""
-    b = Bench(1.3, seed)
-    b.add(0, voice(b, b.vary(0.7), 340, 610, HISS, 1.0, 0.03), 0.8).add(0, breath(b, 0.8, 1500, 5200, 0.2), 0.7)
-    return b.add(0.55, teeth(b, 6, 0.3), 0.45).hall(0.5, 0.22, 3400).y
-
-
-def crawler_wind_up(seed):
-    b = Bench(0.45, seed)
-    b.add(0, breath(b, 0.36, 1300, 5600, 0.8), 1.0)
-    return b.add(0.02, voice(b, 0.32, 260, 520, HISS, 1.0, 0.1), 0.6).y
-
-
-def crawler_swing(seed):
-    """The jaws close."""
-    b = Bench(0.4, seed)
-    b.add(0, breath(b, 0.13, 700, 3000, 0.6), 0.5)
-    return b.add(0.10, b.clack(1300, 0.014, 0.6), 1.0).add(0.10, b.metal(1500, 7200, 0.035, 20), 0.3).y
-
-
-def crawler_hit(seed):
-    b = Bench(0.45, seed)
-    b.add(0, b.clack(1200, 0.010, 0.7), 0.8).add(0, b.thump(190, 75, 0.028), 0.9)
-    return b.add(0.01, b.crunch(0.14, 380, 2400, 90, 0.004, 0.05, 0.006), 0.9).drive(1.6).y
-
-
-def crawler_hurt(seed):
-    b = Bench(0.5, seed)
-    return b.add(0, voice(b, b.vary(0.24), b.vary(620), 330, HISS, 1.0, 0.008), 1.0).add(0, breath(b, 0.2, 1500, 5000, 0.1), 0.5).y
-
-
-def crawler_die(seed):
-    b = Bench(1.6, seed)
-    b.add(0, voice(b, 0.7, 640, 170, HISS, 1.0, 0.01), 1.0).add(0, breath(b, 0.9, 1200, 4600, 0.1), 0.6)
-    b.add(0.38, b.thump(170, 70, 0.035), 0.7).add(0.38, b.burst(300, 1600, 0.02), 0.4)
-    return b.add(0.6, teeth(b, 7, 0.75, 1700) * np.linspace(1, 0.2, int(0.85 * R)), 0.5).hall(0.3, 0.14).y
-
-
-def crawler_step(seed, k):
-    """Two hands at once, nearly: skin, and what is under it."""
-    b = Bench(0.2, seed)
-    for at in (0.0, b.vary(0.028, 0.3)):
-        b.add(at, b.burst(300, 2200, 0.009), b.rng.uniform(0.6, 1)).add(at, b.clack(b.vary(2100, 0.2), 0.004, 0.2), 0.35)
-    return b.y
 
 
 CHEST = ((190, 1.0), (420, 0.8), (900, 0.25))                         # large, and behind steel
@@ -438,10 +258,7 @@ def deer_step(seed, k):
 
 
 # How many of each, and how loud at most.
-BANDIT = {"breathe": (breathe, 4, 0.30), "notice": (notice, 2, 0.70), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hit": (hit, 3, 0.90), "hurt": (hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (die, 2, 0.75)}
-WORKER = {"breathe": (worker_breathe, 4, 0.34), "notice": (worker_notice, 3, 0.70), "wind_up": (worker_wind_up, 2, 0.75), "swing": (worker_swing, 3, 0.55), "hit": (worker_hit, 3, 0.90), "hurt": (worker_hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (worker_die, 2, 0.75)}
-CRAWLER = {"breathe": (crawler_breathe, 4, 0.34), "notice": (crawler_notice, 3, 0.75), "wind_up": (crawler_wind_up, 2, 0.60), "swing": (crawler_swing, 3, 0.60), "hit": (crawler_hit, 3, 0.90), "hurt": (crawler_hurt, 4, 0.55), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (crawler_die, 2, 0.70)}
 WELDER = {"breathe": (welder_breathe, 3, 0.42), "notice": (welder_notice, 2, 0.75), "wind_up": (welder_wind_up, 2, 0.75), "light": (welder_light, 2, 0.85), "roar": (welder_roar, 4, 0.75), "burn": (welder_burn, 3, 0.60), "weak": (welder_weak, 2, 0.80), "hurt": (welder_hurt, 3, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (welder_die, 2, 0.85)}
 DEER = {"breathe": (deer_breathe, 3, 0.16), "notice": (deer_notice, 3, 0.80), "hurt": (deer_hurt, 2, 0.60), "flesh": (flesh, 3, 0.50), "die": (deer_die, 2, 0.65)}
 # Those that do not walk as people do: how loud their steps are.
-STEPS = {"worker": (worker_step, 4, 0.40), "crawler": (crawler_step, 6, 0.34), "welder": (welder_step, 4, 0.60), "deer": (deer_step, 6, 0.50)}
+STEPS = {"welder": (welder_step, 4, 0.60), "deer": (deer_step, 6, 0.50)}

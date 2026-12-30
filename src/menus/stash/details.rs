@@ -5,11 +5,13 @@ use anyhow::Result;
 use backup_sim::STEP_RATE;
 use backup_sim::player::{Loading, Mode};
 use backup_sim::raid::ZERO;
-use backup_sim::stash::{Grid, Id, Place, Size, Stash};
+use backup_sim::stash::{Grid, Id, Layers, Place, Size, Stash};
 use backup_sim::utils::angle::Turn;
 
+use super::contents;
 use crate::content::pack::{
-    Again, Ammo, Changes, Dot, Item, Level, Magazine, POINT, Region, SIDES, Weapon, calibre_name,
+    Again, Ammo, Changes, Dot, Handled, Item, Level, Magazine, POINT, Region, SIDES, Weapon,
+    calibre_name, first_dot,
 };
 use crate::content::placeholders::{self, Loads};
 use crate::content::words;
@@ -112,22 +114,41 @@ fn damage(pellets: u8, each: u16) -> String {
     }
 }
 
+/// What a thing weighs with what is on it, in grams.
+fn heavy(locker: &Locker, id: Id) -> u32 {
+    let on = locker.stash.fitted(id).map(|(_, _, on)| on);
+    let all = locker.stash.get(id).into_iter().chain(on);
+    all.map(|packed| locker.catalogue.grams(&packed.item)).sum()
+}
+
 impl Details {
     pub fn of(locker: &Locker, id: Id) -> Result<Option<Self>> {
         let Some(packed) = locker.stash.get(id) else {
             return Ok(None);
         };
         let kind = packed.item.kind.as_str();
-        let mut grams = locker.catalogue.grams(&packed.item);
-        for (_, _, on) in locker.stash.fitted(id) {
-            grams += locker.catalogue.grams(&on.item);
-        }
+        let grams = heavy(locker, id);
         let mut details = if placeholders::weapons().any(|gun| gun == kind) {
             gun(locker, id)?
         } else {
             match placeholders::loads(kind) {
                 Some(Loads::Magazine(magazine, round)) => {
-                    in_magazine(&Magazine::load(magazine)?, round, packed.item.count)?
+                    let count = packed.item.count;
+                    let layers = locker.catalogue.layers(&packed.item);
+                    // The one that comes next is what it does.
+                    let next =
+                        layers
+                            .last()
+                            .and_then(|(kind, _)| match placeholders::loads(kind) {
+                                Some(Loads::Rounds(next)) => Some(next),
+                                _ => None,
+                            });
+                    in_magazine(
+                        &Magazine::load(magazine)?,
+                        next.unwrap_or(round),
+                        &layers,
+                        count,
+                    )?
                 }
                 Some(Loads::Rounds(round)) => {
                     let ammo = Ammo::load(round)?;
@@ -160,6 +181,19 @@ impl Details {
             }
         };
         details.numbers.push(weight(grams));
+        let held: Vec<Id> = locker.stash.held_in(id).map(|(held, _)| held).collect();
+        if locker.stash.is_closed(id) {
+            // Nor how heavy it is, as that would tell.
+            details.numbers.push(number("Inside", "?"));
+        } else if !held.is_empty() {
+            let things = if held.len() == 1 { "thing" } else { "things" };
+            details
+                .numbers
+                .push(number("Inside", format!("{} {things}", held.len())));
+            let all = held.iter().map(|id| heavy(locker, *id)).sum::<u32>();
+            let Number { value, .. } = weight(grams + all);
+            details.numbers.push(number("With them", value));
+        }
         details.fits = fits(locker, &packed.item);
         Ok(Some(details))
     }
@@ -206,9 +240,7 @@ impl Details {
             .stash
             .add_anywhere(&item, Grid::Stash, &with.catalogue)
             .map_err(|why| anyhow::anyhow!("there is no room for {kind}: {why:?}"))?;
-        for (name, on) in placeholders::comes_with(kind)? {
-            placeholders::fit(&mut with.stash, id, &name, on, &with.catalogue)?;
-        }
+        placeholders::fit_usual(&mut with.stash, id, &with.catalogue)?;
         let Some(mut details) = Self::of(&with, id)? else {
             return Ok(None);
         };
@@ -249,15 +281,20 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let weapon = Weapon::load(gun.folder)?;
     let fitted = gun.items()?;
     let rules = weapon.rules(&fitted)?;
+    let magazine = match rules.loading {
+        Loading::Shells { .. } => Some(locker.tube_in(id, &rules)?.unwrap_or(rules.magazine)),
+        Loading::Magazines { .. } => locker.magazine_in(id)?,
+    };
+    // A large one is in the way.
+    let rules = rules.holding(magazine);
     let seconds = |steps: u16| f32::from(steps) / STEP_RATE as f32;
     let degrees = |steps: u16| Turn::degrees(steps.into());
 
-    let magazine = match rules.loading {
-        Loading::Shells { .. } => Some(rules.magazine),
-        Loading::Magazines { .. } => locker.magazine_in(id)?,
-    };
     // What is in it now, or else what it usually fires.
-    let loaded = magazine.map_or(rules.magazine.round, |magazine| magazine.round);
+    let next = magazine.and_then(|magazine| magazine.top());
+    let next = locker.chamber_of(id)?.or(next);
+    let loaded = next.or(magazine.map(|magazine| magazine.round));
+    let loaded = loaded.unwrap_or(rules.magazine.round);
     let round = rules.round(loaded);
     let [aside, up] = round.pattern;
     let off = degrees(rules.spread[1]) + degrees(aside.max(up));
@@ -275,17 +312,17 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
             },
             format!("{:.1} s a shell", seconds(each)),
         ),
-        Loading::Magazines {
-            out,
-            back_in,
-            slide_forward,
-        } => (
+        Loading::Magazines { slide_forward, .. } => (
             // And with a bolt, for that.
             match rules.has_bolt() {
                 true => rules.between_shots.max(slide_forward),
                 false => rules.between_shots,
             },
-            format!("{:.1} s", seconds(out + back_in + slide_forward)),
+            {
+                // One like it comes out, and one like it goes in.
+                let [out, back_in] = rules.by_hand([magazine; 2]);
+                format!("{:.1} s", seconds(out + back_in + slide_forward))
+            },
         ),
     };
     let rate = 60.0 / seconds(each.max(1));
@@ -302,7 +339,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         rate / RATE,
         along(HANDLING, ready),
         1.0 - kick / KICK,
-        f32::from(holds.unwrap_or(0)) / CAPACITY,
+        (f32::from(holds.unwrap_or(0)) / CAPACITY).min(1.0),
     ];
     let mut numbers = vec![
         number("Damage", damage(round.pellets, round.damage)),
@@ -316,12 +353,19 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
         number("Reload", reload),
         number("Base speed", format!("{} m/s", weapon.speed(&fitted))),
     ];
+    if let Some(item) = locker.stash.get(id).map(|packed| &packed.item) {
+        let name = |kind: &String| placeholders::looks(kind).name.to_owned();
+        let chamber = item.chamber.as_ref().map_or_else(|| "empty".into(), name);
+        numbers.push(number("Chamber", chamber));
+        let tube = contents::rows(&item.layers).into_iter();
+        numbers.extend(tube.map(|(what, value)| number(what, value)));
+    }
     let semi = positions.clone().any(|mode| *mode == Mode::Semi);
     if let Some(again) = rules.again.filter(|_| semi) {
         let rate = 60.0 / seconds(again.between_shots.max(1));
         numbers.push(number("Held on semi", format!("{rate:.0} a min")));
     }
-    if let Some(dot) = fitted.values().find_map(|item| item.dot.as_ref()) {
+    if let Some(dot) = first_dot(&fitted) {
         let (what, value) = dot.zooms();
         numbers.push(number("Dot", dot.size()));
         numbers.push(number(what, value));
@@ -360,6 +404,10 @@ fn of_round(ammo: &Ammo) -> Vec<Number> {
             },
         ),
     ];
+    if let Some(tracer) = ammo.tracer {
+        let (from, to) = (tracer.lights, tracer.burns_out);
+        numbers.push(number("Glows", format!("{from} to {to} m")));
+    }
     if ammo.speed >= FAR {
         numbers.insert(4, number("Drop 300 m", drop(300.0)));
         numbers.insert(5, number("Drop 500 m", drop(500.0)));
@@ -380,15 +428,36 @@ fn shape_of_round(ammo: &Ammo) -> Shape {
     }
 }
 
-fn in_magazine(magazine: &Magazine, round: &str, count: u16) -> Result<Details> {
+fn in_magazine(magazine: &Magazine, round: &str, layers: &Layers, count: u16) -> Result<Details> {
     let ammo = Ammo::load(round)?;
     let mut numbers = vec![number("Rounds", format!("{count} of {}", magazine.holds))];
+    let Handled {
+        magazine_ms,
+        raise_ms,
+    } = magazine.changes;
+    // Only what is different from the gun as it comes.
+    let handled = [("Changing", magazine_ms), ("Aiming", raise_ms)];
+    for (name, by) in handled.into_iter().filter(|(_, by)| *by != 1.0) {
+        numbers.push(number(name, format!("{:+.0}%", (by - 1.0) * 100.0)));
+    }
     let is_loaded = count > 0;
     if is_loaded {
-        numbers.extend(of_round(&ammo));
+        if layers.len() > 1 {
+            numbers.extend(
+                contents::rows(layers)
+                    .into_iter()
+                    .map(|(what, value)| number(what, value)),
+            );
+        }
+        // Of the next one only what it does, or there would be no room for all.
+        let told = if layers.len() > 1 { 3 } else { usize::MAX };
+        numbers.extend(of_round(&ammo).into_iter().take(told));
     }
     let name = if is_loaded {
-        format!("{}, {}", magazine.name, ammo.name)
+        match layers.len() > 1 {
+            true => format!("{}, mixed", magazine.name),
+            false => format!("{}, {}", magazine.name, ammo.name),
+        }
     } else {
         format!("{}, empty", magazine.name)
     };
@@ -506,7 +575,11 @@ fn sees(dot: &Dot) -> Vec<Number> {
         Some("ring") => "Does not zoom, ring on/off",
         _ => what,
     };
-    vec![number("Dot", dot.size()), number(what, value)]
+    let mut all = vec![number("Dot", dot.size()), number(what, value)];
+    if dot.thermal {
+        all.push(number("Shows", "what is warm"));
+    }
+    all
 }
 
 /// What a trigger that is pushed forward again does while it is held on semi.
@@ -549,8 +622,26 @@ fn plain(item: Item) -> Result<Details> {
             numbers.push(number("Mends", "ruined limbs"));
         }
     }
+    if let Some(night) = item.night {
+        let [r, ..] = night.phosphor;
+        let colour = if r < 128 { "green" } else { "white" };
+        numbers.extend([
+            number("Worn on", "combat helmet"),
+            number("Picture", colour),
+            number("Tubes", night.tubes.to_string()),
+        ]);
+    }
     if let Some(dot) = &item.dot {
         numbers.extend(sees(dot));
+    }
+    if let Some(magnifier) = item.magnifier {
+        numbers.push(number("Magnifies", format!("{}x", magnifier.zoom)));
+        // Only while it is not aside.
+        numbers.extend(changed(&Changes {
+            raise_ms: magnifier.raise_ms * item.changes.raise_ms,
+            aimed: magnifier.aimed,
+            ..Changes::default()
+        }));
     }
     if let Some(again) = item.again {
         numbers.extend(held(again));
@@ -561,6 +652,9 @@ fn plain(item: Item) -> Result<Details> {
             tone: Tone::Worse,
             ..number("Seen when on", seen)
         });
+        if shines.infrared {
+            numbers.push(number("Seen by", "night vision"));
+        }
     }
     if let Some(muzzle) = &item.muzzle {
         let calibre = muzzle.calibre()?;
@@ -590,7 +684,12 @@ fn plain(item: Item) -> Result<Details> {
             format!("{flat:.0} x as wide as high"),
         ));
     }
-    numbers.extend(changed(&item.changes));
+    let aside = item.magnifier.map(|_| "To aim, aside");
+    let own = changed(&item.changes).map(|own| Number {
+        what: aside.filter(|_| own.what == "To aim").unwrap_or(own.what),
+        ..own
+    });
+    numbers.extend(own);
     Ok(Details {
         name: item.name,
         shape: None,
@@ -642,9 +741,7 @@ pub mod tests {
             let item = catalogue.new_item(kind);
             let added = locker.stash.add_anywhere(&item, Grid::Stash, catalogue);
             let id = added.unwrap();
-            for (name, on) in placeholders::comes_with(kind).unwrap() {
-                placeholders::fit(&mut locker.stash, id, &name, on, catalogue).unwrap();
-            }
+            placeholders::fit_usual(&mut locker.stash, id, catalogue).unwrap();
         }
         for (kind, slot) in [
             ("placeholder:helmet", Slot::Helmet),
@@ -789,12 +886,12 @@ pub mod tests {
     #[test]
     fn a_trigger_that_is_held_says_what_it_does() {
         let mut locker = one_of_each();
-        let dtt = details(&locker, "placeholder:dtt");
+        let dtt = details(&locker, "placeholder:dtt_ar15");
         assert_eq!(value(&dtt, "Held on semi"), "80% rate");
         assert_eq!(value(&dtt, "Kick, held"), "+30%");
         assert!(dtt.about.to_lowercase().contains("double tap trigger"));
         let fits = &dtt.fits[0].0;
-        assert!(fits.contains("Mk4") && fits.contains("G9"), "{fits}");
+        assert!(fits.contains("Mk4") && !fits.contains("G9"), "{fits}");
         assert!(!fits.contains("Canis") && !fits.contains("Saba"), "{fits}");
 
         let gun = find(&locker, "placeholder:mk4");
@@ -804,7 +901,7 @@ pub mod tests {
             held.map(|number| number.value.clone())
         };
         assert_eq!(shows(&locker), None);
-        let dtt = find(&locker, "placeholder:dtt");
+        let dtt = find(&locker, "placeholder:dtt_ar15");
         let name = "trigger";
         let mounts = &locker.catalogue.kind(&locker.stash.get(gun).unwrap().item);
         assert!(

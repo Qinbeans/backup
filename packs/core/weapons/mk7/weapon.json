@@ -7,7 +7,9 @@
   "tags": ["rifle", "gun"],
   "model": "mk7.rig.json",
   "calibre": "core:6_8_spicy",
-  "magazines": ["core:mk7_magazine"],
+  "magazines": [
+    "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine"
+  ],
   "muzzle": {"round": "core:6_8_spicy", "speed": 812},
   "selector": ["safe", "semi", "auto"],
   "fire": {"rounds_per_minute": 700},
@@ -24,26 +26,29 @@
     "sight": [
       "core:dna_irons", "core:red_dot", "core:eyeotek_holo", "core:maelstrom_sparq", "core:maelstrom_venim",
       "core:maelstrom_hughie", "core:scalawag_leap", "core:bodger_mount", "core:nosebleed_mount",
-      "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons"
+      "core:spurr_mount", "core:mk4_irons", "core:mk16_handle", "core:novacain_irons", "core:giselle_irons", "core:tripecon_reaper"
     ],
     "scope": ["core:maelstrom_hit_eagle", "core:maelstrom_rasor", "core:nightfarce_attacker"],
     "barrel": [
       "core:mk7_barrel", "core:mk7_long_barrel", "core:mk7_7_62_barrel", "core:mk7_7_62_long_barrel"
     ],
     "muzzle": [
-      "core:mk7_hider", "core:slacks_can", "core:silentco_hider", "core:jaymack_brake", "core:sandbag_can"
+      "core:mk7_hider", "core:silentco_hider_30", "core:jaymack_brake_30"
     ],
+    "silencer": ["core:slacks_can", "core:sandbag_can"],
     "handguard": ["core:mk7_handguard", "core:mk7_long_handguard"],
     "stock": ["core:mk7_stock", "core:midwife_stock"],
     "grip": [
       "core:mk7_grip", "core:gate_grip", "core:kung_foo_grip", "core:novacain_grip", "core:giselle_grip",
       "core:hoagie_grip", "core:skinny_grip"
     ],
-    "trigger": ["core:mk7_trigger", "core:mk7_dtt"],
+    "trigger": ["core:mk7_trigger", "core:dtt_mk7"],
     "charging_handle": ["core:mk7_handle", "core:mk7_backward_handle"],
+    "canted": ["core:side_eye", "core:plan_b_irons"],
+    "magnifier": ["core:eyeotek_g30", "core:apollo_micro_d3x"],
     "left": ["core:shurfire_torch"],
-    "right": ["core:lazer_box"],
-    "under": ["core:slanted_foregrip", "core:finger_stop"]
+    "right": ["core:lazer_box", "core:peck_15"],
+    "under": ["core:slanted_foregrip", "core:finger_stop", "core:leaning_tower", "core:crooked_stub"]
   },
   "comes_with": {
     "sight": "core:dna_irons",

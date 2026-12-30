@@ -7,6 +7,7 @@
   "roads": ["core:forest", "core:dam", "core:quarry"],
   "level": "factory",
   "raid": "core:factory",
+  "lies": [{"item": "core:factory_floor_plan", "loot": 25, "at": [[4.5, 1.5, 33.5], [4.0, 1.5, 9.0], [55.5, 5.5, 12.0], [53.0, 1.5, 22.0]]}],
   "air": {
     "light": [0.12, 0.155, 0.135],
     "fog": {"color": [9, 15, 11], "from": 3, "to": 22},

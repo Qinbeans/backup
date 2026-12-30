@@ -20,7 +20,10 @@
     {"item": "core:g9", "loot": 10},
     {"item": "core:bernard", "loot": 6},
     {"item": "core:smg9", "loot": 4},
+    {"item": "core:k74u", "loot": 4},
+    {"item": "core:5_45x39", "loot": 20, "count": [10, 30]},
     {"item": "core:bandage", "loot": 35},
-    {"item": "core:medkit", "loot": 12}
+    {"item": "core:medkit", "loot": 12},
+    {"item": "core:moor_range_card", "loot": 5, "on": "core:moor"}
   ]
 }
