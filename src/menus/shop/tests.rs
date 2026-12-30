@@ -194,7 +194,7 @@ fn what_is_closed_stays_on_the_list() {
     assert_eq!(counter.offers().len(), traders::all()[foreman].sells.len());
     let mk7 = row(&counter, "Mk7");
     let offer = counter.offers()[mk7].clone();
-    assert_eq!((offer.closed, offer.cost().as_str()), (Some(9), "CHA 9"));
+    assert_eq!((offer.closed, offer.cost().as_str()), (Some(9), "9"));
     assert!(offer.notes.contains(&("Price", offer.price.to_string())));
     let before = locker.stash.clone();
     assert_eq!(

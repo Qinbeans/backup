@@ -18,6 +18,15 @@ const EDGE: f32 = 4.0;
 /// How large the mark of something that fits is.
 const MARK: f32 = 4.0;
 
+/// The lock before the charisma that something takes, piece by piece, and how much room it needs.
+const SHUT: [(f32, f32, f32, f32); 4] = [
+    (1.0, 0.0, 3.0, 1.0),
+    (0.0, 1.0, 1.0, 2.0),
+    (4.0, 1.0, 1.0, 2.0),
+    (0.0, 3.0, 5.0, 4.0),
+];
+const LOCK: f32 = 7.0;
+
 /// Where the words above the list are.
 struct Header {
     who: &'static str,
@@ -239,13 +248,22 @@ fn list(pen: &mut Pen, pages: &Pages, counter: &Counter, is_buying: bool) {
             (name, price) = (DARK, DARK);
         }
         pen.type_out(&offer.label(room(offer)), layout::NAME, y + 1.0, name);
-        pen.write_to(&offer.cost(), layout::PRICE, y + 1.0, price);
+        let cost = offer.cost();
+        pen.write_to(&cost, layout::PRICE, y + 1.0, price);
+        if offer.closed.is_some() {
+            let x = layout::PRICE - width(&cost) - LOCK;
+            for (at_x, at_y, wide, high) in SHUT {
+                let (x, y) = (x + at_x, y + 2.0 + at_y);
+                pen.fill(Area { x, y, wide, high }, price);
+            }
+        }
     }
 }
 
 /// How wide a name can be beside its price.
 pub fn room(offer: &Offer) -> f32 {
-    layout::PRICE - layout::NAME - width(&offer.cost()) - 3.0
+    let lock = if offer.closed.is_some() { LOCK } else { 0.0 };
+    layout::PRICE - layout::NAME - width(&offer.cost()) - lock - 3.0
 }
 
 fn beside(pen: &mut Pen, known: &Known, screen: Screen, money: u32) {

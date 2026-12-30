@@ -1558,8 +1558,8 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
 - **BABUSHKA** (decided) sells what is Russian, and FOREMAN does not: he only takes it. She deals with nobody who has less
   than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `russian`.
 - **Charisma opens traders and what they sell** (decided). The number is in the trader's own file, as `sells` by the
-  charisma that each thing takes. What is closed is on the list all the same, dim, with what it takes where the price
-  would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever
+  charisma that each thing takes. What is closed is on the list all the same, dim, with a lock and what it takes where the
+  price would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever
   has a gun can always buy its usual magazine and rounds, wherever the gun is from. Things that are found are not limited,
   and the market does not ask. The table is a first try, to be balanced by playing:
 

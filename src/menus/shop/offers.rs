@@ -79,12 +79,10 @@ impl Offer {
         format!("{}{end}", cut(name, room - width(&end) - 1.0))
     }
 
-    /// What is beside its name on the list: the price, or what it takes before that matters.
+    /// What is beside its name on the list: the price, or the charisma that it takes, which has a lock
+    /// before it.
     pub fn cost(&self) -> String {
-        match self.closed {
-            Some(takes) => format!("CHA {takes}"),
-            None => self.price.to_string(),
-        }
+        self.closed.map_or(self.price, u32::from).to_string()
     }
 
     /// Whether somebody has bought it from the player.
@@ -502,15 +500,14 @@ mod tests {
         // Also beside what it takes while it is closed.
         let mut beginner = locker.clone();
         beginner.charisma = Stats::FIRST;
+        let mut cut = Vec::new();
         for trader in crate::content::traders::all() {
             let closed = buying(trader, &beginner);
             for offer in buying(trader, &locker).into_iter().chain(closed) {
-                assert_eq!(
-                    offer.label(desk::room(&offer)),
-                    offer.name,
-                    "{}",
-                    offer.kind
-                );
+                let label = offer.label(desk::room(&offer));
+                if label != offer.name {
+                    cut.push((offer.name, label));
+                }
             }
             for mut offer in selling(trader, &locker) {
                 (offer.many, offer.price) = (12, 9_999);
@@ -518,6 +515,7 @@ mod tests {
                 assert!(width(&label) <= room && label.ends_with(" x12"), "{label}");
             }
         }
+        assert!(cut.is_empty(), "{cut:#?}");
         let item = locker.catalogue.new_item("placeholder:smg9_magazine");
         let mut offer = offer(&item, 0, 146, &locker);
         (offer.name, offer.many) = ("SMG9 mag, hollow point 28/30".into(), 3);

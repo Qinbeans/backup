@@ -15,7 +15,7 @@ const BOX: (f32, f32) = (5.0, 6.0);
 const BOX_PITCH: f32 = 6.0;
 const NUMBER: f32 = 230.0;
 const RADAR: Radar = Radar {
-    middle: (155.0, 176.0),
+    middle: (190.0, 176.0),
     radius: 20.0,
 };
 /// The names of the axes, and where each starts from the middle of its place.
