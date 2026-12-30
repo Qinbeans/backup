@@ -1,5 +1,6 @@
 //! Reading and writing the small JSON files the game keeps.
 
+use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -38,6 +39,19 @@ pub fn read<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
         .map(Some)
         .with_context(|| format!("understanding {}", path.display()))
 }
+
+/// What went wrong with something other than the game's own files, and what to do about it. Whoever is
+/// told so needs no other advice.
+#[derive(Debug)]
+pub struct Advice(pub &'static str);
+
+impl fmt::Display for Advice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for Advice {}
 
 /// Whether nobody could look into the file, so that what is in it may be as good as ever.
 pub fn is_shut(error: &anyhow::Error) -> bool {

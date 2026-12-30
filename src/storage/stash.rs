@@ -358,7 +358,9 @@ impl Locker {
         let mut locker = Self::unsaved()?;
         ensure!(
             !is_newer(&path),
-            "What you own was saved by a newer version of the game. Please update this one"
+            file::Advice(
+                "What you own was saved by a newer version of the game. Please update this one"
+            )
         );
         if let Some(folder) = path.parent().filter(|_| path.ends_with(FILE))
             && !path.try_exists().unwrap_or(true)
@@ -376,9 +378,9 @@ impl Locker {
             Ok(None) => {}
             // It is not broken, and may be all that somebody has.
             Err(error) if file::is_shut(&error) => {
-                return Err(error.context(
+                return Err(error.context(file::Advice(
                     "What you own cannot be read. Close whatever uses it and start again",
-                ));
+                )));
             }
             Err(error) => {
                 file::failed(&error);

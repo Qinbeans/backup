@@ -15,6 +15,7 @@ pub use picture::{PictureLook, PictureShader};
 pub use screen::{Reticle, ScreenShader, minute};
 
 use super::vision::{Told, Vision, whole};
+use crate::storage::file::Advice;
 
 /// How strong the effects are, and how far one can see.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,7 +74,10 @@ impl WorldShader {
         let fragment = with_clouds(&whole(include_str!("world.frag")));
         let shader =
             beam::load_shader_from_memory(Some(include_str!("world.vert")), Some(&fragment))
-                .context("the world shader did not compile")?;
+                .context("the world shader did not compile")
+                .context(Advice(
+                    "The graphics driver cannot draw the game. A newer one may help",
+                ))?;
         Ok(Self {
             screen: shader.get_location("screen"),
             wobble: shader.get_location("wobble"),
