@@ -2,7 +2,6 @@
 //! that one stands still in the open or has their hands full, shoot once or twice, and are gone. Nobody but a
 //! player brings them down.
 
-use super::elite::has_cover_beside;
 use super::{Role, Stalks, eye, flat};
 use crate::STEP_RATE;
 use crate::enemies::behaviour::{Around, GIVES_UP};
@@ -19,34 +18,55 @@ use crate::utils::vec3::Vec3;
 const STANDS: u16 = (STEP_RATE * 6) as u16;
 const WATCHES: u16 = (STEP_RATE * 7) as u16;
 const TIRES: u16 = (STEP_RATE * 40) as u16;
-/// How far they go to the next place when nothing is going on, in metres, and how many of a hundred times it is
-/// the nearest to the player of those they think of.
+/// How far they go to the next place when nothing is going on, in metres. So many of a hundred times it is the one
+/// of those they think of that is most nearly so far from the player.
 const ROAMS: [f32; 2] = [70.0, 300.0];
-const DRIFTS: u32 = 50;
+const DRIFTS: u32 = 70;
+const ABOUT: f32 = 170.0;
+/// So many of a hundred times that they go on they have a hunch instead, and look for somebody.
+const HUNCHES: u32 = 45;
+/// They look round all the time: whoever is in sight and as near as this is noticed, in metres.
+const WATCHFUL: f32 = 230.0;
 /// They look for footprints, and whether to change their mind, every so many steps.
 const LOOKS: u64 = 12;
 /// The places that they shoot from are so far from the player, in metres, and so far round from where they are, as
 /// part of a [`Turn`]. So many are thought of.
 const OFF: [f32; 2] = [85.0, 185.0];
 const ROUND: i32 = 13_000;
-const THOUGHT: usize = 14;
+const THOUGHT: usize = 26;
+/// They think of where somebody will be after so many seconds.
+const LEADS: f32 = 9.0;
 /// So far off it is best, and where nobody else is this near, in metres.
 const BEST: f32 = 130.0;
 const APART: f32 = 25.0;
 /// Whoever is nearer than this is got away from, and who is as near as the second is shot at at once, in metres.
 const NEAR: f32 = 50.0;
 const CORNERED: f32 = 18.0;
-/// How far away they get, in metres, and how long they run at most, in steps.
-const GONE: [f32; 2] = [35.0, 150.0];
-const RUNS: u16 = (STEP_RATE * 22) as u16;
+/// How far away they get, in metres, from where they have shot at least, and how long they run at most, in steps.
+const GONE: [f32; 2] = [65.0, 150.0];
+const RUNS: u16 = (STEP_RATE * 25) as u16;
+/// They only shoot from where they are out of sight again after so many metres, best the first, and nobody sees
+/// them there from so far beside the one they shoot at either.
+const BEHIND: [f32; 4] = [2.0, 4.0, 6.0, 9.0];
+/// Whoever has to get away without having chosen the place runs so far for that, in metres, and fights if there is
+/// nothing.
+const FURTHER: [f32; 5] = [3.0, 6.0, 10.0, 16.0, 24.0];
+/// From there on they go so far at a time where nobody sees them, in metres, and look at the way that often.
+const HOPS: [f32; 4] = [40.0, 28.0, 18.0, 10.0];
+const EACH: f32 = 4.0;
+const BESIDE: f32 = 5.0;
+/// Of the places that are thought of so many of the best are looked at closely.
+const CLOSELY: usize = 6;
 /// The first shot falls once somebody has been an easy mark for so many steps.
-const EASY: u16 = (STEP_RATE * 2) as u16;
+const EASY: u16 = (STEP_RATE * 3 / 2) as u16;
+/// They need so many steps to settle after they have run.
+const SETTLES: u16 = 42;
 /// After they have shot they do not again for so long, in steps.
 const RESTS: u16 = (STEP_RATE * 28) as u16;
 /// So long they keep aiming at where somebody was, in steps, and at whoever goes faster than this they do not
 /// begin to, in metres a second.
 const WAITS: u16 = 40;
-const TOO_FAST: f32 = 3.2;
+const TOO_FAST: f32 = 3.8;
 /// Whoever goes no faster than this stands still, in metres a second.
 const STILL: f32 = 0.4;
 /// After so many seconds without a trace they work out about where somebody is, so far off as a part of how far away
@@ -67,29 +87,112 @@ const TOGETHER: f32 = 200.0;
 const BOTHERS: f32 = 70.0;
 
 /// What they count while they wait.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Bides {
     /// For how many steps somebody has been an easy mark.
     easy: u16,
     /// Steps since they were hit.
     calm: u16,
+    /// Steps until they can aim after they have run.
+    breath: u16,
+    /// Where they were when they last had to get away.
+    from: Option<Vec3>,
     /// How often they have worked out where somebody is since they last saw them.
     told: u8,
+    /// Whether they stand and fight, as there is nothing to get behind.
+    stands: bool,
 }
 
 impl Bides {
     /// As numbers, to compare it by. There are none for whoever does not wait.
     pub fn numbers(&self) -> impl Iterator<Item = u32> + '_ {
-        let Self { easy, calm, told } = *self;
-        let all = [easy.into(), calm.into(), told.into()];
-        all.into_iter().filter(|_| *self != Self::default())
+        let Self {
+            easy,
+            calm,
+            breath,
+            from,
+            told,
+            stands,
+        } = *self;
+        let all = [
+            easy.into(),
+            calm.into(),
+            breath.into(),
+            told.into(),
+            stands.into(),
+        ];
+        let from = from.into_iter().flat_map(|at| [at.x, at.y, at.z]);
+        let all = all.into_iter().chain(from.map(f32::to_bits));
+        all.filter(|_| *self != Self::default())
     }
+}
+
+/// Whether nobody sees it there: neither whoever is at `from`, nor who is a little beside that.
+fn is_hidden(around: &Around, at: Vec3, from: Vec3) -> bool {
+    let beside = [
+        (0.0, 0.0),
+        (BESIDE, 0.0),
+        (-BESIDE, 0.0),
+        (0.0, BESIDE),
+        (0.0, -BESIDE),
+    ];
+    !beside.into_iter().any(|(x, z)| {
+        let from = eye(from + Vec3::new(x, 0.0, z));
+        around.level.is_seen(eye(at), from)
+    })
+}
+
+/// Where one is out of sight of whoever is at `from` after so many metres from there, the first that will do.
+fn behind(around: &Around, at: Vec3, from: Vec3, far: &[f32]) -> Option<Vec3> {
+    far.iter().find_map(|far| {
+        (0..16u16).find_map(|i| {
+            let (sin, cos) = Turn(i << 12).sin_cos();
+            let to = around
+                .paths
+                .stands(at + Vec3::new(sin, 0.0, cos) * *far, 1.0 + far * 0.3)?;
+            (is_hidden(around, to, from) && around.paths.is_clear(around.level, at, to))
+                .then_some(to)
+        })
+    })
+}
+
+/// The next stretch of a way that is out of sight all along, further from `left`, where they were.
+fn hop(around: &Around, at: Vec3, from: Vec3, left: Vec3) -> Option<Vec3> {
+    let so_far = flat(at - left).length();
+    let is_good = |to: Vec3, far: f32| {
+        let steps = (far / EACH) as u32;
+        around.paths.is_clear(around.level, at, to)
+            && (1..=steps).rev().all(|i| {
+                let on_it = at + (to - at) * (i as f32 / steps as f32);
+                (around.paths.stands(on_it, 4.0)).is_some_and(|on| is_hidden(around, on, from))
+            })
+    };
+    HOPS.into_iter().find_map(|far| {
+        let all = (0..16u16).filter_map(|i| {
+            let (sin, cos) = Turn(i << 12).sin_cos();
+            let to = around
+                .paths
+                .stands(at + Vec3::new(sin, 0.0, cos) * far, 8.0)?;
+            let gains = flat(to - left).length() - so_far;
+            (gains > far * 0.3).then_some((gains, to))
+        });
+        let mut all: Vec<_> = all.collect();
+        all.sort_by(|a, b| b.0.total_cmp(&a.0));
+        all.into_iter()
+            .map(|(_, to)| to)
+            .find(|to| is_good(*to, far))
+    })
+}
+
+/// Whether one gets away from there without being seen.
+fn has_a_way_out(around: &Around, at: Vec3, from: Vec3) -> bool {
+    behind(around, at, from, &BEHIND).is_some_and(|out| hop(around, out, from, at).is_some())
 }
 
 impl Enemy {
     /// Whether it follows somebody and waits, and only players bring it down.
     pub fn lurks(&self) -> bool {
-        (self.kind.stalks).is_some_and(|stalks| stalks.role == Role::Stalker)
+        (self.kind.stalks).is_some_and(|stalks| matches!(stalks.role, Role::Stalker { .. }))
     }
 
     /// Whether another one is worth turning on: whoever only follows a player leaves all others alone.
@@ -125,6 +228,7 @@ impl Enemy {
     pub(super) fn lurk(
         &mut self,
         stalks: &Stalks,
+        flees: f32,
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
@@ -134,27 +238,51 @@ impl Enemy {
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         let knows = self.stalk.knows();
         self.mend(around.step);
+        let is_settled = self.settles();
         self.weigh(around, whom, events);
         if !whom.is_player() {
-            return self.shoot_back(stalks, around, whom, rng, events);
+            return self.shoot_back(stalks, is_settled, around, whom, rng, events);
         }
         let is_aiming = matches!(self.mood, Mood::WindingUp | Mood::Recovering);
-        let is_cornered = knows && away < CORNERED;
+        let stands = self.stalk.bides.stands && self.stalk.is_fresh(3) && away < NEAR * 2.0;
+        let is_cornered = knows && away < CORNERED || stands;
         if is_cornered && !is_aiming {
-            return self.take_aim_at(events);
+            self.turn_to(whom.position);
+            if is_settled {
+                self.take_aim_at(events);
+            }
+            return;
         }
-        let is_found = self.stalk.is_hit || knows && away < NEAR;
-        if is_found && !is_cornered && self.mood != Mood::Hunting {
+        // Whoever is heard coming is kept away from as well.
+        let is_coming = self.stalk.is_fresh(1) && away < NEAR * 1.4 && !is_aiming;
+        let is_found = self.stalk.is_hit || knows && away < NEAR || is_coming;
+        let is_gone = self.mood == Mood::Hunting && self.stalk.hides;
+        if is_found && !is_cornered && !is_gone {
             // One shot that is as good as fired is fired.
             let is_late = self.mood == Mood::WindingUp && self.since * 2 > self.aims(whom);
-            if self.stalk.is_hit || !is_late {
-                return self.slip_away(around, whom, rng);
+            if !is_late {
+                return self.slip_away(around, whom);
             }
         }
         let is_easy = knows
             && self.stalk.bides.easy >= EASY
             && self.rests == 0
-            && away <= self.kind.attack.reach;
+            && is_settled
+            && away <= OFF[1] * 1.25;
+        let is_watching = is_time && !knows && !self.stalk.is_fresh(1) && !is_gone;
+        let shows = whom.shows
+            * whom.seen
+            * if self.kind.sees_in_dark {
+                1.0
+            } else {
+                around.night.sees()
+            };
+        if is_watching
+            && away < WATCHFUL * shows
+            && around.level.is_seen_by_enemies(self.eye(), whom.eye)
+        {
+            self.stalk.wonder(whom.position);
+        }
         let is_new = self.stalk.is_fresh(1);
         let is_idle = matches!(self.mood, Mood::Standing | Mood::Roaming) && !is_new && !knows;
         if is_idle && is_time && self.finds_prints(around) {
@@ -168,6 +296,10 @@ impl Enemy {
             Mood::Standing => {
                 self.look_around(around, rng);
                 if self.since > STANDS {
+                    if rng.below(100) < HUNCHES {
+                        self.stalk.bides.told = TOLD - 2;
+                        return self.go_on_after(around, rng);
+                    }
                     self.wander(around, whom, rng);
                 }
             }
@@ -176,25 +308,31 @@ impl Enemy {
                     self.become_(Mood::Standing);
                 }
             }
-            Mood::Stalking | Mood::Searching if is_easy && !self.is_blocked(around, whom) => {
-                self.take_aim_at(events);
-            }
-            Mood::Stalking => {
-                let speed = match away > OFF[1] {
-                    true => self.kind.hunts,
-                    false => (self.kind.roams + self.kind.hunts) / 2.0,
-                };
-                let is_there = self.go(around, speed, events);
-                let off = (self.goal - self.stalk.last).length();
-                let is_wrong = self.stalk.is_fresh(1) && !(NEAR..OFF[1] * 1.4).contains(&off);
-                if is_there || self.since > GIVES_UP {
-                    self.become_(Mood::Searching);
-                } else if is_time && !knows && !self.stalk.is_fresh(10) && self.finds_prints(around)
-                    || is_wrong && self.since > STANDS
-                {
-                    self.become_(Mood::Searching);
-                    self.creep(around, rng);
+            Mood::Stalking | Mood::Searching
+                if is_easy && is_time && !self.is_blocked(around, whom) =>
+            {
+                // Only with a way out.
+                match has_a_way_out(around, self.position, whom.position) {
+                    true => self.take_aim_at(events),
+                    false if self.mood == Mood::Searching => self.creep(around, rng),
+                    false => self.goes_round(around, whom, is_time, rng, events),
                 }
+            }
+            Mood::Hunting if self.stalk.hides => {
+                let is_there = self.go(around, flees, events);
+                if is_there || self.since > RUNS {
+                    let from = self.stalk.bides.from.unwrap_or(self.position);
+                    let is_far = (self.position - from).length() > GONE[0] * 0.9;
+                    if is_far || self.since > RUNS {
+                        self.stalk.hides = false;
+                        self.become_(Mood::Searching);
+                    } else {
+                        self.run_on(around, whom, from, rng);
+                    }
+                }
+            }
+            Mood::Stalking | Mood::Hunting => {
+                self.goes_round(around, whom, is_time, rng, events);
             }
             Mood::Searching => {
                 self.turn_to(self.stalk.last);
@@ -218,7 +356,11 @@ impl Enemy {
                     && !self.is_blocked(around, whom)
                 {
                     self.fire(stalks, around.level, whom, rng, events);
-                    self.become_(Mood::Recovering);
+                    // Gone, whether it hits or not, unless there is no time for that.
+                    match self.stalk.shots >= stalks.leaves_after && !is_cornered {
+                        true => self.slip_away(around, whom),
+                        false => self.become_(Mood::Recovering),
+                    }
                 }
             }
             Mood::Recovering => {
@@ -228,14 +370,41 @@ impl Enemy {
                 if is_cornered || knows && self.stalk.shots < stalks.leaves_after {
                     return self.take_aim_at(events);
                 }
-                self.slip_away(around, whom, rng);
-            }
-            Mood::Hunting => {
-                if self.go(around, self.kind.hunts, events) || self.since > RUNS {
-                    self.become_(Mood::Searching);
-                }
+                self.slip_away(around, whom);
             }
             _ => self.become_(Mood::Standing),
+        }
+    }
+
+    /// Be on the way to the next place: quietly where the player could see it move, and fast where not.
+    fn goes_round(
+        &mut self,
+        around: &mut Around,
+        whom: &Whom,
+        is_time: bool,
+        rng: &mut Rng,
+        events: &mut Events,
+    ) {
+        if is_time || self.since <= 1 {
+            let is_shown = around.level.is_seen(eye(self.position), whom.eye);
+            self.mood = match is_shown {
+                true => Mood::Stalking,
+                false => Mood::Hunting,
+            };
+        }
+        let speed = match self.mood {
+            Mood::Hunting => self.kind.hunts,
+            _ => self.kind.roams,
+        };
+        let is_there = self.go(around, speed, events);
+        let off = (self.goal - self.stalk.last).length();
+        let is_wrong = self.stalk.is_fresh(1) && !(NEAR..OFF[1] * 1.4).contains(&off);
+        if is_there || self.since > GIVES_UP {
+            self.become_(Mood::Searching);
+        } else if is_wrong && self.since > STANDS {
+            self.creep(around, rng);
+        } else if is_time && !self.stalk.knows() && !self.stalk.is_fresh(10) {
+            self.finds_prints(around);
         }
     }
 
@@ -243,6 +412,7 @@ impl Enemy {
     fn shoot_back(
         &mut self,
         stalks: &Stalks,
+        is_settled: bool,
         around: &mut Around,
         whom: &Whom,
         rng: &mut Rng,
@@ -268,7 +438,12 @@ impl Enemy {
                     self.become_(Mood::Searching);
                 }
             }
-            _ if knows => self.take_aim_at(events),
+            _ if knows => {
+                self.turn_to(whom.position);
+                if is_settled {
+                    self.take_aim_at(events);
+                }
+            }
             Mood::Searching => {
                 self.turn_to(self.stalk.last);
                 if self.since > WATCHES {
@@ -277,6 +452,17 @@ impl Enemy {
             }
             _ => self.become_(Mood::Searching),
         }
+    }
+
+    /// Whether their breath is calm enough to aim, which takes a moment after they have run.
+    fn settles(&mut self) -> bool {
+        let runs = self.velocity.length() > self.kind.roams * 1.5;
+        let bides = &mut self.stalk.bides;
+        bides.breath = match runs {
+            true => SETTLES,
+            false => bides.breath.saturating_sub(1),
+        };
+        bides.breath == 0
     }
 
     fn take_aim_at(&mut self, events: &mut Events) {
@@ -314,7 +500,7 @@ impl Enemy {
     }
 
     /// Think about whether that one is easy to hit now: all of them is to be seen, and they stand still, have their
-    /// hands full, or shoot at somebody. Whoever only walks is that, too, after four times as long.
+    /// hands full, or shoot at somebody. Whoever only walks is that, too, after twice as long.
     fn weigh(&mut self, around: &Around, whom: &Whom, events: &Events) {
         if (around.step + u64::from(self.number)) % super::LOOKS != 0 {
             return;
@@ -337,7 +523,7 @@ impl Enemy {
             () if !is_open || speed > TOO_FAST => easy.saturating_sub(looks * 2),
             () if whom.is_busy || shoots => easy.saturating_add(looks * 3),
             () if speed < STILL => easy.saturating_add(looks),
-            () => easy.saturating_add(looks / 4),
+            () => easy.saturating_add(looks / 2),
         };
     }
 
@@ -368,7 +554,7 @@ impl Enemy {
     /// and by a way that they do not see.
     fn creep(&mut self, around: &Around, rng: &mut Rng) {
         self.stalk.shots = 0;
-        let last = self.stalk.last;
+        let last = self.will_be_at(around);
         let from = flat(self.position - last).normalized();
         let [near, far] = OFF;
         let is_seen = |at: Vec3| around.level.is_seen_by_enemies(eye(at), eye(last));
@@ -380,7 +566,8 @@ impl Enemy {
                 from.x * sin + from.z * cos,
             )
         };
-        let mut best: Option<(f32, Vec3)> = None;
+        let shot_from = self.stalk.bides.from;
+        let mut found = Vec::new();
         for _ in 0..THOUGHT {
             let turn = rng.below(2 * ROUND as u32) as i32 - ROUND;
             let off = near + rng.below(100) as f32 / 100.0 * (far - near);
@@ -395,55 +582,95 @@ impl Enemy {
                 let on_it = around.paths.stands(self.position + way * *part, 6.0);
                 on_it.is_none_or(is_seen)
             });
-            let covered = has_cover_beside(around, at, last);
+            // From another side than the last time.
+            let again = shot_from.is_some_and(|from| (from - at).length() < GONE[0]);
             let costs = shown.count() as f32 * 40.0
-                + way.length() * 0.6
+                + way.length() * 0.5
                 + ((at - last).length() - BEST).abs() * 0.5
-                + if covered { 0.0 } else { 50.0 };
-            if best.is_none_or(|(least, _)| costs < least) {
-                best = Some((costs, at));
-            }
+                + if again { 90.0 } else { 0.0 };
+            found.push((costs, at));
         }
-        let at = best.map(|(_, at)| at);
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut good = found.iter().take(CLOSELY);
+        let good = good.find(|(_, at)| has_a_way_out(around, *at, last));
+        let at = good.or(found.first()).map(|(_, at)| *at);
         // From nowhere there does one see that. A little nearer then.
         let at = at.or_else(|| around.paths.anywhere_near(last + from * near, 20.0, rng));
         self.goal = at.unwrap_or(last);
+        self.stalk.hides = false;
         self.become_(Mood::Stalking);
     }
 
-    /// Be gone: to somewhere that the player does not see, and not past them.
-    fn slip_away(&mut self, around: &Around, whom: &Whom, rng: &mut Rng) {
+    /// Where they will be by the time it gets to another place, if it saw them go just now.
+    fn will_be_at(&self, around: &Around) -> Vec3 {
+        let last = self.stalk.last;
+        let whom = around.living().find(|whom| whom.foe == self.foe);
+        let whom = whom.filter(|_| self.stalk.is_fresh(2));
+        let there = whom.map(|whom| last + flat(whom.velocity) * LEADS);
+        there
+            .and_then(|at| around.paths.stands(at, 8.0))
+            .unwrap_or(last)
+    }
+
+    /// Be gone: first behind the next thing that hides them, and from there on out of sight.
+    fn slip_away(&mut self, around: &Around, whom: &Whom) {
         if self.stalk.shots > 0 {
             self.rests = RESTS;
         }
         self.stalk.shots = 0;
         self.stalk.bides.easy = 0;
-        let to_them = flat(whom.position - self.position);
-        let from = whom.position;
+        self.stalk.bides.from = Some(self.position);
+        let out = behind(around, self.position, whom.position, &FURTHER);
+        let away = (whom.position - self.position).length();
+        // In the open there is no getting away from somebody so near.
+        self.stalk.bides.stands = out.is_none() && self.stalk.is_fresh(3) && away < NEAR * 2.0;
+        self.goal = out.unwrap_or(self.position);
+        self.stalk.hides = true;
+        self.become_(Mood::Hunting);
+    }
+
+    /// Get further from where they have shot, not past the player, and best by a way that is not seen.
+    fn run_on(&mut self, around: &Around, whom: &Whom, from: Vec3, rng: &mut Rng) {
+        if let Some(at) = hop(around, self.position, whom.position, from) {
+            self.goal = at;
+            self.since = 1;
+            return;
+        }
+        let to_them = flat(whom.position - self.position).normalized();
+        let is_seen = |at: Vec3| around.level.is_seen(eye(at), whom.eye);
         let [near, far] = GONE;
         let mut best: Option<(f32, Vec3)> = None;
-        for i in 0..THOUGHT * 2 {
-            let within = if i % 2 == 0 { far } else { far / 2.0 };
-            let Some(at) = around.paths.anywhere_near(self.position, within, rng) else {
+        for _ in 0..THOUGHT {
+            let Some(at) = around.paths.anywhere_near(self.position, far, rng) else {
                 continue;
             };
             let way = flat(at - self.position);
-            let is_past = way.normalized().dot(to_them.normalized()) > 0.3;
-            if way.length() < near || is_past || around.level.is_seen(eye(at), eye(from)) {
+            let is_past = way.normalized().dot(to_them) > 0.5;
+            if (at - from).length() < near || is_past || is_seen(at) {
                 continue;
             }
-            let half = around.paths.stands(self.position + way * 0.5, 6.0);
-            let is_shown = half.is_none_or(|at| around.level.is_seen(eye(at), eye(from)));
-            let costs = way.length() + if is_shown { 60.0 } else { 0.0 };
+            let shown = [0.1, 0.25, 0.4, 0.6, 0.8].into_iter().filter(|part| {
+                let on_it = around.paths.stands(self.position + way * *part, 6.0);
+                on_it.is_none_or(is_seen)
+            });
+            let costs = way.length() * 0.4 + shown.count() as f32 * 60.0;
             if best.is_none_or(|(least, _)| costs < least) {
                 best = Some((costs, at));
             }
         }
-        let back = self.position - to_them.normalized() * near * 1.5;
+        let back = self.position - to_them * near;
         let at = best.map(|(_, at)| at);
-        let at = at.or_else(|| around.paths.anywhere_near(back, near / 2.0, rng));
-        self.goal = at.unwrap_or(self.position);
-        self.become_(Mood::Hunting);
+        let at = at.or_else(|| around.paths.anywhere_near(back, near / 3.0, rng));
+        match at {
+            Some(at) => {
+                self.goal = at;
+                self.since = 1;
+            }
+            None => {
+                self.stalk.hides = false;
+                self.become_(Mood::Searching);
+            }
+        }
     }
 
     /// Go on to another place, all over the level.
@@ -457,7 +684,7 @@ impl Enemy {
             (least..most).contains(&off(&at)).then_some(at)
         });
         let drawn: Vec<Vec3> = drawn.take(5).collect();
-        let away = |at: &Vec3| (*at - whom.position).length();
+        let away = |at: &Vec3| ((*at - whom.position).length() - ABOUT).abs();
         let goal = match rng.below(100) < DRIFTS {
             true => (drawn.iter()).min_by(|a, b| away(a).total_cmp(&away(b))),
             false => drawn.first(),

@@ -58,7 +58,9 @@ impl Enemy {
                 let hidden = |at: &Vec3| is_hidden(*at);
                 drawn.find(|at| away(at) > AWAY || hidden(at))
             }
-            None if role == Some(Role::Stalker) && !level.arrivals.places.is_empty() => {
+            None if matches!(role, Some(Role::Stalker { .. }))
+                && !level.arrivals.places.is_empty() =>
+            {
                 let places = &level.arrivals.places;
                 let drawn = (0..DRAWN).filter_map(|_| {
                     paths.stands(places[rng.below(places.len() as u32) as usize], 1.2)

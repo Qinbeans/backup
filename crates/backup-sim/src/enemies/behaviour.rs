@@ -639,7 +639,8 @@ impl Enemy {
         }
         let speed = speed * LIMPS[self.health.broken(Limb::LEGS)];
         let step = way.normalized() * (speed * STEP).min(way.length());
-        let stride = self.kind.strides[usize::from(self.mood != Mood::Roaming)];
+        let walks = self.mood == Mood::Roaming || self.mood == Mood::Stalking && self.lurks();
+        let stride = self.kind.strides[usize::from(!walks)];
         self.walk(around, step, stride, events);
         false
     }

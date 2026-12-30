@@ -278,7 +278,7 @@ fn they_hunt_from_the_beginning_and_between_the_waves() {
     for chance in 0..2 {
         let mut player = Player::new("moor", chance, 0);
         let all = hunting(&player);
-        assert_eq!(all.len(), 15, "{chance}");
+        assert_eq!(all.len(), 16, "{chance}");
         for at in &all {
             assert!(player.away(*at) > 110.0, "{chance}: {at:?}");
         }
@@ -288,7 +288,7 @@ fn they_hunt_from_the_beginning_and_between_the_waves() {
             let comes = events.iter().any(|e| matches!(e, Event::WaveComes { .. }));
             assert!(!comes, "{chance}");
         }
-        assert_eq!(hunting(&player).len(), 15, "{chance}");
+        assert_eq!(hunting(&player).len(), 16, "{chance}");
     }
 }
 

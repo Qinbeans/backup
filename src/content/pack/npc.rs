@@ -307,6 +307,8 @@ struct Hunts {
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
+    /// How fast a stalker gets away, in metres a second.
+    flees: Option<f32>,
 enum Hunting {
     Sniper,
     Hunter,
@@ -576,8 +578,15 @@ impl Npc {
             );
             let tank = npc.air.as_ref().map(|air| &air.part);
             let named = npc.guards.keys().chain(npc.weak.keys());
+                    flees,
             for part in named.chain(&npc.cover).chain(tank) {
                 let is_limb = npc.limbs.0.iter().flatten().any(|limb| limb == part);
+                let is_fast = |flees: f32| (0.5..=10.0).contains(&flees);
+                ensure!(flees.is_none_or(is_fast), "hunts.flees");
+                ensure!(
+                    flees.is_none() || matches!(role, Hunting::Stalker),
+                    "hunts.flees: for stalkers"
+                );
                 ensure!(is_limb, "guards, weak, cover, air: {part} is in no limb");
             }
             let is_plate = |plate: &Plate| plate.stops <= 100;
@@ -942,7 +951,9 @@ impl Npc {
                 Hunting::Sniper => Role::Sniper,
                 Hunting::Hunter => Role::Hunter,
                 Hunting::Elite => Role::Elite,
-                Hunting::Stalker => Role::Stalker,
+                Hunting::Stalker => Role::Stalker {
+                    flees: hunts.flees.unwrap_or(self.moves.hunts),
+                },
                 Hunting::Guard => Role::Guard { keeps },
                 Hunting::Leader => {
                     let lobs = self.attack.lobs.context("attack.lobs: for leaders")?;

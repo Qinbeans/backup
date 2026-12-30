@@ -41,7 +41,8 @@ pub enum Role {
     /// go no further than so many metres from there.
     Guard { keeps: u8 },
     /// Follows one player out of sight, and waits for a good shot. Nobody but a player brings them down.
-    Stalker,
+    /// They get away at so many metres a second.
+    Stalker { flees: f32 },
     /// Whom guards stay with. Lets shells fly over whatever somebody hides behind.
     Leader { keeps: u8, lobs: Lobs },
 }
@@ -299,7 +300,9 @@ impl Enemy {
         }
         match stalks.role {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
-            Role::Stalker => self.lurk(stalks, around, whom, &mut rng, events),
+            Role::Stalker { flees } => {
+                self.lurk(stalks, flees, around, whom, &mut rng, events);
+            }
             Role::Elite if self.keeps_hidden(stalks, around, whom, &mut rng, events) => {}
             Role::Hunter | Role::Elite => self.hunt_down(stalks, around, whom, &mut rng, events),
             Role::Guard { .. } => self.stand_guard(stalks, around, whom, &mut rng, events),
@@ -518,7 +521,7 @@ wire!(
         Sniper,
         Hunter,
         Elite,
-        Stalker,
+        Stalker { flees },
         Guard { keeps },
         Leader { keeps, lobs },
     }

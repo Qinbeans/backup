@@ -1,9 +1,10 @@
 """make.py PACK: the boss of the moor. Built like the hunters there and as tall, but one knows him by his outline: a cap
 with a long peak, ear flaps and a hard shell below the cloth, a grey beard, a scarf whose end hangs down his back, and a
-pack with a roll across the top. His orange vest is open over plates."""
+pack with a roll across the top. All of it has the colours of the land, and nothing of him is orange, unlike the
+hunters."""
 import importlib.util
-import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -12,15 +13,15 @@ import faces
 spec = importlib.util.spec_from_file_location("hunter", Path(__file__).parent.parent / "hunter/make.py")
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
-# The hunters are lit twice as bright for the sake of their vests, and so is what they hold. He is not.
-h.DARKER = 0.92
-b, dark = h.b, h.dark
+b = h.b
+# He runs faster than anybody, in long bounds, bent low.
+RUNS = replace(h.people.CALM, lean=(-6, -10, -24), far=(2.60, 0.24, 9.5))
 ink, pick, rounded, worn, Part = h.ink, h.pick, h.rounded, h.worn, h.Part
 
 
 def carrier():
     """Two plates and what holds them, close to the coat."""
-    cloth, seam = [ink(*dark(78, 74, 52)), ink(*dark(68, 66, 46))], ink(*dark(48, 46, 32))
+    cloth, seam = [ink(76, 72, 48), ink(68, 64, 42)], ink(50, 46, 32)
 
     def part(x, y, z):
         side = abs(x + 0.5)
@@ -37,32 +38,10 @@ def carrier():
     return Part("slick_carrier", (-8, -7, 31), (8, 7, 48), (0, 0, 31), "torso").fill(part)
 
 
-def open_vest():
-    """As the hunters have, but worn for years, and open in front."""
-    whole = h.bright_vest()
-    faded = [ink(244, 104, 24), ink(230, 96, 20), ink(252, 114, 30)]
-    grime = [ink(178, 84, 32), ink(140, 74, 36)]
-    low, bright = whole.low, whole.cells
-
-    def part(x, y, z):
-        at = tuple(int(n - o) for n, o in zip((x, y, z), low))
-        color = bright[at]
-        side = abs(x + 0.5)
-        if not color or y > 2 and side < 3.6:
-            return 0
-        if y > 2 and side < 4.6:
-            return grime[1]
-        if z in (33, 34, 39, 40) or z > 40 and 3 <= side < 5:
-            return color
-        return pick(grime) if z < 28 and b.rng.random() < 0.4 else pick(faded)
-
-    return Part("bright_vest", (-11, -9, 24), (11, 9, 48), (0, 0, 31), "torso").fill(part)
-
-
 def cap():
     """Cloth over a shell, with a long peak and flaps that hang over his ears."""
-    cloth, seam = [ink(236, 98, 22), ink(218, 88, 18), ink(248, 110, 30)], ink(*dark(70, 48, 32))
-    fur, peak = [ink(*dark(140, 116, 86)), ink(*dark(122, 100, 74))], ink(*dark(58, 42, 30))
+    cloth, seam = [ink(86, 82, 50), ink(76, 74, 44), ink(98, 90, 56)], ink(58, 52, 34)
+    fur, peak = [ink(118, 104, 76), ink(104, 92, 68)], ink(56, 48, 34)
 
     def part(x, y, z):
         side = abs(x + 0.5)
@@ -81,7 +60,7 @@ def cap():
 
 def scarf():
     """Around his neck, with one end that hangs far down over the pack on the left."""
-    wool, stripe = [ink(*dark(128, 44, 38)), ink(*dark(112, 36, 32))], ink(*dark(190, 176, 140))
+    wool, stripe = [ink(92, 46, 40), ink(80, 40, 36)], ink(112, 92, 68)
 
     def part(x, y, z):
         side = abs(x + 0.5)
@@ -97,8 +76,8 @@ def scarf():
 
 def pack():
     """Canvas, narrow enough for the arms, with a roll that is wider than his shoulders."""
-    canvas, strap = [ink(*dark(94, 84, 56)), ink(*dark(84, 74, 50)), ink(*dark(104, 92, 62))], ink(*dark(54, 38, 26))
-    roll = [ink(*dark(112, 104, 88)), ink(*dark(100, 92, 78))]
+    canvas, strap = [ink(84, 80, 50), ink(74, 72, 46), ink(94, 86, 56)], ink(54, 44, 30)
+    roll = [ink(116, 106, 72), ink(104, 96, 64)]
 
     def part(x, y, z):
         side = abs(x + 0.5)
@@ -115,16 +94,26 @@ def pack():
     return Part("hiking_pack", (-11, -14, 28), (11, -6, 53), (0, -6, 31), "torso").fill(part)
 
 
+def coat():
+    """Down to below the knees, in patches of moss, heather and dry grass that are none of them large, so that no
+    edge of him is one line from afar."""
+    cloth = [ink(82, 78, 46), ink(72, 70, 42), ink(92, 84, 50)]
+    patches = [[ink(98, 84, 58), ink(88, 76, 52)], [ink(84, 66, 62), ink(76, 60, 56)], [ink(116, 104, 64), ink(106, 94, 58)]]
+    whole = h.coat(cloth, ink(56, 50, 34), 14)
+    for at in zip(*whole.cells.nonzero()):
+        x, y, z = (int(n + o) for n, o in zip(at, whole.low))
+        patch = (x // 3 * 5 + y // 4 * 3 + z // 4 * 7) % 9
+        if patch < 3 and b.rng.random() < 0.85:
+            whole.cells[at] = pick(patches[patch])
+    return whole
+
+
 def main(folder):
-    several = lambda *colours: [dark(*c) for c in colours]
-    h.dress(41, several((66, 60, 50), (58, 52, 44), (74, 68, 56)), several((50, 42, 32), (62, 56, 40)),
-            several((44, 34, 26), (54, 42, 32)), dark(24, 20, 18), several((70, 48, 30), (60, 40, 26)), dark(36, 28, 22),
-            several((60, 50, 38), (52, 44, 34)))
-    b.STEEL[:] = [ink(*c) for c in several((110, 104, 84), (96, 92, 76), (124, 118, 96))]
-    cloth = [ink(*c) for c in several((62, 52, 38), (54, 46, 34), (70, 60, 44))]
-    # Lines from wind and sun, and more white than grey in his beard.
-    face = faces.Face(b, 12, several((168, 118, 92), (152, 104, 80)), dark(168, 162, 150), dark(84, 104, 118))
-    h.write(folder, "dean", h.body(face.bare(beard=1), h.coat(cloth, ink(*dark(38, 32, 24)), 14), carrier(), open_vest(), pack(), scarf(), cap()))
+    h.dress(41, [(80, 76, 48), (70, 68, 42), (90, 82, 52)], [(60, 52, 38), (74, 66, 44)], [(56, 46, 34), (66, 54, 40)],
+            (30, 26, 22), [(80, 62, 42), (70, 54, 36)], (46, 38, 28), [(74, 64, 48), (66, 58, 42)])
+    # Lines from wind and sun, and more grey than brown in his beard.
+    face = faces.Face(b, 12, ((154, 112, 88), (140, 101, 78)), (132, 126, 112), (78, 92, 100))
+    h.write(folder, "dean", h.body(face.bare(beard=1), coat(), carrier(), pack(), scarf(), cap()), RUNS)
 
 
 if __name__ == "__main__":
