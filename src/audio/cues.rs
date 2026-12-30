@@ -337,6 +337,7 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     Did::Leaked => (Source::Enemy(who), "leak"),
                     // It shouts, so that everybody around knows.
                     Did::Called | Did::Scared | Did::Pinned => (Source::Enemy(who), "notice"),
+                    Did::Knelt => (Source::Enemy(who), "mend"),
                     Did::Threw => (Source::Enemy(who), "swing"),
                     Did::Levelled => (Source::Enemy(who), "notice"),
                     Did::Launched => {

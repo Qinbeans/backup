@@ -49,6 +49,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 12.0,
             wind_up: 30,

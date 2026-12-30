@@ -56,6 +56,7 @@
   "air": {"part": "coils", "holds": 650, "torn": "torn"},
   "flinches": 80,
   "staggers": 260,
+  "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.4, "within": 24},
   "moves": {
     "half_width": 0.4,
     "height": 1.95,

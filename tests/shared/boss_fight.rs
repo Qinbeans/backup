@@ -91,6 +91,9 @@ pub struct Fight {
     pub by_boss: bool,
     /// How long the boss wanted to go on and did not, at most.
     pub stood: f32,
+    /// How often the boss knelt down out of sight, and how often that came to anything.
+    pub knelt: u32,
+    pub mended: u32,
 }
 
 /// A map as it is with the first seed, one of each, as each takes a while.
@@ -187,6 +190,8 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
         last: None,
         by_boss: false,
         stood: 0.0,
+        knelt: 0,
+        mended: 0,
     };
     let (mut side, mut stood, mut waits, mut medkits) = (1i8, 0, 0, 3u8);
     let mut goal = from;
@@ -308,10 +313,17 @@ pub fn fight(whom: &Whom, chance: u64, plan: Plan, kit: &Kit) -> Fight {
                 Event::Enemy {
                     did: Did::Leaked, ..
                 } => result.leaked = Some(result.took),
+                Event::Enemy {
+                    who: 0,
+                    did: Did::Knelt,
+                    ..
+                } => result.knelt += 1,
                 _ => {}
             }
         }
         let after = raid.state().enemies[0].unwrap();
+        let left = |one: &Enemy| one.health.left(Limb::Torso);
+        result.mended += u32::from(left(&after) > left(&boss));
         let goes = (after.position - boss.position).length() > 1e-4 || after.facing != boss.facing;
         let hunts = after.mood == Mood::Hunting && !after.is_flinching();
         waits = if hunts && !goes { waits + 1 } else { 0 };
@@ -332,6 +344,9 @@ pub struct Measure {
     pub by_boss: usize,
     /// How many of the guards were dead in the end, on average.
     pub guards: f32,
+    /// How often a boss knelt down, and how often that came to anything, in all of them.
+    pub knelt: u32,
+    pub mended: u32,
 }
 
 pub const RAIDS: u64 = 20;
@@ -358,9 +373,11 @@ pub fn measure(whom: &Whom, plan: Plan, kit: &Kit) -> Measure {
         dies_after: middle(|one| one.died),
         by_boss: count(|one| one.died && one.by_boss),
         guards: fights.iter().map(|one| one.guards).sum::<usize>() as f32 / RAIDS as f32,
+        knelt: fights.iter().map(|one| one.knelt).sum(),
+        mended: fights.iter().map(|one| one.mended).sum(),
     };
     println!(
-        "{} on {} with {} guards, {plan:?}: won {} after {:.0} s, died {} after {:.0} s, {} of the boss, {:.1} guards dead",
+        "{} on {} with {} guards, {plan:?}: won {} after {:.0} s, died {} after {:.0} s, {} of the boss, {:.1} guards dead, knelt {}, mended {}",
         whom.boss,
         whom.map,
         whom.guards.len(),
@@ -369,7 +386,9 @@ pub fn measure(whom: &Whom, plan: Plan, kit: &Kit) -> Measure {
         one.died,
         one.dies_after,
         one.by_boss,
-        one.guards
+        one.guards,
+        one.knelt,
+        one.mended
     );
     one
 }

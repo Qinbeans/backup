@@ -733,6 +733,10 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 - **All but Dean have guards,** four each. The Breaker's fight from close by, with a Saba, a Giselle, a HYNA and a Mk4, the Gunner's from further
   off, with a Mk4, a Mk7, a HYNA and a Giselle, and Rick's have a Shaft, a K47 and a K74. They stay near him, get behind something, go round to the sides, and
   run at whoever loads or treats a wound.
+- **A boss who is badly hurt falls back,** once his torso has less than 40 percent left. He runs out of sight, goes down on one
+  knee and treats himself for four or five seconds, which one hears, while his guards go for whoever is after him. That gives him
+  back a quarter to a half of his torso. As much damage as a few good hits do in that time spoils it, and a grenade drives him out.
+  Each does it once, the Breaker twice, and Dean never: he is gone after his shot anyway.
 - **They come only where they fit,** and from where there is a way to the player.
 - **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
   experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.

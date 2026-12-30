@@ -168,7 +168,19 @@ And in its `attack`:
 
 - **Clips:** every rig has `stand`, `walk`, `run`, `startled`, `hurt` and `die`. One that hits has `wind_up` and
   `swing`, one that shoots `aim` and `shoot`, one that sprays all three of `wind_up`, `spray` and `swing`, one that charges also
-  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, and one that stamps `rear` and `stamp`.
+  `brace`, `charge` and `dazed`, one that lobs also `brace` and `lob`, one that quakes `brace` and `quake`, one that stamps `rear` and `stamp`, and one that `mends` the clip `mend` (`art/models/mending/mend.py`)
+  and the sound `mend`.
+
+**`mends`**, for one who falls back and treats itself once it is badly hurt. It runs to the nearest place where no player sees
+it, kneels down, and its guards go for whoever is after it:
+
+| Field | Meaning |
+| --- | --- |
+| `below` | It does so once its torso has less than this left, in percent of all it has |
+| `times` | How often in a raid. One that was spoilt counts too |
+| `takes_ms`, `gets` | How long it kneels, and how much its torso gets back at the end of it, in percent of all it has |
+| `spoils` | As much damage in that time spoils it, and it fights on. So does a grenade beside it |
+| `speed`, `within` | How fast it runs there, in metres a second, and how far away that is at most |
 
 **`throws`**, for one who has grenades in its `inventory`. It throws them only at somebody whom it has seen and who then stays
 behind something:

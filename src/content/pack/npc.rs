@@ -4,7 +4,7 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs,
+    self, Calls, Charge, Current, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, Mends,
     PATTERN, Quake, Role, Serves, Spray, Stalks, Wits,
 };
 use backup_sim::health::Health;
@@ -111,6 +111,8 @@ pub struct Npc {
     flees: Option<Fleeing>,
     /// If it calls others to a player whom it sees.
     calls: Option<Calling>,
+    /// If it runs out of sight once it is badly hurt, and treats the wound there.
+    mends: Option<Mending>,
     /// Whether it runs from a grenade that lies near it. Whoever is a machine or an animal does not.
     evades: Option<bool>,
     /// If it throws grenades at whoever stays hidden. How many it has is what its inventory says.
@@ -439,6 +441,23 @@ struct Calling {
     /// How long it has to see somebody first, and how long until it does this again.
     takes_ms: u32,
     every_ms: u32,
+}
+
+/// Treating its own wounds.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mending {
+    /// Once so many of a hundred parts of its chest are left, or fewer, and how often.
+    below: u8,
+    times: u8,
+    /// How long it kneels, and how many of a hundred parts it gets back.
+    takes_ms: u32,
+    gets: u8,
+    /// So much damage in that time spoils it.
+    spoils: u16,
+    /// How fast it runs to a place where nobody sees it, in metres a second, and how far at most.
+    speed: f32,
+    within: f32,
 }
 
 /// Shells that go up in a high arc and burst where they come down.
@@ -771,6 +790,20 @@ impl Npc {
                     ensure!(fits, "calls.{field} is {value}, up to {most}");
                 }
             }
+            if let Some(mends) = npc.mends {
+                for (field, value, most) in [
+                    ("below", f32::from(mends.below), 99.0),
+                    ("times", f32::from(mends.times), 9.0),
+                    ("takes_ms", mends.takes_ms as f32, 60_000.0),
+                    ("gets", f32::from(mends.gets), 100.0),
+                    ("spoils", f32::from(mends.spoils), 9999.0),
+                    ("speed", mends.speed, 10.0),
+                    ("within", mends.within, 100.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "mends.{field} is {value}, up to {most}");
+                }
+            }
             if let Some(throws) = &npc.throws {
                 throws.check().context("throws")?;
                 ensure!(npc.grenades() > 0, "throws: it has none of them");
@@ -800,6 +833,11 @@ impl Npc {
     /// Whether it throws any.
     pub fn throws(&self) -> bool {
         self.throws.is_some()
+    }
+
+    /// Whether one sees it kneel down to treat its wounds.
+    pub fn mends(&self) -> bool {
+        self.mends.is_some()
     }
 
     /// Whether this is what it throws.
@@ -1186,6 +1224,15 @@ impl Npc {
                 })
             }),
             stalks,
+            mends: self.mends.map(|mends| Mends {
+                below: mends.below,
+                times: mends.times,
+                takes: steps(mends.takes_ms),
+                gets: mends.gets,
+                spoils: mends.spoils,
+                speed: mends.speed,
+                within: mends.within,
+            }),
             wits: Wits {
                 evades: self.evades.unwrap_or(!self.machine && self.flees.is_none()),
                 throws: (self.throws.as_ref())

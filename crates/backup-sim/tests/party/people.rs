@@ -53,6 +53,7 @@ pub fn gunner() -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         attack: Attack {
             reach: 20.0,
             wind_up: 30,

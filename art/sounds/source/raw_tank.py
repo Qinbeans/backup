@@ -2,7 +2,7 @@
 knows from behind a rock who is coming. His drill is heard filling up before it goes into the ground."""
 import numpy as np
 
-from bosses import falls, grunt, ground, heave
+from bosses import falls, grunt, ground, heave, mend
 from npcs import band, breath, flesh, hiss, voice
 from synth import R, Bench
 
@@ -162,7 +162,7 @@ def die(seed):
 
 # How many of each, and how loud at most.
 SOUNDS = {
-    "clank": (clank, 3, 0.65), "flesh": (flesh, 3, 0.50), "heave": (heave, 4, 0.45), "grunt": (grunt, 5, 0.55),
+    "clank": (clank, 3, 0.65), "flesh": (flesh, 3, 0.50), "heave": (heave, 4, 0.45), "grunt": (grunt, 5, 0.55), "mend": (mend, 2, 0.85),
     "breathe": (breathe, 4, 0.50), "notice": (notice, 2, 0.90), "brace": (brace, 2, 0.95), "quake": (quake, 2, 0.98), "shaken": (shaken, 2, 0.95),
     "wind_up": (wind_up, 2, 0.80), "swing": (swing, 3, 0.80), "hit": (hit, 2, 0.95), "weak": (weak, 3, 0.70), "leak": (leak, 1, 0.95), "leaking": (leaking, 3, 0.50),
     "rear": (rear, 2, 0.90), "stamp": (stamp, 2, 0.98),

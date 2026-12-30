@@ -40,6 +40,7 @@
   },
   "flinches": 70,
   "staggers": 240,
+  "mends": {"below": 40, "times": 2, "takes_ms": 4000, "gets": 40, "spoils": 500, "speed": 3.6, "within": 24},
   "moves": {
     "half_width": 0.45,
     "height": 2.45,

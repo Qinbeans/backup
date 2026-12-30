@@ -36,6 +36,7 @@
   "weak": {"rack": 2},
   "flinches": 80,
   "staggers": 250,
+  "mends": {"below": 40, "times": 1, "takes_ms": 5000, "gets": 25, "spoils": 300, "speed": 3.4, "within": 24},
   "moves": {"half_width": 0.45, "height": 3.4, "roams": 0.9, "hunts": 1.7, "turns_per_second": 80, "strides": [0.95, 1.102]},
   "senses": {"eyes": 3.0, "sees": 90, "hears": 20, "startled_ms": 900},
   "attack": {

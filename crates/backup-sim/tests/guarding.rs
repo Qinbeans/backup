@@ -3,7 +3,7 @@
 
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks, Wits,
+    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mends, Mood, Role, Stalks, Wits,
 };
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
@@ -67,6 +67,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         air: 0,
         keeps: 0,
         wits: Wits::default(),
+        mends: None,
         stalks: Some(Stalks {
             role,
             notices: 90,
@@ -526,4 +527,92 @@ fn a_boss_can_roam_or_hold_a_place() {
         "{:?}",
         boss.position
     );
+}
+
+/// One who treats their wounds, and a player who has just hit them once, 16 metres to the south. There are
+/// rocks to the north.
+fn hurt(times: u8) -> (Raid, Vec3) {
+    let (at, player) = (Vec3::new(57.0, 0.5, 60.0), Vec3::new(57.0, 0.5, 76.0));
+    let wide = HitBox::new(
+        Limb::Torso,
+        Vec3::new(-1.2, 0.0, -0.2),
+        Vec3::new(1.2, 2.4, 0.2),
+    );
+    let kind = Kind {
+        boxes: HitBoxes::new([wide]),
+        health: Health::new([35, 400, 30, 30, 35, 35], [Armour::default(); 4]),
+        stalks: None,
+        hunts: 0.5,
+        mends: Some(Mends {
+            below: 99,
+            times,
+            takes: 200,
+            gets: 5,
+            spoils: 30,
+            speed: 4.0,
+            within: 24.0,
+        }),
+        ..guard(120.0)
+    };
+    let mut raid = Raid::new(land(player), 3, &loadout());
+    raid = raid.with_enemy_at(kind, at, Turn::from_degrees(180.0));
+    shoots(&mut raid);
+    assert!(torso(&raid) < 400, "the shot went past");
+    (raid, player)
+}
+
+fn torso(raid: &Raid) -> u16 {
+    raid.state().enemies[0].unwrap().health.left(Limb::Torso)
+}
+
+/// Until it kneels, if it does within so many seconds.
+fn kneels(raid: &mut Raid, seconds: u32) -> bool {
+    let knelt = |event: &Event| {
+        matches!(
+            event,
+            Event::Enemy {
+                did: Did::Knelt,
+                ..
+            }
+        )
+    };
+    (0..seconds * STEP_RATE).any(|_| raid.step(&Command::default()).iter().any(knelt))
+}
+
+#[test]
+fn whoever_is_badly_hurt_treats_it_out_of_sight_and_only_so_often() {
+    let (mut raid, player) = hurt(1);
+    let before = torso(&raid);
+    assert!(kneels(&mut raid, 12), "it never got there");
+    let one = raid.state().enemies[0].unwrap();
+    let (eye, head) = (
+        player + Vec3::new(0.0, 1.6, 0.0),
+        one.position + Vec3::new(0.0, 1.6, 0.0),
+    );
+    assert!(!raid.level().is_seen(eye, head), "{:?}", one.position);
+    assert_eq!(torso(&raid), before, "not before it is done");
+    assert!(!kneels(&mut raid, 20), "once is enough");
+    assert_eq!(torso(&raid), before + 20);
+}
+
+#[test]
+fn whoever_comes_after_it_spoils_that() {
+    let (mut raid, _) = hurt(1);
+    assert!(kneels(&mut raid, 12));
+    let at = raid.state().enemies[0].unwrap().position;
+    raid.put_player(0, at + Vec3::new(0.0, 0.0, 3.0));
+    let before = torso(&raid);
+    let fires = |step| Command {
+        fire: step == 0,
+        ..Command::default()
+    };
+    for step in 0..30 {
+        raid.step(&fires(step));
+    }
+    assert!(torso(&raid) < before, "the shot went past");
+    let mood = raid.state().enemies[0].unwrap().mood;
+    assert_ne!(mood, Mood::Mending);
+    let before = torso(&raid);
+    assert!(!kneels(&mut raid, 20), "it had its chance");
+    assert_eq!(torso(&raid), before);
 }

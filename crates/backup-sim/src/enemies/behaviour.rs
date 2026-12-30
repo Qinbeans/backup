@@ -103,6 +103,9 @@ pub enum Mood {
     Levelling,
     /// Down behind something, until a grenade near by has gone off.
     Ducking,
+    /// Badly hurt, and running to where nobody sees it. There it treats the wound.
+    FallingBack,
+    Mending,
 }
 
 /// Where it is and what time it is.
@@ -196,7 +199,8 @@ impl Enemy {
             return None;
         }
         let whom = self.choose(around, &mut rng, events);
-        if self.throws_at(around, &whom, &mut rng, events)
+        if self.mends(around, &whom, &mut rng, events)
+            || self.throws_at(around, &whom, &mut rng, events)
             || self.launches_at(around, &whom, events)
             || self.ducks(around, &whom)
         {
@@ -419,6 +423,8 @@ impl Enemy {
             | Mood::Throwing
             | Mood::Levelling
             | Mood::Ducking
+            | Mood::FallingBack
+            | Mood::Mending
             | Mood::Dead => {}
         }
         None
@@ -639,7 +645,7 @@ impl Enemy {
     }
 
     /// Where to go for somebody who is there: to them, or back if that is too far from its own place.
-    fn within_reach_of_home(&self, at: Vec3) -> Vec3 {
+    pub(super) fn within_reach_of_home(&self, at: Vec3) -> Vec3 {
         let home = self.home().filter(|_| !self.is_at_home(at));
         home.unwrap_or(at)
     }
@@ -832,5 +838,7 @@ wire!(
         Throwing,
         Levelling,
         Ducking,
+        FallingBack,
+        Mending,
     }
 );
