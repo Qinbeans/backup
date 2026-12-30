@@ -49,6 +49,8 @@ pub(crate) struct Whom {
     pub shows: f32,
     pub seen: f32,
     pub grunts: bool,
+    /// Whether they load, or treat a wound, and so do not shoot back.
+    pub is_busy: bool,
     pub is_dead: bool,
     /// Nobody is dead before they know that somebody shoots, if this is a player who is not hurt.
     pub is_spared: bool,
@@ -92,6 +94,7 @@ impl Whom {
             shows: player.shows(),
             seen: player.hands.seen(),
             grunts: player.grunts(),
+            is_busy: player.hands.is_loading() || player.treating.is_some(),
             is_dead: !member.is_there(),
             is_spared: player.health.is_whole(),
             // What the player does is in the events of the step.
@@ -112,6 +115,7 @@ impl From<&Enemy> for Whom {
             shows: 1.0,
             seen: 1.0,
             grunts: enemy.grunts(),
+            is_busy: false,
             is_dead: enemy.is_dead(),
             is_spared: false,
             // Everybody gets to know of it once, whoever of them acts first.

@@ -79,6 +79,8 @@ pub const PORTAL_OPENED: &str = "portal_opened";
 pub const PORTAL_CLOSED: &str = "portal_closed";
 /// The next enemies: `number`.
 pub const WAVE_CAME: &str = "wave_came";
+/// The boss: `who`, and whether it is `again`.
+pub const BOSS_CAME: &str = "boss_came";
 /// After all waves, enemies without end.
 pub const FLOOD_CAME: &str = "flood_came";
 /// The player began to use something to get better, and it helped.

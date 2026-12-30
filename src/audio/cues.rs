@@ -610,6 +610,7 @@ impl Heard {
                 | Event::PortalOpened
                 | Event::FloodComes
                 | Event::WaveComes { .. }
+                | Event::BossComes { .. }
                 | Event::PortalCloses
                 | Event::PortalClosed
                 | Event::Treated

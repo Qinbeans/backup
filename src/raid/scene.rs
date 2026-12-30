@@ -1664,6 +1664,14 @@ impl Playing {
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
                 }
+                Event::BossComes { who, again } => {
+                    if let Some(cast) = &self.cast {
+                        let npc = cast.npc(usize::from(who));
+                        let has = if again { "is back" } else { "is here" };
+                        self.effects.say(format!("{} {has}", npc.name));
+                        tracing::info!(event = events::BOSS_CAME, who = npc.id, again);
+                    }
+                }
                 Event::PortalCloses | Event::Traced { .. } => {}
                 Event::PortalClosed => tracing::info!(event = events::PORTAL_CLOSED),
                 Event::FloodComes => tracing::info!(event = events::FLOOD_CAME),

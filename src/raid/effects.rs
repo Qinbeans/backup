@@ -155,6 +155,8 @@ impl Effects {
                 10 => "Wave 10",
                 _ => "The next wave",
             }),
+            // The scene knows their name.
+            Event::BossComes { .. } => {}
             Event::PortalCloses => self.say(match self.ways_out {
                 0 | 1 => "The way out is closing",
                 _ => "The ways out are closing",
