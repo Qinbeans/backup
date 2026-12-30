@@ -301,8 +301,12 @@ impl Store {
                 }
                 Ask::Do(deed) => {
                     self.settle_others(who, rules)?;
+                    let member = rules.raid().state().players.get(who);
+                    let held = member.and_then(|member| member.player.grenades.held());
                     let is_done = self.with(who, |carrier, pile| {
                         let Some(pile) = pile else { return false };
+                        let before =
+                            held.map(|_| (carrier.pack.stash.clone(), pile.unknown.clone()));
                         let Locker {
                             stash, catalogue, ..
                         } = &mut carrier.pack;
@@ -311,7 +315,14 @@ impl Store {
                         stash.keep_unknown(&mut pile.unknown);
                         // They could not know how it goes, or have just got to know it.
                         carrier.is_stale |= is_blind;
-                        is_done
+                        match before {
+                            // It would fly, and still be where they have put it.
+                            Some(before) if !carrier.pack.has_in_hand(held) => {
+                                (carrier.pack.stash, pile.unknown) = before;
+                                false
+                            }
+                            _ => is_done,
+                        }
                     });
                     self.done(who, is_done, rules.raid().state());
                     if let Some(carrier) = self.carrier_mut(who).filter(|_| is_done) {

@@ -956,3 +956,62 @@ fn a_gun_that_is_unloaded_loses_and_doubles_no_round() {
     assert_eq!(world.weapon(0, 0), Some(0), "nothing is left in it");
     assert_eq!(world.rounds(), before);
 }
+
+/// A grenade is one of those in the backpack until it leaves the hand. So the last of them cannot go
+/// anywhere else before: it would fly, and still be there.
+#[test]
+fn what_is_about_to_be_thrown_cannot_be_put_away() {
+    let mut own = pack("g9", &["g5", "bandage"]);
+    let Locker {
+        stash, catalogue, ..
+    } = &mut own;
+    let tin = catalogue.new_item(&kind("tin"));
+    let _ = stash.add(tin, Place::Worn(Slot::Container), catalogue);
+    let mut world = World::new(vec![own, pack("g9", &[])]);
+    world.does(throws(), 60);
+    assert_eq!(world.raid.state().players[0].grenades.held(), Some(0));
+
+    let before = world.whole();
+    let [grenade, bandage, bag] = ["g5", "bandage", "backpack"].map(|name| world.has(0, name));
+    world.ask(0, [Ask::Open(None)]);
+    world.does(throws(), 48 * 4);
+    let into = |grid| Deed::Put {
+        id: grenade,
+        place: Place::Tiles {
+            grid,
+            x: 0,
+            y: 0,
+            turned: false,
+        },
+    };
+    let ways = [
+        into(Grid::Container),
+        into(Grid::Stash),
+        Deed::Across(grenade),
+        Deed::ThrowAway(grenade),
+        Deed::Across(bag),
+    ];
+    for way in ways {
+        world.ask(0, [Ask::Do(way.clone())]);
+        assert_eq!(world.has(0, "g5"), grenade, "{way:?}");
+        assert_eq!(world.whole(), before, "{way:?}");
+    }
+    // Anything else goes where it is put, as ever.
+    world.ask(0, [Ask::Do(Deed::Across(bandage))]);
+    assert_eq!(world.sees(0, "bandage"), bandage);
+
+    world.wait(60);
+    world.ask(0, [Ask::Close]);
+    assert_eq!(world.find(0, "g5", false), None, "it is thrown, and gone");
+    world.wait(1);
+    let there = world.store.everything();
+    assert!(there.iter().all(|(_, item)| item.kind != kind("g5")));
+}
+
+/// Hold a grenade ready.
+fn throws() -> Command {
+    Command {
+        throw: true,
+        ..ahead()
+    }
+}

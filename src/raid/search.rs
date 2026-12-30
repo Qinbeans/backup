@@ -350,9 +350,17 @@ impl Search {
         std::mem::take(&mut self.clicked)
     }
 
-    pub fn update(&mut self, input: &Input, delta: f32) {
+    /// `held` is the number of the grenade that is in the hand.
+    pub fn update(&mut self, input: &Input, held: Option<u8>, delta: f32) {
         let was_at_work = self.drag.work.is_some();
-        let moved = self.drag.go_on(input, &mut self.pack, delta);
+        let before = held.map(|_| (self.pack.stash.clone(), self.pack.unknown.clone()));
+        let mut moved = self.drag.go_on(input, &mut self.pack, delta);
+        if let Some(before) = before.filter(|_| !self.pack.has_in_hand(held)) {
+            (self.pack.stash, self.pack.unknown) = before;
+            self.drag.deeds.clear();
+            self.say("You have it in your hand");
+            moved = false;
+        }
         self.pack.stash.keep_unknown(&mut self.pack.unknown);
         // One key may both tell more of a thing and end the search.
         self.has_used_key = self.drag.has_used_key();
@@ -716,7 +724,7 @@ mod tests {
                 width: 427.0,
                 ..Input::default()
             };
-            search.update(&input, 0.1);
+            search.update(&input, None, 0.1);
             (search.has_used_key(), search.drag.details().is_some())
         };
         assert_eq!(press((2.0, 2.0)), (false, false));

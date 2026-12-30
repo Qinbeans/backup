@@ -142,6 +142,12 @@ impl Grenades {
         self.throwing
     }
 
+    /// The number of the one that is in the hand and has not left it.
+    pub fn held(&self) -> Option<u8> {
+        let held = self.throwing.filter(Throwing::is_held);
+        held.map(|throwing| throwing.kind)
+    }
+
     /// From now on there are so many of each. The one in the hand is one of them until it leaves it.
     pub(crate) fn restock(&mut self, left: [u8; GRENADES]) {
         self.left = left;
