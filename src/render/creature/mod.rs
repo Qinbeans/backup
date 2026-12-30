@@ -101,12 +101,13 @@ fn dress(npc: &Npc) -> Result<Dress> {
     Ok(Dress {
         shape,
         voxel: npc.voxel,
-        scale: 1.0,
+        scale: npc.gun_size,
         // Many of them have the same meshes.
         names: [npc.model().into(), format!("gun of {}", npc.id)],
         skin: Colours::new(),
         gloves: gloves.transpose()?,
         gun: npc.gun()?,
+        magazine: npc.magazine()?,
     })
 }
 
@@ -132,8 +133,10 @@ impl Creature {
         let name = format!("enemy {who}");
         let flash = || Flash::new(&name, FIRE, camera, shader, manager);
         let muzzle = npc.gun()?.map(|carried| -> Result<Muzzle> {
+            let mut front = Front::of(&carried)?;
+            front.muzzle = front.muzzle * npc.gun_size;
             Ok(Muzzle {
-                front: Front::of(&carried)?,
+                front,
                 flash: flash()?,
             })
         });

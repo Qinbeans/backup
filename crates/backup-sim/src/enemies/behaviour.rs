@@ -94,6 +94,8 @@ pub enum Mood {
     /// It lifts a foot, and stamps all around.
     Rearing,
     Stamping,
+    /// Its gun is empty, and it puts in another magazine.
+    Loading,
 }
 
 /// Where it is and what time it is.
@@ -147,6 +149,11 @@ impl Enemy {
         self.mood = mood;
         self.since = 0;
         self.fired = 0;
+    }
+
+    /// Whether nobody is shot at before there is another magazine in its gun.
+    fn is_empty(&self) -> bool {
+        self.kind.attack.reload > 0 && self.left == 0
     }
 
     /// Let one step pass. `events` has what the players did in it, and gets what the enemy
@@ -245,7 +252,9 @@ impl Enemy {
                 } else if is_near && !self.is_blocked(around, whom) {
                     // With a friend in the way it comes closer first.
                     self.turn_to(whom.position);
-                    if self.is_facing(whom.position) {
+                    if self.is_empty() {
+                        self.become_(Mood::Loading);
+                    } else if self.is_facing(whom.position) {
                         events.push(did(Did::WoundUp));
                         self.become_(Mood::WindingUp);
                     }
@@ -278,7 +287,7 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
-                        // It takes no longer for that, and never runs out.
+                        // Most take no longer for that, and they never run out.
                         if self.left == 0 {
                             self.left = self.kind.attack.holds;
                         }
@@ -287,7 +296,9 @@ impl Enemy {
                         let tracer = tracer.map(|load| load.round);
                         self.fired += 1;
                         self.since_shot = 0;
-                        if self.fired >= shots {
+                        if self.is_empty() {
+                            self.become_(Mood::Loading);
+                        } else if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
                         return self.shoot(around, whom, tracer, &mut rng, events);
@@ -369,6 +380,12 @@ impl Enemy {
                     false => self.tired(self.kind.attack.recover),
                 };
                 if self.since >= recover {
+                    self.become_(Mood::Hunting);
+                }
+            }
+            Mood::Loading => {
+                if self.since >= self.kind.attack.reload {
+                    self.left = self.kind.attack.holds;
                     self.become_(Mood::Hunting);
                 }
             }
@@ -779,5 +796,6 @@ wire!(
         Quaking,
         Rearing,
         Stamping,
+        Loading,
     }
 );

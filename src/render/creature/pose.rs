@@ -41,7 +41,8 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         true => &["rear", "stamp"],
         false => &[],
     };
-    let clips = clips.chain(quakes).chain(stamps);
+    let loads: &[&str] = if npc.reloads() { &["reload"] } else { &[] };
+    let clips = clips.chain(quakes).chain(stamps).chain(loads);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
@@ -89,6 +90,7 @@ pub fn of(
         Mood::Bracing => ("brace", since),
         Mood::Lobbing => ("lob", since),
         Mood::Quaking => ("quake", since),
+        Mood::Loading => ("reload", since),
         Mood::Rearing => ("rear", since),
         Mood::Stamping => ("stamp", since),
         Mood::Charging => ("charge", walked),

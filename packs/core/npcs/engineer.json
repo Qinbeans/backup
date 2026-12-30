@@ -1,13 +1,26 @@
 {
-  "_": "The boss of the Dam: he keeps to its turbine hall, see boss in raids/dam.json. moves.keeps: so far from his own place he goes for somebody, and then back. attack.current: he rams the rod of his gun into the floor, and for lasts_ms all metal and all wet floor as far as reach is live and hurts whoever stands on it every beats_ms. Dry floor and being in the air help. air: the coils that this comes out of. Once they are broken he cannot do it any more. What he shoots with is a part of his model and made out of what is found on him. See raw_tank.json and gunner_b.json for the rest.",
+  "_": "The boss of the Dam: he keeps to its turbine hall, see boss in raids/dam.json. moves.keeps: so far from his own place he goes for somebody, and then back. attack.current: he takes the copper rod from his belt and rams it into the floor, and for lasts_ms all metal and all wet floor as far as reach is live and hurts whoever stands on it every beats_ms. Dry floor and being in the air help. air: the coils that this comes out of. Once they are broken he cannot do it any more. attack.reload_ms: he stands there for so long each time his drum is empty. gun_size: how much larger than with others his gun is drawn, as he is so large himself. See raw_tank.json and gunner_b.json for the rest.",
   "id": "engineer",
   "name": "The Engineer",
   "experience": 1500,
   "model": "engineer/engineer.rig.json",
   "sounds": "engineer/sounds",
   "voxel": 0.0245,
+  "gun_size": 1.35,
+  "equipped": {
+    "item": "core:saba",
+    "fitted": {
+      "rail": "core:hind_leg_rail",
+      "sight": "core:red_dot",
+      "barrel": "core:saba_pipe",
+      "muzzle": "core:saba_brake",
+      "handguard": "core:saba_rail_guard",
+      "stock": "core:strikefarce_stock",
+      "grip": "core:hoagie_grip_saba"
+    },
+    "loot": 100
+  },
   "inventory": [
-    {"item": "core:saba", "loot": 100},
     {"item": "core:saba_drum_magazine_slug", "loot": 100},
     {"item": "core:slug", "loot": 100, "count": [20, 20]},
     {"item": "core:level_iv_plate", "loot": 100},
@@ -37,7 +50,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["cable", "tools", "gun", "barrels", "torn"],
+  "shown": ["cable", "tools", "rod", "gun", "grasp", "torn"],
   "guards": {"mask": {"level": "III+", "stops": 75}, "apron": {"level": "III+", "stops": 55}},
   "weak": {"coils": 2},
   "air": {"part": "coils", "holds": 650, "torn": "torn"},
@@ -62,6 +75,7 @@
     "hits": 46,
     "shots": 5,
     "between_ms": 260,
+    "reload_ms": 5000,
     "current": {
       "reach": 45,
       "wind_up_ms": 1600,

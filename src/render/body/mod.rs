@@ -13,7 +13,7 @@ use super::view::vector;
 use super::voxel::{MeshArrays, VOXEL as FINE};
 use crate::content::kit::Gun;
 use crate::content::looks::{Colours, Kind};
-use crate::content::models::{Placed, Shape};
+use crate::content::models::{Placed, Shape, loaded};
 use crate::content::outfit::Outfit;
 use crate::content::pack::HELD;
 use crate::render::hands::arms::look;
@@ -46,6 +46,8 @@ pub struct Dress {
     /// What its hands look like in gloves, with the name of what is taken off with them.
     pub gloves: Option<(String, String)>,
     pub gun: Option<Gun>,
+    /// The folder of the magazine in that, if it is not the one that it comes with.
+    pub magazine: Option<String>,
 }
 
 impl Dress {
@@ -62,6 +64,7 @@ impl Dress {
             skin: outfit.looks.colours(Kind::Face),
             gloves: gloves.transpose()?,
             gun: outfit.gun.clone(),
+            magazine: None,
         })
     }
 }
@@ -156,7 +159,10 @@ impl Body {
             if let Some(held) = held.filter(|held| held.gun == *gun) {
                 return Ok(held);
             }
-            let shape = Shape::of_gun(gun)?;
+            let shape = match &dress.magazine {
+                Some(magazine) => loaded(gun, magazine)?,
+                None => Shape::of_gun(gun)?,
+            };
             let grip = shape.point("grip").context("there is no point grip")?;
             let joint = shape.hinge();
             let mesh = |swings: bool| {

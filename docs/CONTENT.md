@@ -136,6 +136,7 @@ An npc's body and how it moves:
 | Field | What it says |
 | --- | --- |
 | `voxel` | How large a voxel is, in metres. The same model can be a larger or a smaller person with it |
+| `gun_size` | How large the gun in its hand is drawn, times what it is with everybody else. Without this it is 1 |
 | `health` | How much each limb takes: `head`, `torso`, `left_arm`, `right_arm`, `left_leg` and `right_leg`. All six have to be there. Left is the body's own left. A file from before 0.5 with `arms` or `legs` is refused |
 | `limbs` | Which parts of the model count as each of those six. Each part is a box that can be hit, as it is in the model at rest: 14 at most. Feet that are parts of their own, `foot_left` and `foot_right`, go with the shins and are no boxes |
 | `machine` | `true` for one: sparks, scrap and smoke instead of blood, and no breath. Its model has the part `hull`, three pictures of each track, `track_left_0` to `track_left_2` and the same on the right, of which the first belongs to a limb, and the points `lamp` and `smoke` |
@@ -157,6 +158,7 @@ And in its `attack`:
 | --- | --- |
 | `limbs` | Where it hits, `head`, `torso`, `arms` or `legs`, and how often each compared with the others. Which arm or leg depends on the side that it comes from |
 | `hits`, `shots`, `between_ms` | For one that shoots: how many of 100 hit, how many come at once, and the time between them |
+| `reload_ms` | For one that shoots and does not hunt: how long it stands there each time its magazine is empty, with the clip `reload`. The bolt is heard before each time it fires. Without this it takes no time |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. `stride` is as in `moves` |
 | `quakes` | A shock along the ground, for one with `air`: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |

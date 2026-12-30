@@ -75,21 +75,6 @@ def shaken(seed):
     return crackle(b, 0, 0.16, 70, 1.0).drive(2.0).y
 
 
-def fire(seed):
-    """A wide pipe without a brake, and a drum that turns on."""
-    b = Bench(0.9, seed)
-    b.add(0, b.burst(70, 2600, 0.05, 0.0002), 1.8).add(0, b.thump(130, 34, 0.09), 1.6).add(0, b.burst(1500, 9000, 0.008, 0.0001), 0.7)
-    return b.add(b.vary(0.11), b.metal(420, 2600, 0.05, 22), 0.5).drive(2.2).hall(0.5, 0.35).y
-
-
-def spin_up(seed):
-    """He sets his feet, and pulls the drum round until it catches."""
-    b = Bench(1.2, seed)
-    for at in (0.1, 0.28, 0.46, 0.64):
-        b.add(b.vary(at), b.clack(900, 0.012, 0.5), 0.6)
-    return b.add(0.85, b.metal(300, 2400, 0.08, 26), 0.9).add(0.85, b.clack(420, 0.03, 0.9), 1.0).y
-
-
 def clank(seed):
     """On the mask, or what is sewn into the apron."""
     b = Bench(0.6, seed)
@@ -137,6 +122,6 @@ def die(seed):
 SOUNDS = {
     "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "heave": (heave, 4, 0.45), "grunt": (grunt, 5, 0.55),
     "breathe": (breathe, 4, 0.50), "notice": (notice, 2, 0.90), "brace": (brace, 2, 0.95), "quake": (quake, 2, 0.98), "shaken": (shaken, 2, 0.95),
-    "fire": (fire, 4, 0.98), "spin_up": (spin_up, 2, 0.75), "weak": (weak, 3, 0.70), "leak": (leak, 1, 0.95), "leaking": (leaking, 3, 0.45),
+    "weak": (weak, 3, 0.70), "leak": (leak, 1, 0.95), "leaking": (leaking, 3, 0.45),
     "hurt": (hurt, 4, 0.60), "die": (die, 1, 0.95),
 }

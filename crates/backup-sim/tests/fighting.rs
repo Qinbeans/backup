@@ -71,6 +71,7 @@ fn bandit() -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,

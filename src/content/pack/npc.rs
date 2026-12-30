@@ -64,6 +64,9 @@ pub struct Npc {
     /// How much of red, green and blue light it throws back.
     #[serde(default = "plain")]
     pub tint: [f32; 3],
+    /// How large the gun in its hand is drawn, 1 for as everybody has it.
+    #[serde(default = "whole")]
+    pub gun_size: f32,
     health: ByLimb<u16>,
     /// The parts of the model that belong to each limb.
     limbs: ByLimb<Vec<String>>,
@@ -244,6 +247,10 @@ struct Attack {
     shots: u8,
     #[serde(default)]
     between_ms: u32,
+    /// How long it stands there with an empty gun until the next magazine is in it, if it does not hunt.
+    /// Without this it takes no time.
+    #[serde(default)]
+    reload_ms: u32,
     /// If it sprays fire.
     sprays: Option<Sprays>,
     /// If it runs people down as well.
@@ -270,6 +277,7 @@ impl Default for Attack {
             hits: None,
             shots: one(),
             between_ms: 0,
+            reload_ms: 0,
             sprays: None,
             charges: None,
             quakes: None,
@@ -462,6 +470,10 @@ fn one() -> u8 {
     1
 }
 
+fn whole() -> f32 {
+    1.0
+}
+
 fn steps(ms: u32) -> u16 {
     (ms * STEP_RATE).div_ceil(1000) as u16
 }
@@ -542,6 +554,7 @@ impl Npc {
             } = npc.senses;
             for (field, value, most) in [
                 ("voxel", npc.voxel, 0.25),
+                ("gun_size", npc.gun_size, 2.0),
                 ("moves.half_width", half_width, 0.45),
                 ("moves.height", height, 4.0),
                 ("moves.roams", roams, 10.0),
@@ -789,6 +802,11 @@ impl Npc {
         self.attack.quakes.is_some() || self.attack.current.is_some()
     }
 
+    /// Whether one sees it put in another magazine.
+    pub fn reloads(&self) -> bool {
+        self.attack.reload_ms > 0
+    }
+
     /// The part that is its tank, and the one that is there once that is broken.
     pub fn tank(&self) -> Option<[&str; 2]> {
         let air = self.air.as_ref()?;
@@ -815,6 +833,24 @@ impl Npc {
             return Ok(None);
         };
         placeholders::gun(item, fitted)
+    }
+
+    /// The folder of the magazine that is in that gun: the first of those it has with it that go in.
+    pub fn magazine(&self) -> Result<Option<String>> {
+        let Some(gun) = self.gun()? else {
+            return Ok(None);
+        };
+        let takes = super::Weapon::load(gun.folder)?.magazines;
+        let mut own = self.things().filter_map(|thing| {
+            let loads = placeholders::loads(placeholders::kind(&thing.item).ok()?);
+            match loads {
+                Some(Loads::Magazine(id, _)) => takes.iter().find(|takes| *takes == id),
+                _ => None,
+            }
+        });
+        let id = own.next().or(takes.first());
+        id.map(|id| Ok(format!("magazines/{}", super::name(id)?)))
+            .transpose()
     }
 
     /// Whether a part of the model is there: those of its limbs, with the feet on its shins and every
@@ -1106,6 +1142,7 @@ impl Npc {
                 noise,
                 is_muffled: round.is_some_and(|round| round.muffled),
                 holds: loaded.holds,
+                reload: steps(self.attack.reload_ms),
                 pattern: loaded.pattern,
                 spray: self.attack.sprays.map(|sprays| Spray {
                     reach: sprays.reach,

@@ -583,15 +583,20 @@ pub fn points(folder: &str) -> Result<Vec<String>> {
 /// A gun for looking at, with what is on it, and with the magazine of this folder in it, or without
 /// any.
 pub fn with_fitted(gun: &Gun, magazine: Option<&str>) -> Result<Model> {
+    match magazine {
+        Some(folder) => Ok(loaded(gun, folder)?.whole()),
+        None => Ok(Shape::of_gun(gun)?.without(MAGAZINE)),
+    }
+}
+
+/// A gun with what is on it, and the magazine of this folder in it.
+pub fn loaded(gun: &Gun, magazine: &str) -> Result<Shape> {
     let mut shape = Shape::of_gun(gun)?;
-    let Some(folder) = magazine else {
-        return Ok(shape.without(MAGAZINE));
-    };
-    if let Some((model, at, piece)) = shape.magazine(gun.folder, folder)? {
+    if let Some((model, at, piece)) = shape.magazine(gun.folder, magazine)? {
         (shape.pieces[piece].model, shape.pieces[piece].at) = (model, at);
         shape.enclose();
     }
-    Ok(shape.whole())
+    Ok(shape)
 }
 
 /// How large a gun is, and where on it its places are, by their names.

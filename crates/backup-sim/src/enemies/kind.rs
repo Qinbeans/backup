@@ -76,6 +76,8 @@ pub struct Attack {
     pub is_muffled: bool,
     /// How many rounds go into its gun, if it has one.
     pub holds: u8,
+    /// How long it stands there with an empty one until it has the next in it. 0 if it needs no time for that.
+    pub reload: u16,
     /// What those are, from the bottom of the magazine up and over again. Without any, all of them do
     /// the damage above.
     pub pattern: [Option<Load>; PATTERN],
@@ -125,7 +127,7 @@ impl Attack {
     }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge, quake, stamp, current });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, reload, pattern, spray, charge, quake, stamp, current });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
 wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, keeps, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
