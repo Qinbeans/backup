@@ -437,7 +437,8 @@ impl Search {
             .and_then(|work| stash.get(work.on()?));
         let working = on.map(|packed| self.pack.named(&packed.item));
         let kind = named.and_then(|id| Some(&stash.get(id)?.item.kind));
-        let is_gun = kind.is_some_and(|kind| placeholders::weapons().any(|gun| gun == kind));
+        let is_gun = kind
+            .is_some_and(|kind| placeholders::is_gun(kind) || placeholders::swing(kind).is_some());
         let place = named.and_then(|id| Some(stash.get(id)?.place));
         let is_worn = matches!(place, Some(Place::Worn(_)));
         let note = (is_gun && !is_worn).then(|| "Put it on to use it".into());

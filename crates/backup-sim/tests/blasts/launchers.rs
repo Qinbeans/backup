@@ -69,6 +69,7 @@ pub const DRUM: Weapon = Weapon {
     again: None,
     canted: None,
     magnifier: None,
+    swing: None,
     grams: 5900,
 };
 const SINGLE: Weapon = Weapon {

@@ -16,6 +16,7 @@ mod map;
 mod npc;
 mod raid;
 mod range;
+mod swing;
 mod terms;
 mod throws;
 mod weapon;
@@ -40,6 +41,7 @@ pub use map::{Air, Fog, Lies, Map, Place, Sky};
 pub use npc::{Carried, HELD, Npc};
 pub use raid::{BossPlace, Named, Raid};
 pub use range::{Board, LONG as RANGE_LONG, Moves, Range, Target, WIDE as RANGE_WIDE};
+pub use swing::Swing;
 pub use terms::Terms;
 pub use weapon::{CANTED, Fitted, Handling, Jump, MAGNIFIER, Muzzle, Weapon, first_dot};
 

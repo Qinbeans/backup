@@ -131,6 +131,9 @@ impl Player {
                 ..Self::without_hands(command, self.hands.out())
             };
         }
+        if self.hands.is_swung() {
+            command = command.with_a_swing();
+        }
         let command = &command;
         self.goggles = command.goggles;
         self.suffer();

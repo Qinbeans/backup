@@ -27,7 +27,7 @@ pub use hands::room;
 pub use hands::{
     APART, Again, Begins, Canted, Doing, Fold, Fullness, HEARD, Hands, KINDS, Loaded, Loading,
     Loadout, MOST, Magazine, Magazines, Magnifier, Mixed, Mode, NEAREST, POSITIONS, ROUNDS, Recoil,
-    Round, SETTLES, Stage, TUBE, Weapon,
+    Round, SETTLES, Stage, Swing, TUBE, Weapon,
 };
 pub(crate) use hands::{Shot, Strike};
 pub use leaning::Leaning;

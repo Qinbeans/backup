@@ -52,7 +52,10 @@ impl Hand {
     ) -> Result<Self> {
         let nothing = Colours::new();
         let meshes = |look: &str, colours: &Colours| -> Result<Vec<Mesh3D>> {
-            let shape = hand(look, pose)?;
+            let shape = match pose {
+                "left_fist" => hand(look, "fist")?.mirrored(),
+                pose => hand(look, pose)?,
+            };
             let hold = shape.point("hold").context("a hand holds nothing")?;
             let model = &shape.pieces.first().context("a hand has no model")?.model;
             let arrays = model.recoloured(colours).whole(VOXEL * dress.scale, hold);
@@ -67,7 +70,10 @@ impl Hand {
         let gloved =
             gloved.map(|(part, look)| -> Result<_> { Ok((part.clone(), meshes(look, &nothing)?)) });
         // What is held points down, as the arm does.
-        let down = if pose == "grip" { -90.0 } else { 0.0 };
+        let down = match pose {
+            "grip" | "fist" | "left_fist" => -90.0,
+            _ => 0.0,
+        };
         Ok(Self {
             piece,
             at,

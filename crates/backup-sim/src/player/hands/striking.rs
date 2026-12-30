@@ -1,4 +1,5 @@
-//! Striking somebody with the gun itself: how long it takes, and how hard it hits.
+//! Striking somebody with the gun itself, or with what is made for that: how long it takes, and how hard it
+//! hits.
 
 use super::{Hands, Stage, Weapon};
 use crate::wire::wire;
@@ -10,6 +11,8 @@ const HEAVY: u16 = 3_600;
 const TAKES: [u16; 2] = [54, 72];
 /// What it does to a torso.
 const DAMAGE: [u16; 2] = [25, 31];
+/// How far from the eye it reaches, in centimetres.
+const REACH: u16 = 130;
 /// How hard it pushes whoever is hit, whatever they wear. To compare with what it takes to make
 /// them stagger.
 const PUSHES: [u16; 2] = [44, 60];
@@ -37,6 +40,8 @@ pub enum Strength {
 pub(crate) struct Strike {
     pub damage: u16,
     pub pushes: u16,
+    /// How far from the eye it reaches, in centimetres.
+    pub reach: u16,
 }
 
 impl Weapon {
@@ -48,7 +53,7 @@ impl Weapon {
 
     /// Steps that a strike with it takes in all.
     pub(super) fn strikes_for(&self, is_weak: bool) -> u16 {
-        let takes = self.by_weight(TAKES);
+        let takes = self.swing.map_or(self.by_weight(TAKES), |own| own.takes);
         match is_weak {
             false => takes,
             true => takes * SLOWER / 100,
@@ -57,7 +62,23 @@ impl Weapon {
 
     /// The breath that a strike with it takes.
     fn strains(&self) -> u16 {
-        self.by_weight(BREATH)
+        self.swing.map_or(self.by_weight(BREATH), |own| own.breath)
+    }
+
+    /// What a strike with it does.
+    fn strikes(&self) -> Strike {
+        match self.swing {
+            Some(own) => Strike {
+                damage: own.damage,
+                pushes: own.pushes,
+                reach: own.reach,
+            },
+            None => Strike {
+                damage: self.by_weight(DAMAGE),
+                pushes: self.by_weight(PUSHES),
+                reach: REACH,
+            },
+        }
     }
 }
 
@@ -99,9 +120,11 @@ impl Hands {
             false => much,
             true => much * WEAKER / 100,
         };
+        let whole = weapon.strikes();
         Some(Strike {
-            damage: left(weapon.by_weight(DAMAGE)),
-            pushes: left(weapon.by_weight(PUSHES)),
+            damage: left(whole.damage),
+            pushes: left(whole.pushes),
+            ..whole
         })
     }
 }
@@ -116,6 +139,7 @@ wire!(
 
 #[cfg(test)]
 mod tests {
+    use super::super::Swing;
     use super::super::range::*;
     use super::*;
     use crate::protocol::{Command, Event, Why};
@@ -247,6 +271,64 @@ mod tests {
         assert_eq!(range.hands.doing().map(|d| d.stage), Some(Stage::Pump));
         range.go(NOTHING, 20);
         assert!(range.hands.is_striking() && range.inside().0);
+    }
+
+    const HAMMER: Swing = Swing {
+        takes: 96,
+        reach: 200,
+        damage: 110,
+        pushes: 160,
+        breath: 1_700,
+    };
+
+    #[test]
+    fn a_hammer_is_slower_than_any_gun_and_hits_much_harder() {
+        let gun = struck(
+            &mut Range::with(
+                [Weapon {
+                    grams: 4_000,
+                    ..PISTOL
+                }; 2],
+                &[],
+            ),
+            STRIKE,
+        );
+        let mut range = Range::with([Weapon::to_swing(HAMMER, 40, 40); 2], &[]);
+        range.go(NOTHING, 60);
+        let hammer = struck(&mut range, STRIKE);
+        assert!(hammer.0 > gun.0 && hammer.1 > gun.1);
+        assert!(hammer.2.damage > gun.2.damage * 3 && hammer.2.reach > gun.2.reach);
+        range.go(NOTHING, 20);
+        range.hands.feel(1_000, false);
+        let spent = struck(&mut range, STRIKE);
+        assert_eq!(spent.2.damage, hammer.2.damage / 2);
+        assert!(spent.1 > hammer.1);
+    }
+
+    #[test]
+    fn nothing_goes_into_a_hammer_and_nothing_comes_out() {
+        let mut range = Range::with([Weapon::to_swing(HAMMER, 40, 40); 2], &[5]);
+        range.go(NOTHING, 60);
+        assert!(range.hands.is_swung());
+        let all = Command {
+            fire: true,
+            ..RELOAD
+        };
+        range.go(all.with_a_swing(), 30);
+        assert!(range.hands.is_striking(), "the trigger swings it");
+        range.go(NOTHING, 200);
+        range.go(FIRE.with_a_swing(), 1);
+        range.go(NOTHING, 200);
+        assert!(range.shots.is_empty());
+        let loaded = range.hands.loaded(0).unwrap();
+        assert_eq!((loaded.chambered, loaded.magazine), (false, None));
+        let swung = range.events.iter().filter(|e| **e == Event::Swung).count();
+        assert_eq!(swung, 2);
+        let refused = |event: &Event| matches!(event, Event::Refused { .. });
+        assert!(
+            !range.events.iter().any(refused),
+            "it says nothing of rounds"
+        );
     }
 
     #[test]

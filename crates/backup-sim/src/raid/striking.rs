@@ -10,8 +10,6 @@ use crate::protocol::{Command, Did, Event, Events, Harm};
 use crate::utils::angle::Turn;
 use crate::utils::vec3::Vec3;
 
-/// How far from the eye it reaches, in metres.
-const REACH: f32 = 1.3;
 /// It meets what is so far beside the middle of the view, to the right and up in degrees. What
 /// comes first is what it meets first, so whoever aims well hits what they look at.
 const WIDE: [(f32, f32); 9] = [
@@ -36,12 +34,13 @@ pub(super) fn land(
     strike: Strike,
     events: &mut Events,
 ) {
+    let reach = f32::from(strike.reach) / 100.0;
     let ways = WIDE.map(|(right, up)| {
         let turned = |turn: Turn, by| turn.turned(Turn::from_degrees(by).0 as i16 as i32);
         ahead(turned(command.yaw, right), turned(command.pitch, up))
     });
     for way in ways {
-        let wall = (level.first_hit(eye, way).at - eye).length().min(REACH);
+        let wall = (level.first_hit(eye, way).at - eye).length().min(reach);
         let hit = |who: u8, enemy: &Option<Enemy>| {
             let enemy = enemy.as_ref()?;
             let (feet, facing) = seen.place(who.into(), enemy)?;
@@ -78,7 +77,7 @@ pub(super) fn land(
         return;
     }
     let hit = level.first_hit(eye, ways[0]);
-    if hit.block.is_solid() && (hit.at - eye).length() <= REACH {
+    if hit.block.is_solid() && (hit.at - eye).length() <= reach {
         events.tell(by, Event::Knocked { hit });
     }
 }

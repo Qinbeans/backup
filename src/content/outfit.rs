@@ -90,7 +90,12 @@ impl Outfit {
 
     /// How it stands.
     pub fn clip(&self) -> &'static str {
-        if self.gun.is_some() { HOLD } else { STAND }
+        let shoots = |gun: &Gun| !gun.is_swung().unwrap_or(false);
+        if self.gun.as_ref().is_some_and(shoots) {
+            HOLD
+        } else {
+            STAND
+        }
     }
 }
 

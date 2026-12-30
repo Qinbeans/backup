@@ -29,7 +29,8 @@ pub use mixed::{MOST, Mixed};
 pub use ranging::{APART, NEAREST};
 pub(crate) use striking::Strike;
 pub use weapon::{
-    Again, Canted, Fold, HEARD, Loading, Magnifier, Mode, POSITIONS, ROUNDS, Recoil, Round, Weapon,
+    Again, Canted, Fold, HEARD, Loading, Magnifier, Mode, POSITIONS, ROUNDS, Recoil, Round, Swing,
+    Weapon,
 };
 
 /// How far a weapon is raised when it is all the way out. Each one gets there, and goes away
@@ -256,6 +257,7 @@ impl Hands {
                 return Loaded::default();
             };
             let loaded = match begins[place] {
+                _ if weapon.swing.is_some() => Loaded::default(),
                 Begins::Full => Loaded::with(weapon.magazine),
                 Begins::With(magazine) => Loaded::of(&weapon, magazine),
                 Begins::Ready(magazine, round) => Loaded::left(&weapon, magazine, Some(round)),
@@ -494,6 +496,11 @@ impl Hands {
         Turn::degrees(up) * self.recoiling()
     }
 
+    /// Whether what is out is only swung, and no gun.
+    pub fn is_swung(&self) -> bool {
+        self.weapon(self.out).is_some_and(|w| w.swing.is_some())
+    }
+
     pub(crate) fn step(&mut self, command: &Command, events: &mut Vec<Event>) -> Option<Shot> {
         let other = command.weapon != self.out() && self.weapon(command.weapon).is_some();
         let out = self.weapon(self.out);
@@ -539,6 +546,7 @@ impl Hands {
             // A tube is a part of its gun, and never gone.
             let is_tube = matches!(weapon.loading, Loading::Shells { .. });
             let magazine = magazine.or(loaded.magazine.filter(|_| is_tube));
+            let magazine = magazine.filter(|_| weapon.swing.is_none());
             let now = loaded.reloaded(magazine, chamber);
             if *loaded == now {
                 continue;

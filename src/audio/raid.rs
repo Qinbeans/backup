@@ -269,7 +269,7 @@ impl Sounds {
         }
         let mut voices = Vec::new();
         for npc in cast.iter().flat_map(|cast| &cast.npcs) {
-            let gun = npc.gun()?;
+            let gun = npc.fires()?;
             let own = gun.as_ref().map(loud).transpose()?;
             // What shoots without a gun of the pack has the sound of that beside its own, and so has
             // whoever lobs: how it goes off, flies and comes down.

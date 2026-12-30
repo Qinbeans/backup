@@ -96,6 +96,7 @@ fn loadout() -> Loadout {
         grip: 0,
         barrel: 0,
         is_whole: true,
+        swing: None,
         fold: Some(backup_sim::player::Fold {
             takes: 40,
             aim: 80,

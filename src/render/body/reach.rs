@@ -13,7 +13,7 @@ const STRETCHED: f32 = 0.98;
 const TRIES: u8 = 20;
 
 /// The shortest turn from one direction to another.
-fn between(from: Vec3, to: Vec3) -> Rotation {
+pub(super) fn between(from: Vec3, to: Vec3) -> Rotation {
     let (from, to) = (from.normalized(), to.normalized());
     let axis = from.cross(to);
     let long = axis.length();
@@ -25,7 +25,7 @@ fn between(from: Vec3, to: Vec3) -> Rotation {
 }
 
 /// Where the elbow goes, for a hand that is so far from the shoulder, on the side where it is now.
-fn elbow(shoulder: Vec3, now: Vec3, hand: Vec3, [upper, lower]: [f32; 2]) -> Vec3 {
+pub(super) fn elbow(shoulder: Vec3, now: Vec3, hand: Vec3, [upper, lower]: [f32; 2]) -> Vec3 {
     let way = hand - shoulder;
     let long = way.length().max(0.01);
     let ahead = way * (1.0 / long);

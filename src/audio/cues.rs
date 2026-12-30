@@ -374,7 +374,7 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
             } => {
                 let source = Source::Enemy(who);
                 let (hit, clank, flesh) = match how {
-                    Harm::Blow => (Source::Strike, "armour", "body"),
+                    Harm::Blow => (strikes(&now.players[me]), "armour", "body"),
                     _ => (source, "clank", "flesh"),
                 };
                 if wound.stopped > 0 {
@@ -406,8 +406,8 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                 let (source, name) = struck(by, how);
                 add(source, name, None);
             }
-            Event::Swung => add(Source::Strike, "swing", None),
-            Event::Knocked { hit } => add(Source::Strike, "wall", Some(hit.at)),
+            Event::Swung => add(strikes(&now.players[me]), "swing", None),
+            Event::Knocked { hit } => add(strikes(&now.players[me]), "wall", Some(hit.at)),
             Event::PortalOpened => {
                 for portal in now.portals.iter().flatten() {
                     add(Source::Portal, "open", Some(from(portal)));
@@ -520,7 +520,7 @@ impl Cues {
             cues.extend(
                 events
                     .iter()
-                    .filter_map(|event| beside(&member.player, event)),
+                    .filter_map(|event| beside(who, &member.player, event)),
             );
         }
         cues
@@ -556,15 +556,27 @@ fn from_there(who: u8, ears: Vec3, player: &Player, cue: Cue) -> Cue {
     Cue { source, at, ..cue }
 }
 
+/// What a strike of somebody sounds like. Something that is made for it has sounds of its own.
+fn strikes(player: &Player) -> Source {
+    match player.hands.is_swung() {
+        true => Source::Gun(player.hands.out()),
+        false => Source::Strike,
+    }
+}
+
 /// What happens to another player, or what they strike.
-fn beside(player: &Player, event: &Event) -> Option<Cue> {
+fn beside(who: u8, player: &Player, event: &Event) -> Option<Cue> {
+    let with = match strikes(player) {
+        Source::Gun(weapon) => Source::FriendGun { who, weapon },
+        source => source,
+    };
     let (source, name, at) = match *event {
         Event::Hurt { by, how, .. } => {
             let (source, name) = struck(by, how);
             (source, name, hands_of(player))
         }
-        Event::Swung => (Source::Strike, "swing", hands_of(player)),
-        Event::Knocked { hit } => (Source::Strike, "wall", hit.at),
+        Event::Swung => (with, "swing", hands_of(player)),
+        Event::Knocked { hit } => (with, "wall", hit.at),
         Event::Escaped => (Source::Portal, "through", player.position + PORTAL),
         _ => return None,
     };

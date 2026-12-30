@@ -400,7 +400,9 @@ impl Hands {
     pub(super) fn swap(&mut self, weapon: u8) {
         self.out = weapon;
         (self.aimed, self.recovering, self.settling) = (0, 0, 0);
-        // What was pressed was meant for this one.
+        // What was pressed was meant for this one. What swings a hammer fires a gun.
+        let held = self.before.fire || self.before.strike;
+        (self.before.fire, self.before.strike) = (held, held);
         (self.waiting, self.tapped, self.burst) = (false, false, 0);
         self.pushed = false;
         (self.wound_up, self.turning) = (false, 0);

@@ -81,6 +81,11 @@ packs/core/
 }
 ```
 
+**Something that is only swung** says `swing` instead of all that is about shots (`calibre` to `handling`):
+`"swing": {"takes_ms": 1600, "reach": 2.0, "damage": 110, "pushes": 160, "breath": 1700, "draw_ms": 1200, "stow_ms": 900}`.
+It lands halfway. Its rig needs the points `grip`, where the left fist nearly is, and `muzzle`, its end at the head, and goes ahead from
+the one to the other. Its `sounds` are `draw`, `swing`, `body`, `armour` and `wall`. The Breaker's hammer is one.
+
 `selector` lists the positions of the lever in order, at most four and none twice: `safe`, `semi`,
 `pump`, `bolt`, `auto`, `2-round`, `3-round` and `4-round`. A gun begins in the first that fires, and B goes
 to the next, such as `["safe", "semi", "3-round"]`. One pull fires a whole burst, even if the trigger

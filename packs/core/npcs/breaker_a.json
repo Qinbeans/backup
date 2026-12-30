@@ -6,6 +6,8 @@
   "model": "breaker/breaker.rig.json",
   "sounds": "breaker/sounds",
   "voxel": 0.0285,
+  "gun_size": 1.5,
+  "equipped": {"item": "core:breakers_hammer", "loot": 100},
   "inventory": [
     {"item": "core:breaker_plate", "part": "plate", "loot": 100},
     {"item": "core:expedition_pack", "loot": 100},
@@ -34,7 +36,7 @@
     "left_leg": ["leg_left", "shin_left"],
     "right_leg": ["leg_right", "shin_right"]
   },
-  "shown": ["hammer"],
+  "shown": ["hammer", "grasp"],
   "guards": {
     "plate": {"level": "III", "stops": 70}
   },

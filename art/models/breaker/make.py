@@ -1,7 +1,8 @@
 """make.py PACK [PICTURE]: the breaker, a boss. Bare arms and a bare back, a plate of steel strapped to
 his chest, a beard down to it, and a sledgehammer that nobody else could lift. He knows that, and takes his time.
 
-His body comes from ../giant.py."""
+His body comes from ../giant.py, the hammer in his hand from hammer.py and the pack. Run ../mending/mend.py after this:
+the clip `mend` is lost when he is made anew."""
 import sys
 from pathlib import Path
 
@@ -121,21 +122,21 @@ def leg(z, out, dx, dy):
     return worn(0, 0, z, CLOTH, GRIME, 0.3 if z < 16 else 0.12)
 
 
-# The hammer points ahead at rest. Its joint is where his right hand is.
+# What he has in his hands is the thing itself, see hammer.py. It points ahead at rest, and its joint is where his right
+# hand is.
 HAFT = (17, 0, GRIP)
 
 
-def hammer(x, y, z):
+def core(x, y, z):
+    return pick(WOOD)
+
+
+def like_the_hammer(x, y, z):
+    """As large as what he has in his hands, for the pictures of this file alone."""
     dx, dz = x + 0.5 - HAFT[0], z + 0.5 - HAFT[2]
-    if 36 <= y < 48 and abs(dx) < 5 and -9 <= dz < 9:                 # a block of iron, wider than his head
-        if abs(dz) > 7:
-            return pick(IRON[2:]) if abs(dx) < 4.2 and 37 <= y < 47 else 0
-        return pick(RUST) if b.rng.random() < 0.08 else EDGE if abs(abs(dz) - 5.5) < 0.6 else pick(IRON)
-    if -9 <= y < 50 and np.hypot(dx, dz) < 1.7:
-        if y in (34, 35, 48, 49):
-            return EDGE
-        return pick(WRAP) if -7 <= y < 3 or 12 <= y < 18 else pick(WOOD)
-    return 0
+    if 37 <= y < 48 and abs(dx) < 4 and -8 <= dz < 8:
+        return EDGE if abs(dz) > 6 else pick(IRON)
+    return pick(WOOD) if -9 <= y < 50 and np.hypot(dx, dz) < 1.7 else 0
 
 
 parts = [
@@ -143,13 +144,15 @@ parts = [
     Part("plate", (-14, 2, 47), (14, 12, 68), (0, 0, 66), "torso").fill(plate),
     him.head(head),
     *him.limbs(arm, leg),
-    Part("hammer", (11, -9, GRIP - 9), (23, 50, GRIP + 9), HAFT, "torso").fill(hammer),
+    Part("hammer", (16, -1, GRIP - 1), (18, 1, GRIP + 1), HAFT, "torso").fill(core),
+    # Whatever is held points down in a hand that hangs, so this is turned by a right angle in every clip.
+    Part("grasp", (16, -1, GRIP - 1), (18, 1, GRIP + 1), HAFT, "hammer", {"hand": HAFT}).fill(core),
 ]
 
 LEFT = 15                                                             # so far along the haft his left hand is
 
 
-CORNERS = [np.array((x, y, z), float) for x in (-5, 5) for y in (36, 48) for z in (-9, 9)]
+CORNERS = [np.array((x, y, z), float) for x in (-4, 4) for y in (37, 47.5) for z in (-7.8, 7.8)]
 
 
 def under(body, turn, grip):
@@ -286,7 +289,7 @@ def dying():
     moves = {"torso": [(0, (0, 0, -1)), (0.2, (0, 0, -16)), (0.45, (0, 0, -19)), (0.55, (0, 0, -19)), (0.8, (0, -4, -31)), (0.86, (0, -4, -30)), (1, (0, -4, -31.5))]}
     grip = [(0, (17, 12, 48)), (0.2, (22, 14, 30)), (0.45, (29, 14, 24)), (0.6, (31, 14, 24)), (0.8, (33, 3, 40)), (1, (33, 7, 40))]
     others = {k: v for k, v in keys.items() if k != "hammer"}
-    moves["torso"] = posing.on_floor(parts[:-1], b.clip(2.0, others, moves), "torso")
+    moves["torso"] = posing.on_floor(parts[:-2], b.clip(2.0, others, moves), "torso")
     # The hammer falls beside him, and stays on the floor.
     line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
     n, turns, ways = 24, [], []
@@ -302,11 +305,16 @@ def dying():
 
 
 clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, brace=brace, charge=charge, dazed=dazed, hurt=hurt, die=dying())
+for own in clips.values():
+    own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
 
 if __name__ == "__main__":
     posing.save(b, Path(sys.argv[1]) / "npcs/breaker", "breaker", "Breaker", parts, clips)
     print(posing.lowest(parts, clips))
     if len(sys.argv) > 2:
+        parts[-1] = Part("grasp", (11, -9, GRIP - 9), (23, 50, GRIP + 9), HAFT, "hammer").fill(like_the_hammer)
+        for own in clips.values():
+            own["tracks"].pop()
         posing.sheet.palette = list(b.PALETTE)
         views = [("stand", 0, v) for v in (0, 90, 180, 30)] + [("stand", 0, 215), ("startled", 0.3, 30)]
         views += [("walk", i / 6, 90) for i in range(6)] + [("charge", i / 6, 90) for i in range(6)]
