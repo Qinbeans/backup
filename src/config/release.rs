@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 /// The name of the release that this is, or is becoming. None if it has none: then there is only
 /// its number, which is in the root `Cargo.toml`.
-const NAME: Option<&str> = Some("Fog Of War");
+const NAME: Option<&str> = Some("Thunder");
 
 /// Its number, and its name if it has one.
 pub fn title() -> &'static str {
