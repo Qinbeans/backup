@@ -12,13 +12,15 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 import posing
 
-# When each is on its knees as it dies, in seconds, and whether its left hand is free.
+# When each is on its knees as it dies, in seconds, and whether its left hand is free. Whoever holds something before
+# himself with it has no room there for a foot, and is down on both knees.
 WHO = {"breaker": (0.4, True), "gunner": (0.5, True), "rick": (0.52, True), "raw_tank": (0.57, False), "engineer": (0.5, True)}
 # It is down after so long, and starts to get up so long before the end.
 DOWN, UP, LASTS = 0.6, 0.7, 5.0
 # The left foot in front of it, and the right knee on the floor.
 LEGS = {"leg_left": (78, 0, 0), "shin_left": (-78, 0, 0), "leg_right": (0, 0, 0), "shin_right": (-94, 0, 0),
         "foot_left": (0, 0, 0), "foot_right": (30, 0, 0)}
+KNEES = {f"{part}_{side}": (turn, 0, 0) for side in ("left", "right") for part, turn in (("leg", 0), ("shin", -92), ("foot", -24))}
 # The hand goes round and round at its chest.
 HAND = {"arm_left": ((34, 0, -14), (6, 0, 5)), "forearm_left": ((74, 0, -52), (12, 0, 7))}
 TURNS = 0.9
@@ -46,7 +48,7 @@ def mending(rig, parts, kneels, is_free):
             down = down * down * (3 - 2 * down)
             turn, busy = kneeled("keys"), np.sin(at * TURNS * 2 * np.pi)
             if name in LEGS:
-                turn = np.array(LEGS[name], float) - ((lean, 0, 0) if name.startswith("leg") else (0, 0, 0))
+                turn = np.array((LEGS if is_free else KNEES)[name], float) - ((lean, 0, 0) if name.startswith("leg") else (0, 0, 0))
             elif name in HAND and is_free:
                 middle, wide = np.array(HAND[name], float)
                 turn = middle + wide * (busy, 0, np.cos(at * TURNS * 2 * np.pi))
