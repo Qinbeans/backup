@@ -2,6 +2,7 @@
 
 use super::{Attack, Enemy, Foe, Friends, Load, Night, Whom};
 use crate::STEP;
+use crate::explosives::Danger;
 use crate::health::{Limb, Region};
 use crate::level::{BLOCK_SIZE, Level, Paths, collision::Body, collision::eased};
 use crate::party::MOST_PLAYERS;
@@ -87,6 +88,8 @@ pub enum Mood {
     Lobbing,
     /// About to call others to somebody whom it sees.
     Calling,
+    /// About to throw a grenade.
+    Throwing,
 }
 
 /// Where it is and what time it is.
@@ -97,6 +100,8 @@ pub(crate) struct Around<'a> {
     pub friends: Friends<'a>,
     /// The players as they are now, by their numbers. All about them is in `friends.party`.
     pub players: &'a [Option<Whom>; MOST_PLAYERS],
+    /// What lies around and will go off.
+    pub dangers: &'a [Danger],
     pub seed: u64,
     pub step: u64,
 }
@@ -152,6 +157,7 @@ impl Enemy {
         // It comes down whatever has become of whoever let it fly.
         self.shell_flies(around, events);
         if self.is_dead() {
+            self.lets_fall(around);
             return None;
         }
         self.flinching = self.flinching.saturating_sub(1);
@@ -163,8 +169,16 @@ impl Enemy {
             self.velocity = (self.position - before) * (1.0 / STEP);
             return None;
         }
-        let whom = self.choose(around, &mut rng, events);
         let before = self.position;
+        if self.runs_from(around, events) {
+            self.velocity = (self.position - before) * (1.0 / STEP);
+            return None;
+        }
+        let whom = self.choose(around, &mut rng, events);
+        if self.throws_at(around, &whom, &mut rng, events) {
+            self.velocity = Vec3::ZERO;
+            return None;
+        }
         let blow = match self.kind.stalks {
             Some(stalks) => self.stalk_on(&stalks, around, &whom, events),
             None => self.act(around, &whom, events),
@@ -344,7 +358,7 @@ impl Enemy {
             }
             Mood::Calling => self.call(around, whom, sees, events),
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
+            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Throwing | Mood::Dead => {}
         }
         None
     }
@@ -708,5 +722,6 @@ wire!(
         Stalking,
         Lobbing,
         Calling,
+        Throwing,
     }
 );

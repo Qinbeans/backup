@@ -23,9 +23,13 @@ impl Player {
             Change::Wear { armour, plates } => {
                 (self.health.armour, self.health.plates) = (*armour, *plates);
             }
+            Change::Grenades(left) => self.grenades.restock(*left),
             Change::Burden(grams) => self.grams = *grams,
             Change::Treat(medicine) => {
-                if self.treating.is_some() || !self.health.is_helped(medicine) {
+                if self.treating.is_some()
+                    || self.grenades.is_busy()
+                    || !self.health.is_helped(medicine)
+                {
                     return false;
                 }
                 let (medicine, done) = (*medicine, 0);

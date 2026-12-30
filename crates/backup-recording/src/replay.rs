@@ -1,3 +1,4 @@
+use backup_sim::explosives::{GRENADES, Grenade, Grenades};
 use backup_sim::protocol::{Command, Event};
 use backup_sim::raid::Raid;
 
@@ -12,6 +13,8 @@ pub trait Book {
     /// The hash over its numbers.
     fn pack(&self) -> u64;
     fn weapon(&self, gun: &Gun) -> Option<backup_sim::player::Weapon>;
+    /// What the grenades are like, by their numbers.
+    fn grenades(&self) -> [Option<Grenade>; GRENADES];
     /// The raid at its beginning. The weapons are in the loadout already.
     fn raid(&self, begin: &Begin) -> Option<Raid>;
 }
@@ -50,6 +53,8 @@ impl<'a, B: Book> Replay<'a, B> {
             let known = gun.as_ref().map(|gun| book.weapon(gun));
             *weapon = known.map(|w| w.ok_or(Wrong::Unknown("gun"))).transpose()?;
         }
+        let left = begin.loadout.grenades.all();
+        begin.loadout.grenades = Grenades::new(book.grenades(), left);
         let raid = book.raid(&begin).ok_or(Wrong::Unknown("raid"))?;
         Ok(Self {
             from,
@@ -161,6 +166,7 @@ impl<'a, B: Book> Replay<'a, B> {
             }
             Call::Wear { armour, plates } => self.raid.wear(*armour, *plates),
             Call::Burden(grams) => self.raid.burden(*grams),
+            Call::Grenades(left) => self.raid.grenades(*left),
             Call::Treat(medicine) => {
                 if !self.raid.treat(*medicine) {
                     return Err(Wrong::Differs("there is nothing to treat"));

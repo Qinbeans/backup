@@ -143,6 +143,9 @@ pub const NOTHING: Command = Command {
     elevate: 0,
     fold: false,
     strike: false,
+    throw: false,
+    choose: false,
+    under: false,
     weapon: 0,
 };
 pub const FIRE: Command = Command {

@@ -1,6 +1,7 @@
 use std::ops::Deref;
 
 use backup_sim::STEP_RATE;
+use backup_sim::explosives::GRENADES;
 use backup_sim::health::{Armour, Medicine};
 use backup_sim::party::Out;
 use backup_sim::player::{KINDS, Loaded, Magazine, Weapon};
@@ -224,6 +225,12 @@ impl Recorded {
     pub fn burden(&mut self, grams: u32) {
         self.raid.burden(grams);
         self.note(&Call::Burden(grams));
+    }
+
+    /// The player has so many grenades of each kind from now on.
+    pub fn grenades(&mut self, left: [u8; GRENADES]) {
+        self.raid.grenades(left);
+        self.note(&Call::Grenades(left));
     }
 
     pub fn treat(&mut self, medicine: Medicine) -> bool {

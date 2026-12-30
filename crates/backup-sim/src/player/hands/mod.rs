@@ -13,6 +13,7 @@ mod weapon;
 mod written;
 
 use crate::character::Stats;
+use crate::explosives::Grenades;
 use crate::health::Armour;
 use crate::protocol::{Command, Event};
 use crate::utils::angle::Turn;
@@ -70,6 +71,7 @@ pub struct Loadout {
     pub stats: Stats,
     /// What everything they have with them weighs.
     pub grams: u32,
+    pub grenades: Grenades,
 }
 
 impl Default for Loadout {
@@ -84,6 +86,7 @@ impl Default for Loadout {
             plates: Default::default(),
             stats: Default::default(),
             grams: 0,
+            grenades: Grenades::default(),
         }
     }
 }
@@ -231,6 +234,7 @@ impl Hands {
             plates: _,
             stats,
             grams: _,
+            grenades: _,
         } = *loadout;
         let weapons = weapons.map(|weapon| weapon.map(|weapon| stats.handle(weapon)));
         let first = weapons.iter().position(Option::is_some).unwrap_or(0);

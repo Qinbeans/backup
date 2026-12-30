@@ -3,6 +3,7 @@
 
 use super::behaviour::Blow;
 use super::{Call, Enemy, Foe, HitBox, Whom};
+use crate::explosives::Live;
 use crate::health::{Limb, Side, Wound};
 use crate::party::Party;
 use crate::protocol::{By, Did, Event, Events, Harm};
@@ -18,6 +19,8 @@ pub(crate) struct Friends<'a> {
     pub burnt: Vec<(Foe, Blow)>,
     /// What the others get to know of.
     pub calls: Vec<Call>,
+    /// What they have thrown or fired that will go off.
+    pub thrown: Vec<Live>,
 }
 
 /// Who was hit, and where.

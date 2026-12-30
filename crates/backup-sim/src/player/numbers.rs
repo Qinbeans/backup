@@ -20,6 +20,7 @@ impl Player {
             hands: _,
             health: _,
             injuries: _,
+            grenades: _,
             treating: _,
             stats: _,
             grams: _,
@@ -40,6 +41,7 @@ impl Player {
             .chain(self.hands.numbers())
             .chain(self.health.numbers())
             .chain(self.injuries.numbers())
+            .chain(self.grenades.numbers())
             .chain(treating);
         let stats = self.stats.all().into_iter();
         stats

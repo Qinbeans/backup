@@ -62,7 +62,7 @@ impl Weapon {
 }
 
 impl Hands {
-    pub(super) fn is_striking(&self) -> bool {
+    pub(crate) fn is_striking(&self) -> bool {
         self.doing.is_some_and(|d| d.stage == Stage::Strike)
     }
 

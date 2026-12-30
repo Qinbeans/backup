@@ -3,7 +3,7 @@
 
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks,
+    Attack, Enemy, Faction, HitBox, HitBoxes, Kind, Lobs, Mood, Role, Stalks, Wits,
 };
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
@@ -64,6 +64,7 @@ fn kind(role: Role, sees: f32) -> Kind {
         startled: 20,
         flees: None,
         calls: None,
+        wits: Wits::default(),
         stalks: Some(Stalks {
             role,
             notices: 90,

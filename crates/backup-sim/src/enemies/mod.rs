@@ -7,6 +7,7 @@ mod charge;
 mod fleeing;
 mod foes;
 mod friends;
+mod grenades;
 mod hit_boxes;
 mod kind;
 mod night;
@@ -25,12 +26,14 @@ pub use fleeing::Flees;
 pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
+pub use grenades::{Throws, Wits};
 pub use hit_boxes::{Guard, HitBox, HitBoxes};
 pub use kind::{Attack, Kind, Load, PATTERN};
 pub(crate) use night::Night;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
 
+use grenades::Wary;
 use stalking::Stalk;
 
 use crate::health::{Health, Limb, Wound};
@@ -93,6 +96,8 @@ pub struct Enemy {
     players: Option<u8>,
     /// How it moves, in metres a second.
     velocity: Vec3,
+    /// What it knows of grenades.
+    wary: Wary,
     /// Only for whoever hunts.
     stalk: Stalk,
 }
@@ -126,6 +131,7 @@ impl Enemy {
             struck_by: None,
             players: Some(0),
             velocity: Vec3::default(),
+            wary: Wary::default(),
             stalk: Stalk::new(0, kind.stalks.map_or(0, |stalks| stalks.holds)),
         }
         .at_post()
@@ -396,6 +402,7 @@ impl Enemy {
             struck_by,
             players,
             velocity,
+            wary,
             stalk,
         } = self;
         let floats = [position, goal, next, velocity].into_iter();
@@ -414,9 +421,10 @@ impl Enemy {
             .chain(health.numbers())
             .chain(injuries.numbers())
             .chain(self.kind.stalks.iter().flat_map(|_| stalk.numbers()))
+            .chain(wary.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, wary, stalk });

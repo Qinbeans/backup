@@ -85,7 +85,7 @@ impl Player {
     }
 
     /// Whether they walk, and do not crawl.
-    pub(super) fn is_on_feet(&self) -> bool {
+    pub(crate) fn is_on_feet(&self) -> bool {
         self.on_feet() >= UP
     }
 

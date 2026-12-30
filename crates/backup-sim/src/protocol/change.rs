@@ -1,3 +1,4 @@
+use crate::explosives::GRENADES;
 use crate::health::{Armour, Medicine};
 use crate::player::{KINDS, Loaded, Magazine, Weapon};
 
@@ -18,6 +19,8 @@ pub enum Change {
         place: u8,
         carried: Option<(Weapon, Loaded)>,
     },
+    /// They have so many grenades of each kind with them, by their numbers.
+    Grenades([u8; GRENADES]),
     /// They wear this armour, by limb, and these plates in front and behind.
     Wear {
         armour: [Armour; 4],

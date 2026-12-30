@@ -18,6 +18,7 @@ fn anything(rng: &mut Rng) -> Command {
     let (chamber, adjust, canted, magnifier) = (is(9), is(9), is(9), is(9));
     let (fold, strike, light) = (is(9), is(9), is(2));
     let goggles = is(2);
+    let (throw, choose, under) = (is(3), is(9), is(9));
     let mut any = |of: u32| rng.below(of);
     Command {
         forward: any(256) as u8 as i8,
@@ -45,6 +46,9 @@ fn anything(rng: &mut Rng) -> Command {
         strike,
         light,
         goggles,
+        throw,
+        choose,
+        under,
     }
 }
 

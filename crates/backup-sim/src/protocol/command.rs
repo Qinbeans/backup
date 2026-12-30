@@ -52,6 +52,13 @@ pub struct Command {
     pub fold: bool,
     /// The key to strike with the gun is held. Each strike takes a new press.
     pub strike: bool,
+    /// The key to throw a grenade is held: one is taken out and its pin pulled, and it is thrown when the
+    /// key is let go.
+    pub throw: bool,
+    /// The key for the next kind of grenade is held.
+    pub choose: bool,
+    /// The key to take the launcher under the gun, or the gun itself again, is held.
+    pub under: bool,
     /// Whatever shines on the gun is switched on.
     pub light: bool,
     /// Whatever is worn before the eyes to see in the dark is down.
@@ -86,13 +93,16 @@ impl Command {
             elevate,
             fold,
             strike,
+            throw,
+            choose,
+            under,
             light,
             goggles,
             weapon,
         } = *self;
         let keys = [
             sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, fold,
-            strike, light, canted, magnifier, goggles,
+            strike, light, canted, magnifier, goggles, throw, choose, under,
         ];
         let keys = (0..).zip(keys).map(|(bit, held)| u32::from(held) << bit);
         let ways = [forward, right, lean, turn, elevate].map(|way| (way.signum() + 1) as u32);
@@ -105,4 +115,4 @@ impl Command {
     }
 }
 
-wire!(struct Command { forward, right, yaw, pitch, lean, posture, sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, canted, magnifier, turn, elevate, fold, strike, light, goggles, weapon });
+wire!(struct Command { forward, right, yaw, pitch, lean, posture, sprint, jump, aiming, fire, mode, reload, look_over, count, chamber, adjust, canted, magnifier, turn, elevate, fold, strike, throw, choose, under, light, goggles, weapon });

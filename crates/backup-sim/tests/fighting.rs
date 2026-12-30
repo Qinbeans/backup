@@ -2,7 +2,7 @@
 
 mod striking;
 
-use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Load, Mood, Spray};
+use backup_sim::enemies::{Attack, Enemy, HitBox, HitBoxes, Kind, Load, Mood, Spray, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::{dam, factory, forest, test_room};
@@ -56,6 +56,7 @@ fn bandit() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        wits: Wits::default(),
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -1049,6 +1050,7 @@ fn quick_shot() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        wits: Wits::default(),
         attack,
         ..bandit()
     }
@@ -1184,6 +1186,7 @@ fn fire_burns_everybody_who_stands_in_it() {
         flees: None,
         stalks: None,
         calls: None,
+        wits: Wits::default(),
         attack: Attack {
             reach: 5.0,
             wind_up: 20,

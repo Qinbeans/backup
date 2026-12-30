@@ -31,6 +31,7 @@ impl Raid {
             players: state.players.known_to(who),
             enemies: state.enemies.each_ref().map(seen),
             flying: state.flying.map(|shot| Some(shot?.as_seen())),
+            live: state.live.map(|one| Some(one?.as_seen())),
             ..*state
         }
     }
@@ -46,7 +47,8 @@ impl Raid {
             | Event::ChamberSeen { .. }
             | Event::Refused { .. }
             | Event::SightSet { .. }
-            | Event::Ranged { .. } => return is_own,
+            | Event::Ranged { .. }
+            | Event::GrenadeChosen { .. } => return is_own,
             Event::Enemy { who, .. } | Event::Crossfire { who, .. } => who,
             _ => return true,
         };

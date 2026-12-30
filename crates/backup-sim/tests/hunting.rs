@@ -2,7 +2,7 @@
 //! and how they follow a trail and lose it.
 
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Role, Stalks};
+use backup_sim::enemies::{Attack, HitBox, HitBoxes, Kind, Mood, Role, Stalks, Wits};
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
 use backup_sim::level::{Block, Level};
@@ -58,6 +58,7 @@ fn kind(role: Role) -> Kind {
         startled: 40,
         flees: None,
         calls: None,
+        wits: Wits::default(),
         stalks: Some(Stalks {
             role,
             notices: 120,
@@ -446,7 +447,7 @@ fn a_hunt_is_the_same_everywhere() {
     );
     assert_eq!(
         now.checksum(),
-        0xe505_34ee_1203_dd69,
+        0x4b9f_1b8f_0335_ef29,
         "{:#018x}",
         now.checksum()
     );

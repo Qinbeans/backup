@@ -3,6 +3,7 @@
 
 use super::{BODY, Player, Shot, Strike};
 use crate::enemies::Enemy;
+use crate::explosives::Hand;
 use crate::level::Level;
 use crate::protocol::{Command, Event};
 use crate::raid::ahead;
@@ -51,11 +52,36 @@ impl InTheWay {
 pub(crate) struct Acts {
     /// A blow with the gun that lands now.
     pub strike: Option<Strike>,
+    /// A grenade that leaves the hand.
+    pub throws: Option<Hand>,
     /// A shot, and where the gun really points.
     pub shot: Option<(Shot, Command)>,
 }
 
 impl Player {
+    /// The same for somebody whose hands are busy with something else.
+    fn without_hands(command: Command, out: u8) -> Command {
+        Command {
+            aiming: false,
+            fire: false,
+            mode: false,
+            reload: false,
+            look_over: false,
+            count: false,
+            chamber: false,
+            adjust: false,
+            canted: false,
+            magnifier: false,
+            turn: 0,
+            fold: false,
+            strike: false,
+            throw: false,
+            choose: false,
+            weapon: out,
+            ..command
+        }
+    }
+
     /// Let one step pass for somebody who is alive. `others` are in their way.
     pub(crate) fn act(
         &mut self,
@@ -71,27 +97,23 @@ impl Player {
             command = Command {
                 sprint: false,
                 jump: false,
-                aiming: false,
-                fire: false,
-                mode: false,
-                reload: false,
-                look_over: false,
-                count: false,
-                chamber: false,
-                adjust: false,
-                canted: false,
-                magnifier: false,
-                turn: 0,
-                fold: false,
-                strike: false,
-                weapon: self.hands.out(),
-                ..command
+                ..Self::without_hands(command, self.hands.out())
             };
             if treating.done >= treating.medicine.takes {
                 self.health.heal(&treating.medicine);
                 self.treating = None;
                 events.push(Event::Treated);
             }
+        }
+        let can = self.treating.is_none() && !self.hands.is_striking() && !self.running.sprints;
+        let throws = self.grenades.step(&command, can, events);
+        if self.grenades.is_busy() {
+            command = Command {
+                sprint: false,
+                throw: command.throw,
+                choose: command.choose,
+                ..Self::without_hands(command, self.hands.out())
+            };
         }
         let command = &command;
         self.goggles = command.goggles;
@@ -122,6 +144,7 @@ impl Player {
         });
         Acts {
             strike: self.hands.strike(),
+            throws,
             shot,
         }
     }

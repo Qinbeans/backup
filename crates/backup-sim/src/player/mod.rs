@@ -15,7 +15,8 @@ mod treating;
 pub(crate) use acting::InTheWay;
 
 use crate::character::Stats;
-use crate::health::Health;
+use crate::explosives::Grenades;
+use crate::health::{Health, Limb};
 use crate::injuries::Injuries;
 use crate::level::Level;
 use crate::level::collision::Body;
@@ -67,6 +68,8 @@ pub struct Player {
     pub health: Health,
     /// What that does to them.
     pub injuries: Injuries,
+    /// The grenades that they have, and the one in the hand.
+    pub grenades: Grenades,
     /// What they are doing about it.
     pub treating: Option<Treating>,
     /// Whether they want what they have before the eyes to be down. The rules do not know if they
@@ -93,6 +96,7 @@ impl Player {
             hands: Hands::new(loadout),
             health: Health::new(Health::PERSON, loadout.armour).with_plates(loadout.plates),
             injuries: Injuries::default(),
+            grenades: loadout.grenades,
             treating: None,
             goggles: false,
             stats: loadout.stats,
@@ -112,8 +116,14 @@ impl Player {
             lifted: rounded(self.lifted),
             leaning: self.leaning.as_seen(),
             hands: self.hands.as_seen(),
+            grenades: self.grenades.as_seen(),
             ..*self
         }
+    }
+
+    /// Whether one of their arms can no longer be used.
+    pub(crate) fn has_broken_arm(&self) -> bool {
+        self.health.broken(Limb::ARMS) > 0
     }
 
     pub fn eye(&self) -> Vec3 {
@@ -126,4 +136,4 @@ impl Player {
     }
 }
 
-wire!(struct Player { position, velocity, rising, stands, walked, touching, eyes, lifted, leaning, running, hands, health, injuries, treating, goggles, stats, grams });
+wire!(struct Player { position, velocity, rising, stands, walked, touching, eyes, lifted, leaning, running, hands, health, injuries, grenades, treating, goggles, stats, grams });

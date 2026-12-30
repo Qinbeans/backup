@@ -2,7 +2,7 @@
 
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    Attack, Faction, Flees, Foe, HitBox, HitBoxes, Kind, Mood, Role, Stalks,
+    Attack, Faction, Flees, Foe, HitBox, HitBoxes, Kind, Mood, Role, Stalks, Wits,
 };
 use backup_sim::health::{Armour, Health, Limb};
 use backup_sim::level::collision::Body;
@@ -48,6 +48,7 @@ fn deer() -> Kind {
         }),
         stalks: None,
         calls: None,
+        wits: Wits::default(),
         attack: Attack {
             reach: 1.0,
             wind_up: 1,
