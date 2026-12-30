@@ -1,7 +1,10 @@
 //! The launchers, what goes on them, and what they fire. What each weighs is from
 //! docs/research/2026-12-30-explosives.md.
 
+use std::sync::OnceLock;
+
 use anyhow::Result;
+use backup_sim::explosives::Burst;
 use backup_sim::stash::Size;
 
 use super::rifles::part;
@@ -214,6 +217,22 @@ pub(super) const THINGS: &[Thing] = &[
         "core:35mm_splinter",
     ),
 ];
+
+/// How the rounds with this number go off, if they do.
+pub fn bursts_of(number: u8) -> Option<Burst> {
+    static KNOWN: OnceLock<Vec<(u8, Burst)>> = OnceLock::new();
+    let known = KNOWN.get_or_init(|| {
+        let all = bursting().unwrap_or_default().into_iter();
+        let burst = |(number, folder): (u8, String)| {
+            let ammo = pack::Ammo::load(&format!("core:{}", folder.trim_start_matches("ammo/")));
+            let ammo = ammo.ok()?;
+            Some((number, ammo.bursting(ammo.speed)?.burst))
+        };
+        all.filter_map(burst).collect()
+    });
+    let own = known.iter().find(|(own, _)| *own == number);
+    own.map(|(_, burst)| *burst)
+}
 
 /// All rounds that go off, by the numbers that the rules know them by, with their folders.
 pub fn bursting() -> Result<Vec<(u8, String)>> {

@@ -542,11 +542,10 @@ mod tests {
             let own = (&holds(9, 9), [0, 0, launched]);
             let pile = Pile::body(&npc, own, 1, 1, &catalogue).unwrap();
             assert!(has(&pile, "mkgl").is_some());
-            let there = pile.things.things().map(|(_, packed)| &packed.item);
-            let loose = there
-                .clone()
-                .filter(|item| item.kind == "placeholder:40mm_he");
-            let inside = there.flat_map(|item| catalogue.layers(item).into_iter().map(|(_, n)| n));
+            let there = || pile.things.things().map(|(_, packed)| &packed.item);
+            let loose = there().filter(|item| item.kind == "placeholder:40mm_he");
+            let inside = there().flat_map(|item| catalogue.layers(item));
+            let inside = inside.map(|(_, many)| many);
             let all = loose.map(|item| item.count).sum::<u16>() + inside.sum::<u16>();
             assert_eq!(all, left, "after {launched}");
         }

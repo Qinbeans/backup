@@ -3,6 +3,9 @@
 
 mod blasts;
 
+use blasts::Pieces;
+pub use blasts::Place;
+
 use anyhow::Result;
 use backup_sim::level::Level;
 use backup_sim::utils::rng::Rng;
@@ -21,9 +24,8 @@ const FLOWS: f32 = 420.0;
 const FAST: f32 = 11.0;
 /// And how many while it does not spray.
 const PILOTS: f32 = 9.0;
-/// How many a second a shell leaves behind, and how many burst out of one.
+/// How many a second a shell leaves behind.
 const TRAILS: f32 = 45.0;
-const BLASTS: usize = 150;
 /// Seconds that one burns.
 const BURNS: f32 = 0.55;
 /// The same of smoke, how many of it come in a second, and its colours.
@@ -51,8 +53,6 @@ const OFF: f32 = 0.08;
 /// What it lights around it, and how far ahead of where it comes out.
 const LIGHT: [f32; 3] = [1.7, 0.78, 0.22];
 const AHEAD: f32 = 1.6;
-/// How fast what is thrown up falls, in metres a second for each second.
-const FALLS: f32 = 9.8;
 /// Seconds that its light takes to go out.
 const FADES: f32 = 0.25;
 
@@ -92,8 +92,6 @@ struct Lick {
     age: Option<f32>,
     /// How many seconds there is of it, if that is not the usual.
     lasts: f32,
-    /// If it is thrown up and falls: its colour.
-    falls: Option<[f32; 3]>,
 }
 
 pub struct Flames {
@@ -104,6 +102,10 @@ pub struct Flames {
     due: f32,
     /// Where the light of it is, and how bright, from 0 to 1.
     light: (Vec3, f32),
+    /// Seconds that it takes to go out.
+    fades: f32,
+    /// What is there of blasts.
+    pieces: Pieces,
 }
 
 impl Flames {
@@ -128,7 +130,6 @@ impl Flames {
                 cools: 0.0,
                 age: None,
                 lasts: 0.0,
-                falls: None,
             })
         };
         Ok(Self {
@@ -137,6 +138,8 @@ impl Flames {
             rng: Rng::new(0xf1_a3e5),
             due: 0.0,
             light: (Vec3::ZERO, 0.0),
+            fades: FADES,
+            pieces: Pieces::new(camera, shader, manager)?,
         })
     }
 
@@ -151,7 +154,7 @@ impl Flames {
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
         (next.is_smoke, next.is_pale) = (false, false);
-        (next.lasts, next.falls) = (0.0, None);
+        next.lasts = 0.0;
         lick(next);
     }
 
@@ -185,6 +188,7 @@ impl Flames {
         // One light is all there is, and the nearest fire has it.
         let lit = at + ahead * AHEAD.min(reach);
         if self.light.1 < 1.0 || (lit - eye).length() <= (self.light.0 - eye).length() + 1.0 {
+            self.fades = FADES;
             self.light = (lit, 1.0);
         }
     }
@@ -236,6 +240,7 @@ impl Flames {
                 (lick.speed, lick.size) = (speed, 0.7);
             });
         }
+        self.fades = FADES;
         self.light = (at, 1.0);
     }
 
@@ -250,21 +255,8 @@ impl Flames {
         });
     }
 
-    /// One comes down there, and it gets this far.
-    pub fn blast(&mut self, at: Vec3, wide: f32) {
-        for _ in 0..BLASTS {
-            let to = Vec3::new(self.about(), self.about().abs() * 0.8, self.about());
-            let (way, speed) = (wide * 0.6, 7.0 + 4.0 * self.about());
-            let size = 2.2 + self.about();
-            self.add(|lick| {
-                (lick.from, lick.ahead, lick.way) = (at, to.normalized(), way);
-                (lick.speed, lick.size) = (speed, size);
-            });
-        }
-        self.light = (at + Vec3::new(0.0, 0.8, 0.0), 1.0);
-    }
-
-    pub fn update(&mut self, eye: Vec3, delta: f32) {
+    pub fn update(&mut self, eye: Vec3, level: &Level, delta: f32) {
+        self.pieces.update(eye, level, delta);
         for lick in &mut self.all {
             let age = lick.age.map(|age| age + delta);
             let lasts = match lick.lasts {
@@ -280,11 +272,7 @@ impl Flames {
             let age = (age * POSES).floor() / POSES;
             let part = age / lasts;
             let gone = (lick.speed * age).min(lick.way);
-            let rises = match lick.falls {
-                Some(_) => -FALLS / 2.0 * age * age,
-                None => part * part * 0.35,
-            };
-            let rises = Vec3::new(0.0, rises, 0.0);
+            let rises = Vec3::new(0.0, part * part * 0.35, 0.0);
             // What a wall stopped spreads out there.
             let stopped = lick.way < lick.speed * age;
             let grows = SMALL + (LARGE - SMALL) * (part * 1.5).min(1.0);
@@ -301,13 +289,13 @@ impl Flames {
                 _ => &COLORS,
             };
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
-            let shade = lick.falls.unwrap_or(colors[shade.min(colors.len() - 1)]);
+            let shade = colors[shade.min(colors.len() - 1)];
             // Half is neutral.
             let [r, g, b] = shade.map(|channel| (channel / 2.0) as u8);
             lick.mesh.set_tint(Color::new(r, g, b, SHINES));
             lick.mesh.set_active((at - eye).length() > NEAR);
         }
-        self.light.1 = (self.light.1 - delta / FADES).max(0.0);
+        self.light.1 = (self.light.1 - delta / self.fades).max(0.0);
     }
 
     /// Where it lights everything, and how brightly. It flickers with `time`, in seconds.

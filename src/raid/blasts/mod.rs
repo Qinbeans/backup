@@ -36,7 +36,7 @@ pub fn burst(what: Explosive) -> Option<Burst> {
             let all = placeholders::grenade_rules().ok()?;
             Some((*all.get(usize::from(kind))?)?.burst)
         }
-        Explosive::Round(_) => None,
+        Explosive::Round(kind) => placeholders::bursts_of(kind),
     }
 }
 

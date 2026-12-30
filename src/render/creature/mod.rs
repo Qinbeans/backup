@@ -41,7 +41,7 @@ use bearing::Bearing;
 pub use behind::Behind;
 pub use distant::Distant;
 use eyes::Eyes;
-pub use flames::Flames;
+pub use flames::{Flames, Place};
 use machine::Machine;
 use room::Room;
 pub use splashes::Splashes;

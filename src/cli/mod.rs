@@ -41,6 +41,10 @@ pub struct Cli {
     /// the 60th
     #[arg(long, value_name = "PATH", value_parser = png)]
     shot: Option<PathBuf>,
+    /// With --shot: more pictures, of the frames with these numbers, such as 60,90. Each has its number before
+    /// the .png
+    #[arg(long, value_name = "N,N", value_delimiter = ',', requires = "shot")]
+    shots_at: Vec<u32>,
     /// Where to go: factory, forest, dam, moor, carpathia or another of packs/core/maps. Without this it is the factory
     /// if waves come, or else a room to try things in, and in the menus where one went last
     #[arg(long, value_name = "NAME", value_parser = map)]
@@ -410,7 +414,7 @@ impl Cli {
         online: Online,
     ) -> Result<Stage> {
         let map = store.get().map;
-        let frames = Frames::new(self.frames, self.shot.clone());
+        let frames = Frames::new(self.frames, self.shot.clone(), self.shots_at.clone());
         let is_online = online.is_there();
         let stage = Stage::new((app, screen), store, sheet, frames)?.with_online(online);
         // The menu is there from the start, for the raid to go back to.

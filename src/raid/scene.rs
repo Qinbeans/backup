@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
 use backup_sim::enemies::Mood;
-use backup_sim::explosives::Explosive;
+use backup_sim::explosives::{Burst, Explosive, Splinters};
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
@@ -66,7 +66,7 @@ use crate::online::people::{At, Raids};
 use crate::online::{self, Going, Report, book};
 use crate::range::{self, Rack, Range, Signs, Targets};
 use crate::render::beams::Beams;
-use crate::render::creature::{Behind, Creature, Distant, Flames, Splashes};
+use crate::render::creature::{Behind, Creature, Distant, Flames, Place, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
@@ -114,8 +114,17 @@ const FIGHTS: u64 = 12;
 const LANCE: f32 = 0.9;
 /// The lamps of machines light nothing up from further away, in metres.
 const LAMPS: f32 = 22.0;
-/// How far the fire of a shell gets, in metres.
-const BLAST: f32 = 4.0;
+/// How a shell of an enemy bursts, for how that looks.
+const SHELL: Burst = Burst {
+    damage: 120,
+    wide: 40,
+    splinters: Splinters {
+        count: 0,
+        damage: 0,
+        penetration: 0,
+        reach: 0,
+    },
+};
 /// How far below the eyes a chest is, in metres.
 const CHEST: f32 = 0.4;
 /// Seconds after the way out until there is a menu.
@@ -1576,7 +1585,7 @@ impl Playing {
                     tracing::debug!(event = events::ENEMY_ACTED, who, did = "Lobbed");
                 }
                 Event::Burst { at, .. } => {
-                    self.flames.blast(at, BLAST);
+                    self.burst(at, &SHELL, false);
                     tracing::debug!(event = events::ENEMY_ACTED, did = "Burst");
                 }
                 Event::Exploded { what, at, .. } => {
@@ -1751,17 +1760,32 @@ impl Playing {
         let level = self.raid.level();
         let under = level.first_hit(at, Vec3::new(0.0, -1.0, 0.0));
         let is_low = (at - under.at).length() < 1.0;
-        let soil = is_low.then(|| crate::render::level::soil(under.block));
         let to = at - eye;
         let open = level.first_hit(eye, to.normalized()).at - eye;
         let is_open = open.length() + 0.3 > to.length();
-        self.flames.go_off(at, wide, soil);
+        if let Some(burst) = blasts::burst(what) {
+            self.burst(at, &burst, matches!(what, Explosive::Round(_)));
+        }
         if is_low {
             self.mark(&under);
         }
         self.blasts.feel(blasts::away(eye, at), wide, is_open);
         let (_, volume) = self.stage.settings().volumes();
         self.sounds.ring(volume * self.blasts.rings());
+    }
+
+    /// What is seen of a blast.
+    fn burst(&mut self, at: Vec3, burst: &Burst, is_fired: bool) {
+        let level = self.raid.level();
+        let under = level.first_hit(at + Vec3::new(0.0, 0.1, 0.0), Vec3::new(0.0, -1.0, 0.0));
+        let is_low = (at - under.at).length() < 1.0;
+        let place = Place {
+            at,
+            soil: is_low.then(|| crate::render::level::soil(under.block)),
+            is_water: is_low && matches!(under.block, Block::Water | Block::Lake),
+            lights: &self.lights,
+        };
+        self.flames.go_off(burst, is_fired, place);
     }
 
     fn mark(&mut self, hit: &Hit) {
@@ -2431,7 +2455,8 @@ impl SceneBehavior for Playing {
         self.blasts.update(delta);
         self.marks.update(delta);
         self.splashes.update(delta);
-        self.flames.update(self.player().eye(), delta);
+        self.flames
+            .update(self.player().eye(), self.raid.level(), delta);
         self.beams.update(delta);
         self.pain.update(delta);
         self.figure.update(delta);

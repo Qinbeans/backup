@@ -33,7 +33,7 @@ use super::pack;
 use crate::logging::events;
 
 pub use explosives::{count as count_grenades, grenade, grenade_rules, grenades, grenades_of};
-pub use launchers::bursting;
+pub use launchers::{bursting, bursts_of};
 
 /// The place for a magazine on every gun that takes any. It is not in the files of the guns, as
 /// it follows from what feeds them.

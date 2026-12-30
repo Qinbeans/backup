@@ -60,6 +60,16 @@ fn chipped(block: Block) -> (&'static str, Shade) {
 
 /// The colour of what is thrown up where something goes off.
 pub fn soil(block: Block) -> Shade {
+    match block {
+        Block::Earth => return [98, 78, 56],
+        Block::Needles => return [88, 70, 46],
+        Block::Grass => return [92, 84, 56],
+        Block::Sand => return [186, 152, 100],
+        Block::Gravel => return [152, 140, 120],
+        Block::Brick => return [142, 88, 68],
+        Block::Water | Block::Lake => return [166, 182, 188],
+        _ => {}
+    }
     match chipped(block) {
         ("steel", _) => [96, 92, 86],
         ("stone", _) => [138, 134, 124],
