@@ -3,6 +3,7 @@
 
 use super::ground::{Ground, is_within};
 use super::mines::{KNOTS, MOUTHS};
+use super::pit::Part;
 use super::{BLOCK_SIZE, SIZE, cell, place};
 use crate::level::{Arrivals, Cell, Level};
 use crate::utils::vec3::Vec3;
@@ -21,9 +22,16 @@ pub fn build(level: &mut Level, ground: &Ground) {
     let squares = |long: i32| (APART..long - APART / 2).step_by(APART as usize);
     let middles = squares(SIZE[2]).flat_map(|z| squares(SIZE[0]).map(move |x| [x, z]));
     let outside = middles.filter_map(|middle| {
-        near(middle, |[x, z]| {
-            is_within([x, z]).then(|| [x, ground.high([x, z]), z])
-        }, level)
+        near(
+            middle,
+            |[x, z]| {
+                (is_within([x, z])
+                    && is_below_the_sky(level, [x, ground.high([x, z]), z])
+                    && ground.part([x, z]) != Part::Face)
+                    .then(|| [x, ground.high([x, z]), z])
+            },
+            level,
+        )
     });
     // In each hall and wherever galleries meet.
     let below = KNOTS[MOUTHS..KNOTS.len() - 1].iter();
@@ -35,6 +43,11 @@ pub fn build(level: &mut Level, ground: &Ground) {
         far: FAR,
         around: Some(LOOKS_AROUND),
     };
+}
+
+/// Whoever is large does not get out of a house.
+fn is_below_the_sky(level: &Level, [x, y, z]: Cell) -> bool {
+    (y..SIZE[1]).all(|y| !level.block([x, y, z]).is_solid())
 }
 
 fn stand(at: Cell) -> Vec3 {

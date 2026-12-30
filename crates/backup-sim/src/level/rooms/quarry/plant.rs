@@ -16,6 +16,8 @@ const STOREY: i32 = 9;
 pub const FROM: [i32; 2] = [HOUSE[1] + SIZE[2], BOTTOM + STOREY];
 pub const TO: [i32; 2] = [492, RIM + STOREY];
 const LINE: [i32; 2] = [317, 324];
+/// From here on it is level.
+const LEVEL: i32 = 474;
 const HIGH: i32 = 6;
 /// So many blocks from one pair of its legs to the next, and from one window to the next.
 const LEGS: i32 = 22;
@@ -90,9 +92,10 @@ fn house(site: &mut Site) {
     }
 }
 
-/// How high the floor of the conveyor is.
+/// How high the floor of the conveyor is. It goes up steeply at first, to be over the rock faces.
 pub fn floor(z: i32) -> i32 {
-    FROM[1] + (z - FROM[0]) * (TO[1] - FROM[1]) / (TO[0] - FROM[0])
+    let steep = FROM[1] + z - FROM[0];
+    steep.min(TO[1] - (LEVEL - z) * 11 / 20).min(TO[1])
 }
 
 fn conveyor(land: &mut Land) {
@@ -135,12 +138,7 @@ fn conveyor(land: &mut Land) {
 /// The tower at the upper end, over a road for the lorries that were filled below it.
 fn tower(site: &mut Site) {
     let (wide, high, deep) = (24, STOREY + 9, 24);
-    for (x, z) in [
-        (0, 0),
-        (wide - 2, 0),
-        (0, deep - 2),
-        (wide - 2, deep - 2),
-    ] {
+    for (x, z) in [(0, 0), (wide - 2, 0), (0, deep - 2), (wide - 2, deep - 2)] {
         site.fill([x, 0, z], [2, STOREY, 2], Block::Concrete);
     }
     let y = STOREY;

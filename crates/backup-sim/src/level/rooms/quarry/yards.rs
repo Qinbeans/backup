@@ -41,7 +41,8 @@ pub fn build(land: &mut Land) {
 }
 
 fn on(land: &mut Land, at: [i32; 2], size: [i32; 2], build: impl Fn(&mut Site)) {
-    let columns = (at[1]..at[1] + size[1]).flat_map(|z| (at[0]..at[0] + size[0]).map(move |x| [x, z]));
+    let columns =
+        (at[1]..at[1] + size[1]).flat_map(|z| (at[0]..at[0] + size[0]).map(move |x| [x, z]));
     let y = columns.map(|at| land.ground.high(at)).fold(0, i32::max);
     build(&mut Site {
         level: &mut land.level,
@@ -71,7 +72,7 @@ fn office(site: &mut Site) {
     site.door([wide - 1, 0, 15], [1, 4]);
     site.door([9, 0, 0], [3, 1]);
     // The stairs, along the west wall.
-    site.fill([1, UP - 1, 3], [3, 1, 6], Block::Air);
+    site.fill([1, UP - 1, 3], [3, 1, 7], Block::Air);
     site.stairs([1, 0, 9], [3, UP], Block::Concrete);
     site.fill([4, UP, 4], [1, 2, 6], Block::Rail);
     site.fill([10, 0, 4], [5, 2, 2], Block::Planks);

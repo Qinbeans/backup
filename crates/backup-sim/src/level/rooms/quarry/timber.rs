@@ -15,13 +15,13 @@ const BURNS: i32 = 3;
 const CLEAR: f32 = 2.0;
 
 pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
-    for (at, one) in dug {
+    for (i, (at, one)) in dug.iter().enumerate() {
         let Some((gallery, along)) = one.gallery else {
             continue;
         };
         let (from, to, _) = GALLERIES[gallery];
         let long = between(KNOTS[from].0, KNOTS[to].0);
-        if along < CLEAR || along > long - CLEAR || is_wider(land, *at, one) {
+        if along < CLEAR || along > long - CLEAR || is_wider(land, *at, one) || is_shared(dug, i) {
             continue;
         }
         let part = along % FRAMES;
@@ -30,7 +30,11 @@ pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
         } else if has_rails(gallery) && one.off < 0.36 {
             // Sleepers, and what lies on them.
             let is_sleeper = along % 1.0 < 0.5;
-            let block = if is_sleeper { Block::Planks } else { Block::Rust };
+            let block = if is_sleeper {
+                Block::Planks
+            } else {
+                Block::Rust
+            };
             land.level.set([at[0], one.floor - 1, at[1]], block);
         }
         let number = (along / LAMPS) as i32;
@@ -60,6 +64,16 @@ pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
                 .fill([x, one.floor, z], [x + 1, one.top, z + 1], Block::Concrete);
         }
     }
+}
+
+/// Whether another gallery or a hall is at the same place. All that is in one column is in a row.
+fn is_shared(dug: &[([i32; 2], Hollow)], i: usize) -> bool {
+    let (at, one) = dug[i];
+    let is_same = |other: &&([i32; 2], Hollow)| other.0 == at;
+    let before = dug[..i].iter().rev().take_while(is_same);
+    let after = dug[i + 1..].iter().take_while(is_same);
+    let mut others = before.chain(after);
+    others.any(|(_, other)| (other.floor - one.floor).abs() < 6)
 }
 
 /// Whether more has been dug away there than this gallery, so that nothing would hold a frame.

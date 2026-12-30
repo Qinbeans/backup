@@ -2,8 +2,8 @@
 
 use super::lay::BOTTOM;
 use super::{Land, Spot, cell};
-use crate::level::rooms::site::Site;
 use crate::level::Block;
+use crate::level::rooms::site::Site;
 
 /// Where they stand, and whether their arm points to larger x.
 const DIGGERS: [(Spot, bool); 4] = [
@@ -19,7 +19,9 @@ pub fn build(land: &mut Land) {
     for (spot, to_east) in DIGGERS {
         let [x, z] = cell(spot);
         let columns = (z - 3..z + 3).flat_map(|z| (x - 14..x + 14).map(move |x| [x, z]));
-        let y = columns.map(|at| land.ground.high(at)).fold(BOTTOM, i32::max);
+        let y = columns
+            .map(|at| land.ground.high(at))
+            .fold(BOTTOM, i32::max);
         let mut site = Site {
             level: &mut land.level,
             at: [x, y, z],

@@ -78,6 +78,8 @@ pub struct Air {
     pub thick: f32,
     /// Where it is different.
     pub places: Places,
+    /// Whether it hardly ever rains there: dust, pale stone and yellow grass.
+    pub dry: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
@@ -182,6 +184,7 @@ impl Default for Air {
             inside: None,
             thick: thick(),
             places: Places::default(),
+            dry: false,
         }
     }
 }

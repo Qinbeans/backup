@@ -373,7 +373,7 @@ mod tests {
     }
 
     const RAIDS: u64 = 400;
-    const MAPS: [&str; 5] = ["factory", "forest", "dam", "moor", "carpathia"];
+    const MAPS: [&str; 6] = ["factory", "forest", "dam", "moor", "carpathia", "quarry"];
 
     /// Seldom at first and nearly always in the end, as the raid says, and nobody else is another one
     /// because of them.

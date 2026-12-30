@@ -274,6 +274,38 @@ def carpathia_weather_page(land):
     return sheet
 
 
+def quarry_haul_plan(land):
+    """A photocopy of the pit from above, which somebody had on their knee in a lorry."""
+    sheet = Sheet("quarry_haul_plan", 288, 182, (214, 192, 150), 5)
+    grey, pencil, red = (108, 92, 74), (62, 56, 52), (168, 62, 36)
+    left, top, wide, high = 62, 20, 162, 154
+    # The pit and what is around it: every rock face is a line.
+    part = gaussian_filter(land.top.astype(float), 1.2)[110:530, 100:540]
+    height = shaken(sheet, put(sheet, fitted(part, wide, high), left, top), 0.8)
+    inside = (sheet.x > left + 1) & (sheet.x < left + wide - 2) & (sheet.y > top + 1) & (sheet.y < top + high - 2)
+    sheet.ink(sheet.contours(height, 13) & inside, grey, 0.75, 0.25)
+    sheet.ink(inside & (height < 27) & ((sheet.x + sheet.y) % 5 == 0), grey, 0.35, 0.3)
+    for (ax, ay), (bx, by) in (((left, top), (left + wide, top)), ((left, top + high), (left + wide, top + high)), ((left, top), (left, top + high)), ((left + wide, top), (left + wide, top + high))):
+        sheet.line([(ax, ay), (bx, by)], grey, much=0.7)
+    at = lambda x, z: (left + (x - 50) / 220 * wide, top + (z - 55) / 210 * high)
+    # Down on one road and up on the other, as he drove it.
+    for begins, colour in ((312, red), (132, pencil)):
+        way = []
+        for i in range(60):
+            share = i / 59
+            turn = np.radians(begins + share * 450)
+            out = 88 - 50 * share + 7 * np.cos(3 * turn - np.radians(60))
+            way.append(at(160 + out * np.sin(turn), 156 - out * np.cos(turn)))
+        sheet.line(way, colour, bend=0.7, dash=(8, 4), much=0.85, worn=0.2)
+        sheet.arrow(way[2:5], colour)
+    x, y = at(164, 150)
+    sheet.ring(x, y, 11, 10, pencil, turns=1.6)
+    sheet.folds((96, 192), (91,), light=20, dark=22)
+    sheet.stain(250, 146, 12, (150, 104, 62), 0.4)
+    sheet.stain(30, 60, 8, (150, 112, 74), 0.3)
+    return sheet
+
+
 def folded(name, picture, palette):
     """As it lies there: folded up, with what is on it, coarsely."""
     wide, high = 26, 20
@@ -307,7 +339,7 @@ def main(levels, pack):
     papers.mkdir(exist_ok=True)
     for hand in letters.HANDS:
         letters.save(hand, papers)
-    for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page):
+    for make in (factory_floor_plan, forest_walking_map, dam_blueprint, moor_range_card, carpathia_weather_page, quarry_haul_plan):
         name = make.__name__
         picture = make(Land(Path(levels) / f"{name.split('_')[0]}.txt")).save(papers)
         model, points = folded(name, picture, 24)

@@ -4,14 +4,16 @@ use super::ground::is_inside;
 use super::lay::RIM;
 use super::pit::Part;
 use super::{Land, SIZE, middle};
-use crate::level::rooms::terrain::{noise, rise};
+use crate::level::rooms::terrain::noise;
 use crate::level::{Block, Tree, TreeKind};
 use crate::utils::rng::Rng;
 
 /// Tries for each kind of thing.
 const BOULDERS: usize = 2600;
-const DEAD: usize = 300;
-const BUSHES: usize = 4200;
+const TREES: usize = 1500;
+const BUSHES: usize = 7000;
+/// A tree that is smaller than this many blocks has no crown.
+const SMALLEST: i32 = 9;
 
 fn somewhere(rng: &mut Rng) -> [i32; 2] {
     [0, 2].map(|axis: usize| rng.below(SIZE[axis] as u32) as i32)
@@ -43,8 +45,8 @@ pub fn boulders(land: &mut Land, rng: &mut Rng) {
             continue;
         }
         for (dx, dz) in (0..size[1]).flat_map(|z| (0..size[0]).map(move |x| (x, z))) {
-            let ends = u32::from(dx == 0 || dx == size[0] - 1)
-                + u32::from(dz == 0 || dz == size[1] - 1);
+            let ends =
+                u32::from(dx == 0 || dx == size[0] - 1) + u32::from(dz == 0 || dz == size[1] - 1);
             let less = rng.below(ends + 1) as i32;
             let [x, z] = [at[0] + dx, at[1] + dz];
             let y = land.ground.high([x, z]);
@@ -59,19 +61,24 @@ pub fn build(land: &mut Land, rng: &mut Rng) {
     let is_around = |land: &Land, at| {
         is_inside(at) && land.ground.part(at) == Part::Around && land.ground.high(at) < RIM + 10
     };
-    for _ in 0..DEAD {
-        let (at, size) = (somewhere(rng), 5 + rng.below(5) as i32);
-        if is_around(land, at) && land.is_free(at, [1, 1], 2) {
-            plant(land, TreeKind::Dead, at, size);
+    // Low trees with a flat crown, two or three together, and some that have dried up.
+    for _ in 0..TREES {
+        let (at, size) = (somewhere(rng), SMALLEST + rng.below(3) as i32);
+        let is_dead = rng.below(4) == 0;
+        let stands = noise(middle(at), 19.0, 33) > 0.55;
+        if stands && is_around(land, at) && land.is_free(at, [1, 1], 4) {
+            match is_dead {
+                true => plant(land, TreeKind::Dead, at, size - 3),
+                false => plant(land, TreeKind::Pine, at, size),
+            }
         }
     }
-    // In patches: as high as somebody in the middle of one, and low around it.
+    // Scrub, in patches.
     for _ in 0..BUSHES {
-        let ([x, z], more) = (somewhere(rng), rng.below(3) as i32);
+        let ([x, z], size) = (somewhere(rng), 2 + rng.below(2) as i32);
         let thick = noise(middle([x, z]), 15.0, 32);
-        let free = is_around(land, [x, z]) && land.is_free([x, z], [3, 3], 2);
-        if thick > 0.5 && free && is_calm(land, [x, z], 2) {
-            let size = 2 + more + (rise(0.62, 0.8, thick) * 3.0) as i32;
+        let free = is_around(land, [x, z]) && land.is_free([x, z], [3, 3], 3);
+        if thick > 0.46 && free && is_calm(land, [x, z], 2) {
             plant(land, TreeKind::Spruce, [x + 1, z + 1], size);
             land.take([x, z], [3, 3]);
         }

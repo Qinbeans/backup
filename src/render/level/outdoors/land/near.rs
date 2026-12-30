@@ -69,6 +69,7 @@ struct Work {
 pub struct Near {
     size: Square,
     slots: Vec<Slot>,
+    is_dry: bool,
     work: Work,
 }
 
@@ -124,6 +125,7 @@ impl Near {
                 is_shown: false,
             })
         };
+        let is_dry = lights.is_dry;
         let (asks, asked) = mpsc::channel::<Square>();
         let (answers, done) = mpsc::channel();
         // It ends when nobody can ask any more.
@@ -139,6 +141,7 @@ impl Near {
         Ok(Self {
             size: [wide, long],
             slots: (0..SLOTS).map(slot).collect::<Result<_>>()?,
+            is_dry,
             work: Work {
                 asks,
                 done,
@@ -196,7 +199,7 @@ impl Near {
                 _ => arrays,
             };
             node.set_mesh(manager, name, arrays.upload()?)?;
-            if let Some(texture) = material.texture() {
+            if let Some(texture) = material.texture(self.is_dry) {
                 textures::load(manager, texture)?;
                 node.set_texture(manager, texture)?;
             }

@@ -37,7 +37,12 @@ fn around(spot: Spot) -> Turn {
 
 fn varied(far: f32, by: &[(f32, u16, f32)], turn: Turn) -> f32 {
     let each = by.iter().map(|(by, times, from)| {
-        let (_, cos) = Turn(turn.0.wrapping_sub(Turn::from_degrees(*from).0).wrapping_mul(*times)).sin_cos();
+        let (_, cos) = Turn(
+            turn.0
+                .wrapping_sub(Turn::from_degrees(*from).0)
+                .wrapping_mul(*times),
+        )
+        .sin_cos();
         by * cos
     });
     far + each.sum::<f32>()
@@ -78,7 +83,10 @@ fn stump(spot: Spot) -> Option<f32> {
 
 pub fn at(spot: Spot) -> Place {
     if let Some(high) = stump(spot) {
-        return Place { part: Part::Face, high };
+        return Place {
+            part: Part::Face,
+            high,
+        };
     }
     let rim = RIM as f32 * BLOCK_SIZE;
     let [edge, foot] = ends(spot);
@@ -102,7 +110,11 @@ pub fn at(spot: Spot) -> Place {
         let room = half - LEDGE - ROAD;
         let past = off.abs() - ROAD;
         let stands = LEANS + noise(spot, 9.0, 41) * (room - LEANS * 2.0).max(0.0);
-        let stands = if off > 0.0 { stands.min(room * 0.45) } else { stands.max(room * 0.5) };
+        let stands = if off > 0.0 {
+            stands.min(room * 0.45)
+        } else {
+            stands.max(room * 0.5)
+        };
         let up = rise(stands - LEANS / 2.0, stands + LEANS / 2.0, past);
         let part = match up {
             n if n < 0.02 => Part::Road,

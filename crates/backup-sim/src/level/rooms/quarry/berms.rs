@@ -11,12 +11,14 @@ use crate::level::rooms::terrain::noise;
 /// Where the ground is so many blocks lower nearby, there is a drop.
 const DROP: i32 = 4;
 /// How high the boards are, in blocks, and how often there is a post.
-const BOARDS: i32 = 5;
+const BOARDS: i32 = 6;
 const POSTS: i32 = 6;
 
 pub fn build(land: &mut Land) {
     let columns = (0..SIZE[2]).flat_map(|z| (0..SIZE[0]).map(move |x| [x, z]));
-    let all: Vec<_> = columns.filter_map(|at| Some((at, berm(land, at)?))).collect();
+    let all: Vec<_> = columns
+        .filter_map(|at| Some((at, berm(land, at)?)))
+        .collect();
     for ([x, z], (block, high)) in all {
         let y = land.ground.high([x, z]);
         land.level.fill([x, y, z], [x + 1, y + high, z + 1], block);
@@ -52,7 +54,7 @@ fn berm(land: &Land, at: [i32; 2]) -> Option<(Block, i32)> {
     let spot = middle(at);
     // In patches as long as a lorry.
     let gap = noise(spot, 5.5, 46);
-    if gap < if part == Part::Ledge { 0.34 } else { 0.24 } {
+    if gap < if part == Part::Ledge { 0.34 } else { 0.18 } {
         return None;
     }
     if part == Part::Around {

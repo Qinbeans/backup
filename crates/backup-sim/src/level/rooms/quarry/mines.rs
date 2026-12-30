@@ -50,7 +50,7 @@ pub const GALLERIES: [(usize, usize, f32); 27] = [
     (8, 4, 2.2),
     (8, 13, 1.9),
     (8, 16, 1.9),
-    (13, 7, 1.9),
+    (13, 7, 2.2),
     (16, 7, 2.0),
     (1, 9, 2.4),
     (9, 12, 1.9),
@@ -109,22 +109,38 @@ pub struct Hollow {
     pub off: f32,
 }
 
+/// How far the hall around a knot goes, if there is one.
+fn hall(knot: usize) -> f32 {
+    let mut halls = HALLS.iter();
+    let hall = halls.find(|(at, ..)| *at == knot);
+    hall.map_or(0.0, |(_, wide, _)| wide + 0.5)
+}
+
 /// All of them that are at a spot. Two can lie above each other.
 pub fn hollows(spot: Spot) -> impl Iterator<Item = Hollow> {
     let rough = (noise(spot, 1.7, 50) - 0.5) * 0.9;
-    let galleries = GALLERIES.iter().enumerate().filter_map(move |(i, (from, to, wide))| {
-        let ((from, low), (to, high)) = (KNOTS[*from], KNOTS[*to]);
-        let near = nearest(&[from, to], spot);
-        let to_wall = wide + rough - near.away;
-        let floor = low as f32 + (high - low) as f32 * near.share;
-        (to_wall > 0.0).then(|| Hollow {
-            floor: floor.round() as i32,
-            top: floor.round() as i32 + HIGH - i32::from(to_wall < 0.6),
-            to_wall,
-            gallery: Some((i, near.along)),
-            off: near.away,
-        })
-    });
+    let galleries = GALLERIES
+        .iter()
+        .enumerate()
+        .filter_map(move |(i, (from, to, wide))| {
+            let [begins, ends] = [*from, *to].map(hall);
+            let ((from, low), (to, high)) = (KNOTS[*from], KNOTS[*to]);
+            let near = nearest(&[from, to], spot);
+            // It is as high as a hall up to where that ends.
+            let share = (near.along - begins) / (near.long - begins - ends);
+            let share = share.clamp(0.0, 1.0);
+            let to_wall = wide + rough - near.away;
+            // Where it goes up or down, heads need more room below the beams.
+            let is_steep = high != low;
+            let floor = low as f32 + (high - low) as f32 * share;
+            (to_wall > 0.0).then(|| Hollow {
+                floor: floor.round() as i32,
+                top: floor.round() as i32 + HIGH + i32::from(is_steep) - i32::from(to_wall < 0.6),
+                to_wall,
+                gallery: Some((i, near.along)),
+                off: near.away,
+            })
+        });
     let halls = HALLS.iter().filter_map(move |(knot, wide, high)| {
         let (at, floor) = KNOTS[*knot];
         let to_wall = wide + rough * 3.0 - between(at, spot);
@@ -157,13 +173,18 @@ pub fn build(land: &mut Land) -> Vec<([i32; 2], Hollow)> {
         found.extend(under.map(|one| (at, one)));
     }
     for ([x, z], one) in &found {
-        land.level.fill([*x, one.floor, *z], [x + 1, one.top, z + 1], Block::Air);
+        land.level
+            .fill([*x, one.floor, *z], [x + 1, one.top, z + 1], Block::Air);
     }
     for ([x, z], one) in &found {
         let below = [*x, one.floor - 1, *z];
         if land.level.block(below) == Block::Rock {
             let is_trodden = one.to_wall > 0.5 + noise(middle([*x, *z]), 2.3, 51);
-            let cover = if is_trodden { Block::Gravel } else { Block::Earth };
+            let cover = if is_trodden {
+                Block::Gravel
+            } else {
+                Block::Earth
+            };
             land.level.set(below, cover);
         }
     }

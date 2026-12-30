@@ -542,7 +542,7 @@ mod tests {
     fn goes_only_where_there_is_something() {
         let map = |id| Cli::try_parse_from(["backup", "--map", id]);
         assert_eq!(map("factory").unwrap().map, Some(maps::Id::FIRST));
-        for id in ["quarry", "nowhere"] {
+        for id in ["atlantis", "nowhere"] {
             assert!(map(id).unwrap_err().to_string().contains("factory"), "{id}");
         }
     }

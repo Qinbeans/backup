@@ -144,8 +144,8 @@ fn around(spot: Spot) -> f32 {
     let far = super::between(spot, PIT) - pit::ends(spot)[0];
     let ways = WAYS.iter().map(|way| away(way, spot) - WAY);
     let ways = ways.fold(f32::INFINITY, f32::min);
-    let rolls = (noise(spot, 26.0, 42) - 0.35) * 4.0 + (noise(spot, 8.0, 43) - 0.5) * 1.2;
-    let free = rise(5.0, 14.0, far) * rise(0.5, 6.0, ways) * rise(0.0, 4.0, from_yard(spot));
+    let rolls = (noise(spot, 26.0, 42) - 0.3) * 7.0 + (noise(spot, 8.0, 43) - 0.5) * 1.2;
+    let free = rise(10.0, 30.0, far) * rise(0.5, 6.0, ways) * rise(0.0, 4.0, from_yard(spot));
     RIM as f32 * BLOCK_SIZE + rolls * free
 }
 

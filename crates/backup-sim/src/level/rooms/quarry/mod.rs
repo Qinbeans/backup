@@ -38,6 +38,7 @@ mod lay;
 mod mines;
 mod pit;
 mod plant;
+mod stacks;
 mod timber;
 mod wrecks;
 mod yards;
@@ -79,7 +80,9 @@ pub fn quarry(seed: u64) -> Level {
         land.keep(*mouth, 5.0);
     }
     // What one finds one's way by is always the same.
-    growing::boulders(&mut land, &mut Rng::new(OWN));
+    let mut same = Rng::new(OWN);
+    stacks::build(&mut land, &mut same);
+    growing::boulders(&mut land, &mut same);
     let mut rng = Rng::new(seed ^ OWN);
     chests::build(&mut land, &mut rng);
     growing::build(&mut land, &mut rng);
@@ -160,3 +163,6 @@ fn between([ax, az]: Spot, [bx, bz]: Spot) -> f32 {
 fn place([x, y, z]: Cell) -> Vec3 {
     Vec3::new(x as f32, y as f32, z as f32) * BLOCK_SIZE
 }
+
+#[cfg(test)]
+mod tests;

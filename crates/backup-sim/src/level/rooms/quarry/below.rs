@@ -45,7 +45,7 @@ const SOUTH: [Thing; 6] = [
     ([-4, 0, 6], [9, 2, 2], Block::Planks),
     ([-3, 2, 6], [7, 1, 2], Block::Planks),
     ([1, 0, -9], [5, 3, 3], Block::Rust),
-    ([-13, 0, 4], [3, 3, 3], Block::Crate),
+    ([9, 0, 9], [3, 3, 3], Block::Crate),
 ];
 /// Further down: pumps that gave up.
 const LANDING: [Thing; 1] = [([3, 0, -4], [3, 4, 3], Block::Machine)];
