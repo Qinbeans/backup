@@ -7,6 +7,7 @@ use backup_sim::level::Cell;
 
 use super::{Piece, Shape};
 use crate::content::kit::Gun;
+use crate::render::voxel::{Model, Shade};
 
 /// Nothing is there, or only the gun itself.
 const NOTHING: u8 = 0;
@@ -65,6 +66,26 @@ impl Whose {
         }
     }
 
+    /// Give every voxel of a place another colour, in a model of the same gun.
+    pub fn colour(&self, model: &mut Model, place: &str, to: impl Fn(Shade) -> Shade) {
+        let Some(place) = self.places.iter().position(|own| own == place) else {
+            return;
+        };
+        if model.size() != self.size {
+            return;
+        }
+        let [wide, high, _] = self.size;
+        for (i, _) in (0..)
+            .zip(self.cells.iter())
+            .filter(|(_, cell)| usize::from(**cell) == place + 2)
+        {
+            let at = [i % wide, i / wide % high, i / wide / high];
+            if let Some(shade) = model.at(at) {
+                model.paint(at, to(shade));
+            }
+        }
+    }
+
     /// The place of the first voxel on a line, if it is not one of the gun itself. The line is in
     /// voxels from the middle, and begins outside.
     pub fn first_on(&self, from: [f32; 3], along: [f32; 3]) -> Option<&str> {
@@ -93,7 +114,7 @@ fn index(size: Cell, at: Cell) -> Option<usize> {
     is_inside.then(|| (at[0] + size[0] * (at[1] + size[1] * at[2])) as usize)
 }
 
-/// Which voxels belong to what, for a gun with everything that is on it.
-pub fn whose(gun: &Gun) -> Result<Whose> {
-    Ok(Whose::of(gun, &Shape::of_gun(gun)?))
+/// Which voxels belong to what, for a gun with everything that is on it and this magazine.
+pub fn whose(gun: &Gun, magazine: Option<&str>) -> Result<Whose> {
+    Ok(Whose::of(gun, &super::with_magazine(gun, magazine)?))
 }

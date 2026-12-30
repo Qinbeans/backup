@@ -51,7 +51,10 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
         [] => "what nobody has".into(),
         [one] => (*one).into(),
         [one, other] => format!("{one} or {other}"),
-        [one, two, three] => format!("{one}, {two} or {three}"),
+        // All of them, as long as that is short.
+        [one, two, three] if one.len() + two.len() + three.len() < 32 => {
+            format!("{one}, {two} or {three}")
+        }
         [one, more @ ..] => format!("{one} or {} others", more.len()),
     }
 }

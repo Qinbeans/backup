@@ -71,6 +71,7 @@ unless you put things on other keys:
 | A and D, F, G | about your character, on the computer: the next part, your figure large, and its gear off and on |
 | F, or a right click | on what a trader offers: its details, beside what you wear in its place or have on your gun |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
+| Click | twice on a gun: its window. There, on a part or on a +: what goes to that place. "Take it off" below the list does that, and so does dragging the part out |
 | Drag, right drag, wheel | while looking at something closely, or on your own figure: turn it, move it, and get closer |
 | Escape | menu |
 

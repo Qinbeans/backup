@@ -9,12 +9,13 @@ use super::details::Details;
 use super::layout::Area;
 use super::pictures::Shown;
 use super::view::Words;
+use crate::content::models::Whose;
 use crate::logging::events;
 use crate::menus::boxes::Boxes;
 use crate::menus::input::Input;
 use crate::menus::turning::{ROOM, Turning};
 use crate::render::shaders::CloseShader;
-use crate::render::voxel::{MeshArrays, Model, boxes};
+use crate::render::voxel::{MeshArrays, Model, Shade, boxes};
 use crate::stage::Stage;
 use crate::storage::stash::Locker;
 
@@ -93,6 +94,8 @@ struct Seen {
     shown: Shown,
     name: String,
     about: String,
+    /// The places whose parts are lit up, each in its colour.
+    lit: Vec<(String, Color)>,
     /// How many of the parts it takes.
     parts: usize,
 }
@@ -105,6 +108,15 @@ pub struct Closeup {
     parts: Vec<Part>,
     seen: Option<Seen>,
     manager: Manager,
+}
+
+/// A colour of a part that is lit up: also what is black is seen then, and its shape stays.
+fn brighter([r, g, b]: Shade, light: Color) -> Shade {
+    let mix = |own: u8, light: u8| {
+        let own = f32::from(own);
+        (own * 0.6 + f32::from(light) * 0.5).min(255.0) as u8
+    };
+    [mix(r, light.r), mix(g, light.g), mix(b, light.b)]
 }
 
 /// How large a voxel is, so that a model of this size has room.
@@ -149,9 +161,16 @@ impl Closeup {
     }
 
     /// Make its model, unless that is there already.
-    fn look_up(&mut self, locker: &Locker, id: Id) -> Result<()> {
+    fn look_up(
+        &mut self,
+        locker: &Locker,
+        id: Id,
+        whose: Option<&Whose>,
+        lit: &[(String, Color)],
+    ) -> Result<()> {
         let shown = Shown::of(id, locker);
-        let is_same = |seen: &Seen| seen.id == id && Some(&seen.shown) == shown.as_ref();
+        let is_same =
+            |seen: &Seen| seen.id == id && Some(&seen.shown) == shown.as_ref() && seen.lit == lit;
         if self.seen.as_ref().is_some_and(is_same) {
             return Ok(());
         }
@@ -159,7 +178,13 @@ impl Closeup {
         let (Some(shown), Some(details)) = (shown, Details::of(locker, id)?) else {
             return Ok(());
         };
-        let made = meshes(&shown.solid()?);
+        let mut model = shown.solid()?;
+        for (place, color) in lit {
+            if let Some(whose) = whose {
+                whose.colour(&mut model, place, |shade| brighter(shade, *color));
+            }
+        }
+        let made = meshes(&model);
         ensure!(made.len() <= self.parts.len(), "it takes too many meshes");
         for (i, Part { node, key }) in self.parts.iter().enumerate() {
             node.set_active(i < made.len());
@@ -172,12 +197,14 @@ impl Closeup {
             shown,
             name: details.name,
             about: details.about,
+            lit: lit.to_vec(),
             parts: made.len(),
         });
         Ok(())
     }
 
-    /// Only the model, in this area and with boxes of somebody else. Returns its name.
+    /// Only the model, in this area and with boxes of somebody else, with some of its parts lit up.
+    /// Returns its name.
     pub fn show_in(
         &mut self,
         locker: &Locker,
@@ -185,9 +212,10 @@ impl Closeup {
         turning: &Turning,
         room: Area,
         width: f32,
+        (whose, lit): (Option<&Whose>, &[(String, Color)]),
     ) -> String {
         self.clear();
-        if let Err(error) = self.look_up(locker, id) {
+        if let Err(error) = self.look_up(locker, id, whose, lit) {
             let error = format!("{error:#}");
             tracing::warn!(event = events::DETAILS_MISSING, error);
         }
@@ -202,7 +230,7 @@ impl Closeup {
     /// Returns the words that go with it.
     pub fn show(&mut self, locker: &Locker, inspect: &Inspect, width: f32) -> Vec<Words> {
         self.clear();
-        if let Err(error) = self.look_up(locker, inspect.id) {
+        if let Err(error) = self.look_up(locker, inspect.id, None, &[]) {
             tracing::warn!(
                 event = events::DETAILS_MISSING,
                 error = format!("{error:#}")

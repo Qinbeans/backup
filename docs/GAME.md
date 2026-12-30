@@ -1106,9 +1106,14 @@ flowchart LR
   part that would change nothing you can feel counts as looks, and says so.
 - **Everybody can see what fits what.** The details of a part, a magazine or a round name all guns that
   it fits and those of them that you have. Hold or point at a part, and the guns and places that it fits
-  light up. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
+  light up: green where it goes on at once, yellow where something else has to come off or go on first. A click on an empty place on a gun tells what you have for it and what a trader sells; "What else fits
   here" in the menu of a part does the same for its place. In a trader's list, what fits none of your
-  guns is dim. What is refused says why, such as another calibre.
+  guns is dim. What is refused names the gun and says why, such as another calibre, or
+  all that has to come off and go on first, in that order.
+- **The window of a gun names its places.** A part that is pointed at lights up, and its name is below the gun. Only
+  empty places have a +. Small parts have a dot while the pointer is on the gun, and what waits for another part
+  has a faint + once the place of that one is pointed at. A click chooses a place, and "Take it off" below its list does
+  that. What only traders have is behind one line, and says who sells it.
 - **Rails are one standard**, so a light or foregrip fits any gun that has a rail.
 - **Whoever had parts from before this** has all of them still. A part on a gun became the version for that gun, and got what
   it needs. What goes nowhere on that gun any more lies in the stash, and if that is full and so are the bag and the vest,

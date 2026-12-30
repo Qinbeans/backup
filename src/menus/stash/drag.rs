@@ -806,6 +806,11 @@ impl Drag {
 
     /// What was asked for in the list at the pointer.
     fn choose(&mut self, choice: Choice, id: Id, stash: &mut Stash, all: &Catalogue) -> bool {
+        // Folded is the whole gun, wherever that was asked for.
+        let id = match stash.get(id).map(|packed| packed.place) {
+            Some(Place::Fitted { to, .. }) if choice == Choice::Flip => to,
+            _ => id,
+        };
         match choice {
             Choice::Use => self.uses = Some(id),
             Choice::Look => self.selected = Some(id),
@@ -822,14 +827,14 @@ impl Drag {
             Choice::Inspect => self.inspected = Some(Inspect::new(id)),
             _ => {}
         }
+        if choice == Choice::UnloadGun {
+            return self.unload(id, stash, all);
+        }
         let Some(deed) = choice.deed(id) else {
             self.go_to(id, stash, all);
             return false;
         };
         if matches!(
-        if choice == Choice::UnloadGun {
-            return self.unload(id, stash, all);
-        }
             choice,
             Choice::Load(_) | Choice::Unload | Choice::Chamber(_) | Choice::Clear
         ) {
@@ -876,7 +881,12 @@ impl Drag {
         if let Some(parts) = self.parts.as_ref().filter(|parts| parts.holds(point)) {
             // Never what is behind the window.
             let to = parts.gun;
-            let place = parts.place_at(point).map(|at| Place::Fitted { to, at });
+            let takes = |at| {
+                let answer = stash.takes_at(to, at, item, Some(held.id), catalogue);
+                crate::menus::fits::has_place(answer.map(|()| at))
+            };
+            let place = parts.dropped_on(point, takes);
+            let place = place.map(|at| Place::Fitted { to, at });
             let from = stash.get(held.id)?.place;
             let is_on_it = matches!(from, Place::Fitted { to: on, .. } if on == to);
             // Let go of on the gun that it is on, a part stays there.

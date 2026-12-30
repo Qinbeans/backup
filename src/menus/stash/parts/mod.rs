@@ -17,11 +17,11 @@ use list::{From, Row};
 use super::drag::Subject;
 use super::inspect::voxel;
 use super::layout::Area;
-use crate::content::models::{self, Whose};
+use super::pictures::Shown;
+use crate::content::models::Whose;
 use crate::logging::events;
 use crate::loot::Deed;
 use crate::menus::input::Input;
-use crate::menus::places;
 use crate::menus::turning::Turning;
 use crate::storage::stash::Locker;
 
@@ -51,6 +51,9 @@ const ENDS: (f32, f32) = (46.0, 238.0);
 const OPENS: (f32, f32) = (252.0, 122.0);
 /// How far from a mark on the gun a click still means it.
 const NEAR: f32 = 6.0;
+/// A part of which fewer pixels are seen than this has a mark. It is looked at every few pixels.
+const ENOUGH: usize = 64;
+const STEP: usize = 2;
 /// How far something is pulled before it comes along.
 const PULL: f32 = 4.0;
 /// The place that most come for.
@@ -91,8 +94,8 @@ pub struct Parts {
     corner: (f32, f32),
     /// Where the pointer has hold of its title, from that corner.
     title: Option<(f32, f32)>,
-    /// Where the right button went down on the gun itself, until it is let go.
-    asks: Option<(f32, f32)>,
+    /// Where the right button went down on the gun or a part of it, until it is let go.
+    asks: Option<((f32, f32), Id)>,
     /// A part that the pointer went down on, and where.
     pressed: Option<((f32, f32), Id)>,
     /// Whether something is dragged, and so no list is in the way.
@@ -103,12 +106,29 @@ pub struct Parts {
     places: Vec<list::Spot>,
     /// What each voxel of the gun belongs to.
     whose: Option<Whose>,
-    /// The place of the part that the left button went down on, and where. Let go of there it is
-    /// chosen, and pulled the gun is turned.
-    taps: Option<((f32, f32), u8)>,
+    /// The places with a part that is hardly seen.
+    hidden: BTreeSet<u8>,
+    /// The place that was pointed at last, while the pointer is on the picture of the gun. What
+    /// waits for something there is marked.
+    near: Option<u8>,
+    /// Whether what is only sold is in the list too.
+    buys: bool,
+    /// Where the pointer was when the list opened under it, until it moves: a second click there was
+    /// not meant for what is there now.
+    chose: Option<(f32, f32)>,
     rows: Vec<Row>,
     /// What those were made from.
-    known: Option<(Option<u8>, Stash)>,
+    known: Option<(Option<u8>, bool, Stash)>,
+}
+
+/// Points all over an area, so many pixels apart.
+fn points(area: Area, apart: usize) -> impl Iterator<Item = (f32, f32)> {
+    let across = (0..area.wide as usize).step_by(apart);
+    let points = across.flat_map(move |x| {
+        let down = (0..area.high as usize).step_by(apart);
+        down.map(move |y| (x, y))
+    });
+    points.map(move |(x, y)| (area.x + x as f32, area.y + y as f32))
 }
 
 impl Parts {
@@ -129,7 +149,10 @@ impl Parts {
             turning: Turning::from_afar(FIRST, CLOSENESS.0),
             places: Vec::new(),
             whose: None,
-            taps: None,
+            hidden: BTreeSet::new(),
+            near: None,
+            buys: false,
+            chose: None,
             rows: Vec::new(),
             known: None,
         }
@@ -137,26 +160,29 @@ impl Parts {
 
     /// Work out what there is, if anything changed.
     pub fn look(&mut self, locker: &Locker, fixed: &BTreeSet<Id>, in_raid: bool) {
-        let is_known = |(at, stash): &(Option<u8>, Stash)| *at == self.at && *stash == locker.stash;
+        let is_known = |(at, buys, stash): &(Option<u8>, bool, Stash)| {
+            *at == self.at && *buys == self.buys && *stash == locker.stash
+        };
         if self.known.as_ref().is_some_and(is_known) {
             return;
         }
-        let whose = || locker.gun(self.gun).map(|gun| models::whose(&gun));
+        // It stays the same as long as only something else is chosen.
+        let is_same = self
+            .known
+            .as_ref()
+            .is_some_and(|(.., stash)| *stash == locker.stash);
         let found = list::places(locker, self.gun).and_then(|places| {
-            // It stays the same as long as only another place is chosen.
-            let is_same = self
-                .known
-                .as_ref()
-                .is_some_and(|(_, stash)| *stash == locker.stash);
-            let whose = if is_same {
-                self.whose.take()
-            } else {
-                whose().transpose()?
-            };
-            Ok((places, whose))
+            let shown = Shown::of(self.gun, locker).filter(|_| !is_same);
+            Ok((places, shown.map(|shown| shown.whose()).transpose()?))
         });
         match found {
-            Ok((places, whose)) => (self.places, self.whose) = (places, whose),
+            Ok((places, whose)) => {
+                self.places = places;
+                if !is_same {
+                    self.whose = whose.flatten();
+                    self.find_hidden();
+                }
+            }
             Err(error) => {
                 let error = format!("{error:#}");
                 tracing::warn!(event = events::DETAILS_MISSING, error);
@@ -172,9 +198,10 @@ impl Parts {
         let rows = self
             .at
             .map(|at| list::rows(locker, self.gun, at, fixed, in_raid));
-        self.rows = rows.unwrap_or_default();
+        let rows = rows.unwrap_or_default();
+        self.rows = if self.buys { rows } else { list::folded(rows) };
         self.row = self.row.filter(|row| *row < self.rows.len());
-        self.known = Some((self.at, locker.stash.clone()));
+        self.known = Some((self.at, self.buys, locker.stash.clone()));
     }
 
     fn has_list(&self) -> bool {
@@ -277,12 +304,52 @@ impl Parts {
         self.pulls_bar
     }
 
-    /// Where the places are seen, by their numbers.
+    /// Which parts are hardly seen on the gun, as it is seen first with and without a list: those are
+    /// marked, and all others are clicked themselves.
+    fn find_hidden(&mut self) {
+        self.hidden.clear();
+        let there = self.places.iter().filter(|spot| spot.part.is_some());
+        let there: Vec<u8> = there.map(|spot| spot.at).collect();
+        for (closeness, high) in [(CLOSENESS.0, GUN.0), (CLOSENESS.1, GUN.1)] {
+            let side = Turning::from_afar(FIRST, closeness);
+            let room = Area {
+                high,
+                ..self.room()
+            };
+            let all = points(room, STEP);
+            let all = all.filter_map(|point| Some((point, self.part_in(room, &side, point)?)));
+            let all: Vec<_> = all.collect();
+            // A mark may hide what was left of another part.
+            loop {
+                let marks = self.marks_in(room, &side);
+                let is_free = |(x, y): (f32, f32)| {
+                    let mut marks = marks.iter();
+                    !marks.any(|(_, (a, b))| (a - x).hypot(b - y) < NEAR)
+                };
+                let is_small = |at: &u8| {
+                    let seen = all.iter().filter(|(_, part)| part == at);
+                    let seen = seen.filter(|(point, _)| is_free(*point));
+                    seen.count() * STEP * STEP < ENOUGH
+                };
+                let small: BTreeSet<u8> = there.iter().copied().filter(is_small).collect();
+                if small.is_subset(&self.hidden) {
+                    break;
+                }
+                self.hidden.extend(small);
+            }
+        }
+    }
+
+    /// Where the places are that have no part that is seen itself, by their numbers.
     fn marks(&self) -> Vec<(u8, (f32, f32))> {
-        let room = self.room();
-        let side = self.turning.seen_from(FIRST);
+        self.marks_in(self.room(), &self.turning)
+    }
+
+    fn marks_in(&self, room: Area, turning: &Turning) -> Vec<(u8, (f32, f32))> {
+        let side = turning.seen_from(FIRST);
         let mut before: Vec<(f32, f32)> = Vec::new();
-        let marks = self.places.iter().map(|spot| {
+        let is_marked = |spot: &&list::Spot| spot.part.is_none() || self.hidden.contains(&spot.at);
+        let marks = self.places.iter().filter(is_marked).map(|spot| {
             // Some are in the same place: then one is as little below or above it as there is room.
             // That is told from the side, so that they stay at their parts when the gun is turned.
             let (x, y) = side.seen_at(spot.point, room, self.width);
@@ -293,7 +360,7 @@ impl Parts {
             let mut steps = (0..).flat_map(|step| [step as f32 * NEAR, step as f32 * -NEAR]);
             let step = steps.find(|step| is_free(y + step)).unwrap_or_default();
             before.push((x, y + step));
-            let (x, y) = self.turning.seen_at(spot.point, room, self.width);
+            let (x, y) = turning.seen_at(spot.point, room, self.width);
             let x = x.clamp(room.x + 5.0, room.x + room.wide - 5.0);
             let y = (y + step).clamp(room.y + 5.0, room.y + room.high - 5.0);
             (spot.at, (x, y))
@@ -301,10 +368,30 @@ impl Parts {
         marks.collect()
     }
 
-    /// The place that is meant by a point.
-    pub fn place_at(&self, (x, y): (f32, f32)) -> Option<u8> {
+    /// Whether a place is marked now, with the pointer there and nothing held. An empty one always
+    /// is, a hidden part while the pointer is on the gun, and what waits for a part as long as the
+    /// place of that one is chosen or was the last to be pointed at.
+    fn is_shown(&self, at: u8, pointer: (f32, f32)) -> bool {
+        let Some(spot) = self.places.iter().find(|spot| spot.at == at) else {
+            return false;
+        };
+        let is_on_gun = self.room().holds(pointer);
+        let near = self.near.filter(|_| is_on_gun);
+        let is_meant = self.at == Some(at) || near == Some(at);
+        let brings = |from: Option<u8>| {
+            let from = self.places.iter().find(|spot| Some(spot.at) == from);
+            from.is_some_and(|spot| spot.brings_to.contains(&at))
+        };
+        match spot.part {
+            Some(_) => is_on_gun || is_meant,
+            None => spot.waits.is_none() || is_meant || brings(self.at) || brings(near),
+        }
+    }
+
+    fn mark_near(&self, (x, y): (f32, f32), is_meant: impl Fn(u8) -> bool) -> Option<u8> {
         let off = |(_, (a, b)): &(u8, (f32, f32))| (a - x).hypot(b - y);
-        let marks = self.marks().into_iter().filter(|mark| off(mark) < NEAR);
+        let marks = self.marks().into_iter();
+        let marks = marks.filter(|mark| off(mark) < NEAR && is_meant(mark.0));
         marks
             .min_by(|a, b| off(a).total_cmp(&off(b)))
             .map(|(at, _)| at)
@@ -313,65 +400,34 @@ impl Parts {
     /// The place whose mark or part is pointed at. A mark is meant first, as it may be on a part of
     /// another place.
     pub fn pointed(&self, point: (f32, f32)) -> Option<u8> {
-        self.place_at(point).or_else(|| self.part_at(point))
+        let mark = self.mark_near(point, |at| self.is_shown(at, point));
+        mark.or_else(|| self.part_in(self.room(), &self.turning, point))
+    }
+
+    /// The same for something that is held there. `takes` are the places that it goes to.
+    pub fn dropped_on(&self, point: (f32, f32), takes: impl Fn(u8) -> bool) -> Option<u8> {
+        let part = || self.part_in(self.room(), &self.turning, point);
+        self.mark_near(point, &takes).or_else(part)
     }
 
     /// The place of the part that is seen at a point.
-    fn part_at(&self, point: (f32, f32)) -> Option<u8> {
-        let (room, whose) = (self.room(), self.whose.as_ref()?);
+    fn part_in(&self, room: Area, turning: &Turning, point: (f32, f32)) -> Option<u8> {
+        let whose = self.whose.as_ref()?;
         if !room.holds(point) {
             return None;
         }
-        let (from, along) = self.turning.line_at(point, room, self.width);
+        let (from, along) = turning.line_at(point, room, self.width);
         let large = voxel(whose.size);
         let from = [from.x, from.y, from.z].map(|n| n / large);
         let place = whose.first_on(from, [along.x, along.y, along.z])?;
-        let name = places::title(place);
         let mut spots = self.places.iter();
-        let spot = spots.find(|spot| spot.name == name && spot.part.is_some())?;
+        let spot = spots.find(|spot| spot.place == place && spot.part.is_some())?;
         Some(spot.at)
     }
 
     /// The place that things are looked for: the one pointed at, or else the chosen one.
     pub fn looks_for(&self, point: (f32, f32)) -> Option<u8> {
         self.pointed(point).or(self.at)
-    }
-
-    /// The names of the pointed and the chosen place, each beside its mark. Where both would be over
-    /// each other only the pointed one is named.
-    fn labels(&self, pointed: Option<u8>, is_held: bool) -> Vec<(&str, Area)> {
-        let room = self.room();
-        let chosen = self.at.filter(|at| !is_held && Some(*at) != pointed);
-        let marks = self.marks();
-        let mut labels: Vec<(&str, Area)> = Vec::new();
-        for at in [pointed, chosen].into_iter().flatten() {
-            let Some((_, (x, y))) = marks.iter().find(|(place, _)| *place == at) else {
-                continue;
-            };
-            let name = self.name_of(at);
-            let wide = name.len() as f32 * LETTER;
-            // Above it, or below it where the window ends.
-            let up = if y - ROW - 6.0 > room.y {
-                -ROW - 5.0
-            } else {
-                4.0
-            };
-            let ends = (room.x + 3.0, room.x + room.wide - wide - 3.0);
-            let area = Area {
-                x: (x - wide / 2.0).max(ends.0).min(ends.1),
-                y: y + up,
-                wide,
-                high: ROW,
-            };
-            let meets = |other: &Area| {
-                let beside = other.x + other.wide < area.x || area.x + area.wide < other.x;
-                !beside && (other.y - area.y).abs() < ROW
-            };
-            if !labels.iter().any(|(_, other)| meets(other)) {
-                labels.push((name, area));
-            }
-        }
-        labels
     }
 
     /// What a click right below the list takes off: what is at the chosen place, as long as nothing
@@ -410,6 +466,7 @@ impl Parts {
                 .go_to(if at.is_some() { above } else { alone }, 0.0);
         }
         (self.at, self.row, self.top) = (at, None, 0);
+        self.buys = false;
     }
 
     /// Once something was done, so that nobody undoes it by mistake.
@@ -432,7 +489,7 @@ impl Parts {
     /// Something is dragged, or a list is open that has the mouse and the keys.
     pub fn wait(&mut self, input: &Input, is_dragging: bool, delta: f32) {
         (self.width, self.is_dragged_to) = (input.width, is_dragging);
-        (self.pressed, self.title, self.asks, self.taps) = (None, None, None, None);
+        (self.pressed, self.title, self.asks) = (None, None, None);
         let nothing = Input {
             pointer: input.pointer,
             width: input.width,
@@ -464,25 +521,22 @@ impl Parts {
             }
         }
         // Pulled with the right button the gun is moved, and a click with it asks.
-        if let Some((from_x, from_y)) = self.asks {
+        if let Some(((from_x, from_y), id)) = self.asks {
             if (from_x - x).hypot(from_y - y) > PULL {
                 self.asks = None;
             } else if !input.shoving {
                 self.asks = None;
-                return Wish::Ask(self.gun);
+                return Wish::Ask(id);
             }
         }
-        if let Some((from, at)) = self.taps {
-            if (from.0 - x).hypot(from.1 - y) > PULL {
-                self.taps = None;
-            } else if !input.holding {
-                self.taps = None;
-                self.choose(Some(at));
-                return Wish::Nothing;
-            }
-        }
+        self.chose = self
+            .chose
+            .filter(|from| (from.0 - x).hypot(from.1 - y) <= PULL);
         let is_inside = self.holds(input.pointer);
-        let mark = self.place_at(input.pointer).filter(|_| is_inside);
+        let mark = self.pointed(input.pointer).filter(|_| is_inside);
+        if mark.is_some() || !self.room().holds(input.pointer) {
+            self.near = mark;
+        }
         let part_at = |at| self.places.iter().find(|spot| spot.at == at)?.part;
         if is_inside && (input.click || input.context) {
             let Area { y: top, .. } = self.area();
@@ -499,15 +553,13 @@ impl Parts {
                     .then_some((x - self.corner.0, y - self.corner.1));
                 return Wish::Nothing;
             }
-            if let Some(at) = mark {
+            if let Some(at) = mark.filter(|_| input.click) {
                 let part = part_at(at);
-                if input.context {
-                    return Wish::Ask(part.unwrap_or(self.gun));
-                }
                 if let Some(id) = part.filter(|_| input.quick) {
                     return Wish::Do(Deed::Across(id));
                 }
                 self.pressed = part.map(|id| (input.pointer, id));
+                self.chose = Some(input.pointer);
                 self.choose(Some(at));
                 return Wish::Nothing;
             }
@@ -515,11 +567,8 @@ impl Parts {
         let room = self.room();
         let is_on_gun = room.holds(input.pointer);
         if is_inside && is_on_gun && input.context {
-            self.asks = Some(input.pointer);
-        }
-        if is_inside && input.click {
-            let part = self.part_at(input.pointer);
-            self.taps = part.map(|at| (input.pointer, at));
+            let part = mark.and_then(part_at);
+            self.asks = Some((input.pointer, part.unwrap_or(self.gun)));
         }
         let wheel = if is_on_gun { input.wheel } else { 0.0 };
         self.turning.update(input, room, wheel, delta);
@@ -532,7 +581,7 @@ impl Parts {
             let by = self.turned.trunc();
             self.turned -= by;
             self.top = (self.top as i32 + by as i32).clamp(0, last as i32) as usize;
-            let button = self.button().holds(input.pointer);
+            let button = self.button().holds(input.pointer) && self.chose.is_none();
             if let Some(id) = self.taken_off().filter(|_| button && input.click) {
                 return Wish::Do(Deed::Across(id));
             }
@@ -542,10 +591,13 @@ impl Parts {
             if let Some(row) = under.filter(|_| input.context) {
                 return match self.rows[row].from {
                     From::There(id) | From::Yours(id, _) => Wish::Ask(id),
-                    From::Trader(..) => Wish::Nothing,
+                    From::Trader(..) | From::Folded(_) => Wish::Nothing,
                 };
             }
             if let Some(row) = under.filter(|_| input.click) {
+                if self.unfold(row) {
+                    return Wish::Nothing;
+                }
                 if self.row == Some(row) {
                     return self.wish();
                 }
@@ -553,6 +605,19 @@ impl Parts {
             }
         }
         self.keys(input)
+    }
+
+    /// Show what is sold, if this is the line for that.
+    fn unfold(&mut self, row: usize) -> bool {
+        let folded = self.rows.get(row).map(|row| &row.from);
+        let is_it = matches!(folded, Some(From::Folded(_)));
+        if is_it {
+            (self.buys, self.row) = (true, None);
+            // What the player has is still above it.
+            self.top = row.saturating_sub(1);
+            self.chose = None;
+        }
+        is_it
     }
 
     fn keys(&mut self, input: &Input) -> Wish {
@@ -582,13 +647,16 @@ impl Parts {
             return Wish::Nothing;
         }
         if input.choose {
+            if self.row.is_some_and(|row| self.unfold(row)) {
+                return Wish::Nothing;
+            }
             return self.wish();
         }
         if input.details {
             return Wish::Details(match self.chosen().map(|row| &row.from) {
                 Some(From::There(id) | From::Yours(id, _)) => Subject::Thing(*id),
                 Some(From::Trader(_, _, kind)) => Subject::New(kind),
-                None => Subject::Thing(self.gun),
+                Some(From::Folded(_)) | None => Subject::Thing(self.gun),
             });
         }
         Wish::Nothing

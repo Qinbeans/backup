@@ -57,16 +57,21 @@ fn step(drag: &mut Drag, locker: &mut Locker, change: impl Fn(&mut Input)) -> bo
     drag.go_on(&input, locker, 0.5)
 }
 
+/// Where a place is clicked: on its mark, or on its part if that is seen.
 fn mark(drag: &Drag, name: &str) -> (f32, f32) {
     let parts = drag.parts.as_ref().unwrap();
-    let at = parts
-        .places
-        .iter()
-        .find(|spot| spot.name == name)
-        .unwrap()
-        .at;
-    let marks = parts.marks();
-    marks.iter().find(|(place, _)| *place == at).unwrap().1
+    let spot = parts.places.iter().find(|spot| spot.name == name).unwrap();
+    way_to(parts, spot.at).unwrap_or_else(|| panic!("no way to {name}"))
+}
+
+fn way_to(parts: &Parts, at: u8) -> Option<(f32, f32)> {
+    let mark = parts.marks().into_iter().find(|(place, _)| *place == at);
+    let mark = mark.map(|(_, point)| point);
+    mark.or_else(|| {
+        let all = points(parts.room(), 3).filter(|point| parts.pointed(*point) == Some(at));
+        let all: Vec<_> = all.collect();
+        all.get(all.len() / 2).copied()
+    })
 }
 
 fn lies_at(locker: &Locker, id: Id) -> (f32, f32) {
@@ -154,6 +159,7 @@ fn whatever_ends_a_drag_leaves_everything_where_it_was() {
         assert!(!let_go(&mut drag, &mut locker, to));
         assert_eq!(locker.stash, before);
         // The window goes meanwhile.
+        drag.parts.as_mut().unwrap().choose(None);
         take(&mut drag, &mut locker, from, to);
         drag.parts = None;
         let nowhere = (2.0, 2.0);
@@ -322,8 +328,9 @@ fn a_right_click_on_a_part_asks_what_to_do_with_it() {
     let mut drag = looks_at(&mut locker, gun);
     let at = mark(&drag, "Magazine");
     step(&mut drag, &mut locker, |input| {
-        (input.pointer, input.context) = (at, true)
+        (input.pointer, input.context, input.shoving) = (at, true, true)
     });
+    step(&mut drag, &mut locker, |input| input.pointer = at);
     let context = drag.context.as_ref().unwrap();
     let is_unload = |(choice, _): &(Choice, String)| *choice == Choice::Unload;
     assert!(context.choices.iter().any(is_unload));
@@ -376,30 +383,102 @@ fn it_opens_beside_the_stash_and_not_over_it() {
     }
 }
 
+/// With the mouse alone, on every gun: an empty place has a mark from the beginning, a part is large
+/// enough or has a mark once the pointer is on the gun, and what waits has one as soon as the place
+/// that it waits for was pointed at.
 #[test]
 fn every_place_of_every_gun_can_be_clicked() {
     let locker = Locker::with_everything().unwrap();
-    let guns: Vec<_> = placeholders::weapons().collect();
     for (gun, packed) in locker.stash.things() {
-        if !guns.contains(&packed.item.kind.as_str()) {
+        let kind = &packed.item.kind;
+        if !placeholders::is_gun(kind) {
             continue;
         }
         let mut parts = Parts::new(gun, WIDTH);
         parts.look(&locker, &BTreeSet::new(), false);
-        assert!(!parts.places.is_empty(), "{}", packed.item.kind);
+        assert!(!parts.places.is_empty(), "{kind}");
+        let away = (2.0, 2.0);
         for has_list in [false, true] {
             parts.choose(has_list.then_some(parts.places[0].at));
-            for (at, point) in parts.marks() {
-                let name = parts.name_of(at);
-                assert_eq!(
-                    parts.place_at(point),
-                    Some(at),
-                    "{} {name}",
-                    packed.item.kind
-                );
+            // Until it is where it goes.
+            let rest = Input {
+                width: WIDTH,
+                pointer: away,
+                ..Input::default()
+            };
+            parts.wait(&rest, false, 2.0);
+            let room = parts.room();
+            let on_gun = (room.x + 1.0, room.y + 1.0);
+            let mut seen: Vec<u8> = points(room, 2).filter_map(|at| parts.pointed(at)).collect();
+            seen.sort_unstable();
+            for spot in &parts.places {
+                let what = format!("{} of {kind}", spot.name);
+                let point = way_to(&parts, spot.at).unwrap_or_else(|| panic!("{what}"));
+                parts.near = match &spot.waits {
+                    None => None,
+                    Some(_) => {
+                        let brings = |other: &&list::Spot| other.brings_to.contains(&spot.at);
+                        let from = parts.places.iter().find(brings);
+                        Some(from.unwrap_or_else(|| panic!("nothing leads to {what}")).at)
+                    }
+                };
+                assert_eq!(parts.pointed(point), Some(spot.at), "{what}");
+                match (spot.part, &spot.waits) {
+                    (None, None) => assert!(parts.is_shown(spot.at, away), "{what}"),
+                    (None, Some(_)) => assert!(parts.is_shown(spot.at, on_gun), "{what}"),
+                    (Some(_), _) if parts.hidden.contains(&spot.at) => {
+                        assert!(parts.is_shown(spot.at, on_gun), "{what}");
+                    }
+                    (Some(_), _) => {
+                        let many = seen.iter().filter(|at| **at == spot.at).count();
+                        assert!(many >= 6, "{many} points of {what}");
+                    }
+                }
+                parts.near = None;
             }
         }
     }
+}
+
+#[test]
+fn only_empty_places_are_marked_until_something_is_pointed_at() {
+    let (mut locker, gun) = with(&[]);
+    let drag = looks_at(&mut locker, gun);
+    let parts = drag.parts.as_ref().unwrap();
+    let away = (2.0, 2.0);
+    let marks = parts.marks().into_iter();
+    let shown: Vec<_> = marks.filter(|(at, _)| parts.is_shown(*at, away)).collect();
+    for (at, _) in &shown {
+        let spot = parts.places.iter().find(|spot| spot.at == *at).unwrap();
+        assert!(spot.part.is_none() && spot.waits.is_none(), "{}", spot.name);
+    }
+    let names: Vec<_> = shown.iter().map(|(at, _)| parts.name_of(*at)).collect();
+    println!("{names:?} of {}", parts.places.len());
+    assert!(shown.len() <= 5, "{names:?}");
+}
+
+#[test]
+fn what_is_sold_is_in_one_line_until_that_is_clicked() {
+    let (mut locker, gun) = with(&["red_dot"]);
+    let mut drag = looks_at(&mut locker, gun);
+    let sign = mark(&drag, "Stock");
+    let click = |at| move |input: &mut Input| (input.pointer, input.click) = (at, true);
+    step(&mut drag, &mut locker, click(sign));
+    let parts = drag.parts.as_ref().unwrap();
+    let is_sold = |row: &Row| matches!(row.from, From::Trader(..));
+    assert!(!parts.rows.iter().any(is_sold));
+    let Some(From::Folded(many)) = parts.rows.last().map(|row| row.from.clone()) else {
+        panic!("{:?}", parts.rows);
+    };
+    let last = parts.line(parts.rows.len() - 1);
+    step(&mut drag, &mut locker, click((last.x + 9.0, last.y + 5.0)));
+    step(&mut drag, &mut locker, |_| ());
+    let parts = drag.parts.as_ref().unwrap();
+    assert_eq!(parts.rows.iter().filter(|row| is_sold(row)).count(), many);
+    // At another place they are folded again.
+    let parts = drag.parts.as_mut().unwrap();
+    parts.choose(None);
+    assert!(!parts.buys);
 }
 
 #[test]
@@ -410,7 +489,7 @@ fn what_is_there_comes_first_then_what_is_owned_then_what_is_sold() {
     let order = |row: &Row| match row.from {
         From::There(_) => 0,
         From::Yours(..) => 2,
-        From::Trader(..) => 3,
+        From::Trader(..) | From::Folded(_) => 3,
     };
     for in_raid in [false, true] {
         let rows = list::rows(&locker, gun, at, &BTreeSet::new(), in_raid);
@@ -447,7 +526,11 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
         parts.look(&locker, &BTreeSet::new(), false);
         let (closeness, _) = super::CLOSENESS;
         let off = |parts: &Parts| -> Vec<f32> {
-            let marks = parts.marks().into_iter().zip(&parts.places);
+            let spot_at = |at: u8| parts.places.iter().find(|spot| spot.at == at).unwrap();
+            let marks = parts
+                .marks()
+                .into_iter()
+                .map(|(at, point)| ((at, point), spot_at(at)));
             let seen = |spot: &list::Spot| parts.turning.seen_at(spot.point, parts.room(), WIDTH);
             marks.map(|((_, at), spot)| at.1 - seen(spot).1).collect()
         };
@@ -504,6 +587,7 @@ fn a_long_list_goes_on_with_the_wheel_and_the_bar() {
     let long = names.into_iter().find(|at| {
         let parts = drag.parts.as_mut().unwrap();
         parts.choose(Some(*at));
+        parts.buys = true;
         step(&mut drag, &mut locker, |_| ());
         drag.parts.as_ref().unwrap().rows.len() > SEEN + 2
     });
@@ -642,72 +726,29 @@ fn a_click_below_the_list_takes_the_part_off() {
     assert!(!locker.fitted(gun).contains_key("grip"));
 }
 
-/// A point on a part that is far from every mark.
-fn on_part(drag: &Drag, name: &str) -> Option<(f32, f32)> {
-    let parts = drag.parts.as_ref().unwrap();
-    let room = parts.room();
-    let across = (0..room.wide as i32).flat_map(|x| (0..room.high as i32).map(move |y| (x, y)));
-    let points = across.map(|(x, y)| (room.x + x as f32, room.y + y as f32));
-    let mut bare = points.filter(|point| parts.place_at(*point).is_none());
-    bare.find(|point| {
-        parts
-            .pointed(*point)
-            .is_some_and(|at| parts.name_of(at) == name)
-    })
-}
-
 #[test]
-fn a_click_anywhere_on_a_part_chooses_its_place_and_a_pull_turns_the_gun() {
+fn a_click_on_a_part_chooses_its_place_and_a_pull_takes_the_part_along() {
     let (mut locker, gun) = with(&[]);
-    for name in ["Stock", "Grip", "Magazine", "Handguard"] {
+    for name in ["Stock", "Magazine", "Handguard"] {
         let mut drag = looks_at(&mut locker, gun);
-        let at = on_part(&drag, name).unwrap_or_else(|| panic!("{name}"));
-        let chosen = |drag: &Drag| {
-            let parts = drag.parts.as_ref().unwrap();
-            parts.at.map(|at| parts.name_of(at).to_owned())
-        };
-        let press = move |input: &mut Input| {
-            (input.pointer, input.click, input.holding) = (at, true, true);
-        };
-        step(&mut drag, &mut locker, press);
-        assert_eq!(chosen(&drag), None, "not before it is let go");
-        let to = (at.0 + 20.0, at.1);
+        let parts = drag.parts.as_ref().unwrap();
+        let at = mark(&drag, name);
+        let place = parts.pointed(at).unwrap();
+        assert!(!parts.hidden.contains(&place), "{name} is large");
+        let part = parts
+            .places
+            .iter()
+            .find(|spot| spot.at == place)
+            .unwrap()
+            .part;
         step(&mut drag, &mut locker, |input| {
-            (input.pointer, input.holding) = (to, true)
+            (input.pointer, input.click, input.holding) = (at, true, true)
         });
-        step(&mut drag, &mut locker, |input| input.pointer = to);
-        assert_eq!(chosen(&drag), None, "{name}");
-        let mut drag = looks_at(&mut locker, gun);
-        step(&mut drag, &mut locker, press);
-        step(&mut drag, &mut locker, |input| input.pointer = at);
-        assert_eq!(chosen(&drag).as_deref(), Some(name));
-    }
-}
-
-#[test]
-fn the_chosen_and_the_pointed_place_are_named_inside_the_window() {
-    let (mut locker, gun) = with(&[]);
-    let mut drag = looks_at(&mut locker, gun);
-    let parts = drag.parts.as_mut().unwrap();
-    let all: Vec<u8> = parts.places.iter().map(|spot| spot.at).collect();
-    for chosen in all.iter().copied() {
-        parts.choose(Some(chosen));
-        let room = parts.room();
-        for pointed in all.iter().copied() {
-            let labels = parts.labels(Some(pointed), false);
-            assert_eq!(labels[0].0, parts.name_of(pointed));
-            assert!(labels.len() <= 2);
-            for (name, area) in labels {
-                assert!(
-                    area.x >= room.x && area.x + area.wide <= room.x + room.wide,
-                    "{name}"
-                );
-                assert!(
-                    area.y >= room.y && area.y + area.high <= room.y + room.high,
-                    "{name}"
-                );
-            }
-        }
+        assert_eq!(drag.parts.as_ref().unwrap().at, Some(place), "{name}");
+        step(&mut drag, &mut locker, |input| {
+            (input.pointer, input.holding) = ((at.0 + 20.0, at.1), true)
+        });
+        assert_eq!(drag.held.map(|held| held.id), part, "{name}");
     }
 }
 
@@ -734,4 +775,26 @@ fn a_place_that_waits_says_for_what_and_is_there_once_that_is_on() {
         }
     }
     assert!(many > 0);
+}
+
+#[test]
+fn clicks_in_the_same_spot_take_nothing_off() {
+    let (mut locker, gun) = with(&[]);
+    let before = locker.stash.clone();
+    let parts = looks_at(&mut locker, gun).parts.unwrap();
+    for at in parts
+        .places
+        .iter()
+        .filter_map(|spot| way_to(&parts, spot.at))
+    {
+        let mut drag = looks_at(&mut locker, gun);
+        // The list opens below the pointer with the first one.
+        for _ in 0..2 {
+            step(&mut drag, &mut locker, |input| {
+                (input.pointer, input.click, input.holding) = (at, true, true)
+            });
+            step(&mut drag, &mut locker, |input| input.pointer = at);
+        }
+        assert_eq!(locker.stash, before);
+    }
 }

@@ -29,9 +29,9 @@ const SELECTED: Color = Color::rgb(168, 184, 152);
 /// The selected gun, if the player does not wear it.
 const NOT_WORN: Color = Color::rgb(232, 168, 72);
 /// Under the tiles, where it says what is wrong or what can be done.
-pub const SAID: (f32, f32) = (14.0, 222.0);
+pub const SAID: (f32, f32) = (14.0, 229.0);
 /// So much higher the first of two lines is, right below the stash.
-const UP: f32 = 4.0;
+const UP: f32 = 10.0;
 /// The worn guns in the lounge: how much larger than on their tiles, and where, from the
 /// right edge and the top.
 const LARGE: f32 = 2.0;
@@ -438,27 +438,39 @@ impl View {
     }
 }
 
-/// What is said below the stash, beside the window of a gun: in one line, or else in two.
+/// What is said below everything else: in one line, or beside the window of a gun in two. The first
+/// of those ends before the slot for the hands.
 fn below(said: &str, color: Color, window: Option<Area>, width: f32) -> Vec<Words> {
     let (x, y) = SAID;
-    let window = window.filter(|area| area.x > x && area.y + area.high > y - UP);
-    let right = window.map_or(width, |area| area.x);
-    let mut lines = lines(said, right - x - 2.0);
-    if let [line] = lines.as_slice() {
-        // As it is, for whoever looks for it.
-        return vec![Words {
-            words: line.clone(),
-            at: SAID,
-            color,
-        }];
-    }
-    lines.truncate(2);
-    let line = |(down, words): (usize, String)| Words {
-        words,
-        at: (x, y - UP + down as f32 * LINE),
+    let line = |words: &str, up| Words {
+        words: words.into(),
+        at: (x, y - up),
         color,
     };
-    lines.into_iter().enumerate().map(line).collect()
+    let is_beside = |area: &Area| area.y + area.high > y - UP;
+    let Some(window) = window.filter(is_beside) else {
+        let all = lines(said, width - x);
+        let first = all.first().map(|words| line(words, 0.0));
+        return first.into_iter().collect();
+    };
+    let letters = |right: f32| ((right - x) / LETTER) as usize;
+    if said.len() <= letters(window.x) {
+        return vec![line(said, 0.0)];
+    }
+    let (hands, _) = layout::slot(Slot::Gloves);
+    let two = |said: &str| {
+        let first = letters(hands.x - 1.0);
+        let (end, _) = said
+            .char_indices()
+            .rfind(|(at, c)| *c == ' ' && *at <= first)?;
+        let (above, rest) = said.split_at(end);
+        let rest = rest.trim_start();
+        (rest.len() <= letters(window.x)).then(|| vec![line(above, UP), line(rest, 0.0)])
+    };
+    // What it is about is less needed than what to do with it.
+    let short = said.split_once(": ").map(|(_, words)| words);
+    let both = two(said).or_else(|| two(short?));
+    both.unwrap_or_else(|| vec![line(short.unwrap_or(said), 0.0)])
 }
 
 /// What a gun covers, wherever it is, if the window of a bag is not over it.
@@ -604,7 +616,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         if let Some(first) = needs::waits_for(locker, gun, at) {
             return Some((format!("This place needs {first} first"), WAITS));
         }
-        let is_taken = stash.fitted(gun).any(|(place, ..)| place == at);
+        let is_taken = locker.stash.fitted(gun).any(|(place, ..)| place == at);
         let words = match fits.into_iter().any(is_loose) {
             true => "What you have for this place is lit up",
             false if is_taken => "You have nothing else for this place",
@@ -656,14 +668,14 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     Some((words, SELECTED))
 }
 
-/// What to do with a loose part, by what the guns that are there say to it.
+/// What to do with a loose part, by what everything that is there says to it.
 fn how_to_fit(locker: &Locker, id: Id, is_held: bool) -> &'static str {
     let answers = areas_for(locker, id).filter_map(|(_, answer)| goes_now(answer));
     match answers.max() {
-        Some(true) if is_held => "Let go of it on a green gun",
-        Some(true) => "Drag it onto a green gun, or right click it",
-        Some(false) => "Something else comes first on the yellow gun",
-        None => "None of your guns takes it. F: details",
+        Some(true) if is_held => "Let go of it on what is green",
+        Some(true) => "Drag it onto what is green, or right click it",
+        Some(false) => "What is yellow needs something else first",
+        None => "Nothing you have takes it. F: details",
     }
 }
 
@@ -772,7 +784,7 @@ mod tests {
         assert_eq!(named("no_4_buck"), "No. 4 buck: 20");
         assert_eq!(
             named("red_dot"),
-            "Red dot: Drag it onto a green gun, or right click it"
+            "Red dot: Drag it onto what is green, or right click it"
         );
     }
 
@@ -825,8 +837,8 @@ mod tests {
             let at = (area.x + 2.0, area.y + 2.0);
             said(&locker, &Drag::default(), at).unwrap().0
         };
-        assert!(says(ids[2]).ends_with("Something else comes first on the yellow gun"));
-        assert!(says(ids[3]).ends_with("Drag it onto a green gun, or right click it"));
+        assert!(says(ids[2]).ends_with("What is yellow needs something else first"));
+        assert!(says(ids[3]).ends_with("Drag it onto what is green, or right click it"));
         for gun in &ids[..2] {
             let folds = locker.stash.can_flip(*gun, &locker.catalogue);
             assert_eq!(says(*gun).ends_with("right click to fold it"), folds);
@@ -859,13 +871,19 @@ mod tests {
             wide: 172.0,
             high: 100.0,
         };
-        assert_eq!(below(long, REFUSAL, None, 427.0).len(), 1);
-        let two = below(long, REFUSAL, Some(window), 427.0);
-        assert_eq!(two.len(), 2);
-        assert!(
-            two.iter().all(|line| !covers(window, line)),
-            "{:?}",
-            two[0].words
-        );
+        let (hands, _) = layout::slot(Slot::Gloves);
+        let hands = grown(hands, 1.0);
+        let one = below(long, REFUSAL, None, 427.0);
+        assert_eq!(one.len(), 1);
+        assert!(!covers(hands, &one[0]));
+        let part = "Mk7 backward handle: Drag it onto what is green, or right click it";
+        for said in [long, part, "What you have for this place is lit up"] {
+            let two = below(said, REFUSAL, Some(window), 427.0);
+            assert_eq!(two.len(), 2, "{said}");
+            for line in two {
+                assert!(!covers(window, &line), "{}", line.words);
+                assert!(!covers(hands, &line), "{}", line.words);
+            }
+        }
     }
 }

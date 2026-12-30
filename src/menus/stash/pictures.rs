@@ -7,7 +7,7 @@ use beam::{Camera3D, Manager, Mesh3D, Scene, Vector3};
 use super::layout::{Area, TILE};
 use crate::config::constants::PICTURE_HEIGHT;
 use crate::content::kit::Gun;
-use crate::content::models;
+use crate::content::models::{self, Whose};
 use crate::content::placeholders::{self, Loads};
 use crate::render::shaders::{PictureLook, PictureShader};
 use crate::render::voxel::{Fit, MeshArrays, Model, boxes};
@@ -116,6 +116,14 @@ impl Shown {
         match self {
             Self::Model(gun, magazine) => models::with_fitted(gun, *magazine),
             Self::Still(folder, round) => models::still(folder, [round.as_deref(), None]),
+        }
+    }
+
+    /// Which of its voxels belong to which of its places, if it is something with places.
+    pub fn whose(&self) -> Result<Option<Whose>> {
+        match self {
+            Self::Model(gun, magazine) => models::whose(gun, *magazine).map(Some),
+            Self::Still(..) => Ok(None),
         }
     }
 

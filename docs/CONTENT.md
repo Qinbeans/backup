@@ -775,7 +775,7 @@ an item has no model of its own but says which piece of the gun's it is:
 - **A place can come with a part.** The gun lists it in `places`, but has no point of that name. It is there while
   a part that has the point is on, and only then: `choke` with a barrel that has threads, `sight` with a rail,
   `left` and `under` with a slotted pump. Parts at several places can bring the same one: on a K47 a cover with a rail and a mount
-  at the side both bring `sight`, and `not_with` keeps them from being there together. In the stash, places that are not there yet are faint.
+  at the side both bring `sight`, and `not_with` keeps them from being there together. In the stash, places that are not there yet have a faint mark once what they wait for is pointed at.
 - **What a place is called on the screen** is in `src/menus/places.rs`, once for cards, windows and messages: `under` is the
   Lower rail, `rail` the Sight rail, `canted` the Canted sight. A new place with a plain name needs nothing there.
 - `"more_shells": 2` makes a tube hold two more. No tube holds more than 8. Shells that a shorter tube has no room for

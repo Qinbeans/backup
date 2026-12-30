@@ -79,6 +79,7 @@ fn note(locker: &Locker, row: &Row) -> String {
             (rounds, _) => rounds,
         },
         From::Trader(_, price, _) => format!("costs {price}"),
+        From::Folded(_) => ">".into(),
     };
     note.trim_start().into()
 }
@@ -97,7 +98,7 @@ fn hint(locker: &Locker, parts: &Parts, at: u8) -> &'static str {
             "Right click it: its rounds"
         }
         ("Magazine" | "Barrel", _) => "Right click the gun: rounds",
-        (_, Some(there)) if folds(&there.item) => "Right click the gun: fold it",
+        (_, Some(there)) if folds(&there.item) => "Right click it: fold it",
         _ if parts
             .rows
             .iter()
@@ -127,6 +128,7 @@ impl Drawn {
             From::There(_) => None,
             From::Yours(id, _) => locker.stash.get(id).map(|packed| packed.item.clone()),
             From::Trader(..) => Some(locker.catalogue.new_item(&row.kind)),
+            From::Folded(_) => None,
         };
         let what = item.as_ref().map(|item| format!("{item:?}"));
         let key = (gun, at, what.unwrap_or_default(), things.collect());
@@ -171,20 +173,12 @@ impl Drawn {
         self.boxes.fill(title, LIT);
         let x = area.x + 5.0;
         let room = parts.room();
-        let name = closeup.show_in(locker, parts.gun, &parts.turning, room, parts.width);
-        write(&name, x, area.y + 1.0, NAME);
         let cross = parts.cross();
         let is_on_it = cross.holds(pointer);
         let ink = if is_on_it { CHOSEN } else { EDGE };
         write("x", cross.x + 3.0, cross.y, ink);
 
         let is_inside = area.holds(pointer);
-        // Something held goes to a mark, and otherwise to wherever on the gun there is a place.
-        let pointed = match held {
-            Some(_) => parts.place_at(pointer),
-            None => parts.pointed(pointer),
-        };
-        let pointed = pointed.filter(|_| is_inside);
         let held = held.and_then(|held| Some((held, &locker.stash.get(held.id)?.item)));
         let takes = |at: u8| {
             let (held, item) = held?;
@@ -192,28 +186,60 @@ impl Drawn {
             let answer = stash.takes_at(parts.gun, at, item, Some(held.id), all);
             fits::goes_now(answer.map(|()| at))
         };
+        let pointed = match held {
+            Some(_) => parts.dropped_on(pointer, |at| takes(at).is_some()),
+            None => parts.pointed(pointer),
+        };
+        let pointed = pointed.filter(|_| is_inside);
+        // The colour of a place: of what is pointed at or chosen, or of those that what is held
+        // goes to, now or once something else was done. Others have none.
+        let color_of = |at: u8| {
+            let is_pointed = pointed == Some(at);
+            match held {
+                Some(_) => takes(at).map(|goes| match goes {
+                    _ if is_pointed => CHOSEN,
+                    true => BETTER,
+                    false => WAITS,
+                }),
+                None if is_pointed => Some(NAME),
+                None => (parts.at == Some(at)).then_some(CHOSEN),
+            }
+        };
         // Whether there is a place for it, and whether it can go there now.
-        let mut goes = None;
+        let goes = parts.places.iter().filter_map(|spot| takes(spot.at)).max();
+        let lit = parts.places.iter().filter(|spot| spot.part.is_some());
+        let lit = lit.filter_map(|spot| Some((spot.place.clone(), color_of(spot.at)?)));
+        let lit: Vec<_> = lit.collect();
+        let shown = (parts.whose.as_ref(), lit.as_slice());
+        let name = closeup.show_in(locker, parts.gun, &parts.turning, room, parts.width, shown);
+        write(&name, x, area.y + 1.0, NAME);
         // Words are over the model, and boxes are not.
-        for ((at, (x, y)), spot) in parts.marks().into_iter().zip(&parts.places) {
-            let is_meant = pointed == Some(at) || (held.is_none() && parts.at == Some(at));
-            let color = match held {
-                Some(_) => match takes(at) {
-                    None => FAINT,
-                    Some(_) if is_meant => CHOSEN,
-                    Some(true) => BETTER,
-                    Some(false) => WAITS,
-                },
-                None if is_meant => CHOSEN,
+        for (at, (x, y)) in parts.marks() {
+            let Some(spot) = parts.places.iter().find(|spot| spot.at == at) else {
+                continue;
+            };
+            let is_there = match held {
+                Some(_) => takes(at).is_some(),
+                None => parts.is_shown(at, pointer),
+            };
+            if !is_there {
+                continue;
+            }
+            let color = match color_of(at) {
+                Some(color) if held.is_some() || spot.part.is_some() => color,
+                Some(_) => CHOSEN,
                 None if spot.waits.is_some() => FAINT,
                 None => NAME,
             };
-            goes = goes.max(takes(at));
-            let sign = if spot.part.is_some() { "o" } else { "+" };
-            write(sign, x - 3.0, y - 5.0, color);
-        }
-        for (name, at) in parts.labels(pointed, held.is_some()) {
-            write(name, at.x, at.y, CHOSEN);
+            match spot.part {
+                // One alone is too small to be seen.
+                Some(_) => {
+                    for (right, down) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                        write(".", x - 2.0 + right, y - 8.0 + down, color);
+                    }
+                }
+                None => write("+", x - 3.0, y - 5.0, color),
+            }
         }
         let below = room.y + room.high;
         let at = match held.and_then(|(held, _)| held.over) {
@@ -233,8 +259,9 @@ impl Drawn {
                     false => format!("{}: {part}", parts.name_of(at)),
                 };
                 match spot.and_then(|spot| spot.waits.as_ref()) {
-                    // Its name is at the mark.
-                    Some(first) if held.is_none() => (format!("First put on {first}"), WAITS),
+                    Some(first) if held.is_none() => {
+                        (format!("{}: needs {first}", parts.name_of(at)), WAITS)
+                    }
                     _ => (line, CHOSEN),
                 }
             }
@@ -292,7 +319,7 @@ impl Drawn {
             if is_chosen {
                 self.boxes.fill(line, LIT);
             }
-            let is_sold = |row: &Row| matches!(row.from, From::Trader(..));
+            let is_sold = |row: &Row| matches!(row.from, From::Trader(..) | From::Folded(_));
             if is_sold(row) && (i == 0 || !is_sold(&rows[i - 1])) {
                 // What is not theirs yet is apart from what is.
                 let between = Area {
@@ -306,6 +333,7 @@ impl Drawn {
             let ink = match row.from {
                 _ if is_chosen => CHOSEN,
                 _ if row.why.is_some() => FAINT,
+                From::Folded(_) => PLAIN,
                 From::Trader(..) => PLAIN,
                 _ => NAME,
             };
@@ -325,8 +353,6 @@ impl Drawn {
                 let is_on_it = button.holds(pointer);
                 self.boxes.fill(button, if is_on_it { EDGE } else { LIT });
                 write("Take it off", x, button.y, CHOSEN);
-                let beside = button.x + button.wide + 4.0;
-                write("or drag it out", beside, button.y, FAINT);
                 let off = locker.stash.comes_off_with(id, &locker.catalogue);
                 let off = needs::comes_off(locker, &off).unwrap_or_default();
                 let off = lines(&off, right - x);
@@ -352,7 +378,8 @@ impl Drawn {
         };
         let mut below: Vec<(String, Color)> = Vec::new();
         let wide = right - x;
-        if let Some(why) = &row.why {
+        if let From::Folded(_) = row.from {
+        } else if let Some(why) = &row.why {
             below.extend(lines(why, wide).into_iter().map(|line| (line, WORSE)));
         } else {
             let off = list::comes_off(locker, row, parts.gun, at);
@@ -377,6 +404,7 @@ impl Drawn {
         let foot = match &row.from {
             // What is not theirs says so before anything else.
             From::Trader(trader, ..) => format!("Buy in Terminal: {trader}"),
+            From::Folded(_) => "Enter: show them".into(),
             _ if row.why.is_some() => "F: details".into(),
             From::There(_) => "Again: take it off   F: details".into(),
             From::Yours(..) => "Again: fit it   F: details".into(),

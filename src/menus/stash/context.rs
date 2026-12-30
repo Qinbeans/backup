@@ -207,8 +207,13 @@ impl Context {
             };
             add(Choice::Fit(gun), &words);
         }
-        if stash.can_flip(id, catalogue) {
-            let is_open = stash.is_open(id, catalogue);
+        // A stock is asked about itself as well as its gun.
+        let gun = match packed.place {
+            Place::Fitted { to, .. } if kind.folds => to,
+            _ => id,
+        };
+        if stash.can_flip(gun, catalogue) {
+            let is_open = stash.is_open(gun, catalogue);
             let words = if is_open {
                 "Fold the stock"
             } else {
@@ -392,12 +397,12 @@ impl Choice {
         Some(match self {
             Self::Use
             | Self::Look
+            | Self::UnloadGun
             | Self::Details
             | Self::Others
             | Self::Inspect
             | Self::Open
             | Self::Mix
-            | Self::UnloadGun
             | Self::More(_)
             | Self::LoadMix(_)
             | Self::Which(_)
