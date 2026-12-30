@@ -31,6 +31,8 @@ pub struct Front {
     pub support: Vec3,
     /// Whether a shot is seen there.
     pub flashes: bool,
+    /// Whether it fires shells, and not rounds.
+    pub shells: bool,
     /// Each torch and laser on it.
     pub shines: Vec<(Shines, Vec3)>,
 }
@@ -49,6 +51,7 @@ impl Front {
             let at = point(place).unwrap_or(muzzle);
             Some((item.shines?, Body::on_gun(at - grip)))
         });
+        let weapon = Weapon::load(gun.folder)?;
         Ok(Self {
             muzzle: Body::on_gun(muzzle - grip),
             // One without room for it is held around the first hand.
@@ -58,7 +61,8 @@ impl Front {
                 support + PALM
             },
             shines: shines.collect(),
-            flashes: Weapon::load(gun.folder)?.changes(&items).flash > 0.0,
+            flashes: weapon.changes(&items).flash > 0.0,
+            shells: weapon.throws_shells(),
         })
     }
 }

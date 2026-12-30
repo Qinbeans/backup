@@ -434,6 +434,8 @@ fn played_in(mut raid: Raid, plan: &Plan, played: &[Then], treated: Option<u16>)
             motion: Motion::of(&hands, ago, doing),
             flash: None,
             ejects: None,
+            shots: 0,
+            looks: [0.0; 2],
         };
         let out = hands.out();
         if out != before.out() {
@@ -1003,6 +1005,8 @@ fn no_muzzle_goes_into_a_wall() {
                 motion: Motion::of(&hands, None, doing),
                 flash: None,
                 ejects: None,
+                shots: 0,
+                looks: [0.0; 2],
             };
             let held = carry.follow(&plan, &moment(&holding), STEP).held;
             let ahead = ahead(command.yaw, command.pitch);

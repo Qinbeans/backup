@@ -12,6 +12,7 @@ mod gun;
 mod motion;
 mod plan;
 pub mod scope;
+pub mod smoke;
 #[cfg(test)]
 mod smooth;
 
@@ -105,6 +106,10 @@ pub struct Holding {
     pub flash: Option<u32>,
     /// The number of the shot whose casing flies out now.
     pub ejects: Option<u32>,
+    /// How many shots were fired in all.
+    pub shots: u32,
+    /// Where the eye looks, to the right and up, in degrees.
+    pub looks: [f32; 2],
 }
 
 pub struct Hands {
@@ -117,6 +122,8 @@ pub struct Hands {
     lit: f32,
     /// Of a scope, as it is shown.
     zoom: f32,
+    /// How many shots there were, and where the eye looked, when they were shown last.
+    last: Option<(u32, [f32; 2])>,
 }
 
 impl Hands {
@@ -159,6 +166,7 @@ impl Hands {
             shader,
             lit: 0.0,
             zoom: 1.0,
+            last: None,
         })
     }
 
@@ -289,13 +297,23 @@ impl Hands {
         if self.guns.get(holding.out).is_none_or(Option::is_none) {
             self.arms.hide();
         }
+        let (shots, looked) = self.last.unwrap_or((holding.shots, holding.looks));
+        self.last = Some((holding.shots, holding.looks));
+        let right = (holding.looks[0] - looked[0] + 180.0).rem_euclid(360.0) - 180.0;
+        let turned = smoke::left_behind(right, holding.looks[1] - looked[1]);
+        let fired = holding.shots.saturating_sub(shots);
         for (i, gun) in self.guns.iter_mut().enumerate() {
             match gun {
                 Some(gun) if i == holding.out => {
+                    gun.heat(fired);
                     let shown = (holding.flash, holding.ejects);
                     beams = gun.show(&moment, delta, shown, (tint, &eye), &mut self.arms);
+                    gun.smoke(turned, aimed, delta, tint);
                 }
-                Some(gun) => gun.hide(),
+                Some(gun) => {
+                    gun.hide();
+                    gun.cool(delta);
+                }
                 None => {}
             }
         }
