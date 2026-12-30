@@ -16,8 +16,8 @@ use super::{Flames, Of, SHINES, WHITE};
 use crate::render::level::{Lights, to_color};
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
-use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
+use crate::render::voxel::{MeshArrays, Shade};
 
 use air::{Air, Airs};
 use kinds::Looks;
@@ -130,8 +130,16 @@ impl Pieces {
         let mut rng = Rng::new(0x501d);
         let shapes: Vec<_> = (0..SHAPES).map(|_| cloud(&mut rng)).collect();
         let fine: Vec<_> = shapes.iter().map(|shape| finer(shape, &mut rng)).collect();
-        let node = |name: String, key: String, parts: &[Part], voxel| {
-            let mesh = boxes::closed(parts, voxel).upload()?;
+        // Each shape once, and not for every puff: that took seconds before each raid.
+        let arrays = |shapes: &[Vec<Part>], voxel| -> Vec<_> {
+            let one = |shape: &Vec<Part>| boxes::closed(shape, voxel);
+            shapes.iter().map(one).collect()
+        };
+        let shapes = arrays(&shapes, PUFF_VOXEL);
+        let fine = arrays(&fine, PUFF_VOXEL / SPLITS as f32);
+        let bit_arrays = boxes::closed(&BIT, 0.5);
+        let node = |name: String, key: String, arrays: &MeshArrays| {
+            let mesh = arrays.upload()?;
             let mesh = Mesh3D::new(manager, &name, &key, mesh, vector(Vec3::ZERO));
             mesh.set_shader(&shader.shader);
             mesh.set_active(false);
@@ -156,13 +164,12 @@ impl Pieces {
             let shape = i % SHAPES;
             let key = format!("puff {shape}");
             let near = format!("fine {key}");
-            let voxel = PUFF_VOXEL / SPLITS as f32;
-            let near = node(format!("fine puff {i}"), near, &fine[shape], voxel)?;
-            let mesh = node(format!("puff {i}"), key, &shapes[shape], PUFF_VOXEL)?;
+            let near = node(format!("fine puff {i}"), near, &fine[shape])?;
+            let mesh = node(format!("puff {i}"), key, &shapes[shape])?;
             anyhow::Ok(piece(mesh, Some(near)))
         };
         let bit = |i| {
-            let mesh = node(format!("blast bit {i}"), "blast bit".into(), &BIT, 0.5)?;
+            let mesh = node(format!("blast bit {i}"), "blast bit".into(), &bit_arrays)?;
             anyhow::Ok(piece(mesh, None))
         };
         Ok(Self {
