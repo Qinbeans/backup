@@ -579,7 +579,7 @@ For these, and any later song:
 | Arena | The factory, a dead pump hall: see The factory below |
 | Weapons | Pistol, three shotguns, submachine gun (see Weapons), wrench |
 | Enemies | **Bandit**: three so far, two with a wrench and armour, one with a G9 and a backpack. **Raider**: three, with armour and SMG9s, one of them slow and heavily armoured. **Worker**, **UGV** (saw, ram, mast) and **Welder**: see The enemies below |
-| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. See The enemies below |
+| Bosses | **Breaker**: runs people down. **Gunner**: a machine gun with six barrels. **Raw Tank**: behind the bucket of a digger, with a rock drill, only in the Quarry. See The enemies below |
 | Attachments | Red dots, holographic sights and a scope, whose dots are on the glass and not on the screen (see Optics) |
 | Items | Magazines, four kinds of round for 9 mm and for 12 gauge, bandage, splint, medkit, helmets, vests, backpack, secured containers |
 | Loot | Scrap, wiring, nuts and bolts, welding rods, and tools such as the wrench and the cordless drill: to sell, or to use at the workbench. Chemicals later |
@@ -709,6 +709,7 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
 | **Welder** | A mask and an apron of steel, a gas bottle on the back. Sprays fire up to 5.5 metres, for as long as one stands in it. Walls stop it | Slower than a walk: keep away. The steel stops most of a hit; the bottle takes four times as much |
 | **Breaker** | A boss with a sledgehammer. Stamps, bows his head and runs one down | A second's warning, and he hardly turns while he runs: step aside. Into a wall he stands dazed for 2.4 seconds. His back is bare, his chest a plate |
 | **Gunner** | A boss with six barrels. They are heard turning for 1.4 seconds, then come 18 shots | Behind a wall before they fire. Then he needs 2.6 seconds, and he turns slowly. Helmet and coat stop a part of a hit, the box on his back nearly all of it |
+| **Raw Tank** | A boss, only in the Quarry. The bucket of a digger before him stops nearly all from the front. Within 6.5 metres he puts it aside and rams a rock drill into the ground: a shock runs 9 metres along it, 32 degrees to each side, hurts a leg and throws the eye off the sights. Whoever is right before him gets the bucket, and whoever is beside or behind him within 3.6 metres his foot: a shock all around him, 4.8 metres far | Air rushes and the drill hammers for 1.1 seconds first. Get aside, away, behind something, up on anything, or jump. He lifts his foot for 0.8 seconds before he stamps, so step back or jump then, too. Until he has the drill out again, 2.4 seconds later, nothing covers him. The red tank on his back takes twice as much, also from the side. After 700 it breaks: it hisses, he cannot drill any more, and strikes and turns slower |
 
 - **Bosses are as large as the map allows.** The player is 1.8 metres. In the Forest a boss is 3.45, nearly
   twice that; at 3.6 he gets to little more than half of the places. The factory's doors are 2.5 metres high, so there he
@@ -982,6 +983,12 @@ medium and close range, under a sun like that of a day's work in Texas. 320 by 3
   each other. Bandits and raiders on the land and the roads, workers and saws from below, welders from the seventh wave on.
   Wherever a UGV with a mast comes, bandits come too, so that it has somebody to call.
   Everything is in `packs/core/raids/quarry.json`.
+- **Raw Tank** comes with the fifth wave, with four guards, and once more with the tenth if he was killed. He is the hardest
+  fight there is, and meant to be: whoever runs in is dead within seconds, and whoever fights from cover and takes their time
+  can win. Two players split up, and one of them has his back. He turns slowly, and once he drills he looks where he looked.
+- **His guards** are as good as elites: a heavy helmet, two level IV plates, rounds that go through armour, and one each of
+  Mk4, Giselle, Saba and Mk7. They stay near him, and once he has reached somebody they go round to the sides. When one loads or treats a
+  wound, two of them run at one and the others shoot: load behind cover, and before he is near.
 - **About as hard as the Dam:** the same kinds, and its elite and flood, but more ways to get around them.
 - **Always the same:** the pit, the mines and all that was built. The seed chooses what grows and lies about, and which chests
   are there.
