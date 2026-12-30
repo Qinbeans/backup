@@ -136,7 +136,7 @@ impl Stance {
 
     /// All of it moved by so much.
     pub fn moved_by(mut self, by: Vec3) -> Self {
-        self.at = self.at + by;
+        self.at += by;
         self
     }
 
