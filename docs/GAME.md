@@ -1272,8 +1272,9 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
 | Wall racks | 6 | 12 scrap, 8 nuts and bolts, 4 welding rods, 1 cordless drill | 250 |
 | Locked cage | 8 | 15 scrap, 10 nuts and bolts, 4 wiring, 6 welding rods, 2 cordless drills | 310 |
 | Range | 3 | 4 scrap, 3 nuts and bolts, 1 wiring | the range opens |
+| Gunbench | 4 | 6 scrap, 4 nuts and bolts, 1 wrench | the gunbench opens |
 
-- **One after another.** Each part of the stash needs the one before. The range needs none, and nothing needs the range.
+- **One after another.** Each part of the stash needs the one before. The range and the gunbench need none, and nothing needs them.
 - **The level of crafting is Intelligence.** Whoever puts every point there has 4 after 100
   experience, 5 after 300, 6 after 600 and 8 after 1500. One that wants to be strong or quick too
   waits longer.
@@ -1289,6 +1290,26 @@ needs a level of crafting. The numbers are a proposal, to be balanced by playing
   has to be made before. Making uses things up, so it is chosen twice.
 - **It is saved at once**, what was used up and what was made together, so that a crash cannot
   take one without the other.
+
+## The gunbench
+
+Decided: a place in the Workshop where a gun is put together at leisure, closed until it is built at the workbench.
+
+- **The gun is seen as in its window** in the stash, with the same places, names and rules. A click on a part or
+  a + lists what can be there now, and a click on one of those tries it.
+- **Trying is free.** The numbers and the price change, and nothing else does until **Build** is chosen. Then all of it is
+  done or nothing: no money goes for half a gun.
+- **Only what can be had is listed**: what is on the gun, what one has loose, and what is sold now. What is on
+  other guns is never taken.
+- **What a part needs first is added**, what is in its way comes off, and the list says so beforehand.
+- **What is loose is used first**, and only the rest is bought, from whoever asks the least. What comes off goes to the stash. If there
+  is no room for it, that is said and nothing is changed.
+- **Before it is built** there is a list of what is bought and for how much, what one had, and what goes to the stash.
+- **Presets** are guns that are kept under a name, up to 24, and can be renamed and deleted. One click puts one on the bench: on the
+  gun that is there if it is of that kind, or else on another of them, or on a new one. If something of it is not sold, too dear or not
+  in the game any more, the bench says what, and builds nothing. They are kept with the stash on this computer.
+- **Rounds are no business of the bench.** A preset only knows which magazine it is. One that is on the gun already stays with whatever is in
+  it, of loose ones the fullest is taken, and one that is bought is sold with rounds in it, which are paid for and stay in it. One that comes off keeps its rounds.
 
 ## The range
 
@@ -1335,7 +1356,8 @@ The one exception is **Range**, decided later: it is grey until it is built, and
 | Play | The desk, closer | The Tunnels, The Arena, Back |
 | Maps | The map on the wall, beside the lockers | Where to go: see below |
 | Lounge | The locker room by the lift | Where you get ready for the mode you chose. See below |
-| Workshop | The workbench | Stash, Workbench, Range, Back. The range is grey until it is built, and says where that is done |
+| Workshop | The workbench | Stash, Workbench, Gunbench, Range, Back. The gunbench and the range are grey until they are built, and say where that is done |
+| Gunbench | The workbench | A gun with its parts, what it would cost, and guns that were kept under a name (see The gunbench) |
 | Range | A tunnel behind the booth | Escape: Back to the lane, Rounds, Set up the targets, Compare guns, Settings, Leave (see The range) |
 | Workbench | The workbench | The upgrades of the stash, and what the chosen one takes and gives (see The workbench) |
 | Terminal | The computer's screen, up close | Three tabs: Traders, Market and Character. See below |

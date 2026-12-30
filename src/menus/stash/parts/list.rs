@@ -41,6 +41,8 @@ pub struct Row {
     pub many: usize,
     /// Why it cannot go there now, in a line.
     pub why: Option<String>,
+    /// On the gunbench: what else goes on and comes off with it.
+    pub also: Option<String>,
 }
 
 impl Row {
@@ -190,6 +192,7 @@ pub fn folded(mut rows: Vec<Row>) -> Vec<Row> {
             from: From::Folded(many),
             many: 1,
             why: None,
+            also: None,
         });
     }
     rows
@@ -206,6 +209,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             from: From::There(id),
             many: 1,
             why: None,
+            also: None,
         });
     }
     let (fits, others) = fits::owned(locker, gun, at);
@@ -224,6 +228,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             from: From::Yours(id, on),
             many: 1,
             why: why(locker, gun, at, &packed.item, Some(id)),
+            also: None,
         });
     }
     // Magazines differ by what is in them. All that are alike are one row.
@@ -275,6 +280,7 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
                 from: From::Trader(trader.call_sign, price, kind),
                 many: 1,
                 why: why(locker, gun, at, &item, None),
+                also: None,
             };
             match sold.iter_mut().find(|other| other.kind == row.kind) {
                 Some(other) if matches!(other.from, From::Trader(_, asks, _) if asks <= price) => {}

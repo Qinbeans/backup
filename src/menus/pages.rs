@@ -72,7 +72,7 @@ pub struct Pages {
     /// What had to change places because of the last key.
     moved: Option<Action>,
     /// What cannot be chosen yet, and why.
-    shut: Option<(Act, &'static str)>,
+    shut: Vec<(Act, &'static str)>,
     /// What the wheel was turned that is not a whole row yet.
     turned: f32,
     /// How wide the small picture is.
@@ -97,7 +97,7 @@ impl Pages {
             pulls_bar: false,
             waiting: None,
             moved: None,
-            shut: None,
+            shut: Vec::new(),
             turned: 0.0,
             width: layout::NARROWEST,
         }
@@ -164,15 +164,17 @@ impl Pages {
     }
 
     /// Rows that do this are closed for this reason, or none are.
-    pub fn shut(&mut self, shut: Option<(Act, &'static str)>) {
+    pub fn shut(&mut self, shut: Vec<(Act, &'static str)>) {
         self.shut = shut;
     }
 
     /// Why a row is closed, if it is.
     pub fn why_shut(&self, row: usize) -> Option<&'static str> {
-        let (shut, why) = self.shut?;
-        let is_it = matches!(self.page.rows.get(row), Some(Row::Choice(_, act)) if *act == shut);
-        is_it.then_some(why)
+        let row = self.page.rows.get(row)?;
+        let mut shut = self.shut.iter();
+        let is_it = |shut: Act| matches!(row, Row::Choice(_, act) if *act == shut);
+        let (_, why) = shut.find(|(shut, _)| is_it(*shut))?;
+        Some(*why)
     }
 
     /// Offer these instead of the rows that it came with. The chosen one stays, or else the last.
@@ -733,7 +735,7 @@ mod tests {
         );
         assert_eq!(
             labels(Screen::Workshop),
-            ["Stash", "Workbench", "Range", "Back"]
+            ["Stash", "Workbench", "Gunbench", "Range", "Back"]
         );
         assert_eq!(labels(Screen::Play), ["The Tunnels", "The Arena", "Back"]);
         let wip = Screen::Wip("Insurance").page();
@@ -741,13 +743,13 @@ mod tests {
         assert_eq!(labels(Screen::Wip("Insurance")), ["Back"]);
         let recipes = labels(Screen::Workbench);
         assert_eq!((recipes[0], recipes[4]), ("Extra shelf", "Range"));
-        assert_eq!(recipes[5], "Back");
+        assert_eq!(recipes[5..], ["Gunbench", "Back"]);
     }
 
     #[test]
     fn a_shut_row_says_why_and_opens_nothing() {
         let mut pages = Pages::new(&[Screen::Main, Screen::Workshop]);
-        pages.shut(Some((Act::Range, "Build it")));
+        pages.shut(vec![(Act::Range, "Build it")]);
         let row = labels(Screen::Workshop)
             .iter()
             .position(|row| *row == "Range");
@@ -755,7 +757,7 @@ mod tests {
         assert_eq!(pages.why_shut(0), None);
         assert_eq!(choose(&mut pages, "Range"), Some(Outcome::Refused));
         assert_eq!(pages.screen(), Screen::Workshop);
-        pages.shut(None);
+        pages.shut(Vec::new());
         assert_eq!(choose(&mut pages, "Range"), Some(Outcome::Range));
     }
 

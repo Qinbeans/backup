@@ -157,6 +157,8 @@ enum Opening {
     Workshop,
     /// What can be made there
     Workbench,
+    /// Where guns are built, even if it is not there yet
+    Gunbench,
     /// The range there, if it has been built
     Range,
     Stash,
@@ -204,6 +206,7 @@ impl Opening {
             Self::Stash => path.extend(lounge(Mode::Tunnels).chain([Screen::Stash])),
             Self::Workshop | Self::Range => path.push(Screen::Workshop),
             Self::Workbench => path.extend([Screen::Workshop, Screen::Workbench]),
+            Self::Gunbench => path.extend([Screen::Workshop, Screen::Gunbench]),
             Self::Terminal => path.push(Screen::Terminal(Tab::Traders)),
             Self::Buy => path.extend([Screen::Terminal(Tab::Traders), Screen::Buy(1)]),
             Self::Sell => path.extend([Screen::Terminal(Tab::Traders), Screen::Sell(1)]),

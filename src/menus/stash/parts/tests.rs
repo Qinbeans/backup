@@ -621,7 +621,7 @@ fn points_stay_at_their_parts_when_a_gun_is_turned() {
         }
         let mut parts = Parts::new(gun, WIDTH);
         parts.look(&locker, &BTreeSet::new(), false);
-        let closeness = super::closeness(WIDTH);
+        let closeness = super::closeness(super::Shape::beside_the_tiles(), WIDTH);
         let off = |parts: &Parts| -> Vec<f32> {
             let spot_at = |at: u8| parts.places.iter().find(|spot| spot.at == at).unwrap();
             let marks = parts

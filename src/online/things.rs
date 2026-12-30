@@ -167,7 +167,7 @@ pub fn things(locker: &Locker, there: impl Fn(Place) -> bool) -> Vec<Thing> {
     of_stash(&locker.stash, &locker.catalogue, there)
 }
 
-fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
+pub fn of_stash(stash: &Stash, catalogue: &Catalogue, there: impl Fn(Place) -> bool) -> Vec<Thing> {
     let is_apart = |place| {
         !matches!(
             place,

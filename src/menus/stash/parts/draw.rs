@@ -10,7 +10,7 @@ use super::super::lines::covers;
 use super::super::panel::{Sketch, small};
 use super::super::view::{WAITS, Words};
 use super::list::{self, From, Row};
-use super::{INSET, Parts, ROW, SEEN, TITLE};
+use super::{INSET, Parts, ROW, TITLE};
 use crate::menus::boxes::Boxes;
 use crate::menus::{fits, needs};
 use crate::storage::stash::Locker;
@@ -92,6 +92,7 @@ fn hint(locker: &Locker, parts: &Parts, at: u8) -> &'static str {
     let folds = |item: &Item| all.kind(item).is_some_and(|kind| kind.folds);
     let is_yours = |row: &Row| matches!(row.from, From::Yours(..));
     match (parts.name_of(at), there) {
+        _ if parts.shape.is_bench => "Click one to try it",
         // What is done with rounds is in the list that a right click opens.
         ("Magazine", Some(there)) if all.most(&there.item).is_some() => {
             "Right click it: its rounds"
@@ -183,7 +184,9 @@ impl Drawn {
         let cross = parts.cross();
         let is_on_it = cross.holds(pointer);
         let ink = if is_on_it { CHOSEN } else { EDGE };
-        write("x", cross.x + 3.0, cross.y, ink);
+        if !parts.shape.is_bench {
+            write("x", cross.x + 3.0, cross.y, ink);
+        }
 
         let is_inside = parts.holds(pointer);
         let held = held.and_then(|held| Some((held, &locker.stash.get(held.id)?.item)));
@@ -275,7 +278,7 @@ impl Drawn {
                     false => format!("{}: {part}", parts.name_of(at)),
                 };
                 match spot.and_then(|spot| spot.waits.as_ref()) {
-                    Some(first) if held.is_none() => {
+                    Some(first) if held.is_none() && !parts.shape.is_bench => {
                         (format!("{}: needs {first}", parts.name_of(at)), WAITS)
                     }
                     _ => (line, CHOSEN),
@@ -290,8 +293,8 @@ impl Drawn {
         };
         let below = parts.line(0).y - ROW + 1.0;
         let mut room = area.wide - 2.0 * INSET;
-        if parts.has_list() && parts.rows.len() > SEEN {
-            let last = (parts.top + SEEN).min(parts.rows.len());
+        if parts.has_list() && parts.rows.len() > parts.shape.seen {
+            let last = (parts.top + parts.shape.seen).min(parts.rows.len());
             let many = format!("{}-{last} of {}", parts.top + 1, parts.rows.len());
             let wide = small::width(&many);
             small::write(&mut on, (x + room - wide, below), &many, FAINT);
@@ -315,7 +318,7 @@ impl Drawn {
         }
         let bar = parts.bar();
         let end = parts.end();
-        for (down, i) in (parts.top..rows.len()).take(SEEN).enumerate() {
+        for (down, i) in (parts.top..rows.len()).take(parts.shape.seen).enumerate() {
             let (row, line) = (&rows[i], parts.line(down));
             let line = Area {
                 wide: bar.map_or(line.wide, |[groove, _]| groove.x - 1.0 - line.x),
@@ -354,16 +357,24 @@ impl Drawn {
         for (area, color) in bar.into_iter().flatten().zip([LIT, EDGE]) {
             self.boxes.fill(area, color);
         }
-        let mut y = parts.line(SEEN).y + 3.0;
+        let mut y = parts.line(parts.shape.seen).y + 3.0;
         let mut below = |on: &mut Sketch, words: &str, color, most: usize| {
             for line in small::lines(words, right - x).iter().take(most) {
                 small::write(on, (x, y), line, color);
                 y += small::LINE;
             }
         };
-        let Some(row) = parts.chosen() else {
+        let under = (0..parts.shape.seen).find(|down| parts.line(*down).holds(pointer));
+        let under = under.and_then(|down| rows.get(down + parts.top));
+        let under = under.filter(|row| parts.shape.is_bench && !matches!(row.from, From::There(_)));
+        let chosen = under.or(parts.chosen().filter(|_| !parts.shape.is_bench));
+        let Some(row) = chosen else {
             let spot = parts.places.iter().find(|spot| spot.at == at);
-            if let Some(waits) = spot.and_then(|spot| spot.waits.as_ref()) {
+            let waits = spot.and_then(|spot| spot.waits.as_ref());
+            if parts.shape.is_bench && waits.is_some() {
+                return below(on, "Click one: what it needs goes on with it", FAINT, 2);
+            }
+            if let Some(waits) = waits {
                 return below(on, &format!("First put on {waits}"), WAITS, 3);
             }
             let mut off = String::new();
@@ -382,12 +393,15 @@ impl Drawn {
         };
         if let Some(why) = &row.why {
             below(on, why, WORSE, 2);
+        } else if let Some(also) = &row.also {
+            below(on, also, WAITS, 3);
         } else {
             let off = list::comes_off(locker, row, parts.gun, at);
             let off = needs::comes_off(locker, &off).unwrap_or_default();
             below(on, &off, WORSE, 2);
         }
         let foot = match &row.from {
+            _ if parts.shape.is_bench => String::new(),
             // What is not theirs says so before anything else.
             From::Trader(trader, ..) => format!("Sold in Terminal: {trader}"),
             From::Folded(_) => "Enter: show them".into(),

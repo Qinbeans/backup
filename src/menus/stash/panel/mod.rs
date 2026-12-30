@@ -198,6 +198,11 @@ impl Panel {
         warn(asked.and_then(|()| self.put(sketch, width)));
     }
 
+    /// Only what somebody else has drawn.
+    pub fn show_only(&mut self, sketch: Sketch, width: f32) {
+        warn(self.put(sketch, width));
+    }
+
     /// What is beside the gun in its window: its details, and what is chosen or pointed at.
     /// `sketch` is what there is in the middle.
     pub fn show_beside(
@@ -242,7 +247,8 @@ impl Panel {
             };
             write(&mut sketch, &sheet, inner(right), Kind::Gun);
         }
-        if let Some((sheet, area)) = self.gun.sheet().zip(parts.free()) {
+        let free = parts.free().filter(|_| !parts.is_on_the_bench());
+        if let Some((sheet, area)) = self.gun.sheet().zip(free) {
             for (i, line) in small::lines(&sheet.about, area.wide - 2.0 * INSET)
                 .iter()
                 .enumerate()

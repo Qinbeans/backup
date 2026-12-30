@@ -518,7 +518,8 @@ impl Drag {
     fn follow(&mut self, wish: Wish, input: &Input, locker: &mut Locker) -> bool {
         let (stash, all) = (&mut locker.stash, &locker.catalogue);
         match wish {
-            Wish::Nothing => {}
+            // Only on the gunbench.
+            Wish::Nothing | Wish::Want(..) => {}
             Wish::Close => self.parts = None,
             Wish::Ask(id) => {
                 let (at, width) = (input.pointer, input.width);

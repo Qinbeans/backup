@@ -108,6 +108,8 @@ pub const THING_BOUGHT: &str = "thing_bought";
 pub const THING_SOLD: &str = "thing_sold";
 /// Something was made at the workbench: the `recipe`, and the `rows` that the stash has now.
 pub const RECIPE_MADE: &str = "recipe_made";
+/// A gun was changed at the gunbench, and the `money` that is left.
+pub const GUN_BUILT: &str = "gun_built";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

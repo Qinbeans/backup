@@ -4,6 +4,7 @@ mod booth;
 mod boxes;
 mod clock;
 mod fits;
+mod gunbench;
 pub mod input;
 mod letters;
 mod messages;

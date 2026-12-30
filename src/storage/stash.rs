@@ -15,6 +15,7 @@ use backup_sim::stash::{
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
+use super::presets::{self, Preset};
 use super::{file, fitting, scopes};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
@@ -97,6 +98,9 @@ struct Saved {
     /// Whether the free kit was given since the last raid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     was_helped: bool,
+    /// What can be built again at the gunbench.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    presets: Vec<Preset>,
     things: Vec<Thing>,
 }
 
@@ -258,6 +262,8 @@ pub struct Locker {
     /// Whether the free kit was given since the last raid. There is only one for each, or it could be
     /// sold again and again.
     pub was_helped: bool,
+    /// What can be built again at the gunbench. It is only kept here, and nobody else knows of it.
+    pub presets: Vec<Preset>,
     /// What has not been looked at yet, on a body that is searched.
     pub unknown: BTreeSet<Id>,
     path: Option<PathBuf>,
@@ -301,7 +307,9 @@ impl Locker {
                 None
             },
         );
-        (locker.stash, locker.money, locker.made, locker.was_helped) = kept?;
+        let read = kept?;
+        (locker.stash, locker.money, locker.made) = (read.stash, read.money, read.made);
+        (locker.was_helped, locker.presets) = (read.was_helped, read.presets);
         Some(locker)
     }
 
@@ -314,6 +322,7 @@ impl Locker {
             money: FIRST_MONEY,
             made: BTreeSet::new(),
             was_helped: false,
+            presets: Vec::new(),
             unknown: BTreeSet::new(),
             path: None,
             home: None,
@@ -389,9 +398,9 @@ impl Locker {
         }
         let read = file::read(&path, |saved| understand(saved, &locker.catalogue));
         let read = read.context(file::Unreadable("stash"))?;
-        if let Some((stash, money, made, was_helped)) = read {
-            (locker.stash, locker.money, locker.made) = (stash, money, made);
-            locker.was_helped = was_helped;
+        if let Some(read) = read {
+            (locker.stash, locker.money, locker.made) = (read.stash, read.money, read.made);
+            (locker.was_helped, locker.presets) = (read.was_helped, read.presets);
         }
         locker.path = Some(path);
         Ok(locker)
@@ -661,6 +670,7 @@ impl Locker {
             money: 0,
             made: BTreeSet::new(),
             was_helped: false,
+            presets: Vec::new(),
             unknown: BTreeSet::new(),
             path: None,
             home: self.path.clone(),
@@ -871,6 +881,7 @@ impl Locker {
             made: self.made.clone(),
             rows: self.rows(),
             was_helped: self.was_helped,
+            presets: self.presets.clone(),
             things,
         };
         if let Err(error) = file::write(path, &saved) {
@@ -953,8 +964,14 @@ fn add(
     added.map_err(|why| anyhow!("things could not be moved: {why:?}"))
 }
 
-/// What is in a file: the things, the money, what was made, and whether the free kit was given.
-type Read = (Stash, u32, BTreeSet<String>, bool);
+/// What is in a file.
+struct Read {
+    stash: Stash,
+    money: u32,
+    made: BTreeSet<String>,
+    was_helped: bool,
+    presets: Vec<Preset>,
+}
 
 /// Everything goes through the rules again, so a doctored file cannot pack more than fits.
 fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
@@ -964,6 +981,7 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
         made,
         rows,
         was_helped,
+        presets,
         mut things,
     } = saved;
     // Worn things first: without the backpack there is no room in it.
@@ -1059,7 +1077,13 @@ fn understand(saved: Saved, catalogue: &Catalogue) -> Result<Read> {
     if version < scopes::IN_TWO_PARTS {
         money = money.saturating_add(scopes::add_mounts(&mut stash, catalogue));
     }
-    Ok((stash, money, made, was_helped))
+    Ok(Read {
+        stash,
+        money,
+        made,
+        was_helped,
+        presets: presets::read(presets),
+    })
 }
 
 #[cfg(test)]
@@ -1437,7 +1461,7 @@ pub(super) mod tests {
             assert_eq!((again.rows(), &again.made), (locker.rows(), &locker.made));
             locker = again;
         }
-        assert_eq!((locker.rows(), locker.made.len()), (31, 5));
+        assert_eq!((locker.rows(), locker.made.len()), (31, 6));
 
         // Down there things are kept too, also by whoever comes home from a raid.
         let last = corner(30);
@@ -1451,7 +1475,7 @@ pub(super) mod tests {
             let mut things = again.stash.things();
             assert!(things.any(|(_, packed)| packed.place == place), "{place:?}");
         }
-        assert_eq!((again.rows(), again.made.len()), (31, 5));
+        assert_eq!((again.rows(), again.made.len()), (31, 6));
         fs::remove_dir_all(folder).unwrap();
     }
 
@@ -1934,6 +1958,40 @@ pub(super) mod tests {
     }
 
     /// They were still in one piece when other guns were not any more.
+    /// From before the XRC had magazines of its own: it keeps the one that it was loaded with.
+    #[test]
+    fn a_gun_keeps_the_mk7_magazine_of_an_old_save() {
+        let (folder, path) = new_file();
+        let old = r#"{"version": 4, "money": 100, "rows": 13, "things": [
+            {"kind": "placeholder:xrc", "in": "worn", "slot": 0, "count": 43, "fitted": {
+                "barrel": "placeholder:xrc_stub",
+                "magazine": "placeholder:mk7_drum_magazine_8_6_blk_copper"}},
+            {"kind": "placeholder:mk7_magazine", "in": "stash", "x": 0, "y": 0,
+                "turned": false, "count": 7},
+            {"kind": "placeholder:mk7_25_round_magazine", "in": "stash", "x": 2, "y": 0,
+                "turned": false, "count": 0}]}"#;
+        fs::write(&path, old).unwrap();
+        let locker = Locker::at(path.clone()).unwrap();
+        let counts = |locker: &Locker| {
+            let things = locker.stash.things();
+            let magazines = things.filter(|(_, p)| p.item.kind.contains("magazine"));
+            let counts = magazines.map(|(_, p)| (p.item.kind.clone(), p.item.count));
+            let mut counts: Vec<_> = counts.collect();
+            counts.sort();
+            counts
+        };
+        let mk7 = |kind: &str, count| (format!("placeholder:mk7_{kind}"), count);
+        let there = [
+            mk7("25_round_magazine", 0),
+            mk7("drum_magazine_8_6_blk_copper", 43),
+            mk7("magazine", 7),
+        ];
+        assert_eq!(counts(&locker), there);
+        locker.save();
+        assert_eq!(counts(&Locker::at(path).unwrap()), there);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
     #[test]
     fn old_shotguns_get_their_parts_once() {
         let folder = std::env::temp_dir().join(format!("backup-stash-{}", uuid::Uuid::new_v4()));

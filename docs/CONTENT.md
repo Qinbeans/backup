@@ -663,7 +663,7 @@ A file in `recipes` for each thing that can be made at the workbench:
 - **`after`** is the recipe that has to be made before. Without it there is none.
 - **`gives`** is one thing. `{"stash_rows": 20}` is how many rows of tiles the stash has then, in all: more
   than the 13 of the start and more than the recipe before, and at most 40. `"range"` opens the range in the
-  Workshop, and no recipe comes after that one. Another kind of thing to make, such as an item, would be another name here.
+  Workshop and `"gunbench"` the gunbench, and no recipe comes after those. Another kind of thing to make, such as an item, would be another name here.
 - **`place`** is where on the list. A `name` has at most 15 letters, and `says` 80.
 - **An id is kept in the save** once it is made, so it should not change.
 

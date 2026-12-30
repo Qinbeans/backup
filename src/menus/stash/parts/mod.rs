@@ -4,7 +4,7 @@
 
 mod compare;
 mod draw;
-mod list;
+pub mod list;
 
 use std::cell::Cell;
 use std::collections::BTreeSet;
@@ -88,11 +88,15 @@ pub enum Wish {
     Ask(Id),
     /// Take this along with the mouse.
     Pull(Id),
+    /// On the gunbench: have this kind at a place, or nothing.
+    Want(u8, Option<String>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parts {
     pub gun: Id,
+    /// What it is like where it is.
+    shape: Shape,
     /// The number of the chosen place.
     at: Option<u8>,
     row: Option<usize>,
@@ -137,6 +141,44 @@ pub struct Parts {
     known: Option<(Option<u8>, bool, Stash)>,
 }
 
+/// How the window is laid out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shape {
+    /// Whether it is on the gunbench: it stays where it is, and whatever is clicked is tried at once.
+    is_bench: bool,
+    /// What is on its left ends here.
+    beside: f32,
+    /// How high the gun is seen, and so many rows of the list below it.
+    gun: f32,
+    seen: usize,
+    /// How wide the gun is seen at most.
+    widest: f32,
+}
+
+impl Shape {
+    fn beside_the_tiles() -> Self {
+        let tiles = layout::window();
+        Self {
+            is_bench: false,
+            beside: tiles.x + tiles.wide,
+            gun: GUN,
+            seen: SEEN,
+            widest: MIDDLE.1,
+        }
+    }
+
+    /// `beside` is where all else on the gunbench ends.
+    fn on_the_bench(beside: f32) -> Self {
+        Self {
+            is_bench: true,
+            beside,
+            gun: GUN + 2.0 * ROW,
+            seen: SEEN - 2,
+            widest: 200.0,
+        }
+    }
+}
+
 /// Points all over an area, so many pixels apart.
 fn points(area: Area, apart: usize) -> impl Iterator<Item = (f32, f32)> {
     let across = (0..area.wide as usize).step_by(apart);
@@ -149,26 +191,39 @@ fn points(area: Area, apart: usize) -> impl Iterator<Item = (f32, f32)> {
 
 /// Of what a picture this wide has beside the tiles, how much the middle column has, and the one on its
 /// right. The third is whether there is room for one on the left too.
-fn columns(width: f32) -> (f32, f32, bool) {
-    let tiles = layout::window();
-    let room = width - EDGE - (tiles.x + tiles.wide + BESIDE_TILES);
+fn columns(shape: Shape, width: f32) -> (f32, f32, bool) {
+    let room = width - EDGE - (shape.beside + BESIDE_TILES);
     let middle = room - CHANGES - DETAILS;
     // So much every name needs.
     if middle >= 120.0 {
-        return (middle.min(MIDDLE.1), DETAILS, true);
+        return (middle.min(shape.widest), DETAILS, true);
     }
     let middle = (room - SHARED.0).clamp(MIDDLE.0, 124.0);
     (middle, (room - middle).clamp(SHARED.0, SHARED.1), false)
 }
 
-fn closeness(width: f32) -> f32 {
-    columns(width).0 * CLOSENESS
+fn closeness(shape: Shape, width: f32) -> f32 {
+    // On the bench it is as wide as it can be without being higher than its room.
+    columns(shape, width).0.min(shape.gun * MIDDLE.1 / GUN) * CLOSENESS
 }
 
 impl Parts {
     pub fn new(gun: Id, width: f32) -> Self {
+        Self::with(Shape::beside_the_tiles(), gun, width)
+    }
+
+    /// The same on the gunbench, right of what ends at `beside`.
+    pub fn on_the_bench(gun: Id, beside: f32, width: f32) -> Self {
+        Self {
+            corner: OPENS,
+            ..Self::with(Shape::on_the_bench(beside), gun, width)
+        }
+    }
+
+    fn with(shape: Shape, gun: Id, width: f32) -> Self {
         Self {
             gun,
+            shape,
             at: None,
             row: None,
             top: 0,
@@ -182,7 +237,7 @@ impl Parts {
             is_aside: false,
             beside: None,
             width,
-            turning: Turning::from_afar(FIRST, closeness(width)),
+            turning: Turning::from_afar(FIRST, closeness(shape, width)),
             places: Vec::new(),
             whose: None,
             hidden: BTreeSet::new(),
@@ -196,6 +251,12 @@ impl Parts {
 
     /// Work out what there is, if anything changed.
     pub fn look(&mut self, locker: &Locker, fixed: &BTreeSet<Id>, in_raid: bool) {
+        let gun = self.gun;
+        self.look_with(locker, |at| list::rows(locker, gun, at, fixed, in_raid));
+    }
+
+    /// The same with other rows for a place.
+    pub fn look_with(&mut self, locker: &Locker, rows_of: impl Fn(u8) -> Vec<Row>) {
         let is_known = |(at, buys, stash): &(Option<u8>, bool, Stash)| {
             *at == self.at && *buys == self.buys && *stash == locker.stash
         };
@@ -231,11 +292,13 @@ impl Parts {
         {
             self.choose(None);
         }
-        let rows = self
-            .at
-            .map(|at| list::rows(locker, self.gun, at, fixed, in_raid));
+        let rows = self.at.map(rows_of);
         let rows = rows.unwrap_or_default();
-        self.rows = if self.buys { rows } else { list::folded(rows) };
+        self.rows = if self.buys || self.shape.is_bench {
+            rows
+        } else {
+            list::folded(rows)
+        };
         self.row = self.row.filter(|row| *row < self.rows.len());
         self.known = Some((self.at, self.buys, locker.stash.clone()));
     }
@@ -246,7 +309,11 @@ impl Parts {
 
     /// Whether there are three columns: with two, the right one has to do for both.
     pub fn is_wide(&self) -> bool {
-        columns(self.width).2
+        columns(self.shape, self.width).2
+    }
+
+    pub fn is_on_the_bench(&self) -> bool {
+        self.shape.is_bench
     }
 
     /// What the left column tells of now.
@@ -256,7 +323,7 @@ impl Parts {
 
     /// Its top right corner, so that it is always whole on the screen.
     fn corner(&self) -> (f32, f32) {
-        let (middle, right, is_wide) = columns(self.width);
+        let (middle, right, is_wide) = columns(self.shape, self.width);
         let all = middle + right + if is_wide { CHANGES } else { 0.0 };
         let most = self.width - EDGE;
         let (x, y) = self.corner;
@@ -266,7 +333,7 @@ impl Parts {
 
     /// The gun itself with its details, whatever is on their left.
     pub fn right(&self) -> Area {
-        let (_, wide, _) = columns(self.width);
+        let (_, wide, _) = columns(self.shape, self.width);
         let (x, y) = self.corner();
         Area {
             x: x - wide,
@@ -279,11 +346,11 @@ impl Parts {
     /// The gun, and the list below it if a place is chosen. While something is dragged, what is below
     /// the gun is free.
     pub fn middle(&self) -> Area {
-        let (wide, ..) = columns(self.width);
+        let (wide, ..) = columns(self.shape, self.width);
         let right = self.right();
         let high = match self.is_dragged_to {
             false => HIGH,
-            true => TITLE + GUN + ROW + 2.0,
+            true => TITLE + self.shape.gun + ROW + 2.0,
         };
         Area {
             x: right.x - wide,
@@ -297,7 +364,7 @@ impl Parts {
     pub fn left(&self) -> Option<Area> {
         let is_there = self.is_wide() && self.beside.is_some() && !self.is_dragged_to;
         let right = self.right();
-        let (middle, ..) = columns(self.width);
+        let (middle, ..) = columns(self.shape, self.width);
         is_there.then_some(Area {
             x: right.x - middle - CHANGES,
             wide: CHANGES,
@@ -333,7 +400,7 @@ impl Parts {
         let area = self.middle();
         Area {
             y: area.y + TITLE,
-            high: GUN,
+            high: self.shape.gun,
             ..area
         }
     }
@@ -377,14 +444,16 @@ impl Parts {
     /// The groove beside the list and what moves in it, if there is more than is seen.
     fn bar(&self) -> Option<[Area; 2]> {
         let (rows, first) = (self.rows.len(), self.line(0));
-        let last = rows.checked_sub(SEEN).filter(|last| *last > 0)?;
+        let last = rows.checked_sub(self.shape.seen).filter(|last| *last > 0)?;
         let groove = Area {
             x: first.x + first.wide - BAR,
             wide: BAR,
-            high: ROW * SEEN as f32,
+            high: ROW * self.shape.seen as f32,
             ..first
         };
-        let high = (groove.high * SEEN as f32 / rows as f32).round().max(5.0);
+        let high = (groove.high * self.shape.seen as f32 / rows as f32)
+            .round()
+            .max(5.0);
         let along = self.top.min(last) as f32 / last as f32;
         let knob = Area {
             y: groove.y + ((groove.high - high) * along).round(),
@@ -410,7 +479,7 @@ impl Parts {
         };
         self.pulls_bar |= input.click && groove.holds(input.pointer);
         if self.pulls_bar {
-            let last = (self.rows.len() - SEEN) as f32;
+            let last = (self.rows.len() - self.shape.seen) as f32;
             let along = input.pointer.1 - groove.y - knob.high / 2.0;
             let along = along / (groove.high - knob.high);
             self.top = (along.clamp(0.0, 1.0) * last).round() as usize;
@@ -424,7 +493,7 @@ impl Parts {
         self.hidden.clear();
         let there = self.places.iter().filter(|spot| spot.part.is_some());
         let there: Vec<u8> = there.map(|spot| spot.at).collect();
-        let side = Turning::from_afar(FIRST, closeness(self.width));
+        let side = Turning::from_afar(FIRST, closeness(self.shape, self.width));
         let room = self.room();
         let all = points(room, STEP);
         let all = all.filter_map(|point| Some((point, self.seen(room, &side, point).flatten()?)));
@@ -570,7 +639,7 @@ impl Parts {
 
     /// Where that click goes.
     fn button(&self) -> Area {
-        let line = self.line(SEEN);
+        let line = self.line(self.shape.seen);
         let (wide, high) = BUTTON;
         Area {
             x: line.x + INSET - 2.0,
@@ -599,7 +668,7 @@ impl Parts {
         if !self.has_list() {
             return None;
         }
-        let mut seen = (0..SEEN).filter(|down| self.line(*down).holds(point));
+        let mut seen = (0..self.shape.seen).filter(|down| self.line(*down).holds(point));
         self.about(seen.next()? + self.top)
     }
 
@@ -631,6 +700,11 @@ impl Parts {
         (self.row, self.top) = (None, 0);
     }
 
+    /// Something was tried on the gunbench. The list stays where it is.
+    pub fn tried(&mut self) {
+        self.row = None;
+    }
+
     /// One step back. Returns whether it stays open.
     pub fn back(&mut self) -> bool {
         if self.row.is_some() {
@@ -645,8 +719,8 @@ impl Parts {
 
     /// The picture may be another size now.
     fn is_as_wide_as(&mut self, width: f32) {
-        if columns(self.width) != columns(width) {
-            self.turning.go_to(closeness(width), 0.0);
+        if columns(self.shape, self.width) != columns(self.shape, width) {
+            self.turning.go_to(closeness(self.shape, width), 0.0);
         }
         self.width = width;
     }
@@ -705,6 +779,9 @@ impl Parts {
         let part_at = |at| self.places.iter().find(|spot| spot.at == at)?.part;
         if is_inside && (input.click || input.context) {
             let (right, top) = self.corner();
+            if self.shape.is_bench && y < top + TITLE {
+                return Wish::Nothing;
+            }
             if self.cross().holds(input.pointer) {
                 return if input.click {
                     Wish::Close
@@ -736,7 +813,7 @@ impl Parts {
         let wheel = if is_on_gun { input.wheel } else { 0.0 };
         self.turning.update(input, room, wheel, delta);
         if self.has_list() && is_inside && !is_on_gun {
-            let last = self.rows.len().saturating_sub(SEEN);
+            let last = self.rows.len().saturating_sub(self.shape.seen);
             if self.pull_bar(input) {
                 return Wish::Nothing;
             }
@@ -748,7 +825,7 @@ impl Parts {
             if let Some(id) = self.taken_off().filter(|_| button && input.click) {
                 return Wish::Do(Deed::Across(id));
             }
-            let mut seen = (0..SEEN).filter(|down| down + self.top < self.rows.len());
+            let mut seen = (0..self.shape.seen).filter(|down| down + self.top < self.rows.len());
             let under = seen.find(|down| self.line(*down).holds(input.pointer));
             let under = under.map(|down| down + self.top);
             if let Some(row) = under.filter(|_| input.context) {
@@ -761,7 +838,9 @@ impl Parts {
                 if self.unfold(row) {
                     return Wish::Nothing;
                 }
-                if self.row == Some(row) {
+                // Trying costs nothing there.
+                if self.row == Some(row) || self.shape.is_bench {
+                    self.row = Some(row);
                     return self.wish();
                 }
                 self.row = Some(row);
@@ -806,7 +885,9 @@ impl Parts {
                 .map_or(first, |row| (row as i32 + down).clamp(0, last))
                 as usize;
             self.row = Some(row);
-            self.top = self.top.clamp((row + 1).saturating_sub(SEEN), row);
+            self.top = self
+                .top
+                .clamp((row + 1).saturating_sub(self.shape.seen), row);
             return Wish::Nothing;
         }
         if input.choose {
@@ -821,6 +902,10 @@ impl Parts {
     /// What the chosen row is for.
     fn wish(&self) -> Wish {
         match (self.chosen(), self.at) {
+            (Some(row), Some(at)) if self.shape.is_bench => match row.from {
+                From::There(_) => Wish::Nothing,
+                _ => Wish::Want(at, Some(row.kind.clone())),
+            },
             (Some(row), Some(at)) if row.why.is_none() => row.wish(self.gun, at),
             _ => Wish::Nothing,
         }
