@@ -56,6 +56,24 @@ pub fn one_of(kinds: &[String], gun: &Kind) -> String {
     }
 }
 
+/// What has to go on before this place of a gun is there. None if it is there already.
+pub fn waits_for(locker: &Locker, gun: Id, at: u8) -> Option<String> {
+    let (stash, all) = (&locker.stash, &locker.catalogue);
+    if stash.has_place(gun, at, all) {
+        return None;
+    }
+    let kind = all.kind(&stash.get(gun)?.item)?;
+    let needs = &kind.mounts.get(usize::from(at))?.terms.needs;
+    let is_on = |first: &[String]| {
+        stash
+            .fitted(gun)
+            .any(|(.., on)| first.contains(&on.item.kind))
+    };
+    let missing = needs.iter().filter(|first| !is_on(first));
+    let missing: Vec<_> = missing.map(|first| one_of(first, kind)).collect();
+    Some(missing.join(" and "))
+}
+
 /// As many of these names as there is room for after the first words.
 fn listed(words: &str, names: &[&str]) -> String {
     let mut line = words.to_owned();

@@ -601,6 +601,9 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             let packed = locker.stash.get(id);
             packed.is_some_and(|packed| !matches!(packed.place, Place::Fitted { .. }))
         };
+        if let Some(first) = needs::waits_for(locker, gun, at) {
+            return Some((format!("This place needs {first} first"), WAITS));
+        }
         let is_taken = stash.fitted(gun).any(|(place, ..)| place == at);
         let words = match fits.into_iter().any(is_loose) {
             true => "What you have for this place is lit up",

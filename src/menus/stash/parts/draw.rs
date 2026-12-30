@@ -205,6 +205,7 @@ impl Drawn {
                     Some(false) => WAITS,
                 },
                 None if is_meant => CHOSEN,
+                None if spot.waits.is_some() => FAINT,
                 None => NAME,
             };
             goes = goes.max(takes(at));
@@ -231,7 +232,11 @@ impl Drawn {
                     true => parts.name_of(at).into(),
                     false => format!("{}: {part}", parts.name_of(at)),
                 };
-                (line, CHOSEN)
+                match spot.and_then(|spot| spot.waits.as_ref()) {
+                    // Its name is at the mark.
+                    Some(first) if held.is_none() => (format!("First put on {first}"), WAITS),
+                    _ => (line, CHOSEN),
+                }
             }
             None if held.is_some() => match goes {
                 None => (NOWHERE.into(), WORSE),
@@ -328,6 +333,14 @@ impl Drawn {
                 for (i, line) in off.iter().take(LINES - 1).enumerate() {
                     write(line, x, first + (i + 1) as f32 * ROW, WORSE);
                 }
+            }
+            let spot = parts.places.iter().find(|spot| spot.at == at);
+            if let Some(waits) = spot.and_then(|spot| spot.waits.as_ref()) {
+                let words = lines(&format!("First put on {waits}"), right - x);
+                for (i, line) in words.iter().take(LINES).enumerate() {
+                    write(line, x, first + i as f32 * ROW, WAITS);
+                }
+                return;
             }
             write(
                 hint(locker, parts, at),

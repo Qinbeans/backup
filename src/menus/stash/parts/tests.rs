@@ -710,3 +710,28 @@ fn the_chosen_and_the_pointed_place_are_named_inside_the_window() {
         }
     }
 }
+
+#[test]
+fn a_place_that_waits_says_for_what_and_is_there_once_that_is_on() {
+    let locker = Locker::with_everything().unwrap();
+    let all = &locker.catalogue;
+    let mut many = 0;
+    for (gun, packed) in locker.stash.things() {
+        if !placeholders::is_gun(&packed.item.kind) {
+            continue;
+        }
+        let spots = list::places(&locker, gun).unwrap();
+        let mounts = &all.kind(&packed.item).unwrap().mounts;
+        assert_eq!(spots.len(), mounts.len(), "{}", packed.item.kind);
+        // Those that are there come first.
+        assert!(spots.is_sorted_by_key(|spot| spot.waits.is_some()));
+        for spot in &spots {
+            let is_there = locker.stash.has_place(gun, spot.at, all);
+            assert_eq!(spot.waits.is_none(), is_there, "{}", spot.name);
+            many += usize::from(!is_there);
+            let first = spot.waits.as_deref();
+            assert!(first.is_none_or(|first| !first.is_empty()), "{}", spot.name);
+        }
+    }
+    assert!(many > 0);
+}

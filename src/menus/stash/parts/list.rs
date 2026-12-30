@@ -1,6 +1,6 @@
 //! What there is for a place on a gun: what is there, what the player has, and what can be bought.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use backup_sim::stash::{Id, Item, Mount, Place, Refusal};
@@ -13,7 +13,7 @@ use crate::content::placeholders::looks;
 use crate::content::traders;
 use crate::loot::Deed;
 use crate::menus::fits;
-use crate::menus::needs::Needs;
+use crate::menus::needs::{self, Needs};
 use crate::menus::places;
 use crate::storage::stash::Locker;
 
@@ -64,6 +64,8 @@ pub struct Spot {
     pub point: Vec3,
     /// What is there.
     pub part: Option<Id>,
+    /// What has to go on first, if the place is not there yet.
+    pub waits: Option<String>,
 }
 
 /// Where a place is that the model does not tell of, from its middle: what is worn has its plates in
@@ -78,7 +80,24 @@ fn usual(name: &str, size: [i32; 3]) -> [f32; 3] {
     }
 }
 
-/// The places on a gun or on what is worn that are there now, from its back to its front.
+/// Where a place is on the model, or else where that is seen which it waits for.
+fn point_of(name: &str, mounts: &[Mount], points: &BTreeMap<String, [f32; 3]>) -> Option<[f32; 3]> {
+    let mut name = name;
+    // A place may wait for one that waits itself.
+    for _ in mounts {
+        if let Some(point) = points.get(name) {
+            return Some(*point);
+        }
+        let first = mounts.iter().find(|mount| mount.name == name)?;
+        let first = first.terms.needs.first()?;
+        let brings = |mount: &&Mount| mount.takes.iter().any(|kind| first.contains(kind));
+        name = &mounts.iter().find(brings)?.name;
+    }
+    None
+}
+
+/// The places on a gun or on what is worn, from its back to its front. Those that wait for
+/// something else come after all that are there now.
 pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
     let Some(model) = locker.gun(gun) else {
         return Ok(Vec::new());
@@ -87,25 +106,25 @@ pub fn places(locker: &Locker, gun: Id) -> Result<Vec<Spot>> {
     let large = voxel(size);
     let kind = locker.stash.get(gun);
     let kind = kind.and_then(|packed| locker.catalogue.kind(&packed.item));
-    let mounts = (0..).zip(kind.into_iter().flat_map(|kind| &kind.mounts));
-    let is_there = |at| locker.stash.has_place(gun, at, &locker.catalogue);
+    let mounts = kind.map_or(&[][..], |kind| &kind.mounts);
     let spot = |(at, mount): (u8, &Mount)| {
         let name = places::title(&mount.name);
-        let [x, y, z] = points
-            .get(&mount.name)
-            .copied()
-            .unwrap_or_else(|| usual(&mount.name, size));
+        let [x, y, z] =
+            point_of(&mount.name, mounts, &points).unwrap_or_else(|| usual(&mount.name, size));
         let mut fitted = locker.stash.fitted(gun);
         Spot {
             at,
             name,
             point: Vec3::new(x * large, y * large, z * large),
             part: fitted.find(|(place, ..)| *place == at).map(|(_, id, _)| id),
+            waits: needs::waits_for(locker, gun, at),
         }
     };
-    let there = mounts.filter(|(at, _)| is_there(*at));
-    let mut spots: Vec<_> = there.map(spot).collect();
-    spots.sort_by(|a, b| b.point.z.total_cmp(&a.point.z));
+    let mut spots: Vec<_> = (0..).zip(mounts).map(spot).collect();
+    spots.sort_by(|a, b| {
+        let there = a.waits.is_some().cmp(&b.waits.is_some());
+        there.then(b.point.z.total_cmp(&a.point.z))
+    });
     Ok(spots)
 }
 
