@@ -127,6 +127,9 @@ pub(crate) struct Blow {
 /// So many blocks one gets down from a rock at once, if there is no other way.
 const DROPS: i32 = 7;
 
+/// How far on there may be ground again behind a gap that it steps over, in metres.
+const GAPS: [f32; 7] = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
+
 /// Whether somebody who goes from one place to another would fall there, and stands before that.
 pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
     body.ground(level, to).is_none() && body.ground(level, from).is_some()
@@ -638,7 +641,8 @@ impl Enemy {
                 && around.paths.stands(before, BLOCK_SIZE * 2.0).is_none()
         };
         let there = ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || drops(*to));
-        self.position = there.unwrap_or(before);
+        let over = self.over_a_gap(around.level, step);
+        self.position = over.or(there).unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;
@@ -656,6 +660,21 @@ impl Enemy {
             });
             self.hobble(events);
         }
+    }
+
+    /// Where it gets over a gap that is narrower than a foot, if a step ends above one. Down a rough slope there
+    /// are many, and whoever went around each could come back to the same one for ever.
+    fn over_a_gap(&self, level: &Level, step: Vec3) -> Option<Vec3> {
+        let (at, body) = (self.position, self.kind.body);
+        if !is_over_an_edge(body, level, at, at + step) {
+            return None;
+        }
+        let along = step.normalized();
+        let beyond = GAPS.into_iter().map(|far| at + along * far);
+        let is_free = |to: &Vec3| !body.is_stuck(level, *to);
+        beyond
+            .take_while(is_free)
+            .find_map(|to| body.ground(level, to))
     }
 
     /// Take in what a step does to it with both legs broken.
