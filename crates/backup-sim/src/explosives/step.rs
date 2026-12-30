@@ -3,7 +3,7 @@
 use super::blast::{Near, go_off};
 use super::live::{Live, MOST_LIVE, gravity};
 use crate::STEP;
-use crate::enemies::{Enemy, Foe};
+use crate::enemies::{Enemy, Foe, HitBox};
 use crate::health::Side;
 use crate::level::{Level, Surface};
 use crate::party::Party;
@@ -247,7 +247,10 @@ impl Live {
                     return;
                 };
                 let part = one.first_hit(from, ahead).map(|(_, part)| *part);
-                let Some(part) = part else { return };
+                // It is too thick for the small places that are weak to a shot.
+                let Some(part) = part.map(|part| HitBox { times: 1, ..part }) else {
+                    return;
+                };
                 let side = Side::hit(ahead, one.facing);
                 let wound = part.hurt(&mut one.health, side, damage, penetration);
                 let (who, at, weak) = (number as u8, self.at, part.is_weak());

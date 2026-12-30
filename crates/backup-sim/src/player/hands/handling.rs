@@ -511,6 +511,7 @@ impl Hands {
             if !can {
                 self.waiting = false;
                 let why = match inside.magazine {
+                    None if matches!(weapon.loading, Loading::Shells { .. }) => Why::Empty,
                     None => Why::NoMagazine,
                     Some(magazine) if magazine.rounds > 0 => Why::SlideBack,
                     Some(_) => Why::Empty,

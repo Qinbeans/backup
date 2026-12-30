@@ -114,6 +114,16 @@ pub(super) struct Near<'a> {
     pub players: &'a mut Party,
 }
 
+/// So many splinters of one burst count for the same limb of an enemy. The rest go where others already
+/// are, so that whoever stands right on it is no worse off than somebody a step away.
+fn most_in(limb: Limb) -> u8 {
+    match limb {
+        Limb::Head => 3,
+        Limb::Torso => 8,
+        _ => 4,
+    }
+}
+
 /// What each limb of somebody took, all together, and where.
 type Wounds = [Option<(Wound, Vec3, bool, Harm)>; Limb::COUNT];
 
@@ -283,6 +293,8 @@ pub(super) fn go_off(
     }
 
     let mut seen = 0;
+    // How many have hit which limb of whom.
+    let mut taken = vec![[0u8; Limb::COUNT]; near.len()];
     for i in 0..burst.splinters.count {
         let way = way(rng);
         let hit = level.first_hit_within(at, way, reach);
@@ -309,9 +321,18 @@ pub(super) fn go_off(
                 let Some(one) = enemies[who].as_mut() else {
                     continue;
                 };
+                let place = near.iter().position(|other| *other == who);
+                let before = place.map(|place| &mut taken[place][part.limb as usize]);
+                if let Some(before) = before {
+                    if *before >= most_in(part.limb) {
+                        continue;
+                    }
+                    *before += 1;
+                }
+                let part = HitBox { times: 1, ..part };
                 let side = Side::hit(way, one.facing);
                 let wound = part.hurt(&mut one.health, side, damage, penetration);
-                wounds_of(who, wound, there, part.is_weak(), Harm::Splinter);
+                wounds_of(who, wound, there, false, Harm::Splinter);
             }
             Some((Err(who), part)) => {
                 let Some(one) = players.get_mut(who) else {

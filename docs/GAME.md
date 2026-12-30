@@ -1139,6 +1139,8 @@ behind something, many at once, and doors that nobody wants to be the first thro
 - **Rounds need some metres:** 14 for 40 mm and 16 for 35 mm. Nearer they only hit, and do not go off.
 - **They fall.** Sights of launchers are set for the distance with the wheel, and the wheel's marks say how far.
 - **40 mm** comes as HE, as dual purpose with a jet for armour, and as buckshot. **35 mm** as HE, armour piercing and with more splinters.
+- **No short cut past a boss:** he takes two to four rounds that hit his head, or up to ten that do not. At most a few splinters of each burst
+  count for the same limb, and his weak places are only weak to shots.
 - **Dear and heavy on purpose:** a round costs more than a magazine for a rifle, and four fill a tile. A launcher takes the place of a rifle on the back.
 - **Enemies run from a grenade** that they see near them, and get behind something. There they crouch, look out for the player and shoot
   at whoever they see. They come out after two seconds, or once it has gone off. Some raiders and hunters throw one at whoever stays
