@@ -10,7 +10,7 @@ use super::dot::{Dot, Eye, Through, scoped};
 use super::flash::{self, Flash};
 use super::motion::Belongs;
 use super::plan::{Plan, Planned, VOXEL, is_seen};
-use super::scope::Lens;
+use super::scope::{self, Lens};
 use crate::content::pack::CANTED;
 use crate::content::{kit, pack};
 use crate::render::shaders::{Reticle, WorldShader};
@@ -100,7 +100,12 @@ impl Gun {
         (tint, eye): (Color, &Eye),
         arms: &mut Arms,
     ) -> Vec<Beam> {
-        let carried = self.carry.follow(&self.plan, moment, delta);
+        let mut carried = self.carry.follow(&self.plan, moment, delta);
+        if eye.through.scoped >= 1.0
+            && let Some(glass) = self.opening(&carried)
+        {
+            carried.held.by += scope::steadied(glass, eye.near);
+        }
         arms.show(&self.plan, &carried, moment, delta, tint);
         for part in &self.parts {
             let at = in_hand(&self.plan.shape, carried.held, carried.placed[part.piece]);
@@ -205,10 +210,15 @@ impl Gun {
         dot.map_or_else(String::new, |dot| dot.says(setting))
     }
 
+    /// Where the middle of the glass that enlarges is, seen from the eye.
+    fn opening(&self, carried: &Carried) -> Option<Vec3> {
+        let (point, middle) = self.plan.opens()?;
+        Some(self.on_piece(carried, point, middle))
+    }
+
     fn lens(&self, carried: &Carried, eye: &Eye) -> Option<Lens> {
         let radius = (self.plan.enlarges()? + 0.5) * VOXEL;
-        let (point, middle) = self.plan.opens()?;
-        let glass = self.on_piece(carried, point, middle);
+        let glass = self.opening(carried)?;
         let ahead = carried.held.turn.turn(Vec3::new(0.0, 0.0, -1.0));
         let on_screen = |at: Vec3| [at.x, at.y].map(|side| side / (-at.z).max(0.03) * eye.near);
         Some(Lens {

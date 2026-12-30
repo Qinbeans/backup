@@ -8,7 +8,7 @@ use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Rectangle, Vector2, Vector3, View3D};
 
 use super::dot::Through;
-use crate::config::constants::PICTURE_HEIGHT;
+use crate::config::constants::{PICTURE_HEIGHT, WORLD_HEIGHT};
 use crate::render::level::Sky;
 use crate::render::shaders::{Look, WorldShader};
 use crate::render::view::{Head, vector};
@@ -29,6 +29,17 @@ pub struct Lens {
     /// What the gun points at, on the screen and seen from the eye.
     pub at: [f32; 2],
     pub ahead: Vec3,
+}
+
+/// How far to move a gun that is at the eye, in metres to the right and up, so that its glass is a whole
+/// number of pixels from the middle of the finer picture. Else each voxel around the glass goes on to
+/// the next pixel at a time of its own, and they grow and shrink while one walks.
+/// `near` is how many halves of the picture's height something is up that is as far up as away.
+pub fn steadied(glass: Vec3, near: f32) -> Vec3 {
+    let away = (-glass.z).max(0.03);
+    let pixel = away / (near * WORLD_HEIGHT as f32 / 2.0);
+    let off = |at: f32| ((at / pixel).round() * pixel) - at;
+    Vec3::new(off(glass.x), off(glass.y), 0.0)
 }
 
 /// How the world is seen: through what, how far, and the colour where there is nothing.
@@ -139,5 +150,48 @@ impl Glass {
             .set_rim(RIM + (1.0 - RIM) * (1.0 - through.scoped));
         let [right, up] = [0, 1].map(|i| (lens.at[i] - lens.middle[i]) / (lens.radius * 2.0));
         self.view.set_shift(Vector2::new(right, up));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As at the eye, where a voxel around the glass is about 21 pixels large.
+    const NEAR: f32 = 2.904;
+    const AWAY: f32 = 0.0815;
+    const VOXEL: f32 = 0.0025;
+    const LINES: f32 = WORLD_HEIGHT as f32;
+
+    /// The pixel in which something begins that is so many metres to the right.
+    fn pixel(right: f32) -> i32 {
+        (right / AWAY * NEAR * LINES / 2.0 + LINES / 2.0).round() as i32
+    }
+
+    /// How large the voxels around a glass are in pixels, if it is so far to the right.
+    fn voxels(right: f32) -> Vec<i32> {
+        let edges: Vec<_> = (-6..=6).map(|i| pixel(right + i as f32 * VOXEL)).collect();
+        edges.windows(2).map(|two| two[1] - two[0]).collect()
+    }
+
+    #[test]
+    fn what_is_around_a_glass_keeps_its_shape_while_the_gun_swings() {
+        let swings = (0..200).map(|i| (i as f32 * 0.05).sin() * 0.0005);
+        let (mut before, mut most) = (Vec::new(), 0.0_f32);
+        for right in swings {
+            let off = steadied(Vec3::new(right, -right, -AWAY), NEAR);
+            assert_eq!(voxels(right + off.x), voxels(0.0));
+            before.push(voxels(right));
+            most = most.max(off.x.abs().max(off.y.abs()));
+        }
+        // It would not without this, and nobody sees by how much the gun is moved.
+        assert!(before.iter().any(|sizes| *sizes != voxels(0.0)));
+        assert!(most / AWAY * NEAR * LINES / 2.0 < 0.51);
+    }
+
+    #[test]
+    fn a_gun_that_is_held_still_stays_where_it_is() {
+        let off = steadied(Vec3::new(0.0, 0.0, -AWAY), NEAR);
+        assert_eq!(off, Vec3::ZERO);
     }
 }
