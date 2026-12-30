@@ -608,7 +608,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     }
     let pointed_at = || drag.under(pointer, &locker.stash, &locker.catalogue);
     if let Some((gun, at)) = drag.looks_for(pointer, &locker.stash, &locker.catalogue) {
-        let (fits, _) = fits::owned(locker, gun, at);
+        let (fits, others) = fits::owned(locker, gun, at);
         let is_loose = |id| {
             let packed = locker.stash.get(id);
             packed.is_some_and(|packed| !matches!(packed.place, Place::Fitted { .. }))
@@ -619,6 +619,9 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         let is_taken = locker.stash.fitted(gun).any(|(place, ..)| place == at);
         let words = match fits.into_iter().any(is_loose) {
             true => "What you have for this place is lit up",
+            false if others.into_iter().any(is_loose) => {
+                "What you have for this place has another calibre"
+            }
             false if is_taken => "You have nothing else for this place",
             false => "You have nothing for this place",
         };
