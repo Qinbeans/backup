@@ -54,6 +54,8 @@ const NEAR: f32 = 6.0;
 /// A part of which fewer pixels are seen than this has a mark. It is looked at every few pixels.
 const ENOUGH: usize = 64;
 const STEP: usize = 2;
+/// So far beside a part it is still meant, in steps outwards.
+const BESIDE: [f32; 4] = [2.0, 4.0, 6.0, 8.0];
 /// How far something is pulled before it comes along.
 const PULL: f32 = 4.0;
 /// The place that most come for.
@@ -317,7 +319,8 @@ impl Parts {
                 ..self.room()
             };
             let all = points(room, STEP);
-            let all = all.filter_map(|point| Some((point, self.part_in(room, &side, point)?)));
+            let all =
+                all.filter_map(|point| Some((point, self.seen(room, &side, point).flatten()?)));
             let all: Vec<_> = all.collect();
             // A mark may hide what was left of another part.
             loop {
@@ -401,17 +404,36 @@ impl Parts {
     /// another place.
     pub fn pointed(&self, point: (f32, f32)) -> Option<u8> {
         let mark = self.mark_near(point, |at| self.is_shown(at, point));
-        mark.or_else(|| self.part_in(self.room(), &self.turning, point))
+        mark.or_else(|| self.part_at(point))
     }
 
     /// The same for something that is held there. `takes` are the places that it goes to.
     pub fn dropped_on(&self, point: (f32, f32), takes: impl Fn(u8) -> bool) -> Option<u8> {
-        let part = || self.part_in(self.room(), &self.turning, point);
+        let part = || self.part_at(point);
         self.mark_near(point, &takes).or_else(part)
     }
 
-    /// The place of the part that is seen at a point.
-    fn part_in(&self, room: Area, turning: &Turning, point: (f32, f32)) -> Option<u8> {
+    /// The place of the part that is seen at a point, or of the nearest one if nothing is: a stock
+    /// may be a frame with a hole in it, and a barrel is thin.
+    fn part_at(&self, point: (f32, f32)) -> Option<u8> {
+        let seen = |(x, y): (f32, f32)| {
+            let point = (point.0 + x, point.1 + y);
+            self.seen(self.room(), &self.turning, point)
+        };
+        let mut around = BESIDE.iter().flat_map(|far| {
+            let turns = (0..8).map(|turn| turn as f32 * std::f32::consts::FRAC_PI_4);
+            turns.map(move |turn| (far * turn.cos(), far * turn.sin()))
+        });
+        match seen((0.0, 0.0)) {
+            Some(place) => place,
+            None if self.room().holds(point) => around.find_map(|by| seen(by).flatten()),
+            None => None,
+        }
+    }
+
+    /// The place of the part that is exactly at a point, or `Some(None)` for what always belongs to
+    /// the gun.
+    fn seen(&self, room: Area, turning: &Turning, point: (f32, f32)) -> Option<Option<u8>> {
         let whose = self.whose.as_ref()?;
         if !room.holds(point) {
             return None;
@@ -421,8 +443,8 @@ impl Parts {
         let from = [from.x, from.y, from.z].map(|n| n / large);
         let place = whose.first_on(from, [along.x, along.y, along.z])?;
         let mut spots = self.places.iter();
-        let spot = spots.find(|spot| spot.place == place && spot.part.is_some())?;
-        Some(spot.at)
+        let spot = spots.find(|spot| Some(spot.place.as_str()) == place && spot.part.is_some());
+        Some(spot.map(|spot| spot.at))
     }
 
     /// The place that things are looked for: the one pointed at, or else the chosen one.

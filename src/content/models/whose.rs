@@ -86,9 +86,9 @@ impl Whose {
         }
     }
 
-    /// The place of the first voxel on a line, if it is not one of the gun itself. The line is in
-    /// voxels from the middle, and begins outside.
-    pub fn first_on(&self, from: [f32; 3], along: [f32; 3]) -> Option<&str> {
+    /// The place of the first voxel on a line, or `Some(None)` if it is one of the gun itself. The
+    /// line is in voxels from the middle, and begins outside.
+    pub fn first_on(&self, from: [f32; 3], along: [f32; 3]) -> Option<Option<&str>> {
         let long = along.iter().map(|n| n * n).sum::<f32>().sqrt();
         let along = along.map(|n| n / long);
         // From where it is nearest to the middle, half of the model either way is enough.
@@ -103,9 +103,8 @@ impl Whose {
             let cell = self.cells[index(self.size, at)?];
             (cell != NOTHING).then_some(cell)
         })?;
-        self.places
-            .get(usize::from(first).checked_sub(2)?)
-            .map(String::as_str)
+        let place = usize::from(first).checked_sub(2);
+        Some(place.and_then(|at| self.places.get(at)).map(String::as_str))
     }
 }
 

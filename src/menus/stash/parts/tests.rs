@@ -753,6 +753,28 @@ fn a_click_on_a_part_chooses_its_place_and_a_pull_takes_the_part_along() {
 }
 
 #[test]
+fn a_click_into_the_frame_of_a_stock_means_the_stock() {
+    let mut locker = Locker::with_everything().unwrap();
+    let is_it = |packed: &backup_sim::stash::Packed| packed.item.kind == "placeholder:smg9";
+    let gun = locker.stash.things().find(|(_, packed)| is_it(packed));
+    let (gun, _) = gun.unwrap();
+    let drag = looks_at(&mut locker, gun);
+    let parts = drag.parts.as_ref().unwrap();
+    let room = parts.room();
+    let all = (0..room.wide as i32).flat_map(|x| (0..room.high as i32).map(move |y| (x, y)));
+    let all = all.map(|(x, y)| (room.x + x as f32, room.y + y as f32));
+    let is_stock = |at: Option<u8>| at.is_some_and(|at| parts.name_of(at) == "Stock");
+    let seen = |point| parts.seen(room, &parts.turning, point);
+    let stock: Vec<_> = all
+        .filter(|point| is_stock(seen(*point).flatten()))
+        .collect();
+    let sum = stock.iter().fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
+    let middle = (sum.0 / stock.len() as f32, sum.1 / stock.len() as f32);
+    assert_eq!(seen(middle), None, "there is a hole");
+    assert!(is_stock(parts.pointed(middle)));
+}
+
+#[test]
 fn a_place_that_waits_says_for_what_and_is_there_once_that_is_on() {
     let locker = Locker::with_everything().unwrap();
     let all = &locker.catalogue;
