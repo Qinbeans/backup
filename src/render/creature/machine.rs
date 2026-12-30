@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::Enemy;
+use backup_sim::enemies::{Enemy, Mood};
 use backup_sim::health::Limb;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -43,6 +43,8 @@ const SHINES: Shines = Shines {
 const NOBODY: u8 = u8::MAX;
 /// How long it smokes, in steps.
 const SMOKES: u16 = 25 * STEP_RATE as u16;
+/// While it is about to call others its lamp goes off and on again, once in so many steps.
+const BLINKS: u16 = 24;
 
 /// Of an enemy that is one.
 pub struct Machine {
@@ -76,6 +78,12 @@ pub fn has(part: &str, enemy: &Enemy) -> bool {
         false => (enemy.steps * A_STEP).floor() as i32,
     };
     turned.rem_euclid(PICTURES) == number
+}
+
+/// Whether its lamp is on.
+pub fn is_lit(enemy: &Enemy) -> bool {
+    let is_off = enemy.mood == Mood::Calling && enemy.since % BLINKS >= BLINKS / 2;
+    !enemy.is_dead() && !is_off
 }
 
 /// Change where the pieces are `moved` to.

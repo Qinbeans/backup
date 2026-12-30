@@ -4,6 +4,7 @@ use backup::content::cast::Cast;
 use backup::content::kit::Kit;
 use backup::content::{maps, placeholders};
 use backup_sim::STEP_RATE;
+use backup_sim::enemies::Faction;
 use backup_sim::health::Armour;
 use backup_sim::level::Paths;
 use backup_sim::player::BODY;
@@ -243,5 +244,102 @@ fn how_often_friends_are_hit() {
     });
     for raid in raids.collect::<Vec<_>>() {
         raid.join().unwrap();
+    }
+}
+
+/// Of the bandits in one wave with a UGV Mast, who comes after others: when each of them first attacked the
+/// player, in seconds, and how often they were called.
+fn found(
+    map: &str,
+    wave: usize,
+    chance: u64,
+    (calls, shoots): (bool, bool),
+) -> Option<(Vec<f32>, usize)> {
+    const SECONDS: u32 = 120;
+    let mut player = Player::new(map, chance);
+    let maps = maps::open().unwrap();
+    let map = maps.get(maps::Id::of(map).unwrap().number()).unwrap();
+    let cast = Cast::of_raid(&map.raid().unwrap(), 0, chance).unwrap();
+    let mut wave = cast.waves(&cast.kinds().unwrap()).swap_remove(wave);
+    wave.who.iter().find(|kind| kind.calls.is_some())?;
+    if !calls {
+        wave.who.iter_mut().for_each(|kind| kind.calls = None);
+    }
+    let raid = Raid::new(
+        map.build(chance).unwrap(),
+        chance,
+        &player.kit.rules().unwrap(),
+    );
+    player.raid = raid.with_waves(vec![wave]);
+    let (mut first, mut called, mut began) = (vec![None; 256], 0, None);
+    for step in 0..STEP_RATE * (SECONDS + 60) {
+        let events = match shoots {
+            true => player.step(false),
+            false => {
+                player.raid.wear(PROOF, [Armour::default(); 2]);
+                player.raid.step(&Command::default())
+            }
+        };
+        let now = player.raid.state();
+        if began.is_none() && now.enemies.iter().flatten().next().is_some() {
+            began = Some(step);
+        }
+        let Some(since) = began.map(|began| step - began) else {
+            continue;
+        };
+        if since >= STEP_RATE * SECONDS {
+            break;
+        }
+        for event in events {
+            let Event::Enemy { who, did, .. } = event else {
+                continue;
+            };
+            called += usize::from(did == Did::Called);
+            let one = now.enemies[usize::from(who)];
+            let is_bandit = one.is_some_and(|one| {
+                one.kind().faction == Some(Faction::Bandits) && one.foe().is_player()
+            });
+            if did == Did::WoundUp && is_bandit {
+                first[usize::from(who)].get_or_insert(since as f32 / STEP_RATE as f32);
+            }
+        }
+    }
+    Some((first.into_iter().flatten().collect(), called))
+}
+
+/// How much harder a Mast makes the first wave it comes with. Nothing is asked of it: it is for whoever
+/// changes its numbers. `cargo test --release --test raids -- --ignored --nocapture mast`
+#[test]
+#[ignore = "takes long, and only prints"]
+fn how_much_a_mast_betrays() {
+    for (map, wave) in [("factory", 4), ("forest", 3), ("dam", 4)] {
+        for shoots in [false, true] {
+            for calls in [false, true] {
+                let all = (0..200).filter_map(|chance| found(map, wave, chance, (calls, shoots)));
+                let all: Vec<_> = all.take(40).collect();
+                let raids = all.len().max(1) as f32;
+                let within = |most: f32| {
+                    let count = all
+                        .iter()
+                        .flat_map(|(times, _)| times)
+                        .filter(|at| **at <= most);
+                    count.count() as f32 / raids
+                };
+                let mut first: Vec<f32> = all
+                    .iter()
+                    .map(|(times, _)| times.iter().copied().fold(120.0, f32::min))
+                    .collect();
+                first.sort_by(f32::total_cmp);
+                let called = all.iter().map(|(_, called)| called).sum::<usize>() as f32 / raids;
+                println!(
+                    "{map} shoots {shoots} calls {calls}: {raids} raids, {called:.1} calls, first bandit after \
+                     {:.0} s (median), {:.2} attacked within 30 s, {:.2} within 60 s, {:.2} within 120 s",
+                    first.get(first.len() / 2).copied().unwrap_or(120.0),
+                    within(30.0),
+                    within(60.0),
+                    within(120.0),
+                );
+            }
+        }
     }
 }

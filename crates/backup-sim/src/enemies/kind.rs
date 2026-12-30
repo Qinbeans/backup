@@ -1,4 +1,4 @@
-use super::{Charge, Faction, Flees, HitBoxes, Spray, Stalks};
+use super::{Calls, Charge, Faction, Flees, HitBoxes, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
 use crate::protocol::MOST_ENEMIES;
@@ -44,6 +44,8 @@ pub struct Kind {
     pub flees: Option<Flees>,
     /// If it hunts the player over a large level.
     pub stalks: Option<Stalks>,
+    /// If it calls others to a player whom it sees.
+    pub calls: Option<Calls>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,7 +118,7 @@ impl Attack {
 wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks });
+wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {

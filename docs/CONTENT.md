@@ -147,6 +147,7 @@ An npc's body and how it moves:
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
 | `moves.strides` | How far one round of the walk clip and of the run clip takes them, in metres. The clip follows the way, so feet do not slide |
 | `moves.weaves` | How far they turn from side to side while they hunt, in degrees |
+| `calls` | Telling others where a player is: those of the faction `of`, or of its own if it has one (then without `of`), up to `within` metres away. It has to see the player for `takes_ms` first, standing still, and then not for `every_ms`. They only learn the place. Whoever `tracks` knows it anyway. Not together with `hunts`, `flees` or `charges`. Left out, it calls nobody |
 
 And in its `attack`:
 

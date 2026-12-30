@@ -69,7 +69,8 @@ pub fn of(
         Mood::Searching if shape.clip(SEARCH).is_ok() => around(SEARCH),
         Mood::Searching => around("stand"),
         Mood::Roaming | Mood::Stalking => ("walk", walked),
-        Mood::Startled => ("startled", since),
+        // It ends with its eye on whoever it sees.
+        Mood::Startled | Mood::Calling => ("startled", since),
         Mood::Hunting => ("run", walked),
         Mood::WindingUp if shoots && since_shot < since => ("shoot", since_shot),
         Mood::WindingUp if shoots => ("aim", since),

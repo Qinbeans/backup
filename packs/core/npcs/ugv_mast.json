@@ -1,5 +1,5 @@
 {
-  "_": "A machine, see ugv_saw.json. It keeps its lamp on whoever it is after.",
+  "_": "A machine, see ugv_saw.json. It keeps its lamp on whoever it is after, and calls bandits to them.",
   "id": "ugv_mast",
   "name": "UGV Mast",
   "experience": 30,
@@ -52,5 +52,6 @@
     "damage": 7,
     "limbs": {"legs": 5, "arms": 1},
     "penetration": 10
-  }
+  },
+  "calls": {"of": "bandits", "within": 25, "takes_ms": 2500, "every_ms": 20000}
 }

@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Role, Spray,
-    Stalks,
+    self, Calls, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Role,
+    Spray, Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -99,6 +99,8 @@ pub struct Npc {
     hunts: Option<Hunts>,
     /// If it is an animal, that grazes and runs away.
     flees: Option<Fleeing>,
+    /// If it calls others to a player whom it sees.
+    calls: Option<Calling>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -108,6 +110,17 @@ enum Side {
     Raiders,
     Hunters,
     Solenya,
+}
+
+impl From<Side> for Faction {
+    fn from(side: Side) -> Self {
+        match side {
+            Side::Bandits => Self::Bandits,
+            Side::Raiders => Self::Raiders,
+            Side::Hunters => Self::Hunters,
+            Side::Solenya => Self::Solenya,
+        }
+    }
 }
 
 /// Something that it has with it.
@@ -307,6 +320,19 @@ struct Charges {
     damage: u16,
     /// How long it is dazed if it runs into a wall, and how long until it does this again.
     dazed_ms: u32,
+    every_ms: u32,
+}
+
+/// Telling others where a player is whom it sees.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Calling {
+    /// The side that comes, for one who belongs to none. Whoever does calls their own.
+    of: Option<Side>,
+    /// How far off they hear it, in metres.
+    within: f32,
+    /// How long it has to see somebody first, and how long until it does this again.
+    takes_ms: u32,
     every_ms: u32,
 }
 
@@ -546,6 +572,26 @@ impl Npc {
                 ] {
                     let fits = value > 0.0 && value <= most;
                     ensure!(fits, "attack.charges.{field} is {value}, up to {most}");
+                }
+            }
+            if let Some(calls) = npc.calls {
+                let is_plain = npc.hunts.is_none() && npc.flees.is_none();
+                let charges = npc.attack.charges.is_some();
+                ensure!(
+                    is_plain && !charges,
+                    "calls: not for one that hunts, flees or charges"
+                );
+                ensure!(
+                    calls.of.is_some() != npc.faction.is_some(),
+                    "calls.of: for one without a faction, who has to have it"
+                );
+                for (field, value, most) in [
+                    ("within", calls.within, 400.0),
+                    ("takes_ms", calls.takes_ms as f32, 60_000.0),
+                    ("every_ms", calls.every_ms as f32, 60_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "calls.{field} is {value}, up to {most}");
                 }
             }
             Ok(())
@@ -848,11 +894,14 @@ impl Npc {
         }
         let noise = round.map_or(0, |round| round.noise);
         Ok(Kind {
-            faction: self.faction.map(|side| match side {
-                Side::Bandits => Faction::Bandits,
-                Side::Raiders => Faction::Raiders,
-                Side::Hunters => Faction::Hunters,
-                Side::Solenya => Faction::Solenya,
+            faction: self.faction.map(Faction::from),
+            calls: self.calls.and_then(|calls| {
+                Some(Calls {
+                    side: calls.of.or(self.faction)?.into(),
+                    within: calls.within,
+                    takes: steps(calls.takes_ms),
+                    every: steps(calls.every_ms),
+                })
             }),
             stalks,
             flees: self.flees.map(|flees| Flees {

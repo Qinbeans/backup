@@ -2,6 +2,7 @@
 
 mod arriving;
 mod behaviour;
+mod calling;
 mod charge;
 mod fleeing;
 mod foes;
@@ -17,6 +18,8 @@ mod stalking;
 pub(crate) use arriving::nearest;
 pub(crate) use behaviour::Around;
 pub use behaviour::Mood;
+pub(crate) use calling::Call;
+pub use calling::Calls;
 pub use charge::Charge;
 pub use fleeing::Flees;
 pub(crate) use foes::Whom;
@@ -78,7 +81,7 @@ pub struct Enemy {
     pub since_shot: u16,
     /// The rounds in its gun. Whoever hunts counts them there.
     left: u8,
-    /// Steps until it can charge again.
+    /// Steps until it can charge or call again.
     rests: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,

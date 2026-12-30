@@ -233,6 +233,7 @@ impl Enemy {
                 | Mood::Charging
                 | Mood::Dazed
                 | Mood::Lobbing
+                | Mood::Calling
         )
     }
 
@@ -345,6 +346,8 @@ impl Enemy {
                 self.become_(Mood::Startled);
             }
             Mood::WindingUp if is_sure => self.become_(Mood::Hunting),
+            // They have to be seen for all of it.
+            Mood::Calling => self.become_(Mood::Hunting),
             _ => {}
         }
     }
