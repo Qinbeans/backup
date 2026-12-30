@@ -4,7 +4,7 @@ use backup::content::cast::Cast;
 use backup::content::kit::Kit;
 use backup::content::placeholders;
 use backup_sim::STEP_RATE;
-use backup_sim::enemies::Kind;
+use backup_sim::enemies::{Attack, Kind};
 use backup_sim::health::Armour;
 use backup_sim::level::{Block, Level};
 use backup_sim::protocol::{Command, Event};
@@ -51,10 +51,17 @@ fn kit(gun: &'static str, round: &'static str) -> Kit {
 
 /// How many rounds it takes and how many seconds, with him standing there.
 fn beats(kind: Kind, gun: &'static str, round: &'static str, speed: f32) -> (u32, f32) {
+    // He does not run up to where no round goes off, and does not get up again.
+    let attack = Attack {
+        charge: None,
+        ..kind.attack
+    };
     let still = Kind {
         hunts: 0.0,
         roams: 0.0,
         stalks: None,
+        mends: None,
+        attack,
         ..kind
     };
     let loadout = kit(gun, round).rules().unwrap();
@@ -92,12 +99,17 @@ fn beats(kind: Kind, gun: &'static str, round: &'static str, speed: f32) -> (u32
 
 #[test]
 fn no_launcher_beats_a_boss_with_one_shot() {
-    for id in BOSSES {
+    let one = |id: &str| {
         let kind = Cast::new(1, &[id.into()]).unwrap().kinds().unwrap()[0];
         for (gun, round, speed) in WHAT {
             let (rounds, seconds) = beats(kind, gun, round, speed);
             println!("{id} {round}: {rounds} rounds, {seconds:.0} s");
             assert!((2..100).contains(&rounds), "{id} {round}: {rounds}");
         }
-    }
+    };
+    std::thread::scope(|all| {
+        for id in BOSSES {
+            all.spawn(move || one(id));
+        }
+    });
 }

@@ -191,7 +191,7 @@ fn the_names_around_a_diagram_stay_in_their_column() {
         for area in [parts.right(), super::area(width)] {
             let inside = area.wide - 2.0 * INSET;
             for (id, _) in locker.stash.things() {
-                let sheet = Sheet::of(&locker, Subject::Thing(id), None, false, inside);
+                let sheet = Sheet::of(&locker, Subject::Thing(id), (None, None), false, inside);
                 let Some(shape) = sheet.unwrap().unwrap().shape else {
                     continue;
                 };

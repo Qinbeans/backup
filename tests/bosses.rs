@@ -76,7 +76,11 @@ fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
                 let before = raid.state().enemies[0].unwrap();
                 for event in raid.step(&command) {
                     if let Event::Enemy { did, .. } = event {
-                        attacks += u32::from(matches!(did, Did::WoundUp | Did::Braced));
+                        let warns = matches!(
+                            did,
+                            Did::WoundUp | Did::Braced | Did::Reared | Did::Levelled
+                        );
+                        attacks += u32::from(warns);
                     }
                 }
                 let now = raid.state().enemies[0].unwrap();
