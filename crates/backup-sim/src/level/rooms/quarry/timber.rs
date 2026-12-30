@@ -2,13 +2,16 @@
 //! around the mouths. The lamps that lead all the way up are green.
 
 use super::ground::Ground;
-use super::mines::{GALLERIES, Hollow, KNOTS, MOUTHS, has_rails};
-use super::{Land, between};
-use crate::level::Block;
+use super::mines::{GALLERIES, HALLS, Hollow, KNOTS, MOUTHS, has_rails, hollows};
+use super::{Land, Spot, between, cell, middle};
+use crate::level::{BLOCK_SIZE, Block};
+use crate::utils::vec3::Vec3;
 
 /// So many metres from one frame to the next, and from one lamp to the next.
 const FRAMES: f32 = 4.0;
 const LAMPS: f32 = 12.0;
+/// And from one sleeper to the next.
+const SLEEPERS: f32 = 0.6;
 /// Of so many lamps one still burns, and one flickers.
 const BURNS: i32 = 3;
 /// Nobody was paid for timber in the first metres of a hall.
@@ -27,15 +30,6 @@ pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
         let part = along % FRAMES;
         if part < 0.6 {
             frame(land, *at, one);
-        } else if has_rails(gallery) && one.off < 0.36 {
-            // Sleepers, and what lies on them.
-            let is_sleeper = along % 1.0 < 0.5;
-            let block = if is_sleeper {
-                Block::Planks
-            } else {
-                Block::Rust
-            };
-            land.level.set([at[0], one.floor - 1, at[1]], block);
         }
         let number = (along / LAMPS) as i32;
         let is_lamp = (along % LAMPS - LAMPS / 2.0).abs() < 0.36 && one.off < 0.36;
@@ -66,6 +60,42 @@ pub fn build(land: &mut Land, dug: &[([i32; 2], Hollow)]) {
                 .fill([x, one.floor, z], [x + 1, one.top, z + 1], Block::Concrete);
         }
     }
+}
+
+/// Along the middle of those that have them, over bends and forks, and a little into the halls. None lie
+/// below what stands there.
+pub fn rails(land: &mut Land) {
+    for (gallery, (from, to, _)) in GALLERIES.iter().enumerate() {
+        if !has_rails(gallery) {
+            continue;
+        }
+        let ends = [KNOTS[*from].0, KNOTS[*to].0];
+        let long = between(ends[0], ends[1]);
+        let clear = [*from, *to].map(|knot| {
+            let is_open = knot < MOUTHS || HALLS.iter().any(|(at, ..)| *at == knot);
+            if is_open { CLEAR } else { 0.0 }
+        });
+        let spot = |along: f32| -> Spot {
+            let share = along / long;
+            [0, 1].map(|i| ends[0][i] + (ends[1][i] - ends[0][i]) * share)
+        };
+        let count = ((long - clear[0] - clear[1]) / SLEEPERS) as i32;
+        let places = (0..=count).map(|n| lies(land, spot(clear[0] + n as f32 * SLEEPERS)));
+        let places: Vec<Option<Vec3>> = places.collect();
+        let pieces = places.windows(2).filter_map(|two| Some([two[0]?, two[1]?]));
+        land.level.tracks.extend(pieces);
+    }
+}
+
+/// The floor of the mines there, if it is free.
+fn lies(land: &Land, spot: Spot) -> Option<Vec3> {
+    let [x, z] = cell(spot);
+    let mut floors = hollows(middle([x, z])).map(|one| one.floor);
+    let is_free = |y: &i32| {
+        land.level.block([x, *y, z]) == Block::Air && land.level.block([x, *y - 1, z]).is_sloped()
+    };
+    let floor = floors.find(is_free)?;
+    Some(Vec3::new(spot[0], floor as f32 * BLOCK_SIZE, spot[1]))
 }
 
 /// Whether another gallery or a hall is at the same place. All that is in one column is in a row.

@@ -66,6 +66,7 @@ pub fn quarry(seed: u64) -> Level {
     let dug = mines::build(&mut land);
     timber::build(&mut land, &dug);
     below::build(&mut land);
+    timber::rails(&mut land);
     berms::build(&mut land);
     plant::build(&mut land);
     headhouse::build(&mut land);

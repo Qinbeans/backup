@@ -32,7 +32,7 @@ pub fn build(land: &mut Land) {
     on(land, [36, 480], [30, 18], |site| hut(site, true));
     on(land, [40, 520], [30, 18], |site| hut(site, false));
     on(land, [500, 40], [40, 32], store);
-    for at in [[76, 502], [130, 176], [474, 470], [280, 60]] {
+    for at in [[76, 502], [152, 199], [474, 470], [284, 75]] {
         on(land, at, [14, 10], shade);
     }
     for (at, along_x, is_open) in BOXES {
@@ -109,7 +109,7 @@ fn workshop(site: &mut Site) {
     }
     // Along the south wall, 4 m up.
     let y = 8;
-    site.fill([30, y - 1, deep - 9], [wide - 31, 1, 8], Block::Grating);
+    site.fill([29, y - 1, deep - 10], [wide - 30, 1, 9], Block::Grating);
     site.fill([30, y, deep - 10], [wide - 36, 2, 1], Block::Rail);
     site.fill([29, y, deep - 9], [1, 2, 8], Block::Rail);
     for i in 0..y {
