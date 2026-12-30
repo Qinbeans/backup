@@ -1,0 +1,7 @@
+{
+  "id": "moor_station_page",
+  "name": "Moor station page",
+  "description": "A page out of a thick book.",
+  "price": 5,
+  "model": "moor_station_page.vox"
+}

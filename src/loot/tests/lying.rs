@@ -27,16 +27,20 @@ fn a_paper_lies_now_and_then_on_its_own_map_and_nowhere_else() {
     const RAIDS: u64 = 25;
     for map in maps::all().iter().filter(|map| map.is_open()) {
         let level = map.build(3).unwrap();
-        let mut found = 0;
+        // How often each of them was there.
+        let mut found = vec![0; map.lies.len()];
         for chance in 0..RAIDS {
             let store = Store::new(chance, None, &level).unwrap();
             let all = floors(&mut store.on(map, &level).unwrap());
             for floor in &all {
-                assert!(map.lies.iter().any(|lies| lies.at.contains(&floor.at)));
                 let [thing] = &floor.things[..] else {
                     panic!("{}: {:?}", map.id, floor.things);
                 };
                 let kind = serde_json::to_value(thing).unwrap()["kind"].clone();
+                let lies = map.lies.iter().position(|lies| {
+                    lies.at.contains(&floor.at) && kind == placeholders::kind(&lies.item).unwrap()
+                });
+                found[lies.expect("it lies in one of its places")] += 1;
                 let is_it = |paper: &papers::Paper| {
                     paper.item.starts_with(&format!("core:{}_", map.id))
                         && kind == placeholders::kind(&paper.item).unwrap()
@@ -47,9 +51,11 @@ fn a_paper_lies_now_and_then_on_its_own_map_and_nowhere_else() {
                     map.id
                 );
             }
-            found += all.len() as u64;
         }
-        assert!((1..=RAIDS / 2).contains(&found), "{}: {found}", map.id);
+        assert!(!found.is_empty(), "{}", map.id);
+        for (lies, found) in map.lies.iter().zip(found) {
+            assert!((1..=RAIDS / 2).contains(&found), "{}: {found}", lies.item);
+        }
     }
 }
 

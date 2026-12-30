@@ -23,6 +23,7 @@
     {"item": "core:g9", "loot": 7},
     {"item": "core:g9_magazine", "loot": 14, "count": [4, 15]},
     {"item": "core:shurfire_torch", "loot": 6},
-    {"item": "core:lockbox", "loot": 1}
+    {"item": "core:lockbox", "loot": 1},
+    {"item": "core:moor_letter_to_gran", "loot": 4, "on": "core:moor"}
   ]
 }
