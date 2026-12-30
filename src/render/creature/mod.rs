@@ -71,8 +71,8 @@ pub struct Creature {
     eyes: Option<Eyes>,
     /// If it is one, and nobody.
     machine: Option<Machine>,
-    /// The tank on its back and what is left of it, if it has one, and where its air gets out then.
-    tank: Option<[String; 2]>,
+    /// The coils on its back and what is left of them, if it has any, and where sparks come out then.
+    coils: Option<[String; 2]>,
     leak: Option<(usize, Vec3)>,
     /// If it shoots with something that is a part of its model.
     flash: Option<Flash>,
@@ -158,7 +158,7 @@ impl Creature {
             nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             nozzle_at: Cell::new(None),
             eyes,
-            tank: npc.tank().map(|parts| parts.map(String::from)),
+            coils: npc.coils().map(|parts| parts.map(String::from)),
             leak: leak.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             machine: machine.transpose()?,
             flash: is_own.then(flash).transpose()?,
@@ -336,7 +336,7 @@ impl Creature {
         })
     }
 
-    /// Where the air gets out of its tank, if that is broken.
+    /// Where sparks come out of its coils, if those are broken.
     pub fn leaks(&self, now: &Enemy) -> Option<Vec3> {
         let (piece, at) = self.leak.filter(|_| now.leaks())?;
         let stance = self.stance(now, now, 0.0, 0.0);
@@ -362,8 +362,8 @@ impl Creature {
         }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
-            if let Some([tank, torn]) = &self.tank
-                && (name == torn && !now.leaks() || name == tank && now.leaks())
+            if let Some([coils, torn]) = &self.coils
+                && (name == torn && !now.leaks() || name == coils && now.leaks())
             {
                 return false;
             }

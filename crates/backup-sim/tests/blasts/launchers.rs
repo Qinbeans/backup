@@ -287,6 +287,39 @@ fn an_enemy_fires_one_after_a_warning_and_whoever_runs_gets_away() {
     }
 }
 
+/// What flies straight at somebody would hit them, and what comes down from above does not.
+#[test]
+fn an_enemy_fires_none_through_one_of_its_own() {
+    for is_flat in [false, true] {
+        let still = |kind| Kind {
+            hunts: 0.01,
+            ..kind
+        };
+        let own = still(walker(Wits::default()));
+        let mut raid = Raid::new(field(), 5, &with([0; 3]))
+            .with_enemy_at(
+                still(launcher(is_flat, false)),
+                Vec3::new(30.0, 0.5, 6.0),
+                Turn(0x8000),
+            )
+            .with_enemy_at(own, Vec3::new(30.0, 0.5, 12.0), Turn(0x8000));
+        let fires = (0..320).any(|_| {
+            let events = raid.step(&NOTHING);
+            events.into_iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Enemy {
+                        who: 0,
+                        did: Did::Launched,
+                        ..
+                    }
+                )
+            })
+        });
+        assert_eq!(fires, !is_flat);
+    }
+}
+
 /// It has nothing to do there with a launcher, so it gets away, or comes with what else it has.
 #[test]
 fn an_enemy_fires_none_at_somebody_who_is_near() {

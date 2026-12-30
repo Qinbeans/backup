@@ -1,0 +1,31 @@
+{
+  "extends": "core:elite_raider",
+  "_": "One of those who come with Raw Tank. He fires a C11 straight at whoever he sees, after a warning, and gets away from whoever comes near. launches: see docs/CONTENT.md. See solenya_a.json for hunts. as guard, and with in raids/quarry.json.",
+  "id": "raw_tank_guard_c11",
+  "name": "Raw Tank's guard",
+  "experience": 400,
+  "tint": [1.0, 0.9, 0.74],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 100},
+    {
+      "item": "core:assault_carrier", "part": "assault_carrier",
+      "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"},
+      "loot": 100
+    },
+    {"item": "core:rucksack", "part": "rucksack", "loot": 100},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
+  ],
+  "equipped": {"item": "core:c11", "fitted": {"sight": "core:c11_scope"}, "loot": 100},
+  "inventory": [
+    {"item": "core:c11_drum_magazine", "pattern": ["core:35mm_he"], "loot": 100},
+    {"item": "core:35mm_he", "loot": 100, "count": [4, 4]},
+    {"item": "core:35mm_he", "loot": 100, "count": [4, 4]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
+  "moves": {"hunts": 3.0},
+  "launches": {"round": "core:35mm_he", "flat": true, "from": 17, "to": 70, "wind_up_ms": 1500, "every_ms": 6000, "backs_off": true},
+  "attack": {"reach": 1.8, "wind_up_ms": 560, "recover_ms": 800, "damage": 24, "penetration": 8},
+  "hunts": {"as": "guard", "notices_ms": 1200, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+}

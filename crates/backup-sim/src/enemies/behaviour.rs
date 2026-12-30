@@ -90,7 +90,7 @@ pub enum Mood {
     Lobbing,
     /// About to call others to somebody whom it sees.
     Calling,
-    /// Its drill is in the ground.
+    /// What it hides behind is in the ground, or current runs through that.
     Quaking,
     /// It lifts a foot, and stamps all around.
     Rearing,
@@ -457,6 +457,11 @@ impl Enemy {
         if hits.is_none() && spray.is_none() {
             return false;
         }
+        self.has_friend_before(around, whom)
+    }
+
+    /// Whether what flies straight at somebody would hit one of its own first.
+    pub(super) fn has_friend_before(&self, around: &Around, whom: &Whom) -> bool {
         let to = whom.chest - self.muzzle();
         let friends = &around.friends;
         let met = friends.first(self, self.muzzle(), to.normalized(), to.length());

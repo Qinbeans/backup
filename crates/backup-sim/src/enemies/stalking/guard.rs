@@ -193,7 +193,8 @@ impl Enemy {
         }
         let away = (whom.position - self.position).length();
         let knows = self.stalk.knows();
-        let is_in_reach = knows && away <= self.kind.attack.reach;
+        let has_gun = self.kind.attack.hits.is_some();
+        let is_in_reach = knows && has_gun && away <= self.kind.attack.reach;
         // Whoever is hit gets out of sight, unless they are on their way already.
         let ducks = !self.shields(around);
         if ducks && self.stalk.is_hit && !matches!(self.mood, Mood::Hunting | Mood::WindingUp) {
@@ -273,7 +274,7 @@ impl Enemy {
                 if self.since < self.kind.attack.recover {
                     return;
                 }
-                if self.stalk.left == 0 || self.stalk.shots >= stalks.leaves_after {
+                if !has_gun || self.stalk.left == 0 || self.stalk.shots >= stalks.leaves_after {
                     // They load it behind cover.
                     if self.stalk.left == 0 {
                         self.stalk.left = stalks.holds;

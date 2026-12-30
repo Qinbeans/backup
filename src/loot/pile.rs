@@ -401,7 +401,7 @@ mod tests {
             "hunter_quiet",
             "hunter_b",
             "raw_tank",
-            "raw_tank_guard_giselle",
+            "raw_tank_guard_c11",
             "raw_tank_guard_mk4",
             "raw_tank_guard_mk7",
             "raw_tank_guard_saba",

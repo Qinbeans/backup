@@ -1,10 +1,10 @@
 //! Current sent through a floor: all metal and all that is wet is live for a moment, wherever it is. Whoever stands
-//! on something dry, or is in the air, does not feel it. It comes out of the same thing that a drill runs on, so
-//! that it is over once that is broken.
+//! on something dry, or is in the air, does not feel it. It comes out of coils, and is over once those are broken.
 
 use super::behaviour::{Around, Blow};
-use super::{Enemy, Mood};
-use crate::health::Region;
+use super::hit_boxes::Serves;
+use super::{Enemy, HitBox, Mood};
+use crate::health::{Region, Side, Wound};
 use crate::level::{Level, Surface};
 use crate::protocol::{Did, Events, Harm};
 use crate::utils::vec3::Vec3;
@@ -27,6 +27,9 @@ pub struct Current {
 /// So far below somebody's feet it is looked at what they stand on, in metres.
 const UNDER: f32 = 0.12;
 
+/// With its coils broken it takes so much longer to strike and to turn, in percent.
+const TIRED: u32 = 140;
+
 /// Whether what somebody stands on whose feet are here carries current.
 pub fn is_live(level: &Level, feet: Vec3) -> bool {
     let under = level.surface(feet - Vec3::new(0.0, UNDER, 0.0));
@@ -37,6 +40,59 @@ pub fn is_live(level: &Level, feet: Vec3) -> bool {
 }
 
 impl Enemy {
+    /// Whether it still has the coils that its current comes from, if it ever had any.
+    pub fn has_air(&self) -> bool {
+        self.air > 0
+    }
+
+    /// Whether those are broken.
+    pub fn leaks(&self) -> bool {
+        self.kind.air > 0 && self.air == 0
+    }
+
+    pub(crate) fn break_coils(&mut self) {
+        self.air = 0;
+    }
+
+    /// How long something about its blows takes it now.
+    pub(super) fn tired(&self, steps: u16) -> u16 {
+        match self.leaks() {
+            true => (u32::from(steps) * TIRED / 100) as u16,
+            false => steps,
+        }
+    }
+
+    /// How far it can turn in one step now.
+    pub(super) fn turns(&self) -> u16 {
+        match self.leaks() {
+            true => (u32::from(self.kind.turns) * 100 / TIRED) as u16,
+            false => self.kind.turns,
+        }
+    }
+
+    /// A part of it is hit, by a shot or by something blunt that pierces nothing.
+    pub(crate) fn is_hurt(
+        &mut self,
+        part: &HitBox,
+        side: Side,
+        damage: u16,
+        penetration: Option<u8>,
+        events: &mut Events,
+    ) -> Wound {
+        let wound = match penetration {
+            Some(penetration) => part.hurt(&mut self.health, side, damage, penetration),
+            None => part.club(&mut self.health, side, damage),
+        };
+        if part.serves == Serves::Coils && self.has_air() && !self.is_dead() {
+            self.air = self.air.saturating_sub(wound.damage);
+            if self.leaks() && !self.health.is_dead() {
+                events.push(self.did(Did::Leaked));
+                self.become_(Mood::Recovering);
+            }
+        }
+        wound
+    }
+
     /// Whether to begin with it now: somebody stands on such a floor, whether it sees them or not.
     pub(super) fn sends_current(&self, around: &Around) -> bool {
         self.kind.attack.current.is_some_and(|current| {

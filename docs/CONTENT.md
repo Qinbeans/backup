@@ -143,8 +143,8 @@ An npc's body and how it moves:
 | `shown` | Parts that are only seen, such as a cap or a gun |
 | `guards` | Parts that are plates and never wear out: `level` is as with armour, and `stops` how much of a hit they take, in percent, from rounds up to that level |
 | `weak` | Parts that are hurt more, and how many times as much |
-| `cover` | The part, one of its limbs, that it holds before the others. Nothing hits it while it braces, has its drill in the ground or recovers |
-| `air` | For one that `quakes`: the `part` that is its tank, how much damage that `holds`, and the part `torn`, one of `shown`, that is seen once it is broken. Without air it does not drill, its blows take 1.4 times as long, and it turns as much slower |
+| `cover` | The part, one of its limbs, that it holds before the others. Nothing hits it while it braces or recovers, and only its lower half or so while it sticks in the ground |
+| `air` | For one with a `current`: the `part` that this comes out of, how much damage that `holds`, and the part `torn`, one of `shown`, that is seen once it is broken. Then there is no more current, its blows take 1.4 times as long, and it turns as much slower |
 | `faction` | `bandits`, `raiders`, `hunters` or `solenya`: they stand together, and fight the other factions. Without it one is only after the player |
 | `flinches`, `staggers` | How much one hit has to do before it interrupts them, a little or for longer |
 | `moves.half_width`, `moves.height` | The body, in metres. They only come from and go where it fits |
@@ -161,8 +161,8 @@ And in its `attack`:
 | `reload_ms` | For one that shoots and does not hunt: how long it stands there each time its magazine is empty, with the clip `reload`. The bolt is heard before each time it fires. Without this it takes no time |
 | `sprays` | Fire. It goes `reach` metres, `degrees` to each side, for `lasts_ms`, and does the `damage` every `every_ms` to whoever stands in it. It follows at `turns_per_second`. Walls stop it |
 | `charges` | Running somebody down: `from` and `to` how far away, at what `speed`, for `lasts_ms` at most, after `wind_up_ms`. It turns only `turns_per_second` degrees meanwhile, does its own `damage`, and is `dazed_ms` against a wall. `every_ms` it can again. Whoever it hits sees double for a moment. With `lobs` it does so when somebody is too close for a shell, and needs the clips `lower`, `charge` and `dazed`. `stride` is as in `moves` |
-| `quakes` | A shock along the ground, for one with `air`: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
-| `stamps` | The same, for one that `quakes`, to all sides around it, and without air: for whoever is beside or behind it, `within` so many metres |
+| `quakes` | A shock along the ground, for one that slams its `cover` into the ground: it begins `within` so many metres, after `wind_up_ms`, and runs up to `reach` metres at `speed`, `degrees` to each side. It hurts the legs of everybody on the ground there with its own `damage`, goes up slopes, and neither through walls nor up on things. It stands there for `lasts_ms`, and `every_ms` it can again. Not together with `charges` or `hunts` |
+| `stamps` | The same, for one that `quakes`, to all sides around it, for whoever is beside or behind it, `within` so many metres |
 | `current` | Current through the floor, for one with `air`, which are its coils then: after `wind_up_ms` everything of metal, every grating and every wet floor within `reach` metres is live for `lasts_ms`, and hurts the legs of everybody who stands on it every `beats_ms` with its own `damage`. Other floors are safe, and so is being in the air. `every_ms` it can again, as soon as somebody stands on such a floor, seen or not. Uses the clips and sounds `brace` and `quake`. Not together with `quakes`, `charges` or `hunts` |
 | `lobs` | Shells in a high arc, for one whose `hunts.as` is `leader`: `from` and `to` how far away, after `wind_up_ms`, in the air for `flies_ms`, `every_ms` at most. They hurt whoever is less than `wide` metres from where one lands, up to `damage`, and land up to `aside` metres from where they were meant to |
 
@@ -204,7 +204,7 @@ behind something:
 | `every_ms` | How long it waits after each shot |
 | `backs_off` | Whether it gets away from whoever is nearer than `from`. Without it, it does what `attack` says |
 
-It never fires while one of its own is where the shot would land. With a launcher in its hand, its `attack` is a blow, with a `damage` of its own and no `hits`:
+It never fires while one of its own is where the shot would land, or in the way of one that is `flat`. With a `cover` it stays behind that as it does. With a launcher in its hand, its `attack` is a blow, with a `damage` of its own and no `hits`:
 
 ```json
 "equipped": {"item": "core:mkgl", "loot": 100},
@@ -213,7 +213,7 @@ It never fires while one of its own is where the shot would land. With a launche
 ```
 - **Who shoots without a gun** in `equipped` has it in the model. The flash, or the flame, is at the rig's point
   `nozzle`, and the shot is `fire` in its own sounds. With a wind-up of more than a second it plays `spin_up`.
-- **Air gets out** of a broken tank at the rig's point `leak`.
+- **Sparks come** out of what is left of its coils at the rig's point `leak`.
 - **Eyes glow red** if the rig has the points `eye_left` and `eye_right`, until whoever it is dies. Fog does not hide them.
 - **Models** come from `art/models/<name>/make.py`. `art/models/posing.py` poses them and puts feet and
   hands on the floor, and `art/models/giant.py` is the body that all bosses share.
@@ -296,7 +296,7 @@ The boss of a map, with those who guard them, is said by `boss`:
 {
   "boss": {
     "who": "core:raw_tank",
-    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_saba"], "count": 4},
+    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_c11"], "count": 4},
     "comes": [5, 10]
   }
 }
@@ -365,7 +365,8 @@ Whoever roams needs `hunts` in its file, and anybody else may have it too:
 - `as` is `sniper`, who watches from the `lookouts` of a level, `hunter`, who walks around and follows footprints and sounds,
   or `elite`, who comes from the side like a hunter, but gets behind something when hit from afar and after `leaves_after` shots, and loads there.
   With `tracks` in its `senses` an elite learns every 20 seconds about where the player is. Nobody comes in the place of a dead one.
-  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover. Neither goes further from there than `keeps` metres.
+  A `guard` stays around its place, or around the `leader` it came with, and shoots from cover, or `launches` and has no
+  gun. Neither goes further from there than `keeps` metres.
   A `leader` needs `attack.lobs` and no gun.
   A `stalker` follows one player, the one who is alone if there are several: far off, out of sight, and fast where nobody sees it. It aims once they stand
   still in the open, load, treat a wound or shoot, and only from where it is out of sight after a few steps and has a way on from there. After
@@ -971,7 +972,7 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well, and
   `gear`, which is heard with every step: what hangs on it. A welder has `light`, `roar`, `burn` and `weak` for
   its fire and its bottle, one that charges `brace` and `crash`, one that quakes `brace`,
-  `quake`, `shaken` for whoever it hits, `rear` and `stamp`, `leak` for when its tank breaks and `leaking` from then on, and one with a gun in its model `spin_up` and
+  `quake`, `shaken` for whoever it hits, `rear` and `stamp`, `leak` for when its coils break and `leaking` from then on, and one with a gun in its model `spin_up` and
   `fire`. The core pack's are made by `art/sounds/source/make.py`.
 - **Changes show without a restart** in development, between raids.
 

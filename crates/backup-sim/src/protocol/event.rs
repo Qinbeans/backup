@@ -239,12 +239,12 @@ pub enum Did {
     /// It is about to call others to a player whom it sees, and it has.
     Signalled,
     Called,
-    /// It rams its drill into the ground, and the shock begins.
+    /// It slams something into the ground, and the shock begins.
     Quaked,
     /// It lifts a foot, and stamps.
     Reared,
     Stamped,
-    /// The tank on its back broke.
+    /// The coils on its back broke.
     Leaked,
     /// It pulls the pin of a grenade, the warning, and throws it.
     Pinned,

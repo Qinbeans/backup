@@ -1,5 +1,5 @@
-//! Raw Tank, the boss of the Quarry: what stops a shot and what does not, his drill, his tank, and whether somebody alone
-//! can beat him.
+//! Raw Tank, the boss of the Quarry: what stops a shot and what does not, what he does from near and from far, and
+//! whether somebody alone can beat him.
 
 #[path = "shared/boss_fight.rs"]
 mod boss_fight;
@@ -17,7 +17,7 @@ use backup_sim::raid::{Boss, Place, Raid, Wave};
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
-use boss_fight::{Fight, Plan, Whom, fight, good_gear, kind, level, mk4, tank};
+use boss_fight::{Fight, Plan, Whom, fight, good_gear, kind, level, mk4};
 
 const PROOF: [Armour; 4] = [Armour {
     holds: 9999,
@@ -67,20 +67,62 @@ fn shot(height: f32, looks: bool, wanted: impl Fn(Mood) -> bool) -> (Wound, bool
 }
 
 #[test]
-fn the_bucket_stops_nearly_all_in_front_and_his_tank_is_weak() {
+fn the_bucket_stops_nearly_all_in_front_and_nothing_covers_his_back() {
     let (front, _) = shot(1.3, true, |mood| mood == Mood::Startled);
     assert!(front.stopped > front.damage * 10, "{front:?}");
-    let (back, is_weak) = shot(1.55, false, |_| true);
-    assert!(is_weak && back.damage >= 80, "{back:?}");
+    let (back, _) = shot(1.55, false, |_| true);
+    assert!(back.stopped == 0 && back.damage >= 40, "{back:?}");
 }
 
+/// It is up beside his head first, and then its teeth are in the ground and one sees over it.
 #[test]
-fn nothing_covers_him_while_he_drills() {
-    for mood in [Mood::Bracing, Mood::Quaking] {
-        let (open, _) = shot(1.3, true, |now| now == mood);
+fn he_is_open_while_he_slams_it_into_the_ground() {
+    for (mood, height) in [(Mood::Bracing, 1.3), (Mood::Quaking, 1.7)] {
+        let (open, _) = shot(height, true, |now| now == mood);
         assert!(open.damage >= 40, "{mood:?}: {open:?}");
         assert_eq!(open.limb, Limb::Torso);
     }
+    let (low, _) = shot(0.9, true, |now| now == Mood::Quaking);
+    assert!(low.stopped > low.damage * 10, "{low:?}");
+}
+
+/// What he does in half a minute to somebody who stands so far off, with the steps, and whether anything
+/// covers him then.
+fn does(away: f32) -> Vec<(u32, Did, bool)> {
+    let mut level = Level::filled([60, 60, 80], Block::Air);
+    level.fill([0, 0, 0], [60, 1, 80], Block::Rock);
+    level.spawn = Vec3::new(15.0, 0.5, 38.0);
+    let mut raid = raid(level, away, true);
+    let mut all = Vec::new();
+    for step in 0..STEP_RATE * 30 {
+        raid.wear(PROOF, [Armour::default(); 2]);
+        for event in raid.step(&Command::default()) {
+            if let Event::Enemy { did, .. } = event {
+                let one = raid.state().enemies[0].unwrap();
+                all.push((step, did, one.is_covered()));
+            }
+        }
+        // He would come nearer.
+        if raid.state().players[0].health.is_dead()
+            || all.iter().any(|(_, did, _)| *did == Did::Braced)
+        {
+            break;
+        }
+    }
+    all
+}
+
+#[test]
+fn he_lobs_over_the_bucket_from_far_and_slams_it_down_from_near() {
+    let far = does(30.0);
+    let when = |wanted: Did| far.iter().find(|(_, did, _)| *did == wanted);
+    let (raised, _, is_covered) = when(Did::Levelled).expect("he raises it");
+    let (fired, _, is_still) = when(Did::Launched).expect("he fires");
+    assert!(fired - raised >= STEP_RATE, "{raised} to {fired}");
+    assert!(*is_covered && *is_still, "he stays behind it");
+    let near = does(6.0);
+    assert!(near.iter().any(|(_, did, _)| *did == Did::Braced));
+    assert!(near.iter().all(|(_, did, _)| *did != Did::Levelled));
 }
 
 /// What a shock did: steps from the warning to it, the wounds, and whether the eye left the sights.
@@ -197,60 +239,6 @@ fn walls_and_whatever_is_higher_keep_it_off() {
     assert!(on_it.wounds.is_empty(), "{on_it:?}");
 }
 
-/// Steps from his warnings to his blows.
-#[test]
-fn without_air_he_only_strikes_and_takes_longer_for_it() {
-    let takes = |shoots: bool| {
-        let mut raid = raid(hall(), 3.5, !shoots);
-        let (mut leaked, mut braced, mut wound_up, mut took) = (false, 0, 0, None);
-        for step in 0..STEP_RATE * 40 {
-            raid.wear(PROOF, [Armour::default(); 2]);
-            let now = raid.state();
-            let (one, eye) = (now.enemies[0].unwrap(), now.players[0].eye());
-            let to = tank(&one) - eye;
-            let flat = Vec3::new(to.x, 0.0, to.z).length();
-            let loaded = now.players[0]
-                .hands
-                .loaded(0)
-                .and_then(|loaded| loaded.magazine);
-            let is_empty = loaded.is_none_or(|magazine| magazine.rounds == 0);
-            let is_behind = one.ahead().dot(to) > 0.0;
-            let events = raid.step(&Command {
-                yaw: Turn::towards(to.x, to.z).unwrap(),
-                pitch: Turn::towards(to.y, -flat).unwrap(),
-                fire: shoots && !leaked && !is_empty && is_behind && step % 5 == 0,
-                reload: is_empty && step % 20 == 10,
-                // Round and behind him.
-                right: -i8::from(shoots && !leaked),
-                forward: i8::from(shoots && !leaked)
-                    * (i8::from(flat > 3.5) - i8::from(flat < 2.5)),
-                aiming: false,
-                ..Command::default()
-            });
-            for event in events {
-                let Event::Enemy { did, .. } = event else {
-                    continue;
-                };
-                match did {
-                    Did::Leaked => leaked = true,
-                    Did::Braced => braced += u32::from(leaked),
-                    Did::WoundUp => wound_up = step,
-                    Did::Swung if leaked == shoots => {
-                        took.get_or_insert(step - wound_up);
-                    }
-                    _ => {}
-                }
-            }
-        }
-        assert_eq!(leaked, shoots, "the tank");
-        assert_eq!(raid.state().enemies[0].unwrap().leaks(), shoots);
-        assert_eq!(braced, 0, "he drilled without air");
-        took.expect("he struck")
-    };
-    let (whole, broken) = (takes(false), takes(true));
-    assert!(broken * 10 >= whole * 13, "{whole} and {broken} steps");
-}
-
 /// Once with the fifth wave and once more with the last, each time with one of each of his guards.
 #[test]
 fn he_only_comes_in_the_quarry() {
@@ -284,7 +272,7 @@ const ALL: Whom = Whom {
     boss: "raw_tank",
     guards: &[
         "raw_tank_guard_mk4",
-        "raw_tank_guard_giselle",
+        "raw_tank_guard_c11",
         "raw_tank_guard_saba",
         "raw_tank_guard_mk7",
     ],
