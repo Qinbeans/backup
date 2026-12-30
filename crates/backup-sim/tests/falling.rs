@@ -50,6 +50,7 @@ fn enemy(hits: Option<u8>) -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack: Attack {
             reach: if hits.is_some() { 20.0 } else { 1.4 },
             wind_up: 20,
@@ -66,6 +67,8 @@ fn enemy(hits: Option<u8>) -> Kind {
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
         },
     }
 }

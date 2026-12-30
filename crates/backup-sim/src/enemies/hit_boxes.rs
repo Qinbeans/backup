@@ -15,6 +15,18 @@ pub struct HitBox {
     pub guard: Option<Guard>,
     /// How many times as much a hit there does. More than 1 is a weak point.
     pub times: u8,
+    pub serves: Serves,
+}
+
+/// What else a part is good for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Serves {
+    #[default]
+    Nothing,
+    /// It is held in front of the others, and at times put aside.
+    Cover,
+    /// It holds the air that a drill needs, until it breaks.
+    Tank,
 }
 
 /// Plate that takes a share of each hit, and does not wear.
@@ -81,6 +93,18 @@ impl HitBoxes {
         from: Vec3,
         direction: Vec3,
     ) -> Option<(f32, &HitBox)> {
+        self.first_of(at, facing, from, direction, true)
+    }
+
+    /// The same, but what covers the others may have been put aside.
+    pub(super) fn first_of(
+        &self,
+        at: Vec3,
+        facing: Turn,
+        from: Vec3,
+        direction: Vec3,
+        is_covered: bool,
+    ) -> Option<(f32, &HitBox)> {
         // As the body sees it.
         let (sin, cos) = facing.sin_cos();
         let (right, back) = (Vec3::new(cos, 0.0, sin), Vec3::new(-sin, 0.0, cos));
@@ -88,6 +112,7 @@ impl HitBoxes {
         let (from, direction) = (own(from - at), own(direction));
         let hits = self
             .iter()
+            .filter(|hit_box| is_covered || hit_box.serves != Serves::Cover)
             .filter_map(|hit_box| Some((hit_box.reached(from, direction)?, hit_box)));
         hits.min_by(|a, b| a.0.total_cmp(&b.0))
     }
@@ -101,6 +126,7 @@ impl HitBox {
             high,
             guard: None,
             times: 1,
+            serves: Serves::Nothing,
         }
     }
 
@@ -161,7 +187,14 @@ impl HitBox {
     }
 }
 
-wire!(struct HitBox { limb, low, high, guard, times });
+wire!(struct HitBox { limb, low, high, guard, times, serves });
+wire!(
+    enum Serves {
+        Nothing,
+        Cover,
+        Tank,
+    }
+);
 wire!(struct Guard { stops, rating });
 wire!(struct HitBoxes(one));
 

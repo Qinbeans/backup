@@ -46,6 +46,7 @@ fn fighter(faction: Option<Faction>) -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack: Attack {
             reach: 12.0,
             wind_up: 30,
@@ -62,6 +63,8 @@ fn fighter(faction: Option<Faction>) -> Kind {
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
         },
     }
 }

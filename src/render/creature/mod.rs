@@ -70,6 +70,9 @@ pub struct Creature {
     eyes: Option<Eyes>,
     /// If it is one, and nobody.
     machine: Option<Machine>,
+    /// The tank on its back and what is left of it, if it has one, and where its air gets out then.
+    tank: Option<[String; 2]>,
+    leak: Option<(usize, Vec3)>,
     /// If it shoots with something that is a part of its model.
     flash: Option<Flash>,
     nozzle_at: Cell<Option<Vec3>>,
@@ -143,10 +146,14 @@ impl Creature {
             .is_machine()
             .then(|| Machine::new(&name, &body.shape, camera, shader, manager));
         let covers = npc.covers()?.into_iter();
+        let leak = body.shape.point("leak");
+        let leak = leak.zip(body.shape.piece_with("leak"));
         Ok(Self {
             nozzle: nozzle.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             nozzle_at: Cell::new(None),
             eyes,
+            tank: npc.tank().map(|parts| parts.map(String::from)),
+            leak: leak.map(|([x, y, z], piece)| (piece, Vec3::new(x, y, z))),
             machine: machine.transpose()?,
             flash: is_own.then(flash).transpose()?,
             covers: covers.map(|(region, part)| (region, part.into())).collect(),
@@ -170,14 +177,16 @@ impl Creature {
                 self.has_struck = true;
                 self.shots += 1;
             }
-            Did::WoundUp | Did::Braced => self.has_struck = false,
+            Did::WoundUp | Did::Braced | Did::Reared | Did::Leaked => self.has_struck = false,
             Did::Noticed
             | Did::Stepped { .. }
             | Did::Charged
             | Did::Crashed
             | Did::Died
             | Did::Signalled
-            | Did::Called => {}
+            | Did::Called
+            | Did::Quaked
+            | Did::Stamped => {}
         }
     }
 
@@ -294,6 +303,13 @@ impl Creature {
         })
     }
 
+    /// Where the air gets out of its tank, if that is broken.
+    pub fn leaks(&self, now: &Enemy) -> Option<Vec3> {
+        let (piece, at) = self.leak.filter(|_| now.leaks())?;
+        let stance = self.stance(now, now, 0.0, 0.0);
+        Some(self.body.put(&stance, piece, at).by)
+    }
+
     /// Show it `part` of the way from one step to the next. `time` is in seconds.
     pub fn show(
         &self,
@@ -313,6 +329,11 @@ impl Creature {
         }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
+            if let Some([tank, torn]) = &self.tank
+                && (name == torn && !now.leaks() || name == tank && now.leaks())
+            {
+                return false;
+            }
             let covers = self.covers.iter().find(|(_, part)| part == name);
             covers.is_none_or(|(region, _)| holds(*region))
                 && !self.bare.contains(name)

@@ -135,6 +135,19 @@ impl Enemy {
         }
     }
 
+    /// A shock in the ground gets to somebody else.
+    pub(super) fn shakes_legs(&self, who: usize, other: &Self, damage: u16) -> Struck {
+        let at = other.feet();
+        let limb = Limb::LEGS[who % 2];
+        Struck {
+            part: Part::Enemy(who, HitBox::new(limb, at, at)),
+            direction: (at - self.feet()).normalized(),
+            at,
+            damage,
+            penetration: self.kind.attack.penetration,
+        }
+    }
+
     /// Hit the middle of a friend, whatever is in between.
     pub(super) fn strikes(&self, who: usize, friend: &Self) -> Option<Struck> {
         let direction = (friend.middle() - self.nozzle()).normalized();
@@ -180,7 +193,10 @@ impl Struck {
         };
         let side = Side::hit(self.direction, enemy.facing);
         let before = enemy.health;
-        let wound: Wound = part.hurt(&mut enemy.health, side, self.damage, self.penetration);
+        let wound: Wound = {
+            let pierces = Some(self.penetration);
+            enemy.is_hurt(&part, side, self.damage, pierces, events)
+        };
         let wound = enemy.keeps_a_rest(&before, wound);
         enemy.is_hit_by(by, self.at, wound, events);
     }
@@ -212,6 +228,9 @@ impl Blow {
         let direction = member.player.position - from;
         let side = Side::hit(direction, yaw);
         let limb = self.region.hit(direction, yaw, self.chance);
+        if self.how == Harm::Quake {
+            member.player.hands.is_shaken();
+        }
         let health = &mut member.player.health;
         let event = Event::Hurt {
             by: By::Enemy(by.number),

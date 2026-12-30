@@ -359,7 +359,7 @@ pub(super) fn fly(
                     };
                     let side = Side::hit(direction, facing);
                     let was_dead = enemy.health.is_dead();
-                    let wound = part.hurt(&mut enemy.health, side, damage, penetration);
+                    let wound = enemy.is_hurt(&part, side, damage, Some(penetration), events);
                     wounds[who].push(wound);
                     if !was_dead {
                         hit_by[who] = by;

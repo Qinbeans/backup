@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use backup_sim::STEP_RATE;
 use backup_sim::enemies::{
-    self, Calls, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Role,
-    Spray, Stalks,
+    self, Calls, Charge, Faction, Flees, Guard, HitBox, HitBoxes, Kind, Load, Lobs, PATTERN, Quake,
+    Role, Serves, Spray, Stalks,
 };
 use backup_sim::health::Health;
 use backup_sim::level::collision::Body;
@@ -76,6 +76,10 @@ pub struct Npc {
     /// Those that are a weak point, and how many times as much a hit there does.
     #[serde(default)]
     weak: BTreeMap<String, u8>,
+    /// The one that it holds before the others, and at times puts aside.
+    cover: Option<String>,
+    /// The one that holds what its drill runs on.
+    air: Option<Air>,
     /// As much damage in one step stops it for a moment.
     #[serde(default)]
     flinches: u16,
@@ -177,6 +181,17 @@ struct Plate {
     level: Level,
 }
 
+/// A tank that breaks.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Air {
+    part: String,
+    /// How much damage it takes.
+    holds: u16,
+    /// What is seen instead once it is broken.
+    torn: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Moves {
@@ -230,6 +245,10 @@ struct Attack {
     sprays: Option<Sprays>,
     /// If it runs people down as well.
     charges: Option<Charges>,
+    /// If it sends a shock along the ground as well.
+    quakes: Option<Quakes>,
+    /// And if it stamps when somebody gets beside or behind it.
+    stamps: Option<Quakes>,
     /// If it lets shells fly over what somebody hides behind, as only a leader does.
     lobs: Option<Lobbed>,
 }
@@ -248,6 +267,8 @@ impl Default for Attack {
             between_ms: 0,
             sprays: None,
             charges: None,
+            quakes: None,
+            stamps: None,
             lobs: None,
         }
     }
@@ -322,6 +343,38 @@ struct Charges {
     /// How long it is dazed if it runs into a wall, and how long until it does this again.
     dazed_ms: u32,
     every_ms: u32,
+}
+
+/// Ramming a drill into the ground, or a foot.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Quakes {
+    /// How near somebody is to whom it does this, and how far the shock runs, in metres.
+    within: f32,
+    reach: f32,
+    /// How far to each side, in degrees, and how fast, in metres a second.
+    degrees: f32,
+    speed: f32,
+    /// The warning, how long it stands there after that, and how long until the next.
+    wind_up_ms: u32,
+    lasts_ms: u32,
+    every_ms: u32,
+    damage: u16,
+}
+
+impl Quakes {
+    fn rules(self) -> Quake {
+        Quake {
+            within: self.within,
+            reach: self.reach,
+            wide: self.degrees.to_radians().cos(),
+            speed: self.speed,
+            wind_up: steps(self.wind_up_ms),
+            lasts: steps(self.lasts_ms),
+            every: steps(self.every_ms),
+            damage: self.damage,
+        }
+    }
 }
 
 /// Telling others where a player is whom it sees.
@@ -521,9 +574,11 @@ impl Npc {
                 (0.0..=80.0).contains(&weaves),
                 "moves.weaves is {weaves}, and has to be up to 80"
             );
-            for part in npc.guards.keys().chain(npc.weak.keys()) {
+            let tank = npc.air.as_ref().map(|air| &air.part);
+            let named = npc.guards.keys().chain(npc.weak.keys());
+            for part in named.chain(&npc.cover).chain(tank) {
                 let is_limb = npc.limbs.0.iter().flatten().any(|limb| limb == part);
-                ensure!(is_limb, "guards, weak: {part} is in no limb");
+                ensure!(is_limb, "guards, weak, cover, air: {part} is in no limb");
             }
             let is_plate = |plate: &Plate| plate.stops <= 100;
             ensure!(npc.guards.values().all(is_plate), "guards: stops");
@@ -574,6 +629,30 @@ impl Npc {
                     let fits = value > 0.0 && value <= most;
                     ensure!(fits, "attack.charges.{field} is {value}, up to {most}");
                 }
+            }
+            let quakes = npc.attack.quakes.map(|quakes| ("quakes", quakes, 80.0));
+            let stamps = npc.attack.stamps.map(|stamps| ("stamps", stamps, 180.0));
+            for (name, quakes, widest) in quakes.into_iter().chain(stamps) {
+                ensure!(
+                    npc.air.is_some() && npc.attack.charges.is_none() && npc.hunts.is_none(),
+                    "attack.{name}: for one with air, that neither charges nor hunts"
+                );
+                for (field, value, most) in [
+                    ("within", quakes.within, quakes.reach),
+                    ("reach", quakes.reach, 30.0),
+                    ("degrees", quakes.degrees, widest),
+                    ("speed", quakes.speed, 60.0),
+                    ("wind_up_ms", quakes.wind_up_ms as f32, 10_000.0),
+                    ("lasts_ms", quakes.lasts_ms as f32, 60_000.0),
+                    ("every_ms", quakes.every_ms as f32, 60_000.0),
+                ] {
+                    let fits = value > 0.0 && value <= most;
+                    ensure!(fits, "attack.{name}.{field} is {value}, up to {most}");
+                }
+            }
+            if let Some(air) = &npc.air {
+                ensure!(air.holds > 0, "air.holds");
+                ensure!(npc.shown.contains(&air.torn), "air.torn is not in shown");
             }
             if let Some(calls) = npc.calls {
                 let is_plain = npc.hunts.is_none() && npc.flees.is_none();
@@ -639,6 +718,20 @@ impl Npc {
 
     pub fn charges(&self) -> bool {
         self.attack.charges.is_some()
+    }
+
+    pub fn stamps(&self) -> bool {
+        self.attack.stamps.is_some()
+    }
+
+    pub fn quakes(&self) -> bool {
+        self.attack.quakes.is_some()
+    }
+
+    /// The part that is its tank, and the one that is there once that is broken.
+    pub fn tank(&self) -> Option<[&str; 2]> {
+        let air = self.air.as_ref()?;
+        Some([&air.part, &air.torn])
     }
 
     /// Whether it lets shells fly.
@@ -813,6 +906,11 @@ impl Npc {
                         rating: plate.level.rating(),
                     }),
                     times: self.weak.get(part).copied().unwrap_or(1),
+                    serves: match self.tank() {
+                        _ if self.cover.as_ref() == Some(part) => Serves::Cover,
+                        Some([tank, _]) if tank == part => Serves::Tank,
+                        _ => Serves::Nothing,
+                    },
                     ..HitBox::new(limb, corner(piece.at), corner(high))
                 });
             }
@@ -917,6 +1015,7 @@ impl Npc {
             },
             eyes: self.senses.eyes,
             boxes: HitBoxes::new(boxes),
+            air: self.air.as_ref().map_or(0, |air| air.holds),
             health: Health::new(self.health.0, armour).with_plates(plates),
             roams: self.moves.roams,
             hunts: self.moves.hunts,
@@ -963,6 +1062,8 @@ impl Npc {
                     dazed: steps(charges.dazed_ms),
                     every: steps(charges.every_ms),
                 }),
+                quake: self.attack.quakes.map(Quakes::rules),
+                stamp: self.attack.stamps.map(Quakes::rules),
             },
         })
     }

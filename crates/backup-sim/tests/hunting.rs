@@ -58,6 +58,7 @@ fn kind(role: Role) -> Kind {
         startled: 40,
         flees: None,
         calls: None,
+        air: 0,
         stalks: Some(Stalks {
             role,
             notices: 120,
@@ -83,6 +84,8 @@ fn kind(role: Role) -> Kind {
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
         },
     }
 }
