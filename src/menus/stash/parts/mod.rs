@@ -38,6 +38,8 @@ const SEEN: usize = 4;
 /// How wide the bar beside them is.
 const BAR: f32 = 4.0;
 const LINES: usize = 3;
+/// How wide the words are that take a part off.
+const BUTTON: f32 = 64.0;
 /// How far it may go up, below the title of the page, and down.
 const ENDS: (f32, f32) = (46.0, 238.0);
 /// Where it opens first: below what is in the backpack.
@@ -287,6 +289,26 @@ impl Parts {
         self.place_at(point).or(self.at)
     }
 
+    /// What a click right below the list takes off: what is at the chosen place, as long as nothing
+    /// else is chosen.
+    fn taken_off(&self) -> Option<Id> {
+        match self.rows.first()?.from {
+            From::There(id) if self.has_list() && self.row.is_none() => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Where that click goes.
+    fn button(&self) -> Area {
+        let line = self.line(SEEN);
+        Area {
+            x: line.x + 3.0,
+            y: line.y + 2.0,
+            wide: BUTTON,
+            ..line
+        }
+    }
+
     fn name_of(&self, at: u8) -> &str {
         let spot = self.places.iter().find(|spot| spot.at == at);
         spot.map_or("", |spot| &spot.name)
@@ -412,6 +434,10 @@ impl Parts {
             let by = self.turned.trunc();
             self.turned -= by;
             self.top = (self.top as i32 + by as i32).clamp(0, last as i32) as usize;
+            let button = self.button().holds(input.pointer);
+            if let Some(id) = self.taken_off().filter(|_| button && input.click) {
+                return Wish::Do(Deed::Across(id));
+            }
             let mut seen = (0..SEEN).filter(|down| down + self.top < self.rows.len());
             let under = seen.find(|down| self.line(*down).holds(input.pointer));
             let under = under.map(|down| down + self.top);

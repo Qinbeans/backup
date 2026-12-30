@@ -80,9 +80,35 @@ fn note(locker: &Locker, row: &Row) -> String {
             (rounds, many) if many > 1 && !rounds.is_empty() => format!("{rounds}  x{many}"),
             (rounds, _) => rounds,
         },
-        From::Trader(_, price, _) => format!("buy {price}"),
+        From::Trader(_, price, _) => format!("costs {price}"),
     };
     note.trim_start().into()
+}
+
+/// What can be done at a place as long as nothing in the list is chosen.
+fn hint(locker: &Locker, parts: &Parts, at: u8) -> &'static str {
+    let there = match parts.rows.first().map(|row| &row.from) {
+        Some(From::There(id)) => locker.stash.get(*id),
+        _ => None,
+    };
+    let all = &locker.catalogue;
+    let folds = |item: &Item| all.kind(item).is_some_and(|kind| kind.folds);
+    match (parts.name_of(at), there) {
+        // What is done with rounds is in the list that a right click opens.
+        ("Magazine", Some(there)) if all.most(&there.item).is_some() => {
+            "Right click it: its rounds"
+        }
+        ("Magazine" | "Barrel", _) => "Right click the gun: rounds",
+        (_, Some(there)) if folds(&there.item) => "Right click the gun: fold it",
+        _ if parts
+            .rows
+            .iter()
+            .any(|row| matches!(row.from, From::Yours(..))) =>
+        {
+            "Click one twice to fit it"
+        }
+        _ => "",
+    }
 }
 
 impl Drawn {
@@ -210,11 +236,17 @@ impl Drawn {
         };
         write(&cut(&line, area.wide - 10.0), x, below, color);
         if parts.has_list() {
-            self.list(locker, parts, words);
+            self.list(locker, parts, pointer, words);
         }
     }
 
-    fn list(&mut self, locker: &Locker, parts: &Parts, words: &mut Vec<Words>) {
+    fn list(
+        &mut self,
+        locker: &Locker,
+        parts: &Parts,
+        pointer: (f32, f32),
+        words: &mut Vec<Words>,
+    ) {
         let Some(at) = parts.at else { return };
         let area = parts.area();
         let (x, right) = (area.x + 5.0, area.x + area.wide - 5.0);
@@ -277,20 +309,26 @@ impl Drawn {
         let right = end;
         let first = parts.line(SEEN).y + 2.0;
         let Some(row) = parts.chosen() else {
-            // What is done with rounds is in the list that a right click opens.
-            let has_magazine = rows.iter().any(|row| match row.from {
-                From::There(id) => {
-                    let there = locker.stash.get(id);
-                    there.is_some_and(|packed| locker.catalogue.most(&packed.item).is_some())
+            if let Some(id) = parts.taken_off() {
+                let button = parts.button();
+                let is_on_it = button.holds(pointer);
+                self.boxes.fill(button, if is_on_it { EDGE } else { LIT });
+                write("Take it off", x, button.y, CHOSEN);
+                let beside = button.x + button.wide + 4.0;
+                write("or drag it out", beside, button.y, FAINT);
+                let off = locker.stash.comes_off_with(id, &locker.catalogue);
+                let off = needs::comes_off(locker, &off).unwrap_or_default();
+                let off = lines(&off, right - x);
+                for (i, line) in off.iter().take(LINES - 1).enumerate() {
+                    write(line, x, first + (i + 1) as f32 * ROW, WORSE);
                 }
-                _ => false,
-            });
-            let hint = match parts.name_of(at) {
-                "Magazine" if has_magazine => "Right click it: its rounds",
-                "Magazine" | "Barrel" => "Right click the gun: rounds",
-                _ => return,
-            };
-            write(hint, x, first, FAINT);
+            }
+            write(
+                hint(locker, parts, at),
+                x,
+                first + LINES as f32 * ROW,
+                FAINT,
+            );
             return;
         };
         let mut below: Vec<(String, Color)> = Vec::new();
@@ -318,10 +356,11 @@ impl Drawn {
             write(&cut(line, wide), x, first + i as f32 * ROW, *color);
         }
         let foot = match &row.from {
+            // What is not theirs says so before anything else.
+            From::Trader(trader, ..) => format!("Buy in Terminal: {trader}"),
             _ if row.why.is_some() => "F: details".into(),
             From::There(_) => "Again: take it off   F: details".into(),
             From::Yours(..) => "Again: fit it   F: details".into(),
-            From::Trader(trader, ..) => format!("{trader} sells it   F: details"),
         };
         write(&foot, x, first + LINES as f32 * ROW, EDGE);
     }

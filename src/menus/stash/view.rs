@@ -601,10 +601,11 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
             let packed = locker.stash.get(id);
             packed.is_some_and(|packed| !matches!(packed.place, Place::Fitted { .. }))
         };
-        let words = if fits.into_iter().any(is_loose) {
-            "What you have for this place is lit up"
-        } else {
-            "You have nothing in store for this place"
+        let is_taken = stash.fitted(gun).any(|(place, ..)| place == at);
+        let words = match fits.into_iter().any(is_loose) {
+            true => "What you have for this place is lit up",
+            false if is_taken => "You have nothing else for this place",
+            false => "You have nothing for this place",
         };
         return Some((words.into(), SELECTED));
     }
@@ -623,7 +624,7 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         // How many there are matters more, and there is no room for both.
         _ if locker.catalogue.most(&packed.item).is_some() => return Some((named?, SELECTED)),
         Place::Fitted { .. } => "Drag it onto the tiles to take it off",
-        _ if fitted => "Drag it onto a gun to fit it",
+        _ if fitted => how_to_fit(locker, id, drag.held.is_some()),
         _ if drag.parts.as_ref().is_some_and(|parts| parts.gun == id) => {
             return Some((named?, SELECTED));
         }
@@ -636,8 +637,10 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
         _ if drag.held.is_none()
             && super::drag::has_places(id, &locker.stash, &locker.catalogue) =>
         {
-            if placeholders::is_gun(&packed.item.kind) {
-                "Click twice to change its parts"
+            if locker.stash.can_flip(id, &locker.catalogue) {
+                "Click twice for its parts, right click to fold it"
+            } else if placeholders::is_gun(&packed.item.kind) {
+                "Click twice for its parts, right click for more"
             } else if bag::can_open(id, &locker.stash, &locker.catalogue) {
                 "Click for its places, twice to look inside"
             } else {
@@ -650,7 +653,17 @@ fn said(locker: &Locker, drag: &Drag, pointer: (f32, f32)) -> Option<(String, Co
     Some((words, SELECTED))
 }
 
-/// Four thin lines around an area.
+/// What to do with a loose part, by what the guns that are there say to it.
+fn how_to_fit(locker: &Locker, id: Id, is_held: bool) -> &'static str {
+    let answers = areas_for(locker, id).filter_map(|(_, answer)| goes_now(answer));
+    match answers.max() {
+        Some(true) if is_held => "Let go of it on a green gun",
+        Some(true) => "Drag it onto a green gun, or right click it",
+        Some(false) => "Something else comes first on the yellow gun",
+        None => "None of your guns takes it. F: details",
+    }
+}
+
 /// What is over the places of a gun, and the colour of that and of the line around the gun.
 /// Whoever has several of a kind must see that this is not the one they wear.
 fn title(name: &str, place: Place) -> (String, Color) {
@@ -660,6 +673,7 @@ fn title(name: &str, place: Place) -> (String, Color) {
     }
 }
 
+/// Four thin lines around an area.
 fn frame(boxes: &mut Boxes, area: Area, color: Color) {
     let Area {
         x, y, wide, high, ..
@@ -753,7 +767,10 @@ mod tests {
         let piercing = named("smg9_magazine_armour_piercing");
         assert_eq!(piercing, "SMG9 magazine, armour piercing: 30 of 30");
         assert_eq!(named("no_4_buck"), "No. 4 buck: 20");
-        assert_eq!(named("red_dot"), "Red dot: Drag it onto a gun to fit it");
+        assert_eq!(
+            named("red_dot"),
+            "Red dot: Drag it onto a green gun, or right click it"
+        );
     }
 
     /// An SMG9 and a Mk4 as they are sold with loose parts, and the numbers of all of them.
@@ -795,6 +812,23 @@ mod tests {
         let of = |id, color| (covered(&locker, id, &Drag::default()).unwrap(), color);
         assert_eq!(around(rail), [of(smg, WAITS)]);
         assert!(around(dot).contains(&of(mk4, FITS)));
+    }
+
+    #[test]
+    fn a_part_and_a_gun_say_what_to_do_with_them() {
+        let (locker, ids) = with(&["rear_rail", "red_dot"]);
+        let says = |id| {
+            let area = covered(&locker, id, &Drag::default()).unwrap();
+            let at = (area.x + 2.0, area.y + 2.0);
+            said(&locker, &Drag::default(), at).unwrap().0
+        };
+        assert!(says(ids[2]).ends_with("Something else comes first on the yellow gun"));
+        assert!(says(ids[3]).ends_with("Drag it onto a green gun, or right click it"));
+        for gun in &ids[..2] {
+            let folds = locker.stash.can_flip(*gun, &locker.catalogue);
+            assert_eq!(says(*gun).ends_with("right click to fold it"), folds);
+        }
+        assert!(locker.stash.can_flip(ids[0], &locker.catalogue));
     }
 
     #[test]

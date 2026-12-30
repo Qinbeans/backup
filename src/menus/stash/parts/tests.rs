@@ -612,3 +612,32 @@ fn a_place_has_one_name_everywhere() {
     }
     assert!(names.contains_key("Lower rail"), "{names:?}");
 }
+
+#[test]
+fn a_click_below_the_list_takes_the_part_off() {
+    let (mut locker, gun) = with(&["red_dot"]);
+    let mut drag = looks_at(&mut locker, gun);
+    let grip = id(&locker, "gate_grip");
+    let click = |drag: &mut Drag, locker: &mut Locker, at| {
+        step(drag, locker, |input| {
+            (input.pointer, input.click) = (at, true)
+        });
+        step(drag, locker, |input| input.pointer = at);
+    };
+    let sign = mark(&drag, "Grip");
+    click(&mut drag, &mut locker, sign);
+    let parts = drag.parts.as_ref().unwrap();
+    assert_eq!(parts.taken_off(), Some(grip));
+    let button = parts.button();
+    let at = (button.x + 4.0, button.y + 4.0);
+    // It lies below every row of the list.
+    assert!((0..SEEN).all(|down| !parts.line(down).holds(at)));
+    click(&mut drag, &mut locker, at);
+    let place = locker.stash.get(grip).unwrap().place;
+    assert!(matches!(place, Place::Tiles { .. }), "{place:?}");
+    // Then there is nothing to take off, and the same click does nothing.
+    let parts = drag.parts.as_ref().unwrap();
+    assert_eq!(parts.taken_off(), None);
+    click(&mut drag, &mut locker, at);
+    assert!(!locker.fitted(gun).contains_key("grip"));
+}
