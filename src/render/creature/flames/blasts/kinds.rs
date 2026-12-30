@@ -10,7 +10,7 @@ const MANY: f32 = 60.0;
 const MOSTLY_BLAST: f32 = 2.0;
 const MOSTLY_SPLINTERS: f32 = 9.0;
 /// What a launcher fires is small, and so are its splinters.
-const FIRED: f32 = 0.5;
+const FIRED: f32 = 0.4;
 /// How far the blast of the usual one hurts, in metres.
 const USUAL: f32 = 3.5;
 
@@ -26,6 +26,9 @@ pub struct Looks {
     pub fast: f32,
     /// How far the smoke gets, in metres.
     pub wide: f32,
+    /// How much its wave bends the air, and how thick its dust hangs, from 0.
+    pub wave: f32,
+    pub haze: f32,
 }
 
 impl Looks {
@@ -43,11 +46,13 @@ impl Looks {
             |blast: f32, splinters: f32| ((blast + (splinters - blast) * share) * large) as usize;
         Self {
             flakes: (FEW + share * more) as usize,
-            puffs: some(46.0, 26.0),
-            dust: some(26.0, 10.0),
+            puffs: some(12.0, 8.0),
+            dust: some(30.0, 14.0),
             debris: some(46.0, 26.0),
             fast: 9.0 + 9.0 * share,
             wide: wide * 0.62,
+            wave: (1.0 - 0.45 * share) * if is_fired { 0.5 } else { 1.0 },
+            haze: (1.2 - 0.3 * share) * if is_fired { 0.8 } else { 1.0 },
         }
     }
 }

@@ -88,6 +88,7 @@ void main() {
         return;
     }
     lit = mix(lit, fogColor * shaded(), fog);
+    lit = behindHazes(lit, colDiffuse.a < 0.99 ? 1.0 : 0.0);
     lit = behindClouds(lit, fogColor, fogRange, colDiffuse.a < 0.99 ? 1.0 : 0.0);
     color = vec4(gain > 0.0 ? amplified(lit) : lit, 1.0);
 }

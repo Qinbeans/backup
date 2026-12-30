@@ -1782,6 +1782,7 @@ impl Playing {
             soil: is_low.then(|| crate::render::level::soil(under.block)),
             is_water: is_low && matches!(under.block, Block::Water | Block::Lake),
             lights: &self.lights,
+            level,
         };
         self.flames.go_off(burst, is_fired, place);
     }
@@ -2042,6 +2043,15 @@ impl Playing {
         self.stage.set_air(air.with_daylight(self.lights.day(eye)));
         self.stage.shader.time(self.time);
         self.stage.shader.clouds(clouds, eye);
+        let hazes = self.flames.airs().hazes();
+        self.stage.shader.hazes(&hazes);
+        if let Some(sky) = &self.sky {
+            sky.hazes(&hazes);
+        }
+        let mut waves = (self.flames.airs()).waves((&head, field), self.raid.level());
+        let much = self.stage.settings().shake;
+        waves.iter_mut().for_each(|wave| wave.shifts *= much);
+        self.stage.screen.bend(&waves);
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let (in_glass, look_in_glass) = self.see_in_glass(vision, look);
@@ -2481,6 +2491,8 @@ impl SceneBehavior for Playing {
         self.stage.set_air(Air::default());
         // The room behind the menus is drawn with the same shader.
         self.stage.shader.clouds(None, Vec3::ZERO);
+        self.stage.shader.hazes(&[]);
+        self.stage.screen.bend(&[]);
         if let Some(range) = &self.range {
             return on_range::closed(range);
         }

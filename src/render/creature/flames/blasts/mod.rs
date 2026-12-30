@@ -2,6 +2,7 @@
 //! which are thrown up and fall, and flakes that glow, spread out and go dark. Most of the smoke is gone
 //! after two seconds, because enemies see through it.
 
+pub mod air;
 mod kinds;
 
 use anyhow::Result;
@@ -18,6 +19,7 @@ use crate::render::view::vector;
 use crate::render::voxel::Shade;
 use crate::render::voxel::boxes::{self, Part};
 
+use air::{Air, Airs};
 use kinds::Looks;
 
 /// The most there are of each, for three at once. The oldest go first.
@@ -29,6 +31,10 @@ const SHAPES: usize = 5;
 /// Nearer than this, in metres, each cube is some smaller ones, or it would look like a plate.
 const FINE: f32 = 4.5;
 const SPLITS: i32 = 3;
+/// How far dust hangs for how far puffs get.
+const HAZY: f32 = 2.4;
+/// It is in a room if something is above it within so many metres.
+const ROOF: f32 = 14.0;
 const PUFF_VOXEL: f32 = 0.021;
 /// How far from the middle of a puff its cubes are, in voxels.
 const LOOSE: f32 = 8.0;
@@ -90,6 +96,7 @@ pub struct Pieces {
     puffs: Vec<Piece>,
     bits: Vec<Piece>,
     next: [usize; 2],
+    pub airs: Airs,
 }
 
 /// Small cubes around the middle, uneven in shade.
@@ -162,6 +169,7 @@ impl Pieces {
             puffs: (0..PUFFS).map(puff).collect::<Result<_>>()?,
             bits: (0..BITS).map(bit).collect::<Result<_>>()?,
             next: [0; 2],
+            airs: Airs::default(),
         })
     }
 
@@ -182,6 +190,7 @@ impl Pieces {
     }
 
     pub fn update(&mut self, eye: Vec3, level: &Level, delta: f32) {
+        self.airs.update(delta.min(0.1));
         for piece in self.puffs.iter_mut().chain(&mut self.bits) {
             piece.update(eye, level, delta.min(0.1));
         }
@@ -335,6 +344,13 @@ pub struct Place<'a> {
     pub soil: Option<Shade>,
     pub is_water: bool,
     pub lights: &'a Lights,
+    pub level: &'a Level,
+}
+
+/// Less of a colour, and closer to grey.
+fn dimmed(color: [f32; 3]) -> [f32; 3] {
+    let grey = color.iter().sum::<f32>() / 3.0;
+    color.map(|channel| (channel * 0.7 + grey * 0.3) * 0.5)
 }
 
 impl Flames {
@@ -357,6 +373,24 @@ impl Flames {
         }
         // Little is kicked up from the air.
         let part = if ground.is_some() { 1.0 } else { 0.55 };
+        let own = ground.filter(|_| !place.is_water).unwrap_or(PALE);
+        let color: [f32; 3] =
+            std::array::from_fn(|i| (own[i] * 0.5 + PALE[i] * 0.5) / 255.0 * light[i]);
+        // It keeps its colour, however bright the sun is.
+        let most = color
+            .iter()
+            .fold(0.76_f32, |most: f32, channel: &f32| most.max(*channel));
+        let color = color.map(|channel| channel * 0.76 / most);
+        // Under a roof all around it is dark, and there it is not to shine, nor to fill all that is seen.
+        let up = Vec3::new(0.0, 1.0, 0.0);
+        let roof = place.level.first_hit_within(at, up, ROOF);
+        let (color, thin) = match roof.block.is_solid() {
+            true => (dimmed(color), 0.72),
+            false => (color, 1.0),
+        };
+        let much = [looks.wave, looks.haze * part * thin];
+        let air = Air::new(place.at, looks.wide * HAZY, color, much, place.level);
+        self.pieces.airs.add(air);
         let some = |count: usize, part: f32| (count as f32 * part) as usize;
         for i in 0..some(looks.puffs, part) {
             let to = Vec3::new(self.about(), self.about().abs() * 0.8 + 0.12, self.about());
@@ -393,7 +427,7 @@ impl Flames {
         let dust = if place.is_water { 0 } else { looks.dust };
         for _ in 0..dust {
             let to = Vec3::new(self.about(), 0.02, self.about()).normalized();
-            let speed = to * (looks.wide * 1.7 * AIR * (0.75 + 0.25 * self.about()));
+            let speed = to * (looks.wide * 2.5 * AIR * (0.75 + 0.25 * self.about()));
             let shade = 1.0 + 0.12 * self.about();
             let color = ground.map(|channel| (channel * 0.8 + 38.0) * shade);
             let (size, lasts) = (0.7 + 0.25 * self.about(), 0.85 + 0.35 * self.about());

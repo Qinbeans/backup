@@ -9,7 +9,7 @@ use beam::{Camera3D, Manager, Mesh3D, Shader};
 
 use super::faces::cross;
 use crate::content::pack::Air;
-use crate::render::shaders::{Clouds, CloudsAt, with_clouds};
+use crate::render::shaders::{Clouds, CloudsAt, Haze, Hazes, with_clouds};
 use crate::render::view::vector;
 use crate::render::vision::{Told, Vision, whole};
 use crate::render::voxel::{MeshArrays, node};
@@ -44,6 +44,7 @@ pub struct Sky {
     is_sun: i32,
     fog_range: i32,
     clouds: Clouds,
+    hazes: Hazes,
 }
 
 impl Sky {
@@ -77,6 +78,7 @@ impl Sky {
             is_sun: shader.get_location("isSun"),
             fog_range: shader.get_location("fogRange"),
             clouds: Clouds::of(&shader),
+            hazes: Hazes::of(&shader),
             shader,
         }))
     }
@@ -84,6 +86,11 @@ impl Sky {
     /// Draw it as it is seen through this. `time` is in seconds.
     pub fn see(&self, vision: &Vision, time: f32) {
         self.told.tell(&self.shader, vision, time);
+    }
+
+    /// Have dust hang before it. It stays so.
+    pub fn hazes(&self, hazes: &[Haze]) {
+        self.hazes.set(&self.shader, hazes);
     }
 
     /// Show it from there, as it is now, behind those clouds.

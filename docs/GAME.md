@@ -1117,6 +1117,8 @@ behind something, many at once, and doors that nobody wants to be the first thro
 - **One that lies near is heard,** and nothing on the screen tells of it: its lever pings off, it clinks where it lands and rattles as it rolls,
   faster and louder the faster it is. Concrete rings, metal is bright, wood is dull, and on soil and grass it is soft and soon lies still. The heavy ones
   sound deeper.
+- **It is seen as** a flash, a wave in the air that runs outwards and bends what is behind it, glowing flakes, and dust in the colour of the
+  ground that hangs low and is gone after two or three seconds. The wave is weaker the less blasts shake the view, and off with it.
 - **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment, and the view shakes, which can be turned off in the settings.
 - **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
   back.

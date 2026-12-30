@@ -3,8 +3,8 @@
 
 mod blasts;
 
-use blasts::Pieces;
 pub use blasts::Place;
+use blasts::{Pieces, air::Airs};
 
 use anyhow::Result;
 use backup_sim::level::Level;
@@ -234,6 +234,11 @@ impl Flames {
             (lick.is_smoke, lick.is_pale) = (true, true);
             lick.lit = light;
         });
+    }
+
+    /// What blasts did to the air.
+    pub fn airs(&self) -> &Airs {
+        &self.pieces.airs
     }
 
     /// So many burst out of one place.

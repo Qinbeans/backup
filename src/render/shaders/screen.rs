@@ -31,6 +31,20 @@ pub struct Reticle {
     pub enlarged: f32,
 }
 
+/// The most waves of blasts at once. It is the same in `screen.frag`.
+pub const WAVES: usize = 4;
+
+/// A wave that runs outwards through the air and bends what is seen behind it. Places and sizes are
+/// those of a reticle.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wave {
+    pub at: [f32; 2],
+    pub radius: f32,
+    pub wide: f32,
+    /// How far it shifts the picture at most.
+    pub shifts: f32,
+}
+
 pub struct ScreenShader {
     pub shader: Shader,
     at: i32,
@@ -51,6 +65,8 @@ pub struct ScreenShader {
     blur: i32,
     coarse: i32,
     bare: i32,
+    waves: i32,
+    each_wave: [[i32; 2]; WAVES],
     tubes: ToldTubes,
 }
 
@@ -78,6 +94,10 @@ impl ScreenShader {
             blur: shader.get_location("blur"),
             coarse: shader.get_location("coarse"),
             bare: shader.get_location("bare"),
+            waves: shader.get_location("waves"),
+            each_wave: std::array::from_fn(|i| {
+                ["waveAt", "waveIs"].map(|name| shader.get_location(&format!("{name}[{i}]")))
+            }),
             tubes: ToldTubes::of(&shader),
             shader,
         })
@@ -99,6 +119,16 @@ impl ScreenShader {
         shader.set_float(self.coarse, coarse);
         shader.set_float(self.bare, if vision.has_free_view() { 1.0 } else { 0.0 });
         self.tubes.tell(shader, &vision.round);
+    }
+
+    /// Bend the world by these from now on.
+    pub fn bend(&self, waves: &[Wave]) {
+        let shader = &self.shader;
+        shader.set_float(self.waves, waves.len().min(WAVES) as f32);
+        for (wave, [at, is]) in waves.iter().zip(self.each_wave) {
+            shader.set_vec2(at, wave.at[0], wave.at[1]);
+            shader.set_vec3(is, wave.radius, wave.wide, wave.shifts);
+        }
     }
 
     /// Show this from now on, or nothing.
