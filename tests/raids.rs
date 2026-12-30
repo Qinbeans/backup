@@ -83,7 +83,9 @@ impl Player {
             command.yaw = Turn::towards(to.x, to.z).unwrap_or_default();
             command.pitch = Turn::towards(to.y, -flat).unwrap_or_default();
         };
-        if let Some(at) = self.target() {
+        // Some may be left when a wave is over: whoever wants to leave does not wait for them.
+        let is_off = leaves && now.is_open();
+        if let Some(at) = self.target().filter(|_| !is_off) {
             look(&mut command, at - now.players[0].eye());
             command.fire = now.step % 20 == 0;
         } else if let Some(portal) = now
@@ -200,7 +202,8 @@ fn ten_waves_can_be_played_to_the_end() {
         }
         assert_eq!(told, expected, "{map}");
         for (number, wave) in (1..).zip(&waves) {
-            assert_eq!(wave.left, 0, "{map}, wave {number}: {wave:?}");
+            // It ends by kills: a few may be left, but never more than were there at once.
+            assert!(wave.left <= wave.at_once, "{map}, wave {number}: {wave:?}");
             assert!(wave.met < Some(60), "{map}, wave {number}: {wave:?}");
             // Whoever aims worse takes longer, and still has time for that.
             let is_boss = map != "dam" && [5, 10].contains(&number);

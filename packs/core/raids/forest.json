@@ -12,23 +12,23 @@
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_owl_b"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
-      "together": 3, "every_s": 10, "lasts_s": 300
+      "together": 3, "every_s": 10, "kills": 4, "most": 4
     },
-    {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_owl_b"], "count": 3}], "together": 2, "every_s": 10, "lasts_s": 300},
+    {"groups": [{"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_owl_b"], "count": 3}], "together": 2, "every_s": 10, "kills": 3, "most": 3},
     {
       "groups": [
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_owl_b"], "count": 3},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2}
       ],
-      "together": 5, "every_s": 10, "lasts_s": 300
+      "together": 5, "every_s": 10, "kills": 7, "most": 6
     },
     {
       "groups": [
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast"], "count": 4},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 4}
       ],
-      "together": 3, "every_s": 10, "lasts_s": 300
+      "together": 3, "every_s": 10, "kills": 7, "most": 4
     },
     {
       "groups": [
@@ -36,7 +36,7 @@
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_owl", "core:raider_owl_b"], "count": 1},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 2}
       ],
-      "together": 4, "every_s": 9, "lasts_s": 300
+      "together": 4, "every_s": 9, "kills": 8, "most": 5
     },
     {
       "groups": [
@@ -47,7 +47,7 @@
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 3}
       ],
-      "together": 6, "every_s": 8, "lasts_s": 300
+      "together": 6, "every_s": 8, "kills": 12, "most": 7
     },
     {
       "groups": [
@@ -55,7 +55,7 @@
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_owl", "core:raider_owl_b"], "count": 2}
       ],
-      "together": 3, "every_s": 7, "lasts_s": 300
+      "together": 3, "every_s": 7, "kills": 6, "most": 4
     },
     {
       "groups": [
@@ -63,7 +63,7 @@
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_owl", "core:raider_owl_b"], "count": 3},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 4}
       ],
-      "together": 5, "every_s": 6, "lasts_s": 300
+      "together": 5, "every_s": 6, "kills": 10, "most": 6
     },
     {
       "groups": [
@@ -75,7 +75,7 @@
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 2},
         {"of": ["core:welder"], "count": 1}
       ],
-      "together": 7, "every_s": 6, "lasts_s": 300
+      "together": 7, "every_s": 6, "kills": 14, "most": 8
     },
     {
       "groups": [
@@ -86,7 +86,7 @@
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 6},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_f", "core:raider_owl", "core:raider_owl_b"], "count": 2}
       ],
-      "together": 8, "every_s": 6, "lasts_s": 300
+      "together": 8, "every_s": 6, "kills": 16, "most": 9
     }
   ],
   "way_out_s": 60,

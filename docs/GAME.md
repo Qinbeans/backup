@@ -659,8 +659,10 @@ Waves 1 to 3 have only bandits and raiders. From the fourth on there is one new 
 | 10 | **the gunner**, 2 welders, 9 workers, 4 UGVs, 3 raiders | 8, 6 s | **the breaker**, 1 welder, 6 workers, 6 UGVs, 5 raiders | 8, 6 s | **the gunner** and the breaker, 1 welder, 5 workers, 5 UGVs, 5 raiders | 8, 6 s |
 | The flood | Bandits and raiders, by chance, without end | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 | The same | 1, 5 s, and never more than 8 |
 
-- **A wave lasts 5 minutes at most.** Fought well it takes one to three. Whoever is left then stays
-  for the next.
+- **A wave ends by kills** (asked for on 2026-12-30, on every map since 0.8.0): after about four in five of those in the table,
+  whoever killed them, and until then more keep coming. There is no time limit. Whoever is left stays for the next. A boss and their
+  guards count as well, but no wave waits for them, and they do not keep coming: they come with the fifth wave, and with the
+  tenth if they were killed.
 
 - **Between two waves a way out opens for a minute:** a green portal at a random place, with
   **EXIRE AUDE** above it: dare to leave. Whoever leaves keeps what they found.
