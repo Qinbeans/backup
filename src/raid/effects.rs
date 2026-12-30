@@ -69,6 +69,9 @@ impl Effects {
             Event::Landed { speed, .. } => {
                 self.landed = (LANDING, (speed / HARD).min(1.0));
             }
+            Event::Hurt {
+                how: Harm::Quake, ..
+            } => self.landed = (LANDING, 1.0),
             Event::DryFired => self.nudged = (NUDGING, -0.3),
             // The gun meets something.
             Event::Knocked { .. }

@@ -50,6 +50,7 @@ pub fn gunner() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack: Attack {
             reach: 20.0,
             wind_up: 30,
@@ -66,6 +67,8 @@ pub fn gunner() -> Kind {
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
         },
     }
 }

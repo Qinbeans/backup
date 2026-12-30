@@ -56,6 +56,7 @@ fn bandit() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack: Attack {
             reach: 1.4,
             wind_up: 40,
@@ -72,6 +73,8 @@ fn bandit() -> Kind {
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
         },
     }
 }
@@ -1049,6 +1052,7 @@ fn quick_shot() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack,
         ..bandit()
     }
@@ -1184,6 +1188,7 @@ fn fire_burns_everybody_who_stands_in_it() {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
         attack: Attack {
             reach: 5.0,
             wind_up: 20,

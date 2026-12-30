@@ -87,6 +87,11 @@ pub enum Mood {
     Lobbing,
     /// About to call others to somebody whom it sees.
     Calling,
+    /// Its drill is in the ground.
+    Quaking,
+    /// It lifts a foot, and stamps all around.
+    Rearing,
+    Stamping,
 }
 
 /// Where it is and what time it is.
@@ -229,8 +234,14 @@ impl Enemy {
                 }
                 let away = (whom.position - self.position).length();
                 let is_near = sees && away <= self.kind.attack.reach;
-                // With a friend in the way it comes closer first.
-                if is_near && !self.is_blocked(around, whom) {
+                if self.stamps(around, whom) {
+                    events.push(did(Did::Reared));
+                    self.become_(Mood::Rearing);
+                } else if sees && self.quakes(around, whom) {
+                    events.push(did(Did::Braced));
+                    self.become_(Mood::Bracing);
+                } else if is_near && !self.is_blocked(around, whom) {
+                    // With a friend in the way it comes closer first.
                     self.turn_to(whom.position);
                     if self.is_facing(whom.position) {
                         events.push(did(Did::WoundUp));
@@ -279,7 +290,7 @@ impl Enemy {
                         }
                         return self.shoot(around, whom, tracer, &mut rng, events);
                     }
-                } else if self.since >= self.kind.attack.wind_up {
+                } else if self.since >= self.tired(self.kind.attack.wind_up) {
                     events.push(did(Did::Swung));
                     self.become_(Mood::Recovering);
                     let away = (whom.position - self.position).length();
@@ -316,6 +327,15 @@ impl Enemy {
                     return blow;
                 }
             }
+            Mood::Bracing | Mood::Quaking if self.kind.attack.quake.is_some() => {
+                if let Some(quake) = self.kind.attack.quake {
+                    self.quake(&quake, around, whom, events);
+                }
+            }
+            Mood::Rearing | Mood::Stamping => match self.kind.attack.stamp {
+                Some(stamp) => self.quake(&stamp, around, whom, events),
+                None => self.become_(Mood::Hunting),
+            },
             Mood::Bracing | Mood::Charging | Mood::Dazed => {
                 let Some(charge) = self.kind.attack.charge else {
                     self.become_(Mood::Hunting);
@@ -339,7 +359,7 @@ impl Enemy {
                 // Off balance it is only for a moment.
                 let recover = match self.reeled == self.since {
                     true => REELS,
-                    false => self.kind.attack.recover,
+                    false => self.tired(self.kind.attack.recover),
                 };
                 if self.since >= recover {
                     self.become_(Mood::Hunting);
@@ -347,7 +367,7 @@ impl Enemy {
             }
             Mood::Calling => self.call(around, whom, sees, events),
             // Only whoever hunts does this.
-            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Dead => {}
+            Mood::Searching | Mood::Stalking | Mood::Lobbing | Mood::Quaking | Mood::Dead => {}
         }
         None
     }
@@ -541,7 +561,7 @@ impl Enemy {
 
     /// Turn towards a place, as far as it can in one step.
     pub(super) fn turn_to(&mut self, at: Vec3) {
-        self.turn_by(at, self.kind.turns);
+        self.turn_by(at, self.turns());
     }
 
     /// The same, but by so much at most.
@@ -727,5 +747,8 @@ wire!(
         Stalking,
         Lobbing,
         Calling,
+        Quaking,
+        Rearing,
+        Stamping,
     }
 );

@@ -234,6 +234,9 @@ impl Enemy {
             Mood::WindingUp
                 | Mood::Spraying
                 | Mood::Bracing
+                | Mood::Quaking
+                | Mood::Rearing
+                | Mood::Stamping
                 | Mood::Charging
                 | Mood::Dazed
                 | Mood::Lobbing

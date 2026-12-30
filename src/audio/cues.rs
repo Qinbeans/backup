@@ -37,6 +37,8 @@ const HANDS: f32 = 0.35;
 const SPINS_UP: u16 = STEP_RATE as u16;
 /// Steps from one roar of a flame to the next. They overlap as the hums do.
 const ROARS: u16 = 36;
+/// The same for a tank that leaks.
+const LEAKS: u64 = 60;
 /// How loud the grunts of somebody with broken legs are, from one foot to the other, and what is
 /// left of that for whoever sneaks.
 const GRUNTS: [f32; 2] = [1.0, 0.65];
@@ -286,6 +288,10 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     // Something in it fills up, and then it beeps.
                     Did::Signalled => (Source::Enemy(who), "wind_up"),
                     Did::Called => (Source::Enemy(who), "notice"),
+                    Did::Quaked => (Source::Enemy(who), "quake"),
+                    Did::Reared => (Source::Enemy(who), "rear"),
+                    Did::Stamped => (Source::Enemy(who), "stamp"),
+                    Did::Leaked => (Source::Enemy(who), "leak"),
                 };
                 add(source, name, Some(at));
             }
@@ -365,6 +371,9 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
         };
         if enemy.mood == Mood::Spraying && enemy.since % ROARS == 0 {
             add(Source::Enemy(who), "roar", mouth(who));
+        }
+        if enemy.leaks() && (now.step + u64::from(who) * 13) % LEAKS == 0 {
+            add(Source::Enemy(who), "leaking", mouth(who));
         }
         if enemy.heaves() {
             if enemy.injuries.heaving.begins() {
@@ -514,6 +523,7 @@ fn struck(by: By, how: Harm) -> (Source, &'static str) {
         Harm::Shot | Harm::Walking => "flesh",
         Harm::Fire => "burn",
         Harm::Blast => "blast",
+        Harm::Quake => "shaken",
     };
     (source, name)
 }

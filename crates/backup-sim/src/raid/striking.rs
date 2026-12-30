@@ -58,7 +58,7 @@ pub(super) fn land(
             continue;
         };
         let side = Side::hit(way, facing);
-        let wound = part.club(&mut enemy.health, side, strike.damage);
+        let wound = enemy.is_hurt(&part, side, strike.damage, None, events);
         let event = Event::Wounded {
             who,
             at: eye + way * away,

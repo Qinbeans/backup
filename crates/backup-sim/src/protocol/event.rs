@@ -193,6 +193,13 @@ pub enum Did {
     /// It is about to call others to a player whom it sees, and it has.
     Signalled,
     Called,
+    /// It rams its drill into the ground, and the shock begins.
+    Quaked,
+    /// It lifts a foot, and stamps.
+    Reared,
+    Stamped,
+    /// The tank on its back broke.
+    Leaked,
 }
 
 /// How somebody is hurt.
@@ -205,6 +212,8 @@ pub enum Harm {
     Blast,
     /// By its own steps, on two broken legs.
     Walking,
+    /// By a shock that ran along the ground.
+    Quake,
 }
 
 /// Why a weapon does not fire or is not reloaded.
@@ -260,7 +269,7 @@ wire!(
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked });
 wire!(
     enum Harm {
         Blow,
@@ -268,6 +277,7 @@ wire!(
         Fire,
         Blast,
         Walking,
+        Quake,
     }
 );
 wire!(

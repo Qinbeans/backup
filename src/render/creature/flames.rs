@@ -28,6 +28,17 @@ const BURNS: f32 = 0.55;
 const RISES: f32 = 1.8;
 const PUFFS: f32 = 7.0;
 const SMOKE: [[f32; 3]; 3] = [[64.0, 60.0, 56.0], [48.0, 46.0, 44.0], [30.0, 30.0, 30.0]];
+/// Of dry ground, and of air that turns to mist.
+const DUST: [[f32; 3]; 3] = [
+    [196.0, 170.0, 130.0],
+    [172.0, 148.0, 112.0],
+    [148.0, 128.0, 100.0],
+];
+const AIR: [[f32; 3]; 2] = [[232.0, 236.0, 240.0], [196.0, 204.0, 212.0]];
+/// Seconds for which dust is there, and how many clouds of it and puffs of air there are in one.
+const SETTLES: f32 = 0.7;
+const CLOUDS: f32 = 170.0;
+const VENTS: f32 = 45.0;
 /// Pictures of it in a second, as in games of that time.
 const POSES: f32 = 30.0;
 /// How large it is at first and at last, in metres.
@@ -63,9 +74,19 @@ const COLORS: [[f32; 3]; 5] = [
     [110.0, 24.0, 8.0],
 ];
 
-struct Lick {
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Fire,
     /// Grey, slow and longer there than fire.
-    is_smoke: bool,
+    Smoke,
+    /// What a shock throws up from the ground.
+    Dust,
+    /// Air under pressure, which one sees for a moment.
+    Air,
+}
+
+struct Lick {
+    of: Of,
     mesh: Mesh3D,
     from: Vec3,
     ahead: Vec3,
@@ -100,7 +121,7 @@ impl Flames {
             camera.add(&mesh);
             Ok(Lick {
                 mesh,
-                is_smoke: false,
+                of: Of::Fire,
                 from: Vec3::ZERO,
                 ahead: Vec3::ZERO,
                 way: 0.0,
@@ -130,7 +151,7 @@ impl Flames {
         self.next = (self.next + 1) % MOST;
         let next = &mut self.all[self.next];
         (next.age, next.turned, next.cools) = (Some(0.0), turned, cools);
-        next.is_smoke = false;
+        next.of = Of::Fire;
         lick(next);
     }
 
@@ -187,7 +208,52 @@ impl Flames {
         let up = Vec3::new(self.about() * 0.2, 1.0, self.about() * 0.2);
         self.add(|lick| {
             (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 1.0);
-            (lick.speed, lick.size, lick.is_smoke) = (0.55, 0.7, true);
+            (lick.speed, lick.size, lick.of) = (0.55, 0.7, Of::Smoke);
+        });
+    }
+
+    /// How many clouds of dust there are to add after `delta` seconds of a shock.
+    pub fn clouds(&mut self, delta: f32) -> usize {
+        let many = CLOUDS * delta.min(0.1);
+        many as usize + usize::from(self.rng.below(1000) as f32 / 1000.0 < many.fract())
+    }
+
+    /// Between -1 and 1, for whoever says where those are.
+    pub fn aside(&mut self) -> f32 {
+        self.about()
+    }
+
+    /// One of them, thrown up from there.
+    pub fn dust(&mut self, at: Vec3) {
+        let up = Vec3::new(self.about() * 0.5, 1.0, self.about() * 0.5);
+        let (speed, size) = (1.6 + 0.8 * self.about(), 1.9 + 0.7 * self.about());
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, up.normalized(), 0.7);
+            (lick.speed, lick.size, lick.of) = (speed, size, Of::Dust);
+        });
+    }
+
+    /// `delta` seconds of air that gets out there, away from `from`.
+    pub fn vent(&mut self, at: Vec3, from: Vec3, delta: f32) {
+        if self.rng.below(1000) as f32 >= VENTS * delta * 1000.0 {
+            return;
+        }
+        self.air(at, (at - from).normalized());
+    }
+
+    /// So many puffs of it out of a hole that a hit has just made.
+    pub fn puffs(&mut self, at: Vec3, count: usize) {
+        for _ in 0..count {
+            self.air(at, Vec3::new(0.0, 0.3, 0.0));
+        }
+    }
+
+    fn air(&mut self, at: Vec3, ahead: Vec3) {
+        let off = Vec3::new(self.about(), self.about(), self.about()) * 0.45;
+        let speed = 4.0 + self.about();
+        self.add(|lick| {
+            (lick.from, lick.ahead, lick.way) = (at, (ahead + off).normalized(), 1.0);
+            (lick.speed, lick.size, lick.of) = (speed, 0.8, Of::Air);
         });
     }
 
@@ -232,7 +298,11 @@ impl Flames {
     pub fn update(&mut self, eye: Vec3, delta: f32) {
         for lick in &mut self.all {
             let age = lick.age.map(|age| age + delta);
-            let lasts = if lick.is_smoke { RISES } else { BURNS };
+            let lasts = match lick.of {
+                Of::Smoke => RISES,
+                Of::Dust => SETTLES,
+                Of::Fire | Of::Air => BURNS,
+            };
             lick.age = age.filter(|age| *age < lasts);
             let Some(age) = lick.age else {
                 lick.mesh.set_active(false);
@@ -252,7 +322,12 @@ impl Flames {
             lick.mesh.set_scale(vector(Vec3::new(size, size, size)));
             lick.mesh
                 .set_euler(lick.turned, lick.turned * 1.7 + age * 400.0, 0.0);
-            let colors: &[_] = if lick.is_smoke { &SMOKE } else { &COLORS };
+            let colors: &[_] = match lick.of {
+                Of::Smoke => &SMOKE,
+                Of::Dust => &DUST,
+                Of::Air => &AIR,
+                Of::Fire => &COLORS,
+            };
             let shade = ((part + lick.cools) * colors.len() as f32) as usize;
             let shade = colors[shade.min(colors.len() - 1)];
             // Half is neutral.

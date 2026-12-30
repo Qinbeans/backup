@@ -1,4 +1,4 @@
-use super::{Calls, Charge, Faction, Flees, HitBoxes, Spray, Stalks};
+use super::{Calls, Charge, Faction, Flees, HitBoxes, Quake, Spray, Stalks};
 use crate::health::Health;
 use crate::level::collision::Body;
 use crate::protocol::MOST_ENEMIES;
@@ -15,6 +15,8 @@ pub struct Kind {
     pub boxes: HitBoxes,
     /// With what it wears.
     pub health: Health,
+    /// How much damage the tank takes that its drill runs on. 0 if it has none.
+    pub air: u16,
     /// Metres a second, while it knows of nobody and while it is after somebody.
     pub roams: f32,
     pub hunts: f32,
@@ -79,6 +81,10 @@ pub struct Attack {
     pub spray: Option<Spray>,
     /// If it runs people down as well.
     pub charge: Option<Charge>,
+    /// If it sends a shock along the ground as well.
+    pub quake: Option<Quake>,
+    /// And if it stamps when somebody gets round it.
+    pub stamp: Option<Quake>,
 }
 
 /// No more rounds than this come before the same ones again in the magazine of an enemy.
@@ -115,10 +121,10 @@ impl Attack {
     }
 }
 
-wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge });
+wire!(struct Attack { reach, wind_up, recover, damage, limbs, penetration, hits, shots, between, noise, is_muffled, holds, pattern, spray, charge, quake, stamp });
 wire!(struct Load { round, damage, penetration, speed, glows });
 
-wire!(parts of Kind { faction, body, eyes, boxes, health, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
+wire!(parts of Kind { faction, body, eyes, boxes, health, air, roams, hunts, turns, strides, weaves, flinches, staggers, sees, sees_in_dark, hears, tracks, startled, attack, flees, stalks, calls });
 
 /// By its place among those that the other side knows, or in full the first time.
 impl Wire for Kind {
