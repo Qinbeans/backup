@@ -13,6 +13,7 @@ import k_rifles
 import long_rifles
 import quiet
 import rifles
+import raw_tank
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
@@ -70,12 +71,12 @@ def main(out):
     for kind, loud in (("brass", 0.30), ("shell", 0.28)):
         for k in range(3):
             save(out / "sounds/cases", f"{kind}_{k + 1}", case(kind, seed(kind, k)), loud)
-    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), *BOSSES.items(), *MACHINES.items()):
+    for npc, sounds in (("bandit", BANDIT), ("raider", RAIDER), ("hunter", HUNTER), ("worker", WORKER), ("welder", WELDER), ("deer", DEER), ("raw_tank", raw_tank.SOUNDS), *BOSSES.items(), *MACHINES.items()):
         for name, (make, count, loud) in sounds.items():
             for k, n in enumerate(names(name, count)):
                 told = (seed(npc, name, k), k)[: len(signature(make).parameters)]
                 save(out / f"npcs/{npc}/sounds", n, make(*told), loud)
-    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS).items():
+    for npc, (make, count, loud) in (NPC_STEPS | PEOPLE_STEPS | BOSS_STEPS | {"raw_tank": (raw_tank.step, 5, 0.90)}).items():
         for k, n in enumerate(names("step", count)):
             save(out / f"npcs/{npc}/sounds", n, make(seed(npc, "step", k), k), loud)
     for folder, sounds, masked in (("sounds/injuries", INJURIES, False), ("npcs/welder/sounds", MASKED, True), *((f"npcs/{one}/sounds", MASKED, False) for one in ("bandit", "raider", "hunter"))):

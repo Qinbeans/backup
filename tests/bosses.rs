@@ -13,13 +13,14 @@ use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
 
-const BOSSES: [(&str, &str); 6] = [
+const BOSSES: [(&str, &str); 7] = [
     ("factory", "breaker_a"),
     ("factory", "gunner_a"),
     ("forest", "breaker_b"),
     ("forest", "gunner_b"),
     ("dam", "breaker_b"),
     ("dam", "gunner_b"),
+    ("quarry", "raw_tank"),
 ];
 const PROOF: [Armour; 4] = [Armour {
     holds: 9999,
@@ -52,15 +53,23 @@ fn runs(raid: &Raid, ways: &mut Paths, to: Vec3) -> Command {
 #[test]
 fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
     for (map, id) in BOSSES {
-        for chance in 0..3 {
+        for chance in if map == "quarry" { 0..6 } else { 0..3 } {
             let mut raid = raid(map, id, chance);
             let mut ways = Paths::new(raid.level(), BODY);
             let places: Vec<Vec3> = ways.places().collect();
             let (mut attacks, mut stood, mut most) = (0, 0u32, 0u32);
-            for step in 0..STEP_RATE * 150 {
+            // Since when he has got no further than two metres from there, and where that is.
+            let (mut stays_since, mut there, mut longest) = (0, Vec3::ZERO, 0);
+            // There the ways are the longest, and he is slow.
+            let (lasts, stays) = if map == "quarry" {
+                (450, 150)
+            } else {
+                (150, 20)
+            };
+            for step in 0..STEP_RATE * lasts {
                 raid.wear(PROOF, [Armour::default(); 2]);
-                // Every twenty seconds to somewhere else, and there they wait for him.
-                let to = places[(step / (STEP_RATE * 20)) as usize * 7919 % places.len()];
+                // Every so often to somewhere else, and there they wait for him.
+                let to = places[(step / (STEP_RATE * stays)) as usize * 7919 % places.len()];
                 let is_there = (to - raid.state().players[0].position).length() < 1.0;
                 let command = match is_there {
                     true => Command::default(),
@@ -84,9 +93,19 @@ fn he_comes_to_a_player_who_runs_about_and_is_never_stuck() {
                 let hunts = now.mood == Mood::Hunting && before.facing == now.facing;
                 stood = if hunts && !goes { stood + 1 } else { 0 };
                 most = most.max(stood);
+                let away = (raid.state().players[0].position - now.position).length();
+                let is_off = (now.position - there).length() > 2.0;
+                if is_off || away < 8.0 || now.mood != Mood::Hunting {
+                    (stays_since, there) = (step, now.position);
+                }
+                longest = longest.max(step - stays_since);
             }
-            assert!(attacks >= 3, "{map} {chance}: {id} attacks {attacks} times");
             println!("{map} {chance}: {id} attacks {attacks} times, stands {most} steps");
+            assert!(
+                longest < STEP_RATE * 10,
+                "{map} {chance}: {id} stays for {longest} steps"
+            );
+            assert!(attacks >= 3, "{map} {chance}: {id} attacks {attacks} times");
         }
     }
 }
@@ -101,6 +120,8 @@ fn he_gets_near_enough_to_most_places() {
         // Not into the galleries and the stairs, which no other boss would fit into either.
         ("dam", "breaker_b", 0.55),
         ("dam", "gunner_b", 0.65),
+        // Through all of the mines.
+        ("quarry", "raw_tank", 0.95),
     ] {
         let raid = raid(map, id, 1);
         let kind = kind(id);
