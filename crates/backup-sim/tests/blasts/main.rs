@@ -14,6 +14,7 @@ use backup_sim::protocol::{By, Command, Did, Event, Harm, Why};
 use backup_sim::raid::Raid;
 use backup_sim::utils::angle::Turn;
 use backup_sim::utils::vec3::Vec3;
+use backup_sim::wire::{Hears, Sends};
 
 const FRAG: Grenade = Grenade {
     kind: 0,
@@ -337,6 +338,43 @@ fn whoever_throws_it_is_hurt_too_and_so_are_friends() {
         let mut own = told.iter().filter(|told| told.who == Some(who));
         assert!(own.any(|told| by_the_first(&told.event)), "{who}");
         assert!(raid.snapshot().players[who].health.is_dead(), "{who}");
+    }
+}
+
+/// A friend gets to know of all of it over the wire: how it is held and thrown, far or not, how it flies
+/// and that it goes off, but not how many are left.
+#[test]
+fn a_friend_sees_a_throw_from_the_pin_to_the_bang() {
+    for (held, is_far) in [(6, false), (60, true)] {
+        let loadout = with([2, 0, 0]);
+        let mut raid = Raid::new(field(), 3, &loadout).with_player(&loadout);
+        let (mut sends, mut hears) = (Sends::new(), Hears::new());
+        let (mut arms, mut flown, mut told) = (Vec::new(), 0, Vec::new());
+        for step in 1..=500 {
+            let throws = Command {
+                throw: step <= held,
+                ..NOTHING
+            };
+            let all = raid.step_all(&[Some(throws), Some(NOTHING), None, None]);
+            told.extend(all.iter().filter(|one| raid.is_for(1, one)).copied());
+            let seen = hears.view(&sends.view(&raid.view(1), step)).unwrap();
+            let theirs = |raid: &backup_sim::protocol::Snapshot| raid.players[0].grenades;
+            let (there, here) = (theirs(&seen.view), theirs(raid.state()));
+            assert_eq!(there.throwing(), here.throwing(), "step {step}");
+            assert_eq!(there.left(0), 0);
+            arms.extend(there.throwing());
+            flown += u32::from(seen.view.live.iter().any(Option::is_some));
+        }
+        assert!(arms.iter().any(|one| one.is_held() && one.is_pulled()));
+        assert!(
+            arms.iter()
+                .any(|one| !one.is_held() && one.is_far == is_far)
+        );
+        assert!(flown > 200, "{flown}");
+        let is_told = |what: fn(&Event) -> bool| told.iter().any(|one| what(&one.event));
+        assert!(is_told(|event| matches!(event, Event::Pinned { .. })));
+        assert!(is_told(|event| matches!(event, Event::Thrown { .. })));
+        assert!(is_told(|event| matches!(event, Event::Exploded { .. })));
     }
 }
 

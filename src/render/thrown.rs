@@ -8,7 +8,7 @@ use beam::{Camera3D, Color, Manager, Mesh3D};
 use super::level::{Lights, to_color};
 use super::shaders::WorldShader;
 use super::view::vector;
-use crate::content::models::Shape;
+use crate::content::models::{Placed, Shape};
 use crate::content::placeholders;
 use crate::render::hands::VOXEL;
 use crate::utils::rotation::Rotation;
@@ -17,6 +17,8 @@ use crate::utils::rotation::Rotation;
 const MOST: usize = 5;
 /// It is a little larger than life, or nobody would see it across a hall.
 const LARGER: f32 = 1.35;
+/// Where it is held, from the palm, in metres: at the fingers, as inside the fist nobody would see it.
+const IN_HAND: Vec3 = Vec3::new(0.0, -0.075, 0.0);
 /// How far around it is, for how much it turns while it rolls, and how often it turns over in the air
 /// for each metre.
 const AROUND: f32 = 0.2;
@@ -82,7 +84,7 @@ impl Thrown {
     pub fn show(
         &self,
         [before, now]: [&[Option<Live>; MOST_LIVE]; 2],
-        held: impl Iterator<Item = (Explosive, Vec3)>,
+        held: impl Iterator<Item = (Explosive, Placed)>,
         part: f32,
         lights: &Lights,
     ) {
@@ -110,8 +112,8 @@ impl Thrown {
             let at = from.map_or(one.at, |from| from.at.lerp(one.at, part));
             put(one.what, at, turned(one));
         }
-        for (what, at) in held {
-            put(what, at, Rotation::NONE);
+        for (what, hand) in held {
+            put(what, hand.put(IN_HAND), hand.turn);
         }
         for (kind, used) in self.kinds.iter().zip(used) {
             let rest = kind.nodes.iter().skip(used).flatten();

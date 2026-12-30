@@ -222,7 +222,7 @@ impl Creature {
     }
 
     /// The grenade in its hand while it is about to throw that, and where it is.
-    pub fn about_to_throw(&self, now: &Enemy) -> Option<(Explosive, Vec3)> {
+    pub fn about_to_throw(&self, now: &Enemy) -> Option<(Explosive, Placed)> {
         let throws = now.kind().wits.throws?;
         if now.mood != Mood::Throwing {
             return None;
@@ -233,7 +233,7 @@ impl Creature {
         let hand = self
             .body
             .put(&stance, piece, Vec3::new(at[0], at[1], at[2]));
-        Some((Explosive::Grenade(throws.grenade.kind), hand.by))
+        Some((Explosive::Grenade(throws.grenade.kind), hand))
     }
 
     /// Draw nothing of it, until it is shown again as it was.

@@ -15,21 +15,18 @@ def fuse(thing, neck, top, wide=4.0):
 
 
 def lever(thing, points, shades, wide=3.0):
-    if thing.is_live:
-        return
-    thing.add(line(points, 1.1, wide), *shades)
+    thing.add(line(points, 1.1, wide) & (thing.state != LIVE), *shades)
 
 
 def pin(thing, at, r=5.0):
-    if thing.is_live:
-        return
-    thing.add(block((-6.5, 6.5), (at[0] - 0.8, at[0] + 0.8), (at[1] - 0.8, at[1] + 0.8)), STEEL_EDGE)
-    thing.add(ring(r, 0.95, (at[0], at[1] - r), 6.6), STEEL_EDGE, STEEL)
+    is_in = thing.state == WHOLE
+    thing.add(is_in & block((-6.5, 6.5), (at[0] - 0.8, at[0] + 0.8), (at[1] - 0.8, at[1] + 0.8)), STEEL_EDGE)
+    thing.add(is_in & ring(r, 0.95, (at[0], at[1] - r), 6.6), STEEL_EDGE, STEEL)
 
 
-def mk2(is_live=False):
+def mk2(state=WHOLE):
     """Cast iron in deep squares, olive, with a yellow ring at the neck."""
-    one = Thing(is_live, 1)
+    one = Thing(state, 1)
     green, dark = ("#59643a", "#525c35", "#606b40"), ("#333a22", "#2e3520")
     one.add(ball(18.5, 11.6, 18.5, 2.4), *green)
     rows, columns = (Z - 1.5) % 6.4 < 1.7, (TURN * 8 + 0.5) % 1.0 < 0.2
@@ -43,9 +40,9 @@ def mk2(is_live=False):
     return one
 
 
-def mk67(is_live=False):
+def mk67(state=WHOLE):
     """A smooth ball with yellow letters."""
-    one = Thing(is_live, 2)
+    one = Thing(state, 2)
     green, dark = ("#54613c", "#4e5a37", "#5a6741"), ("#39432a",)
     one.add(ball(12.8, 12.8, 12.8, 2.1), *green)
     one.paint(abs(Z - 13) < 0.6, *dark)
@@ -58,9 +55,9 @@ def mk67(is_live=False):
     return one
 
 
-def g5(is_live=False):
+def g5(state=WHOLE):
     """A plain egg of two halves of thin steel, with a tall thin fuse."""
-    one = Thing(is_live, 3)
+    one = Thing(state, 3)
     green, dark = ("#4c5f3b", "#475a37", "#526540"), ("#303d26",)
     one.add(ball(15.5, 11.6, 15.5, 2.3), *green)
     one.add(ball(1.4, 12.4, 15.5, 6), "#3e4d30")
@@ -82,9 +79,9 @@ def impact(one, metal, dark):
     pin(one, (-3, 40.6), 4.6)
 
 
-def gn(is_live=False):
+def gn(state=WHOLE):
     """Light metal, smooth, with one belt."""
-    one = Thing(is_live, 4)
+    one = Thing(state, 4)
     metal, dark = ("#8d958a", "#868e83", "#959d92"), ("#5d645b", "#565d55")
     one.add(ball(16.3, 11.9, 16.3, 2.5), *metal)
     one.paint(abs(Z - 16.3) < 1.1, *dark)
@@ -94,9 +91,9 @@ def gn(is_live=False):
     return one
 
 
-def go(is_live=False):
+def go(state=WHOLE):
     """The heavy one: two shells of steel that are notched all over."""
-    one = Thing(is_live, 5)
+    one = Thing(state, 5)
     metal, dark = ("#4f5c42", "#49553d", "#566347"), ("#2d3526", "#293022")
     one.add(ball(16.3, 12.3, 16.3, 3.0), *metal)
     notch = ((Z + 0.4) % 4.4 < 1.3) | ((TURN * 14 + (Z // 4.4) * 0.5) % 1.0 < 0.22)
@@ -107,9 +104,9 @@ def go(is_live=False):
     return one
 
 
-def mk11(is_live=False):
+def mk11(state=WHOLE):
     """A tin of plastic without anything around it that could fly, black with yellow stripes."""
-    one = Thing(is_live, 6)
+    one = Thing(state, 6)
     plastic, dark = ("#30332f", "#2b2e2a", "#353834"), ("#1e201d",)
     one.add(rod(10.6, 0, 37), *plastic)
     one.add(rod(9.4, 37, 39), *plastic)
@@ -129,5 +126,6 @@ if __name__ == "__main__":
     for make in ALL:
         name = make.__name__
         make().save(items / name, name)
-        # As it flies: without its pin, and its lever has sprung off.
-        make(True).save(items / name / "live", "live")
+        # In a hand that holds the lever down, and as it flies: that has sprung off.
+        make(PULLED).save(items / name / "pulled", "pulled")
+        make(LIVE).save(items / name / "live", "live")
