@@ -1118,8 +1118,12 @@ behind something, many at once, and doors that nobody wants to be the first thro
   faster and louder the faster it is. Concrete rings, metal is bright, wood is dull, and on soil and grass it is soft and soon lies still. The heavy ones
   sound deeper.
 - **It is seen as** a flash, a wave in the air that runs outwards and bends what is behind it, glowing flakes, and dust in the colour of the
-  ground that hangs low and is gone after two or three seconds. The wave is weaker the less blasts shake the view, and off with it.
-- **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment, and the view shakes, which can be turned off in the settings.
+  ground that hangs low and is gone after two or three seconds.
+- **It hurts everybody,** also whoever threw it and friends. The ears ring for a moment.
+- **Whoever is near is dazed:** the view shakes hard, then sways, and the world is seen twice until the two pictures come together again. More explosive means
+  more of it, for longer and from further away: two seconds beside the Mk11, half a second for a round that is all splinters. Within the reach of the blast one
+  has all of it, further out less, and behind a wall little. It changes nothing about where shots go. "Blast effects" in the settings turns it down or off,
+  and the wave with it.
 - **Holding the key throws far,** a tap tosses it gently round a corner. It bounces and rolls. With the pin out, one can let the lever go first and wait, or put the pin
   back.
 

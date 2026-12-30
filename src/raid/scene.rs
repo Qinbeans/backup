@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
 use backup_sim::enemies::Mood;
-use backup_sim::explosives::{Burst, Explosive, Splinters};
+use backup_sim::explosives::{self, Burst, Explosive, Splinters};
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
 use backup_sim::level::collision::Body;
@@ -1754,20 +1754,19 @@ impl Playing {
 
     /// Something has gone off: fire, dirt and smoke, and what one feels of it.
     fn go_off(&mut self, what: Explosive, at: Vec3) {
-        let (eye, wide) = (self.player().eye(), blasts::wide(what));
+        let eye = self.player().eye();
+        let feet = self.player().position;
         let level = self.raid.level();
         let under = level.first_hit(at, Vec3::new(0.0, -1.0, 0.0));
         let is_low = (at - under.at).length() < 1.0;
-        let to = at - eye;
-        let open = level.first_hit(eye, to.normalized()).at - eye;
-        let is_open = open.length() + 0.3 > to.length();
+        let open = explosives::open(level, at, feet, eye.y - feet.y);
         if let Some(burst) = blasts::burst(what) {
             self.burst(at, &burst, matches!(what, Explosive::Round(_)));
+            self.blasts.feel(&burst, blasts::away(eye, at), open);
         }
         if is_low {
             self.mark(&under);
         }
-        self.blasts.feel(blasts::away(eye, at), wide, is_open);
         let (_, volume) = self.stage.settings().volumes();
         self.sounds.ring(volume * self.blasts.rings());
     }
@@ -2013,10 +2012,10 @@ impl Playing {
             0.0
         };
         let roll = between(roll, FALLEN_ROLL, fallen);
-        let [up, right, over] = self
-            .blasts
-            .shaken(self.time)
-            .map(|much| much * settings.shake);
+        // Nobody is dazed in a menu, or when it is over for them.
+        let is_there = self.menu.is_none() && self.gone.is_none() && !self.pain.is_dead();
+        let dazed = if is_there { settings.shake } else { 0.0 };
+        let [up, right, over] = self.blasts.shaken(self.time, dazed);
         let pitch = (looking.pitch + up) * (1.0 - fallen);
         let head = Head {
             eye,
@@ -2052,6 +2051,7 @@ impl Playing {
         let much = self.stage.settings().shake;
         waves.iter_mut().for_each(|wave| wave.shifts *= much);
         self.stage.screen.bend(&waves);
+        (self.stage.screen).double(self.blasts.doubled(self.time, dazed));
         let look = self.stage.look();
         let picture = &self.stage.manager;
         let (in_glass, look_in_glass) = self.see_in_glass(vision, look);
@@ -2493,6 +2493,7 @@ impl SceneBehavior for Playing {
         self.stage.shader.clouds(None, Vec3::ZERO);
         self.stage.shader.hazes(&[]);
         self.stage.screen.bend(&[]);
+        self.stage.screen.double(None);
         if let Some(range) = &self.range {
             return on_range::closed(range);
         }

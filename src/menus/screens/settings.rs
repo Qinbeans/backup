@@ -97,7 +97,7 @@ impl Setting {
             Self::Wobble => "Wobble",
             Self::Swim => "Texture swim",
             Self::Bob => "Gun swing",
-            Self::Shake => "Blasts shake",
+            Self::Shake => "Blast effects",
             Self::Aiming => "Aiming",
             Self::Leaning => "Lean tilt",
             Self::Master => "Master",

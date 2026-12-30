@@ -184,7 +184,7 @@ fn is_free(level: &Level, from: Vec3, to: Vec3) -> bool {
 }
 
 /// How much of somebody the blast gets to, whose feet are there and who is so high, from 0 to 1.
-fn open(level: &Level, at: Vec3, feet: Vec3, high: f32) -> f32 {
+pub fn open(level: &Level, at: Vec3, feet: Vec3, high: f32) -> f32 {
     let parts = [0.15, 0.55, 0.9].map(|part| feet + Vec3::new(0.0, high * part, 0.0));
     let free = parts.into_iter().filter(|part| is_free(level, at, *part));
     free.count() as f32 / 3.0

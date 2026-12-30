@@ -7,7 +7,7 @@ mod launched;
 mod live;
 mod step;
 
-pub use blast::{Burst, Splinters};
+pub use blast::{Burst, Splinters, open};
 pub(crate) use carried::Hand;
 pub use carried::{Cooking, GRENADES, Grenade, Grenades, PULLS, THROWS, Throwing};
 pub(crate) use danger::Danger;

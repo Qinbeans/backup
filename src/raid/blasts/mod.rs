@@ -1,19 +1,17 @@
-//! What a blast does to whoever is near it and lives: the view shakes, and for a moment everything
-//! sounds far away. And what warns of one that is about to go off.
+//! What a blast does to whoever is near it and lives: they are dazed, and for a moment everything sounds
+//! far away.
+
+mod concussion;
 
 use backup_sim::explosives::{Burst, Explosive};
 use backup_sim::utils::vec3::Vec3;
 
 use crate::content::placeholders;
+use crate::render::shaders::Double;
+use concussion::Concussion;
 
-/// The view shakes as far as this many times the reach of the blast, and one hears badly within this
-/// many.
-const SHAKES: f32 = 6.0;
+/// One hears badly within this many times the reach of the blast.
 const DEAFENS: f32 = 2.4;
-/// Seconds that it shakes at most, how far, in degrees, and how often in a second.
-const SHAKES_FOR: f32 = 0.55;
-const FAR: [f32; 3] = [1.9, 1.3, 1.6];
-const OFTEN: [f32; 3] = [71.0, 53.0, 47.0];
 /// Seconds until one hears as well as before, and what is left of every sound at worst.
 const DEAF_FOR: f32 = 4.0;
 const DULL: f32 = 0.22;
@@ -21,8 +19,7 @@ const DULL: f32 = 0.22;
 /// What somebody feels of the blasts around them.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Blasts {
-    /// Seconds left, and how strongly.
-    shakes: (f32, f32),
+    dazed: Concussion,
     /// How much is left of not hearing well, from 0 to 1.
     deaf: f32,
 }
@@ -38,34 +35,30 @@ pub fn burst(what: Explosive) -> Option<Burst> {
     }
 }
 
-/// How far around it the blast hurts, in metres.
-pub fn wide(what: Explosive) -> f32 {
-    burst(what).map_or(3.0, |burst| f32::from(burst.wide) / 10.0)
-}
-
 impl Blasts {
-    /// One has gone off so many metres away, which hurts as far as `wide`. `is_open` is whether nothing
-    /// is in between.
-    pub fn feel(&mut self, away: f32, wide: f32, is_open: bool) {
-        let behind = if is_open { 1.0 } else { 0.5 };
-        let near = |times: f32| (1.0 - away / (wide * times)).clamp(0.0, 1.0) * behind;
-        let shakes = near(SHAKES);
-        if shakes > self.shakes.0 / SHAKES_FOR * self.shakes.1 {
-            self.shakes = (SHAKES_FOR, shakes * shakes);
-        }
-        self.deaf = self.deaf.max(near(DEAFENS));
+    /// One has gone off so many metres away. `open` is how much of one it gets to past what is in between,
+    /// from 0 to 1.
+    pub fn feel(&mut self, burst: &Burst, away: f32, open: f32) {
+        self.dazed.feel(burst, away, open);
+        let near = 1.0 - away / (f32::from(burst.wide) / 10.0 * DEAFENS);
+        let deaf = near.clamp(0.0, 1.0) * (0.5 + 0.5 * open);
+        self.deaf = self.deaf.max(deaf);
     }
 
     pub fn update(&mut self, delta: f32) {
-        self.shakes.0 = (self.shakes.0 - delta).max(0.0);
+        self.dazed.update(delta);
         self.deaf = (self.deaf - delta / DEAF_FOR).max(0.0);
     }
 
-    /// How far the view is thrown aside, up, to the right and over, in degrees.
-    pub fn shaken(&self, time: f32) -> [f32; 3] {
-        let (left, much) = self.shakes;
-        let part = left / SHAKES_FOR;
-        std::array::from_fn(|i| (time * OFTEN[i]).sin() * FAR[i] * part * part * much)
+    /// How far the view is thrown aside, up, to the right and over, in degrees. `share` is how much of it
+    /// one wants, from 0 to 1.
+    pub fn shaken(&self, time: f32, share: f32) -> [f32; 3] {
+        self.dazed.shaken(time, share)
+    }
+
+    /// The second picture that one sees of the world, if there is one.
+    pub fn doubled(&self, time: f32, share: f32) -> Option<Double> {
+        self.dazed.doubled(time, share)
     }
 
     /// What is left of every sound, from 0 to 1.
@@ -89,22 +82,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn nearer_is_worse_and_it_is_soon_over() {
-        let felt = |away, is_open| {
-            let mut blasts = Blasts::default();
-            blasts.feel(away, 4.0, is_open);
-            (blasts.shakes.1, blasts.hears())
+    fn nearer_is_louder_and_one_soon_hears_again() {
+        let burst = Burst {
+            damage: 110,
+            wide: 40,
+            splinters: Default::default(),
         };
-        let (near, far) = (felt(2.0, true), felt(8.0, true));
-        assert!(near.0 > far.0 && near.1 < far.1, "{near:?} {far:?}");
-        assert!(felt(2.0, false).0 < near.0, "behind a wall");
-        assert_eq!(felt(40.0, true), (0.0, 1.0));
-        let mut blasts = Blasts::default();
-        blasts.feel(1.0, 4.0, true);
+        let felt = |away, open| {
+            let mut blasts = Blasts::default();
+            blasts.feel(&burst, away, open);
+            blasts
+        };
+        assert!(felt(2.0, 1.0).hears() < felt(8.0, 1.0).hears());
+        assert!(
+            felt(6.0, 0.0).hears() > felt(6.0, 1.0).hears(),
+            "behind a wall"
+        );
+        assert_eq!(felt(40.0, 1.0).hears(), 1.0);
+        let mut blasts = felt(1.0, 1.0);
         for _ in 0..60 * 5 {
             blasts.update(1.0 / 60.0);
         }
         assert_eq!(blasts.hears(), 1.0);
-        assert_eq!(blasts.shaken(1.0), [0.0; 3]);
+        assert_eq!(blasts.shaken(1.0, 1.0), [0.0; 3]);
     }
 }

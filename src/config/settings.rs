@@ -33,7 +33,8 @@ pub struct Settings {
     pub swim: f32,
     /// How much the gun swings with each step, from 0 to 1.
     pub bob: f32,
-    /// How much the view shakes when something goes off nearby, from 0 to 1.
+    /// How much one is dazed when something goes off nearby, from 0 to 1: the view shakes, the air bends, and
+    /// the world is seen twice.
     pub shake: f32,
     /// Aim until the button is pressed again, and not only while it is held.
     pub aim_stays: bool,

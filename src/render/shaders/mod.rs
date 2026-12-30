@@ -14,7 +14,7 @@ pub use close::CloseShader;
 pub use clouds::{Clouds, CloudsAt, with_clouds};
 pub use hazes::{HAZES, Haze, Hazes};
 pub use picture::{PictureLook, PictureShader};
-pub use screen::{Reticle, ScreenShader, WAVES, Wave, minute};
+pub use screen::{Double, Reticle, ScreenShader, WAVES, Wave, minute};
 
 use super::vision::{Told, Vision, whole};
 use crate::storage::file::Advice;

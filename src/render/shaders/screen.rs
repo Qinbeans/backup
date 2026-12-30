@@ -45,6 +45,15 @@ pub struct Wave {
     pub shifts: f32,
 }
 
+/// The world seen a second time by whoever is dazed, over the first.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Double {
+    /// How far aside and up, as for a reticle.
+    pub aside: [f32; 2],
+    /// How much is seen of it and not of the first, from 0 to 1.
+    pub seen: f32,
+}
+
 pub struct ScreenShader {
     pub shader: Shader,
     at: i32,
@@ -67,6 +76,7 @@ pub struct ScreenShader {
     bare: i32,
     waves: i32,
     each_wave: [[i32; 2]; WAVES],
+    doubled: i32,
     tubes: ToldTubes,
 }
 
@@ -98,6 +108,7 @@ impl ScreenShader {
             each_wave: std::array::from_fn(|i| {
                 ["waveAt", "waveIs"].map(|name| shader.get_location(&format!("{name}[{i}]")))
             }),
+            doubled: shader.get_location("doubled"),
             tubes: ToldTubes::of(&shader),
             shader,
         })
@@ -129,6 +140,12 @@ impl ScreenShader {
             shader.set_vec2(at, wave.at[0], wave.at[1]);
             shader.set_vec3(is, wave.radius, wave.wide, wave.shifts);
         }
+    }
+
+    /// Show the world twice from now on, or once.
+    pub fn double(&self, double: Option<Double>) {
+        let Double { aside, seen } = double.unwrap_or_default();
+        self.shader.set_vec3(self.doubled, aside[0], aside[1], seen);
     }
 
     /// Show this from now on, or nothing.

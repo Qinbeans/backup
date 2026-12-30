@@ -34,6 +34,9 @@ uniform float waves;    // how many there are, up to 4
 uniform vec2 waveAt[4];
 uniform vec3 waveIs[4]; // how large and how wide it is, and how far it shifts the picture
 
+// The world seen a second time by whoever is dazed: how far aside and up, and how much of it.
+uniform vec3 doubled;
+
 out vec4 color;
 
 const int DITHER[16] = int[16](
@@ -137,6 +140,10 @@ vec3 through(ivec2 at, ivec2 size) {
     return mix(seen, phosphor, veil * inside);
 }
 
+vec3 world(ivec2 at, ivec2 size) {
+    return phosphor == vec3(0.0) ? texelFetch(fine, at, 0).rgb : through(at, size);
+}
+
 void main() {
     ivec2 size = textureSize(texture0, 0);
     // By the pixels of the pictures and not the window's, or the pattern is too fine.
@@ -148,7 +155,13 @@ void main() {
         at = pixel(fragTexCoord, lines);
         vec3 bends = waves > 0.0 ? bent(vec2(lines)) : vec3(0.0);
         ivec2 there = waves > 0.0 ? pixel(fragTexCoord + bends.xy, lines) : at;
-        vec3 far = phosphor == vec3(0.0) ? texelFetch(fine, there, 0).rgb : through(there, lines);
+        vec3 far = world(there, lines);
+        if (doubled.z > 0.0) {
+            vec2 aside = doubled.xy * vec2(float(lines.y) / float(lines.x), 1.0) * 0.5;
+            // Past an edge it goes on as in a mirror.
+            vec2 second = 1.0 - abs(1.0 - abs(fragTexCoord + bends.xy + aside));
+            far = mix(far, world(pixel(second, lines), lines), doubled.z);
+        }
         far *= 1.0 + clamp(bends.z * 6.0, -0.25, 0.4);
         near.rgb += far * (1.0 - near.a);
     }
