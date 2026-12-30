@@ -1082,7 +1082,7 @@ mod tests {
                 // Also out of a list that was opened there.
                 assert_eq!(
                     choose(&mut pages, "MAGPIE"),
-                    Some(Outcome::Opened(Screen::Buy(2)))
+                    Some(Outcome::Opened(Screen::Buy(3)))
                 );
                 assert_eq!(pages.update(&to_market), Some(Outcome::Opened(market)));
                 assert_eq!(pages.update(&to_traders), Some(Outcome::Opened(traders)));

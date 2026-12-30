@@ -1578,8 +1578,24 @@ are at the top: **Traders**, **Market** and **Character**. The rest is a proposa
   | --- | --- | --- | --- | --- |
   | NIGHT NURSE | medicine | medicine | 100% | 50% |
   | FOREMAN | guns, magazines, rounds, parts | the same | 100% | 40% |
+  | BABUSHKA | Russian guns, their magazines, rounds, parts | the same | 100% | 50% |
   | MAGPIE | helmets, vests, backpacks | everything | 110% | 30% |
   | ACTUARY | insurance, which is WIP | nothing | | |
+
+- **BABUSHKA** (decided) sells what is Russian, and FOREMAN does not: he only takes it. She deals with nobody who has less
+  than 5 charisma, neither selling nor buying, and pays more for such things than he does. What is hers is tagged `russian`.
+- **Charisma opens traders and what they sell** (decided). The number is in the trader's own file, as `sells` by the
+  charisma that each thing takes. What is closed is on the list all the same, dim, with a lock and what it takes where the
+  price would be, so that there is something to look forward to. The gunbench only shows what can be bought or used. Whoever
+  has a gun can always buy its usual magazine and rounds, wherever the gun is from. Things that are found are not limited,
+  and the market does not ask: it takes a radio instead. The table is a first try, to be balanced by playing:
+
+  | Charisma | FOREMAN | MAGPIE | BABUSHKA |
+  | --- | --- | --- | --- |
+  | 3, from the start | G9, SMG9, Bernard, Saba, their parts and usual magazines, ball, hollow points, buckshot, slugs | Hard hat, helmet, soft armour, slick carrier, inserts up to IIIA, small bags, Tin | closed |
+  | 5 | Mk4, Mk16, NovaCain, their parts, 5.56, dot sights, silencers, lasers, somewhat larger magazines, grenades | Plate carrier with level III, hiking pack, rucksack, Lockbox | K47, K74, K74U, K9, their parts and covers, 7.62x39, 5.45x39 and 9x39 ball, tracers, Kobold dot, silencers, the grenades G5, GN and GO |
+  | 7 | Giselle, HYNA, ADD, Jukebox, XRC, .300, 8.6 BLK, 7.62 NATO, green tip, scopes, magnifiers | Combat and heavy helmets, assault carrier, level III+, night vision | Shaft, Threadcutter, Thunderstorm, their parts, 9x39 heavy and sniper, scopes, the largest magazines but drums |
+  | 9 | Mk7, Canis, HUNTX, 6.8 Spicy, all that is armour piercing, the thermal scope, drums, launchers with their rounds | Heavy suit, level IV, expedition pack | The K47 drum, all that is armour piercing |
 
 - **Market** is players selling to each other. Without a connection the tab says NO CARRIER.
 - **It takes a radio** (decided), which is made at the workbench with 6 points in Intelligence. Until then the tab says NO RADIO YET and
@@ -1592,7 +1608,7 @@ a hold-to-check for the magazine; the lift's countdown on the lift itself.
 
 ### Character
 
-Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
+Decided: a tab in the terminal, "think RPG", with a radar diagram of six stats.
 
 | Stat | Each point |
 | --- | --- |
@@ -1601,6 +1617,7 @@ Decided: a tab in the terminal, "think RPG", with a radar diagram of five stats.
 | **Agility** | Walks and runs 3% faster |
 | **Stamina** | Sprints a second longer. The first three give 9 seconds. All breath comes back in about 10, however much it is |
 | **Intelligence** | Allows a higher level of crafting: see The workbench |
+| **Charisma** | Opens traders, and more of what each of them sells: see below |
 
 - **Every stat starts at 3 and ends at 10.** Each level gives one point to spend, and nothing takes
   it back, so Enter, or the button below the figure, asks once more. A click on a stat only chooses it.

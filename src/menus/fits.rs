@@ -11,6 +11,7 @@ use crate::menus::places;
 use crate::menus::refill;
 use crate::menus::stash::Tone;
 use crate::storage::stash::Locker;
+use crate::trade::price_of;
 
 /// So many things of one trader are listed for a place, the cheapest ones.
 const LISTED: usize = 6;
@@ -417,9 +418,8 @@ pub fn for_place(locker: &Locker, gun: Id, at: u8, in_raid: bool) -> Option<(Str
             let answer = locker.stash.takes_at(gun, at, &item, None, catalogue);
             has_place(answer.map(|()| at))
         });
-        let mut priced: Vec<_> = fits
-            .map(|kind| (price(locker, kind, trader), *kind))
-            .collect();
+        let priced = fits.filter_map(|kind| Some((price_of(kind, trader, locker).ok()?, *kind)));
+        let mut priced: Vec<_> = priced.collect();
         priced.sort_unstable();
         if priced.is_empty() {
             continue;

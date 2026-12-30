@@ -2,7 +2,7 @@
   "id": "k9_magazine",
   "name": "K9 magazine",
   "description": "Twenty fat rounds. No other gun takes it.",
-  "tags": ["magazine"],
+  "tags": ["magazine", "russian"],
   "price": 95,
   "calibres": ["core:9x39"],
   "holds": 20,

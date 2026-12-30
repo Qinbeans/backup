@@ -1,0 +1,37 @@
+{
+  "id": "babushka",
+  "call_sign": "BABUSHKA",
+  "deals_in": "russian guns",
+  "place": 2,
+  "charisma": 5,
+  "says": ["You are too thin. Sit. Eat.", "My husband oiled this one."],
+  "sells": {
+    "5": [
+      "core:k47", "core:k74", "core:k74u", "core:k9", "core:k47_magazine", "core:k47_20_round_magazine",
+      "core:k74_magazine", "core:k74_20_round_magazine", "core:k9_magazine", "core:7_62x39", "core:7_62x39_tracer",
+      "core:5_45x39", "core:5_45x39_tracer", "core:9x39", "core:g5", "core:gn", "core:go", "core:kobold_dot",
+      "core:midwife_mount", "core:woolverine_can", "core:k9_can", "core:k47_cover", "core:k74_cover",
+      "core:k74u_cover", "core:k9_cover", "core:fib_cover", "core:hind_leg_cover", "core:hind_leg_u_cover",
+      "core:k47_handguard", "core:k47_stock", "core:k47_grip", "core:k47_trigger", "core:k47_slant",
+      "core:k74_handguard", "core:k74_stock", "core:k74_grip", "core:k74_brake", "core:k74u_handguard",
+      "core:k74u_stock", "core:k74u_booster", "core:k9_handguard", "core:k9_stock", "core:k9_grip", "core:k9_trigger",
+      "core:k9_hider", "core:jaymack_brake_k47", "core:jaymack_brake_k74", "core:midwife_guard", "core:jaymack_guard",
+      "core:marshall_stock", "core:algae_trigger"
+    ],
+    "7": [
+      "core:shaft", "core:threadcutter", "core:thunderstorm", "core:k47_40_round_magazine",
+      "core:k74_45_round_magazine", "core:shaft_magazine", "core:shaft_30_round_magazine",
+      "core:threadcutter_magazine", "core:thunderstorm_magazine", "core:9x39_heavy", "core:9x39_sniper",
+      "core:peso_scope", "core:psst_scope", "core:dtt_k47", "core:quiet_handguard", "core:quiet_rail_guard",
+      "core:quiet_rail_cover", "core:shaft_stock", "core:birch_stock", "core:alloy_stock", "core:sleeve_grip",
+      "core:thunderstorm_can"
+    ],
+    "9": [
+      "core:k47_drum_magazine", "core:7_62x39_armour_piercing", "core:5_45x39_armour_piercing",
+      "core:9x39_armour_piercing"
+    ]
+  },
+  "buys": ["russian"],
+  "asks": 100,
+  "pays": 50
+}

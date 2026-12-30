@@ -3,7 +3,7 @@
   "name": "K9 stock",
   "description": "As thick as a wooden one, but hollow, and it folds to the left.",
   "price": 210,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k9", "piece": "stock"},
   "folds": {"ms": 1000, "longer": -1, "changes": {"recoil": 1.65, "hip": 1.1, "aimed": 2.0, "raise_ms": 0.8, "draw_ms": 0.77}}
 }

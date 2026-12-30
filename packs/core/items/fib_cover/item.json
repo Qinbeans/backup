@@ -4,7 +4,7 @@
   "name": "Fib cover",
   "description": "A lid with a rail. Keeps the gun's own sights, and nearly keeps still.",
   "price": 230,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "fib_cover.vox",
   "not_with": ["core:midwife_mount", "core:kobold_dot", "core:peso_scope"],
   "changes": {"aimed": 1.04, "raise_ms": 1.01}

@@ -3,7 +3,7 @@
   "id": "7_62x39_armour_piercing",
   "name": "7.62x39 armour piercing",
   "description": "A long core of hard steel. Most plates that are worn down there do not stop it.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 400,
   "calibre": "core:7_62x39",
   "pellets": 1,

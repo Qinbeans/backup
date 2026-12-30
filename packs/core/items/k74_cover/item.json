@@ -3,6 +3,6 @@
   "name": "K74 cover",
   "description": "The same lid with ribs across it. It rattles a little less.",
   "price": 45,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k74", "piece": "cover"}
 }

@@ -3,6 +3,6 @@
   "name": "K9 cover",
   "description": "Black, smooth, and quiet if one closes it gently.",
   "price": 60,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:k9", "piece": "cover"}
 }

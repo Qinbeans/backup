@@ -3,7 +3,7 @@
   "id": "9x39_heavy",
   "name": "9x39 heavy ball",
   "description": "All lead, and as much of it as goes into the case. For whoever forgot their vest.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 200,
   "calibre": "core:9x39",
   "pellets": 1,

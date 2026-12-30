@@ -17,6 +17,7 @@ use crate::menus::needs::{self, Needs};
 use crate::menus::places;
 use crate::menus::refill;
 use crate::storage::stash::Locker;
+use crate::trade::price_of;
 
 /// Where a part would come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -274,7 +275,9 @@ pub fn rows(locker: &Locker, gun: Id, at: u8, fixed: &BTreeSet<Id>, in_raid: boo
             if matches!(answer, Err(Refusal::DoesNotFit | Refusal::Unknown)) && !is_refilled {
                 continue;
             }
-            let price = fits::price(locker, kind, trader);
+            let Ok(price) = price_of(kind, trader, locker) else {
+                continue;
+            };
             let row = Row {
                 kind: (*kind).into(),
                 name: looks(kind).name.into(),

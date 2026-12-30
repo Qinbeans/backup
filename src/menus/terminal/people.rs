@@ -1,4 +1,4 @@
-//! The traders: what each deals in, how much there is, and what the chosen one says.
+//! The traders: what each deals in, how much of it is open to the player, and what the chosen one says.
 
 use super::layout::{self, Area};
 use super::pen::{AMBER, DARK, DIM, FAINT, GREEN, Pen};
@@ -18,8 +18,9 @@ const SAYS: (f32, f32) = (84.0, 152.0);
 const HELPS: f32 = 176.0;
 const LINE: f32 = 12.0;
 
-/// `help` says how much of what the chosen one sells goes on the player's guns.
-pub fn show(pen: &mut Pen, pages: &Pages, help: &[String]) {
+/// `charisma` is how much the player has. `help` says how much the chosen one asks for, or how much of
+/// what they sell goes on the player's guns.
+pub fn show(pen: &mut Pen, pages: &Pages, charisma: u8, help: &[String]) {
     let y = layout::HEADER;
     pen.write("WHO", WHO, y, DIM);
     pen.write("DEALS IN", DEALS_IN, y, DIM);
@@ -30,7 +31,9 @@ pub fn show(pen: &mut Pen, pages: &Pages, help: &[String]) {
             continue;
         }
         let y = pages.row_top(row);
-        let (mut name, mut other, mut warns) = (GREEN, FAINT, AMBER);
+        let is_closed = trader.charisma > charisma;
+        let mut name = if is_closed { DIM } else { GREEN };
+        let (mut other, mut warns) = (if is_closed { DIM } else { FAINT }, AMBER);
         if row == pages.selected() {
             let lit = Area {
                 x: LIT.0,
@@ -48,7 +51,20 @@ pub fn show(pen: &mut Pen, pages: &Pages, help: &[String]) {
             pen.write_to("WIP", SELLS, y, warns);
             continue;
         }
-        pen.write_to(&trader.sells.len().to_string(), SELLS, y, other);
+        if is_closed {
+            pen.write_to(&format!("CHARISMA {}", trader.charisma), PAYS, y, warns);
+            continue;
+        }
+        let is_open = |kind: &&&str| trader.charisma_for(kind) <= charisma;
+        let (open, all) = (
+            trader.sells.iter().filter(is_open).count(),
+            trader.sells.len(),
+        );
+        let sells = match open == all {
+            true => all.to_string(),
+            false => format!("{open} of {all}"),
+        };
+        pen.write_to(&sells, SELLS, y, other);
         pen.write_to(&format!("{}%", trader.pays), PAYS, y, other);
     }
     let [above, below] = pages.more();

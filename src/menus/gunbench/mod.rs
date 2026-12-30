@@ -142,7 +142,8 @@ impl Gunbench {
         }
         let Some(design) = &self.design else { return };
         let is_known = |(before, of): &(Locker, Design)| {
-            before.stash == locker.stash && before.money == locker.money && of == design
+            let is_same = before.stash == locker.stash && before.money == locker.money;
+            is_same && before.charisma == locker.charisma && of == design
         };
         if !self.known.as_ref().is_some_and(is_known) {
             let draft = Plan::draft(locker, self.gun, design);

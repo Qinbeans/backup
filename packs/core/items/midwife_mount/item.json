@@ -3,7 +3,7 @@
   "name": "Midwife mount",
   "description": "Clamps to the side of a K47 or K74 and reaches over the top. Their own sights still work.",
   "price": 150,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "midwife_mount.vox",
   "changes": {"raise_ms": 1.03}
 }

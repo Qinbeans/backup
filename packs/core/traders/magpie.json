@@ -2,18 +2,26 @@
   "id": "magpie",
   "call_sign": "MAGPIE",
   "deals_in": "anything found",
-  "place": 2,
+  "place": 3,
+  "charisma": 3,
   "says": ["Shiny, rusty, I take it all.", "Do not say where it was."],
-  "sells": [
-    "core:hard_hat", "core:helmet", "core:combat_helmet", "core:padded_jacket",
-    "core:soft_vest", "core:vest", "core:slick_carrier", "core:plate_carrier", "core:assault_carrier",
-    "core:level_ii_insert", "core:level_iiia_insert", "core:level_iii_plate",
-    "core:level_iii_plus_plate", "core:level_iv_plate",
-    "core:small_vest", "core:chest_rig", "core:sling_bag", "core:day_pack", "core:backpack", "core:hiking_pack",
-    "core:rucksack", "core:expedition_pack", "core:tin", "core:lockbox",
-    "core:hoot_14", "core:hoot_15", "core:hoot_31",
-    "core:work_gloves", "core:dark_gloves"
-  ],
+  "sells": {
+    "3": [
+      "core:hard_hat", "core:helmet", "core:padded_jacket", "core:soft_vest", "core:vest", "core:slick_carrier",
+      "core:level_ii_insert", "core:level_iiia_insert", "core:small_vest", "core:chest_rig", "core:sling_bag",
+      "core:day_pack", "core:backpack", "core:tin", "core:work_gloves", "core:dark_gloves"
+    ],
+    "5": [
+      "core:plate_carrier", "core:level_iii_plate", "core:hiking_pack", "core:rucksack", "core:lockbox"
+    ],
+    "7": [
+      "core:combat_helmet", "core:heavy_helmet", "core:assault_carrier", "core:level_iii_plus_plate", "core:hoot_14",
+      "core:hoot_15", "core:hoot_31"
+    ],
+    "9": [
+      "core:heavy_suit", "core:level_iv_plate", "core:expedition_pack"
+    ]
+  },
   "buys": "*",
   "asks": 110,
   "pays": 30

@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result, anyhow, ensure};
 use backup_sim::character::{Character, Record, Stat, Stats};
 use backup_sim::stash::{Catalogue, Grid, Id, Item, Layers, Place, Slot, Stash};
-use serde::{Deserialize, Serialize};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::content::placeholders::{self, Loads};
 use crate::content::recipes;
@@ -455,13 +456,32 @@ fn fit(
     placeholders::fit_all(stash, to, on, catalogue)
 }
 
+/// Whoever was written down before there was a stat has as much of it as everybody at the start. New
+/// ones come last.
+fn read_stats<'de, D: Deserializer<'de>>(from: D) -> Result<[u8; Stat::ALL.len()], D::Error> {
+    let read = Vec::<u8>::deserialize(from)?;
+    let mut stats = [Stats::FIRST; Stat::ALL.len()];
+    if !(BEFORE_CHARISMA..=stats.len()).contains(&read.len()) {
+        return Err(D::Error::invalid_length(
+            read.len(),
+            &"a number for every stat",
+        ));
+    }
+    stats[..read.len()].copy_from_slice(&read);
+    Ok(stats)
+}
+
+/// So many stats there were at first.
+const BEFORE_CHARISMA: usize = 5;
+
 /// Who somebody is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Person {
     pub experience: u32,
     /// In the order of `Stat::ALL`.
-    pub stats: [u8; 5],
+    #[serde(deserialize_with = "read_stats")]
+    pub stats: [u8; Stat::ALL.len()],
     pub raids: u32,
     pub escapes: u32,
     pub deaths: u32,
@@ -708,12 +728,22 @@ mod tests {
         let person = Person::of(&character);
         assert_eq!(person.character(), Some(character));
         let mut strong = person;
-        strong.stats = [9; 5];
+        strong.stats = [9; 6];
         assert_eq!(strong.character(), None);
         let endless = Person {
             seconds: f64::NAN,
             ..person
         };
         assert_eq!(endless.character(), None);
+
+        // From before there was charisma: nobody loses a point.
+        let new = serde_json::to_string(&person).unwrap();
+        let old = new.replace("[3,3,4,3,3,3]", "[3,3,4,3,3]");
+        assert_ne!(old, new);
+        assert_eq!(serde_json::from_str::<Person>(&old).unwrap(), person);
+        for wrong in ["[3,3,4,3]", "[3,3,4,3,3,3,3]"] {
+            let wrong = new.replace("[3,3,4,3,3,3]", wrong);
+            assert!(serde_json::from_str::<Person>(&wrong).is_err());
+        }
     }
 }

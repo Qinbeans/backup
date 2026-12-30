@@ -307,6 +307,7 @@ impl Menu {
                     let points = self.stage.character().stats().get(stat);
                     tracing::info!(event = events::POINT_SPENT, stat = ?stat, points);
                     self.stage.save_character();
+                    self.know_charisma();
                     self.did(Deal::Spend { stat: stat as u8 });
                 }
             }
@@ -483,6 +484,11 @@ impl Menu {
             glass.show(&outfit, turning, area, width, self.time);
         }
         panel.show(&self.mirror, &outfit, &self.locker, width, self.time)
+    }
+
+    /// Traders ask what is owned about it, not who owns it.
+    fn know_charisma(&mut self) {
+        self.locker.charisma = self.stage.character().stats().charms();
     }
 
     /// What a trader's list shows, which changes with every deal.
@@ -772,6 +778,7 @@ impl Menu {
         self.locker.take_over(stash, data.money, data.made.clone());
         self.stage.change_character(|one| *one = character);
         self.stage.save_character();
+        self.know_charisma();
         self.counter.list_anew(&self.locker);
         self.stage.online().has(&self.locker, &character);
         let view = self.view.as_mut();
@@ -912,6 +919,7 @@ impl SceneBehavior for Menu {
 
     fn update(&mut self, scene: &Scene, delta: f32, manager: &Manager) {
         self.time += delta;
+        self.know_charisma();
         let width = manager.get_screen_width() as f32;
         let back = self.goes.is_some() && manager.is_key_pressed(keys::ESCAPE);
         if self.wait(width, delta, back) {

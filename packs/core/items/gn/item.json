@@ -3,9 +3,7 @@
   "name": "GN",
   "description": "Goes off where it hits something. Its few splinters stay close. Throw it in the open.",
   "price": 300,
-  "tags": [
-    "grenade"
-  ],
+  "tags": ["grenade", "russian"],
   "model": "gn.vox",
   "grenade": {
     "fuse_ms": 3700,

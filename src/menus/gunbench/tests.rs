@@ -1,4 +1,4 @@
-use backup_sim::character::Character;
+use backup_sim::character::{Character, Record, Stats};
 use backup_sim::stash::Item;
 
 use super::*;
@@ -6,10 +6,17 @@ use crate::online::things::things;
 
 const GUN: &str = "placeholder:xrc";
 
-/// Somebody with money, a gunbench, and one such gun.
+/// Somebody to whom traders sell everything.
+fn trusted() -> Character {
+    let stats = Stats::new([3, 3, 3, 3, 3, Stats::MOST]).unwrap();
+    Character::restore(stats, 100_000, Record::default()).unwrap()
+}
+
+/// Somebody with money, a gunbench, and one such gun, to whom traders sell everything.
 fn somebody() -> (Locker, Id) {
     let mut locker = Locker::unsaved().unwrap();
     locker.money = 100_000;
+    locker.charisma = Stats::MOST;
     locker.made.insert("core:gunbench".into());
     let before = locker.stash.next();
     let trader = crate::trade::cheapest(GUN, &locker);
@@ -65,7 +72,7 @@ fn what_is_built_is_paid_once_and_can_be_done_again_there() {
         assert_eq!(here.money, locker.money - total);
         assert_eq!(plan::design(&here, gun).unwrap(), design, "{part}");
         let after = things(&here, |_| true);
-        let done = deal.settle(&after, &mut there, &mut Character::default());
+        let done = deal.settle(&after, &mut there, &mut trusted());
         assert_eq!(done, Ok(()), "{part}");
         assert_eq!(there.money, here.money);
     }
@@ -82,9 +89,7 @@ fn nothing_is_built_for_less_or_without_a_bench() {
         .build(&mut here)
         .unwrap();
     let after = things(&here, |_| true);
-    let ask = |deal: &Deal, mut locker: Locker| {
-        deal.settle(&after, &mut locker, &mut Character::default())
-    };
+    let ask = |deal: &Deal, mut locker: Locker| deal.settle(&after, &mut locker, &mut trusted());
     let Deal::Build { buys } = &deal else {
         panic!("nothing is bought")
     };
@@ -266,6 +271,50 @@ fn every_gun_is_its_own_preset() {
             plan.problems
         );
     }
+}
+
+/// What takes more charisma than they have is not shown, not bought by a preset, and not built there.
+#[test]
+fn what_is_closed_is_not_there() {
+    const CLOSED: &str = "placeholder:pork_shop";
+    let (mut locker, gun) = somebody();
+    let bare = plan::design(&locker, gun).unwrap();
+    let all = locker.catalogue.clone();
+    let mounts = &all.kind(&all.new_item(GUN)).unwrap().mounts;
+    let at = mounts.iter().position(|mount| mount.takes(CLOSED)).unwrap();
+    let at = u8::try_from(at).unwrap();
+    let open = there(&locker, Some(gun), GUN);
+    let design = bare.with(at, Some(CLOSED), &open).unwrap();
+    let preset = design.preset("Quiet".into(), &all);
+    let sold = |locker: &Locker| {
+        let draft = Plan::draft(locker, Some(gun), &bare);
+        let mount = |at| rows(locker, Some(gun), &bare, &draft, at);
+        let rows = (0..mounts.len() as u8).flat_map(mount);
+        let sold = rows.filter(|row| matches!(row.from, From::Trader(..)));
+        sold.map(|row| row.kind).collect::<Vec<_>>()
+    };
+    assert!(sold(&locker).iter().any(|kind| kind == CLOSED));
+    let before = locker.clone();
+    let deal = Plan::of(&locker, Some(gun), &design).build(&mut locker);
+    let deal = deal.unwrap();
+    let after = things(&locker, |_| true);
+
+    let mut locker = before;
+    locker.charisma = Stats::FIRST;
+    for kind in sold(&locker) {
+        assert!(crate::trade::cheapest(&kind, &locker).is_some(), "{kind}");
+        assert_ne!(kind, CLOSED);
+    }
+    let (again, _) = Design::of(&preset, &all);
+    let plan = Plan::of(&locker, Some(gun), &again);
+    assert!(!plan.problems.is_empty());
+    assert!(plan.build(&mut locker).is_none());
+    // Nor does whoever says that it was built get it.
+    let settled = deal.settle(&after, &mut locker, &mut Character::default());
+    assert!(
+        matches!(settled, Err(crate::trade::Why::Charisma(_))),
+        "{settled:?}"
+    );
 }
 
 /// Do this for a frame.

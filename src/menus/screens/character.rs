@@ -100,6 +100,7 @@ pub fn stat_name(stat: Stat) -> &'static str {
         Stat::Agility => "AGILITY",
         Stat::Stamina => "STAMINA",
         Stat::Intelligence => "INTELLIGENCE",
+        Stat::Charisma => "CHARISMA",
     }
 }
 

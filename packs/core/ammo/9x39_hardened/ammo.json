@@ -3,7 +3,7 @@
   "id": "9x39_hardened",
   "name": "9x39 hardened",
   "description": "The newest of them, if one can find it. A plate has to be very good to matter.",
-  "tags": ["ammo"],
+  "tags": ["ammo", "russian"],
   "price": 620,
   "calibre": "core:9x39",
   "pellets": 1,

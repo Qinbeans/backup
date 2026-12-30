@@ -3,7 +3,7 @@
   "name": "Quiet rail cover",
   "description": "Sits tight, with a rail on it for any sight.",
   "price": 260,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "quiet_rail_cover.vox",
   "not_with": ["core:psst_scope"]
 }

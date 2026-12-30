@@ -3,7 +3,7 @@ use backup_sim::stash::{Id, Size, Stash, asked, paid};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{Moved, Why, moved};
+use super::{Moved, Wants, Why, may, moved};
 use crate::content::placeholders::STASH_SIZE;
 use crate::content::traders::{self, Trader};
 use crate::content::{placeholders, recipes};
@@ -77,11 +77,8 @@ fn named(trader: &str) -> Result<&'static Trader, Why> {
 }
 
 /// What a trader asks for a new thing with what it comes with, if it can be bought from them now.
-/// Whatever else decides that belongs in here, and nowhere else.
 pub fn price_of(kind: &str, trader: &Trader, locker: &Locker) -> Result<u32, Why> {
-    if !trader.sells.contains(&kind) {
-        return Err(Why::NotForSale);
-    }
+    may(Wants::Buy, kind, trader, locker)?;
     let with = placeholders::comes_with(kind).map_err(|_| Why::NotForSale)?;
     let value = locker.catalogue.value_new(kind, with.into_values());
     Ok(asked(value, trader.asks))
@@ -97,6 +94,18 @@ pub fn cheapest(kind: &str, locker: &Locker) -> Option<Bought> {
         kind: kind.into(),
         price,
     })
+}
+
+/// What the cheapest gun costs that they can buy now, with what it comes with.
+pub fn cheapest_gun(locker: &Locker) -> Option<u32> {
+    let sold = traders::all().iter().flat_map(|trader| {
+        let guns = trader
+            .sells
+            .iter()
+            .filter(|kind| placeholders::is_gun(kind));
+        guns.filter_map(|kind| price_of(kind, trader, locker).ok())
+    });
+    sold.min()
 }
 
 /// Pay for all of these. Returns them as they are when they are new, or nothing is paid.
@@ -135,12 +144,12 @@ pub fn buy(locker: &mut Locker, trader: &str, kind: &str, price: u32) -> Result<
 pub fn sell(locker: &mut Locker, trader: &str, ids: &[Id], price: u32) -> Result<(), Why> {
     let trader = named(trader)?;
     let (stash, catalogue) = (&locker.stash, &locker.catalogue);
-    let takes = |id: &Id| {
-        let packed = stash.get(*id);
-        packed.is_some_and(|packed| trader.takes.contains(packed.item.kind.as_str()))
-    };
-    if ids.is_empty() || !ids.iter().all(takes) {
+    if ids.is_empty() {
         return Err(Why::NotForSale);
+    }
+    for id in ids {
+        let kind = &stash.get(*id).ok_or(Why::NotForSale)?.item.kind;
+        may(Wants::Sell, kind, trader, locker)?;
     }
     let all = ids
         .iter()
@@ -214,6 +223,7 @@ impl Deal {
         locker: &mut Locker,
         character: &mut Character,
     ) -> Result<(), Why> {
+        locker.charisma = character.stats().charms();
         let new = self.carry_out(locker, character)?;
         let mut had = things(locker, |_| true);
         had.extend(new);

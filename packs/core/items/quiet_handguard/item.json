@@ -3,6 +3,6 @@
   "name": "Quiet handguard",
   "description": "Smooth and short, and warm after two magazines. Two of the quiet guns share it.",
   "price": 120,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "part_of": {"gun": "core:shaft", "piece": "handguard"}
 }

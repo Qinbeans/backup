@@ -115,10 +115,11 @@ number on armour is how many points it has left: a hit that would do 60 damage t
 sell, and Tab goes to what they take. You begin with a G9, two magazines, a small vest and 500 CR. If you die or give up, what you had with you is gone. What you buy goes into the stash, and what
 you sell comes out of its tiles, never from what you wear or have in the backpack. A gun, or a thing with
 something on it, is chosen a second time before it is sold. The types beside the list show only one kind
-of thing, such as AMMO or SIGHTS: change it with A and D, or click it. A full mark is beside what goes on
+of thing, such as AMMO or SIGHTS: change it with A and D, or click it. What is dim and has a lock with a 7 takes 7 points in
+Charisma, and is closed until then. A full mark is beside what goes on
 something you wear, and **G** lists only what goes on your gun.
 
-**Character**, also on the computer, has your stats and what you look like. Choose FACE, HAIR, SHIRT or PANTS, and a
+**Character**, also on the computer, has your stats and what you look like. Every level gives a point for one of them. Choose FACE, HAIR, SHIRT or PANTS, and a
 click on one shows it on your figure. A second click, Enter or **WEAR** puts it on. Looks are free and never lost.
 
 The stash can be made larger: choose **Workshop** in the main menu, then **Workbench**. Each upgrade

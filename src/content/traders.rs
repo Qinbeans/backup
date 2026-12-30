@@ -1,13 +1,13 @@
 //! The voices on the line, from `traders/<id>.json` in the core pack. Nobody has quite seen
 //! them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result, ensure};
-use backup_sim::stash::{Catalogue, asked};
+use backup_sim::character::Stats;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -36,8 +36,11 @@ struct File {
     /// Where on the list. Those without come last.
     #[serde(default = "last")]
     place: u8,
-    /// The full ids of what is for sale.
-    sells: Vec<String>,
+    /// The charisma that it takes to deal with them at all.
+    #[serde(default = "first")]
+    charisma: u8,
+    /// The full ids of what is for sale, by the charisma that each takes.
+    sells: BTreeMap<u8, Vec<String>>,
     buys: Buys,
     /// Percent of what a thing is worth, that is asked for it and that is paid for it.
     asks: u16,
@@ -48,21 +51,8 @@ fn last() -> u8 {
     u8::MAX
 }
 
-/// What the cheapest gun costs that anybody sells, with what it comes with.
-pub fn cheapest_gun(catalogue: &Catalogue) -> Result<Option<u32>> {
-    let mut least = None;
-    for trader in all() {
-        for kind in trader
-            .sells
-            .iter()
-            .filter(|kind| placeholders::is_gun(kind))
-        {
-            let with = placeholders::comes_with(kind)?;
-            let price = asked(catalogue.value_new(kind, with.into_values()), trader.asks);
-            least = Some(least.map_or(price, |least: u32| least.min(price)));
-        }
-    }
-    Ok(least)
+fn first() -> u8 {
+    Stats::FIRST
 }
 
 /// The tags of what is taken, or `"*"` for everything.
@@ -79,12 +69,23 @@ pub struct Trader {
     pub call_sign: &'static str,
     pub deals_in: &'static str,
     pub says: [&'static str; 2],
-    /// Kinds, as they are in the stash.
+    /// The charisma that it takes to deal with them at all.
+    pub charisma: u8,
+    /// Kinds, as they are in the stash. What takes the least charisma comes first.
     pub sells: Vec<&'static str>,
+    /// The charisma that each of those takes.
+    levels: BTreeMap<&'static str, u8>,
     /// The kinds that are bought from the player.
     pub takes: BTreeSet<&'static str>,
     pub asks: u16,
     pub pays: u16,
+}
+
+impl Trader {
+    /// The charisma that it takes to buy one of these from them.
+    pub fn charisma_for(&self, kind: &str) -> u8 {
+        self.levels.get(kind).copied().unwrap_or(self.charisma)
+    }
 }
 
 /// All of them, in the order of the list. They are read once.
@@ -148,11 +149,28 @@ fn check(
         "asks has to be from 100 to 1000"
     );
     ensure!(file.pays < 100, "pays has to be below 100");
-    let mut sells = Vec::new();
-    for id in &file.sells {
-        let kind = placeholders::kind(id).context("sells")?;
-        ensure!(!sells.contains(&kind), "sells: {id} is there twice");
-        sells.push(kind);
+    let possible = Stats::FIRST..=Stats::MOST;
+    ensure!(
+        possible.contains(&file.charisma),
+        "charisma has to be from {} to {}",
+        Stats::FIRST,
+        Stats::MOST
+    );
+    let possible = file.charisma..=Stats::MOST;
+    let (mut sells, mut levels) = (Vec::new(), BTreeMap::new());
+    for (level, ids) in &file.sells {
+        ensure!(
+            possible.contains(level),
+            "sells: charisma {level} is not from {} to {}",
+            file.charisma,
+            Stats::MOST
+        );
+        for id in ids {
+            let kind = placeholders::kind(id).context("sells")?;
+            let before = levels.insert(kind, *level);
+            ensure!(before.is_none(), "sells: {id} is there twice");
+            sells.push(kind);
+        }
     }
     let takes: BTreeSet<&str> = match &file.buys {
         Buys::All(all) => {
@@ -177,7 +195,9 @@ fn check(
         call_sign: keep(&file.call_sign),
         deals_in: keep(&file.deals_in),
         says: [keep(&file.says[0]), keep(&file.says[1])],
+        charisma: file.charisma,
         sells,
+        levels,
         takes,
         asks: file.asks,
         pays: file.pays,
@@ -197,15 +217,23 @@ mod tests {
     #[test]
     fn every_trader_in_the_pack_loads_with_all_that_is_sold() {
         let ids: Vec<_> = open().unwrap().iter().map(|trader| trader.id).collect();
-        assert_eq!(ids, ["night_nurse", "foreman", "magpie", "actuary"]);
+        assert_eq!(
+            ids,
+            ["night_nurse", "foreman", "babushka", "magpie", "actuary"]
+        );
         let catalogue = placeholders::catalogue().unwrap();
         for trader in all() {
             for &kind in &trader.sells {
                 assert!(catalogue.value(&catalogue.new_item(kind)) > 0, "{kind}");
             }
         }
+        // What is Russian is hers, and he has all else.
+        let everything = placeholders::tagged().unwrap();
+        let (foreman, babushka) = (named("foreman"), named("babushka"));
+        let is_russian = |kind: &str| babushka.takes.contains(kind);
+        assert!(foreman.sells.iter().all(|kind| !is_russian(kind)));
+        assert!(babushka.sells.iter().all(|kind| is_russian(kind)));
         // Ammunition is what a beginner needs first.
-        let foreman = named("foreman");
         for (kind, _) in placeholders::loading() {
             let variant = kind.contains("magazine_");
             // This one can only be found.
@@ -220,16 +248,57 @@ mod tests {
             ]
             .contains(&kind.trim_start_matches("placeholder:"));
             let is_sold = is_filled || !variant && !is_found;
-            assert_eq!(foreman.sells.contains(&kind), is_sold, "{kind}");
+            let seller = if is_russian(kind) { babushka } else { foreman };
+            assert_eq!(seller.sells.contains(&kind), is_sold, "{kind}");
             assert!(foreman.takes.contains(kind), "{kind}");
         }
         assert!(named("actuary").sells.is_empty() && named("actuary").takes.is_empty());
-        let everything = placeholders::tagged().unwrap();
         assert_eq!(named("magpie").takes.len(), everything.len());
         assert_eq!(
             named("night_nurse").takes.iter().collect::<Vec<_>>(),
             [&"placeholder:bandage", &"placeholder:medkit"]
         );
+    }
+
+    /// A gun is not sold to anybody who cannot get what it is made of and what it fires.
+    #[test]
+    fn what_a_gun_comes_with_takes_no_more_than_the_gun() {
+        let takes = |kind: &str| {
+            let mut sellers = all().iter().filter(|one| one.sells.contains(&kind));
+            sellers.next().map(|one| one.charisma_for(kind))
+        };
+        for gun in placeholders::weapons() {
+            let Some(most) = takes(gun) else { continue };
+            for part in placeholders::comes_with(gun).unwrap().into_values() {
+                assert!(takes(part).is_none_or(|part| part <= most), "{gun}: {part}");
+            }
+            let feeds = placeholders::usual_magazine(gun).or(placeholders::usual_shell(gun));
+            let feeds = feeds.unwrap();
+            assert!(takes(feeds).unwrap() <= most, "{gun}: {feeds}");
+        }
+        for (kind, at) in [
+            ("g9", 3),
+            ("mk4", 5),
+            ("giselle", 7),
+            ("mk7", 9),
+            ("k47", 5),
+            ("shaft", 7),
+            ("level_iiia_insert", 3),
+            ("level_iv_plate", 9),
+            ("red_dot", 5),
+            ("tripecon_reaper", 9),
+            ("mk67", 5),
+            ("g5", 5),
+            ("mkgl", 9),
+            ("40mm_he", 9),
+        ] {
+            assert_eq!(takes(&format!("placeholder:{kind}")), Some(at), "{kind}");
+        }
+        for (kind, _) in placeholders::loading() {
+            if kind.ends_with("_armour_piercing") && !kind.contains("magazine") {
+                assert_eq!(takes(kind), Some(9), "{kind}");
+            }
+        }
     }
 
     /// Whoever sells it and whoever takes it, and however it is split up.
@@ -254,7 +323,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("backup-traders-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&folder).unwrap();
         let good = r#"{"id": "one", "call_sign": "ONE", "deals_in": "things",
-            "says": ["A.", "B."], "sells": ["core:g9"], "buys": ["gun"],
+            "says": ["A.", "B."], "charisma": 4, "sells": {"4": ["core:g9"]}, "buys": ["gun"],
             "asks": 100, "pays": 40}"#;
         let path = folder.join("one.json");
         fs::write(&path, good).unwrap();
@@ -269,6 +338,10 @@ mod tests {
             ("\"asks\": 100", "\"asks\": 90", "asks"),
             ("\"asks\"", "\"ask\"", "ask"),
             ("ONE", "A VERY LONG NAME", "call_sign"),
+            ("\"charisma\": 4", "\"charisma\": 5", "sells"),
+            ("\"charisma\": 4", "\"charisma\": 2", "charisma"),
+            ("{\"4\"", "{\"11\"", "sells"),
+            ("]}", "], \"5\": [\"core:g9\"]}", "twice"),
         ] {
             fs::write(&path, good.replace(from, to)).unwrap();
             let error = format!("{:#}", read(&folder).unwrap_err());

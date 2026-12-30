@@ -3,7 +3,7 @@
   "name": "Jaymack brake K74",
   "description": "For the thick thread of the K74 and K74U. Shorter than the K74's own, and as loud.",
   "price": 190,
-  "tags": ["attachment"],
+  "tags": ["attachment", "russian"],
   "model": "jaymack_brake_k74.vox",
   "calibres": ["core:5_45x39"],
   "changes": {"recoil": 0.72, "loud": 1.2, "flash": 1.2}

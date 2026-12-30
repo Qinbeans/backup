@@ -4,10 +4,12 @@
 
 mod deal;
 pub mod market;
+mod may;
 mod moved;
 mod why;
 
-pub use deal::{Ask, Bought, Deal, buy, cheapest, sell};
+pub use deal::{Ask, Bought, Deal, buy, cheapest, cheapest_gun, price_of, sell};
+pub use may::{Wants, may};
 pub use moved::{Moved, moved};
 pub use why::Why;
 
