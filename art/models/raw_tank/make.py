@@ -243,7 +243,7 @@ startled = posed(0.7, {
     "launcher": [(0, (48, 0, 5)), (1, READY)], "launcher_at": [(0, (21.5, 7, 47.5)), (1, READY_AT)], **FEET,
 })
 # The bucket goes back and up beside his head, its teeth ahead, and trembles there for all to see. Then it comes down.
-HIGH_UP, HIGH_AT = (118, 0, 6), (-28, 6, 71)
+HIGH_UP, HIGH_AT = (118, 0, 4), (-35, 6, 71)
 HALF, HALF_AT = (92, 0, 4), (-14, 22, 62)
 IN, IN_AT = (38, 0, 0), (-6, 29, 23)
 OUT_R, OUT_R_AT = (34, 0, -16), (25, 3, 47)                            # the other hand is out of the way then
@@ -251,7 +251,7 @@ brace = posed(1.1, {
     "torso": [(0, (-4, 0, 0)), (0.35, (8, 0, 20)), (0.92, (13, 0, 26)), (1, (-6, 0, 10))], "move": [(0, OFF), (0.35, (0, -1, -1)), (0.92, (0, -2.5, -1.4)), (1, (0, 0, -4))],
     "head": [(0, (0, 0, 0)), (0.35, (-8, 0, -18)), (0.92, (-14, 0, -24)), (1, (0, 0, -10))],
     "bucket": [(0, UP), (0.2, (50, 0, 14)), (0.42, HIGH_UP), (0.92, HIGH_UP), (1, HALF)],
-    "bucket_at": [(0, UP_AT), (0.2, (-17, 14, 58)), *((0.42 + i * 0.05, (-28 + 0.35 * (-1) ** i, 6, 70 + i * 0.25 + 0.45 * (-1) ** i)) for i in range(11)), (1, HALF_AT)],
+    "bucket_at": [(0, UP_AT), (0.2, (-17, 14, 58)), *((0.42 + i * 0.05, (-35 + 0.35 * (-1) ** i, 6, 70 + i * 0.25 + 0.45 * (-1) ** i)) for i in range(11)), (1, HALF_AT)],
     "launcher": [(0, READY), (0.4, OUT_R), (1, OUT_R)], "launcher_at": [(0, READY_AT), (0.4, OUT_R_AT), (1, OUT_R_AT)],
     **WIDE,
 }, poses=22)
