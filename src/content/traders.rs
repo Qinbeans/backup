@@ -208,7 +208,10 @@ mod tests {
         let foreman = named("foreman");
         for (kind, _) in placeholders::loading() {
             let variant = kind.contains("magazine_");
-            assert_eq!(foreman.sells.contains(&kind), !variant, "{kind}");
+            // This one can only be found.
+            let is_found = kind == "placeholder:9x39_hardened";
+            let is_sold = !variant && !is_found;
+            assert_eq!(foreman.sells.contains(&kind), is_sold, "{kind}");
             assert!(foreman.takes.contains(kind), "{kind}");
         }
         assert!(named("actuary").sells.is_empty() && named("actuary").takes.is_empty());

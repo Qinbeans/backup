@@ -2063,7 +2063,8 @@ mod tests {
     #[test]
     fn everything_weighs_something() {
         for thing in things() {
-            assert!((10..20_000).contains(&thing.grams), "{}", thing.id);
+            // A sheet of paper is the lightest.
+            assert!((5..20_000).contains(&thing.grams), "{}", thing.id);
         }
     }
 

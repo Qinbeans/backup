@@ -73,7 +73,7 @@
     "core:tuba_stage_trigger", "core:huntx_bolt", "core:greased_bolt", "core:huntx_brake",
     "core:huntx_can", "core:spurr_mount", "core:nightfarce_attacker",
     "core:tripecon_reaper", "core:peck_15",
-    "core:9x39", "core:9x39_armour_piercing", "core:7_62x39", "core:7_62x39_armour_piercing", "core:7_62x39_tracer",
+    "core:9x39", "core:9x39_heavy", "core:9x39_sniper", "core:9x39_armour_piercing", "core:7_62x39", "core:7_62x39_armour_piercing", "core:7_62x39_tracer",
     "core:5_45x39", "core:5_45x39_armour_piercing", "core:5_45x39_tracer", "core:8_6_blk_subsonic", "core:8_6_blk_copper",
     "core:k47", "core:k74", "core:k74u", "core:k9", "core:k47_magazine", "core:k74_magazine",
     "core:k47_20_round_magazine", "core:k47_40_round_magazine", "core:k47_drum_magazine", "core:k74_20_round_magazine", "core:k74_45_round_magazine",

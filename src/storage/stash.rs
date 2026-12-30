@@ -1154,8 +1154,8 @@ pub(super) mod tests {
         let locker = Locker::unsaved().unwrap();
         assert_eq!(
             locker.stash.things().count(),
-            7,
-            "the pistol with its parts and magazine, and two more"
+            8,
+            "the pistol with its parts and magazine, and three more"
         );
         let kit = Kit {
             weapons: [Some(Gun::new("weapons/g9")), None],
@@ -1273,11 +1273,13 @@ pub(super) mod tests {
         pack.lost().send_home().unwrap();
         locker.bring_home(&pack.lost()).unwrap();
         for home in [&locker, &Locker::at(path).unwrap()] {
-            let kinds: Vec<_> = home
+            let mut kinds: Vec<_> = home
                 .stash
                 .things()
                 .map(|(_, p)| p.item.kind.clone())
                 .collect();
+            // Where they lie says nothing about which came first.
+            kinds.sort_unstable();
             let kept = [
                 "placeholder:bandage",
                 "placeholder:tin",

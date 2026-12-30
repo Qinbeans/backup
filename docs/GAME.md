@@ -340,8 +340,11 @@ numbers are a proposal. Armour decides which one wants.
 | 7.62 NATO match | 88 | 27 | 770 | The most damage of all rifle rounds, on those without a plate |
 | 7.62 NATO armour piercing | 64 | 53 | 912 | The only one that gets through level IV, and only from a long barrel close by |
 | 7.62 NATO subsonic | 62 | 17 | 320 | Quiet. Falls 4 m in 300 m |
-| 9x39 ball | 58 | 23 | 290 | Quiet from every gun. Falls fast |
-| 9x39 armour piercing | 50 | 38 | 290 | Quiet, and through a level III plate |
+| 9x39 ball | 64 | 27 | 290 | Quiet from every gun, and through soft armour. Falls fast |
+| 9x39 heavy ball | 70 | 20 | 290 | Quiet. Bare skin, kicks a little more |
+| 9x39 sniper | 62 | 34 | 290 | Quiet, and through a level III plate |
+| 9x39 armour piercing | 54 | 42 | 290 | Quiet, and through all but level IV |
+| 9x39 hardened | 60 | 45 | 290 | The same, and hits harder. Only found, not sold |
 | 7.62x39 ball | 64 | 29 | 718 | Hits harder than 5.56 and drops sooner. Does not fit the guns of 7.62 NATO, nor the other way round |
 | 7.62x39 armour piercing | 56 | 43 | 718 | Through all but level IV |
 | 5.45x39 ball | 47 | 29 | 880 | Hardly kicks. A level III plate stops it |

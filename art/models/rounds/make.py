@@ -23,7 +23,8 @@ LONG_RIFLE = {
     "6_8_spicy": (150, 78, 40), "6_8_spicy_hybrid": (190, 40, 20),
     "7_62": (120, 58, 30), "7_62_match": (226, 104, 14), "7_62_armour_piercing": (190, 22, 20), "7_62_subsonic": (112, 60, 190), "7_62_tracer": (236, 60, 34)}
 NEW_RIFLE = {
-    "9x39": (120, 58, 30), "9x39_armour_piercing": (190, 22, 20), "7_62x39": (150, 78, 40), "7_62x39_armour_piercing": (190, 22, 20),
+    "9x39": (120, 58, 30), "9x39_armour_piercing": (190, 22, 20),
+    "9x39_heavy": (226, 104, 14), "9x39_sniper": (46, 128, 44), "9x39_hardened": (60, 84, 150), "7_62x39": (150, 78, 40), "7_62x39_armour_piercing": (190, 22, 20),
     "5_45x39": (120, 58, 30), "5_45x39_armour_piercing": (190, 22, 20), "8_6_blk_subsonic": (112, 60, 190), "8_6_blk_copper": (198, 74, 52),
     "5_45x39_tracer": (52, 168, 60), "7_62x39_tracer": (52, 168, 60)}
 SHELLS = {"00_buck": (160, 28, 18), "no_4_buck": (44, 112, 40), "slug": (170, 132, 24), "flechette": (36, 62, 170)}
@@ -95,6 +96,9 @@ RIFLE_BULLETS = {
     "6_8_spicy_hybrid": (42, 0.7, COPPER, (176, 48, 32), 12),
     "9x39": (35, 1.6, COPPER, COPPER, 0),
     "9x39_armour_piercing": (35, 1.0, COPPER, (52, 54, 62), 12),
+    "9x39_heavy": (35, 2.2, COPPER, COPPER, 0),
+    "9x39_sniper": (35, 1.1, COPPER, (52, 138, 56), 8),
+    "9x39_hardened": (35, 0.8, (70, 74, 82), (72, 100, 176), 12),
     "7_62x39": (35, 0.9, COPPER, COPPER, 0),
     "7_62x39_armour_piercing": (35, 0.8, COPPER, (28, 28, 32), 9),
     "5_45x39": (35, 0.6, COPPER, COPPER, 0),
