@@ -1510,8 +1510,14 @@ impl Playing {
             .clouds
             .is_some_and(|all| all.now().has(ears));
         self.sounds.hush(if hidden { WIND_IN_CLOUDS } else { 1.0 });
-        self.sounds
-            .step(before, &now, &told, command.fire, self.aim.yaw, volume);
+        self.sounds.step(
+            self.raid.level(),
+            [before, &now],
+            &told,
+            command.fire,
+            self.aim.yaw,
+            volume,
+        );
         self.tracers.follow(&now, &told, self.raid.level());
         for &Told { who, event } in &told {
             if let Some(who) = who.filter(|who| *who != self.me) {

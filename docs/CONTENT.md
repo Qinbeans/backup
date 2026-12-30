@@ -839,7 +839,7 @@ Angles are in degrees. `held` and `eye` are metres seen from the eye: right, up,
   `shell_in`, `pump`, `selector`, and `fire_far` for how a shot sounds from hundreds of metres off: with it an enemy's gun is
   heard up to 1.5 km away, as late as sound takes. With a number at the end, `fire_1.wav` and `fire_2.wav` take turns.
   One that is left out is silent. One that comes from somewhere is mixed to mono. Steps and cases
-  are in the pack's own `sounds`, and every `.ogg`
+  are in the pack's own `sounds`, those of all guns' echoes in `sounds/echo`, four of each, and every `.ogg`
   in `music` is played in the menus. An npc's are `breathe`, `notice`, `wind_up`, `swing`, `hit`, `hurt`,
   `clank`, `flesh`, `die`, and `heave` and `grunt` for when it is badly hurt; without those two it has the
   ones in `sounds/injuries`, which are the player's. It can have a `step` of its own as well, and
