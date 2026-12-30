@@ -2,7 +2,7 @@
   "_": "A boss. as leader: whom others guard. lobs: how shells fly at somebody from as near and as far away as from and to, over whatever they hide behind. They come down where somebody was seen or heard last, up to aside from there. weak: the shells in the rack behind. See gunner_b.json for the rest.",
   "id": "rick",
   "name": "Rick",
-  "experience": 450,
+  "experience": 900,
   "faction": "solenya",
   "model": "rick/rick.rig.json",
   "sounds": "rick/sounds",
@@ -21,7 +21,7 @@
     {"item": "core:eyeotek_holo", "loot": 25},
     {"item": "core:pickles", "loot": 35}
   ],
-  "health": {"head": 240, "torso": 900, "left_arm": 230, "right_arm": 230, "left_leg": 265, "right_leg": 265},
+  "health": {"head": 480, "torso": 1800, "left_arm": 460, "right_arm": 460, "left_leg": 530, "right_leg": 530},
   "limbs": {
     "head": ["head", "fur_hat"],
     "torso": ["torso", "apron", "rack"],

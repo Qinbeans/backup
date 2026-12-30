@@ -715,6 +715,9 @@ All of them are people, but for the UGVs, which somebody built in the works. Eac
   is 2.45: at 3.45 he would not reach a third of it. On the Dam he is 3.45 as well. He gets everywhere
   outside, but not into the galleries and the stairs: whoever hides in there is safe from him, and not from the others.
 - **They come only where they fit,** and from where there is a way to the player.
+- **Twice as strong since 0.8.0** (asked for): Breaker, Gunner and Rick take twice as much on every limb, and give twice the
+  experience. What their plates stop is a share of each hit and stays the same, so where those are they take twice as many shots, too.
+  How hard, how fast and how clearly announced they hit is as before.
 - **No bar shows how much a boss has left.** One sees it, as with everybody: they heave, limp and shake.
 - **They have the best to take:** plates, armour piercing rounds, a medkit for certain and, seldom, a sight.
 

@@ -2,7 +2,7 @@
   "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
   "id": "gunner_b",
   "name": "Gunner",
-  "experience": 400,
+  "experience": 800,
   "model": "gunner/gunner.rig.json",
   "sounds": "gunner/sounds",
   "voxel": 0.0402,
@@ -23,12 +23,12 @@
     {"item": "core:silentco_hider", "loot": 20}
   ],
   "health": {
-    "head": 240,
-    "torso": 760,
-    "left_arm": 230,
-    "right_arm": 230,
-    "left_leg": 265,
-    "right_leg": 265
+    "head": 480,
+    "torso": 1520,
+    "left_arm": 460,
+    "right_arm": 460,
+    "left_leg": 530,
+    "right_leg": 530
   },
   "limbs": {
     "head": ["head", "helmet"],
