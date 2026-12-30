@@ -12,7 +12,7 @@ use super::super::layout::Area;
 use super::super::view::{WAITS, Words};
 use super::compare::{self, Change};
 use super::list::{self, From, Row};
-use super::{LINES, Parts, ROW, SEEN, TITLE};
+use super::{LETTER, LINES, Parts, ROW, SEEN, TITLE};
 use crate::menus::boxes::Boxes;
 use crate::menus::{fits, needs};
 use crate::storage::stash::Locker;
@@ -21,9 +21,7 @@ const CHOSEN: Color = Color::rgb(255, 176, 72);
 const LIT: Color = Color::rgb(34, 44, 38);
 const BETTER: Color = Color::rgb(96, 196, 104);
 const WORSE: Color = Color::rgb(232, 96, 72);
-/// How wide a letter usually is.
-const LETTER: f32 = 5.7;
-const HOW: &str = "Click a place   F: details";
+const HOW: &str = "Click a part or a +";
 const NOWHERE: &str = "It does not go on this";
 const WAITS_FOR: &str = "Something else comes first";
 
@@ -181,7 +179,12 @@ impl Drawn {
         write("x", cross.x + 3.0, cross.y, ink);
 
         let is_inside = area.holds(pointer);
-        let pointed = parts.place_at(pointer).filter(|_| is_inside);
+        // Something held goes to a mark, and otherwise to wherever on the gun there is a place.
+        let pointed = match held {
+            Some(_) => parts.place_at(pointer),
+            None => parts.pointed(pointer),
+        };
+        let pointed = pointed.filter(|_| is_inside);
         let held = held.and_then(|held| Some((held, &locker.stash.get(held.id)?.item)));
         let takes = |at: u8| {
             let (held, item) = held?;
@@ -207,6 +210,9 @@ impl Drawn {
             goes = goes.max(takes(at));
             let sign = if spot.part.is_some() { "o" } else { "+" };
             write(sign, x - 3.0, y - 5.0, color);
+        }
+        for (name, at) in parts.labels(pointed, held.is_some()) {
+            write(name, at.x, at.y, CHOSEN);
         }
         let below = room.y + room.high;
         let at = match held.and_then(|(held, _)| held.over) {

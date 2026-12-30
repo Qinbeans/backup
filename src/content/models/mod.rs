@@ -3,6 +3,7 @@
 
 mod clip;
 mod rig;
+mod whose;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -17,6 +18,7 @@ use super::pack::{self, file};
 use crate::config::paths;
 use crate::render::voxel::Model;
 pub use clip::{Clip, Placed};
+pub use whose::{Whose, whose};
 
 /// The clip in which a stock goes from how it comes to the other way.
 pub const FOLD: &str = "fold";

@@ -200,6 +200,16 @@ impl Turning {
         (width / 2.0 + x, PICTURE_HEIGHT as f32 / 2.0 - y)
     }
 
+    /// The line from the eye through a point of the picture: where it begins, in metres from the
+    /// origin, and which way it goes.
+    pub fn line_at(&self, (x, y): (f32, f32), area: Area, width: f32) -> (Vec3, Vec3) {
+        let head = self.head(area, width);
+        let pixel = self.look.pixel() / self.away;
+        let beside = (x - width / 2.0) * pixel;
+        let above = (PICTURE_HEIGHT as f32 / 2.0 - y) * pixel;
+        (head.eye, head.turn(Vec3::new(beside, above, -1.0)))
+    }
+
     /// Have a camera see what is around the origin like this, in the middle of an area of a picture
     /// this wide and nowhere else.
     pub fn aim(&self, camera: &Camera3D, shader: &CloseShader, area: Area, width: f32) {

@@ -641,3 +641,72 @@ fn a_click_below_the_list_takes_the_part_off() {
     click(&mut drag, &mut locker, at);
     assert!(!locker.fitted(gun).contains_key("grip"));
 }
+
+/// A point on a part that is far from every mark.
+fn on_part(drag: &Drag, name: &str) -> Option<(f32, f32)> {
+    let parts = drag.parts.as_ref().unwrap();
+    let room = parts.room();
+    let across = (0..room.wide as i32).flat_map(|x| (0..room.high as i32).map(move |y| (x, y)));
+    let points = across.map(|(x, y)| (room.x + x as f32, room.y + y as f32));
+    let mut bare = points.filter(|point| parts.place_at(*point).is_none());
+    bare.find(|point| {
+        parts
+            .pointed(*point)
+            .is_some_and(|at| parts.name_of(at) == name)
+    })
+}
+
+#[test]
+fn a_click_anywhere_on_a_part_chooses_its_place_and_a_pull_turns_the_gun() {
+    let (mut locker, gun) = with(&[]);
+    for name in ["Stock", "Grip", "Magazine", "Handguard"] {
+        let mut drag = looks_at(&mut locker, gun);
+        let at = on_part(&drag, name).unwrap_or_else(|| panic!("{name}"));
+        let chosen = |drag: &Drag| {
+            let parts = drag.parts.as_ref().unwrap();
+            parts.at.map(|at| parts.name_of(at).to_owned())
+        };
+        let press = move |input: &mut Input| {
+            (input.pointer, input.click, input.holding) = (at, true, true);
+        };
+        step(&mut drag, &mut locker, press);
+        assert_eq!(chosen(&drag), None, "not before it is let go");
+        let to = (at.0 + 20.0, at.1);
+        step(&mut drag, &mut locker, |input| {
+            (input.pointer, input.holding) = (to, true)
+        });
+        step(&mut drag, &mut locker, |input| input.pointer = to);
+        assert_eq!(chosen(&drag), None, "{name}");
+        let mut drag = looks_at(&mut locker, gun);
+        step(&mut drag, &mut locker, press);
+        step(&mut drag, &mut locker, |input| input.pointer = at);
+        assert_eq!(chosen(&drag).as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn the_chosen_and_the_pointed_place_are_named_inside_the_window() {
+    let (mut locker, gun) = with(&[]);
+    let mut drag = looks_at(&mut locker, gun);
+    let parts = drag.parts.as_mut().unwrap();
+    let all: Vec<u8> = parts.places.iter().map(|spot| spot.at).collect();
+    for chosen in all.iter().copied() {
+        parts.choose(Some(chosen));
+        let room = parts.room();
+        for pointed in all.iter().copied() {
+            let labels = parts.labels(Some(pointed), false);
+            assert_eq!(labels[0].0, parts.name_of(pointed));
+            assert!(labels.len() <= 2);
+            for (name, area) in labels {
+                assert!(
+                    area.x >= room.x && area.x + area.wide <= room.x + room.wide,
+                    "{name}"
+                );
+                assert!(
+                    area.y >= room.y && area.y + area.high <= room.y + room.high,
+                    "{name}"
+                );
+            }
+        }
+    }
+}
