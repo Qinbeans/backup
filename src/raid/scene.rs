@@ -66,7 +66,7 @@ use crate::online::people::{At, Raids};
 use crate::online::{self, Going, Report, book};
 use crate::range::{self, Rack, Range, Signs, Targets};
 use crate::render::beams::Beams;
-use crate::render::creature::{Behind, Creature, Distant, Flames, Place, Splashes};
+use crate::render::creature::{Behind, CLEAR, Creature, Distant, Flames, Place, Splashes};
 use crate::render::floor::Floor;
 use crate::render::friend::{Friend, Moment, Shining};
 use crate::render::hands::{Hands, Holding, Motion, Through, scope::Glass};
@@ -85,6 +85,12 @@ pub const NAME: &str = "raid";
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
+/// From how near on somebody moves one's gun aside, in metres, how far up it goes at most, and how far while it is
+/// aimed or fired. How much of that it goes down and up in a second.
+const PRESSED_AT: f32 = 1.15;
+const PRESSED: f32 = 0.5;
+const PRESSED_SHOOTING: f32 = 0.16;
+const PRESSES: [f32; 2] = [3.0, 2.4];
 /// So far around whoever plays one sees current jump out of a floor, in metres.
 const SPARKS: f32 = 6.0;
 /// So many places are looked at for one of them, as most floors are not live.
@@ -615,6 +621,7 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
             pain: Pain::default(),
             glass,
             through: Through::default(),
+            pressed: 0.0,
             goggles,
             lifted: false,
             veil: Veil::default(),
@@ -754,6 +761,8 @@ struct Playing {
     /// What is in the glass of a scope, and how the player looks through it.
     glass: Glass,
     through: Through,
+    /// How far one's gun is up because somebody is right before it, from 0 to 1.
+    pressed: f32,
     /// What is on the player's helmet to see in the dark with, the dark around its picture, and what
     /// dazzles them in it.
     goggles: Goggles,
@@ -2241,6 +2250,14 @@ impl Playing {
             (doing.stage, done / f32::from(doing.takes))
         });
         let fired = self.effects.fired(step, now.hands.out());
+        // Somebody before a gun moves it aside for its owner, who still can shoot.
+        let near = self.creatures.iter().filter_map(Creature::near);
+        let near = near.fold(f32::INFINITY, f32::min);
+        let thrown = between(before.hands.recoiling(), now.hands.recoiling(), part);
+        let up = between(PRESSED, PRESSED_SHOOTING, aimed.max(thrown.min(1.0)));
+        let wanted = ((PRESSED_AT - near) / (PRESSED_AT - CLEAR)).clamp(0.0, 1.0) * up;
+        let [down, up] = PRESSES.map(|much| much * delta);
+        self.pressed += (wanted - self.pressed).clamp(-down, up);
         let ejects = std::mem::take(&mut self.casing).then(|| self.effects.shots());
         let holding = Holding {
             out: now.hands.out().into(),
@@ -2262,7 +2279,7 @@ impl Playing {
             through: self.through,
             field: zoomed,
             lowered: between(before.hands.lowered(), now.hands.lowered(), part),
-            crowded: between(before.hands.crowded(), now.hands.crowded(), part),
+            crowded: between(before.hands.crowded(), now.hands.crowded(), part).max(self.pressed),
             aiming: now.hands.aimed() > before.hands.aimed(),
             walked: between(before.walked, now.walked, part),
             swing: if now.stands {
@@ -2272,7 +2289,7 @@ impl Playing {
             },
             heaved,
             trembles: swayed(before.trembles(), now.trembles(), part),
-            thrown: between(before.hands.recoiling(), now.hands.recoiling(), part),
+            thrown,
             above: between(before.hands.above(), now.hands.above(), part),
             doing,
             throwing: now.grenades.throwing(),

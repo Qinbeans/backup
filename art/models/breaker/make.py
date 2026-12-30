@@ -190,7 +190,7 @@ def posed(seconds, keys, loop=False, poses=None):
 
 
 # Over his right shoulder, one hand on it and the other one free.
-CARRIED, CARRY = (148, 0, 8), (14, 14, 52)
+CARRIED, CARRY = (148, 0, 8), (10.5, 14, 66.5)
 HANGS = (-19, 5, 35)
 LOWERED, LOW = (24, 0, 62), (11, 13, 41)                              # across him, in both hands
 
@@ -234,27 +234,37 @@ startled = posed(0.6, {
     "torso": [(0, (-3, 0, 0)), (0.5, (5, 0, 10)), (1, (-4, 0, 0))], "move": [(0, OFF), (1, OFF)], "head": [(0, (0, 0, 0)), (0.5, (10, 0, -8)), (1, (-4, 0, 0))],
     **HELD, "left": [(0, HANGS), (0.6, (-20, 14, 48)), (1, (-18, 10, 40))], **FEET,
 })
-# Far back to his right, and then all the way round, at the height of a chest.
-BACK, BACK_GRIP = (12, 0, -118), (15, 4, 50)
+# Off his shoulder and up behind his head, in the one hand, and then down across him from his right to his left. What
+# comes first all the way is a face of the hammer: `TILT` turns the plane that it goes round in, not the hammer in it.
+TILT = 24
+COCKED, COCK = (138, TILT, 0), (21, 8, 79)
 wind_up = posed(0.95, {
-    "torso": [(0, (-6, 0, 0)), (0.6, (2, 0, -34)), (1, (3, 0, -42))], "move": [(0, OFF), (0.6, (0, -2, -3)), (1, (0, -3, -4))],
-    "head": [(0, (0, 0, 0)), (0.6, (-4, 0, 30)), (1, (-6, 0, 38))],
-    "hammer": [(0, CARRIED), (0.3, (92, 0, -30)), (0.6, (24, 0, -104)), (1, BACK)], "grip": [(0, CARRY), (0.3, (15, 12, 52)), (0.6, BACK_GRIP), (1, BACK_GRIP)],
-    "left": [(0, HANGS), (0.3, (0, 16, 50)), (0.6, (8, 9, 51)), (1, (8, 8, 51))], **WIDE,
+    "torso": [(0, (-2, 0, 0)), (0.35, (3, 0, -10)), (0.7, (9, 0, -28)), (1, (11, 0, -32))], "move": [(0, OFF), (0.7, (0, -3, -2)), (1, (0, -4, -3))],
+    "head": [(0, (0, 0, 0)), (0.6, (-8, 0, 22)), (1, (-10, 0, 28))],
+    "hammer": [(0, CARRIED), (0.35, (118, 10, 4)), (0.7, (132, TILT, 0)), (1, COCKED)], "grip": [(0, CARRY), (0.35, (17, 15, 71)), (0.7, (21, 9, 78)), (1, COCK)],
+    "left": [(0, HANGS), (0.4, (-20, 18, 50)), (1, (-17, 24, 58))], **WIDE,
 })
 swing = posed(0.95, {
-    "torso": [(0, (3, 0, -42)), (0.12, (-14, 0, 14)), (0.24, (-20, 0, 46)), (0.6, (-16, 0, 42)), (1, (-6, 0, 0))],
-    "move": [(0, (0, -3, -4)), (0.12, (0, 2, -5)), (0.24, (0, 4, -6)), (0.6, (0, 3, -5)), (1, OFF)],
-    "head": [(0, (-6, 0, 38)), (0.24, (6, 0, -30)), (0.6, (4, 0, -26)), (1, (-2, 0, 0))],
-    "hammer": [(0, BACK), (0.12, (-4, 0, 10)), (0.24, (-16, 0, 70)), (0.6, (-20, 0, 74)), (1, LOWERED)],
-    "grip": [(0, BACK_GRIP), (0.12, (10, 16, 48)), (0.24, (0, 17, 44)), (0.6, (0, 17, 42)), (1, LOW)],
-    **WIDE,
-}, poses=19)
+    "torso": [(0, (11, 0, -32)), (0.06, (0, 0, -10)), (0.12, (-12, 0, 10)), (0.2, (-24, 0, 22)), (0.5, (-22, 0, 20)), (1, (-2, 0, 0))],
+    "move": [(0, (0, -4, -3)), (0.12, (0, 1, -4)), (0.2, (0, 3, -7)), (0.5, (0, 3, -6)), (1, OFF)],
+    "head": [(0, (-10, 0, 28)), (0.12, (8, 0, -8)), (0.2, (16, 0, -14)), (0.5, (16, 0, -12)), (1, (0, 0, 0))],
+    "hammer": [(0, COCKED), (0.06, (74, TILT, 0)), (0.12, (6, TILT, 0)), (0.2, (-42, TILT, 0)), (0.24, (-38, TILT, 0)), (0.28, (-42, TILT, 0)), (0.5, (-40, TILT, 0)), (0.78, (52, 8, 4)), (1, (128, 0, 8))],
+    "grip": [(0, COCK), (0.06, (19, 19, 78)), (0.12, (14, 24, 62)), (0.2, (9, 20, 47)), (0.5, (9, 20, 47)), (0.78, (16, 18, 52)), (1, (14, 15, 64))],
+    "left": [(0, (-17, 24, 58)), (0.12, (-24, 4, 46)), (0.2, (-25, -8, 44)), (0.5, (-24, -6, 42)), (1, HANGS)], **WIDE,
+}, poses=38)
+# He ran somebody down: he stops, a foot behind him, and takes the hammer up again.
+rammed = posed(0.95, {
+    "torso": [(0, (-30, 0, 0)), (0.14, (-8, 0, 6)), (0.3, (9, 0, 4)), (0.6, (4, 0, 0)), (1, (-2, 0, 0))], "move": [(0, (0, 0, -6)), (0.2, (0, -8, -5)), (0.45, (0, -8, -4)), (1, OFF)],
+    "head": [(0, (24, 0, 16)), (0.3, (-8, 0, 0)), (1, (0, 0, 0))],
+    "hammer": [(0, (210, 0, 14)), (0.3, (204, 0, 16)), (0.6, (160, 0, 34)), (0.85, (126, 0, 14)), (1, CARRIED)], "grip": [(0, (20, -10, 42)), (0.3, (22, -6, 42)), (0.6, (30, 8, 54)), (0.85, (17, 16, 70)), (1, CARRY)],
+    "left": [(0, (-15, 15, 50)), (0.3, (-24, 14, 44)), (1, HANGS)],
+    "foot_left": [(0, (-9, 9, 0)), (1, (-10, 4, 0))], "foot_right": [(0, (9, -16, 0)), (0.6, (9, -16, 0)), (0.8, (10, -9, 3)), (1, (10, -4, 0))],
+})
 # The charge. He roars, scrapes with a foot, and gets down.
 brace = posed(1.0, {
     "torso": [(0, (-4, 0, 0)), (0.3, (16, 0, 0)), (0.55, (14, 0, 0)), (0.8, (-26, 0, 0)), (1, (-32, 0, 0))], "move": [(0, OFF), (0.3, (0, -1, -1)), (0.8, (0, -3, -6)), (1, (0, -4, -7))],
     "head": [(0, (0, 0, 0)), (0.3, (26, 0, 0)), (0.5, (24, 8, 0)), (0.55, (24, -8, 0)), (0.8, (20, 0, 0)), (1, (26, 0, 10))],
-    "hammer": [(0, CARRIED), (0.4, (170, 0, 4)), (1, (210, 0, 14))], "grip": [(0, CARRY), (0.4, (19, 2, 46)), (1, (20, -10, 42))],
+    "hammer": [(0, CARRIED), (0.15, (126, 0, 14)), (0.42, (160, 0, 34)), (1, (210, 0, 14))], "grip": [(0, CARRY), (0.15, (17, 16, 70)), (0.42, (30, 8, 54)), (1, (20, -10, 42))],
     "left": [(0, HANGS), (0.3, (-30, 6, 52)), (0.55, (-30, 4, 52)), (1, (-15, 15, 50))],
     "foot_left": still((-9, 9, 0)), "foot_right": [(0, (9, -5, 0)), (0.45, (9, -5, 0)), (0.52, (9, 2, 4)), (0.62, (9, -13, 0)), (0.7, (9, 0, 4)), (0.8, (9, -13, 0)), (1, (9, -13, 0))],
 })
@@ -304,7 +314,7 @@ def dying():
     return held(b.clip(2.0, keys, moves), "hammer", ways)
 
 
-clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, brace=brace, charge=charge, dazed=dazed, hurt=hurt, die=dying())
+clips = dict(stand=stand, walk=walk, run=run, startled=startled, wind_up=wind_up, swing=swing, rammed=rammed, brace=brace, charge=charge, dazed=dazed, hurt=hurt, die=dying())
 for own in clips.values():
     own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
 
@@ -318,7 +328,7 @@ if __name__ == "__main__":
         posing.sheet.palette = list(b.PALETTE)
         views = [("stand", 0, v) for v in (0, 90, 180, 30)] + [("stand", 0, 215), ("startled", 0.3, 30)]
         views += [("walk", i / 6, 90) for i in range(6)] + [("charge", i / 6, 90) for i in range(6)]
-        views += [("wind_up", 0.95, 0), ("wind_up", 0.95, 90), ("swing", 0.12, 30), ("swing", 0.24, 0), ("brace", 0.35, 60), ("brace", 1.0, 60)]
+        views += [("wind_up", 0.95, 0), ("wind_up", 0.95, 90), ("swing", 0.1, 30), ("swing", 0.24, 0), ("brace", 0.35, 60), ("brace", 1.0, 60)]
         views += [("dazed", t, 60) for t in (0.15, 0.6, 1.2)] + [("run", 0.1, 60), ("run", 0.4, 60), ("hurt", 0.05, 60)]
         views += [("die", t, 60) for t in (0.3, 0.7, 1.05, 1.4, 1.65, 2.0)]
         posing.sheet(sys.argv[2], parts, clips, views, 4, 104)

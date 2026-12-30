@@ -16,6 +16,8 @@ const SEARCH: &str = "search";
 
 const THROW: &str = "throw";
 const MEND: &str = "mend";
+/// How somebody stops who ran somebody down, if there is more to it than after a blow.
+pub const RAMMED: &str = "rammed";
 /// The shoulder down, to ram somebody.
 const LOWER: &str = "lower";
 

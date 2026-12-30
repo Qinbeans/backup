@@ -52,6 +52,15 @@ pub(super) const FLASHES: u16 = 4;
 /// How light it always is on what glows a little.
 pub(super) const GLOW: f32 = 0.9;
 
+/// Nothing of somebody alive is shown nearer to the eye than this, in metres, but for its lower arms and what they hold:
+/// one's own gun is as long, and would seem to be in them.
+pub const CLEAR: f32 = 0.62;
+/// Whoever is further away than this does not bend that far, in metres.
+const BENDS: f32 = 3.0;
+/// How often they are moved on, and how far at most, in metres.
+const TRIES: usize = 6;
+const FURTHEST: f32 = 1.4;
+
 /// The fire of the gun in its hand.
 struct Muzzle {
     front: Front,
@@ -87,6 +96,10 @@ pub struct Creature {
     bearing: Bearing,
     /// Its last blow fell, or its last shot, so what it recovers from is that and not a hit.
     has_struck: bool,
+    /// Whether that was with all of its body.
+    has_rammed: bool,
+    /// How near the nearest of it is to the eye, in metres, if it is seen and alive.
+    near: Cell<Option<f32>>,
     /// The last thing that it did was to throw a grenade.
     has_thrown: bool,
     /// So that no two shots look the same.
@@ -172,6 +185,8 @@ impl Creature {
             before: 0,
             bearing: Bearing::new(who, 0),
             has_struck: false,
+            has_rammed: false,
+            near: Cell::new(None),
             has_thrown: false,
             shots: 0,
         })
@@ -179,7 +194,10 @@ impl Creature {
 
     pub fn follow(&mut self, did: Did) {
         match did {
-            Did::Swung | Did::Rammed | Did::Sprayed => self.has_struck = true,
+            Did::Swung | Did::Rammed | Did::Sprayed => {
+                self.has_struck = true;
+                self.has_rammed = did == Did::Rammed;
+            }
             Did::Fired | Did::Launched => {
                 self.has_struck = true;
                 self.shots += 1;
@@ -253,6 +271,7 @@ impl Creature {
 
     /// Draw nothing of it, until it is shown again as it was.
     pub fn leave(&self) {
+        self.near.set(None);
         self.nozzle_at.set(None);
         if let Some(flash) = &self.flash {
             flash.hide();
@@ -281,6 +300,10 @@ impl Creature {
         let throws = pose::throws(now, self.has_thrown, part);
         let (clip, seconds) =
             throws.unwrap_or_else(|| pose::of(shape, now, self.has_struck, part, own));
+        let clip = match clip {
+            "swing" if self.has_rammed && shape.clip(pose::RAMMED).is_ok() => pose::RAMMED,
+            _ => clip,
+        };
         // That it has them was checked when it was loaded.
         let mut moved = self.body.moved(clip, seconds);
         if self.machine.is_some() {
@@ -360,6 +383,9 @@ impl Creature {
             let gun = (&held, muzzle.front.muzzle);
             stance = self.room.keep(stance, level, gun, chest, time);
         }
+        if !now.is_dead() {
+            stance = self.clear_of(stance, eye);
+        }
         let holds = |region: Region| now.health.armour[region as usize].holds > 0;
         let is_there = |name: &str| {
             if let Some([coils, torn]) = &self.coils
@@ -398,6 +424,40 @@ impl Creature {
             let at = by + turn.turn(muzzle.front.muzzle);
             muzzle.flash.show(fires.then_some(self.shots), at, turn);
         }
+    }
+
+    /// How near the nearest of it was to the eye when it was shown last, in metres.
+    pub fn near(&self) -> Option<f32> {
+        self.near.get()
+    }
+
+    /// The same a bit further away, if one would see into it otherwise. The large ones bend over whoever is
+    /// before them, and the rules only know how far away their feet are.
+    fn clear_of(&self, mut stance: Stance, eye: Vec3) -> Stance {
+        let mut near = f32::INFINITY;
+        let away = stance.at() - eye;
+        let away = Vec3::new(away.x, 0.0, away.z);
+        if away.length() > BENDS {
+            self.near.set(None);
+            return stance;
+        }
+        // Whoever stands right in it looks at where it comes from.
+        let way = match away.length() < 0.05 {
+            true => stance.ahead() * -1.0,
+            false => away.normalized(),
+        };
+        let mut moved = 0.0;
+        for _ in 0..TRIES {
+            near = self.body.nearest(&stance, eye);
+            if near >= CLEAR || moved >= FURTHEST {
+                break;
+            }
+            let by = (CLEAR - near).max(0.02);
+            moved += by;
+            stance = stance.moved_by(way * by);
+        }
+        self.near.set(Some(near));
+        stance
     }
 
     /// How light it is there, for something that is seen from `eye`: `least` if it glows.

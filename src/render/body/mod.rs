@@ -27,6 +27,10 @@ use swinging::{Grasped, in_fist};
 
 /// Poses in a second, as in games of that time.
 pub const POSES: f32 = 12.0;
+/// How much nearer to an eye the lower arms of somebody may be than the rest, in metres.
+const ARMS: f32 = 0.2;
+/// The pieces that are what somebody holds, or are only there to hold it.
+const HOLDS: [&str; 4] = ["hammer", "grasp", "tube", "gun"];
 /// The edge of a voxel of a body, in metres.
 const COARSE: f32 = 0.03;
 /// The same for a gun in somebody's hand. A little larger than life, or one would hardly see it at
@@ -120,6 +124,22 @@ pub struct Stance {
 }
 
 impl Stance {
+    /// Where it stands.
+    pub fn at(&self) -> Vec3 {
+        self.at
+    }
+
+    /// Which way it looks.
+    pub fn ahead(&self) -> Vec3 {
+        self.facing.turn(Vec3::new(0.0, 0.0, -1.0))
+    }
+
+    /// All of it moved by so much.
+    pub fn moved_by(mut self, by: Vec3) -> Self {
+        self.at = self.at + by;
+        self
+    }
+
     pub fn with_haft(self, grasped: Grasped) -> Self {
         Self { grasped, ..self }
     }
@@ -263,6 +283,30 @@ impl Body {
             turn: own.turn.then(stance.facing),
             by: stance.facing.turn(by) + stance.at,
         }
+    }
+
+    /// How near the nearest of it is to an eye, in metres, without what is in its hands. Its lower arms may be nearer
+    /// than the rest by [`ARMS`]. Each of its pieces counts as a box.
+    pub fn nearest(&self, stance: &Stance, eye: Vec3) -> f32 {
+        let of = |part: &Part| {
+            let piece = &self.shape.pieces[part.piece];
+            let own = stance.placed[part.piece];
+            // The eye as that piece has it, in voxels.
+            let eye = stance.facing.back().turn(eye - stance.at) * (1.0 / self.voxel) + self.feet;
+            let eye = own.turn.back().turn(eye - own.by);
+            let [low, size] = [piece.at, piece.model.size()].map(|v| v.map(|n| n as f32));
+            let beside = |i: usize, at: f32| (low[i] - at).max(at - low[i] - size[i]).max(0.0);
+            let beside = Vec3::new(beside(0, eye.x), beside(1, eye.y), beside(2, eye.z));
+            let is_forearm = piece.name.starts_with("forearm");
+            beside.length() * self.voxel + if is_forearm { ARMS } else { 0.0 }
+        };
+        let counts = |part: &&Part| {
+            let name = &self.shape.pieces[part.piece].name;
+            !HOLDS.contains(&name.as_str())
+        };
+        (self.parts.iter().filter(counts))
+            .map(of)
+            .fold(f32::INFINITY, f32::min)
     }
 
     /// Where the grip of its gun is, and how that is turned.

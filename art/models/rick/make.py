@@ -299,6 +299,14 @@ def charging(body, swing, beat):
 
 CHARGE = 42
 charge = held(who.gait(1.0, CHARGE * 2, 0.40, 2, 8, 11, 34.5, -28, 4, 9, 1.6, charging, (8, 16)), "tube", [(0, TUCKED_MOVE)])
+# He ran somebody down: he stops with a foot behind him and gets up straight, or he would be all over them.
+rammed = posed(1.0, {
+    "torso": [(0, (-28, 0, -10)), (0.12, (-6, 0, 2)), (0.28, (10, 0, 6)), (0.6, (4, 0, 2)), (1, (-2, 0, 0))], "move": [(0, (0, 0, -6)), (0.16, (0, -8, -5)), (0.5, (0, -8, -4)), (1, OFF)],
+    "head": [(0, (26, 0, 14)), (0.28, (-10, 0, -4)), (1, (0, 0, 0))],
+    "tube": [(0, TUCKED), (0.4, TUCKED), (1, LOW)], "tube_move": [(0, TUCKED_MOVE), (0.4, TUCKED_MOVE), (1, LOW_MOVE)],
+    "free": [(0, (1,)), (0.6, (1,)), (1, (0,))], "left": [(0, SHOULDER), (0.3, (-22, 14, 46)), (0.6, (-14, 15, 46)), (1, (-6, 18, 46))],
+    "foot_left": [(0, (-10, 9, 0)), (1, (-11, 9, 0))], "foot_right": [(0, (10, -16, 0)), (0.6, (10, -16, 0)), (0.8, (11, -12, 3)), (1, (11, -8, 0))],
+})
 # He ran into a wall, and shakes his head.
 dazed = posed(1.8, {
     "torso": [(0, (-30, 0, -10)), (0.08, (14, 0, 6)), (0.3, (-18, 5, 0)), (0.6, (-22, -5, 0)), (1, (-4, 0, 0))],
@@ -348,7 +356,7 @@ def dying():
     return held(b.clip(seconds, keys, moves), "tube", ways)
 
 
-clips = dict(stand=stand, walk=walk, run=run, startled=startled, brace=brace, lob=lob, wind_up=wind_up, swing=swing, hurt=hurt, lower=lower, charge=charge, dazed=dazed, die=dying())
+clips = dict(stand=stand, walk=walk, run=run, startled=startled, brace=brace, lob=lob, wind_up=wind_up, swing=swing, hurt=hurt, lower=lower, charge=charge, rammed=rammed, dazed=dazed, die=dying())
 for own in clips.values():
     own["tracks"].append({"part": "grasp", "keys": [[0, [90, 0, 0]]]})
 
