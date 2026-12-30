@@ -7,12 +7,14 @@ mod hunter;
 mod leader;
 mod placing;
 mod sniper;
+mod stalker;
 mod trail;
 
 pub use leader::Lobs;
 pub use trail::Trail;
 
 use leader::Shell;
+use stalker::Bides;
 
 use super::behaviour::{Around, Blow, Stray};
 use super::{Enemy, Mood, Whom};
@@ -38,6 +40,9 @@ pub enum Role {
     /// Holds a place together with others, from behind cover, or stays with whoever leads them. They
     /// go no further than so many metres from there.
     Guard { keeps: u8 },
+    /// Follows one player out of sight, and waits for a good shot. Nobody but a player brings them down.
+    /// They get away at so many metres a second.
+    Stalker { flees: f32 },
     /// Whom guards stay with. Lets shells fly over whatever somebody hides behind.
     Leader { keeps: u8, lobs: Lobs },
 }
@@ -116,8 +121,9 @@ pub(super) struct Stalk {
     party: u8,
     bullet: Option<Bullet>,
     /// Where guards and those they guard belong.
-    post: Option<Vec3>,
+    pub(super) post: Option<Vec3>,
     shell: Option<Shell>,
+    bides: Bides,
 }
 
 /// One that has not arrived yet.
@@ -166,6 +172,7 @@ impl Stalk {
             bullet,
             post,
             shell,
+            bides,
         } = self;
         let small = [
             (*sure).into(),
@@ -197,7 +204,10 @@ impl Stalk {
         // Only the elite does that, only guards have a post, and the others count as they always did.
         let hides = hides.then_some(1);
         let all = last.into_iter().chain(small).chain(bullet);
-        all.chain(post).chain(shell).chain(hides)
+        all.chain(post)
+            .chain(shell)
+            .chain(hides)
+            .chain(bides.numbers())
     }
 
     /// Somebody else is on their mind now, who was there when they learned of them.
@@ -263,7 +273,14 @@ impl Enemy {
     pub(crate) fn at_post(mut self) -> Self {
         let role = self.kind.stalks.map(|stalks| stalks.role);
         let stays = matches!(role, Some(Role::Guard { .. } | Role::Leader { .. }));
+        let stays = stays || self.kind.keeps > 0;
         self.stalk.post = stays.then_some(self.position);
+        self
+    }
+
+    /// The same, as somebody who belongs there, wherever they are.
+    pub(crate) fn at_post_of(mut self, post: Vec3) -> Self {
+        self.stalk.post = Some(post);
         self
     }
 
@@ -284,6 +301,9 @@ impl Enemy {
         }
         match stalks.role {
             Role::Sniper => self.lie_in_wait(stalks, around, whom, &mut rng, events),
+            Role::Stalker { flees } => {
+                self.lurk(stalks, flees, around, whom, &mut rng, events);
+            }
             Role::Elite if self.keeps_hidden(stalks, around, whom, &mut rng, events) => {}
             Role::Hunter | Role::Elite => self.hunt_down(stalks, around, whom, &mut rng, events),
             Role::Guard { .. } => self.stand_guard(stalks, around, whom, &mut rng, events),
@@ -372,6 +392,12 @@ impl Enemy {
     fn aims(&self, whom: &Whom) -> u16 {
         let far = (whom.position - self.position).length() / self.kind.attack.reach;
         let part = QUICKLY + (1.0 - QUICKLY) * far.min(1.0);
+        // Whoever has aimed all their life is as quick as that right before them.
+        let part = if self.lurks() {
+            part - QUICKLY / 3.0
+        } else {
+            part
+        };
         // They have seen where the last one went.
         let again = if self.stalk.shots > 0 { 0.7 } else { 1.0 };
         (f32::from(self.kind.attack.wind_up) * part * again) as u16
@@ -392,7 +418,10 @@ impl Enemy {
         let to = whom.chest;
         let far = (to - from).length();
         let flies = far / f32::from(load.map_or(stalks.speed, |load| load.speed).max(1));
-        let first = FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0;
+        let first = match self.lurks() {
+            true => 1.0,
+            false => FIRST[usize::from(self.stalk.shots).min(FIRST.len() - 1)] as f32 / 100.0,
+        };
         let chance = self.good(far, whom) * first;
         let to = to + flat(whom.velocity) * flies;
         let is_good = (rng.below(100) as f32) < chance;
@@ -444,7 +473,8 @@ impl Enemy {
             let is_caught = (around.friends).is_in_the_way(self, whom, from, there - from);
             let mut blow = self.wound(rng);
             // Nobody is dead before they know that somebody shoots.
-            if blow.region == Region::Head && whom.is_spared {
+            let is_first = self.lurks() && self.stalk.shots <= 1;
+            if blow.region == Region::Head && (whom.is_spared || is_first) {
                 blow.region = Region::Torso;
             }
             return (!is_caught).then_some(blow);
@@ -492,6 +522,7 @@ wire!(
         Sniper,
         Hunter,
         Elite,
+        Stalker { flees },
         Guard { keeps },
         Leader { keeps, lobs },
     }

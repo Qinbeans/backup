@@ -204,6 +204,29 @@ def hunter_gear(seed):
     return b.add(0, b.scrape(b.vary(0.2, 0.15), 500, 3000, 50, 0.5), 0.8).y
 
 
+def dean_notice(seed, k=0):
+    """Three slow notes that fall, as somebody whistles to himself. The land gives them back."""
+    b = Bench(2.6, seed)
+    high = 1180 * (1, 1.06, 0.94)[k % 3]
+    notes = ((0.34, high * 0.98, high), (0.30, high * 1.19, high * 1.17), (0.62, high * 0.9, high * 0.87))
+    return b.add(0, whistle(b, notes), 0.9).hall(1.3, 0.34, 2600).y
+
+
+def dean_crack(seed):
+    """A round goes by faster than its own noise: one hard snap, and what comes back from the hills."""
+    b = Bench(1.1, seed)
+    b.add(0, b.burst(1800, 9000, 0.004), 1.0).add(0.0006, b.burst(500, 3000, 0.012), 0.6)
+    b.add(0.16, b.burst(400, 2200, 0.05, 0.01), 0.10).add(0.31, b.burst(300, 1500, 0.09, 0.02), 0.06)
+    return b.hall(0.8, 0.16, 3000).y
+
+
+def dean_gear(seed):
+    """A tin cup that swings on his pack."""
+    b = Bench(0.35, seed)
+    b.add(0, b.scrape(b.vary(0.2, 0.15), 500, 3000, 50, 0.5), 0.5)
+    return b.add(b.vary(0.05, 0.4), b.metal(1900, 5200, 0.05, 9, 0.7), 0.5).add(b.vary(0.16, 0.2), b.metal(2100, 5600, 0.035, 8, 0.7), 0.25).y
+
+
 def worker_breathe(seed, k=0):
     """He sighs, yawns, or grumbles."""
     b = Bench(2.4, seed)
@@ -240,5 +263,6 @@ COMMON = {"hit": (hit, 3, 0.90), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 
 BANDIT = COMMON | {"breathe": (bandit_breathe, 4, 0.34), "notice": (bandit_notice, 3, 0.80), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (hurt, 4, 0.60), "die": (die, 2, 0.75), "gear": (bandit_gear, 5, 0.20)}
 RAIDER = COMMON | {"breathe": (raider_breathe, 4, 0.28), "notice": (raider_notice, 3, 0.75), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (raider_hurt, 4, 0.58), "die": (die, 2, 0.72), "gear": (raider_gear, 5, 0.24)}
 HUNTER = COMMON | {"breathe": (hunter_breathe, 3, 0.16), "notice": (hunter_notice, 3, 0.45), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.60), "hurt": (raider_hurt, 4, 0.56), "die": (die, 2, 0.70), "gear": (hunter_gear, 4, 0.12)}
+DEAN = HUNTER | {"notice": (dean_notice, 3, 0.60), "gear": (dean_gear, 4, 0.20), "crack": (dean_crack, 3, 0.95)}
 WORKER = {"breathe": (worker_breathe, 6, 0.32), "notice": (worker_notice, 3, 0.70), "wind_up": (wind_up, 2, 0.75), "swing": (swing, 3, 0.55), "hurt": (hurt, 4, 0.60), "clank": (clank, 3, 0.60), "flesh": (flesh, 3, 0.50), "die": (die, 2, 0.75)}
 STEPS = {"worker": (worker_step, 4, 0.40)}

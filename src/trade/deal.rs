@@ -1,12 +1,13 @@
 use backup_sim::character::{Character, Stat};
-use backup_sim::stash::{Id, asked, paid};
+use backup_sim::stash::{Id, Size, Stash, asked, paid};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{Moved, Why, moved};
+use crate::content::placeholders::STASH_SIZE;
 use crate::content::traders::{self, Trader};
 use crate::content::{placeholders, recipes};
-use crate::online::things::{At, Thing, stash, things};
+use crate::online::things::{At, Thing, of_stash, stash, things};
 use crate::storage::stash::Locker;
 
 /// Something that is done at home.
@@ -34,11 +35,28 @@ pub enum Deal {
     },
     /// The free kit.
     Help,
+    /// New things that go right onto a gun, for what the player was told that each costs: all of them
+    /// or none. How the gun is then is in the things after it.
+    Build {
+        buys: Vec<Bought>,
+    },
     /// Move things, fit them, and load and unload them.
     Arrange,
     /// The same, and get rid of some.
     ThrowAway,
 }
+
+/// Something that is bought together with others.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bought {
+    pub trader: String,
+    pub kind: String,
+    pub price: u32,
+}
+
+/// No gun takes as many as this at once.
+pub const MOST_BOUGHT: usize = 32;
 
 /// It is asked for that this is done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,14 +76,49 @@ fn named(trader: &str) -> Result<&'static Trader, Why> {
     all.find(|one| one.id == trader).ok_or(Why::NotForSale)
 }
 
-/// What a trader asks for a new thing with what it comes with, if they sell it.
-fn price_of(kind: &str, trader: &Trader, locker: &Locker) -> Result<u32, Why> {
+/// What a trader asks for a new thing with what it comes with, if it can be bought from them now.
+/// Whatever else decides that belongs in here, and nowhere else.
+pub fn price_of(kind: &str, trader: &Trader, locker: &Locker) -> Result<u32, Why> {
     if !trader.sells.contains(&kind) {
         return Err(Why::NotForSale);
     }
     let with = placeholders::comes_with(kind).map_err(|_| Why::NotForSale)?;
     let value = locker.catalogue.value_new(kind, with.into_values());
     Ok(asked(value, trader.asks))
+}
+
+/// Where it can be bought now for the least, if anywhere.
+pub fn cheapest(kind: &str, locker: &Locker) -> Option<Bought> {
+    let all = traders::all().iter();
+    let all = all.filter_map(|trader| Some((price_of(kind, trader, locker).ok()?, trader)));
+    let (price, trader) = all.min_by_key(|(price, _)| *price)?;
+    Some(Bought {
+        trader: trader.id.into(),
+        kind: kind.into(),
+        price,
+    })
+}
+
+/// Pay for all of these. Returns them as they are when they are new, or nothing is paid.
+fn pay(locker: &mut Locker, buys: &[Bought]) -> Result<Vec<Thing>, Why> {
+    if buys.is_empty() || buys.len() > MOST_BOUGHT {
+        return Err(Why::Impossible);
+    }
+    // They need no room at home, as they go right onto a gun.
+    let mut new = Stash::new(Size::new(STASH_SIZE.wide, u8::MAX));
+    let mut money = locker.money;
+    for bought in buys {
+        let trader = named(&bought.trader)?;
+        if price_of(&bought.kind, trader, locker)? != bought.price {
+            return Err(Why::Price);
+        }
+        let with = placeholders::comes_with(&bought.kind).map_err(|_| Why::NotForSale)?;
+        let with: Vec<_> = with.iter().map(|(at, kind)| (at.as_str(), *kind)).collect();
+        let catalogue = &locker.catalogue;
+        new.buy(&mut money, &bought.kind, &with, trader.asks, catalogue)?;
+    }
+    locker.money = money;
+    Ok(of_stash(&new, &locker.catalogue, |_| true))
 }
 
 /// Buy a thing from a trader for this price, or nothing at all.
@@ -110,8 +163,15 @@ impl Deal {
     }
 
     /// Everything about it but where things lie then.
-    fn carry_out(&self, locker: &mut Locker, character: &mut Character) -> Result<(), Why> {
-        match self {
+    /// Returns what is new and has no place yet.
+    fn carry_out(&self, locker: &mut Locker, character: &mut Character) -> Result<Vec<Thing>, Why> {
+        let done = match self {
+            Self::Build { buys } => {
+                if !recipes::has_gunbench(&locker.made) {
+                    return Err(Why::Unmade);
+                }
+                return pay(locker, buys);
+            }
             Self::Buy {
                 trader,
                 kind,
@@ -142,7 +202,8 @@ impl Deal {
                 _ => Err(Why::NoHelp),
             },
             Self::Arrange | Self::ThrowAway => Ok(()),
-        }
+        };
+        done.map(|()| Vec::new())
     }
 
     /// Do it with what somebody has, and have things lie like this `after` it. If it is refused,
@@ -153,8 +214,10 @@ impl Deal {
         locker: &mut Locker,
         character: &mut Character,
     ) -> Result<(), Why> {
-        self.carry_out(locker, character)?;
-        let is_fine = match moved(&things(locker, |_| true), after) {
+        let new = self.carry_out(locker, character)?;
+        let mut had = things(locker, |_| true);
+        had.extend(new);
+        let is_fine = match moved(&had, after) {
             Moved::Same => true,
             Moved::Fewer => *self == Self::ThrowAway,
             Moved::More => false,

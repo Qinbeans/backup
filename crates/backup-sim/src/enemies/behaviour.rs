@@ -60,6 +60,8 @@ const CHOICES: u64 = 0x0046_4f45;
 const FOLLOWS: f32 = 0.15;
 /// How fast it falls, in metres a second.
 const FALLS: f32 = 8.0;
+/// Whoever keeps to a place walks about this far from it, as a part of how far they go for somebody.
+const STROLLS: f32 = 0.4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mood {
@@ -88,6 +90,13 @@ pub enum Mood {
     Lobbing,
     /// About to call others to somebody whom it sees.
     Calling,
+    /// Its drill is in the ground.
+    Quaking,
+    /// It lifts a foot, and stamps all around.
+    Rearing,
+    Stamping,
+    /// Its gun is empty, and it puts in another magazine.
+    Loading,
     /// About to throw a grenade.
     Throwing,
     /// About to fire a launcher.
@@ -136,6 +145,9 @@ pub(crate) struct Blow {
 /// So many blocks one gets down from a rock at once, if there is no other way.
 const DROPS: i32 = 7;
 
+/// How far on there may be ground again behind a gap that it steps over, in metres.
+const GAPS: [f32; 7] = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35];
+
 /// Whether somebody who goes from one place to another would fall there, and stands before that.
 pub(super) fn is_over_an_edge(body: Body, level: &Level, from: Vec3, to: Vec3) -> bool {
     body.ground(level, to).is_none() && body.ground(level, from).is_some()
@@ -146,6 +158,11 @@ impl Enemy {
         self.mood = mood;
         self.since = 0;
         self.fired = 0;
+    }
+
+    /// Whether nobody is shot at before there is another magazine in its gun.
+    fn is_empty(&self) -> bool {
+        self.kind.attack.reload > 0 && self.left == 0
     }
 
     /// Let one step pass. `events` has what the players did in it, and gets what the enemy
@@ -203,7 +220,7 @@ impl Enemy {
             self.sees(around, whom),
             !whom.is_dead
                 // Whoever is hit knows of it, however quiet the shot was.
-                && (whom.is_player() && (self.is_flood || self.kind.tracks)
+                && (whom.is_player() && (self.is_flood || self.kind.tracks && self.is_at_home(whom.position))
                     || self.flinching > 0
                     || self.hears(whom, events)),
         );
@@ -214,7 +231,7 @@ impl Enemy {
         let mut rng = self.chances(around);
         match self.mood {
             Mood::Standing | Mood::Roaming if sees || hears => {
-                self.goal = whom.position;
+                self.goal = self.within_reach_of_home(whom.position);
                 events.push(did(Did::Noticed));
                 self.become_(Mood::Startled);
             }
@@ -243,14 +260,22 @@ impl Enemy {
             }
             Mood::Hunting => {
                 if self.knows > 0 && self.is_elsewhere(whom) {
-                    self.goal = whom.position;
+                    self.goal = self.within_reach_of_home(whom.position);
                 }
                 let away = (whom.position - self.position).length();
                 let is_near = sees && away <= self.kind.attack.reach;
-                // With a friend in the way it comes closer first.
-                if is_near && !self.is_blocked(around, whom) {
+                if self.stamps(around, whom) {
+                    events.push(did(Did::Reared));
+                    self.become_(Mood::Rearing);
+                } else if sees && self.quakes(around, whom) || self.sends_current(around) {
+                    events.push(did(Did::Braced));
+                    self.become_(Mood::Bracing);
+                } else if is_near && !self.is_blocked(around, whom) {
+                    // With a friend in the way it comes closer first.
                     self.turn_to(whom.position);
-                    if self.is_facing(whom.position) {
+                    if self.is_empty() {
+                        self.become_(Mood::Loading);
+                    } else if self.is_facing(whom.position) {
                         events.push(did(Did::WoundUp));
                         self.become_(Mood::WindingUp);
                     }
@@ -283,7 +308,7 @@ impl Enemy {
                     } = self.kind.attack;
                     if self.since >= wind_up + u16::from(self.fired) * between {
                         events.push(did(Did::Fired));
-                        // It takes no longer for that, and never runs out.
+                        // Most take no longer for that, and they never run out.
                         if self.left == 0 {
                             self.left = self.kind.attack.holds;
                         }
@@ -292,12 +317,14 @@ impl Enemy {
                         let tracer = tracer.map(|load| load.round);
                         self.fired += 1;
                         self.since_shot = 0;
-                        if self.fired >= shots {
+                        if self.is_empty() {
+                            self.become_(Mood::Loading);
+                        } else if self.fired >= shots {
                             self.become_(Mood::Recovering);
                         }
                         return self.shoot(around, whom, tracer, &mut rng, events);
                     }
-                } else if self.since >= self.kind.attack.wind_up {
+                } else if self.since >= self.tired(self.kind.attack.wind_up) {
                     events.push(did(Did::Swung));
                     self.become_(Mood::Recovering);
                     let away = (whom.position - self.position).length();
@@ -334,6 +361,20 @@ impl Enemy {
                     return blow;
                 }
             }
+            Mood::Bracing | Mood::Quaking if self.kind.attack.current.is_some() => {
+                if let Some(current) = self.kind.attack.current {
+                    self.send_current(&current, around, events);
+                }
+            }
+            Mood::Bracing | Mood::Quaking if self.kind.attack.quake.is_some() => {
+                if let Some(quake) = self.kind.attack.quake {
+                    self.quake(&quake, around, whom, events);
+                }
+            }
+            Mood::Rearing | Mood::Stamping => match self.kind.attack.stamp {
+                Some(stamp) => self.quake(&stamp, around, whom, events),
+                None => self.become_(Mood::Hunting),
+            },
             Mood::Bracing | Mood::Charging | Mood::Dazed => {
                 let Some(charge) = self.kind.attack.charge else {
                     self.become_(Mood::Hunting);
@@ -357,9 +398,15 @@ impl Enemy {
                 // Off balance it is only for a moment.
                 let recover = match self.reeled == self.since {
                     true => REELS,
-                    false => self.kind.attack.recover,
+                    false => self.tired(self.kind.attack.recover),
                 };
                 if self.since >= recover {
+                    self.become_(Mood::Hunting);
+                }
+            }
+            Mood::Loading => {
+                if self.since >= self.kind.attack.reload {
+                    self.left = self.kind.attack.holds;
                     self.become_(Mood::Hunting);
                 }
             }
@@ -368,6 +415,7 @@ impl Enemy {
             Mood::Searching
             | Mood::Stalking
             | Mood::Lobbing
+            | Mood::Quaking
             | Mood::Throwing
             | Mood::Levelling
             | Mood::Ducking
@@ -402,7 +450,7 @@ impl Enemy {
         }
         let to = whom.chest - self.muzzle();
         let friends = &around.friends;
-        let met = friends.first(self.muzzle(), to.normalized(), to.length());
+        let met = friends.first(self, self.muzzle(), to.normalized(), to.length());
         met.is_some_and(|(who, ..)| !whom.is_number(who) && !friends.is_against(self, who))
     }
 
@@ -565,7 +613,7 @@ impl Enemy {
 
     /// Turn towards a place, as far as it can in one step.
     pub(super) fn turn_to(&mut self, at: Vec3) {
-        self.turn_by(at, self.kind.turns);
+        self.turn_by(at, self.turns());
     }
 
     /// The same, but by so much at most.
@@ -579,9 +627,30 @@ impl Enemy {
         self.facing = self.facing.turned(turn.clamp(-most, most));
     }
 
+    /// The place that it does not leave, if it has one.
+    fn home(&self) -> Option<Vec3> {
+        self.stalk.post.filter(|_| self.kind.keeps > 0)
+    }
+
+    /// Whether somebody there is near enough to its own place to go for.
+    fn is_at_home(&self, at: Vec3) -> bool {
+        let keeps = f32::from(self.kind.keeps);
+        self.home().is_none_or(|home| (at - home).length() <= keeps)
+    }
+
+    /// Where to go for somebody who is there: to them, or back if that is too far from its own place.
+    fn within_reach_of_home(&self, at: Vec3) -> Vec3 {
+        let home = self.home().filter(|_| !self.is_at_home(at));
+        home.unwrap_or(at)
+    }
+
     /// Where to look next: anywhere, but it comes closer to the player with time.
     fn searches(&self, around: &Around, whom: &Whom, rng: &mut Rng) -> Vec3 {
         let paths = &*around.paths;
+        if let Some(home) = self.home() {
+            let near = f32::from(self.kind.keeps) * STROLLS;
+            return paths.anywhere_near(home, near, rng).unwrap_or(home);
+        }
         if around.level.arrivals.around.is_none() && self.steps > ENOUGH {
             return whom.position;
         }
@@ -647,7 +716,8 @@ impl Enemy {
         }
         let speed = speed * LIMPS[self.health.broken(Limb::LEGS)];
         let step = way.normalized() * (speed * STEP).min(way.length());
-        let stride = self.kind.strides[usize::from(self.mood != Mood::Roaming)];
+        let walks = self.mood == Mood::Roaming || self.mood == Mood::Stalking && self.lurks();
+        let stride = self.kind.strides[usize::from(!walks)];
         self.walk(around, step, stride, events);
         false
     }
@@ -669,7 +739,8 @@ impl Enemy {
                 && around.paths.stands(before, BLOCK_SIZE * 2.0).is_none()
         };
         let there = ways.find(|to| !is_over_an_edge(body, around.level, before, *to) || drops(*to));
-        self.position = there.unwrap_or(before);
+        let over = self.over_a_gap(around.level, step);
+        self.position = over.or(there).unwrap_or(before);
         self.position = (body.ground(around.level, self.position)).unwrap_or(self.position);
         self.lifted -= self.position.y - before.y;
         let gone = self.position - before;
@@ -687,6 +758,21 @@ impl Enemy {
             });
             self.hobble(events);
         }
+    }
+
+    /// Where it gets over a gap that is narrower than a foot, if a step ends above one. Down a rough slope there
+    /// are many, and whoever went around each could come back to the same one for ever.
+    fn over_a_gap(&self, level: &Level, step: Vec3) -> Option<Vec3> {
+        let (at, body) = (self.position, self.kind.body);
+        if !is_over_an_edge(body, level, at, at + step) {
+            return None;
+        }
+        let along = step.normalized();
+        let beyond = GAPS.into_iter().map(|far| at + along * far);
+        let is_free = |to: &Vec3| !body.is_stuck(level, *to);
+        beyond
+            .take_while(is_free)
+            .find_map(|to| body.ground(level, to))
     }
 
     /// Take in what a step does to it with both legs broken.
@@ -739,6 +825,10 @@ wire!(
         Stalking,
         Lobbing,
         Calling,
+        Quaking,
+        Rearing,
+        Stamping,
+        Loading,
         Throwing,
         Levelling,
         Ducking,

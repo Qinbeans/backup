@@ -15,18 +15,33 @@ const RED: [u8; 3] = [132, 40, 40];
 const SHAFT_MAGAZINES: &[&str] = &[
     "placeholder:shaft_magazine",
     "placeholder:shaft_magazine_armour_piercing",
+    "placeholder:shaft_magazine_heavy",
+    "placeholder:shaft_magazine_sniper",
+    "placeholder:shaft_magazine_hardened",
     "placeholder:threadcutter_magazine",
     "placeholder:threadcutter_magazine_armour_piercing",
+    "placeholder:threadcutter_magazine_heavy",
+    "placeholder:threadcutter_magazine_sniper",
+    "placeholder:threadcutter_magazine_hardened",
 ];
 const THREADCUTTER_MAGAZINES: &[&str] = &[
     "placeholder:threadcutter_magazine",
     "placeholder:threadcutter_magazine_armour_piercing",
+    "placeholder:threadcutter_magazine_heavy",
+    "placeholder:threadcutter_magazine_sniper",
+    "placeholder:threadcutter_magazine_hardened",
     "placeholder:shaft_magazine",
     "placeholder:shaft_magazine_armour_piercing",
+    "placeholder:shaft_magazine_heavy",
+    "placeholder:shaft_magazine_sniper",
+    "placeholder:shaft_magazine_hardened",
 ];
 const THUNDERSTORM_MAGAZINES: &[&str] = &[
     "placeholder:thunderstorm_magazine",
     "placeholder:thunderstorm_magazine_armour_piercing",
+    "placeholder:thunderstorm_magazine_heavy",
+    "placeholder:thunderstorm_magazine_sniper",
+    "placeholder:thunderstorm_magazine_hardened",
 ];
 
 const fn magazine(

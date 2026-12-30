@@ -53,6 +53,8 @@ fn bandit() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
+        keeps: 0,
         wits: Wits::default(),
         attack: Attack {
             reach: 1.2,
@@ -67,9 +69,13 @@ fn bandit() -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

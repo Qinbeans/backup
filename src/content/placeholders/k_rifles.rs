@@ -27,6 +27,9 @@ const K74_MAGAZINES: &[&str] = &[
 const K9_MAGAZINES: &[&str] = &[
     "placeholder:k9_magazine",
     "placeholder:k9_magazine_armour_piercing",
+    "placeholder:k9_magazine_heavy",
+    "placeholder:k9_magazine_sniper",
+    "placeholder:k9_magazine_hardened",
 ];
 
 const fn magazine(

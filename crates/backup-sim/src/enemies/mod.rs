@@ -4,6 +4,7 @@ mod arriving;
 mod behaviour;
 mod calling;
 mod charge;
+mod current;
 mod fleeing;
 mod foes;
 mod friends;
@@ -13,6 +14,7 @@ mod kind;
 mod launchers;
 mod night;
 mod players;
+mod quake;
 mod senses;
 mod spray;
 mod stalking;
@@ -23,15 +25,17 @@ pub use behaviour::Mood;
 pub(crate) use calling::Call;
 pub use calling::Calls;
 pub use charge::Charge;
+pub use current::{Current, is_live};
 pub use fleeing::Flees;
 pub(crate) use foes::Whom;
 pub use foes::{Faction, Foe};
 pub(crate) use friends::Friends;
 pub use grenades::{Throws, Wits};
-pub use hit_boxes::{Guard, HitBox, HitBoxes};
+pub use hit_boxes::{Guard, HitBox, HitBoxes, Serves};
 pub use kind::{Attack, Kind, Load, PATTERN};
 pub use launchers::Launches;
 pub(crate) use night::Night;
+pub use quake::Quake;
 pub use spray::Spray;
 pub use stalking::{Lobs, Role, Stalks, Trail};
 
@@ -87,8 +91,10 @@ pub struct Enemy {
     pub since_shot: u16,
     /// The rounds in its gun. Whoever hunts counts them there.
     left: u8,
-    /// Steps until it can charge or call again.
+    /// Steps until it can charge, call or drill again.
     rests: u16,
+    /// How much its tank still takes.
+    air: u16,
     /// Steps since a blow made it stagger.
     reeled: u16,
     /// Whom it is after, for how many steps, and who else has hit it since the last one.
@@ -129,6 +135,7 @@ impl Enemy {
             since_shot: u16::MAX,
             left: kind.attack.holds,
             rests: 0,
+            air: kind.air,
             reeled: u16::MAX,
             foe: Foe::default(),
             held: u16::MAX,
@@ -265,7 +272,8 @@ impl Enemy {
         if self.is_dead() {
             return None;
         }
-        self.kind.boxes.first(feet, facing, from, direction)
+        let covered = self.is_covered();
+        (self.kind.boxes).first_of(feet, facing, from, direction, covered)
     }
 
     /// Let it be seen to feel something, for whoever knows of that before it is told.
@@ -364,6 +372,7 @@ impl Enemy {
             flinching: self.flinching,
             fired: self.fired,
             since_shot: self.since_shot,
+            air: self.air,
             foe: self.foe,
             left: 0,
             stalk: Stalk::default(),
@@ -401,6 +410,7 @@ impl Enemy {
             since_shot,
             left,
             rests,
+            air,
             reeled,
             foe,
             held,
@@ -430,8 +440,9 @@ impl Enemy {
             .chain(wary.numbers())
             .chain(levels.numbers())
             .chain((self.kind.attack.holds > 0).then_some(u32::from(*left)))
+            .chain((self.kind.air > 0).then_some(u32::from(*air)))
             .chain((*before > 0 && !is_flood).then_some(u32::from(*before)))
     }
 }
 
-wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, reeled, foe, held, struck_by, players, velocity } but { left, wary, levels, stalk });
+wire!(struct Enemy { kind, number, before, is_flood, position, lifted, facing, steps, health, injuries, mood, since, goal, next, knows, flinching, fired, since_shot, rests, air, reeled, foe, held, struck_by, players, velocity } but { left, wary, levels, stalk });

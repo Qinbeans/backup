@@ -404,6 +404,11 @@ impl Hands {
         };
     }
 
+    /// Something throws the eye off the sights. It has to find them again.
+    pub(crate) fn is_shaken(&mut self) {
+        self.aimed = 0;
+    }
+
     /// How near the eye is to its sights, from 0, at the hip, to 1.
     pub fn aimed(&self) -> f32 {
         let steps = self.weapon(self.out).map_or(1, |w| w.aim_steps.max(1));

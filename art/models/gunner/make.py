@@ -277,8 +277,13 @@ hurt = posed(0.14, {
 })
 
 
-def dying():
-    """He sinks to his knees, and the box pulls him over on his back."""
+FALLS = [(0, (*AIMS, 13, 8, 44)), (0.25, (-30, 0, 14, 20, 16, 26)), (0.45, (-2, 0, 24, 27, 14, 8)), (1, (0, 0, 28, 30, 12, 6))]
+CORNERS = [np.array((x, y, z), float) for x in (-4, 4) for y in (-3, 50) for z in (-4.6, 4.6)]
+
+
+def dying(body=None, falls=FALLS, corners=CORNERS):
+    """He sinks to his knees, and the box pulls him over on his back. `falls`: how the gun is turned and where its
+    grip is, from hand to floor. `corners` are those of the gun."""
     keys = {
         "torso": [(0, (6, 0, 0)), (0.25, (-16, 0, 0)), (0.45, (-6, 0, 0)), (0.6, (18, 0, 0)), (0.8, (66, 0, -4)), (0.86, (62, 0, -4)), (1, (66, 0, -5))],
         "head": [(0, (14, 0, 0)), (0.25, (-22, 0, 0)), (0.45, (12, 0, 0)), (0.8, (10, 0, 0)), (1, (-26, 0, 24))],
@@ -291,12 +296,10 @@ def dying():
     }
     moves = {"torso": [(0, (0, 0, -1)), (0.25, (0, 0, -16)), (0.45, (0, 0, -19)), (0.6, (0, -2, -19)), (0.8, (0, -8, -24)), (1, (0, -8, -24))]}
     seconds, n = 2.0, 24
-    moves["torso"] = posing.on_floor(parts[:-2], b.clip(seconds, keys, moves), "torso")
+    moves["torso"] = posing.on_floor(body or parts[:-2], b.clip(seconds, keys, moves), "torso")
     line = lambda keys, at: np.array([np.interp(at, [k[0] for k in keys], [k[1][i] for k in keys]) for i in range(3)])
     # The gun slips out of his hands, and lies on the floor beside him.
-    falls = [(0, (*AIMS, 13, 8, 44)), (0.25, (-30, 0, 14, 20, 16, 26)), (0.45, (-2, 0, 24, 27, 14, 8)), (1, (0, 0, 28, 30, 12, 6))]
     turns, ways = [], []
-    corners = [np.array((x, y, z), float) for x in (-4, 4) for y in (-3, 50) for z in (-4.6, 4.6)]
     for i in range(n + 1):
         at = i / n
         body = posing.Body((0, 0, HIP), line(keys["torso"], at), line(moves["torso"], at))

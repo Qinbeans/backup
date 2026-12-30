@@ -60,6 +60,7 @@ unless you put things on other keys:
 | Control and F | fold the stock of the gun in your hands, or open it. Folded, it kicks much more and is quicker to raise. In the stash and the backpack, right click the gun |
 | C | switch the torch or the laser on the gun on and off, if it has one. Their beams are seen in dust and fog. Enemies see you from further off while it is on |
 | F | search a body, and stop searching |
+| F, on a thing | in the stash and what you carry: show its details at the side, and hide them again. They change with what you point at, and a click on them shows it large. On a gun: open its window, and close it again |
 | 1, 2 | take out the weapons you wear |
 | 3 | a grenade: hold the key, and let go to throw it. Held only shortly, it is tossed a few metres. With the pin out, the left mouse button lets the lever go, so that it lies there for less time, and the right one puts the pin back |
 | 4 | the next kind of grenade that you carry |
@@ -74,6 +75,7 @@ unless you put things on other keys:
 | A and D, F, G | about your character, on the computer: the next part, your figure large, and its gear off and on |
 | F, or a right click | on what a trader offers: its details, beside what you wear in its place or have on your gun |
 | Right click | on a thing: a list of what can be done with it, such as reading its details, with a diagram for guns, rounds and armour, and for parts which guns they fit, looking at it closely, using a medkit, loading or unloading a magazine, or throwing it away |
+| Click | twice on a gun: its window. There, on a part or on a +: what goes to that place. "Take it off" below the list does that, and so does dragging the part out |
 | Drag, right drag, wheel | while looking at something closely, or on your own figure: turn it, move it, and get closer |
 | Escape | menu |
 
@@ -124,6 +126,10 @@ uses up materials that are found on bodies, such as scrap, nuts and bolts and we
 the one before, and needs more points in Intelligence. The page shows what is still missing. What
 is in the stash, the backpack and the pockets counts. Choose an upgrade twice to make it.
 
+**The gunbench**, also in the **Workshop**, is closed until you have built it at the workbench. There you put a gun together: click a part or a +, and then
+what you want there. You see the numbers and the price at once, and nothing is bought or changed until you click **Build**. It uses the parts that lie loose
+in your stash first and buys the rest. **Save this gun** keeps it under a name, to build it again with one click.
+
 **The range**, also in the **Workshop**, is closed until you have built it at the workbench. There you try out the guns
 you own, alone and also without a connection. It works on a copy: nothing there is used up, lost, learned or saved, and rounds are free. Boards stand from 10
 to 300 metres away, and targets shaped like people wear armour of every level. Some of them move, and none shoots back.
@@ -135,7 +141,7 @@ The corner says what each hit did, and how many shots and how long it took until
 | Tab | open your guns and parts, and close them. A gun is put in your hands there, and right click changes its parts. Nothing is for sale |
 | Escape | menu: **Rounds** is which kind is in your gun, **Compare guns** is how each did, and **Leave** goes back to the Workshop |
 
-`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
+`cargo run -- --help` lists the options, such as `--screen stash`, `--screen workbench`, `--screen gunbench` or `--screen range` to start at a screen (`--screen title` leaves out the splash), `--map forest` to say where, `--start X,Z,YAW,PITCH`
 to stand somewhere at once, `--aim` to look at the sights, `--act 20:fire,40:left*60` to let it play by itself for a picture, where every
 frame is one step and the last number is how many steps a key is held, `--stash new` to start
 with what a new player has, without touching what is saved, `--windowed`, and `--wobble 0 --swim 0` if the picture makes you ill. Settings are kept in

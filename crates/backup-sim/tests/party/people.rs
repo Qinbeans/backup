@@ -50,6 +50,8 @@ pub fn gunner() -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
+        keeps: 0,
         wits: Wits::default(),
         attack: Attack {
             reach: 20.0,
@@ -64,9 +66,13 @@ pub fn gunner() -> Kind {
             noise: 36,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

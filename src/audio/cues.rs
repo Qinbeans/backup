@@ -31,6 +31,10 @@ const SNEAKS: f32 = 0.3;
 const GUN_FAR: f32 = 18.0;
 const PORTAL_FAR: f32 = 26.0;
 const BEYOND: f32 = 0.09;
+/// What a stalker lets one hear of them: the whistle when they have seen somebody comes from this far off, in metres,
+/// and the crack of a round that is faster than sound from right beside one, on the side that they shot from.
+const WHISTLES: f32 = 22.0;
+const CRACKS: f32 = 6.0;
 /// Up to how far off a shot through a silencer is heard as well as an open one is, and from where
 /// on not at all, in metres.
 const SLAPS: [f32; 2] = [60.0, 130.0];
@@ -42,6 +46,8 @@ const HANDS: f32 = 0.35;
 const SPINS_UP: u16 = STEP_RATE as u16;
 /// Steps from one roar of a flame to the next. They overlap as the hums do.
 const ROARS: u16 = 36;
+/// The same for a tank that leaks.
+const LEAKS: u64 = 60;
 /// How loud the grunts of somebody with broken legs are, from one foot to the other, and what is
 /// left of that for whoever sneaks.
 const GRUNTS: [f32; 2] = [1.0, 0.65];
@@ -244,6 +250,13 @@ pub fn slaps(seems: f32) -> f32 {
     ((none - far) / (none - from)).clamp(0.0, 1.0)
 }
 
+/// What is heard while an enemy puts another magazine into its gun, and after which part of the time.
+const RELOADS: [(&str, f32); 3] = [
+    ("magazine_out", 0.12),
+    ("magazine_in", 0.7),
+    ("slide_forward", 0.9),
+];
+
 /// What enemies and the portal sound like.
 fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cue> {
     let mut cues = Vec::new();
@@ -272,9 +285,24 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                 if matches!(did, Did::Stepped { .. }) && enemy.is_some_and(Enemy::grunts) {
                     add(Source::Enemy(who), "grunt", mouth(who));
                 }
+                let lurks = enemy.is_some_and(Enemy::lurks);
+                let ears = now.players[me].eye();
+                if lurks && did == Did::Fired {
+                    let at = carried(ears, at, CRACKS);
+                    add(Source::Enemy(who), "crack", Some(at));
+                }
+                if lurks && did == Did::Noticed {
+                    let at = carried(ears, at, WHISTLES);
+                    add(Source::Enemy(who), "notice", Some(at));
+                    continue;
+                }
                 let (source, name) = match did {
                     Did::Noticed => (Source::Enemy(who), "notice"),
                     Did::Stepped { surface } => (Source::EnemySteps(who), walk(surface, runs)),
+                    // With a gun of the pack nothing spins up, and the bolt is the warning.
+                    Did::WoundUp if enemy.is_some_and(|e| e.kind().attack.reload > 0) => {
+                        (Source::EnemyGun(who), "slide_back")
+                    }
                     Did::WoundUp => {
                         let shoots = enemy.is_some_and(|e| e.kind().attack.hits.is_some());
                         // Whoever hunts only aims for long.
@@ -303,6 +331,10 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
                     Did::Died => (Source::Enemy(who), "die"),
                     // Something in it fills up, and then it beeps.
                     Did::Signalled => (Source::Enemy(who), "wind_up"),
+                    Did::Quaked => (Source::Enemy(who), "quake"),
+                    Did::Reared => (Source::Enemy(who), "rear"),
+                    Did::Stamped => (Source::Enemy(who), "stamp"),
+                    Did::Leaked => (Source::Enemy(who), "leak"),
                     // It shouts, so that everybody around knows.
                     Did::Called | Did::Scared | Did::Pinned => (Source::Enemy(who), "notice"),
                     Did::Threw => (Source::Enemy(who), "swing"),
@@ -391,6 +423,17 @@ fn others(me: u8, before: &Snapshot, now: &Snapshot, events: &[Event]) -> Vec<Cu
         };
         if enemy.mood == Mood::Spraying && enemy.since % ROARS == 0 {
             add(Source::Enemy(who), "roar", mouth(who));
+        }
+        if enemy.mood == Mood::Loading {
+            let whole = enemy.kind().attack.reload;
+            for (name, at) in RELOADS {
+                if enemy.since == (f32::from(whole) * at) as u16 {
+                    add(Source::EnemyGun(who), name, mouth(who));
+                }
+            }
+        }
+        if enemy.leaks() && (now.step + u64::from(who) * 13) % LEAKS == 0 {
+            add(Source::Enemy(who), "leaking", mouth(who));
         }
         if enemy.heaves() {
             if enemy.injuries.heaving.begins() {
@@ -542,6 +585,7 @@ fn struck(by: By, how: Harm) -> (Source, &'static str) {
         Harm::Shot | Harm::Walking => "flesh",
         Harm::Fire => "burn",
         Harm::Blast => "blast",
+        Harm::Quake => "shaken",
         Harm::Splinter => "flesh",
     };
     (source, name)
@@ -642,6 +686,7 @@ impl Heard {
                 | Event::PortalOpened
                 | Event::FloodComes
                 | Event::WaveComes { .. }
+                | Event::BossComes { .. }
                 | Event::PortalCloses
                 | Event::PortalClosed
                 | Event::Treated

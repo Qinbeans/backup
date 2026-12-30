@@ -210,7 +210,16 @@ mod tests {
             let variant = kind.contains("magazine_");
             // This one can only be found.
             let is_found = kind == "placeholder:9x39_hardened";
-            let is_sold = !variant && !is_found;
+            // These two are sold with what their guns fire.
+            let is_filled = [
+                "jukebox_magazine_8_6_blk_subsonic",
+                "jukebox_magazine_8_6_blk_copper",
+                "xrc_magazine_8_6_blk_subsonic",
+                "xrc_magazine_8_6_blk_copper",
+                "xrc_magazine_7_62",
+            ]
+            .contains(&kind.trim_start_matches("placeholder:"));
+            let is_sold = is_filled || !variant && !is_found;
             assert_eq!(foreman.sells.contains(&kind), is_sold, "{kind}");
             assert!(foreman.takes.contains(kind), "{kind}");
         }

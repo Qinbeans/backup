@@ -2,33 +2,29 @@
   "_": "A boss. See bandit_a.json, ugv_saw.json and welder.json for the rest. What he shoots with is a part of his model, at the point nozzle, and sounds like fire in his own sounds.",
   "id": "gunner_b",
   "name": "Gunner",
-  "experience": 400,
+  "experience": 800,
   "model": "gunner/gunner.rig.json",
   "sounds": "gunner/sounds",
   "voxel": 0.0402,
   "inventory": [
-    {"item": "core:level_iv_plate", "loot": 80},
-    {"item": "core:level_iii_plus_plate", "loot": 60},
-    {"item": "core:rucksack", "loot": 50},
+    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:level_iii_plus_plate", "loot": 100},
+    {"item": "core:rucksack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:medkit", "loot": 60},
-    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [20, 40]},
-    {"item": "core:300_blk_copper", "loot": 70, "count": [15, 30]},
-    {"item": "core:6_8_spicy_hybrid", "loot": 35, "count": [6, 14]},
-    {"item": "core:mk7", "loot": 5},
-    {"item": "core:saba_drum_magazine_slug", "loot": 8},
-    {"item": "core:mk7_drum_magazine", "loot": 8},
-    {"item": "core:9mm_armour_piercing", "loot": 80, "count": [20, 40]},
-    {"item": "core:eyeotek_holo", "loot": 25},
-    {"item": "core:silentco_hider", "loot": 20}
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:mk7", "loot": 100},
+    {"item": "core:mk7_drum_magazine", "loot": 100},
+    {"item": "core:6_8_spicy_hybrid", "loot": 100, "count": [14, 14]},
+    {"item": "core:5_56_armour_piercing", "loot": 100, "count": [40, 40]},
+    {"item": "core:eyeotek_holo", "loot": 100}
   ],
   "health": {
-    "head": 240,
-    "torso": 760,
-    "left_arm": 230,
-    "right_arm": 230,
-    "left_leg": 265,
-    "right_leg": 265
+    "head": 480,
+    "torso": 1520,
+    "left_arm": 460,
+    "right_arm": 460,
+    "left_leg": 530,
+    "right_leg": 530
   },
   "limbs": {
     "head": ["head", "helmet"],
@@ -62,12 +58,12 @@
     "tracks": true
   },
   "attack": {
-    "reach": 14,
+    "reach": 30,
     "wind_up_ms": 1400,
     "recover_ms": 2600,
-    "damage": 13,
+    "damage": 15,
     "penetration": 24,
-    "hits": 34,
+    "hits": 48,
     "shots": 18,
     "between_ms": 85
   }

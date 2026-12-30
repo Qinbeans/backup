@@ -12,7 +12,7 @@ use backup_sim::utils::rng::Rng;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
 
-use super::{Flames, SHINES, WHITE};
+use super::{Flames, Of, SHINES, WHITE};
 use crate::render::level::{Lights, to_color};
 use crate::render::shaders::WorldShader;
 use crate::render::view::vector;
@@ -461,7 +461,7 @@ impl Flames {
         self.add(|lick| {
             (lick.from, lick.ahead, lick.way) = (at, Vec3::new(0.0, 1.0, 0.0), 0.12);
             (lick.speed, lick.size, lick.lasts) = (0.2, 0.8, 0.5);
-            (lick.is_smoke, lick.is_pale) = (true, true);
+            lick.of = Of::Pale;
         });
     }
 }

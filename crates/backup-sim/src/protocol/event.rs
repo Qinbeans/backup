@@ -140,6 +140,11 @@ pub enum Event {
     WaveComes {
         number: u8,
     },
+    /// A boss has come, or has come again.
+    BossComes {
+        who: u8,
+        again: bool,
+    },
     /// The way out has opened.
     PortalOpened,
     /// It is about to close.
@@ -234,6 +239,13 @@ pub enum Did {
     /// It is about to call others to a player whom it sees, and it has.
     Signalled,
     Called,
+    /// It rams its drill into the ground, and the shock begins.
+    Quaked,
+    /// It lifts a foot, and stamps.
+    Reared,
+    Stamped,
+    /// The tank on its back broke.
+    Leaked,
     /// It pulls the pin of a grenade, the warning, and throws it.
     Pinned,
     Threw,
@@ -256,6 +268,8 @@ pub enum Harm {
     Splinter,
     /// By its own steps, on two broken legs.
     Walking,
+    /// By a shock that ran along the ground.
+    Quake,
 }
 
 /// Why a weapon does not fire or is not reloaded.
@@ -308,14 +322,14 @@ pub enum Pace {
     Runs,
 }
 
-wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed, surface }, Rolled { what, at, speed, surface }, Exploded { by, what, at }, Traced { round, from, to } });
+wire!(enum Event { Footstep { surface, pace }, Jumped, Landed { surface, speed }, Bumped { speed }, Fired { weapon, kick, last, noise, muffled }, Struck { hit }, Ejected, Swung, Knocked { hit }, DryFired, Handled { stage }, Checked { magazine }, Counted { magazine }, ChamberSeen { round, spent }, ModeChanged { mode }, Refused { why }, Enemy { who, at, did }, Lobbed { who, from, to, flies }, Burst { who, at }, Wounded { who, at, wound, weak, how }, Crossfire { who, by, at, wound }, SightSet { setting }, Ranged { metres }, Hurt { by, from, how, wound }, Hobbled { wound }, Fell { wound }, Treated, WaveComes { number }, BossComes { who, again }, PortalOpened, PortalCloses, PortalClosed, FloodComes, Escaped, Pinned { kind }, Unpinned { kind }, Cooks { kind }, Thrown { kind, is_far }, GrenadeChosen { kind, left }, Beneath { is_under }, Bounced { what, at, speed, surface }, Rolled { what, at, speed, surface }, Exploded { by, what, at }, Traced { round, from, to } });
 wire!(
     enum By {
         Enemy(who),
         Player(who),
     }
 );
-wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Pinned, Threw, Levelled, Launched, Scared });
+wire!(enum Did { Noticed, Stepped { surface }, WoundUp, Swung, Fired, Sprayed, Braced, Charged, Crashed, Died, Signalled, Called, Quaked, Reared, Stamped, Leaked, Pinned, Threw, Levelled, Launched, Scared });
 wire!(
     enum Harm {
         Blow,
@@ -324,6 +338,7 @@ wire!(
         Blast,
         Splinter,
         Walking,
+        Quake,
     }
 );
 wire!(

@@ -1,6 +1,7 @@
 {
   "_": "See factory.json for what everything means. quiet_s: before the first wave there is nobody but those who hunt. roamers: they are there from the beginning, all over the moor, and between the waves too. together: so many of them keep together. again_s: somebody else comes so long after one has died. Deer count for no wave. kills: a wave is over once the player has killed so many, whoever that was. Until then somebody new comes every_s, with so many alive at once at most. count is how many there are of whom before the first ones come again. ways_out: how many open at once, ways_apart_m: how far from each other at least.",
   "id": "moor",
+  "boss": {"who": "core:dean", "comes": [0, 5, 10]},
   "quiet_s": 90,
   "roamers": {
     "groups": [
@@ -60,7 +61,7 @@
     },
     {
       "groups": [
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_ram"], "count": 4},
@@ -103,12 +104,12 @@
     },
     {
       "groups": [
-        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 5},
         {"of": ["core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_saw", "core:ugv_mast", "core:ugv_ram"], "count": 7},
         {"of": ["core:worker_a", "core:worker_a", "core:worker_b"], "count": 7},
         {"of": ["core:welder"], "count": 1},
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_owl", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close", "core:raider_f"], "count": 5}
       ],
       "together": 10, "every_s": 4, "kills": 25, "most": 14

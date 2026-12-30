@@ -7,7 +7,7 @@ use backup_sim::utils::rng::Rng;
 use super::*;
 use crate::content::placeholders::{self, Loads};
 use crate::content::traders;
-use crate::online::things::{At, stash, things};
+use crate::online::things::{At, Thing, stash, things};
 use crate::storage::stash::Locker;
 
 const BANDAGE: &str = "placeholder:bandage";
@@ -89,7 +89,12 @@ fn a_bag_is_sold_empty_and_moves_with_what_is_in_it() {
     let deal = Deal::of_moving(&before, &after);
     assert_eq!(deal, Deal::Arrange);
     deal.settle(&after, &mut there, &mut character).unwrap();
-    assert_eq!(things(&there, |_| true), after);
+    // What is worn comes first there. The order says nothing, and nobody goes by it.
+    let sorted = |mut things: Vec<Thing>| {
+        things.sort();
+        things
+    };
+    assert_eq!(sorted(things(&there, |_| true)), sorted(after.clone()));
 
     let takes = traders::all().iter().find(|t| t.takes.contains(BAG));
     let takes = takes.unwrap();

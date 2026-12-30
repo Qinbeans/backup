@@ -1,0 +1,38 @@
+{
+  "extends": "core:elite_raider",
+  "_": "One of those who come with the Breaker. See raw_tank_guard_mk4.json.",
+  "id": "breaker_guard_saba",
+  "name": "Breaker's guard",
+  "experience": 300,
+  "tint": [1.0, 0.8, 0.7],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 100},
+    {"item": "core:assault_carrier", "part": "assault_carrier", "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"}, "loot": 100},
+    {"item": "core:rucksack", "part": "rucksack", "loot": 100},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
+  ],
+  "equipped": {
+    "item": "core:saba",
+    "fitted": {"rail": "core:hind_leg_rail", "sight": "core:maelstrom_hughie", "barrel": "core:saba_pipe", "muzzle": "core:saba_brake", "handguard": "core:saba_rail_guard", "stock": "core:strikefarce_stock", "grip": "core:hoagie_grip_saba"},
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 100},
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [8, 8]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
+  "moves": {"hunts": 3.4},
+  "attack": {
+    "reach": 20,
+    "wind_up_ms": 900,
+    "recover_ms": 660,
+    "damage": 56,
+    "hits": 78,
+    "shots": 2,
+    "between_ms": 480
+  },
+  "hunts": {"as": "guard", "notices_ms": 1700, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+}

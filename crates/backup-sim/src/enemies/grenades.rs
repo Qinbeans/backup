@@ -178,10 +178,17 @@ impl Enemy {
         if !self.kind.wits.evades || (around.dangers.is_empty() && !self.wary.runs) {
             return false;
         }
-        // Whoever has pulled a pin throws that one first.
+        // Whoever has pulled a pin throws that one first, and nobody stops in the middle of a charge.
         if matches!(
             self.mood,
-            Mood::Throwing | Mood::Levelling | Mood::Recovering
+            Mood::Throwing
+                | Mood::Levelling
+                | Mood::Recovering
+                | Mood::Charging
+                | Mood::Dazed
+                | Mood::Quaking
+                | Mood::Rearing
+                | Mood::Stamping
         ) {
             return false;
         }

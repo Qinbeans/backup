@@ -1,0 +1,14 @@
+{
+  "_": "See extra_shelf.json for what everything means. gunbench: opens the gunbench in the Workshop.",
+  "id": "gunbench",
+  "name": "Gunbench",
+  "says": "A vice, a lamp, and a drawer for every small part.",
+  "place": 5,
+  "level": 4,
+  "needs": [
+    {"item": "core:scrap", "count": 6},
+    {"item": "core:nuts_and_bolts", "count": 4},
+    {"item": "core:wrench", "count": 1}
+  ],
+  "gives": "gunbench"
+}

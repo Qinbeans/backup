@@ -22,7 +22,8 @@ class Bearing:
     walk: how high the hips are, how much that changes, how far they go to a side, tip and turn, how high a foot is
     lifted, and how far each is from the middle. run: the same.
     looks: where the head goes while standing, by the part of the time: up, to a side, and how much of that
-    the shoulders do. seconds: how long that takes."""
+    the shoulders do. seconds: how long that takes.
+    far: how many metres two steps of a run are, the part of them that a foot is down, and how far ahead it comes down."""
     lean: tuple
     wide: tuple
     soft: float
@@ -31,6 +32,7 @@ class Bearing:
     run: tuple
     looks: tuple
     seconds: float
+    far: tuple = (1.70, 0.36, 9.0)
 
 
 # Loose: he leans on one hip, rolls his shoulders, and looks wherever he likes.
@@ -110,7 +112,7 @@ class People:
             return self.walker.gait(metres / VOXEL, carries, ahead, lift, hip, bob, lean, sway, roll, twist, apart, rest, strikes, leaves, late)
         _, walks, runs = self.how.lean
         return (gait(self.how.walk, walks, swings[0], 1.10, 0.60, 11.5, 18, 38, 0),
-                gait(self.how.run, runs, swings[1], 1.70, 0.36, 9.0, 6, 48, 0.13))
+                gait(self.how.run, runs, swings[1], *self.how.far, 6, 48, 0.13))
 
 
 def unarmed(b, die):
@@ -221,7 +223,7 @@ def armed(b, bearing, arms, seen_from, die):
     he = People(b, bearing)
     # Muzzle down and across him, both hands on it. The butt stays at his shoulder.
     low = (2.0, 8.0, 38.0, -28.0, 34.0)
-    if bearing is CALM:
+    if bearing.looks is CALM.looks:
         low = (1.5, 8.0, 36.5, -20.0, 44.0)
     gaits = []
     for own, swing in zip(he.gaits((lambda _: {}, lambda _: {})), (1.2, 4)):

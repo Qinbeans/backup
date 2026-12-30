@@ -119,6 +119,7 @@ fn write(view: &Snapshot, before: Option<&Snapshot>, to: &mut Writer) {
         wave,
         wave_since,
         kills_left,
+        returns,
         portals,
         flying,
         live,
@@ -127,6 +128,7 @@ fn write(view: &Snapshot, before: Option<&Snapshot>, to: &mut Writer) {
     put(wave, before.map(|before| &before.wave), to);
     put(wave_since, before.map(|before| &before.wave_since), to);
     put(kills_left, before.map(|before| &before.kills_left), to);
+    put(returns, before.map(|before| &before.returns), to);
     put(portals, before.map(|before| &before.portals), to);
     write_places(enemies, before.map(|before| &before.enemies), to);
     write_places(flying, before.map(|before| &before.flying), to);
@@ -143,6 +145,7 @@ fn read(step: u64, before: Option<&Snapshot>, from: &mut Reader) -> Option<Snaps
         wave: take(before.map(|before| &before.wave), from)?,
         wave_since: take(before.map(|before| &before.wave_since), from)?,
         kills_left: take(before.map(|before| &before.kills_left), from)?,
+        returns: take(before.map(|before| &before.returns), from)?,
         portals: take(before.map(|before| &before.portals), from)?,
         enemies: read_places(before.map(|before| &before.enemies), from)?,
         flying: read_places(before.map(|before| &before.flying), from)?,

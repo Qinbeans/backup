@@ -65,6 +65,7 @@ fn place(screen: Screen) -> Place {
         Screen::Workshop
         | Screen::RangeLoading
         | Screen::Workbench
+        | Screen::Gunbench
         | Screen::Wip(_)
         | Screen::Apart(_) => (5.2, 4.6, 10.4, 68.0, -12.0),
     };

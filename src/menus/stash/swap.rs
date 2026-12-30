@@ -37,6 +37,8 @@ struct Stage {
 pub struct Swap {
     /// What the player did, which is only carried out once the time is over.
     deed: Deed,
+    /// What is begun right after that.
+    pub then: Option<Deed>,
     pub changes: Vec<Change>,
     /// One after the other, once it is known how long they take.
     stages: Vec<Stage>,
@@ -73,6 +75,7 @@ impl Swap {
         changes.sort_by_key(|change| change.back_in.is_some());
         (!changes.is_empty()).then_some(Self {
             deed,
+            then: None,
             changes,
             stages: Vec::new(),
             heard: 0,

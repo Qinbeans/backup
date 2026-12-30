@@ -249,7 +249,7 @@ impl Enemy {
     }
 
     /// Follow footprints, if there are any here that lead on.
-    fn finds_prints(&mut self, around: &Around) -> bool {
+    pub(super) fn finds_prints(&mut self, around: &Around) -> bool {
         // Only those of players are looked for, and the newest ones are followed, whose ever they are.
         if !self.foe.is_player() {
             return false;

@@ -31,6 +31,7 @@ fn line(who: &str, how: Harm, gun: Option<&Gun>, metres: f32) -> String {
         (Harm::Fire, _) => " with fire".into(),
         (Harm::Blast, _) => " with a shell".into(),
         (Harm::Blow, _) => " with a blow".into(),
+        (Harm::Quake, _) => " with a shock".into(),
         _ => String::new(),
     };
     let far = match how {
@@ -72,7 +73,7 @@ mod tests {
             let id = path.file_stem().unwrap().to_str().unwrap().to_owned();
             let Ok(npc) = Npc::load(&id) else { continue };
             many += 1;
-            for how in [Harm::Shot, Harm::Blow, Harm::Fire, Harm::Blast] {
+            for how in [Harm::Shot, Harm::Blow, Harm::Fire, Harm::Blast, Harm::Quake] {
                 let line = enemy(&npc, how, 340.0);
                 assert!(line.len() <= LETTERS, "{line}");
                 assert!(!line.contains(['_', ':']), "{line}");

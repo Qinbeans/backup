@@ -58,6 +58,8 @@ fn kind(role: Role) -> Kind {
         startled: 40,
         flees: None,
         calls: None,
+        air: 0,
+        keeps: 0,
         wits: Wits::default(),
         stalks: Some(Stalks {
             role,
@@ -81,9 +83,13 @@ fn kind(role: Role) -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

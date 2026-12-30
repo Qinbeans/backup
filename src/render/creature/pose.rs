@@ -34,9 +34,19 @@ pub fn check(shape: &Shape, npc: &Npc) -> Result<()> {
         true => &["brace", "lob"],
         false => &[],
     };
+    let quakes: &[&str] = match npc.quakes() {
+        true => &["brace", "quake"],
+        false => &[],
+    };
+    let clips = CLIPS.iter().chain(attack).chain(charge).chain(lobs);
+    let stamps: &[&str] = match npc.stamps() {
+        true => &["rear", "stamp"],
+        false => &[],
+    };
+    let loads: &[&str] = if npc.reloads() { &["reload"] } else { &[] };
     let throws: &[&str] = if npc.throws() { &[THROW] } else { &[] };
-    let clips = CLIPS.iter().chain(attack).chain(charge);
-    let clips = clips.chain(lobs).chain(throws);
+    let clips = clips.chain(quakes).chain(stamps);
+    let clips = clips.chain(loads).chain(throws);
     clips
         .into_iter()
         .try_for_each(|name| shape.clip(name).map(drop))
@@ -106,6 +116,10 @@ pub fn of(
         Mood::Ducking if shape.clip("duck").is_ok() => ("duck", since),
         Mood::Ducking => ("hurt", 0.0),
         Mood::Lobbing => ("lob", since),
+        Mood::Quaking => ("quake", since),
+        Mood::Loading => ("reload", since),
+        Mood::Rearing => ("rear", since),
+        Mood::Stamping => ("stamp", since),
         Mood::Charging => ("charge", walked),
         Mood::Dazed => ("dazed", since),
         Mood::Recovering if has_struck && shoots => ("shoot", since_shot),
@@ -190,8 +204,9 @@ mod tests {
                         assert!(least < 0.05, "{} {clip} {i}: {least}", npc.id);
                     }
                 }
-                // Whoever gallops is in the air in between.
-                let least = if npc.is_game() && clip == "run" { 5 } else { 8 };
+                // Whoever gallops, or runs in long bounds, is in the air in between.
+                let bounds = clip == "run" && (npc.is_game() || stride > 1.0);
+                let least = if bounds { 5 } else { 8 };
                 assert!(stood >= least, "{} {clip} stands {stood} times", npc.id);
             }
         }

@@ -2,6 +2,11 @@
   "_": "See factory.json and moor.json for what everything means. Nobody here shoots from afar: there are no snipers and nobody who roams. Where a mast on wheels comes, bandits come with it, so that it has somebody to call.",
   "id": "quarry",
   "quiet_s": 30,
+  "boss": {
+    "who": "core:raw_tank",
+    "with": {"of": ["core:raw_tank_guard_mk4", "core:raw_tank_guard_giselle", "core:raw_tank_guard_saba", "core:raw_tank_guard_mk7"], "count": 4},
+    "comes": [5, 10]
+  },
   "waves": [
     {
       "groups": [
@@ -47,7 +52,7 @@
     },
     {
       "groups": [
-        {"of": ["core:breaker_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
         {"of": ["core:ugv_mast"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 3},
@@ -86,7 +91,7 @@
     },
     {
       "groups": [
-        {"of": ["core:gunner_b"], "count": 1},
+        {"of": ["core:elite_raider_mk4", "core:elite_raider_giselle", "core:elite_raider_saba", "core:elite_raider_hyna", "core:elite_raider_mk7"], "count": 1},
         {"of": ["core:raider_a", "core:raider_b", "core:raider_c", "core:raider_d", "core:raider_e", "core:raider_quiet", "core:raider_close"], "count": 3},
         {"of": ["core:ugv_mast"], "count": 1},
         {"of": ["core:bandit_a", "core:bandit_b", "core:bandit_c", "core:bandit_d", "core:bandit_e"], "count": 4},

@@ -1,5 +1,6 @@
 //! A raid: a level, who is in it, and time passing one step after another.
 
+mod bosses;
 mod changing;
 mod elites;
 mod launching;
@@ -30,6 +31,7 @@ use crate::time::Time;
 use crate::utils::angle::Turn;
 use crate::utils::rng::Rng;
 use crate::utils::vec3::Vec3;
+pub use bosses::{Boss, MOST_GUARDS, Place, Returns};
 pub use elites::Elites;
 pub use past::MOST_LATE;
 pub use portal::{
@@ -64,6 +66,8 @@ pub struct Raid {
     roamers: Roamers,
     /// Those after these come by the time.
     elites: Elites,
+    /// Those after these come with some of the waves.
+    boss: Boss,
     /// Steps before the first wave.
     quiet: u32,
     /// How many have had each number so far.
@@ -95,6 +99,7 @@ impl Raid {
                 wave: 0,
                 wave_since: 0,
                 kills_left: None,
+                returns: None,
                 portals: [None; MOST_PORTALS],
                 flying: [None; FLYING],
                 live: [None; MOST_LIVE],
@@ -105,6 +110,7 @@ impl Raid {
             ways_out: WaysOut::default(),
             roamers: Roamers::default(),
             elites: Elites::default(),
+            boss: Boss::default(),
             quiet: 0,
             came: [0; MOST_ENEMIES],
             past: None,
@@ -240,7 +246,15 @@ impl Raid {
         self
     }
 
-    /// The same for every enemy who is there already.
+    /// What the moves of the enemies who are there already run on is broken. To try things out with.
+    pub fn with_broken_tanks(mut self) -> Self {
+        for one in self.state.enemies.iter_mut().flatten() {
+            one.break_tank();
+        }
+        self
+    }
+
+    /// Every enemy who is there already has only so much left of a limb, or as much as there is of it.
     pub fn with_hurt_enemies(mut self, limb: Limb, left: u16) -> Self {
         for enemy in self.state.enemies.iter_mut().flatten() {
             let whole = enemy.kind().health.left(limb);
@@ -405,6 +419,7 @@ impl Raid {
         }
         self.renew_roamers();
         self.send_elites();
+        self.send_boss(events);
         // They all open and close at the same time.
         let mut left = None;
         for portal in self.state.portals.iter_mut().flatten() {
@@ -477,7 +492,9 @@ impl Raid {
         // Also of the waves before it, if somebody is left of them.
         let done = |enemy: &Enemy| enemy.is_dead() && enemy.since >= portal::OPENS;
         // Whoever hunts is not of any wave, and neither is who comes by the time.
-        let is_other = |number: usize| self.roamers.has(number) || self.elites.has(number);
+        let is_other = |number: usize| {
+            self.roamers.has(number) || self.elites.has(number) || self.boss.keeps_to_itself(number)
+        };
         let enemies = self.state.enemies.iter().enumerate();
         let enemies = enemies.filter(|(number, _)| !is_other(*number));
         let mut enemies = enemies.filter_map(|(_, one)| one.as_ref());

@@ -46,6 +46,8 @@ fn fighter(faction: Option<Faction>) -> Kind {
         flees: None,
         stalks: None,
         calls: None,
+        air: 0,
+        keeps: 0,
         wits: Wits::default(),
         attack: Attack {
             reach: 12.0,
@@ -60,9 +62,13 @@ fn fighter(faction: Option<Faction>) -> Kind {
             noise: 36,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

@@ -48,6 +48,8 @@ fn deer() -> Kind {
         }),
         stalks: None,
         calls: None,
+        air: 0,
+        keeps: 0,
         wits: Wits::default(),
         attack: Attack {
             reach: 1.0,
@@ -62,9 +64,13 @@ fn deer() -> Kind {
             noise: 0,
             is_muffled: false,
             holds: 0,
+            reload: 0,
             pattern: [None; backup_sim::enemies::PATTERN],
             spray: None,
             charge: None,
+            quake: None,
+            stamp: None,
+            current: None,
         },
     }
 }

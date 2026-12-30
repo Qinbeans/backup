@@ -1,28 +1,30 @@
 {
-  "_": "A boss. See breaker_b.json: this one is less tall, so that there is no room in the Factory that he does not get into.",
+  "_": "A boss. See breaker_b.json: he is as strong, but less tall, so that there is no room in the Factory that he does not get into.",
   "id": "breaker_a",
   "name": "Breaker",
-  "experience": 250,
+  "experience": 700,
   "model": "breaker/breaker.rig.json",
   "sounds": "breaker/sounds",
   "voxel": 0.0285,
   "inventory": [
-    {"item": "core:level_iii_plate", "loot": 70},
-    {"item": "core:hiking_pack", "loot": 40},
+    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:expedition_pack", "loot": 100},
     {"item": "core:medkit", "loot": 100},
-    {"item": "core:slug", "loot": 80, "count": [5, 12]},
-    {"item": "core:00_buck", "loot": 100, "count": [8, 16]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [16, 16]},
+    {"item": "core:00_buck", "loot": 100, "count": [20, 20]},
+    {"item": "core:titanic_brake", "loot": 100},
+    {"item": "core:shurfire_hush", "loot": 100},
     {"item": "core:scrap", "loot": 100},
-    {"item": "core:wiring", "loot": 80},
-    {"item": "core:red_dot", "loot": 25}
+    {"item": "core:scrap", "loot": 100}
   ],
   "health": {
-    "head": 260,
-    "torso": 620,
-    "left_arm": 180,
-    "right_arm": 180,
-    "left_leg": 230,
-    "right_leg": 230
+    "head": 640,
+    "torso": 1600,
+    "left_arm": 460,
+    "right_arm": 460,
+    "left_leg": 580,
+    "right_leg": 580
   },
   "limbs": {
     "head": ["head"],
@@ -42,7 +44,7 @@
     "half_width": 0.45,
     "height": 2.45,
     "roams": 1.0,
-    "hunts": 1.9,
+    "hunts": 2.1,
     "turns_per_second": 130,
     "strides": [0.741, 0.941]
   },
@@ -57,7 +59,7 @@
     "reach": 1.9,
     "wind_up_ms": 950,
     "recover_ms": 950,
-    "damage": 40,
+    "damage": 48,
     "limbs": {
       "torso": 3,
       "arms": 1,
@@ -66,15 +68,15 @@
     "penetration": 34,
     "charges": {
       "from": 5,
-      "to": 12,
-      "speed": 5.8,
+      "to": 22,
+      "speed": 6.4,
       "stride": 1.254,
       "wind_up_ms": 1000,
-      "lasts_ms": 2600,
+      "lasts_ms": 3800,
       "turns_per_second": 9,
-      "damage": 48,
+      "damage": 60,
       "dazed_ms": 2400,
-      "every_ms": 7000
+      "every_ms": 5000
     }
   }
 }

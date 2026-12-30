@@ -9,7 +9,7 @@ use std::thread;
 use anyhow::{Context, Result};
 use backup_recording::{Begin, Recorded};
 use backup_sim::character::Stats;
-use backup_sim::enemies::Mood;
+use backup_sim::enemies::{Mood, is_live};
 use backup_sim::explosives::{self, Burst, Explosive, Splinters};
 use backup_sim::health::{Armour, Health, Limb, Wound};
 use backup_sim::injuries::Sway;
@@ -17,7 +17,7 @@ use backup_sim::level::collision::Body;
 use backup_sim::level::rooms::test_room;
 use backup_sim::level::{BLOCK_SIZE, Block, Hit, Level};
 use backup_sim::player::{BODY, KINDS, Loadout, Magazine, Player, WALK_SPEED};
-use backup_sim::protocol::{By, Command, Commands, Did, Event, Harm, Snapshot, Told};
+use backup_sim::protocol::{By, Command, Commands, Did, Event, Harm, Kick, Snapshot, Told};
 use backup_sim::raid::Raid;
 use backup_sim::time::Time;
 use backup_sim::utils::angle::Turn;
@@ -85,6 +85,10 @@ pub const NAME: &str = "raid";
 
 /// How much of the usual field of view is left while aiming.
 const CLOSER: f32 = 0.72;
+/// So far around whoever plays one sees current jump out of a floor, in metres.
+const SPARKS: f32 = 6.0;
+/// So many places are looked at for one of them, as most floors are not live.
+const TRIES: usize = 8;
 
 /// Degrees that the view tilts when leaning over all the way.
 const ROLL: f32 = 10.0;
@@ -102,6 +106,8 @@ pub struct Start {
 
 /// Metres that the eye goes down in a hard landing.
 const DIPS: f32 = 0.12;
+/// How far a shock in the ground throws the view up and to a side, in the steps of a turn: 3.5 degrees.
+const JOLT: i32 = 640;
 /// How far any part of somebody is from their middle, in metres.
 const CREATURE: f32 = 1.5;
 /// How far a chest that heaves lifts the eye, in metres.
@@ -650,6 +656,15 @@ pub fn begin(stage: &Stage, prepared: Prepared, added: Added) -> Scene {
     }
     scene.add(&in_glass);
     scene
+}
+
+/// The floor under or a little over a place. Shots get through a grating, so it is looked for block by block.
+fn floor_near(level: &Level, at: Vec3) -> Option<Vec3> {
+    let highest = (at.y / BLOCK_SIZE).round() * BLOCK_SIZE + 1.0;
+    let is_solid = |y: f32| level.block_at(Vec3::new(at.x, y, at.z)).is_solid();
+    let mut floors = (0..6_u8).map(|n| highest - f32::from(n) * BLOCK_SIZE);
+    let y = floors.find(|y| is_solid(y - 0.1) && !is_solid(y + 0.1))?;
+    Some(Vec3::new(at.x, y, at.z))
 }
 
 /// The floor at a place that is the nearest to `near` in height.
@@ -1660,8 +1675,7 @@ impl Playing {
                     weak,
                     how,
                 } => {
-                    let is_machine = self.is_machine(who);
-                    self.splash(at, &wound, (weak, is_machine), how);
+                    self.splash((Some(who), at), &wound, weak, how);
                     let how = tracing::field::debug(how);
                     tracing::debug!(event = events::ENEMY_WOUNDED, who, how, wound = ?wound, weak);
                     if wound.killed {
@@ -1687,6 +1701,17 @@ impl Playing {
                         By::Enemy(who) => (Some(who), None),
                         By::Player(who) => (None, Some(who)),
                     };
+                    if how == Harm::Quake {
+                        let right = if self.raid.state().step % 2 == 0 {
+                            1
+                        } else {
+                            -1
+                        };
+                        self.recoil.add(Kick {
+                            up: JOLT,
+                            right: right * JOLT,
+                        });
+                    }
                     let how = tracing::field::debug(how);
                     tracing::debug!(event = events::PLAYER_HURT, who, player, how, wound = ?wound);
                     self.feel(&wound);
@@ -1709,6 +1734,14 @@ impl Playing {
                 }
                 Event::WaveComes { number } => {
                     tracing::info!(event = events::WAVE_CAME, number);
+                }
+                Event::BossComes { who, again } => {
+                    if let Some(cast) = &self.cast {
+                        let npc = cast.npc(usize::from(who));
+                        let has = if again { "is back" } else { "is here" };
+                        self.effects.say(format!("{} {has}", npc.name));
+                        tracing::info!(event = events::BOSS_CAME, who = npc.id, again);
+                    }
                 }
                 Event::PortalCloses | Event::Traced { .. } => {}
                 Event::PortalClosed => tracing::info!(event = events::PORTAL_CLOSED),
@@ -1800,14 +1833,20 @@ impl Playing {
         cast.is_some_and(|cast| cast.npc(who.into()).is_machine())
     }
 
-    /// Somebody was hit there, maybe at a weak point, or a machine.
-    fn splash(&mut self, at: Vec3, wound: &Wound, (weak, is_machine): (bool, bool), how: Harm) {
+    /// An enemy with this number was hit there, maybe at a weak point, or a player.
+    fn splash(&mut self, (who, at): (Option<u8>, Vec3), wound: &Wound, weak: bool, how: Harm) {
+        let is_machine = who.is_some_and(|who| self.is_machine(who));
+        let enemy = who.and_then(|who| self.raid.state().enemies[usize::from(who)].as_ref());
+        let has_air = enemy.is_some_and(|enemy| enemy.kind().air > 0);
         let eye = self.player().eye();
         // Only a bullet strikes sparks from armour.
-        let stopped = if how == Harm::Blow { 0 } else { wound.stopped };
+        let is_blunt = matches!(how, Harm::Blow | Harm::Quake);
+        let stopped = if is_blunt { 0 } else { wound.stopped };
         let seen = Wound { stopped, ..*wound };
         self.splashes.add(at, eye, &seen, &self.lights, is_machine);
-        if weak {
+        if weak && has_air {
+            self.flames.puffs(at, 10);
+        } else if weak {
             self.flames.burst(at, if wound.killed { 60 } else { 14 });
         }
     }
@@ -1833,8 +1872,7 @@ impl Playing {
                 weak,
                 how,
             } => {
-                let is_machine = self.is_machine(who);
-                self.splash(at, &wound, (weak, is_machine), how);
+                self.splash((Some(who), at), &wound, weak, how);
             }
             Event::Hurt {
                 by,
@@ -1844,7 +1882,7 @@ impl Playing {
             } => {
                 let chest = member.player.eye() - Vec3::new(0.0, CHEST, 0.0);
                 let at = chest + (from - chest).normalized() * 0.2;
-                self.splash(at, &wound, (false, false), how);
+                self.splash((None, at), &wound, false, how);
                 let how = tracing::field::debug(how);
                 let by = tracing::field::debug(by);
                 tracing::debug!(event = events::FRIEND_HURT, who, by, how, wound = ?wound);
@@ -1955,6 +1993,64 @@ impl Playing {
             let Some(enemy) = enemy.as_ref().filter(|enemy| !enemy.is_dead()) else {
                 continue;
             };
+            let attack = enemy.kind().attack;
+            match (creature.leaks(enemy), attack.current) {
+                (Some(at), None) => self.flames.vent(at, enemy.middle(), delta),
+                // What is left in his coils.
+                (Some(at), Some(_)) => {
+                    (0..self.flames.clouds(delta * 0.1)).for_each(|_| self.flames.spark(at))
+                }
+                _ => {}
+            }
+            if let Some(current) = attack.current {
+                // As a warning there are few of them, and then all that is live around the one who plays spits.
+                let much = match enemy.mood {
+                    Mood::Bracing => 0.8,
+                    Mood::Quaking => 5.0,
+                    _ => 0.0,
+                };
+                let near = now.players[self.me].position;
+                let level = self.raid.level();
+                for _ in 0..self.flames.clouds(delta * much) {
+                    let mut tries = (0..TRIES).map(|_| {
+                        let mut off = || self.flames.aside() * SPARKS;
+                        floor_near(level, near + Vec3::new(off(), 0.0, off()))
+                    });
+                    let is_met = |at: &Vec3| {
+                        (*at - enemy.position).length() <= current.reach && is_live(level, *at)
+                    };
+                    if let Some(at) = tries.by_ref().flatten().find(is_met) {
+                        self.flames.spark(at);
+                    }
+                }
+            }
+            let runs = match enemy.mood {
+                Mood::Quaking => attack.quake,
+                Mood::Stamping => attack.stamp,
+                _ => None,
+            };
+            if let Some(quake) = runs {
+                let front = (f32::from(enemy.since) + self.clock.part()) * STEP * quake.speed;
+                let is_there = front <= quake.reach + 1.0;
+                let many = if is_there {
+                    self.flames.clouds(delta)
+                } else {
+                    0
+                };
+                for _ in 0..many {
+                    let level = self.raid.level();
+                    let far = (front + self.flames.aside() * 0.5).clamp(0.8, quake.reach);
+                    let ahead = enemy.ahead();
+                    let side = Vec3::new(-ahead.z, 0.0, ahead.x);
+                    let wide = quake.wide.acos() * self.flames.aside();
+                    let way = ahead * wide.cos() + side * wide.sin();
+                    let over = enemy.position + Vec3::new(0.0, 0.7, 0.0);
+                    if level.is_open(over, over + way * far) {
+                        let ground = level.first_hit(over + way * far, Vec3::new(0.0, -1.0, 0.0));
+                        self.flames.dust(ground.at);
+                    }
+                }
+            }
             let Some(spray) = enemy.kind().attack.spray else {
                 continue;
             };

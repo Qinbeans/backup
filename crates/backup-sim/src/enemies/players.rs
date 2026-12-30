@@ -64,6 +64,9 @@ impl Enemy {
             let next = nearest(seen, self.position);
             return next.or(nearest(others, self.position)).map(Another::New);
         }
+        if self.lurks() && self.stalk.is_fresh(KEEPS) {
+            return self.finds_loner(around);
+        }
         let is_time = (around.step + u64::from(self.number)) % LOOKS == 0;
         let is_told = self.is_flood || self.kind.tracks;
         let is_free = match self.kind.stalks {

@@ -1,0 +1,53 @@
+{
+  "_": "A boss, only in the Quarry. As tall as its galleries let him through. cover: the part that he holds before the others and that nothing hits while he has put it aside, from the warning of his drill until he has it out of the ground again. air: the part that is the tank of his drill, how much damage it holds, and the part that is seen in its place once it is broken. quakes: the shock from his drill. It begins when somebody is as near as within, runs as far as reach, and spreads degrees to each side. He stands there for lasts_ms from then on. stamps: the same with a foot, all around, for whoever is beside or behind him, and he needs no air for it. See gunner_b.json and rick.json for the rest.",
+  "id": "raw_tank",
+  "name": "Raw Tank",
+  "experience": 1500,
+  "model": "raw_tank/raw_tank.rig.json",
+  "sounds": "raw_tank/sounds",
+  "voxel": 0.028,
+  "inventory": [
+    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:level_iv_plate", "loot": 100},
+    {"item": "core:rucksack", "loot": 100},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [16, 16]},
+    {"item": "core:7_62_armour_piercing", "loot": 100, "count": [20, 20]},
+    {"item": "core:titanic_brake", "loot": 100},
+    {"item": "core:scrap", "loot": 100},
+    {"item": "core:scrap", "loot": 100},
+    {"item": "core:wiring", "loot": 100}
+  ],
+  "health": {"head": 700, "torso": 2600, "left_arm": 460, "right_arm": 460, "left_leg": 560, "right_leg": 560},
+  "limbs": {
+    "head": ["head", "hard_hat"],
+    "torso": ["torso", "tank"],
+    "left_arm": ["bucket", "arm_left", "forearm_left"],
+    "right_arm": ["arm_right", "forearm_right"],
+    "left_leg": ["leg_left", "shin_left"],
+    "right_leg": ["leg_right", "shin_right"]
+  },
+  "shown": ["cloth", "hose", "drill", "torn"],
+  "guards": {
+    "bucket": {"level": "IV", "stops": 95},
+    "hard_hat": {"level": "IIIA", "stops": 60}
+  },
+  "weak": {"tank": 2},
+  "cover": "bucket",
+  "air": {"part": "tank", "holds": 700, "torn": "torn"},
+  "flinches": 80,
+  "staggers": 260,
+  "moves": {"half_width": 0.45, "height": 2.45, "roams": 0.95, "hunts": 2.0, "turns_per_second": 95, "strides": [0.672, 0.784]},
+  "senses": {"eyes": 2.18, "sees": 30, "hears": 18, "startled_ms": 900, "tracks": true},
+  "attack": {
+    "reach": 2.2,
+    "wind_up_ms": 1000,
+    "recover_ms": 1100,
+    "damage": 44,
+    "limbs": {"torso": 3, "arms": 2},
+    "penetration": 26,
+    "quakes": {"within": 6.5, "reach": 9, "degrees": 32, "speed": 13, "wind_up_ms": 1100, "lasts_ms": 2400, "every_ms": 5000, "damage": 34},
+    "stamps": {"within": 3.6, "reach": 4.8, "degrees": 180, "speed": 13, "wind_up_ms": 800, "lasts_ms": 1100, "every_ms": 3500, "damage": 30}
+  }
+}

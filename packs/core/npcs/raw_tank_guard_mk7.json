@@ -1,0 +1,56 @@
+{
+  "extends": "core:elite_raider",
+  "_": "One of those who come with Raw Tank. The longest reach, with hybrid rounds. See solenya_a.json for hunts. as guard, and with in raids/quarry.json: they stay near him, go round to the sides of whomever he goes for, and every other one runs at somebody who loads or treats a wound.",
+  "id": "raw_tank_guard_mk7",
+  "name": "Raw Tank's guard",
+  "experience": 400,
+  "tint": [1.0, 0.9, 0.74],
+  "wears": [
+    {"item": "core:heavy_helmet", "part": "heavy_helmet", "loot": 100},
+    {
+      "item": "core:assault_carrier", "part": "assault_carrier",
+      "fitted": {"front": "core:level_iv_plate", "back": "core:level_iv_plate"},
+      "loot": 100
+    },
+    {"item": "core:rucksack", "part": "rucksack", "loot": 100},
+    {"item": "core:dark_gloves", "part": "gloves", "loot": 100}
+  ],
+  "equipped": {
+    "item": "core:mk7",
+    "fitted": {
+      "sight": "core:spurr_mount",
+      "scope": "core:maelstrom_rasor",
+      "canted": "core:side_eye",
+      "barrel": "core:mk7_long_barrel",
+      "handguard": "core:mk7_long_handguard",
+      "muzzle": "core:mk7_hider",
+      "silencer": "core:slacks_can",
+      "stock": "core:midwife_stock",
+      "grip": "core:kung_foo_grip",
+      "trigger": "core:dtt_mk7",
+      "charging_handle": "core:mk7_backward_handle",
+      "under": "core:slanted_foregrip",
+      "right": "core:lazer_box"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:mk7_magazine_hybrid", "pattern": ["core:6_8_spicy_hybrid"], "loot": 100},
+    {"item": "core:mk7_magazine_hybrid", "pattern": ["core:6_8_spicy_hybrid"], "loot": 100},
+    {"item": "core:6_8_spicy_hybrid", "loot": 100, "count": [15, 15]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "health": {"head": 60, "torso": 220, "left_arm": 90, "right_arm": 90, "left_leg": 90, "right_leg": 90},
+  "moves": {"hunts": 3.4},
+  "attack": {
+    "reach": 60,
+    "wind_up_ms": 900,
+    "recover_ms": 720,
+    "damage": 26,
+    "hits": 84,
+    "shots": 3,
+    "between_ms": 130
+  },
+  "hunts": {"as": "guard", "notices_ms": 1200, "hears_shots": 4, "leaves_after": 6, "keeps": 26}
+}

@@ -32,6 +32,8 @@ pub struct Offer {
     pub fits: Option<String>,
     /// Everything that the player has and that takes it.
     pub takers: Vec<Id>,
+    /// The guns that take it with other rounds in it, and the calibre of those.
+    pub refills: Vec<(Id, String)>,
     /// Whether one of those is worn.
     pub on_worn: bool,
     /// How many of its kind the player has.
@@ -89,6 +91,11 @@ impl Offer {
     /// Whether it goes on nothing that the player has, though it belongs on something.
     pub fn is_useless(&self) -> bool {
         self.fits.is_some() && self.takers.is_empty()
+    }
+
+    /// Whether it is listed for this gun: it goes on it, or does with other rounds in it.
+    pub fn is_for(&self, gun: Id) -> bool {
+        self.takers.contains(&gun) || self.refills.iter().any(|(id, _)| *id == gun)
     }
 
     /// All that there is to know about it.
@@ -224,6 +231,9 @@ fn offer(item: &Item, parts: usize, price: u32, locker: &Locker) -> Offer {
         holds,
         fits: fits.as_ref().map(Fits::short),
         takers: takers.to_vec(),
+        refills: fits
+            .as_ref()
+            .map_or_else(Vec::new, |fits| fits.refills().to_vec()),
         on_worn: takers.iter().any(is_worn),
         owned: things
             .filter(|(_, other)| other.item.kind == item.kind)

@@ -128,7 +128,7 @@ impl Stash {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::packing::tests::{at, of};
     use super::super::{Grid, Kind, Mount, Size};
     use super::*;
@@ -136,7 +136,7 @@ mod tests {
 
     /// A rifle with a barrel that it needs and a muzzle on that. Another barrel is a wide one, which
     /// takes the same magazines, but not with the same rounds.
-    fn catalogue() -> Catalogue {
+    pub fn catalogue() -> Catalogue {
         let place = |name: &str, takes: &[&str]| {
             let takes = takes.iter().map(|&kind| kind.into()).collect();
             let is_needed = name == "barrel";
@@ -200,12 +200,12 @@ mod tests {
         "wide",
     ];
 
-    fn id(kind: &str) -> Id {
+    pub fn id(kind: &str) -> Id {
         ALL.iter().position(|other| *other == kind).unwrap() as Id
     }
 
     /// A rifle with its barrel, and one of everything else below it.
-    fn stash(all: &Catalogue) -> Stash {
+    pub fn stash(all: &Catalogue) -> Stash {
         let mut stash = Stash::new(Size::new(4, 4));
         stash.add(all.new_item(ALL[0]), at(0, 0), all).unwrap();
         for (i, kind) in (0u8..).zip(&ALL[1..]) {

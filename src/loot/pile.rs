@@ -314,6 +314,7 @@ mod tests {
     use super::*;
     use crate::content::cast::Cast;
     use crate::content::pack::Raid;
+    use crate::content::traders::{self, Trader};
     use crate::storage::stash::Locker;
 
     fn holds(head: u16, torso: u16) -> Health {
@@ -360,13 +361,7 @@ mod tests {
         let elite: Vec<_> = elite.map(|id| Npc::load(id).unwrap()).collect();
         let others = || casts.iter().flat_map(|cast| &cast.npcs);
         let others = || others().filter(|npc| !is_elite(&npc.id));
-        let rick = Npc::load("rick").unwrap(); // Not in every raid.
-        let npcs = || {
-            others()
-                .filter(|npc| npc.id != "rick")
-                .chain(&elite)
-                .chain([&rick])
-        };
+        let npcs = || others().chain(&elite);
         let ids: BTreeSet<_> = npcs().map(|npc| npc.id.as_str()).collect();
         let all = [
             "bandit_a",
@@ -376,17 +371,38 @@ mod tests {
             "bandit_e",
             "breaker_a",
             "breaker_b",
+            "dean",
             "elite_raider_giselle",
             "elite_raider_hyna",
             "elite_raider_mk4",
             "elite_raider_mk7",
             "elite_raider_saba",
-            "gunner_a",
+            "engineer",
+            "engineer_guard_giselle",
+            "engineer_guard_mk4",
+            "engineer_guard_mk7",
+            "engineer_guard_saba",
+            "breaker_guard_giselle",
+            "breaker_guard_hyna",
+            "breaker_guard_mk4",
+            "breaker_guard_saba",
             "gunner_b",
+            "gunner_guard_giselle",
+            "gunner_guard_hyna",
+            "gunner_guard_mk4",
+            "gunner_guard_mk7",
+            "rick_guard_k47",
+            "rick_guard_k74",
+            "rick_guard_shaft",
             "hind",
             "hunter",
             "hunter_quiet",
             "hunter_b",
+            "raw_tank",
+            "raw_tank_guard_giselle",
+            "raw_tank_guard_mk4",
+            "raw_tank_guard_mk7",
+            "raw_tank_guard_saba",
             "raider_a",
             "raider_b",
             "raider_c",
@@ -429,14 +445,62 @@ mod tests {
             pile.fill(&has, &catalogue).unwrap();
             assert_eq!(kinds(&pile).len(), 8 * there, "{}", npc.id);
         }
-        // The largest pack is rarely on the breaker.
-        let breaker = Npc::load("breaker_b").unwrap();
-        let has_one = |chance: &u64| {
-            let mut loot = breaker.loot(*chance);
-            loot.any(|thing| thing.item == "core:expedition_pack")
-        };
-        let with = (0..1000).filter(has_one).count();
-        assert!((20..90).contains(&with), "{with} of 1000");
+    }
+
+    /// Whatever a boss of a map and those with him wear, hold and carry is on their bodies each time, and there is
+    /// room for it.
+    #[test]
+    fn all_that_a_boss_and_his_guards_have_is_found_on_them() {
+        let catalogue = placeholders::catalogue().unwrap();
+        for id in ["factory", "forest", "dam", "moor", "carpathia", "quarry"] {
+            let raid = Raid::load(id).unwrap();
+            let Some(boss) = raid.boss else { continue };
+            let with = boss.with.iter().flat_map(|with| &with.of);
+            let mut sums = [0; 2];
+            for id in std::iter::once(&boss.who).chain(with) {
+                let npc = Npc::load(id.trim_start_matches("core:")).unwrap();
+                let all: Vec<_> = npc.things().collect();
+                for chance in 0..30 {
+                    assert_eq!(npc.loot(chance).count(), all.len(), "{id}");
+                }
+                let npc_has = Has {
+                    loot: all.clone(),
+                    all: all.clone(),
+                    of: Some((&npc, &holds(70, 80))),
+                    left: 30,
+                    launched: 0,
+                    chance: 1,
+                };
+                let mut pile = Pile::empty("", 1);
+                pile.fill(&npc_has, &catalogue).unwrap();
+                for thing in &all {
+                    let kind = placeholders::kind(&thing.item).unwrap();
+                    // A magazine that is filled with one kind of round is a kind of its own.
+                    let filled = format!("{kind}_");
+                    let is_filled = |it: &str| !thing.pattern.is_empty() && it.starts_with(&filled);
+                    let is_it = |(it, _): &(String, u16)| it == kind || is_filled(it);
+                    let wanted = all.iter().filter(|other| other.item == thing.item).count();
+                    let there = kinds(&pile).into_iter().filter(is_it).count();
+                    assert!(
+                        there >= wanted,
+                        "{id}: {} is {there} times on it",
+                        thing.item
+                    );
+                }
+                let value = |(_, packed): (_, &backup_sim::stash::Packed)| {
+                    let value = catalogue.value(&packed.item);
+                    let takes = |one: &&Trader| one.takes.contains(packed.item.kind.as_str());
+                    let pays = traders::all().iter().filter(takes).map(|one| one.pays);
+                    let pays = u32::from(pays.max().unwrap());
+                    [value, value * pays / 100]
+                };
+                let one = pile.things.things().map(value);
+                let one = one.fold([0; 2], |sum, v| [sum[0] + v[0], sum[1] + v[1]]);
+                println!("{id}: worth {}, sold for {}", one[0], one[1]);
+                sums = [sums[0] + one[0], sums[1] + one[1]];
+            }
+            println!("{}: all of them {}, sold for {}", raid.id, sums[0], sums[1]);
+        }
     }
 
     /// However much there is by chance, it is no mistake, and the same for the same raid.

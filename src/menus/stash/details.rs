@@ -731,33 +731,39 @@ fn changed(changes: &Changes) -> impl Iterator<Item = Number> {
 
 #[cfg(test)]
 pub mod tests {
-    use backup_sim::stash::{Grid, Size, Slot, Stash};
+    use std::sync::OnceLock;
+
+    use backup_sim::stash::{Catalogue, Grid, Size, Slot, Stash};
 
     use super::*;
 
     /// One of each kind that there is, and a helmet, a vest and a gun that are worn.
     pub fn one_of_each() -> Locker {
+        static LAID_OUT: OnceLock<Stash> = OnceLock::new();
         let mut locker = Locker::unsaved().unwrap();
-        locker.stash = Stash::new(Size::new(60, 60));
-        let catalogue = &locker.catalogue;
+        locker.stash = LAID_OUT.get_or_init(|| lay_out(&locker.catalogue)).clone();
+        locker
+    }
+
+    /// Finding room for everything takes long, so that is done once for all tests.
+    fn lay_out(catalogue: &Catalogue) -> Stash {
+        let mut stash = Stash::new(Size::new(60, 60));
         for (kind, _) in placeholders::tagged().unwrap() {
             let item = catalogue.new_item(kind);
-            let added = locker.stash.add_anywhere(&item, Grid::Stash, catalogue);
-            let id = added.unwrap();
-            placeholders::fit_usual(&mut locker.stash, id, catalogue).unwrap();
+            let added = stash.add_anywhere(&item, Grid::Stash, catalogue);
+            placeholders::fit_usual(&mut stash, added.unwrap(), catalogue).unwrap();
         }
         for (kind, slot) in [
             ("placeholder:helmet", Slot::Helmet),
             ("placeholder:soft_vest", Slot::Vest),
             ("placeholder:bernard", Slot::FirstWeapon),
         ] {
-            let id = find(&locker, kind);
-            locker
-                .stash
-                .put(id, Place::Worn(slot), &locker.catalogue)
-                .unwrap();
+            let mut things = stash.things();
+            let (id, _) = things.find(|(_, packed)| packed.item.kind == kind).unwrap();
+            drop(things);
+            stash.put(id, Place::Worn(slot), catalogue).unwrap();
         }
-        locker
+        stash
     }
 
     fn find(locker: &Locker, kind: &str) -> Id {

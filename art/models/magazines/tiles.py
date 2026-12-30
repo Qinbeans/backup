@@ -81,6 +81,22 @@ def smooth(x, y, wide, rows):
     return (12, 13, 14) if x == wide - 3 and y > 1 else None
 
 
+def windowed(x, y, wide, rows):
+    """Pale, with a window that shows copper, and a foot of another colour."""
+    if y >= rows - 3:
+        return (106, 76, 154)
+    if x in (5, 6) and 2 < y < rows - 4:
+        return (168, 98, 58) if y % 3 else (44, 43, 39)
+    return None
+
+
+def hollowed(x, y, wide, rows):
+    """Two wide hollows in green steel, each with a bright edge, above a plain foot."""
+    if 2 < y < rows - 3:
+        return (30, 37, 25) if x in (2, 5) else (92, 108, 80) if x in (3, 6) else None
+    return None
+
+
 def cuts(x, y, wide, rows):
     """Cut across, so that a hand in the dark can tell it."""
     return (14, 15, 16) if y > 2 and y % 3 == 0 and 1 < x < wide - 2 and y < rows - 2 else None
@@ -96,6 +112,8 @@ FAMILIES = {
     "smg9": Family((27, 30, 37), 6, lambda share: 0.0, smoke, 2, 2),
     "stanag": Family((54, 58, 63), 8, lambda share: 3.0 * (max(0.0, share - 0.3) / 0.7) ** 1.5, pressed, 1, 1),
     "mk7": Family((57, 48, 33), 9, lambda share: 0.0, ribbed, 1, 2),
+    "jukebox": Family((84, 83, 76), 9, lambda share: 0.0, windowed, 1, 2),
+    "xrc": Family((58, 70, 50), 9, lambda share: 0.0, hollowed, 1, 2),
     "huntx": Family((36, 41, 44), 10, lambda share: 0.0, beaded, 1, 2),
     "saba": Family((38, 26, 22), 9, lambda share: 2.0 * share**1.6, grooves, 2, 3),
     "k47": Family((30, 33, 40), 7, lambda share: 4.0 * share**1.4, lines, 2, 1),
@@ -110,6 +128,7 @@ ALL = {
     "smg9_magazine": ("smg9", 2, 0), "smg9_15_round_magazine": ("smg9", 1, 0), "smg9_drum_magazine": ("smg9", 2, "drum"),
     "stanag_magazine": ("stanag", 2, 0), "stanag_20_round_magazine": ("stanag", 1, 0), "stanag_40_round_magazine": ("stanag", 3, 4), "stanag_drum_magazine": ("stanag", 3, "drum"),
     "mk7_magazine": ("mk7", 2, 4), "mk7_10_round_magazine": ("mk7", 1, 0), "mk7_25_round_magazine": ("mk7", 2, 0), "mk7_drum_magazine": ("mk7", 3, "drum"),
+    "jukebox_magazine": ("jukebox", 2, 6), "xrc_magazine": ("xrc", 2, 2),
     "huntx_magazine": ("huntx", 2, 8),
     "saba_magazine": ("saba", 2, 1), "saba_5_round_magazine": ("saba", 1, 0), "saba_10_round_magazine": ("saba", 3, 6), "saba_drum_magazine": ("saba", 3, "drum"),
     "k47_magazine": ("k47", 2, 0), "k47_20_round_magazine": ("k47", 1, 0), "k47_40_round_magazine": ("k47", 3, 3), "k47_drum_magazine": ("k47", 3, "drum"),

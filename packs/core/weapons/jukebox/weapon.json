@@ -8,7 +8,8 @@
   "model": "jukebox.rig.json",
   "calibre": "core:8_6_blk",
   "magazines": [
-    "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine", "core:mk7_drum_magazine"
+    "core:jukebox_magazine", "core:mk7_magazine", "core:mk7_10_round_magazine", "core:mk7_25_round_magazine",
+    "core:mk7_drum_magazine", "core:xrc_magazine"
   ],
   "muzzle": {"round": "core:8_6_blk_subsonic", "speed": 320},
   "selector": ["safe", "semi"],

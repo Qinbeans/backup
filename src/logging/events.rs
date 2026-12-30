@@ -85,6 +85,8 @@ pub const PORTAL_OPENED: &str = "portal_opened";
 pub const PORTAL_CLOSED: &str = "portal_closed";
 /// The next enemies: `number`.
 pub const WAVE_CAME: &str = "wave_came";
+/// The boss: `who`, and whether it is `again`.
+pub const BOSS_CAME: &str = "boss_came";
 /// After all waves, enemies without end.
 pub const FLOOD_CAME: &str = "flood_came";
 /// The player began to use something to get better, and it helped.
@@ -114,6 +116,8 @@ pub const THING_BOUGHT: &str = "thing_bought";
 pub const THING_SOLD: &str = "thing_sold";
 /// Something was made at the workbench: the `recipe`, and the `rows` that the stash has now.
 pub const RECIPE_MADE: &str = "recipe_made";
+/// A gun was changed at the gunbench, and the `money` that is left.
+pub const GUN_BUILT: &str = "gun_built";
 pub const WEAPON_CARRIED: &str = "weapon_carried";
 /// Firing or reloading did nothing, and `why`.
 pub const GUN_REFUSED: &str = "gun_refused";

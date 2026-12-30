@@ -1,0 +1,34 @@
+{
+  "extends": "core:engineer_guard",
+  "_": "One of those who come with the Engineer. Slugs, two at a time.",
+  "id": "engineer_guard_saba",
+  "equipped": {
+    "item": "core:saba",
+    "fitted": {
+      "rail": "core:hind_leg_rail",
+      "sight": "core:maelstrom_hughie",
+      "barrel": "core:saba_pipe",
+      "muzzle": "core:saba_brake",
+      "handguard": "core:saba_rail_guard",
+      "stock": "core:strikefarce_stock",
+      "grip": "core:hoagie_grip_saba"
+    },
+    "loot": 100
+  },
+  "inventory": [
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 100},
+    {"item": "core:saba_magazine_slug", "pattern": ["core:slug"], "loot": 100},
+    {"item": "core:slug", "loot": 100, "count": [8, 8]},
+    {"item": "core:medkit", "loot": 100},
+    {"item": "core:bandage", "loot": 100}
+  ],
+  "attack": {
+    "reach": 20,
+    "wind_up_ms": 1500,
+    "recover_ms": 1100,
+    "damage": 56,
+    "hits": 66,
+    "shots": 2,
+    "between_ms": 480
+  }
+}
