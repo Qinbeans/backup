@@ -16,6 +16,7 @@ import rifles
 from bosses import SOUNDS as BOSSES
 from bosses import STEPS as BOSS_STEPS
 from dna import SOUNDS as DNA
+from echo import PLACES, echo
 from eight_six import SOUNDS as EIGHT_SIX
 from guns import SOUNDS, case
 from injuries import MASKED
@@ -96,6 +97,11 @@ def main(out):
     save(out / "sounds/shop", "refusal", refusal(seed("shop", "refusal")), 0.35)
     for k in range(4):
         save(out / "sounds/wind", f"gust_{k + 1}", gust(seed("wind", k)), 0.50, 11025)
+    for place in PLACES:
+        for soft in (False, True):
+            for k in range(4):
+                name = f"{place}_soft" if soft else place
+                save(out / "sounds/echo", f"{name}_{k + 1}", echo(place, seed("echo", name, k), soft), 0.95)
     for floor in FLOOR:
         for k in range(6):
             save(out / "sounds/steps", f"{floor}_walk_{k + 1}", step(floor, seed(floor, "walk", k)), 0.40, 11025)

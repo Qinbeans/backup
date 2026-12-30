@@ -3,6 +3,7 @@
 
 mod gun;
 mod hands;
+mod reach;
 
 use anyhow::{Context, Result};
 use backup_sim::utils::vec3::Vec3;
@@ -20,6 +21,7 @@ use crate::render::hands::swung;
 use crate::utils::rotation::Rotation;
 pub use gun::Front;
 use hands::Hand;
+use reach::in_hand;
 
 /// Poses in a second, as in games of that time.
 pub const POSES: f32 = 12.0;
@@ -235,9 +237,8 @@ impl Body {
     pub fn gun(&self, stance: &Stance) -> Option<Placed> {
         let held = self.held.as_ref()?;
         let Placed { turn, by } = self.put(stance, held.piece, held.hand);
-        // At rest the arm hangs, and what is in the hand points down.
-        let turn = Rotation::about(2, stance.rolled)
-            .then(Rotation::about(0, stance.up - 90.0))
+        let turn = Rotation::about(0, stance.up)
+            .then(in_hand(stance.rolled))
             .then(turn);
         let by = by + stance.back;
         Some(Placed { turn, by })

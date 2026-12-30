@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use backup_sim::STEP_RATE;
+use backup_sim::level::Level;
 use backup_sim::party::MOST_PLAYERS;
 use backup_sim::player::HEARD;
 use backup_sim::protocol::{Snapshot, Told};
@@ -11,6 +12,7 @@ use beam::Manager;
 
 use super::bank::{self, Bank, rolls};
 use super::cues::{Cues, MUFFLED, Sounding, Source, is_shot};
+use super::echo::{self, Echoes, Shooter, Shot};
 use crate::config::paths;
 use crate::content::appearance::Appearance;
 use crate::content::cast::Cast;
@@ -59,6 +61,20 @@ fn from_here(ears: Vec3, yaw: f32, at: Vec3) -> Vec3 {
     let to = at - ears;
     let (sin, cos) = yaw.to_radians().sin_cos();
     Vec3::new(to.x * cos + to.z * sin, to.y, to.x * sin - to.z * cos)
+}
+
+/// Whose shot it is, and where their head is. The sound of it comes from nearer by, if they are far away.
+fn fired_by(source: Source, me: u8, now: &Snapshot) -> Option<(Shooter, Vec3)> {
+    Some(match source {
+        Source::Gun(_) => (Shooter::Player(me), now.players[me].eye()),
+        Source::FriendGun { who, .. } => (Shooter::Player(who), now.players[who].eye()),
+        Source::EnemyGun(who) => {
+            let enemy = now.enemies.get(usize::from(who))?.as_ref()?;
+            let eyes = Vec3::new(0.0, enemy.kind().eyes, 0.0);
+            (Shooter::Enemy(who), enemy.position + eyes)
+        }
+        _ => return None,
+    })
 }
 
 /// What a gun of the player's sounds like.
@@ -199,6 +215,7 @@ pub struct Sounds {
     strike: Bank,
     /// The voice of whoever is badly hurt and has none of their own for that.
     injuries: Bank,
+    echoes: Echoes,
     /// What blows all the time, and how loud.
     wind: (Bank, f32),
     /// How much of it gets to the ears, from 0 to 1.
@@ -259,6 +276,10 @@ impl Sounds {
             search: bank(&pack.join("sounds/search"))?,
             strike: bank(&pack.join("sounds/strike"))?,
             injuries: bank(&pack.join("sounds/injuries"))?,
+            echoes: {
+                let folder = pack.join(echo::FOLDER);
+                Echoes::new([bank(&folder)?, bank(&folder)?])
+            },
             guns,
             cues: Cues::new(me, friends.sounding()),
             friends,
@@ -325,11 +346,11 @@ impl Sounds {
         }
     }
 
-    /// Play what begins at this step. `fire` is whether the trigger is held.
+    /// Play what begins at this step in a level. `fire` is whether the trigger is held.
     pub fn step(
         &mut self,
-        before: &Snapshot,
-        now: &Snapshot,
+        level: &Level,
+        [before, now]: [&Snapshot; 2],
         told: &[Told],
         fire: bool,
         yaw: f32,
@@ -339,7 +360,9 @@ impl Sounds {
         if now.step % GUSTS == 1 {
             gusts.play("gust", volume * loud * self.open);
         }
-        let ears = now.players[self.cues.me].eye();
+        let me = self.cues.me;
+        let ears = now.players[me].eye();
+        let mut shots = Vec::new();
         let guns = [0, 1].map(|i: usize| self.guns[i].sounding);
         for cue in self.cues.step(before, now, told, fire, guns) {
             let voices = |who: u8| {
@@ -382,17 +405,17 @@ impl Sounds {
                 (true, false) if cue.name == MUFFLED => "fire",
                 _ => cue.name,
             };
-            let volume = if shot { volume * SHOTS * loud } else { volume };
+            let share = if shot { SHOTS * loud } else { 1.0 };
             // Shots carry a lot further than steps.
-            let volume = match cue.source {
-                Source::EnemyGun(_) => volume * CARRIES,
-                Source::FriendGun { .. } if shot => volume * CARRIES,
-                _ => volume,
+            let share = match cue.source {
+                Source::EnemyGun(_) => share * CARRIES,
+                Source::FriendGun { .. } if shot => share * CARRIES,
+                _ => share,
             };
-            let volume = match cue.source {
-                Source::Gun(_) if muffled => volume / SHOTS * OWN_MUFFLED,
-                Source::Gun(_) if shot => volume / SHOTS * cue.loud,
-                _ => volume * cue.loud,
+            let share = match cue.source {
+                Source::Gun(_) if muffled => share / SHOTS * OWN_MUFFLED,
+                Source::Gun(_) if shot => share / SHOTS * cue.loud,
+                _ => share * cue.loud,
             };
             let from = cue.at.map(|at| from_here(ears, yaw, at));
             if let (Source::EnemyGun(_) | Source::FriendGun { .. }, Some(at), true) =
@@ -404,28 +427,43 @@ impl Sounds {
                         due: now.step + (far / SOUND * STEP_RATE as f32) as u64,
                         source: cue.source,
                         at,
-                        loud: volume * rolls(far),
+                        loud: volume * share * rolls(far),
                     });
                 }
             }
-            let volume = match (name == MUFFLED, cue.source) {
-                (true, Source::EnemyGun(_) | Source::FriendGun { .. }) => volume * OTHERS_MUFFLED,
-                _ => volume,
+            let share = match (name == MUFFLED, cue.source) {
+                (true, Source::EnemyGun(_) | Source::FriendGun { .. }) => share * OTHERS_MUFFLED,
+                _ => share,
             };
             let is_own = matches!(cue.source, Source::EnemySteps(_)) && bank.has("step");
             let name = if is_own { "step" } else { name };
             let is_voice = matches!(cue.source, Source::Enemy(_));
-            let played = bank.play_from(name, volume, from)
-                || (is_voice && self.injuries.play_from(name, volume, from));
+            let loud = volume * share;
+            let played = bank.play_from(name, loud, from)
+                || (is_voice && self.injuries.play_from(name, loud, from));
             if played {
                 tracing::debug!(event = events::SOUND_PLAYED, sound = name);
+            }
+            if shot && let Some((by, at)) = fired_by(cue.source, me, now) {
+                shots.push(Shot {
+                    step: now.step,
+                    by,
+                    at,
+                    from,
+                    loud: share,
+                    is_soft: muffled,
+                });
             }
             // What hangs on them moves with every step.
             if let Source::EnemySteps(who) = cue.source
                 && let Some((voice, ..)) = voices(who)
             {
-                voice.play_from(GEAR, volume, from);
+                voice.play_from(GEAR, loud, from);
             }
+        }
+        for shot in shots {
+            let ears = (Shooter::Player(me), ears);
+            self.echoes.answer(level, &shot, ears, volume);
         }
         let (due, later) = self.rolling.iter().partition(|shot| shot.due <= now.step);
         self.rolling = later;

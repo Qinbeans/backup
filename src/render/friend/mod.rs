@@ -7,6 +7,7 @@ use std::cell::Cell;
 use anyhow::Result;
 use backup_sim::STEP;
 use backup_sim::party::Member;
+use backup_sim::player::{Player, Stage};
 use backup_sim::protocol::Event;
 use backup_sim::utils::vec3::Vec3;
 use beam::{Camera3D, Color, Manager, Mesh3D};
@@ -29,6 +30,9 @@ use pose::Seen;
 
 /// Where a gun is held of whom nothing is drawn, ahead of the eyes and below them, in metres.
 const HELD: [f32; 2] = [0.5, 0.2];
+
+/// How many seconds a hand takes to the gun and away from it.
+const LETS_GO: f32 = 0.15;
 
 /// Something that shines on somebody's gun, and where that is and points.
 #[derive(Clone, Copy, Debug)]
@@ -69,6 +73,8 @@ pub struct Friend {
     hurt: Option<u64>,
     died: Option<u64>,
     pointed: Cell<Option<Pointed>>,
+    /// How much the left hand is on the gun, from 0 to 1, and when that was, in seconds.
+    holds: Cell<(f32, f32)>,
 }
 
 /// Where somebody is between two steps.
@@ -153,6 +159,7 @@ impl Friend {
             hurt: None,
             died: None,
             pointed: Cell::new(None),
+            holds: Cell::new((1.0, 0.0)),
         })
     }
 
@@ -254,12 +261,17 @@ impl Friend {
         };
         let dead = seen.dead;
         let mut moved = pose::of(&armed.body.shape, seen);
+        // They look through the sight at its side.
+        let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
+        if let Some(front) = &armed.front {
+            let much = self.holds_on(player, dead.is_some(), time);
+            let body = &armed.body;
+            body.take_with_both(&mut moved, front.support, rolled, much);
+        }
         armed
             .outfit
             .turn_goggles(&armed.body.shape, &mut moved, player.goggles);
         let turned = Rotation::about(1, -yaw);
-        // They look through the sight at its side.
-        let rolled = CANTED_BY * player.hands.aimed() * player.hands.canted();
         let stance = armed.body.stance(&moved, feet, turned);
         let stance = stance.with_gun_rolled(rolled);
         let stance = stance.with_magnifier_aside(player.hands.aside());
@@ -288,6 +300,22 @@ impl Friend {
         let fires = front.flashes && last.is_some_and(is_new);
         self.flash
             .show(fires.then_some(number), pointed.muzzle, pointed.grip.turn);
+    }
+
+    /// How much their left hand is on the gun now. It goes there and away in a moment.
+    fn holds_on(&self, player: &Player, is_dead: bool, time: f32) -> f32 {
+        let is_busy = player
+            .hands
+            .doing()
+            .is_some_and(|doing| !matches!(doing.stage, Stage::Pump | Stage::Strike | Stage::Cant));
+        let wanted = if is_busy || is_dead { 0.0 } else { 1.0 };
+        let (before, then) = self.holds.get();
+        let most = (time - then).max(0.0) / LETS_GO;
+        let much = before + (wanted - before).clamp(-most, most);
+        self.holds.set((much, time));
+        let mends = player.treating.map_or(0.0, |one| one.lowered());
+        let much = much * (1.0 - mends);
+        much * much * (3.0 - 2.0 * much)
     }
 
     /// Where their shots come out, also while nothing is drawn of them.

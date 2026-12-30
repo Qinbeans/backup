@@ -251,6 +251,11 @@ impl Shape {
             .with_context(|| format!("there is no clip {name}"))
     }
 
+    /// What a piece turns around, in voxels of the whole.
+    pub fn joint(&self, piece: usize) -> Vec3 {
+        self.pieces[piece].joint
+    }
+
     /// Where every piece is, in voxels of the whole. `moved` tells how each is turned around
     /// its joint and moved, before what it is on moves it too.
     pub fn placed(&self, moved: &[Placed]) -> Vec<Placed> {

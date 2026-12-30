@@ -534,6 +534,10 @@ tell which. What one does oneself is in the middle.
 gravel and water. The road and the stream are loud, the forest floor is not. A car sounds of metal, and sand
 like soil. **Wind** blows quietly in the Forest, and more on the Dam.
 
+**Shots echo inside**, for whoever fires: a house, a tunnel, a wide vault such as the range, and a hall each sound like
+themselves. Outside there is no echo. After a silencer it is short and quiet, or it sounds like a ball in a gym. In
+a burst it does not pile up, and that of others comes from where they are.
+
 **Guns and steps are generated, not recorded**, decided: made in code, with the low sample
 rate and 4-bit compression of the PS1.
 

@@ -7,6 +7,7 @@ use crate::logging::events;
 
 mod bank;
 mod cues;
+mod echo;
 mod music;
 mod raid;
 mod turns;
