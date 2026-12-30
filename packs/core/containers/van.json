@@ -27,6 +27,7 @@
     {"item": "core:bernard_pump", "loot": 4},
     {"item": "core:smg9_stock", "loot": 4},
     {"item": "core:lazer_box", "loot": 4},
-    {"item": "core:dam_blueprint", "loot": 6, "on": "core:dam"}
+    {"item": "core:dam_blueprint", "loot": 6, "on": "core:dam"},
+    {"item": "core:quarry_haul_plan", "loot": 5, "on": "core:quarry"}
   ]
 }

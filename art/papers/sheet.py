@@ -18,7 +18,7 @@ class Land:
                 self.wide, self.high, self.long = map(int, numbers)
             elif name == "car":
                 self.cars.append([float(n) for n in numbers])
-            elif name not in ("start", "arrival", "reached", "container", "Brink"):
+            elif name not in ("start", "arrival", "reached", "container", "hollow", "Brink"):
                 x, y, z = map(int, numbers)
                 self.blocks[x, y, z] = name
         self.top = np.zeros((self.long, self.wide), int)

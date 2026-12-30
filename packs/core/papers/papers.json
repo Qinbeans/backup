@@ -103,6 +103,23 @@
       ]
     },
     {
+      "item": "core:quarry_haul_plan",
+      "picture": "quarry_haul_plan.png",
+      "size": [288, 182],
+      "lines": [
+        {"hand": "print", "ink": [70, 58, 46], "at": [8, 5], "says": "HAUL PLAN, WEEK 31"},
+        {"hand": "grease", "ink": [168, 62, 36], "at": [6, 34], "says": "DOWN: LEFT"},
+        {"hand": "grease", "ink": [168, 62, 36], "at": [228, 60], "says": "UP: LEFT"},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [228, 22], "says": "Water cans."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [228, 34], "says": "Not for tea."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 92], "says": "Digger asleep."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 104], "says": "Let it."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [4, 140], "says": "My lorry. Was."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [216, 112], "says": "This rock stays."},
+        {"hand": "pencil", "ink": [62, 56, 52], "at": [180, 8], "says": "Shade: 12 to 2"}
+      ]
+    },
+    {
       "item": "core:moor_school_letter",
       "page_of": "core:moor",
       "picture": "moor_school_letter.png",

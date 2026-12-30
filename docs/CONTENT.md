@@ -360,6 +360,8 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
   later one counts.
 - `mist`, also in `air`, lies low, as over water: `{"up_to": 23.9, "fades": 1.6, "hides": 0.6}` is up to that
   height, fades over so many metres there, and hides so much of what is far away. It has the colour of the fog.
+- `dry`, also in `air`, is true where it hardly ever rains: ground, rock, plaster and leaves are then drawn with the
+  `dry_` textures, in the colours of dust and dead grass.
 - `inside` is what `light` and `fog` are where no daylight gets to, at the brightest hour of the day; at night they are darker too:
   `{"light": [0.15, 0.18, 0.18], "fog": {"color": [9, 11, 12], "from": 2.5, "to": 24}}`. Daylight gets about 9 metres into a
   building or down a flight of stairs, less with each. Without `inside`, it is as bright in there as outdoors.
@@ -371,6 +373,7 @@ the top, as a share of it, and `roads` are the maps that dotted lines go to:
 - `lookouts` of a level are heights to watch from, and `goes_on` says that there is land on all sides of it. A large
   level is kept in cubes of 16 cells, where one of a single block takes no room. `rooms/moor` is an example.
 - Textures are drawn by `tools/textures/generate.py`, and those for outdoors by `outdoors.py` beside it.
+  `dry.py` draws some of those again for dry land.
 
 A shotgun has no `magazines` but a tube, and `spread.pellets`, how far each pellet can be off:
 

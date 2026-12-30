@@ -11,6 +11,8 @@ pub enum TreeKind {
     Pine,
     /// Small, and dense down to the ground.
     Spruce,
+    /// Low and round, for dry land.
+    Bush,
     /// A trunk without branches. A short one is a stump.
     Dead,
     /// The same, but cut straight by somebody who built something on it.
@@ -37,7 +39,7 @@ impl Tree {
                 7.max(self.size * 2 / 5),
                 if self.size > 15 { 3.2 } else { 2.5 },
             )),
-            TreeKind::Spruce => Some((0, 1.5)),
+            TreeKind::Spruce | TreeKind::Bush => Some((0, 1.5)),
             TreeKind::Dead | TreeKind::Post | TreeKind::Log { .. } => None,
         }
     }

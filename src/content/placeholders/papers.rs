@@ -57,6 +57,13 @@ pub(super) const THINGS: &[Thing] = &[
         "items/carpathia_weather_page",
     ),
     paper(
+        "placeholder:quarry_haul_plan",
+        ["Quarry haul plan", "Haul"],
+        20,
+        [176, 146, 104],
+        "items/quarry_haul_plan",
+    ),
+    paper(
         "placeholder:moor_school_letter",
         ["Moor school letter", "Letter"],
         5,

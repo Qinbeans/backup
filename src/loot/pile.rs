@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn there_is_room_on_every_body_for_all_that_it_has() {
         let catalogue = placeholders::catalogue().unwrap();
-        let casts = ["factory", "forest", "dam", "moor", "carpathia"].map(|id| {
+        let casts = ["factory", "forest", "dam", "moor", "carpathia", "quarry"].map(|id| {
             let raid = Raid::load(id).unwrap();
             Cast::of_raid(&raid, 0, 1).unwrap()
         });

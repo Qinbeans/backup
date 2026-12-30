@@ -107,12 +107,13 @@ mod tests {
     fn no_lamp_hangs_in_the_air() {
         use crate::level::rooms;
         type Made = fn(u64) -> Level;
-        let maps: [(&str, Made); 5] = [
+        let maps: [(&str, Made); 6] = [
             ("factory", rooms::factory),
             ("forest", rooms::forest),
             ("dam", rooms::dam),
             ("moor", rooms::moor),
             ("carpathia", rooms::carpathia),
+            ("quarry", rooms::quarry),
         ];
         let is_lamp = |block| {
             use Block::{DeadLamp, DyingLamp, GreenLamp, SodiumLamp};

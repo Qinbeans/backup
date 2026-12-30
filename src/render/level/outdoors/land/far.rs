@@ -87,8 +87,18 @@ fn smooth(level: &Level, [x, z]: [i32; 2]) -> Option<i32> {
             return None;
         }
         tops[i] = here;
+        if has_mine_below(level, [at[0], here, at[1]]) {
+            return None;
+        }
     }
     Some(first)
+}
+
+/// Whether there is ground to stand on below that of a column, with rock above it.
+fn has_mine_below(level: &Level, [x, top, z]: Cell) -> bool {
+    let is_floor =
+        |y: i32| level.block([x, y, z]).is_sloped() && level.block([x, y + 1, z]) == Block::Air;
+    (0..top - 1).any(is_floor)
 }
 
 /// One square around the middle of four columns, of which the first is this one.

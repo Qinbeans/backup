@@ -184,6 +184,19 @@ fn three_to_five_ways_out_open_far_from_each_other_and_one_is_never_far() {
     ways_out_open("carpathia", 90.0, 4);
 }
 
+/// Fewer, and each can be reached, on the land as well as below it.
+#[test]
+fn two_or_three_ways_out_open_in_the_quarry() {
+    for chance in 0..6 {
+        let mut player = opened("quarry", chance);
+        let far = walks(&mut player);
+        println!("quarry {chance}: {far:?} {:?}", ways_out(&player));
+        assert!((2..=3).contains(&far.len()), "{chance}: {far:?}");
+        let nearest = far.iter().copied().fold(f32::INFINITY, f32::min);
+        assert!(nearest < 180.0, "{chance}: {far:?}");
+    }
+}
+
 /// So far from each other, while at least so many hunters and snipers are about.
 fn ways_out_open(map: &str, apart: f32, hunt: usize) {
     let mut all = Vec::new();
@@ -218,7 +231,14 @@ fn ways_out_open(map: &str, apart: f32, hunt: usize) {
 
 #[test]
 fn whoever_sets_out_at_once_gets_through_the_nearest() {
-    for (map, chance) in [("moor", 2), ("moor", 6), ("carpathia", 2), ("carpathia", 5)] {
+    for (map, chance) in [
+        ("moor", 2),
+        ("moor", 6),
+        ("carpathia", 2),
+        ("carpathia", 5),
+        ("quarry", 2),
+        ("quarry", 3),
+    ] {
         let mut player = opened(map, chance);
         let far = walks(&mut player);
         let near = (0..far.len()).min_by(|a, b| far[*a].total_cmp(&far[*b]));
@@ -519,6 +539,8 @@ fn how_long_a_step_takes() {
         ("moor", 9),
         ("carpathia", 0),
         ("carpathia", 9),
+        ("quarry", 0),
+        ("quarry", 9),
     ] {
         let mut player = Player::new(map, 5, wave);
         let (mut most, mut all) = (0, Vec::new());

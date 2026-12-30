@@ -157,7 +157,8 @@ pub(super) fn column(faces: &mut Faces, level: &Level, [x, z]: [i32; 2]) {
             .into_iter()
             .all(|[dx, dz]| is_sloped(x + dx, y, z + dz) && is_sloped(x + dx, y + 1, z + dz));
         let is_roof = level.block([x, y, z]) == Block::Roof;
-        if !is_below || is_roof || !is_sloped(x, y + 1, z) {
+        let is_ceiling = y > 0 && !is_sloped(x, y - 1, z);
+        if !is_below || is_roof || is_ceiling || !is_sloped(x, y + 1, z) {
             add(faces, level, [x, y, z]);
         }
     }
@@ -291,9 +292,17 @@ pub fn add(faces: &mut Faces, level: &Level, cell: Cell) {
     }
     // Whoever is below a roof looks up at its boards.
     let below = level.block([x, y - 1, z]);
-    if block == Block::Roof && !below.is_sloped() && Material::of(below).is_none() {
+    let is_open_below = y > 0 && !below.is_sloped() && Material::of(below).is_none();
+    if is_roof && is_open_below {
         let corners = [0, 2, 4, 6].map(|i| edge(i, bottom));
         faces.quad(Material::Planks, corners, None, up * -1.0, Lit::Shadowed);
+    } else if is_open_below {
+        // And below the ground, in a mine, at the rock. Its walls are bent in the middle of a side, too.
+        let centre = place(level, middle, bottom);
+        for i in 0..AROUND.len() {
+            let corners = [centre, edge(i, bottom), edge(i + 1, bottom)];
+            faces.triangle(Material::Rock, corners, None, up * -1.0, Lit::Shadowed);
+        }
     }
     for (side, [dx, dz]) in SIDES.into_iter().enumerate() {
         let next = [x + dx, y, z + dz];

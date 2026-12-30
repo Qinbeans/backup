@@ -27,6 +27,7 @@
     {"item": "core:lockbox", "loot": 3},
     {"item": "core:strongbox", "loot": 1},
     {"item": "core:moor_range_card", "loot": 5, "on": "core:moor"},
-    {"item": "core:moor_station_page", "loot": 5, "on": "core:moor"}
+    {"item": "core:moor_station_page", "loot": 5, "on": "core:moor"},
+    {"item": "core:quarry_haul_plan", "loot": 4, "on": "core:quarry"}
   ]
 }
