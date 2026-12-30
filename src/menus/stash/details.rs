@@ -334,7 +334,7 @@ fn gun(locker: &Locker, id: Id) -> Result<Details> {
     let calibre = calibre_name(&calibre);
 
     let shares = vec![
-        f32::from(round.pellets) * f32::from(round.damage) / DAMAGE,
+        (f32::from(round.pellets) * f32::from(round.damage) / DAMAGE).min(1.0),
         (range / RANGE).min(1.0),
         rate / RATE,
         along(HANDLING, ready),
@@ -417,8 +417,8 @@ fn of_round(ammo: &Ammo) -> Vec<Number> {
 
 fn shape_of_round(ammo: &Ammo) -> Shape {
     let shares = vec![
-        f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE,
-        f32::from(ammo.penetration) / PENETRATION,
+        (f32::from(ammo.pellets) * f32::from(ammo.damage) / DAMAGE).min(1.0),
+        (f32::from(ammo.penetration) / PENETRATION).min(1.0),
         f32::from(ammo.speed) / SPEED,
         along(ROUND_KICK, ammo.recoil),
     ];

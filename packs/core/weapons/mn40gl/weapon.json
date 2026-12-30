@@ -2,7 +2,7 @@
   "_": "One round, straight in the barrel: a tube that holds none beside it. The one that goes under a rifle is items/mn40gl_rail.",
   "id": "mn40gl",
   "name": "MN40GL Mk2",
-  "description": "By Mechanique Nationale. One barrel, one round, and a stock of its own. Push it ahead, swing it out, and think before you pull.",
+  "description": "By Mechanique Nationale. One barrel, one round. Push it ahead, swing it out, and think first.",
   "price": 2400,
   "tags": ["launcher", "gun"],
   "model": "mn40gl.rig.json",
